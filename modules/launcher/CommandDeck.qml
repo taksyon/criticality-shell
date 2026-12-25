@@ -353,7 +353,7 @@ Item {
             finished();
         } else if (view === "log") {
             if (r.open)
-                ShiftLog.show(ShiftLog.todayKey());
+                ShiftLog.show(ShiftLog.todayKey(), "log");
             else if (ShiftLog.add(rawArg, "", ""))
                 Sounds.play("key-down");
             finished();

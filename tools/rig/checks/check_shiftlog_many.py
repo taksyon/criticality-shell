@@ -15,6 +15,9 @@ RIG = {"group": "shiftlog-many", "timeout": 240,
 PANE = "ShiftLog.pane"
 MANY = 300
 PRIOS = ["low", "normal", "high", "urgent"]
+# fewer cards made than this: the view and a window's height over and
+# under it (lying down, four cards to a row)
+FEW = MANY // 3
 ABOUT = ["panels", "bar", "editor", "files", "", "sync", "lock"]
 
 # The clock the timings are read from: made once in the shell, found by
@@ -171,8 +174,9 @@ def check_many_orders_times(rig):
         rig.probe(PANE + ".search(false)")
         # a change to one order
         changes = []
+        # (one of the cards on show: one out of sight changes no frame)
         for n in range(6):
-            changes.append(_armed(rig, "ShiftLog.amend('m%03d', {title: 'routine order changed %d'})" % (n * 40 + 1, n)))
+            changes.append(_armed(rig, "ShiftLog.amend(ShiftLog.sortedOrders()[%d].id, {title: 'routine order changed %d'})" % (n % 3, n)))
         made = rig.probe(CARDS_JS)
         lines.append("keystroke mean %d/%d ms (most %d/%d), one order %d/%d ms, %d cards made" % (
             _mean([t[0] for t in keys]), _mean([t[2] for t in keys]), max(t[0] for t in keys), max(t[2] for t in keys),
@@ -183,4 +187,78 @@ def check_many_orders_times(rig):
         rig.probe("ShiftLog.leaf = 'log'")
     return "; ".join(lines)
 
+
+
+
+
+
+def _card_box(rig, id):
+    """The card's box in the window, or None while it is not made."""
+    return rig.probe("(function(c) { if (!c) return null; const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.width, c.height]; })"
+                     "(root.find(%s, 'objectName', 'card-%s'))" % (PANE, id))
+
+
+def _in_view(rig, id):
+    box = _card_box(rig, id)
+    high = rig.probe("ShiftLog.pane.height")
+    return box is not None and box[1] >= -1 and box[1] + box[3] <= high + 1
+
+
+def check_many_orders_make_few_cards(rig):
+    """With 300 orders the cards are a list: only those near the view are
+    made, standing up and lying down; the page's end shows the last card;
+    a sought card far down comes into view (put on the TAGS tab, the
+    search that hid it put away); the search finds what ShiftLog.search
+    does, its tally saying how many."""
+    _fresh(rig)
+    try:
+        for size in (None, (1700, 900)):
+            _sized(rig, size)
+            rig.ipc("shiftlog", "open")
+            rig.wait_probe(PANE + " !== null", True, 20)
+            rig.wait_for(lambda: rig.probe(CARDS_JS) > 0, what="the cards")
+            made = rig.probe(CARDS_JS)
+            assert made < FEW, "%d cards made for %d orders: the rack is not a list" % (made, MANY)
+            assert len(rig.probe(PANE + ".shown()")) == MANY
+            order = [o["id"] for o in rig.probe(PANE + ".shown()")]
+            want = [o["id"] for o in rig.probe("ShiftLog.sortedOrders()")]
+            assert order == want, "not sorted as on the rack: %s" % [(a, b) for a, b in zip(order, want) if a != b][:6]
+            # the page's end: the oldest cleared card (standing up, the
+            # last of all; lying down, the last of the low group)
+            last = order[-1] if not rig.probe(PANE + ".grouped") else [o["id"] for o in rig.probe("ShiftLog.sortedOrders()") if o["priority"] == "low"][-1]
+            rig.probe("root.find(%s, 'objectName', 'shiftPage').positionViewAtEnd()" % PANE)
+            rig.wait_for(lambda: _in_view(rig, last), what="the last card at the page's end")
+            assert rig.probe(CARDS_JS) < FEW
+            # a card far down, sought from the top, with a search and the
+            # OVERVIEW in the way
+            rig.probe("(function(p) { p.contentY = p.originY; return true; })(root.find(%s, 'objectName', 'shiftPage'))" % PANE)
+            far = order[len(order) * 3 // 4]
+            assert not _in_view(rig, far)
+            rig.probe(PANE + ".search(true)")
+            rig.probe("root.find(%s, 'objectName', 'orderFind').text = 'pump'" % PANE)
+            rig.probe(PANE + ".rackTab = 'overview'")
+            rig.probe("ShiftLog.sought = %r" % far)
+            rig.wait_for(lambda: _in_view(rig, far), what="the sought card in view")
+            assert rig.probe(PANE + ".rackTab") == "tags" and rig.probe(PANE + ".searching") is False
+            rig.probe("ShiftLog.sought = ''")
+            rig.ipc("shiftlog", "close")
+            rig.wait_probe(PANE + " === null", True)
+        # the search: what ShiftLog.search finds, the tally and the cards
+        _sized(rig, None)
+        rig.ipc("shiftlog", "open")
+        rig.wait_probe(PANE + " !== null", True, 20)
+        rig.probe(PANE + ".search(true)")
+        for words in ("valve", "valve 2", "m01", "door files"):
+            rig.probe("root.find(%s, 'objectName', 'orderFind').text = %r" % (PANE, words))
+            want = [o["id"] for o in rig.probe("ShiftLog.search(%r, true)" % words)]
+            rig.wait_probe("%s.shown().map(o => o.id)" % PANE, want)
+            rig.wait_probe("root.find(%s, 'objectName', 'orderTally').text" % PANE, "%d FOUND" % len(want))
+            if want:
+                rig.wait_for(lambda: _card_box(rig, want[0]) is not None, what="the first found card")
+        rig.probe(PANE + ".search(false)")
+    finally:
+        rig.probe("ShiftLog.sought = ''")
+        rig.ipc("shiftlog", "close")
+        rig.probe("Windows.forget('shiftlog')")
+        rig.probe("ShiftLog.leaf = 'log'")
 

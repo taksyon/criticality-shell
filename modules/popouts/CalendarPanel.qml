@@ -207,7 +207,7 @@ Panel {
                             const k = Agenda.key(new Date(root.shown.getFullYear(), root.shown.getMonth(), cell.day));
                             // the log for a day with notes and no entries, or on a right click; the calendar otherwise
                             if (m.button === Qt.RightButton || !Config.calendar.enabled || ((root.logMarks[cell.day] ?? 0) > 0 && (root.marks[cell.day] ?? 0) === 0))
-                                ShiftLog.show(k);
+                                ShiftLog.show(k, "log");
                             else
                                 Agenda.show(k);
                         }

@@ -127,8 +127,10 @@ Singleton {
     // where the keyboard starts
     property string side: "log"
     // "orders" | "log" | "notes": the window's tab, what hangs a new
-    // work order, the dated log or the page of free-form notes
-    property string leaf: "log"
+    // work order, the dated log or the page of free-form notes. The
+    // window opens on WORK ORDERS, unless what opens it asks for another
+    // (show's `tab`)
+    property string leaf: "orders"
     // the order the window is to bring into view and light (the
     // launcher's :wo --search), by id; the window puts it out again
     property string sought: ""
@@ -435,7 +437,7 @@ Singleton {
     function seek(id: string): void {
         side = "orders";
         sought = id;
-        show(todayKey());
+        show(todayKey(), "orders");
     }
     // The open order `which` names (case ignored): by its id, else by its
     // whole title, else by the start of an id (idStart characters or
@@ -599,6 +601,7 @@ Singleton {
         shotError = "";
         side = "orders";
         page = todayKey();
+        leaf = "orders";
         // (over the darkroom: floated if it is tiled)
         Windows.summon("shiftlog", false, true);
     }
@@ -727,9 +730,16 @@ Singleton {
     }
 
     // ---- the window ------------------------------------------------------
-    function show(k: string): void {
+    // The window, on the day `k` if it is one ("2026-12-18"), and on the
+    // tab `tab` if one is given ("log" for a day's notes); a window opening
+    // anew without one is on WORK ORDERS, one open already stays where it is.
+    function show(k: string, tab = ""): void {
         if (/^\d{4}-\d\d-\d\d$/.test(k ?? ""))
             page = k;
+        if (tab !== "")
+            leaf = tab;
+        else if (!windowOpen)
+            leaf = "orders";
         // (through its keeper: open elsewhere, it comes to you)
         Windows.summon("shiftlog", false);
     }
@@ -1205,23 +1215,22 @@ Singleton {
         function close(): void {
             root.windowOpen = false;
         }
-        // open it on today's page
+        // open it on today's page of the log
         function today(): void {
-            root.show(root.todayKey());
+            root.show(root.todayKey(), "log");
         }
-        // open it on a day, as YYYY-MM-DD
+        // open it on a day of the log, as YYYY-MM-DD
         function day(day: string): void {
-            root.show(day);
+            root.show(day, "log");
         }
         // the same as day: Quickshell takes a bare "show" for its own ipc
         // show, so this one is crit-shell ipc call -- shiftlog show <day>
         function show(day: string): void {
-            root.show(day);
+            root.show(day, "log");
         }
         // open it on the free-form notes page
         function notes(): void {
-            root.leaf = "notes";
-            root.show(root.todayKey());
+            root.show(root.todayKey(), "notes");
         }
         // a note on today's page, stamped now (12,000 characters at most,
         // as for every text these calls take)

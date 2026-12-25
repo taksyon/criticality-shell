@@ -357,8 +357,9 @@ COMMANDS
                                 firewall's log: their state, and what is
                                 ringing on each
     shiftlog toggle|open|close  the shift log window (today's page)
-    shiftlog today              open it on today's page
-    shiftlog day <day>          open it on a day, as YYYY-MM-DD
+    shiftlog today              open it on today's page of the log
+    shiftlog day <day>          open it on a day of the log, as
+                                YYYY-MM-DD
     shiftlog show <day>         the same as day: Quickshell takes a bare
                                 "show" for its own ipc show, so this one
                                 is crit-shell ipc call -- shiftlog show

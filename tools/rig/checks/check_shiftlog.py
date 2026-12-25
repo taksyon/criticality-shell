@@ -87,8 +87,10 @@ def _rect(rig):
     return _still(rig, read, "the window")
 
 
-def _open(rig):
-    rig.ipc("shiftlog", "open")
+def _open(rig, how="today"):
+    # (on the log's page of today: opened with open, it is on WORK ORDERS;
+    # open on a window that is up leaves it on its tab)
+    rig.ipc("shiftlog", how)
     rig.wait_probe(PANE + " !== null", True)
     win = {"rect": _rect(rig)}
     # (sway gives a window the pointer's clicks after the first: one on
@@ -453,7 +455,7 @@ def check_overview_groups(rig):
     _fresh(rig, [{"title": "panels: the clock drifts"}, {"title": "shift log: tag summary"},
                  {"title": "Panels: fan rattles", "open": False, "closed": 1797990000000}, {"title": "buy milk"}])
     mark = rig.mark()
-    groups = PANE + ".overview.map(g => [g.name, g.orders.map(o => o.id).sort()])"
+    groups = PANE + ".overviewGroups().map(g => [g.name, g.orders.map(o => o.id).sort()])"
     try:
         win = _open(rig)
         rig.click(*_at(rig, win, "rackTab-overview"))
@@ -538,7 +540,7 @@ def check_notes_page(rig):
     mark = rig.mark()
     try:
         rig.ipc("shiftlog", "notes")
-        win = _open(rig)
+        win = _open(rig, "open")
         assert rig.probe("ShiftLog.leaf") == "notes"
         # read, not typed in, until EDIT
         assert rig.spot("objectName", "notesPad", top=PANE) is None
@@ -696,7 +698,7 @@ def check_order_search_key(rig):
     """The magnifying glass on the log narrows the rack as words are typed,
     cleared cards too, and Escape brings every card back."""
     _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door", "description": "the fan room's"}, {"title": "Paint the door", "open": False}])
-    shown = PANE + ".cards.map(o => o.title).sort()"
+    shown = PANE + ".shown().map(o => o.title).sort()"
     win = _open(rig)
     _orders_tab(rig, win)
     try:
@@ -735,7 +737,7 @@ def check_hang_key_and_search_line(rig):
     _fresh(rig)
     hang = "root.find(%s, 'objectName', 'orderHang')" % PANE
     entry = "root.find(%s, 'objectName', 'orderEntry')" % PANE
-    shown = PANE + ".cards.map(o => o.title).sort()"
+    shown = PANE + ".shown().map(o => o.title).sort()"
 
     def away():
         return rig.spot("objectName", "orderFindSlot", top=PANE) is None
@@ -900,7 +902,7 @@ def check_order_search_key_by_id(rig):
     words, and an order the launcher asks for comes into view through a
     search that hid it."""
     _fresh(rig, BY_ID)
-    shown = PANE + ".cards.map(o => o.id).sort()"
+    shown = PANE + ".shown().map(o => o.id).sort()"
     win = _open(rig)
     _orders_tab(rig, win)
     mark = rig.mark()
@@ -923,7 +925,7 @@ def check_order_search_key_by_id(rig):
         # card is there to be lit
         rig.probe("ShiftLog.seek('my1k2l3m4n5pq')")
         rig.wait_probe(PANE + ".searching", False)
-        rig.wait_probe(PANE + ".cards.some(o => o.id === 'my1k2l3m4n5pq')", True)
+        rig.wait_probe(PANE + ".shown().some(o => o.id === 'my1k2l3m4n5pq')", True)
         assert rig.probe("ShiftLog.sought") == "my1k2l3m4n5pq"
         assert len(_orders(rig)) == 4
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
@@ -1133,7 +1135,12 @@ def _layout(rig, size, scale):
     _keep(rig, "shiftlog-cards-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
     # the cleared card: HANG TAG, REPORT and its SCRAP
     cleared = ["cardTag", "cardReport", "cardScrap"]
-    got = _boxes(rig, VIEW_TEXT + cleared + ["cardId"], "card-o1")
+    # (in view first: the cards are a list, made only near the view, and
+    # under the least size the second is past that)
+    rig.probe("ShiftLog.sought = 'o1'")
+    rig.wait_for(lambda: _boxes(rig, [], "card-o1")["card"] is not None, what="the cleared card in view")
+    rig.probe("ShiftLog.sought = ''")
+    got = _still(rig, lambda: _boxes(rig, VIEW_TEXT + cleared + ["cardId"], "card-o1"), "the cleared card")
     _one_line(got, cleared, what + ", the cleared card's keys")
     _below_above(got, VIEW_TEXT, cleared, what + ", the cleared card")
     # its report: the heading, the time whole and the pencil, in that
@@ -1202,7 +1209,7 @@ def _lit_all_over(rig, win, card, key):
     by = _bottom(got) + 12 - rect[3] if _bottom(got) + 12 > rect[3] else min(0, got[1] - 12)
     if by:
         page = "root.find(%s, 'objectName', 'shiftPage')" % PANE
-        rig.probe("(function(p) { p.contentY = Math.max(0, Math.min(p.contentHeight - p.height, p.contentY + (%d))); })(%s)" % (by, page))
+        rig.probe("(function(p) { p.contentY = Math.max(p.originY, Math.min(p.originY + p.contentHeight - p.height, p.contentY + (%d))); })(%s)" % (by, page))
         got = _still(rig, lambda: _boxes(rig, [key], card)[key], "the key in view")
         assert got[1] >= 0 and _bottom(got) <= rect[3], (card, key, got, rect)
     x0, y0 = rect[0] + got[0], rect[1] + got[1]
@@ -1228,7 +1235,7 @@ def check_tabs_one_at_a_time(rig):
     cards whole again."""
     _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door"}])
     mark = rig.mark()
-    shown = PANE + ".cards.length"
+    shown = PANE + ".shown().length"
     try:
         win = _open(rig)
         tabs = _still(rig, lambda: _boxes(rig, ["leaf-orders", "leaf-log", "leaf-notes"]), "the tabs")
@@ -1344,8 +1351,13 @@ def _groups_lie(rig, win, what):
     for g, ids in IN_GROUP.items():
         cards = [got["card-o%d" % i] for i in ids]
         assert all(cards), (what, g, got)
+        # (a group is its heading and the rows under it, to the next one's)
+        head = got["group-" + g]
+        after = GROUPS.index(g) + 1
+        below = got["group-" + GROUPS[after]] if after < len(GROUPS) else None
         for c in cards:
-            assert _inside(c, got["group-" + g]), "%s: a card of %s is outside its group: %s %s" % (what, g, c, got["group-" + g])
+            assert c[1] >= _bottom(head) and (below is None or _bottom(c) <= below[1]), \
+                "%s: a card of %s is outside its group: %s under %s, over %s" % (what, g, c, head, below)
             assert c[2] == wide, "%s: a card of %s is %s wide, not %s" % (what, g, c[2], wide)
         # in rows, left to right: the nth is in column n of row n over cols
         rows = [cards[i:i + cols] for i in range(0, len(cards), cols)]
@@ -1394,17 +1406,19 @@ def check_one_page_and_groups_by_urgency(rig):
         # card takes the header, the log and the card up as one
         high, shown = rig.probe("[%s.contentHeight, %s.height]" % (PAGE, PAGE))
         assert high > shown + 100, (high, shown)
-        assert rig.probe(PAGE + ".contentY") == 0
+        # (a list: its top is its origin, over 0 by the sheet's height)
+        top = "(%s.contentY - %s.originY)" % (PAGE, PAGE)
+        assert rig.probe(top) == 0
         rig.move(*_at(rig, win, "card-o0"))
         rig.wheel(2)
-        rig.wait_for(lambda: rig.probe(PAGE + ".contentY") > 0, 5, what="the page to scroll")
+        rig.wait_for(lambda: rig.probe(top) > 0, 5, what="the page to scroll")
         after = _rack(rig)
-        by = round(rig.probe(PAGE + ".contentY"))
+        by = round(rig.probe(top))
         for n in ("shiftHeader", "logSide", "orderRack", "card-o0"):
             assert abs(got[n][1] - after[n][1] - by) <= 1, "%s did not go up with the page (%s): %s to %s" % (n, by, got[n], after[n])
         # a card that is sought comes into view (the oldest routine one,
         # at the foot of its group)
-        rig.probe(PAGE + ".contentY = 0")
+        rig.probe("%s.contentY = %s.originY" % (PAGE, PAGE))
         assert _bottom(_rack(rig)["card-o3"]) > shown, "the card is in view before it is sought"
         rig.probe("ShiftLog.sought = 'o3'")
 
@@ -1423,7 +1437,7 @@ def check_one_page_and_groups_by_urgency(rig):
         assert got["orderEntry"] is None, got
         assert not any(got["group-" + g] for g in GROUPS), got
         assert rig.spot("objectName", "groupHead", top=PANE) is None
-        order = rig.probe(PANE + ".cards.map(o => o.id)")
+        order = rig.probe(PANE + ".shown().map(o => o.id)")
         assert order == ["o0", "o2", "o1", "o8", "o7", "o6", "o5", "o4", "o3", "o9", "o10"], order
         cards = [got["card-" + i] for i in order]
         assert all(cards), got

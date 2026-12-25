@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 import Quickshell
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -77,10 +78,47 @@ Item {
     readonly property date pageDate: ShiftLog.day(ShiftLog.page)
     readonly property bool onToday: ShiftLog.page === ShiftLog.key(Time.now)
     readonly property var notes: ShiftLog.entries(ShiftLog.page)
-    readonly property var cards: {
-        ShiftLog.orders;
-        return ShiftLog.search(searching ? words : "", true);
+    // The rack's rows: the orders searched, sorted, in their groups and
+    // cut into rows of cards (or of the overview's lines) in C++, so the
+    // page is a list that makes only the rows near the view, and a change
+    // to one order changes only its row.
+    WorkOrderRows {
+        id: rows
+
+        orders: ShiftLog.orders
+        priorities: ShiftLog.priorities
+        words: win.searching ? win.words : ""
+        view: win.rackTab
+        grouped: win.grouped
+        // (the overview's lines two to a row at most)
+        columns: win.rackTab === "overview" ? Math.min(win.rackColumns, 2) : win.rackColumns
+        groups: Config.shiftlog.groups
+        folded: ShiftLog.folded
     }
+    // what the rack holds (every card, as sorted, the search's words
+    // kept), and the overview's groups [{ name, orders }]: asked, never
+    // bound (the checks read them)
+    function shown(): var {
+        return rows.shown();
+    }
+    function overviewGroups(): var {
+        return rows.overview();
+    }
+    // the search has words
+    readonly property bool finding: searching && words.trim() !== ""
+    // what a card shows while its row is between two orders
+    readonly property var blank: ({
+            id: "",
+            title: "",
+            description: "",
+            priority: "normal",
+            estimate: "",
+            open: true,
+            created: 0,
+            closed: 0,
+            summary: "",
+            shots: []
+        })
     // a new order from the entry: its title, and the description under it;
     // both are kept when there is no title to hang it by
     function hang(): void {
@@ -130,7 +168,7 @@ Item {
             padText.forceActiveFocus();
             padText.keepCursor();
         } else {
-            page.forceActiveFocus();
+            still.forceActiveFocus();
         }
     }
     // the tabs' box, from the tabs to the log's entry line: one height
@@ -144,39 +182,10 @@ Item {
     readonly property bool grouped: width > height
     readonly property real rackGap: Tokens.t(16)
     readonly property int rackColumns: grouped ? Math.max(1, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
-    // the rack's groups { key, name, cards }, the most pressing first
-    // (standing up: one group with no name, every card, one to a row)
-    readonly property var racks: grouped ? ShiftLog.priorities.slice().reverse().map(p => ({
-                key: p.key,
-                name: p.name,
-                cards: cards.filter(o => o.priority === p.key)
-            })) : [
-        {
-            key: "",
-            name: "",
-            cards: cards
-        }
-    ]
-    // a card's item, by its order's id (null: not on the rack)
-    function cardItem(id: string): Item {
-        const name = "card-" + id;
-        // (the rack's list, a group, its rows, a card)
-        const walk = (it, depth) => {
-            if (it.objectName === name)
-                return it;
-            if (depth < 3)
-                for (const k of it.children) {
-                    const found = walk(k, depth + 1);
-                    if (found)
-                        return found;
-                }
-            return null;
-        };
-        return walk(rackList, 0);
-    }
     // the work order being changed, by id, and what its card's fields
-    // hold: kept here, since every card is made again when any order
-    // changes (the file, a picture arriving)
+    // hold: kept here, since a card is made again when it scrolls out of
+    // the list's reach and back, and its fields are made only while it is
+    // opened
     property string changing: ""
     property string draftTitle: ""
     property string draftText: ""
@@ -204,16 +213,15 @@ Item {
         // the keys back to the new order's title, if it is in view: with
         // the page scrolled past it, what was typed next would go into a
         // box nobody sees (and Enter would hang it)
-        const top = right.y + order.y;
+        const top = order.mapToItem(page.contentItem, 0, 0).y;
         if (win.ordersUp && top + order.height > page.contentY && top < page.contentY + page.height)
             order.forceActiveFocus();
         else
-            page.forceActiveFocus();
+            still.forceActiveFocus();
     }
     // the rack's tab: "tags", the cards, or "overview", every order a line
     // in groups by what its title is about (ShiftLog.groupsOf)
     property string rackTab: "tags"
-    readonly property var overview: rackTab === "overview" ? ShiftLog.groupsOf(cards) : []
     // A cleared card's report, opened by its REPORT key (one at a time):
     // what was done and how long it took. `summing`: the card whose
     // summary is being written, kept here as `changing` is.
@@ -237,13 +245,13 @@ Item {
         summing = "";
         if (save && id !== "" && ShiftLog.setSummary(id, draftSummary))
             Sounds.play("key-up");
-        page.forceActiveFocus();
+        still.forceActiveFocus();
     }
     // the shot bar (a shot in hand) into view: it is part of the page
     function showShotBar(): void {
-        const top = right.y + shotBar.y - Tokens.t(8);
+        const top = shotBar.mapToItem(page.contentItem, 0, 0).y - Tokens.t(8);
         if (page.contentY > top)
-            page.contentY = Math.max(0, top);
+            page.contentY = Math.max(page.originY, top);
     }
     // the card the launcher's search asked for: in view, lit a while
     function reveal(): void {
@@ -256,14 +264,20 @@ Item {
             return;
         }
         // (a search here that hides it is put away first)
-        if (searching && !cards.some(o => o.id === ShiftLog.sought)) {
+        const row = rows.rowOf(ShiftLog.sought);
+        if (row < 0 && searching) {
             search(false);
             Qt.callLater(win.reveal);
             return;
         }
-        const it = cardItem(ShiftLog.sought);
-        if (it)
-            page.contentY = Math.max(0, Math.min(it.mapToItem(page.contentItem, 0, 0).y - Tokens.t(8), page.contentHeight - page.height));
+        // (its row made, then the page put so the card's top is just
+        // under the window's, or as far down as the page goes)
+        if (row >= 0) {
+            page.positionViewAtIndex(row, ListView.Beginning);
+            const it = page.itemAtIndex(row);
+            if (it)
+                page.contentY = Math.max(page.originY, Math.min(it.y + it.lead - Tokens.t(8), page.originY + page.contentHeight - page.height));
+        }
         soughtAway.restart();
     }
     Connections {
@@ -284,7 +298,7 @@ Item {
         // scrolled past the line that says why: said in a toast, the card
         // left where it is
         function onShotErrorChanged(): void {
-            if (ShiftLog.shotError !== "" && (!win.ordersUp || page.contentY > right.y + shotBar.y + shotBar.height))
+            if (ShiftLog.shotError !== "" && (!win.ordersUp || page.contentY > shotBar.mapToItem(page.contentItem, 0, shotBar.height).y))
                 Toasts.show("Shift log", "No picture attached: " + ShiftLog.shotError, "image_not_supported", "error", 4000, "app:shiftlog");
         }
     }
@@ -322,7 +336,7 @@ Item {
         else if (notesUp && notesEditing)
             padText.forceActiveFocus();
         else if (notesUp)
-            page.forceActiveFocus();
+            still.forceActiveFocus();
         else
             entry.forceActiveFocus();
         ShiftLog.pane = win;
@@ -334,9 +348,13 @@ Item {
             ShiftLog.pane = null;
     }
 
-    // the page: everything on it scrolls as one (what is written in it is
-    // put on the sheet inside, so places are taken from `page`)
-    Flickable {
+    // The page: everything on it scrolls as one. A list: what is over the
+    // cards (the header, the tabs and their boxes, TAGS and OVERVIEW) is
+    // the sheet, kept where the list's header is, and the rows of cards (or
+    // of the overview's lines) under it are made only near the view and
+    // used again as it scrolls (what is written in them is put on the
+    // sheet, so places are taken from `page`).
+    ListView {
         id: page
 
         Coast {
@@ -345,310 +363,779 @@ Item {
 
         objectName: "shiftPage"
         anchors.fill: parent
-        focus: true
         clip: true
-        contentHeight: rack.y + rack.height + Tokens.t(20)
         boundsBehavior: Flickable.StopAtBounds
         T.ScrollBar.vertical: SetScrollBar {}
         Keys.onEscapePressed: win.dismissed()
+        // (the keys are the fields' and the page's own: no current row)
+        keyNavigationEnabled: false
+        currentIndex: -1
+        reuseItems: true
+        // (a window's height over and under the view, made as it scrolls)
+        cacheBuffer: Math.max(0, Math.round(height))
+        model: rows
 
-        // ---- header ------------------------------------------------------
-        Item {
-            id: header
+        header: Item {
+            width: page.width
+            height: sheet.height
+        }
+        footer: Item {
+            width: page.width
+            height: Tokens.t(20) + (rows.count === 0 ? Tokens.t(60) : 0)
 
-            objectName: "shiftHeader"
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: page.width - Tokens.t(40)
-            // the keys sit beside the title when they fit, under it when
-            // the window is narrow or the text large; the height follows
-            readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
-            // (stacked, the titles are at the top: not read from titles.y,
-            // which follows this height while they are beside the keys,
-            // and made a binding loop as the two changed over)
-            height: stacked ? titles.implicitHeight + Tokens.t(8) + nav.implicitHeight : Math.max(Tokens.t(44), titles.implicitHeight, nav.implicitHeight)
-
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Colours.hazard
-            }
-            Column {
-                id: titles
-
-                x: Tokens.t(14)
-                y: header.stacked ? 0 : (header.height - implicitHeight) / 2
-                width: header.stacked ? parent.width - x : nav.x - Tokens.t(16) - x
-                spacing: Tokens.t(3)
-
-                Txt {
-                    id: titleTxt
-
-                    text: "SHIFT LOG"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    id: subTxt
-
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: [Qt.formatDate(win.pageDate, "dddd d MMMM yyyy").toUpperCase(), win.notes.length + (win.notes.length === 1 ? " ENTRY" : " ENTRIES"), ShiftLog.openCount + " OPEN ORDERS"].join("  ·  ")
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-                // why the last sync did not go, until the next one
-                Txt {
-                    objectName: "shiftSyncWhy"
-                    visible: ShiftLog.syncFile !== "" && (ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed")
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    text: "SYNC: " + ShiftLog.syncSaid
-                    color: Colours.accent
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-            Row {
-                id: nav
-
-                x: header.stacked ? titles.x : parent.width - width
-                y: header.stacked ? titles.y + titles.implicitHeight + Tokens.t(8) : (header.height - height) / 2
-                spacing: Tokens.t(8)
-
-                SetButton {
-                    glyph: "chevron_left"
-                    text: "PREV"
-                    onClicked: win.turn(-1)
-                }
-                SetButton {
-                    glyph: "today"
-                    text: "TODAY"
-                    enabled: !win.onToday
-                    onClicked: {
-                        win.editing = "";
-                        ShiftLog.page = ShiftLog.key(Time.now);
-                        Sounds.play("tab");
-                    }
-                }
-                SetButton {
-                    glyph: "chevron_right"
-                    text: "NEXT"
-                    onClicked: win.turn(1)
-                }
-                SetButton {
-                    glyph: "calendar_month"
-                    text: "CALENDAR"
-                    visible: Config.calendar.enabled
-                    tone: Colours.hazard
-                    onClicked: Agenda.show(ShiftLog.page)
-                }
-                // the orders carried to and from shiftlog.sync's file; the
-                // key's legend is how the last sync went
-                SetButton {
-                    objectName: "shiftSync"
-                    visible: ShiftLog.syncFile !== ""
-                    enabled: !ShiftLog.syncing
-                    glyph: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? "sync_problem" : "sync"
-                    text: ({
-                            syncing: "SYNCING",
-                            synced: "SYNCED",
-                            current: "UP TO DATE",
-                            refused: "NOT SYNCED",
-                            failed: "NOT SYNCED"
-                        })[ShiftLog.syncState] ?? "SYNC"
-                    tone: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? Colours.accent : ShiftLog.syncState === "syncing" ? Colours.hazard : Colours.coolant
-                    tip: ShiftLog.syncAt > 0 && !ShiftLog.syncing ? `${ShiftLog.syncLine()} (${Qt.formatDateTime(new Date(ShiftLog.syncAt), "hh:mm")}): sync again with ${ShiftLog.syncFile}` : "Merge the work orders with " + ShiftLog.syncFile + ", then commit and push it"
-                    onClicked: ShiftLog.sync()
-                }
+            // (lying down on the tags the groups say it themselves)
+            Txt {
+                x: rack.x + (rack.width - width) / 2
+                y: Tokens.t(24)
+                visible: rows.found === 0 && (!win.grouped || win.rackTab === "overview")
+                text: win.finding ? "NONE FOUND" : "NO WORK ORDERS"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.small
             }
         }
+        delegate: RackRow {}
 
-        // ---- the tabs, and the log and the notes -------------------------
         Item {
-            id: left
+            id: sheet
 
-            objectName: "logSide"
-            x: Tokens.t(20)
-            y: header.y + header.height + Tokens.t(16)
-            width: page.width - Tokens.t(40)
-            // (on the work orders, as high as the new order's boxes, if a
-            // long description makes them higher)
-            height: win.ordersUp ? Math.max(win.logHeight, right.height) : win.logHeight
+            // (in the list's content, to scroll with it: a list does not
+            // take the items written in it there itself)
+            parent: page.contentItem
+            y: page.headerItem?.y ?? 0
+            width: page.width
+            height: rack.y + rack.height
 
-            // the three tabs, one shown at a time
-            Row {
-                id: leaves
+            // ---- header ------------------------------------------------------
+            Item {
+                id: header
 
-                spacing: Tokens.t(6)
+                objectName: "shiftHeader"
+                x: Tokens.t(20)
+                y: Tokens.t(16)
+                width: page.width - Tokens.t(40)
+                // the keys sit beside the title when they fit, under it when
+                // the window is narrow or the text large; the height follows
+                readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
+                // (stacked, the titles are at the top: not read from titles.y,
+                // which follows this height while they are beside the keys,
+                // and made a binding loop as the two changed over)
+                height: stacked ? titles.implicitHeight + Tokens.t(8) + nav.implicitHeight : Math.max(Tokens.t(44), titles.implicitHeight, nav.implicitHeight)
 
-                Repeater {
-                    model: [
-                        {
-                            key: "orders",
-                            name: "WORK ORDERS"
-                        },
-                        {
-                            key: "log",
-                            name: "LOG"
-                        },
-                        {
-                            key: "notes",
-                            name: "NOTES"
-                        }
-                    ]
+                Rectangle {
+                    width: Tokens.t(4)
+                    height: parent.height
+                    color: Colours.hazard
+                }
+                Column {
+                    id: titles
+
+                    x: Tokens.t(14)
+                    y: header.stacked ? 0 : (header.height - implicitHeight) / 2
+                    width: header.stacked ? parent.width - x : nav.x - Tokens.t(16) - x
+                    spacing: Tokens.t(3)
+
+                    Txt {
+                        id: titleTxt
+
+                        text: "SHIFT LOG"
+                        color: Colours.bright
+                        font.pixelSize: Tokens.font.large
+                        font.weight: Font.Bold
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        id: subTxt
+
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: [Qt.formatDate(win.pageDate, "dddd d MMMM yyyy").toUpperCase(), win.notes.length + (win.notes.length === 1 ? " ENTRY" : " ENTRIES"), ShiftLog.openCount + " OPEN ORDERS"].join("  ·  ")
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    // why the last sync did not go, until the next one
+                    Txt {
+                        objectName: "shiftSyncWhy"
+                        visible: ShiftLog.syncFile !== "" && (ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed")
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        text: "SYNC: " + ShiftLog.syncSaid
+                        color: Colours.accent
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+                Row {
+                    id: nav
+
+                    x: header.stacked ? titles.x : parent.width - width
+                    y: header.stacked ? titles.y + titles.implicitHeight + Tokens.t(8) : (header.height - height) / 2
+                    spacing: Tokens.t(8)
 
                     SetButton {
-                        required property var modelData
-                        objectName: "leaf-" + modelData.key
-                        text: modelData.name
-                        tone: Colours.hazard
-                        glyph: ShiftLog.leaf === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
+                        glyph: "chevron_left"
+                        text: "PREV"
+                        onClicked: win.turn(-1)
+                    }
+                    SetButton {
+                        glyph: "today"
+                        text: "TODAY"
+                        enabled: !win.onToday
                         onClicked: {
-                            if (ShiftLog.leaf === modelData.key)
-                                return;
                             win.editing = "";
-                            // (the search lives on the work orders' tab:
-                            // left behind, it would narrow the cards with
-                            // nothing to say so)
-                            if (win.searching) {
-                                win.searching = false;
-                                win.words = "";
-                                finder.text = "";
-                            }
-                            ShiftLog.leaf = modelData.key;
+                            ShiftLog.page = ShiftLog.key(Time.now);
                             Sounds.play("tab");
-                            if (modelData.key === "orders")
-                                order.forceActiveFocus();
-                            else if (modelData.key === "notes" && win.notesEditing)
-                                padText.forceActiveFocus();
-                            else if (modelData.key === "notes")
-                                page.forceActiveFocus();
-                            else
-                                entry.forceActiveFocus();
                         }
+                    }
+                    SetButton {
+                        glyph: "chevron_right"
+                        text: "NEXT"
+                        onClicked: win.turn(1)
+                    }
+                    SetButton {
+                        glyph: "calendar_month"
+                        text: "CALENDAR"
+                        visible: Config.calendar.enabled
+                        tone: Colours.hazard
+                        onClicked: Agenda.show(ShiftLog.page)
+                    }
+                    // the orders carried to and from shiftlog.sync's file; the
+                    // key's legend is how the last sync went
+                    SetButton {
+                        objectName: "shiftSync"
+                        visible: ShiftLog.syncFile !== ""
+                        enabled: !ShiftLog.syncing
+                        glyph: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? "sync_problem" : "sync"
+                        text: ({
+                                syncing: "SYNCING",
+                                synced: "SYNCED",
+                                current: "UP TO DATE",
+                                refused: "NOT SYNCED",
+                                failed: "NOT SYNCED"
+                            })[ShiftLog.syncState] ?? "SYNC"
+                        tone: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? Colours.accent : ShiftLog.syncState === "syncing" ? Colours.hazard : Colours.coolant
+                        tip: ShiftLog.syncAt > 0 && !ShiftLog.syncing ? `${ShiftLog.syncLine()} (${Qt.formatDateTime(new Date(ShiftLog.syncAt), "hh:mm")}): sync again with ${ShiftLog.syncFile}` : "Merge the work orders with " + ShiftLog.syncFile + ", then commit and push it"
+                        onClicked: ShiftLog.sync()
                     }
                 }
             }
 
-            Rectangle {
-                y: leaves.height + Tokens.t(6)
-                width: parent.width
-                height: parent.height - y - (win.notesUp ? 0 : entry.height + Tokens.t(8))
-                visible: !win.ordersUp
-                color: Colours.display
-                border.color: padText.activeFocus && win.notesUp ? Colours.coolant : Colours.displayEdge
-                border.width: 1
+            // ---- the tabs, and the log and the notes -------------------------
+            Item {
+                id: left
 
-                // ---- the notes page: free-form, not dated. Its title bar
-                // holds EDIT, which turns the rendered page into the text
-                // to type in until it is pressed again (DONE)
-                Item {
-                    id: padBar
+                objectName: "logSide"
+                x: Tokens.t(20)
+                y: header.y + header.height + Tokens.t(16)
+                width: page.width - Tokens.t(40)
+                // (on the work orders, as high as the new order's boxes, if a
+                // long description makes them higher)
+                height: win.ordersUp ? Math.max(win.logHeight, right.height) : win.logHeight
 
-                    objectName: "notesBar"
-                    visible: win.notesUp
-                    x: 1
-                    y: 1
-                    width: parent.width - 2
-                    height: Tokens.t(34)
+                // the three tabs, one shown at a time
+                Row {
+                    id: leaves
 
-                    Rectangle {
+                    spacing: Tokens.t(6)
+
+                    Repeater {
+                        model: [
+                            {
+                                key: "orders",
+                                name: "WORK ORDERS"
+                            },
+                            {
+                                key: "log",
+                                name: "LOG"
+                            },
+                            {
+                                key: "notes",
+                                name: "NOTES"
+                            }
+                        ]
+
+                        SetButton {
+                            required property var modelData
+                            objectName: "leaf-" + modelData.key
+                            text: modelData.name
+                            tone: Colours.hazard
+                            glyph: ShiftLog.leaf === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
+                            onClicked: {
+                                if (ShiftLog.leaf === modelData.key)
+                                    return;
+                                win.editing = "";
+                                // (the search lives on the work orders' tab:
+                                // left behind, it would narrow the cards with
+                                // nothing to say so)
+                                if (win.searching) {
+                                    win.searching = false;
+                                    win.words = "";
+                                    finder.text = "";
+                                }
+                                ShiftLog.leaf = modelData.key;
+                                Sounds.play("tab");
+                                if (modelData.key === "orders")
+                                    order.forceActiveFocus();
+                                else if (modelData.key === "notes" && win.notesEditing)
+                                    padText.forceActiveFocus();
+                                else if (modelData.key === "notes")
+                                    still.forceActiveFocus();
+                                else
+                                    entry.forceActiveFocus();
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    y: leaves.height + Tokens.t(6)
+                    width: parent.width
+                    height: parent.height - y - (win.notesUp ? 0 : entry.height + Tokens.t(8))
+                    visible: !win.ordersUp
+                    color: Colours.display
+                    border.color: padText.activeFocus && win.notesUp ? Colours.coolant : Colours.displayEdge
+                    border.width: 1
+
+                    // ---- the notes page: free-form, not dated. Its title bar
+                    // holds EDIT, which turns the rendered page into the text
+                    // to type in until it is pressed again (DONE)
+                    Item {
+                        id: padBar
+
+                        objectName: "notesBar"
+                        visible: win.notesUp
+                        x: 1
+                        y: 1
+                        width: parent.width - 2
+                        height: Tokens.t(34)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Colours.alpha(Colours.hazard, 0.08)
+                        }
+                        Rectangle {
+                            width: Tokens.t(3)
+                            height: parent.height
+                            color: Colours.hazard
+                        }
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 1
+                            color: Colours.displayEdge
+                        }
+                        Txt {
+                            x: Tokens.t(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: padEdit.x - x - Tokens.t(8)
+                            elide: Text.ElideRight
+                            text: win.notesEditing ? "NOTES · EDITING" : "NOTES · MARKDOWN"
+                            label: true
+                            color: win.notesEditing ? Colours.displayCoolant : Colours.displayHazard
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.tracking
+                        }
+                        SetButton {
+                            id: padEdit
+
+                            objectName: "notesEdit"
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.t(4)
+                            anchors.verticalCenter: parent.verticalCenter
+                            enabled: !ShiftLog.notesRefused
+                            text: win.notesEditing ? "DONE" : "EDIT"
+                            glyph: win.notesEditing ? "check" : "edit"
+                            tone: win.notesEditing ? Colours.coolant : Colours.hazard
+                            onClicked: win.editNotes(!win.notesEditing)
+                        }
+                    }
+                    Flickable {
+                        id: pad
+
+                        Coast {
+                            target: pad
+                        }
+
+                        objectName: "notesPage"
+                        visible: win.notesUp
                         anchors.fill: parent
-                        color: Colours.alpha(Colours.hazard, 0.08)
-                    }
-                    Rectangle {
-                        width: Tokens.t(3)
-                        height: parent.height
-                        color: Colours.hazard
-                    }
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: Colours.displayEdge
+                        anchors.margins: 1
+                        anchors.topMargin: padBar.height + 1
+                        clip: true
+                        contentHeight: win.notesEditing ? padText.height : padView.height + Tokens.t(24)
+                        boundsBehavior: Flickable.StopAtBounds
+                        T.ScrollBar.vertical: T.ScrollBar {
+                            width: Tokens.t(6)
+                            contentItem: Rectangle {
+                                color: Colours.edgeStrong
+                            }
+                        }
+
+                        // read: the notes rendered
+                        Markdown {
+                            id: padView
+
+                            objectName: "notesView"
+                            visible: !win.notesEditing
+                            x: Tokens.t(12)
+                            y: Tokens.t(12)
+                            width: pad.width - Tokens.t(28)
+                            form: true
+                            // (laid out only while it is read: not under the
+                            // work orders, nor at each key typed into the page)
+                            text: win.notesUp && !win.notesEditing ? ShiftLog.notes : ""
+                            ink: Colours.displayText
+                            px: Tokens.font.body
+                        }
+                        TextEdit {
+                            id: padText
+
+                            Keys.forwardTo: [padTextVim]
+
+                            VimField {
+                                id: padTextVim
+                                px: n => Tokens.t(n)
+                            }
+
+                            objectName: "notesPad"
+                            visible: win.notesEditing
+                            width: pad.width
+                            height: Math.max(pad.height, implicitHeight)
+                            padding: Tokens.t(12)
+                            rightPadding: Tokens.t(16)
+                            wrapMode: TextEdit.Wrap
+                            textFormat: TextEdit.PlainText
+                            color: Colours.displayText
+                            selectionColor: Colours.coolant
+                            selectedTextColor: Colours.crust
+                            selectByMouse: true
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.body
+                            // (the file can't be read: changes are refused)
+                            readOnly: ShiftLog.notesRefused
+
+                            Component.onCompleted: text = ShiftLog.notes
+                            onTextChanged: ShiftLog.setNotes(text)
+                            Keys.onEscapePressed: win.editNotes(false)
+                            // The cursor kept on the page as it moves, while
+                            // this is the page: rendered, the page is not this
+                            // text's height, and a cursor moved by the window's
+                            // width changing left it scrolled past its end,
+                            // blank.
+                            function keepCursor(): void {
+                                const r = cursorRectangle;
+                                if (r.y < pad.contentY)
+                                    pad.contentY = Math.max(0, r.y - padding);
+                                else if (r.y + r.height > pad.contentY + pad.height)
+                                    pad.contentY = r.y + r.height + padding - pad.height;
+                            }
+                            onCursorRectangleChanged: if (win.notesEditing)
+                                keepCursor()
+
+                            Connections {
+                                target: ShiftLog
+
+                                // (changed in the file by something else)
+                                function onNotesChanged(): void {
+                                    if (padText.text !== ShiftLog.notes)
+                                        padText.text = ShiftLog.notes;
+                                }
+                            }
+                        }
                     }
                     Txt {
-                        x: Tokens.t(12)
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: padEdit.x - x - Tokens.t(8)
-                        elide: Text.ElideRight
-                        text: win.notesEditing ? "NOTES · EDITING" : "NOTES · MARKDOWN"
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: padBar.height / 2
+                        visible: win.notesUp && padText.text === ""
+                        text: win.notesEditing ? "A PAGE FOR ANYTHING · TYPE HERE" : "A PAGE FOR ANYTHING · EDIT TO WRITE"
                         label: true
-                        color: win.notesEditing ? Colours.displayCoolant : Colours.displayHazard
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.small
+                    }
+
+                    ListView {
+                        id: list
+
+                        Coast {
+                            target: list
+                        }
+
+                        visible: !win.notesUp
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        clip: true
+                        model: win.notes
+                        boundsBehavior: Flickable.StopAtBounds
+                        T.ScrollBar.vertical: T.ScrollBar {
+                            width: Tokens.t(6)
+                            contentItem: Rectangle {
+                                color: Colours.edgeStrong
+                            }
+                        }
+
+                        delegate: Item {
+                            id: note
+
+                            objectName: "note-" + modelData.id
+                            required property var modelData
+                            required property int index
+                            readonly property bool changing: win.editing === modelData.id
+
+                            width: ListView.view.width
+                            height: Math.max(Tokens.t(34), body.implicitHeight + Tokens.t(16))
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: note.changing ? Colours.surface0 : hit.containsMouse ? Colours.surface1 : "transparent"
+                            }
+                            // the ruled line of the page
+                            Rectangle {
+                                y: parent.height - 1
+                                width: parent.width
+                                height: 1
+                                color: Colours.alpha(Colours.displayEdge, 0.6)
+                            }
+                            Txt {
+                                id: at
+
+                                x: Tokens.t(12)
+                                y: Tokens.t(9)
+                                text: note.modelData.at
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.small
+                                // (on the glass: lit, not printed)
+                                color: Colours.displayHazard
+                            }
+                            Txt {
+                                id: body
+
+                                visible: !note.changing
+                                x: Tokens.t(70)
+                                y: Tokens.t(8)
+                                width: parent.width - x - Tokens.t(72)
+                                text: note.modelData.text
+                                wrapMode: Text.Wrap
+                                color: Colours.displayText
+                                font.pixelSize: Tokens.font.body
+                            }
+                            MouseArea {
+                                id: hit
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: !note.changing
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    win.editing = note.modelData.id;
+                                    Sounds.play("tick");
+                                }
+                            }
+                            SetField {
+                                id: change
+
+                                visible: note.changing
+                                x: Tokens.t(66)
+                                y: Tokens.t(4)
+                                width: parent.width - x - Tokens.t(72)
+                                scratch: true
+
+                                TimeMark {}
+
+                                onVisibleChanged: if (visible) {
+                                    text = note.modelData.at + " " + note.modelData.text;
+                                    forceActiveFocus();
+                                    selectAll();
+                                }
+                                Keys.onEscapePressed: {
+                                    win.editing = "";
+                                    entry.forceActiveFocus();
+                                }
+                                onAccepted: {
+                                    const m = /^([01]\d|2[0-3])[:.]([0-5]\d)\s*(.*)$/.exec(text.trim());
+                                    ShiftLog.edit(ShiftLog.page, note.modelData.id, m ? m[3] : text, m ? m[1] + ":" + m[2] : "");
+                                    win.editing = "";
+                                    Sounds.play("key-up");
+                                    entry.forceActiveFocus();
+                                }
+                            }
+                            // change it (a click on the note does the same)
+                            Icon {
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.t(42)
+                                y: Tokens.t(8)
+                                text: "edit"
+                                size: 18
+                                visible: !note.changing && (hit.containsMouse || strike.containsMouse || pencil.containsMouse)
+                                color: pencil.containsMouse ? Colours.coolant : Colours.label
+
+                                MouseArea {
+                                    id: pencil
+
+                                    anchors.fill: parent
+                                    anchors.margins: -Tokens.t(4)
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        win.editing = note.modelData.id;
+                                        Sounds.play("tick");
+                                    }
+                                }
+                            }
+                            // strike it out
+                            Icon {
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.t(14)
+                                y: Tokens.t(8)
+                                text: "close"
+                                size: 18
+                                visible: hit.containsMouse || strike.containsMouse || pencil.containsMouse || note.changing
+                                color: strike.containsMouse ? Colours.accent : Colours.label
+
+                                MouseArea {
+                                    id: strike
+
+                                    anchors.fill: parent
+                                    anchors.margins: -Tokens.t(4)
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        win.editing = "";
+                                        ShiftLog.remove(ShiftLog.page, note.modelData.id);
+                                        Sounds.play("dismiss");
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Txt {
+                        anchors.centerIn: parent
+                        visible: win.notes.length === 0 && !win.notesUp
+                        text: win.onToday ? "NOTHING LOGGED THIS SHIFT" : "NOTHING LOGGED THIS DAY"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.small
+                    }
+                }
+
+                SetField {
+                    id: entry
+
+                    objectName: "logEntry"
+                    anchors.bottom: parent.bottom
+                    visible: !win.notesUp && !win.ordersUp
+                    width: parent.width
+                    implicitHeight: Tokens.t(32)
+                    scratch: true
+
+                    TimeMark {}
+
+                    hint: win.onToday ? "Log an entry, Enter to write it (06:40 … to stamp it earlier)" : "An entry for this day: 06:40 … stamps it with a time"
+                    onAccepted: {
+                        win.write(text);
+                        text = "";
+                        list.positionViewAtEnd();
+                    }
+                }
+            }
+
+            // ---- the work orders' tab: over the log's place, its heading in
+            // the tabs' row --------------------------------------------------
+            Item {
+                id: right
+
+                x: left.x
+                y: left.y
+                width: left.width
+                visible: win.ordersUp
+                // (to the priorities, or to the shot bar under them when it
+                // holds something)
+                height: shotBar.height > 0 ? shotBar.y + shotBar.height : prios.y + prios.height
+
+                // the heading's row, beside the tabs: how many were found
+                // (while a search has words), the search key at its right end
+                // and, from under the key leftwards, the search line
+                Item {
+                    id: woHead
+
+                    // how far out the search line is, 0 to 1
+                    property real out: win.searching ? 1 : 0
+                    // the line's whole length: from the tally to the key (room
+                    // for a tally of three figures, not the one there: the line
+                    // must not move as the count is typed up)
+                    readonly property real reach: Math.max(0, width - Math.max(woName.advanceWidth, woTitle.width) - searchKey.width - Tokens.t(6) - Tokens.t(10))
+
+                    // (beside the tabs, which name it)
+                    x: leaves.width + Tokens.t(12)
+                    width: parent.width - x
+                    height: searchKey.height
+
+                    Behavior on out {
+                        enabled: win.visible
+
+                        Anim {}
+                    }
+
+                    TextMetrics {
+                        id: woName
+
+                        font: woTitle.font
+                        text: "000 FOUND"
+                    }
+                    Txt {
+                        id: woTitle
+
+                        objectName: "orderTally"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: win.finding ? rows.found + " FOUND" : ""
+                        label: true
+                        color: win.finding ? Colours.coolant : Colours.label
                         font.pixelSize: Tokens.font.tiny
                         font.letterSpacing: Tokens.font.tracking
                     }
-                    SetButton {
-                        id: padEdit
+                    Item {
+                        objectName: "orderFindSlot"
+                        anchors.right: searchKey.left
+                        anchors.rightMargin: Tokens.t(6)
+                        // (the servo's curve runs a little past its ends)
+                        width: Math.round(woHead.reach * Math.min(1, Math.max(0, woHead.out)))
+                        height: parent.height
+                        // (not `> 0`: the curve's last settling would show a
+                        // sliver of it again as it is put away)
+                        visible: win.searching || woHead.out > 0.01
+                        clip: true
 
-                        objectName: "notesEdit"
+                        SetField {
+                            id: finder
+
+                            objectName: "orderFind"
+                            width: woHead.reach
+                            scratch: true
+                            hint: "Search: words, or an ID"
+                            onTextChanged: win.words = text
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Escape) {
+                                    win.search(false);
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+                    }
+                    SetButton {
+                        id: searchKey
+
+                        objectName: "orderSearch"
                         anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(4)
-                        anchors.verticalCenter: parent.verticalCenter
-                        enabled: !ShiftLog.notesRefused
-                        text: win.notesEditing ? "DONE" : "EDIT"
-                        glyph: win.notesEditing ? "check" : "edit"
-                        tone: win.notesEditing ? Colours.coolant : Colours.hazard
-                        onClicked: win.editNotes(!win.notesEditing)
+                        width: Tokens.t(34)
+                        glyph: win.searching ? "search_off" : "search"
+                        tone: Colours.coolant
+                        tip: win.searching ? "Put the search away" : "Search the work orders"
+                        onClicked: {
+                            win.search(!win.searching);
+                            Sounds.play("tick");
+                        }
                     }
                 }
-                Flickable {
-                    id: pad
+                SetField {
+                    id: order
 
-                    Coast {
-                        target: pad
+                    objectName: "orderEntry"
+                    y: Math.max(woHead.height, leaves.height) + Tokens.t(6)
+                    width: parent.width - hangKey.width - Tokens.t(6)
+                    scratch: true
+                    hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
+                    onAccepted: win.hang()
+                    Keys.onTabPressed: orderDesc.forceActiveFocus()
+                }
+                // The key that hangs what is written, beside the title: dim
+                // until there is a title to hang it by, then lit in the colour
+                // of the priority picked. A click leaves the writing where it
+                // is (hang() gives the title the cursor again).
+                T.Button {
+                    id: hangKey
+
+                    readonly property color tone: win.prioColour(win.priority)
+
+                    objectName: "orderHang"
+                    anchors.right: parent.right
+                    y: order.y
+                    text: "HANG"
+                    enabled: order.text.trim() !== ""
+                    implicitHeight: Tokens.t(26)
+                    implicitWidth: hangFace.implicitWidth + Tokens.t(10) * 2
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    opacity: enabled ? 1 : 0.4
+                    onPressed: Sounds.play("key-down")
+                    onClicked: win.hang()
+
+                    background: CutBox {
+                        tl: Tokens.t(5)
+                        br: Tokens.t(5)
+                        color: !hangKey.enabled ? Colours.base : Colours.alpha(hangKey.tone, hangKey.down ? 0.45 : hangKey.hovered ? 0.38 : 0.3)
+                        borderColor: hangKey.enabled ? hangKey.tone : Colours.edge
+
+                        FocusRing {
+                            on: hangKey.visualFocus
+                        }
                     }
+                    contentItem: Item {
+                        Row {
+                            id: hangFace
 
-                    objectName: "notesPage"
-                    visible: win.notesUp
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    anchors.topMargin: padBar.height + 1
-                    clip: true
-                    contentHeight: win.notesEditing ? padText.height : padView.height + Tokens.t(24)
-                    boundsBehavior: Flickable.StopAtBounds
-                    T.ScrollBar.vertical: T.ScrollBar {
-                        width: Tokens.t(6)
-                        contentItem: Rectangle {
-                            color: Colours.edgeStrong
+                            anchors.centerIn: parent
+                            spacing: Tokens.t(6)
+
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "label"
+                                size: Tokens.ti(15)
+                                color: hangKey.enabled ? Colours.bright : Colours.label
+                            }
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: hangKey.text
+                                label: true
+                                color: hangKey.enabled ? Colours.bright : Colours.label
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: 1.2
+                            }
                         }
                     }
 
-                    // read: the notes rendered
-                    Markdown {
-                        id: padView
-
-                        objectName: "notesView"
-                        visible: !win.notesEditing
-                        x: Tokens.t(12)
-                        y: Tokens.t(12)
-                        width: pad.width - Tokens.t(28)
-                        form: true
-                        text: ShiftLog.notes
-                        ink: Colours.displayText
-                        px: Tokens.font.body
+                    SetTip {
+                        want: hangKey.hovered && hangKey.enabled && !hangKey.down
+                        text: "Hang the order (Enter in its title)"
                     }
-                    TextEdit {
-                        id: padText
+                }
+                // the new order's description, if it needs one
+                Rectangle {
+                    id: orderDescBox
 
-                        Keys.forwardTo: [padTextVim]
+                    y: order.y + order.height + Tokens.t(6)
+                    width: parent.width
+                    // (it takes what the tabs' height leaves over the
+                    // priorities)
+                    height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
+                    color: Colours.display
+                    border.width: 1
+                    border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
+
+                    TextEdit {
+                        id: orderDesc
+
+                        Keys.forwardTo: [orderDescVim]
 
                         VimField {
-                            id: padTextVim
+                            id: orderDescVim
                             px: n => Tokens.t(n)
                         }
 
-                        objectName: "notesPad"
-                        visible: win.notesEditing
-                        width: pad.width
-                        height: Math.max(pad.height, implicitHeight)
-                        padding: Tokens.t(12)
-                        rightPadding: Tokens.t(16)
+                        objectName: "orderDescription"
+                        anchors.fill: parent
+                        padding: Tokens.t(8)
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
                         color: Colours.displayText
@@ -656,798 +1143,355 @@ Item {
                         selectedTextColor: Colours.crust
                         selectByMouse: true
                         font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.body
-                        // (the file can't be read: changes are refused)
-                        readOnly: ShiftLog.notesRefused
-
-                        Component.onCompleted: text = ShiftLog.notes
-                        onTextChanged: ShiftLog.setNotes(text)
-                        Keys.onEscapePressed: win.editNotes(false)
-                        // The cursor kept on the page as it moves, while
-                        // this is the page: rendered, the page is not this
-                        // text's height, and a cursor moved by the window's
-                        // width changing left it scrolled past its end,
-                        // blank.
-                        function keepCursor(): void {
-                            const r = cursorRectangle;
-                            if (r.y < pad.contentY)
-                                pad.contentY = Math.max(0, r.y - padding);
-                            else if (r.y + r.height > pad.contentY + pad.height)
-                                pad.contentY = r.y + r.height + padding - pad.height;
-                        }
-                        onCursorRectangleChanged: if (win.notesEditing)
-                            keepCursor()
-
-                        Connections {
-                            target: ShiftLog
-
-                            // (changed in the file by something else)
-                            function onNotesChanged(): void {
-                                if (padText.text !== ShiftLog.notes)
-                                    padText.text = ShiftLog.notes;
-                            }
-                        }
-                    }
-                }
-                Txt {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: padBar.height / 2
-                    visible: win.notesUp && padText.text === ""
-                    text: win.notesEditing ? "A PAGE FOR ANYTHING · TYPE HERE" : "A PAGE FOR ANYTHING · EDIT TO WRITE"
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.small
-                }
-
-                ListView {
-                    id: list
-
-                    Coast {
-                        target: list
-                    }
-
-                    visible: !win.notesUp
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    clip: true
-                    model: win.notes
-                    boundsBehavior: Flickable.StopAtBounds
-                    T.ScrollBar.vertical: T.ScrollBar {
-                        width: Tokens.t(6)
-                        contentItem: Rectangle {
-                            color: Colours.edgeStrong
-                        }
-                    }
-
-                    delegate: Item {
-                        id: note
-
-                        objectName: "note-" + modelData.id
-                        required property var modelData
-                        required property int index
-                        readonly property bool changing: win.editing === modelData.id
-
-                        width: ListView.view.width
-                        height: Math.max(Tokens.t(34), body.implicitHeight + Tokens.t(16))
-
-                        Rectangle {
-                            anchors.fill: parent
-                            color: note.changing ? Colours.surface0 : hit.containsMouse ? Colours.surface1 : "transparent"
-                        }
-                        // the ruled line of the page
-                        Rectangle {
-                            y: parent.height - 1
-                            width: parent.width
-                            height: 1
-                            color: Colours.alpha(Colours.displayEdge, 0.6)
-                        }
-                        Txt {
-                            id: at
-
-                            x: Tokens.t(12)
-                            y: Tokens.t(9)
-                            text: note.modelData.at
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.small
-                            // (on the glass: lit, not printed)
-                            color: Colours.displayHazard
-                        }
-                        Txt {
-                            id: body
-
-                            visible: !note.changing
-                            x: Tokens.t(70)
-                            y: Tokens.t(8)
-                            width: parent.width - x - Tokens.t(72)
-                            text: note.modelData.text
-                            wrapMode: Text.Wrap
-                            color: Colours.displayText
-                            font.pixelSize: Tokens.font.body
-                        }
-                        MouseArea {
-                            id: hit
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            enabled: !note.changing
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                win.editing = note.modelData.id;
-                                Sounds.play("tick");
-                            }
-                        }
-                        SetField {
-                            id: change
-
-                            visible: note.changing
-                            x: Tokens.t(66)
-                            y: Tokens.t(4)
-                            width: parent.width - x - Tokens.t(72)
-                            scratch: true
-
-                            TimeMark {}
-
-                            onVisibleChanged: if (visible) {
-                                text = note.modelData.at + " " + note.modelData.text;
-                                forceActiveFocus();
-                                selectAll();
-                            }
-                            Keys.onEscapePressed: {
-                                win.editing = "";
-                                entry.forceActiveFocus();
-                            }
-                            onAccepted: {
-                                const m = /^([01]\d|2[0-3])[:.]([0-5]\d)\s*(.*)$/.exec(text.trim());
-                                ShiftLog.edit(ShiftLog.page, note.modelData.id, m ? m[3] : text, m ? m[1] + ":" + m[2] : "");
-                                win.editing = "";
-                                Sounds.play("key-up");
-                                entry.forceActiveFocus();
-                            }
-                        }
-                        // change it (a click on the note does the same)
-                        Icon {
-                            anchors.right: parent.right
-                            anchors.rightMargin: Tokens.t(42)
-                            y: Tokens.t(8)
-                            text: "edit"
-                            size: 18
-                            visible: !note.changing && (hit.containsMouse || strike.containsMouse || pencil.containsMouse)
-                            color: pencil.containsMouse ? Colours.coolant : Colours.label
-
-                            MouseArea {
-                                id: pencil
-
-                                anchors.fill: parent
-                                anchors.margins: -Tokens.t(4)
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    win.editing = note.modelData.id;
-                                    Sounds.play("tick");
-                                }
-                            }
-                        }
-                        // strike it out
-                        Icon {
-                            anchors.right: parent.right
-                            anchors.rightMargin: Tokens.t(14)
-                            y: Tokens.t(8)
-                            text: "close"
-                            size: 18
-                            visible: hit.containsMouse || strike.containsMouse || pencil.containsMouse || note.changing
-                            color: strike.containsMouse ? Colours.accent : Colours.label
-
-                            MouseArea {
-                                id: strike
-
-                                anchors.fill: parent
-                                anchors.margins: -Tokens.t(4)
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    win.editing = "";
-                                    ShiftLog.remove(ShiftLog.page, note.modelData.id);
-                                    Sounds.play("dismiss");
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Txt {
-                    anchors.centerIn: parent
-                    visible: win.notes.length === 0 && !win.notesUp
-                    text: win.onToday ? "NOTHING LOGGED THIS SHIFT" : "NOTHING LOGGED THIS DAY"
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.small
-                }
-            }
-
-            SetField {
-                id: entry
-
-                objectName: "logEntry"
-                anchors.bottom: parent.bottom
-                visible: !win.notesUp && !win.ordersUp
-                width: parent.width
-                implicitHeight: Tokens.t(32)
-                scratch: true
-
-                TimeMark {}
-
-                hint: win.onToday ? "Log an entry, Enter to write it (06:40 … to stamp it earlier)" : "An entry for this day: 06:40 … stamps it with a time"
-                onAccepted: {
-                    win.write(text);
-                    text = "";
-                    list.positionViewAtEnd();
-                }
-            }
-        }
-
-        // ---- the work orders' tab: over the log's place, its heading in
-        // the tabs' row --------------------------------------------------
-        Item {
-            id: right
-
-            x: left.x
-            y: left.y
-            width: left.width
-            visible: win.ordersUp
-            // (to the priorities, or to the shot bar under them when it
-            // holds something)
-            height: shotBar.height > 0 ? shotBar.y + shotBar.height : prios.y + prios.height
-
-            // the heading's row, beside the tabs: how many were found
-            // (while a search has words), the search key at its right end
-            // and, from under the key leftwards, the search line
-            Item {
-                id: woHead
-
-                // how far out the search line is, 0 to 1
-                property real out: win.searching ? 1 : 0
-                // the line's whole length: from the tally to the key (room
-                // for a tally of three figures, not the one there: the line
-                // must not move as the count is typed up)
-                readonly property real reach: Math.max(0, width - Math.max(woName.advanceWidth, woTitle.width) - searchKey.width - Tokens.t(6) - Tokens.t(10))
-
-                // (beside the tabs, which name it)
-                x: leaves.width + Tokens.t(12)
-                width: parent.width - x
-                height: searchKey.height
-
-                Behavior on out {
-                    enabled: win.visible
-
-                    Anim {}
-                }
-
-                TextMetrics {
-                    id: woName
-
-                    font: woTitle.font
-                    text: "000 FOUND"
-                }
-                Txt {
-                    id: woTitle
-
-                    objectName: "orderTally"
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: win.searching && win.words.trim() !== "" ? win.cards.length + " FOUND" : ""
-                    label: true
-                    color: win.searching && win.words.trim() !== "" ? Colours.coolant : Colours.label
-                    font.pixelSize: Tokens.font.tiny
-                    font.letterSpacing: Tokens.font.tracking
-                }
-                Item {
-                    objectName: "orderFindSlot"
-                    anchors.right: searchKey.left
-                    anchors.rightMargin: Tokens.t(6)
-                    // (the servo's curve runs a little past its ends)
-                    width: Math.round(woHead.reach * Math.min(1, Math.max(0, woHead.out)))
-                    height: parent.height
-                    // (not `> 0`: the curve's last settling would show a
-                    // sliver of it again as it is put away)
-                    visible: win.searching || woHead.out > 0.01
-                    clip: true
-
-                    SetField {
-                        id: finder
-
-                        objectName: "orderFind"
-                        width: woHead.reach
-                        scratch: true
-                        hint: "Search: words, or an ID"
-                        onTextChanged: win.words = text
+                        font.pixelSize: Tokens.font.small
+                        Keys.onTabPressed: order.forceActiveFocus()
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Escape) {
-                                win.search(false);
+                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                win.hang();
                                 event.accepted = true;
                             }
                         }
                     }
+                    Txt {
+                        x: orderDesc.padding
+                        y: orderDesc.padding
+                        width: parent.width - x * 2
+                        visible: orderDesc.text === "" && orderDesc.preeditText === ""
+                        text: "A description, if it needs one (Ctrl+Enter hangs it)"
+                        elide: Text.ElideRight
+                        color: Colours.displayLabel
+                        font.pixelSize: Tokens.font.small
+                        font.italic: true
+                    }
                 }
-                SetButton {
-                    id: searchKey
+                // the new order's priority (wraps only in a column far
+                // narrower than the window lets it be)
+                Flow {
+                    id: prios
 
-                    objectName: "orderSearch"
+                    y: orderDescBox.y + orderDescBox.height + Tokens.t(6)
+                    width: parent.width
+                    spacing: Tokens.t(6)
+
+                    Repeater {
+                        model: ShiftLog.priorities
+
+                        PrioKey {
+                            required property var modelData
+
+                            objectName: "prio-" + modelData.key
+                            key: modelData.key
+                            picked: win.priority === modelData.key
+                            onClicked: {
+                                win.priority = modelData.key;
+                                Sounds.play("tick");
+                            }
+                        }
+                    }
+                }
+
+                // a picture in hand (the darkroom's WORK ORDER), and why the last
+                // one didn't get onto its card
+                Column {
+                    id: shotBar
+
+                    y: prios.y + prios.height + Tokens.t(8)
+                    width: parent.width
+                    spacing: Tokens.t(6)
+
+                    Item {
+                        visible: ShiftLog.offered !== ""
+                        width: parent.width
+                        height: Math.max(Tokens.t(60), handSays.implicitHeight + Tokens.t(16))
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.t(8)
+                            br: Tokens.t(8)
+                            color: Colours.base
+                            borderColor: Colours.hazard
+                        }
+                        Image {
+                            id: handPic
+
+                            x: Tokens.t(8)
+                            y: Tokens.t(8)
+                            width: Tokens.t(72)
+                            height: parent.height - Tokens.t(16)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            sourceSize.width: 288
+                            sourceSize.height: 192
+                            source: ShiftLog.offered !== "" ? "file://" + encodeURI(ShiftLog.shotPath(ShiftLog.offered)) : ""
+                        }
+                        Txt {
+                            id: handSays
+
+                            x: handPic.x + handPic.width + Tokens.t(10)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - x - discard.width - Tokens.t(20)
+                            wrapMode: Text.Wrap
+                            text: "SHOT IN HAND · ATTACH IT WITH A CARD'S AMBER KEY, OR HANG A NEW ORDER WITH IT"
+                            label: true
+                            color: Colours.hazard
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        SetButton {
+                            id: discard
+
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.t(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "DISCARD"
+                            glyph: "delete"
+                            tone: Colours.accent
+                            onClicked: {
+                                ShiftLog.dropOffered();
+                                Sounds.play("lever-off");
+                            }
+                        }
+                    }
+                    Txt {
+                        visible: ShiftLog.shotError !== ""
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "NO PICTURE ATTACHED · " + ShiftLog.shotError.toUpperCase()
+                        label: true
+                        color: Colours.accent
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+            }
+
+            // ---- the rack's tabs, under the log and the new order's boxes: the
+            // cards are the rows under the sheet
+            Item {
+                id: rack
+
+                objectName: "orderRack"
+                x: left.x
+                y: left.y + left.height + Tokens.t(16)
+                width: page.width - Tokens.t(40)
+                // a card's width: the cards of a row share the rack's
+                readonly property real cardWidth: Math.floor((width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
+
+                height: rackTabs.height + Tokens.t(12)
+
+                // TAGS | OVERVIEW
+                Row {
+                    id: rackTabs
+
+                    spacing: Tokens.t(6)
+
+                    Repeater {
+                        model: [
+                            {
+                                key: "tags",
+                                name: "TAGS"
+                            },
+                            {
+                                key: "overview",
+                                name: "OVERVIEW"
+                            }
+                        ]
+
+                        SetButton {
+                            required property var modelData
+                            objectName: "rackTab-" + modelData.key
+                            text: modelData.name
+                            tone: Colours.coolant
+                            glyph: win.rackTab === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
+                            onClicked: {
+                                if (win.rackTab === modelData.key)
+                                    return;
+                                win.rackTab = modelData.key;
+                                Sounds.play("tab");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Where the keys go when no field has them (Escape still reaches
+    // the pane): not the page, a list, which as a focus scope would give
+    // them back to the field that had them last.
+    Item {
+        id: still
+
+        focus: true
+        Keys.onEscapePressed: win.dismissed()
+    }
+
+    // A row of the rack (WorkOrderRows): a group's heading (an urgency's
+    // lying down, a title's start on the OVERVIEW), or a row of its cards
+    // (one to a row standing up; as many as have room lying down, one
+    // height, the tallest card's) or of the overview's lines. Made again
+    // for another row as the list scrolls: what it shows follows the row.
+    component RackRow: Item {
+        id: row
+
+        required property int index
+        required property bool head
+        required property string group
+        required property string name
+        required property int size
+        required property int hanging
+        required property bool shut
+        required property bool first
+        required property var orders
+
+        readonly property bool lines: win.rackTab === "overview"
+        // the room over it: between groups, under a heading, between rows
+        readonly property real lead: index === 0 ? 0 : lines ? (head ? Tokens.t(14) : Tokens.t(4)) : !win.grouped ? Tokens.t(8) : head ? Tokens.t(20) : first ? Tokens.t(8) : win.rackGap
+        // the tallest card's own height (asked again as cards are made)
+        property int made: 0
+        readonly property real tallest: {
+            let most = made * 0;
+            for (let k = 0; k < cardsMade.count; k++)
+                most = Math.max(most, cardsMade.itemAt(k)?.own ?? 0);
+            return most;
+        }
+
+        // Kept for another row while out of the list's reach: hidden then,
+        // as the list only stops drawing it, and a hidden one is passed over
+        // by the clicks and by whatever looks for a card by its name.
+        property bool pooled: false
+
+        width: ListView.view?.width ?? 0
+        height: lead + lane.height
+        visible: !pooled
+        ListView.onPooled: pooled = true
+        ListView.onReused: pooled = false
+
+        Item {
+            id: lane
+
+            objectName: !row.head ? "" : row.lines ? "overview-" + row.name : "group-" + row.group
+            x: rack.x
+            y: row.lead
+            width: rack.width
+            height: row.head ? (row.lines ? ovHead.height : groupHead.height) : row.lines ? Tokens.t(26) : row.tallest
+
+            GroupHead {
+                id: groupHead
+
+                visible: row.head && !row.lines
+                width: parent.width
+                name: row.name
+                tone: win.prioColour(row.group)
+                size: row.size
+                tally: win.finding ? row.size : row.hanging
+            }
+            // > PANELS ------------------------------ [02/05]
+            Item {
+                id: ovHead
+
+                objectName: "overviewHead"
+                visible: row.head && row.lines
+                width: parent.width
+                height: Tokens.t(26)
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: ogMouse.containsMouse ? Colours.surface0 : "transparent"
+                }
+                Rectangle {
+                    width: Tokens.t(3)
+                    height: parent.height
+                    color: Colours.coolant
+                }
+                Icon {
+                    id: ogChevron
+
+                    x: Tokens.t(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.shut ? "chevron_right" : "expand_more"
+                    size: Tokens.ti(16)
+                    color: Colours.coolant
+                }
+                Txt {
+                    id: ogName
+
+                    anchors.left: ogChevron.right
+                    anchors.leftMargin: Tokens.t(6)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, ogTally.x - x - Tokens.t(40))
+                    elide: Text.ElideRight
+                    text: row.name
+                    label: true
+                    color: Colours.bright
+                    font.pixelSize: Tokens.font.small
+                    font.letterSpacing: Tokens.font.trackingWide
+                }
+                Rectangle {
+                    anchors.left: ogName.right
+                    anchors.leftMargin: Tokens.t(12)
+                    anchors.right: ogTally.left
+                    anchors.rightMargin: Tokens.t(12)
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 1
+                    color: Colours.alpha(Colours.coolant, 0.4)
+                }
+                // open / all
+                Txt {
+                    id: ogTally
+
+                    objectName: "overviewTally"
                     anchors.right: parent.right
-                    width: Tokens.t(34)
-                    glyph: win.searching ? "search_off" : "search"
-                    tone: Colours.coolant
-                    tip: win.searching ? "Put the search away" : "Search the work orders"
+                    anchors.rightMargin: Tokens.t(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.hanging + " OPEN · " + row.size
+                    label: true
+                    color: Colours.coolant
+                    font.family: Tokens.font.mono
+                    font.pixelSize: Tokens.font.tiny
+                }
+                MouseArea {
+                    id: ogMouse
+
+                    anchors.fill: parent
+                    enabled: ovHead.visible
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        win.search(!win.searching);
+                        ShiftLog.fold(row.name);
                         Sounds.play("tick");
                     }
                 }
             }
-            SetField {
-                id: order
+            Repeater {
+                id: cardsMade
 
-                objectName: "orderEntry"
-                y: Math.max(woHead.height, leaves.height) + Tokens.t(6)
-                width: parent.width - hangKey.width - Tokens.t(6)
-                scratch: true
-                hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
-                onAccepted: win.hang()
-                Keys.onTabPressed: orderDesc.forceActiveFocus()
-            }
-            // The key that hangs what is written, beside the title: dim
-            // until there is a title to hang it by, then lit in the colour
-            // of the priority picked. A click leaves the writing where it
-            // is (hang() gives the title the cursor again).
-            T.Button {
-                id: hangKey
+                // (by count: the row's cards stay as its orders change,
+                // and take the new ones)
+                model: !row.head && !row.lines ? row.orders.length : 0
+                onItemAdded: row.made++
+                onItemRemoved: row.made++
 
-                readonly property color tone: win.prioColour(win.priority)
+                Card {
+                    required property int index
 
-                objectName: "orderHang"
-                anchors.right: parent.right
-                y: order.y
-                text: "HANG"
-                enabled: order.text.trim() !== ""
-                implicitHeight: Tokens.t(26)
-                implicitWidth: hangFace.implicitWidth + Tokens.t(10) * 2
-                hoverEnabled: true
-                focusPolicy: Qt.TabFocus
-                opacity: enabled ? 1 : 0.4
-                onPressed: Sounds.play("key-down")
-                onClicked: win.hang()
-
-                background: CutBox {
-                    tl: Tokens.t(5)
-                    br: Tokens.t(5)
-                    color: !hangKey.enabled ? Colours.base : Colours.alpha(hangKey.tone, hangKey.down ? 0.45 : hangKey.hovered ? 0.38 : 0.3)
-                    borderColor: hangKey.enabled ? hangKey.tone : Colours.edge
-
-                    FocusRing {
-                        on: hangKey.visualFocus
-                    }
-                }
-                contentItem: Item {
-                    Row {
-                        id: hangFace
-
-                        anchors.centerIn: parent
-                        spacing: Tokens.t(6)
-
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "label"
-                            size: Tokens.ti(15)
-                            color: hangKey.enabled ? Colours.bright : Colours.label
-                        }
-                        Txt {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: hangKey.text
-                            label: true
-                            color: hangKey.enabled ? Colours.bright : Colours.label
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: 1.2
-                        }
-                    }
-                }
-
-                SetTip {
-                    want: hangKey.hovered && hangKey.enabled && !hangKey.down
-                    text: "Hang the order (Enter in its title)"
+                    job: row.orders[index] ?? win.blank
+                    x: index * (rack.cardWidth + win.rackGap)
+                    width: rack.cardWidth
+                    height: row.tallest
                 }
             }
-            // the new order's description, if it needs one
-            Rectangle {
-                id: orderDescBox
+            Repeater {
+                model: !row.head && row.lines ? row.orders.length : 0
 
-                y: order.y + order.height + Tokens.t(6)
-                width: parent.width
-                // (it takes what the tabs' height leaves over the
-                // priorities)
-                height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
-                color: Colours.display
-                border.width: 1
-                border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
+                OverviewLine {
+                    required property int index
 
-                TextEdit {
-                    id: orderDesc
+                    readonly property int across: Math.min(win.rackColumns, 2)
 
-                    Keys.forwardTo: [orderDescVim]
-
-                    VimField {
-                        id: orderDescVim
-                        px: n => Tokens.t(n)
-                    }
-
-                    objectName: "orderDescription"
-                    anchors.fill: parent
-                    padding: Tokens.t(8)
-                    wrapMode: TextEdit.Wrap
-                    textFormat: TextEdit.PlainText
-                    color: Colours.displayText
-                    selectionColor: Colours.coolant
-                    selectedTextColor: Colours.crust
-                    selectByMouse: true
-                    font.family: Tokens.font.mono
-                    font.pixelSize: Tokens.font.small
-                    Keys.onTabPressed: order.forceActiveFocus()
-                    Keys.onPressed: event => {
-                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                            win.hang();
-                            event.accepted = true;
-                        }
-                    }
+                    job: row.orders[index] ?? win.blank
+                    width: across > 1 ? Math.floor((lane.width - Tokens.t(4) * (across - 1)) / across) : lane.width
+                    x: index * (width + Tokens.t(4))
                 }
-                Txt {
-                    x: orderDesc.padding
-                    y: orderDesc.padding
-                    width: parent.width - x * 2
-                    visible: orderDesc.text === "" && orderDesc.preeditText === ""
-                    text: "A description, if it needs one (Ctrl+Enter hangs it)"
-                    elide: Text.ElideRight
-                    color: Colours.displayLabel
-                    font.pixelSize: Tokens.font.small
-                    font.italic: true
-                }
-            }
-            // the new order's priority (wraps only in a column far
-            // narrower than the window lets it be)
-            Flow {
-                id: prios
-
-                y: orderDescBox.y + orderDescBox.height + Tokens.t(6)
-                width: parent.width
-                spacing: Tokens.t(6)
-
-                Repeater {
-                    model: ShiftLog.priorities
-
-                    PrioKey {
-                        required property var modelData
-
-                        objectName: "prio-" + modelData.key
-                        key: modelData.key
-                        picked: win.priority === modelData.key
-                        onClicked: {
-                            win.priority = modelData.key;
-                            Sounds.play("tick");
-                        }
-                    }
-                }
-            }
-
-            // a picture in hand (the darkroom's WORK ORDER), and why the last
-            // one didn't get onto its card
-            Column {
-                id: shotBar
-
-                y: prios.y + prios.height + Tokens.t(8)
-                width: parent.width
-                spacing: Tokens.t(6)
-
-                Item {
-                    visible: ShiftLog.offered !== ""
-                    width: parent.width
-                    height: Math.max(Tokens.t(60), handSays.implicitHeight + Tokens.t(16))
-
-                    CutBox {
-                        anchors.fill: parent
-                        tl: Tokens.t(8)
-                        br: Tokens.t(8)
-                        color: Colours.base
-                        borderColor: Colours.hazard
-                    }
-                    Image {
-                        id: handPic
-
-                        x: Tokens.t(8)
-                        y: Tokens.t(8)
-                        width: Tokens.t(72)
-                        height: parent.height - Tokens.t(16)
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        cache: false
-                        sourceSize.width: 288
-                        sourceSize.height: 192
-                        source: ShiftLog.offered !== "" ? "file://" + encodeURI(ShiftLog.shotPath(ShiftLog.offered)) : ""
-                    }
-                    Txt {
-                        id: handSays
-
-                        x: handPic.x + handPic.width + Tokens.t(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - x - discard.width - Tokens.t(20)
-                        wrapMode: Text.Wrap
-                        text: "SHOT IN HAND · ATTACH IT WITH A CARD'S AMBER KEY, OR HANG A NEW ORDER WITH IT"
-                        label: true
-                        color: Colours.hazard
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                    SetButton {
-                        id: discard
-
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(8)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "DISCARD"
-                        glyph: "delete"
-                        tone: Colours.accent
-                        onClicked: {
-                            ShiftLog.dropOffered();
-                            Sounds.play("lever-off");
-                        }
-                    }
-                }
-                Txt {
-                    visible: ShiftLog.shotError !== ""
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    text: "NO PICTURE ATTACHED · " + ShiftLog.shotError.toUpperCase()
-                    label: true
-                    color: Colours.accent
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-        }
-
-        // ---- the rack: the cards, under the log and the new order's boxes,
-        // across the page
-        Item {
-            id: rack
-
-            objectName: "orderRack"
-            x: left.x
-            y: left.y + left.height + Tokens.t(16)
-            width: page.width - Tokens.t(40)
-            // a card's width: the cards of a row share the rack's
-            readonly property real cardWidth: Math.floor((width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
-
-            height: rackTabs.height + Tokens.t(12) + Math.max(win.rackTab === "tags" ? rackList.height : overviewList.height, Tokens.t(60))
-
-            // TAGS | OVERVIEW
-            Row {
-                id: rackTabs
-
-                spacing: Tokens.t(6)
-
-                Repeater {
-                    model: [
-                        {
-                            key: "tags",
-                            name: "TAGS"
-                        },
-                        {
-                            key: "overview",
-                            name: "OVERVIEW"
-                        }
-                    ]
-
-                    SetButton {
-                        required property var modelData
-                        objectName: "rackTab-" + modelData.key
-                        text: modelData.name
-                        tone: Colours.coolant
-                        glyph: win.rackTab === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
-                        onClicked: {
-                            if (win.rackTab === modelData.key)
-                                return;
-                            win.rackTab = modelData.key;
-                            Sounds.play("tab");
-                        }
-                    }
-                }
-            }
-
-            // ---- the overview: a group a title prefix, folded by a click
-            // on its heading; a click on a line shows its card
-            Column {
-                id: overviewList
-
-                objectName: "overviewList"
-                visible: win.rackTab === "overview"
-                y: rackTabs.height + Tokens.t(12)
-                width: rack.width
-                spacing: Tokens.t(14)
-
-                Repeater {
-                    model: win.overview
-
-                    Column {
-                        id: og
-
-                        required property var modelData
-                        readonly property bool shut: ShiftLog.folded[modelData.name] === true
-
-                        objectName: "overview-" + modelData.name
-                        width: overviewList.width
-                        spacing: Tokens.t(4)
-
-                        // > PANELS ------------------------------ [02/05]
-                        Item {
-                            objectName: "overviewHead"
-                            width: parent.width
-                            height: Tokens.t(26)
-
-                            Rectangle {
-                                anchors.fill: parent
-                                color: ogMouse.containsMouse ? Colours.surface0 : "transparent"
-                            }
-                            Rectangle {
-                                width: Tokens.t(3)
-                                height: parent.height
-                                color: Colours.coolant
-                            }
-                            Icon {
-                                id: ogChevron
-
-                                x: Tokens.t(8)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: og.shut ? "chevron_right" : "expand_more"
-                                size: Tokens.ti(16)
-                                color: Colours.coolant
-                            }
-                            Txt {
-                                id: ogName
-
-                                anchors.left: ogChevron.right
-                                anchors.leftMargin: Tokens.t(6)
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, ogTally.x - x - Tokens.t(40))
-                                elide: Text.ElideRight
-                                text: og.modelData.name
-                                label: true
-                                color: Colours.bright
-                                font.pixelSize: Tokens.font.small
-                                font.letterSpacing: Tokens.font.trackingWide
-                            }
-                            Rectangle {
-                                anchors.left: ogName.right
-                                anchors.leftMargin: Tokens.t(12)
-                                anchors.right: ogTally.left
-                                anchors.rightMargin: Tokens.t(12)
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 1
-                                color: Colours.alpha(Colours.coolant, 0.4)
-                            }
-                            // open / all
-                            Txt {
-                                id: ogTally
-
-                                objectName: "overviewTally"
-                                anchors.right: parent.right
-                                anchors.rightMargin: Tokens.t(8)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: og.modelData.orders.filter(o => o.open).length + " OPEN · " + og.modelData.orders.length
-                                label: true
-                                color: Colours.coolant
-                                font.family: Tokens.font.mono
-                                font.pixelSize: Tokens.font.tiny
-                            }
-                            MouseArea {
-                                id: ogMouse
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    ShiftLog.fold(og.modelData.name);
-                                    Sounds.play("tick");
-                                }
-                            }
-                        }
-                        Flow {
-                            visible: !og.shut
-                            width: parent.width
-                            spacing: Tokens.t(4)
-
-                            Repeater {
-                                model: og.shut ? [] : og.modelData.orders
-
-                                OverviewLine {
-                                    width: win.rackColumns > 1 ? Math.floor((overviewList.width - Tokens.t(4) * (Math.min(win.rackColumns, 2) - 1)) / Math.min(win.rackColumns, 2)) : overviewList.width
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column {
-                id: rackList
-
-                visible: win.rackTab === "tags"
-                y: rackTabs.height + Tokens.t(12)
-                width: rack.width
-                spacing: Tokens.t(20)
-
-                Repeater {
-                    model: win.racks
-
-                    Column {
-                        id: group
-
-                        required property var modelData
-
-                        objectName: "group-" + modelData.key
-                        width: rack.width
-                        spacing: Tokens.t(8)
-
-                        GroupHead {
-                            visible: group.modelData.key !== ""
-                            width: parent.width
-                            name: group.modelData.name
-                            tone: win.prioColour(group.modelData.key)
-                            cards: group.modelData.cards
-                        }
-                        Flow {
-                            id: groupRows
-
-                            // the height of the row a card is in: its
-                            // tallest card's own
-                            function rowHeight(i: int): real {
-                                const from = i - i % win.rackColumns;
-                                // (asked again as the cards are made)
-                                let most = made * 0;
-                                for (let k = from; k < from + win.rackColumns && k < groupCards.count; k++)
-                                    most = Math.max(most, groupCards.itemAt(k)?.own ?? 0);
-                                return most;
-                            }
-
-                            // how many times a card was made or went
-                            property int made: 0
-
-                            visible: group.modelData.cards.length > 0
-                            width: parent.width
-                            // (standing up the cards are as close as
-                            // they were: there is nothing beside them)
-                            spacing: win.grouped ? win.rackGap : Tokens.t(8)
-
-                            Repeater {
-                                id: groupCards
-
-                                model: group.modelData.cards
-                                onItemAdded: groupRows.made++
-                                onItemRemoved: groupRows.made++
-
-                                Card {
-                                    required property int index
-
-                                    width: rack.cardWidth
-                                    // (one to a row: its own, and nothing asked of the others)
-                                    height: win.rackColumns > 1 ? Math.max(own, groupRows.rowHeight(index)) : own
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // (standing up: the groups say it themselves)
-            Txt {
-                x: (rack.width - width) / 2
-                y: rackTabs.height + Tokens.t(36)
-                visible: win.cards.length === 0 && (!win.grouped || win.rackTab === "overview")
-                text: win.searching && win.words.trim() !== "" ? "NONE FOUND" : "NO WORK ORDERS"
-                label: true
-                color: Colours.engraving
-                font.pixelSize: Tokens.font.small
             }
         }
     }
@@ -1460,16 +1504,16 @@ Item {
     component OverviewLine: Item {
         id: ol
 
-        required property var modelData
-        readonly property color tone: modelData.open ? win.prioColour(modelData.priority) : Colours.label
+        property var job: win.blank
+        readonly property color tone: job.open ? win.prioColour(job.priority) : Colours.label
         readonly property string rest: {
-            const a = ShiftLog.about(modelData.title);
-            return a !== "" ? modelData.title.slice(modelData.title.indexOf(":") + 1).trim() : modelData.title;
+            const a = ShiftLog.about(job.title);
+            return a !== "" ? job.title.slice(job.title.indexOf(":") + 1).trim() : job.title;
         }
 
-        objectName: "overviewLine-" + modelData.id
+        objectName: "overviewLine-" + job.id
         height: Tokens.t(26)
-        opacity: modelData.open ? 1 : 0.6
+        opacity: job.open ? 1 : 0.6
 
         CutBox {
             anchors.fill: parent
@@ -1482,7 +1526,7 @@ Item {
             y: 1
             width: Tokens.t(5)
             height: parent.height - 2
-            color: Colours.alpha(ol.tone, ol.modelData.open ? 0.85 : 0.3)
+            color: Colours.alpha(ol.tone, ol.job.open ? 0.85 : 0.3)
         }
         Txt {
             objectName: "overviewTitle"
@@ -1491,9 +1535,9 @@ Item {
             width: olState.x - x - Tokens.t(10)
             elide: Text.ElideRight
             text: ol.rest
-            color: ol.modelData.open ? Colours.bright : Colours.text
+            color: ol.job.open ? Colours.bright : Colours.text
             font.pixelSize: Tokens.font.small
-            font.strikeout: !ol.modelData.open
+            font.strikeout: !ol.job.open
         }
         Txt {
             id: olState
@@ -1502,7 +1546,7 @@ Item {
             anchors.right: olId.visible ? olId.left : parent.right
             anchors.rightMargin: Tokens.t(10)
             anchors.verticalCenter: parent.verticalCenter
-            text: ol.modelData.open ? win.prioName(ol.modelData.priority) : "CLEARED"
+            text: ol.job.open ? win.prioName(ol.job.priority) : "CLEARED"
             label: true
             color: ol.tone
             font.family: Tokens.font.mono
@@ -1517,7 +1561,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(10)
             anchors.verticalCenter: parent.verticalCenter
-            text: ol.modelData.id
+            text: ol.job.id
             color: Colours.engraving
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.tiny
@@ -1532,10 +1576,10 @@ Item {
                 Sounds.play("tab");
                 // (its card still lit from a click just before: the id
                 // does not change, so nothing would bring the card back)
-                if (ShiftLog.sought === ol.modelData.id)
+                if (ShiftLog.sought === ol.job.id)
                     win.reveal();
                 else
-                    ShiftLog.sought = ol.modelData.id;
+                    ShiftLog.sought = ol.job.id;
             }
         }
     }
@@ -1549,12 +1593,13 @@ Item {
 
         property string name
         property color tone
-        property var cards: []
-        readonly property bool finding: win.searching && win.words.trim() !== ""
-        readonly property int tally: finding ? cards.length : cards.filter(o => o.open).length
+        // the orders in the group, and how many to say (those found, or
+        // those hanging)
+        property int size: 0
+        property int tally: 0
 
         objectName: "groupHead"
-        height: Tokens.t(22) + (cards.length === 0 ? Tokens.t(20) : 0)
+        height: Tokens.t(22) + (size === 0 ? Tokens.t(20) : 0)
 
         Item {
             width: parent.width
@@ -1612,8 +1657,8 @@ Item {
         Txt {
             x: Tokens.t(10)
             y: Tokens.t(24)
-            visible: gh.cards.length === 0
-            text: gh.finding ? "NONE FOUND" : "NONE HANGING"
+            visible: gh.size === 0
+            text: win.finding ? "NONE FOUND" : "NONE HANGING"
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
@@ -1799,38 +1844,27 @@ Item {
     component Card: Item {
         id: card
 
-        objectName: "card-" + modelData.id
-        required property var modelData
-        readonly property bool changing: win.changing === modelData.id
+        objectName: "card-" + job.id
+        // the order it shows (one of the file's objects)
+        property var job: win.blank
+        readonly property bool changing: win.changing === job.id
         // the one the launcher's search asked for
-        readonly property bool lit: ShiftLog.sought === modelData.id
-        readonly property color tone: modelData.open ? win.prioColour(changing ? win.draftPriority : modelData.priority) : Colours.label
+        readonly property bool lit: ShiftLog.sought === job.id
+        readonly property color tone: job.open ? win.prioColour(changing ? win.draftPriority : job.priority) : Colours.label
 
         // the height its own writing asks for (on the rack it is its
         // row's: the tallest card's of those beside it)
         readonly property real own: Math.max(Tokens.t(76), body.implicitHeight + Tokens.t(20))
 
-        width: parent?.width ?? 0
         height: own
-        opacity: modelData.open ? 1 : 0.6
-
-        // (made again while it was being changed: the keys back in it)
-        Component.onCompleted: if (changing)
-            titleIn.forceActiveFocus()
-        onChangingChanged: if (changing) {
-            titleIn.text = win.draftTitle;
-            descIn.text = win.draftText;
-            estimateIn.text = win.draftEstimate;
-            titleIn.forceActiveFocus();
-            titleIn.selectAll();
-        }
+        opacity: job.open ? 1 : 0.6
 
         CutBox {
             anchors.fill: parent
             tl: Tokens.t(10)
             br: Tokens.t(10)
             color: card.lit ? Colours.surface1 : Colours.base
-            borderColor: card.lit ? Colours.bright : card.modelData.open ? card.tone : Colours.edge
+            borderColor: card.lit ? Colours.bright : card.job.open ? card.tone : Colours.edge
         }
         // the band and the eyelet the tag hangs from
         Rectangle {
@@ -1838,7 +1872,7 @@ Item {
             y: 1
             width: Tokens.t(30)
             height: parent.height - 2
-            color: Colours.alpha(card.tone, card.modelData.open ? 0.85 : 0.3)
+            color: Colours.alpha(card.tone, card.job.open ? 0.85 : 0.3)
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1851,7 +1885,7 @@ Item {
                 border.width: 1
             }
             HazardStripes {
-                visible: card.modelData.open && card.modelData.priority === "urgent"
+                visible: card.job.open && card.job.priority === "urgent"
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -1878,7 +1912,7 @@ Item {
                     objectName: "cardStatus"
                     width: parent.width
                     elide: Text.ElideRight
-                    text: (card.modelData.open ? "DANGER · DO NOT OPERATE · " : "CLEARED · ") + win.prioName(card.modelData.priority)
+                    text: (card.job.open ? "DANGER · DO NOT OPERATE · " : "CLEARED · ") + win.prioName(card.job.priority)
                     label: true
                     color: card.tone
                     font.pixelSize: Tokens.font.tiny
@@ -1887,25 +1921,25 @@ Item {
                 Txt {
                     objectName: "cardHeading"
                     width: parent.width
-                    text: card.modelData.title
+                    text: card.job.title
                     wrapMode: Text.Wrap
-                    color: card.modelData.open ? Colours.bright : Colours.text
+                    color: card.job.open ? Colours.bright : Colours.text
                     font.pixelSize: Tokens.font.body
-                    font.strikeout: !card.modelData.open
+                    font.strikeout: !card.job.open
 
                     // a click on a hanging card's title opens it to change
                     MouseArea {
                         anchors.fill: parent
-                        enabled: card.modelData.open
+                        enabled: card.job.open
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: win.beginOrder(card.modelData)
+                        onClicked: win.beginOrder(card.job)
                     }
                 }
                 Txt {
                     objectName: "cardSays"
-                    visible: (card.modelData.description ?? "") !== ""
+                    visible: (card.job.description ?? "") !== ""
                     width: parent.width
-                    text: card.modelData.description ?? ""
+                    text: card.job.description ?? ""
                     wrapMode: Text.Wrap
                     maximumLineCount: 10
                     elide: Text.ElideRight
@@ -1916,13 +1950,13 @@ Item {
                 // its pictures: a click opens one, the corner mark held
                 // takes it off (held, so a slip doesn't lose it)
                 Flow {
-                    visible: (card.modelData.shots ?? []).length > 0
+                    visible: (card.job.shots ?? []).length > 0
                     width: parent.width
                     topPadding: Tokens.t(2)
                     spacing: Tokens.t(6)
 
                     Repeater {
-                        model: card.modelData.shots ?? []
+                        model: card.job.shots ?? []
 
                         Item {
                             id: shot
@@ -1994,7 +2028,7 @@ Item {
                                     anchors.fill: parent
                                     pressAndHoldInterval: 600
                                     onPressAndHold: {
-                                        ShiftLog.removeShot(card.modelData.id, shot.modelData);
+                                        ShiftLog.removeShot(card.job.id, shot.modelData);
                                         Sounds.play("lever-off");
                                     }
                                 }
@@ -2003,138 +2037,156 @@ Item {
                     }
                 }
             }
-            // ---- the card opened: its title, description, time to
-            // complete and priority
-            Column {
-                id: editBody
-
-                visible: card.changing
+            // ---- the card opened (made only then): its title, description,
+            // time to complete and priority, and under them SAVE and CANCEL
+            Loader {
+                objectName: "cardEditor"
+                active: card.changing
+                visible: active
                 width: parent.width
-                spacing: Tokens.t(6)
 
-                SetField {
-                    id: titleIn
+                sourceComponent: Column {
+                    spacing: Tokens.t(8)
 
-                    objectName: "cardTitle"
-                    width: parent.width
-                    scratch: true
-                    hint: "Its title"
-                    Component.onCompleted: text = card.changing ? win.draftTitle : ""
-                    onTextEdited: win.draftTitle = text
-                    onAccepted: win.endOrder(true)
-                    Keys.onEscapePressed: win.endOrder(false)
-                    Keys.onTabPressed: descIn.forceActiveFocus()
-                }
-                Rectangle {
-                    objectName: "cardDescriptionBox"
-                    width: parent.width
-                    height: Math.max(Tokens.t(64), descIn.implicitHeight)
-                    color: Colours.display
-                    border.width: 1
-                    border.color: descIn.activeFocus ? Colours.coolant : Colours.displayEdge
+                    // (the drafts are the pane's: the card may have been made
+                    // again while it was being changed. Opened anew, its title
+                    // is picked, to type over.)
+                    Component.onCompleted: {
+                        titleIn.text = win.draftTitle;
+                        descIn.text = win.draftText;
+                        estimateIn.text = win.draftEstimate;
+                        titleIn.forceActiveFocus();
+                        if (win.draftTitle === card.job.title)
+                            titleIn.selectAll();
+                    }
 
-                    TextEdit {
-                        id: descIn
+                    Column {
+                        id: editBody
 
-                        Keys.forwardTo: [descInVim]
+                        width: parent.width
+                        spacing: Tokens.t(6)
 
-                        VimField {
-                            id: descInVim
-                            px: n => Tokens.t(n)
+                        SetField {
+                            id: titleIn
+
+                            objectName: "cardTitle"
+                            width: parent.width
+                            scratch: true
+                            hint: "Its title"
+                            onTextEdited: win.draftTitle = text
+                            onAccepted: win.endOrder(true)
+                            Keys.onEscapePressed: win.endOrder(false)
+                            Keys.onTabPressed: descIn.forceActiveFocus()
                         }
+                        Rectangle {
+                            objectName: "cardDescriptionBox"
+                            width: parent.width
+                            height: Math.max(Tokens.t(64), descIn.implicitHeight)
+                            color: Colours.display
+                            border.width: 1
+                            border.color: descIn.activeFocus ? Colours.coolant : Colours.displayEdge
 
-                        objectName: "cardDescription"
-                        anchors.fill: parent
-                        padding: Tokens.t(8)
-                        wrapMode: TextEdit.Wrap
-                        textFormat: TextEdit.PlainText
-                        color: Colours.displayText
-                        selectionColor: Colours.coolant
-                        selectedTextColor: Colours.crust
-                        selectByMouse: true
-                        font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.small
-                        Component.onCompleted: text = card.changing ? win.draftText : ""
-                        onTextChanged: if (card.changing)
-                            win.draftText = text
-                        Keys.onEscapePressed: win.endOrder(false)
-                        Keys.onTabPressed: estimateIn.forceActiveFocus()
-                        Keys.onPressed: event => {
-                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                                win.endOrder(true);
-                                event.accepted = true;
+                            TextEdit {
+                                id: descIn
+
+                                Keys.forwardTo: [descInVim]
+
+                                VimField {
+                                    id: descInVim
+                                    px: n => Tokens.t(n)
+                                }
+
+                                objectName: "cardDescription"
+                                anchors.fill: parent
+                                padding: Tokens.t(8)
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.PlainText
+                                color: Colours.displayText
+                                selectionColor: Colours.coolant
+                                selectedTextColor: Colours.crust
+                                selectByMouse: true
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.small
+                                onTextChanged: if (card.changing)
+                                    win.draftText = text
+                                Keys.onEscapePressed: win.endOrder(false)
+                                Keys.onTabPressed: estimateIn.forceActiveFocus()
+                                Keys.onPressed: event => {
+                                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                        win.endOrder(true);
+                                        event.accepted = true;
+                                    }
+                                }
+                            }
+                            Txt {
+                                x: descIn.padding
+                                y: descIn.padding
+                                width: parent.width - x * 2
+                                visible: descIn.text === "" && descIn.preeditText === ""
+                                text: "A description, if it needs one (Ctrl+Enter saves)"
+                                elide: Text.ElideRight
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.small
+                                font.italic: true
+                            }
+                        }
+                        // how long it should take: free text, kept short
+                        SetField {
+                            id: estimateIn
+
+                            objectName: "cardEstimateField"
+                            width: parent.width
+                            scratch: true
+                            hint: "Time to complete (2 h, 30 min, half a day)"
+                            maximumLength: ShiftLog.estimateLength
+                            onTextEdited: win.draftEstimate = text
+                            onAccepted: win.endOrder(true)
+                            Keys.onEscapePressed: win.endOrder(false)
+                            Keys.onTabPressed: titleIn.forceActiveFocus()
+                        }
+                        // (wraps only in a card far narrower than the window lets
+                        // one be)
+                        Flow {
+                            width: parent.width
+                            spacing: Tokens.t(6)
+
+                            Repeater {
+                                model: ShiftLog.priorities
+
+                                PrioKey {
+                                    required property var modelData
+
+                                    objectName: "cardPrio-" + modelData.key
+                                    key: modelData.key
+                                    picked: win.draftPriority === modelData.key
+                                    onClicked: {
+                                        win.draftPriority = modelData.key;
+                                        Sounds.play("tick");
+                                    }
+                                }
                             }
                         }
                     }
-                    Txt {
-                        x: descIn.padding
-                        y: descIn.padding
-                        width: parent.width - x * 2
-                        visible: descIn.text === "" && descIn.preeditText === ""
-                        text: "A description, if it needs one (Ctrl+Enter saves)"
-                        elide: Text.ElideRight
-                        color: Colours.displayLabel
-                        font.pixelSize: Tokens.font.small
-                        font.italic: true
-                    }
-                }
-                // how long it should take: free text, kept short
-                SetField {
-                    id: estimateIn
+                    // ---- its keys, in a row: SAVE and CANCEL while it is open
+                    Row {
+                        objectName: "cardEditKeys"
+                        spacing: Tokens.t(6)
 
-                    objectName: "cardEstimateField"
-                    width: parent.width
-                    scratch: true
-                    hint: "Time to complete (2 h, 30 min, half a day)"
-                    maximumLength: ShiftLog.estimateLength
-                    Component.onCompleted: text = card.changing ? win.draftEstimate : ""
-                    onTextEdited: win.draftEstimate = text
-                    onAccepted: win.endOrder(true)
-                    Keys.onEscapePressed: win.endOrder(false)
-                    Keys.onTabPressed: titleIn.forceActiveFocus()
-                }
-                // (wraps only in a card far narrower than the window lets
-                // one be)
-                Flow {
-                    width: parent.width
-                    spacing: Tokens.t(6)
-
-                    Repeater {
-                        model: ShiftLog.priorities
-
-                        PrioKey {
-                            required property var modelData
-
-                            objectName: "cardPrio-" + modelData.key
-                            key: modelData.key
-                            picked: win.draftPriority === modelData.key
-                            onClicked: {
-                                win.draftPriority = modelData.key;
-                                Sounds.play("tick");
-                            }
+                        SetButton {
+                            objectName: "cardSave"
+                            text: "SAVE"
+                            glyph: "check"
+                            tone: Colours.coolant
+                            onClicked: win.endOrder(true)
+                        }
+                        SetButton {
+                            objectName: "cardCancel"
+                            text: "CANCEL"
+                            glyph: "close"
+                            tone: Colours.label
+                            onClicked: win.endOrder(false)
                         }
                     }
-                }
-            }
-            // ---- its keys, in a row: SAVE and CANCEL while it is open
-            Row {
-                objectName: "cardEditKeys"
-                visible: card.changing
-                spacing: Tokens.t(6)
-
-                SetButton {
-                    objectName: "cardSave"
-                    text: "SAVE"
-                    glyph: "check"
-                    tone: Colours.coolant
-                    onClicked: win.endOrder(true)
-                }
-                SetButton {
-                    objectName: "cardCancel"
-                    text: "CANCEL"
-                    glyph: "close"
-                    tone: Colours.label
-                    onClicked: win.endOrder(false)
                 }
             }
             // (out of sight, not just faded, while it is open: keys left
@@ -2151,12 +2203,12 @@ Item {
                     id: tagKey
 
                     objectName: "cardTag"
-                    text: card.modelData.open ? "CLEAR TAG" : "HANG TAG"
-                    glyph: card.modelData.open ? "task_alt" : "label"
-                    tone: card.modelData.open ? Colours.coolant : Colours.hazard
+                    text: card.job.open ? "CLEAR TAG" : "HANG TAG"
+                    glyph: card.job.open ? "task_alt" : "label"
+                    tone: card.job.open ? Colours.coolant : Colours.hazard
                     onClicked: {
-                        ShiftLog.setOpen(card.modelData.id, !card.modelData.open);
-                        Sounds.play(card.modelData.open ? "lever-off" : "lever-on");
+                        ShiftLog.setOpen(card.job.id, !card.job.open);
+                        Sounds.play(card.job.open ? "lever-off" : "lever-on");
                     }
                 }
                 // the shot in hand onto this card, or else the clipboard's
@@ -2165,7 +2217,7 @@ Item {
                     id: shotKey
 
                     objectName: "cardShot"
-                    visible: card.modelData.open
+                    visible: card.job.open
                     width: Tokens.t(30)
                     glyph: ShiftLog.offered !== "" ? "add_photo_alternate" : "content_paste"
                     tone: ShiftLog.offered !== "" ? Colours.hazard : Colours.label
@@ -2173,8 +2225,8 @@ Item {
                     Accessible.name: ShiftLog.offered !== "" ? "ATTACH SHOT" : "PASTE SHOT"
                     onClicked: {
                         if (ShiftLog.offered === "")
-                            ShiftLog.pasteShot(card.modelData.id);
-                        else if (ShiftLog.takeOffered(card.modelData.id))
+                            ShiftLog.pasteShot(card.job.id);
+                        else if (ShiftLog.takeOffered(card.job.id))
                             Sounds.play("lever-on");
                     }
                 }
@@ -2184,21 +2236,21 @@ Item {
                     id: editKey
 
                     objectName: "cardEdit"
-                    visible: card.modelData.open
+                    visible: card.job.open
                     width: Tokens.t(30)
                     glyph: "edit"
                     tip: "Change the title, description, time to complete and priority"
-                    onClicked: win.beginOrder(card.modelData)
+                    onClicked: win.beginOrder(card.job)
                 }
                 MiniHold {
                     objectName: "cardScrap"
-                    visible: card.modelData.open
+                    visible: card.job.open
                     label: "SCRAP"
                     icon: "delete"
                     onActivated: {
-                        if (win.changing === card.modelData.id)
+                        if (win.changing === card.job.id)
                             win.changing = "";
-                        ShiftLog.removeOrder(card.modelData.id);
+                        ShiftLog.removeOrder(card.job.id);
                     }
                 }
                 // a cleared one's report: what was done and the time it
@@ -2206,207 +2258,211 @@ Item {
                 // to keep the row on one line in the narrowest card)
                 SetButton {
                     objectName: "cardReport"
-                    visible: !card.modelData.open
+                    visible: !card.job.open
                     width: Tokens.t(30)
                     Accessible.name: "REPORT"
-                    glyph: win.reading === card.modelData.id ? "expand_less" : "assignment_turned_in"
-                    tone: (card.modelData.summary ?? "") !== "" ? Colours.coolant : Colours.label
+                    glyph: win.reading === card.job.id ? "expand_less" : "assignment_turned_in"
+                    tone: (card.job.summary ?? "") !== "" ? Colours.coolant : Colours.label
                     tip: "REPORT: what was done, and how long it took"
-                    onClicked: win.readReport(card.modelData.id)
+                    onClicked: win.readReport(card.job.id)
                 }
                 // scrapping a cleared one is held, so a slip doesn't lose it
                 HoldButton {
                     objectName: "cardScrap"
-                    visible: !card.modelData.open
+                    visible: !card.job.open
                     width: Tokens.t(110)
                     height: Tokens.t(26)
                     label: "SCRAP"
                     icon: "delete"
                     accent: Colours.accent
                     holdMs: 700
-                    onActivated: ShiftLog.removeOrder(card.modelData.id)
+                    onActivated: ShiftLog.removeOrder(card.job.id)
                 }
             }
             // ---- the report, under the keys: a readout on the glass, the
             // time from hung to cleared and the summary, which its pencil
             // opens to write
-            Display {
-                id: report
-
-                objectName: "cardReportBox"
-                visible: !card.modelData.open && win.reading === card.modelData.id
+            Loader {
+                active: !card.job.open && win.reading === card.job.id
+                visible: active
                 width: parent.width
-                height: visible ? implicitHeight : 0
-                padX: Tokens.t(10)
-                padY: Tokens.t(8)
-                cut: Tokens.t(6)
 
-                readonly property bool writing: win.summing === card.modelData.id
+                sourceComponent: Display {
+                    id: report
 
-                Column {
-                    width: report.width - report.padX * 2
-                    spacing: Tokens.t(6)
+                    objectName: "cardReportBox"
+                    width: parent.width
+                    padX: Tokens.t(10)
+                    padY: Tokens.t(8)
+                    cut: Tokens.t(6)
 
-                    // COMPLETION REPORT ........ TOOK 3 D 4 H  [pencil]
-                    Item {
-                        id: reportHead
+                    readonly property bool writing: win.summing === card.job.id
 
-                        // The time is what is read here: in a card too
-                        // narrow for both, the heading gives way (REPORT)
-                        // and the time is whole.
-                        readonly property bool tight: reportFull.implicitWidth + reportTook.implicitWidth + reportPen.width + Tokens.t(32) > width
-
-                        width: parent.width
-                        height: Math.max(reportName.implicitHeight, reportPen.height)
-
-                        Rectangle {
-                            width: Tokens.t(3)
-                            height: parent.height
-                            color: Colours.displayCoolant
-                        }
-                        // (the long heading, only to measure it)
-                        Txt {
-                            id: reportFull
-
-                            visible: false
-                            text: "COMPLETION REPORT"
-                            label: true
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: Tokens.font.tracking
-                        }
-                        Txt {
-                            id: reportName
-
-                            objectName: "cardReportName"
-                            x: Tokens.t(8)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: reportHead.tight ? "REPORT" : "COMPLETION REPORT"
-                            label: true
-                            color: Colours.displayCoolant
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: Tokens.font.tracking
-                        }
-                        Txt {
-                            id: reportTook
-
-                            objectName: "cardTook"
-                            anchors.right: reportPen.left
-                            anchors.rightMargin: Tokens.t(8)
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(24))
-                            elide: Text.ElideRight
-                            text: "TOOK " + (ShiftLog.took(card.modelData) || "-")
-                            label: true
-                            color: Colours.displayHazard
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        SetButton {
-                            id: reportPen
-
-                            objectName: "cardSummaryEdit"
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: !report.writing
-                            width: Tokens.t(30)
-                            glyph: "edit"
-                            tip: "Write what was done"
-                            onClicked: win.beginSummary(card.modelData)
-                        }
-                    }
-                    Txt {
-                        objectName: "cardSummary"
-                        visible: !report.writing
-                        width: parent.width
-                        text: (card.modelData.summary ?? "") !== "" ? card.modelData.summary : "NO SUMMARY WRITTEN"
-                        wrapMode: Text.Wrap
-                        color: (card.modelData.summary ?? "") !== "" ? Colours.displayText : Colours.displayLabel
-                        font.family: Tokens.font.mono
-                        font.pixelSize: Tokens.font.small
-                    }
-                    // writing it: Ctrl+Enter or SAVE keeps it, Escape
-                    // leaves it as it was
-                    Rectangle {
-                        visible: report.writing
-                        width: parent.width
-                        height: Math.max(Tokens.t(64), summaryIn.implicitHeight)
-                        color: Colours.crust
-                        border.width: 1
-                        border.color: summaryIn.activeFocus ? Colours.displayCoolant : Colours.displayEdge
-
-                        TextEdit {
-                            id: summaryIn
-
-                            objectName: "cardSummaryIn"
-                            anchors.fill: parent
-                            padding: Tokens.t(8)
-                            wrapMode: TextEdit.Wrap
-                            textFormat: TextEdit.PlainText
-                            color: Colours.displayText
-                            selectionColor: Colours.displayCoolant
-                            selectedTextColor: Colours.crust
-                            selectByMouse: true
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.small
-                            // (made again with its card while it is
-                            // written in: the cursor back at the end, not
-                            // before what was typed)
-                            Component.onCompleted: if (report.writing) {
-                                text = win.draftSummary;
-                                forceActiveFocus();
-                                cursorPosition = length;
-                            }
-                            onTextChanged: if (report.writing)
-                                win.draftSummary = text
-                            Keys.onEscapePressed: win.endSummary(false)
-                            Keys.onPressed: event => {
-                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
-                                    win.endSummary(true);
-                                    event.accepted = true;
-                                }
-                            }
-
-                            Connections {
-                                target: report
-
-                                function onWritingChanged(): void {
-                                    if (!report.writing)
-                                        return;
-                                    summaryIn.text = win.draftSummary;
-                                    summaryIn.forceActiveFocus();
-                                    summaryIn.cursorPosition = summaryIn.length;
-                                }
-                            }
-                        }
-                        Txt {
-                            x: summaryIn.padding
-                            y: summaryIn.padding
-                            width: parent.width - x * 2
-                            visible: summaryIn.text === "" && summaryIn.preeditText === ""
-                            text: "What was fixed or built (Ctrl+Enter saves)"
-                            elide: Text.ElideRight
-                            color: Colours.displayLabel
-                            font.pixelSize: Tokens.font.small
-                            font.italic: true
-                        }
-                    }
-                    Row {
-                        visible: report.writing
+                    Column {
+                        width: report.width - report.padX * 2
                         spacing: Tokens.t(6)
 
-                        SetButton {
-                            objectName: "cardSummarySave"
-                            text: "SAVE"
-                            glyph: "check"
-                            tone: Colours.coolant
-                            onClicked: win.endSummary(true)
+                        // COMPLETION REPORT ........ TOOK 3 D 4 H  [pencil]
+                        Item {
+                            id: reportHead
+
+                            // The time is what is read here: in a card too
+                            // narrow for both, the heading gives way (REPORT)
+                            // and the time is whole.
+                            readonly property bool tight: reportFull.implicitWidth + reportTook.implicitWidth + reportPen.width + Tokens.t(32) > width
+
+                            width: parent.width
+                            height: Math.max(reportName.implicitHeight, reportPen.height)
+
+                            Rectangle {
+                                width: Tokens.t(3)
+                                height: parent.height
+                                color: Colours.displayCoolant
+                            }
+                            // (the long heading, only to measure it)
+                            Txt {
+                                id: reportFull
+
+                                visible: false
+                                text: "COMPLETION REPORT"
+                                label: true
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.font.tracking
+                            }
+                            Txt {
+                                id: reportName
+
+                                objectName: "cardReportName"
+                                x: Tokens.t(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: reportHead.tight ? "REPORT" : "COMPLETION REPORT"
+                                label: true
+                                color: Colours.displayCoolant
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.font.tracking
+                            }
+                            Txt {
+                                id: reportTook
+
+                                objectName: "cardTook"
+                                anchors.right: reportPen.left
+                                anchors.rightMargin: Tokens.t(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(24))
+                                elide: Text.ElideRight
+                                text: "TOOK " + (ShiftLog.took(card.job) || "-")
+                                label: true
+                                color: Colours.displayHazard
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            SetButton {
+                                id: reportPen
+
+                                objectName: "cardSummaryEdit"
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !report.writing
+                                width: Tokens.t(30)
+                                glyph: "edit"
+                                tip: "Write what was done"
+                                onClicked: win.beginSummary(card.job)
+                            }
                         }
-                        SetButton {
-                            objectName: "cardSummaryCancel"
-                            text: "CANCEL"
-                            glyph: "close"
-                            tone: Colours.label
-                            onClicked: win.endSummary(false)
+                        Txt {
+                            objectName: "cardSummary"
+                            visible: !report.writing
+                            width: parent.width
+                            text: (card.job.summary ?? "") !== "" ? card.job.summary : "NO SUMMARY WRITTEN"
+                            wrapMode: Text.Wrap
+                            color: (card.job.summary ?? "") !== "" ? Colours.displayText : Colours.displayLabel
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.small
+                        }
+                        // writing it: Ctrl+Enter or SAVE keeps it, Escape
+                        // leaves it as it was
+                        Rectangle {
+                            visible: report.writing
+                            width: parent.width
+                            height: Math.max(Tokens.t(64), summaryIn.implicitHeight)
+                            color: Colours.crust
+                            border.width: 1
+                            border.color: summaryIn.activeFocus ? Colours.displayCoolant : Colours.displayEdge
+
+                            TextEdit {
+                                id: summaryIn
+
+                                objectName: "cardSummaryIn"
+                                anchors.fill: parent
+                                padding: Tokens.t(8)
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.PlainText
+                                color: Colours.displayText
+                                selectionColor: Colours.displayCoolant
+                                selectedTextColor: Colours.crust
+                                selectByMouse: true
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.small
+                                // (made again with its card while it is
+                                // written in: the cursor back at the end, not
+                                // before what was typed)
+                                Component.onCompleted: if (report.writing) {
+                                    text = win.draftSummary;
+                                    forceActiveFocus();
+                                    cursorPosition = length;
+                                }
+                                onTextChanged: if (report.writing)
+                                    win.draftSummary = text
+                                Keys.onEscapePressed: win.endSummary(false)
+                                Keys.onPressed: event => {
+                                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                        win.endSummary(true);
+                                        event.accepted = true;
+                                    }
+                                }
+
+                                Connections {
+                                    target: report
+
+                                    function onWritingChanged(): void {
+                                        if (!report.writing)
+                                            return;
+                                        summaryIn.text = win.draftSummary;
+                                        summaryIn.forceActiveFocus();
+                                        summaryIn.cursorPosition = summaryIn.length;
+                                    }
+                                }
+                            }
+                            Txt {
+                                x: summaryIn.padding
+                                y: summaryIn.padding
+                                width: parent.width - x * 2
+                                visible: summaryIn.text === "" && summaryIn.preeditText === ""
+                                text: "What was fixed or built (Ctrl+Enter saves)"
+                                elide: Text.ElideRight
+                                color: Colours.displayLabel
+                                font.pixelSize: Tokens.font.small
+                                font.italic: true
+                            }
+                        }
+                        Row {
+                            visible: report.writing
+                            spacing: Tokens.t(6)
+
+                            SetButton {
+                                objectName: "cardSummarySave"
+                                text: "SAVE"
+                                glyph: "check"
+                                tone: Colours.coolant
+                                onClicked: win.endSummary(true)
+                            }
+                            SetButton {
+                                objectName: "cardSummaryCancel"
+                                text: "CANCEL"
+                                glyph: "close"
+                                tone: Colours.label
+                                onClicked: win.endSummary(false)
+                            }
                         }
                     }
                 }
@@ -2420,14 +2476,14 @@ Item {
                 spacing: Tokens.t(12)
 
                 Txt {
-                    text: "HUNG " + win.when(card.modelData.created)
+                    text: "HUNG " + win.when(card.job.created)
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                 }
                 Txt {
-                    visible: !card.modelData.open
-                    text: "CLEARED " + win.when(card.modelData.closed)
+                    visible: !card.job.open
+                    text: "CLEARED " + win.when(card.job.closed)
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
@@ -2436,7 +2492,7 @@ Item {
                 // card to change it; opened, its field has it)
                 Row {
                     objectName: "cardEstimate"
-                    visible: (card.modelData.estimate ?? "") !== "" && !card.changing
+                    visible: (card.job.estimate ?? "") !== "" && !card.changing
                     spacing: Tokens.t(4)
 
                     Icon {
@@ -2446,16 +2502,16 @@ Item {
                         color: card.tone
                     }
                     Txt {
-                        text: "TO COMPLETE " + (card.modelData.estimate ?? "").toUpperCase()
+                        text: "TO COMPLETE " + (card.job.estimate ?? "").toUpperCase()
                         label: true
                         color: card.tone
                         font.pixelSize: Tokens.font.tiny
 
                         MouseArea {
                             anchors.fill: parent
-                            enabled: card.modelData.open
+                            enabled: card.job.open
                             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: win.beginOrder(card.modelData)
+                            onClicked: win.beginOrder(card.job)
                         }
                     }
                 }
@@ -2476,7 +2532,7 @@ Item {
                             color: idMouse.containsMouse ? Colours.coolant : Colours.engraving
                         }
                         Txt {
-                            text: "ID " + card.modelData.id
+                            text: "ID " + card.job.id
                             font.family: Tokens.font.mono
                             color: idMouse.containsMouse ? Colours.coolant : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -2489,7 +2545,7 @@ Item {
                         anchors.margins: -Tokens.t(4)
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: win.copyId(card.modelData.id)
+                        onClicked: win.copyId(card.job.id)
                     }
                 }
             }

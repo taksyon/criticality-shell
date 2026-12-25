@@ -732,7 +732,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     Sounds.play("key-down", 0.7);
-                                    ShiftLog.show(root.selKey);
+                                    ShiftLog.show(root.selKey, "log");
                                 }
                             }
                         }
