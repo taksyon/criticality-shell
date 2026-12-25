@@ -33,6 +33,7 @@ AppWindow {
     // where the lister found the pictures, screenshots and recordings
     property string picturesDir: ""
     property string shotsDir: ""
+    property string recsDir: ""
     // "all", "pictures", "shots" or "video"
     property string filter: "all"
     // a folder's `dir`, or "" for every folder
@@ -109,11 +110,64 @@ AppWindow {
         viewing = !!pick && !pick.video;
     }
 
+    // a path the lister may give: absolute, with no empty, "." or ".."
+    // step, a picture anywhere under the pictures, a capture right in its
+    // own folder. Anything else is not listed, however it came.
+    function within(path: string, pics: string, shots: string, recs: string): bool {
+        const steps = path.split("/");
+        if (steps[0] !== "" || steps.slice(1).some(s => s === "" || s === "." || s === ".."))
+            return false;
+        const parent = path.slice(0, path.lastIndexOf("/"));
+        return (!!pics && path.startsWith(pics + "/")) || (!!shots && parent === shots) || (!!recs && parent === recs);
+    }
+
+    // DELETE asks first where the picked file really is: one reached
+    // through a link (find follows the links under the pictures) would
+    // send the linked file to the trash, wherever it lives, so it is
+    // shown but never deleted from here. The folder the file is under may
+    // be a link itself (~/Pictures on another disk): the file's real path
+    // must be that folder's real path with the same steps under it.
+    onConfirmingChanged: {
+        pickReal = "";
+        if (confirming && pick) {
+            resolver.command = ["realpath", "-ez", "--", rootOf(pick.path), pick.path];
+            resolver.running = true;
+        }
+    }
+    // the picked file's real path when it is where it is listed, "?" when
+    // it is not, "" until looked up
+    property string pickReal: ""
+    readonly property bool pickSafe: !!pick && pickReal === pick.path
+
+    // the listed folder a path is under: the pictures, or the screenshots'
+    // or recordings' own folder (the file's parent)
+    function rootOf(path: string): string {
+        return picturesDir && path.startsWith(picturesDir + "/") ? picturesDir : path.slice(0, path.lastIndexOf("/"));
+    }
+
+    Process {
+        id: resolver
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!win.confirming)
+                    return;
+                const [top, real] = text.split("\0");
+                const want = win.pick?.path ?? "";
+                const under = want.slice(win.rootOf(want).length);
+                win.pickReal = real && top && real === top + under ? want : "?";
+            }
+        }
+    }
+
     function remove(): void {
-        if (!pick)
+        if (!pickSafe)
             return;
         const gone = pick.path;
-        Quickshell.execDetached(["sh", "-c", "gio trash -- \"$1\" 2>/dev/null || rm -f -- \"$1\"", "archive-delete", gone]);
+        // (the script asks again, as the file may have changed since; the
+        // trash when there is one, and rm only where there is no gio: a
+        // trash that says no is not a reason to delete for good)
+        Quickshell.execDetached(["sh", "-c", 'r=$(realpath -e -- "$1"; echo x); t=$(realpath -e -- "$2"; echo x); [ "${r%?x}" = "${t%?x}$3" ] || exit 1\nif command -v gio >/dev/null 2>&1; then gio trash -- "$1"; else rm -f -- "$1"; fi', "archive-delete", gone, rootOf(gone), gone.slice(rootOf(gone).length)]);
         Sounds.play("drop");
         const at = picked;
         items = items.filter(f => f.path !== gone);
@@ -137,24 +191,26 @@ vids=$(xdg-user-dir VIDEOS 2>/dev/null)
 [ -n "$recs" ] || recs="$vids/Recordings"
 case $shots in "~"*) shots="$HOME\${shots#\\~}" ;; esac
 case $recs in "~"*) recs="$HOME\${recs#\\~}" ;; esac
-printf '#\\t%s\\t%s\\n' "$pics" "$shots"
+printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
 {
-    [ -d "$pics" ] && find -L "$pics" -mindepth 1 -name '.*' -prune -o -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.svg' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.avif' -o -iname '*.jxl' \\) -printf '%T@\\t%s\\t%p\\n'
+    [ -d "$pics" ] && find -L "$pics" -mindepth 1 -name '.*' -prune -o -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.svg' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.avif' -o -iname '*.jxl' \\) -printf '%T@\\t%s\\t%p\\0'
     for d in "$shots" "$recs"; do
-        [ -d "$d" ] && find "$d" -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' \\) -printf '%T@\\t%s\\t%p\\n'
+        [ -d "$d" ] && find "$d" -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' \\) -printf '%T@\\t%s\\t%p\\0'
     done
-} | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 6000`, "archive", Config.screenshot.directory, Config.recording.directory]
+} | sort -z -rn -t "$(printf '\\t')" -k1,1 | head -z -n 6000`, "archive", Config.screenshot.directory, Config.recording.directory]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.split("\n").filter(l => l);
-                const [, pics, shots] = (lines[0] ?? "").split("\t");
+                // (one entry to a NUL: a name may hold a newline or a tab,
+                // never a NUL, so no name can make a line of its own)
+                const lines = text.split("\0").filter(l => l);
+                const [, pics, shots, recs] = (lines[0] ?? "").split("\t");
                 const home = Quickshell.env("HOME") ?? "";
                 const seen = new Set();
                 const out = [];
                 for (const l of lines.slice(1)) {
                     const [t, s, ...p] = l.split("\t");
                     const path = p.join("\t");
-                    if (seen.has(path))
+                    if (!win.within(path, pics, shots, recs) || seen.has(path))
                         continue;
                     seen.add(path);
                     const name = path.slice(path.lastIndexOf("/") + 1);
@@ -175,6 +231,7 @@ printf '#\\t%s\\t%s\\n' "$pics" "$shots"
                 }
                 win.picturesDir = pics ?? "";
                 win.shotsDir = shots ?? "";
+                win.recsDir = recs ?? "";
                 win.items = out;
                 if (!win.folders.some(f => f.v === win.folder))
                     win.folder = "";
@@ -520,11 +577,12 @@ printf '#\\t%s\\t%s\\n' "$pics" "$shots"
                     spacing: Tokens.s(8)
 
                     Txt {
+                        objectName: "archiveConfirm"
                         width: win.width - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 5 - Tokens.s(110) * 5
                         height: Tokens.s(40)
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideMiddle
-                        text: win.confirming ? "DELETE " + (win.pick?.name ?? "") + "? PRESS DELETE AGAIN" : (win.pick?.path ?? "Pick a capture")
+                        text: !win.confirming ? (win.pick?.path ?? "Pick a capture") : win.pickReal === "?" ? "NOT DELETED HERE: " + (win.pick?.path ?? "") + " IS REACHED THROUGH A LINK" : win.pickReal === "" ? "LOOKING AT " + (win.pick?.path ?? "") : "DELETE " + (win.pick?.path ?? "") + "? PRESS DELETE AGAIN"
                         color: win.confirming ? Colours.hazard : Colours.text
                     }
                     Key {

@@ -9,6 +9,7 @@ go through them, Escape puts the table away and leaves the window; and the
 DARKROOM key takes a picture to the screenshot preview. The pictures are
 made by the check in the rig's own home."""
 
+import json
 import os
 import re
 import struct
@@ -60,10 +61,11 @@ def _names(rig):
     return rig.probe(WIN + ".shown.map(f => f.name)")
 
 
-def _open(rig):
+def _open(rig, count=4):
     rig.ipc("instruments", "archive")
     rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == TITLE], 20, what="the archive's window")
-    rig.wait_probe(WIN + "?.items.length ?? 0", 4, 15)
+    if count:
+        rig.wait_probe(WIN + "?.items.length ?? 0", count, 15)
 
 
 def check_archive_lists_sorts_and_views(rig):
@@ -131,3 +133,70 @@ def check_archive_lists_sorts_and_views(rig):
     # in every window of the tool rack)
     errors = [line for line in rig.log_errors(since=mark) if not re.search(r'QML Panel at .*Binding loop detected for property "implicitWidth"', line)]
     assert not errors, errors
+
+
+def check_archive_refuses_forged_and_linked(rig):
+    """A folder under the pictures whose name holds a newline, a time, a
+    tab, a size and a tab, with folders under it that spell another path,
+    is one entry (its real file), never a forged one for the path it
+    spells; a picture reached through a link is shown but never deleted,
+    and the confirm line names the whole path; a plain one is."""
+    import shutil
+
+    home = rig.probe('Quickshell.env("HOME")')
+    pics = os.path.join(home, "Pictures")
+    victim = os.path.join(home, "victim")
+    outside = os.path.join(home, "outside")
+    forge = os.path.join(pics, "x\n9999999999\t5\t" + home, "victim", "keep.txt\n0\t0\t")
+    made = [victim, outside, os.path.join(pics, "x\n9999999999\t5\t"), os.path.join(pics, "linked"), os.path.join(pics, "plain")]
+    try:
+        os.makedirs(victim, exist_ok=True)
+        keep = os.path.join(victim, "keep.txt")
+        with open(keep, "w") as f:
+            f.write("keep me\n")
+        os.makedirs(forge, exist_ok=True)
+        real = os.path.join(forge, "z.png")
+        _png(real, (20, 20), (1, 2, 3))
+        os.makedirs(outside, exist_ok=True)
+        _png(os.path.join(outside, "far.png"), (20, 20), (9, 9, 9))
+        os.symlink(outside, os.path.join(pics, "linked"))
+        os.makedirs(os.path.join(pics, "plain"), exist_ok=True)
+        plain = os.path.join(pics, "plain", "plain.png")
+        _png(plain, (20, 20), (5, 5, 5))
+        # the four of PICTURES and the three made here
+        # (at least: the old lister made more of them)
+        _open(rig, 0)
+        rig.wait_probe(WIN + ".items.length >= 7", True, 15)
+        paths = rig.probe(WIN + ".items.map(f => f.path)")
+        assert keep not in paths, "a forged entry for %r: %r" % (keep, paths)
+        assert all(p.startswith(pics + "/") for p in paths), paths
+        assert real in paths, paths
+
+        def pick(path):
+            rig.probe("%s.picked = %s.shown.findIndex(f => f.path === %s)" % (WIN, WIN, json.dumps(path)))
+            assert rig.probe(WIN + ".pick.path") == path
+            rig.probe(WIN + ".confirming = true")
+
+        line = "root.find(%s.contentItem, 'objectName', 'archiveConfirm').text" % WIN
+        far = os.path.join(pics, "linked", "far.png")
+        pick(far)
+        rig.wait_probe(WIN + ".pickReal", "?", 5)
+        assert "LINK" in rig.probe(line) and far in rig.probe(line), rig.probe(line)
+        rig.probe(WIN + ".remove()")
+        time.sleep(1)
+        assert os.path.exists(os.path.join(outside, "far.png")), "a linked picture was deleted"
+        assert far in rig.probe(WIN + ".items.map(f => f.path)")
+
+        pick(plain)
+        rig.wait_probe(WIN + ".pickSafe", True, 5)
+        assert rig.probe(line) == "DELETE %s? PRESS DELETE AGAIN" % plain, rig.probe(line)
+        rig.probe(WIN + ".remove()")
+        rig.wait_for(lambda: not os.path.exists(plain), 10, what="the plain picture deleted")
+        assert os.path.exists(keep)
+    finally:
+        rig.ipc("instruments", "close")
+        for d in made:
+            if os.path.islink(d):
+                os.unlink(d)
+            elif os.path.isdir(d):
+                shutil.rmtree(d)
