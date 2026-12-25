@@ -296,7 +296,7 @@ def check_hostile_lines_stay_bounded(rig):
         _feed(rig, [
             dict(_entry(300), MESSAGE=list(b"bad \xff\xfe bytes")),
             _entry(301, message="nul\u0000here"),
-            _entry(302, message="\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061cmarks"),
+            _entry(302, message="\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061c\u200b\u200c\u200d\u2028\u2029\u2060\ufeffmarks"),
             _entry(303, message="\x1b[2J\x1b[H\x1bPq#0\x1b\\\x9b31mcsi\x1b]0;title\x1b\\ end"),
             _entry(304, unit="\u202eevil\x1b[31m.service"),
         ])

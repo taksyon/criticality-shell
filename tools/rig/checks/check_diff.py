@@ -5,6 +5,7 @@ git HEAD or another revision, faults said plainly, a large file compared
 without holding up the shell, more rows than the cap refused, crafted
 names and lines kept in step, and neither file ever written."""
 
+import json
 import os
 import subprocess
 import time
@@ -367,6 +368,10 @@ def check_a_repository_runs_none_of_its_programs(rig):
     _git(repo, "config", "include.path", os.path.join(repo, "more.cfg"))
     _write(os.path.join(repo, ".gitattributes"), "f.txt filter=c\n*.txt filter=i.j\n")
     _write(os.path.join(repo, ".git", "info", "attributes"), "f.txt filter=p\n")
+    # (trusted, so the gate lets it through: this is the model's own guard,
+    # which runs none of them even so)
+    rig.probe("(() => { GitTrust.ask(%s, r => GitTrust.trust(r.top, r.print)); return true; })()" % json.dumps(repo))
+    rig.wait_probe("GitTrust.trusts > 0 && !GitTrust.busy", True, 20)
     for attrs in ("f.txt filter=c\n", "f.txt filter=i.j\n", None):
         if attrs:
             _write(os.path.join(repo, ".gitattributes"), attrs)
@@ -510,4 +515,29 @@ def check_two_files_read_no_repository_settings(rig):
     assert _compare(rig, "open", a, b) == "ready"
     assert _fired(marks) == [], _fired(marks)
     assert rig.probe("ChannelCheck.held") == ""
+    assert not rig.log_errors(since=mark)
+
+
+def check_a_pipe_is_refused_and_a_path_is_the_home_folders(rig):
+    """A pipe given as a channel is refused at once (git waited on one for
+    ever, with the pane left at WORKING), and a path that is not whole is
+    taken from the home folder, as the readers take theirs, never from the
+    folder the shell was started in."""
+    mark = rig.mark()
+    d = os.path.join(rig.home, "pp")
+    os.makedirs(d, exist_ok=True)
+    for name, text in (("a.txt", "one\ntwo\n"), ("b.txt", "one\n2\n")):
+        with open(os.path.join(d, name), "w") as f:
+            f.write(text)
+    pipe = os.path.join(d, "pipe")
+    if not os.path.exists(pipe):
+        os.mkfifo(pipe)
+    try:
+        assert _compare(rig, "open", os.path.join(d, "a.txt"), pipe) == "error"
+        assert "Not a file or a folder" in rig.probe("%s.error" % M), rig.probe("%s.error" % M)
+        assert _compare(rig, "open", pipe, os.path.join(d, "a.txt")) == "error"
+        assert _compare(rig, "open", "pp/a.txt", "pp/b.txt") == "ready", rig.probe("%s.error" % M)
+        assert rig.probe("ChannelCheck.left") == os.path.join(d, "a.txt")
+    finally:
+        rig.ipc("diff", "close")
     assert not rig.log_errors(since=mark)

@@ -643,11 +643,24 @@ void work(const QString &left, const QString &right, const QString &revision, co
         out.error = QStringLiteral("No such file: ") + left;
         return;
     }
+    // (a pipe is never read to its end: git waited on one for ever, and a
+    // device is no file to compare)
+    if (!li.isFile() && !li.isDir()) {
+        out.status = QStringLiteral("error");
+        out.error = QStringLiteral("Not a file or a folder: ") + left;
+        return;
+    }
     Run r;
     if (!right.isEmpty()) {
-        if (!QFileInfo::exists(right)) {
+        const QFileInfo ri(right);
+        if (!ri.exists()) {
             out.status = QStringLiteral("error");
             out.error = QStringLiteral("No such file: ") + right;
+            return;
+        }
+        if (!ri.isFile() && !ri.isDir()) {
+            out.status = QStringLiteral("error");
+            out.error = QStringLiteral("Not a file or a folder: ") + right;
             return;
         }
         out.leftTitle = left;

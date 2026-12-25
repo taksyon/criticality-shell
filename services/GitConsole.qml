@@ -417,7 +417,7 @@ Singleton {
                     current: f[0] === "*",
                     name: f[1] ?? "",
                     hash: f[2] ?? "",
-                    upstream: f[3] ?? "",
+                    upstream: (f[3] ?? "").slice(0, 255),
                     subject: f[4] ?? ""
                 };
             });

@@ -58,7 +58,9 @@ Singleton {
             p = decodeURIComponent(p.slice(7));
         if (p === "~" || p.startsWith("~/"))
             p = Quickshell.env("HOME") + p.slice(1);
-        return p;
+        // (one that is not whole is the home folder's, as the PDF reader
+        // and the Markdown reader take it, never the shell's own folder's)
+        return p === "" || p.startsWith("/") ? p : Quickshell.env("HOME") + "/" + p;
     }
     // ask GitTrust for A's repository, then compare (F5 comes here too, so
     // a filter put in since is caught)

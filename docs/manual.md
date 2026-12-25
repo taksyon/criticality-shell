@@ -1657,9 +1657,9 @@ process) are turned off for every git run, so a file inside a downloaded
 repository is safe to compare against HEAD; a file whose filter changes it
 on the way in is compared as it is on disk.
 
-A file read against git is held first if its repository names programs
-of its own (the same test as the git console's, below): git would run
-its filters or fsmonitor to compare. The pane then says REPOSITORY HELD,
+A file read against git is held first, too, if its repository names
+programs of its own (the same test as the git console's, below), so that
+nothing rests on one guard alone. The pane then says REPOSITORY HELD,
 nothing of git's has run, and OPEN IN CONFIGURATION CONTROL takes you to
 the placard there; once trusted, the comparison runs by itself. A new
 revision, F5 or the window opened again asks again before git runs. Two files

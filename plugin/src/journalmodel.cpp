@@ -377,7 +377,10 @@ QString JournalModel::plain(const QString &s)
         // other controls (C0, DEL, C1), and the marks that reorder text
         // as it is drawn
         if (u < 0x20 || (u >= 0x7f && u <= 0x9f) || (u >= 0x202a && u <= 0x202e) || (u >= 0x2066 && u <= 0x2069) || u == 0x200e || u == 0x200f
-            || u == 0x061c)
+            || u == 0x061c
+            // (and what cannot be seen at all, or breaks the line by itself:
+            // zero-width marks, the line and paragraph separators, a BOM)
+            || (u >= 0x200b && u <= 0x200d) || u == 0x2028 || u == 0x2029 || u == 0x2060 || u == 0xfeff)
             continue;
         out.append(c);
         // (never cut between the two halves of a character)

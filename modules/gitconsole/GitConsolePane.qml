@@ -751,7 +751,11 @@ Item {
                         Txt {
                             visible: pane.picked !== null
                             width: parent.width
-                            wrapMode: Text.Wrap
+                            // (a branch can be set to follow a name of any
+                            // length: two lines of it, no more)
+                            wrapMode: Text.WrapAnywhere
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                             text: pane.picked ? (pane.picked.current ? "THE BRANCH YOU ARE ON" : "NOT CHECKED OUT") + (pane.picked.upstream ? "  ·  FOLLOWS " + pane.picked.upstream : "") : ""
                             label: true
                             color: pane.picked && pane.picked.current ? Colours.coolant : Colours.label
