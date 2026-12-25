@@ -4812,6 +4812,18 @@ typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away. It takes the keyboard while
 it's out.
 
+It remembers what you typed. Put away by Esc, a click elsewhere, its
+shortcut, `launcher close` or the pointer leaving, it comes back with the
+same line, selected: type and it is replaced, or press Enter or an arrow
+and they work on the results for it at once. The line brings its mode back
+with it (a command, a sum, a conversion) and the tab it was typed on. Once
+something is launched, copied or picked from it (an app, a window, a file,
+a web search, an answer, an apparatus key, a tool, a package, a password,
+a note or a work order), the line is used up and the next opening starts
+empty. Putting on a wallpaper or a scheme does not use it up: the
+launcher stays out for the next try. It is kept in memory only, for each
+screen's launcher, and is gone when the shell restarts.
+
 A row is marked only while it is yours: the pointer is on the plate (the
 row under a moving pointer is the picked one, and the keys' row is picked
 again when the pointer leaves), or you have typed something or moved with
@@ -4822,7 +4834,8 @@ The tabs in its header, PROGRAMS and APPARATUS, change what the line
 searches (Ctrl+Tab, or a click on one). APPARATUS shows the
 [apparatus rack](#apparatus-rack)'s keys, as many across as fit: type to
 find one, the arrows (or Tab) move between them, Enter or a click starts
-it. A command (`:`) works from either tab. The launcher opens on PROGRAMS.
+it. A command (`:`) works from either tab. The launcher opens on PROGRAMS,
+unless it is bringing back a line typed on APPARATUS.
 
 The lock key in its header keeps it up: an app launched leaves it there with
 a fresh line for the next, and Esc or a click elsewhere only takes the

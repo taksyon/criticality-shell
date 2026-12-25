@@ -857,13 +857,18 @@ def _launcher(rig, text):
     # (it slides out of the frame)
     rig.settle(0.8)
     rig.click(*LAUNCHER_LINE)
+    # (over a line kept from the last time it was out)
+    rig.key("ctrl+a")
     rig.type(text)
     rig.settle(0.3)
 
 
 def _launcher_away(rig):
+    """Put the launcher away, and its line with it: the next check opens
+    it on an empty line, as if nothing had been typed before."""
     rig.ipc("launcher", "close")
     rig.wait_probe("ShellState.launcherOpen", False)
+    rig.probe("root.panel('launcher', '').forget()")
     rig.move(*REST)
 
 
@@ -893,6 +898,73 @@ def check_launcher_command(rig):
         assert rig.probe("ShellState.settingsOpen") is False
     finally:
         rig.ipc("settings", "close")
+        rig.ipc("toast", "clear")
+        _launcher_away(rig)
+
+
+def _launcher_back(rig, how="open"):
+    """Bring the launcher out over IPC (`open` or `toggle`), and give it the
+    keyboard by a click on its title, which leaves the line as it is."""
+    rig.ipc("launcher", how)
+    rig.wait_probe("ShellState.launcherOpen", True)
+    rig.settle(0.8)
+    title = lambda: rig.spot("text", "LAUNCH CONTROL") or rig.spot("text", "COMMAND LINE")
+    rig.click(*rig.wait_for(title, 5, what="the launcher's title"))
+    rig.settle(0.2)
+
+
+def check_launcher_remembers_the_line(rig):
+    """What was on the line when the launcher went away (Escape, its toggle,
+    `launcher close`) is there again, selected, when it comes back, with its
+    results, on its tab and in its mode: typing replaces it and Enter works
+    on it at once. Something copied from it starts the next one fresh."""
+    L = "root.panel('launcher', '')"
+    line = "(l => [l.text, l.selectedText])(root.find(%s, 'objectName', 'launcherLine'))" % L
+    first = L + ".results[0]?.title ?? null"
+    rig.ipc("toast", "clear")
+    try:
+        # put away by Escape: back, selected, its sum the first row
+        _launcher(rig, "6*7")
+        rig.key("Escape")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig)
+        rig.wait_probe(line, ["6*7", "6*7"])
+        assert rig.probe(first) == "= 42", rig.probe(first)
+        assert rig.probe(L + ".marked") is True
+        # the first key typed replaces it
+        rig.type("9*9")
+        rig.wait_probe(line, ["9*9", ""])
+        rig.wait_probe(first, "= 81")
+        # put away and brought back by its toggle, the same
+        rig.ipc("launcher", "toggle")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig, "toggle")
+        rig.wait_probe(line, ["9*9", "9*9"])
+        # Enter copies its answer straight away, and uses the line up
+        rig.key("Return")
+        rig.wait_probe("Toasts.toasts.map(t => [t.title, t.message])", [["Copied", "81"]])
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig)
+        rig.wait_probe(line, ["", ""])
+        # the APPARATUS tab comes back with its line
+        if rig.probe(L + ".hasRack"):
+            rig.key("ctrl+Tab")
+            rig.wait_probe(L + ".tab", "apparatus")
+            rig.type("set")
+            rig.ipc("launcher", "close")
+            rig.wait_probe("ShellState.launcherOpen", False)
+            _launcher_back(rig)
+            rig.wait_probe(line, ["set", "set"])
+            assert rig.probe(L + ".racking") is True
+        # and a command line comes back a command, on whichever tab
+        rig.type(":sch")
+        rig.wait_probe(L + ".commanding", True)
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig)
+        rig.wait_probe(line, [":sch", ":sch"])
+        assert rig.probe(L + ".commanding") is True
+    finally:
         rig.ipc("toast", "clear")
         _launcher_away(rig)
 

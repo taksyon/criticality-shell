@@ -149,7 +149,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#windows-of-the-apps))
 - **Launch control**, run up on the same rail: apps (most used, counting those started by
   keys too, last used or by name), sums, units and currencies, files, the web, and a `:`
-  command deck for the rest. ([manual](docs/manual.md#launcher))
+  command deck for the rest; it comes back with what was typed when it went away.
+  ([manual](docs/manual.md#launcher))
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code

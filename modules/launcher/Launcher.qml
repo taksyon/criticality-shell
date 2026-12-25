@@ -21,6 +21,13 @@ import "Convert.js" as Convert
 // it goes when the pointer leaves, unless a key or a click on the slot
 // pinned it. Two-finger scrolling on the list coasts on after the lift.
 //
+// What was on the line when it went away (Escape, a click elsewhere, its
+// shortcut, the pointer leaving) is there again, selected, when it next
+// comes out, on the tab it was on: typing replaces it, and Enter and the
+// arrows work on its results at once. Something launched, copied or picked
+// from it uses the line up, and the next one starts fresh. Kept in memory
+// only, for each screen's launcher.
+//
 // The lock key in the header keeps it up: launching leaves it there with a
 // fresh line, for the next one; Escape and a click elsewhere only take the
 // keyboard away, and a click on the plate brings it back. Its own shortcut,
@@ -55,6 +62,9 @@ Item {
     required property real thickness
 
     property bool isOpen: false
+    // the line was used up (something launched, copied or picked from it):
+    // the next opening starts fresh instead of bringing it back
+    property bool spent: false
     // border.tools "dark": the pointer is against the bottom frame (the
     // window says), which wakes the slot
     property bool edgeAwake: false
@@ -181,7 +191,7 @@ Item {
             search.text = "";
             refresh();
         } else {
-            close(true);
+            finish(true);
         }
         rack.launch(key);
     }
@@ -190,7 +200,8 @@ Item {
         if (!Config.launcher.enabled)
             return;
         closeTimer.stop();
-        if (!isOpen)
+        // (a line brought back keeps the tab it was typed on)
+        if (!isOpen && (spent || search.text === ""))
             tab = "programs";
         pinned = true;
         prepare();
@@ -219,15 +230,32 @@ Item {
         search.cursorPosition = text.length;
     }
 
-    // a fresh search, ready to come out
+    // ready to come out: a fresh search, or the line it went away with,
+    // selected so that the first key typed replaces it
     function prepare(): void {
         coast.stop();
         vimReset();
         keys.current = 0;
         keyed = false;
-        search.text = "";
+        if (spent)
+            search.text = "";
+        spent = false;
         refresh();
+        search.selectAll();
         pointerAt = null;
+    }
+
+    // the next opening starts on an empty line
+    function forget(): void {
+        spent = true;
+    }
+
+    // put away once its line has done its work: the line goes with it (not
+    // when locked, which leaves it up on the line it has)
+    function finish(force = false): void {
+        if (force || !locked)
+            spent = true;
+        close(force);
     }
 
     // Where the pointer was last seen over the list, on screen. Qt sends
@@ -453,7 +481,7 @@ Item {
             search.text = "";
             refresh();
         } else {
-            close();
+            finish();
         }
         switch (r.kind) {
         case "app":
@@ -1370,6 +1398,7 @@ Item {
 
                     TextInput {
                         id: search
+                        objectName: "launcherLine"
                         TextScroll {}
 
                         anchors.left: prompt.right
@@ -1528,10 +1557,10 @@ Item {
                         // once the launcher is back in the frame: the
                         // shutter and the colour pick look at the screen
                         onTool: key => {
-                            root.close(true);
+                            root.finish(true);
                             ShellState.toolRunRequested(key, Tokens.anim.retract + 120);
                         }
-                        onFinished: root.close()
+                        onFinished: root.finish()
                     }
 
                     ListView {
