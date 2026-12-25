@@ -65,6 +65,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
+            sizing: p => p.isOpen ? p.sizing : null
             mirror: "ShellState.launcherOpen"
             ipc: "launcher"
         },
@@ -96,6 +97,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close()
+            sizing: p => p.isOpen ? p.sizing : null
             ipc: "emoji"
         },
         ShellPlate {
@@ -106,6 +108,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close()
+            sizing: p => p.isOpen ? p.sizing : null
             mirror: "Notifs.logOpen"
             ipc: "notifs"
         },

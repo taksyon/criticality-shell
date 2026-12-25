@@ -18,6 +18,11 @@ Singleton {
     // {key: {w: units, h: units}}
     property var sizes: ({})
 
+    // the plate whose edge is held now (a key, "" none): a plate that
+    // goes when the pointer leaves it stays out while one of its edges is
+    // dragged, the pointer outside it or not
+    property string held: ""
+
     // "", or what a refused change says: plates.json can't be read
     readonly property string refusal: store.refusal
 

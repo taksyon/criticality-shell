@@ -133,7 +133,47 @@ Item {
     readonly property real bodyHeight: console_.height + gap * 2
 
     readonly property int rowHeight: Tokens.s(46)
-    readonly property int shown: Math.max(3, Config.launcher.shown)
+    // launcher.width wide with launcher.shown rows, unless the operator
+    // dragged its sides or its top (the frame's grips, through its
+    // `sizing`; kept in PlateSizes): from 420 units to 1400 or what the
+    // screen has room for, and 3 rows to 20 or as many as fit, in whole rows
+    readonly property real widest: Math.max(Tokens.s(420), Math.min(Tokens.s(1400), width - leftEdge - thickness - gusset * 2 - gap * 2 - Tokens.s(8)))
+    readonly property int mostRows: Math.max(3, Math.min(20, Math.floor((height - thickness * 2 - Tokens.s(24) - gap * 2 - header.height - field.height - footer.height - Tokens.s(10) * 3) / rowHeight)))
+    readonly property real consoleWidth: Math.max(Tokens.s(420), Math.min(PlateSizes.width("launcher", Tokens.s(Math.max(420, Config.launcher.width))), widest))
+    readonly property int shown: Math.max(3, Math.min(mostRows, Math.round(PlateSizes.height("launcher", rowHeight * Math.max(3, Config.launcher.shown)) / rowHeight)))
+    // A size set in the settings after one was dragged is the newer word:
+    // the dragged one is let go, or the setting would do nothing
+    Connections {
+        target: Config.launcher
+
+        function onWidthChanged(): void {
+            PlateSizes.reset("launcher", "w");
+        }
+        function onShownChanged(): void {
+            PlateSizes.reset("launcher", "h");
+        }
+    }
+    // for the frame's grips (its `sizing` in ShellPlates): the sides give
+    // the width (both move, as it stays centred), the top the rows. The
+    // body lies between the gussets that brace it into the frame
+    readonly property var sizing: ({
+            box: clipper,
+            margins: {
+                left: gusset + 1,
+                top: 1,
+                right: gusset + 1,
+                bottom: gusset
+            },
+            edges: {
+                left: 2,
+                right: 2,
+                top: 1
+            },
+            width: consoleWidth,
+            height: rowHeight * shown,
+            least: [Tokens.s(420), rowHeight * 3],
+            most: [widest, rowHeight * mostRows]
+        })
 
     // the rows, by kind (see above): changed in place as the line is
     // typed, so the list keeps the delegates of the rows a key keeps
@@ -359,8 +399,18 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !plateHover.hovered && PlateSizes.held !== "launcher")
             root.isOpen = false
+    }
+    // brought up by the pointer and sized by an edge: let go of out of
+    // it, it goes as if the pointer had just left
+    Connections {
+        target: PlateSizes
+
+        function onHeldChanged(): void {
+            if (PlateSizes.held === "" && root.isOpen && !root.pinned && !plateHover.hovered && !root.edgeHovered)
+                closeTimer.restart();
+        }
     }
 
     onEdgeHoveredChanged: {
@@ -1203,7 +1253,7 @@ Item {
 
                 x: root.gusset + root.gap
                 y: root.gap
-                width: Tokens.s(Math.max(420, Config.launcher.width))
+                width: root.consoleWidth
                 height: header.height + field.height + listBox.height + footer.height + Tokens.s(10) * 3
 
                 // LAUNCH CONTROL ......................... 142 PROGRAMS

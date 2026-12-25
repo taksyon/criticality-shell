@@ -20,23 +20,34 @@ Item {
     // what the entry says now: null while the plate can't be sized (away)
     readonly property var spec: plate && entry.sizing ? entry.sizing(plate) : null
     readonly property Item box: spec?.box ?? null
-    // how far the drawn plate sits inside its box at the top and bottom
-    // (the gussets where it meets the frame), so the grips and the lit
-    // edge stay on the plate itself
+    // how far the drawn plate's body sits inside its box on each side (the
+    // gussets where it meets the frame), so the grips and the lit edge
+    // stay on the plate itself: `inset` for top and bottom alike, or
+    // `margins` {left, top, right, bottom}
     readonly property real inset: spec?.inset ?? 0
+    readonly property var margins: spec?.margins ?? ({})
+    readonly property real marginLeft: margins.left ?? 0
+    readonly property real marginTop: margins.top ?? inset
+    readonly property real marginRight: margins.right ?? 0
+    readonly property real marginBottom: margins.bottom ?? inset
     // how far into the plate a grip reaches
     readonly property real reach: Tokens.s(7)
 
     parent: plate
     z: 1001
-    x: box?.x ?? 0
-    y: (box?.y ?? 0) + inset
-    width: box?.width ?? 0
-    height: Math.max(0, (box?.height ?? 0) - inset * 2)
+    x: (box?.x ?? 0) + marginLeft
+    y: (box?.y ?? 0) + marginTop
+    width: Math.max(0, (box?.width ?? 0) - marginLeft - marginRight)
+    height: Math.max(0, (box?.height ?? 0) - marginTop - marginBottom)
     visible: spec !== null && width > 0 && height > 0
 
+    // the free edges by name, as a string: `spec` is a new object at every
+    // step of a drag, and a new list for a model would make the grips
+    // again under the pointer that holds one
+    readonly property string edgeNames: spec ? Object.keys(spec.edges).join(" ") : ""
+
     Repeater {
-        model: root.spec ? Object.keys(root.spec.edges) : []
+        model: root.edgeNames ? root.edgeNames.split(" ") : []
 
         MouseArea {
             id: grip
@@ -67,8 +78,14 @@ Item {
             onPressed: mouse => {
                 from = along(mouse);
                 start = across ? root.spec.width : root.spec.height;
+                PlateSizes.held = root.entry.key;
                 Stacking.raise(root.entry.key);
             }
+            onReleased: PlateSizes.held = ""
+            onCanceled: PlateSizes.held = ""
+            // (put away under the pointer: a plate going in with an edge held)
+            Component.onDestruction: if (pressed && PlateSizes.held === root.entry.key)
+                PlateSizes.held = ""
             onPositionChanged: mouse => {
                 if (!pressed || !root.spec)
                     return;

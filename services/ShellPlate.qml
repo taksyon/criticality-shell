@@ -40,10 +40,12 @@ QtObject {
     // It can be sized by dragging its free edges (p => object, or null
     // while it can't be now): {box: the drawn plate (a child of the item,
     // as `hitbox` is), inset: how far the plate sits inside it at top and
-    // bottom (px, optional), edges: {left|right|top|bottom: gain} (the free
-    // edges, as the item is laid out before any mirroring; gain 2 on an
-    // axis the plate is centred on), width, height: what it holds now
-    // (px), least, most: [width, height] (px)}. The frame hangs
+    // bottom (px, optional), or margins: {left, top, right, bottom} (px,
+    // optional: the body within the box, past its gussets), edges:
+    // {left|right|top|bottom: gain} (the free edges, as the item is laid
+    // out before any mirroring; gain 2 on an axis the plate is centred
+    // on), width, height: what it holds now (px), least, most: [width,
+    // height] (px)}. The frame hangs
     // modules/drawers/PlateGrips.qml on it; the plate reads the size from
     // services/PlateSizes.qml. Not given: it keeps the size it gives itself.
     property var sizing: null

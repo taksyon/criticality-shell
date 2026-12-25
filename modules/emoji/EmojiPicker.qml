@@ -48,10 +48,60 @@ Item {
     readonly property real bodyWidth: console_.width + gap * 2
     readonly property real bodyHeight: console_.height + gap * 2
 
-    readonly property int columns: Math.max(8, Math.min(28, Config.emoji.columns))
-    readonly property int rows: Math.max(3, Math.min(14, Config.emoji.rows))
+    // emoji.columns across and emoji.rows high, unless the operator
+    // dragged its sides or its top (the frame's grips, through its
+    // `sizing`; kept in PlateSizes): 8 to 28 glyphs across and 3 to 14
+    // rows, in whole cells, and no more than the screen has room for
+    readonly property int mostColumns: Math.max(8, Math.min(28, Math.floor((width - leftEdge - thickness - gusset * 2 - gap * 2 - Tokens.s(8)) / cell)))
+    readonly property int mostRows: Math.max(3, Math.min(14, Math.floor((height - thickness * 2 - Tokens.s(24) - gap * 2 - gridBox.y - footer.height - Tokens.s(10)) / cell)))
+    readonly property int columns: Math.max(8, Math.min(mostColumns, Math.round(PlateSizes.width("emoji", cell * Math.max(8, Math.min(28, Config.emoji.columns))) / cell)))
+    readonly property int rows: Math.max(3, Math.min(mostRows, Math.round(PlateSizes.height("emoji", cell * Math.max(3, Math.min(14, Config.emoji.rows))) / cell)))
     // whole px, so the glyphs sit on the pixel grid at any UI scale
     readonly property real cell: Tokens.s(46)
+    // the groups start a row each: padded again for the new width, on
+    // the glyph that was picked
+    onColumnsChanged: {
+        if (!isOpen || searching)
+            return;
+        const was = results[grid.currentIndex] ?? null;
+        refresh();
+        const i = was ? results.indexOf(was) : -1;
+        if (i >= 0)
+            grid.currentIndex = i;
+    }
+    // A size set in the settings after one was dragged is the newer word:
+    // the dragged one is let go, or the setting would do nothing
+    Connections {
+        target: Config.emoji
+
+        function onColumnsChanged(): void {
+            PlateSizes.reset("emoji", "w");
+        }
+        function onRowsChanged(): void {
+            PlateSizes.reset("emoji", "h");
+        }
+    }
+    // for the frame's grips (its `sizing` in ShellPlates): the sides give
+    // the glyphs across (both move, as it stays centred), the top the rows.
+    // The body lies between the gussets that brace it into the frame
+    readonly property var sizing: ({
+            box: clipper,
+            margins: {
+                left: gusset + 1,
+                top: 1,
+                right: gusset + 1,
+                bottom: gusset
+            },
+            edges: {
+                left: 2,
+                right: 2,
+                top: 1
+            },
+            width: cell * columns,
+            height: cell * rows,
+            least: [cell * 8, cell * 3],
+            most: [cell * mostColumns, cell * mostRows]
+        })
 
     // what the grid shows: the search's results, or the recent ones and
     // then the whole table

@@ -924,11 +924,11 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
 # ---- sizing a plate by its edges ---------------------------------------
 
 def _box(rig, key):
-    """Where a plate's drawn plate (its `sizing` box) is: [x, y, w, h]."""
-    return rig.probe("(s => (r => [r.x, r.y + (s.inset || 0), r.width, r.height - 2 * (s.inset || 0)])"
-                     "(s.box.mapToItem(null, 0, 0, s.box.width, s.box.height)))"
-                     "(ShellPlates.all.find(e => e.key === %s).sizing(%s.plateItems[%s]))"
-                     % (json.dumps(key), FRAME, json.dumps(key)))
+    """Where a plate's grips lie on the screen (its `sizing` box, less the
+    gussets its `inset` or `margins` leave out): [x, y, w, h]."""
+    return rig.probe("(p => (g => (r => [r.x, r.y, r.width, r.height])(g.mapToItem(null, 0, 0, g.width, g.height)))"
+                     "(Array.from(p.children).find(c => c.entry !== undefined && c.plate === p)))"
+                     "(%s.plateItems[%s])" % (FRAME, json.dumps(key)))
 
 
 def _size(rig, key):
@@ -991,3 +991,96 @@ def check_plates_size_by_their_edges(rig):
         rig.write_config({"assistant": {"width": set_width}})
     rig.wait_for(lambda: abs(_size(rig, "assistant")[0] - w0) <= 2, what="the setting's width again")
     rig.ipc("assistant", "close")
+
+
+# The plates sized like the assistant's: for its width and its height,
+# the edge that gives it (as laid out on the screen), how much a px of
+# pull outward grows the plate (2 for a centred one, both its sides move),
+# the step its size goes in (a row, a glyph's cell; 1 where it is free)
+# and which way it is pulled first (in, -1, for a length that is at its
+# most to start with: the log is as tall as the frame). Not read from the
+# registry: a plate given `sizing` fails here until it is written here as
+# well.
+EDGES = {
+    "log": {"w": ("left", 1, 1, 1), "h": ("bottom", 1, 1, -1)},
+    "launcher": {"w": ("right", 2, 1, 1), "h": ("top", 1, 46, 1)},
+    "emoji": {"w": ("left", 2, 46, 1), "h": ("top", 1, 46, 1)},
+}
+
+
+def _grip(rig, key, edge):
+    """A point on a plate's grip along `edge`, 2 px inside its rim."""
+    x, y, w, h = _box(rig, key)
+    return {"left": (x + 2, y + h / 2), "right": (x + w - 2, y + h / 2),
+            "top": (x + w / 2, y + 2), "bottom": (x + w / 2, y + h - 2)}[edge]
+
+
+def _pull(rig, key, edge, by):
+    """Drag `edge` of the plate outward by `by` px (inward if less than 0),
+    the pointer kept on the screen."""
+    sx, sy = _grip(rig, key, edge)
+    dx, dy = {"left": (-by, 0), "right": (by, 0), "top": (0, -by), "bottom": (0, by)}[edge]
+    ex = max(1, min(rig.size[0] - 2, sx + dx))
+    ey = max(1, min(rig.size[1] - 2, sy + dy))
+    rig.drag((sx, sy), (ex, ey), steps=12)
+
+
+def _reveal(rig, key, want):
+    rig.wait_probe("%s.plateItems[%s].reveal %s" % (FRAME, json.dumps(key), want), True, timeout=10)
+
+
+@on_rig(group="plate-sizes")
+def check_more_plates_size_by_their_edges(rig):
+    """The event log, the launcher and the emoji picker are sized as the
+    assistant plate is: a drag of the edge of each one's width and of the
+    edge of its height sizes it, both ways (the launcher's rows and the
+    picker by whole rows and glyphs), never past its most, the size is
+    kept in plates.json and given back after a restart, and a double
+    click on an edge gives that length back to its default."""
+    sized = rig.probe("ShellPlates.all.filter(e => e.sizing).map(e => e.key)")
+    assert sorted(sized) == sorted(["assistant"] + list(EDGES)), "sizing given by %s" % sized
+    defaults, dragged = {}, {}
+    for key, spec in EDGES.items():
+        rig.ipc(*OPEN[key])
+        _reveal(rig, key, ">= 1")
+        defaults[key] = _size(rig, key)
+        for i, axis in enumerate("wh"):
+            edge, gain, step, way = spec[axis]
+            what = "%s's %s by its %s edge" % (key, "width" if axis == "w" else "height", edge)
+            # out by 120 px, then back in by 40 (or in, then out)
+            _pull(rig, key, edge, 120 * way)
+            want = defaults[key][i] + 120 * gain * way
+            rig.wait_for(lambda: abs(_size(rig, key)[i] - want) <= step / 2 + 2, what=what + ", pulled")
+            _pull(rig, key, edge, -40 * way)
+            want -= 40 * gain * way
+            rig.wait_for(lambda: abs(_size(rig, key)[i] - want) <= step / 2 + 2, what=what + ", and back")
+        # pulled far out, it stops at its most
+        edge, gain, step, _ = spec["w"]
+        _pull(rig, key, edge, 3000)
+        most = rig.probe("ShellPlates.all.find(e => e.key === %s).sizing(%s.plateItems[%s]).most"
+                         % (json.dumps(key), FRAME, json.dumps(key)))
+        rig.wait_for(lambda: abs(_size(rig, key)[0] - most[0]) <= 2, what="%s as wide as it may be" % key)
+        _pull(rig, key, edge, -(most[0] - defaults[key][0] - 100) / gain)
+        rig.wait_for(lambda: abs(_size(rig, key)[0] - defaults[key][0] - 100) <= step / 2 + 2, what="%s narrower again" % key)
+        assert rig.probe("PlateSizes.held") == "", "an edge still held after the drag"
+        dragged[key] = _size(rig, key)
+        rig.ipc(OPEN[key][0], "close")
+        _reveal(rig, key, "=== 0")
+    rig.wait_for(lambda: all(set(rig.read_state("plates.json", {}).get(k, {})) == {"w", "h"} for k in EDGES), what="plates.json written")
+    kept = rig.read_state("plates.json")
+    rig.restart_shell()
+    for key, spec in EDGES.items():
+        rig.ipc(*OPEN[key])
+        _reveal(rig, key, ">= 1")
+        assert rig.probe("PlateSizes.sizes[%s]" % json.dumps(key)) == kept[key]
+        assert _size(rig, key) == dragged[key], "%s after a restart %s, %s before" % (key, _size(rig, key), dragged[key])
+        # a double click on each edge: that length its default again
+        for i, axis in enumerate("wh"):
+            x, y = _grip(rig, key, spec[axis][0])
+            rig.move(x, y)
+            rig.click(x, y)
+            rig.click(x, y)
+            rig.wait_for(lambda: _size(rig, key)[i] == defaults[key][i], what="%s's default %s back" % (key, "width" if axis == "w" else "height"))
+        rig.wait_for(lambda: key not in rig.read_state("plates.json", {}), what="%s out of plates.json" % key)
+        rig.ipc(OPEN[key][0], "close")
+        _reveal(rig, key, "=== 0")

@@ -39,8 +39,44 @@ Item {
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
-    readonly property real bodyWidth: Tokens.s(Math.max(300, Config.notifications.logWidth)) + gap * 2
-    readonly property real bodyHeight: Math.max(Tokens.s(200), height - thickness * 2 - gusset - margin)
+    // notifications.logWidth wide and as tall as the frame, unless the
+    // operator dragged its free edge or its foot (the frame's grips,
+    // through its `sizing`; kept in PlateSizes). Never narrower than 300
+    // units or wider than half the screen, nor shorter than 200
+    readonly property real widest: Math.max(Tokens.s(300), (width - thickness * 2) * 0.5)
+    readonly property real tallest: Math.max(Tokens.s(200), height - thickness * 2 - gusset - margin)
+    readonly property real bodyWidth: Math.max(Tokens.s(300), Math.min(PlateSizes.width("log", Tokens.s(Math.max(300, Config.notifications.logWidth))), widest)) + gap * 2
+    readonly property real bodyHeight: Math.max(Tokens.s(200), Math.min(PlateSizes.height("log", tallest), tallest))
+    // A width set in the settings after one was dragged is the newer
+    // word: the dragged one is let go, or the setting would do nothing
+    Connections {
+        target: Config.notifications
+
+        function onLogWidthChanged(): void {
+            PlateSizes.reset("log", "w");
+        }
+    }
+    // for the frame's grips (its `sizing` in ShellPlates): the free edge
+    // gives the width, the foot the height (its top stays in the corner).
+    // The body lies past the corner's gusset at the top and the one into
+    // the frame at its foot
+    readonly property var sizing: ({
+            box: clipper,
+            margins: {
+                left: gusset + 1,
+                top: gusset + 1,
+                right: 1,
+                bottom: gusset
+            },
+            edges: {
+                left: 1,
+                bottom: 1
+            },
+            width: bodyWidth - gap * 2,
+            height: bodyHeight,
+            least: [Tokens.s(300), Tokens.s(200)],
+            most: [widest, tallest]
+        })
     // how far it reaches along the top frame: the body and its gusset
     readonly property real reach: bodyWidth + gusset
 
