@@ -655,17 +655,16 @@ def check_with_the_bar_hidden_it_still_flashes(rig):
         rig.ipc("bar", "toggle")
         try:
             rig.wait_probe("Pulse.ticking", False, 10)
-            users = rig.probe("Pulse.users")
             rig.probe("(function() { Chrono.set(1500000); Chrono.leftMs = 0; Chrono.ringing = true; })()")
             rig.wait_probe(WIN + ".shown.phase", "ringing", 5)
-            assert rig.probe(WIN + ".flashing") is True
-            assert rig.probe("Pulse.users") == users + 1, "the tank did not count itself in while it flashed"
+            got = rig.probe("[%s.flashing, %s.pulseCounted, Pulse.ticking]" % (WIN, WIN))
+            assert got == [True, True, True], "the tank did not keep the tick going as it flashed: flashing, counted in, ticking = %s" % got
             for lit in (False, True, False):
                 rig.wait_probe(WIN + ".glare", lit, 5)
             rig.probe("Chrono.quiet()")
             rig.wait_probe("[%s.shown.phase, %s.flashing]" % (WIN, WIN), ["set", False], 5)
+            assert rig.probe(WIN + ".pulseCounted") is False, "the tank is still counted in with its bell stopped"
             rig.wait_probe("Pulse.ticking", False, 3)
-            assert rig.probe("Pulse.users") == users, "the tank is still counted in with its bell stopped"
         finally:
             rig.ipc("bar", "toggle")
     rig.wait_probe("Pulse.ticking", True, 10)

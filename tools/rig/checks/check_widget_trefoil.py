@@ -688,13 +688,13 @@ def check_with_the_bar_hidden_a_reading_still_eases_in(rig):
         rig.ipc("bar", "toggle")
         try:
             rig.wait_probe("Pulse.ticking", False, 10)
-            users = rig.probe("Pulse.users")
             mix = rig.probe("(function(w) { w.power = 0.9; return w.mix; })(%s)" % WIN)
             assert mix < 1, "a reading on the tick was not eased to: mix %s" % mix
-            assert rig.probe("Pulse.users") == users + 1, "the trefoil did not count itself in while it eased"
+            got = rig.probe("[%s.pulseCounted, Pulse.ticking]" % WIN)
+            assert got == [True, True], "the trefoil did not keep the tick going as it eased: counted in, ticking = %s" % got
             rig.wait_probe("[%s.mix, %s.levels[0]]" % (WIN, WIN), [1, 0.9], 5)
+            assert rig.probe(WIN + ".pulseCounted") is False, "the trefoil is still counted in at rest"
             rig.wait_probe("Pulse.ticking", False, 3)
-            assert rig.probe("Pulse.users") == users, "the trefoil is still counted in at rest"
         finally:
             rig.ipc("bar", "toggle")
     rig.wait_probe("Pulse.ticking", True, 10)

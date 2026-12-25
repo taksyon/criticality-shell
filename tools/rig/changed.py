@@ -125,7 +125,6 @@ RULES = [
     ("services/FrameTools.qml", FULL, "the frame's tools, on show under every check"),
     ("services/Scroll.qml", FULL, "scrolling, shared by many parts"),
     ("services/Time.qml", FULL, "the clock, read by many parts"),
-    ("services/Pulse.qml", FULL, "the ambient tick, which the bar's logo and the background's core run on"),
     # what anything can feed: another program over D-Bus, the assistant,
     # a check's own notify-send, every Hyprland event and every panel
     ("modules/notifications/*", FULL, "the notifications, which any program or part can post"),

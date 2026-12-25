@@ -85,13 +85,14 @@ CASES = [
     # preview's row in the sweep of every window
     (["modules/shutter/Preview.qml"], ["check_darkroom.*", "check_windows.check_window_preview"], ["check_bay_edge.*"], False),
     # a desk widget: the widgets' checks and every widget's own (they
-    # share a rig), the rows of their state file, and check_load
+    # share a rig), the rows of their state file, and check_load (and the
+    # checks of the few singletons it reads, Apps and Alarms: not the rest)
     (["modules/widgets/PendantStation.qml"],
      ["check_widgets.*", "check_widget_lattice.*", "check_statefile.check_state_formats", "check_load.*"],
-     ["check_windows.*", "check_bay_edge.*", "check_terminal.*"], False),
+     ["check_bay_edge.*", "check_terminal.*", "check_darkroom.*"], False),
     # the widgets' frame and their keeper, which nothing but a widget
     # uses: the same checks, not the whole suite
-    (["components/WidgetWindow.qml"], ["check_widgets.*", "check_widget_lattice.*", "check_load.*"], ["check_terminal.*", "check_darkroom.*"], False),
+    (["components/WidgetWindow.qml"], ["check_widgets.*", "check_widget_lattice.*", "check_load.*"], ["check_terminal.*", "check_netmon.*"], False),
     (["services/WidgetKeep.qml"], ["check_widgets.*", "check_widget_lattice.*", "check_load.*"], ["check_windows.*", "check_terminal.*"], False),
     # their checks' helper: the checks that use it, and nothing of the
     # shell changed

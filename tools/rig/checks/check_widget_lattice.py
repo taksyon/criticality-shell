@@ -676,14 +676,14 @@ def check_with_the_bar_hidden_a_sample_still_eases_in(rig):
         rig.ipc("bar", "toggle")
         try:
             rig.wait_probe("Pulse.ticking", False, 10)
-            users = rig.probe("Pulse.users")
             mix = rig.probe("(function(w) { w.usage = %s; return w.mix; })(%s)" % (json.dumps(LOADS), WIN))
             assert mix < 1, "a sample on the tick was not eased to: mix %s" % mix
-            assert rig.probe("Pulse.users") == users + 1, "the lattice did not count itself in while it eased"
+            got = rig.probe("[%s.pulseCounted, Pulse.ticking]" % WIN)
+            assert got == [True, True], "the lattice did not keep the tick going as it eased: counted in, ticking = %s" % got
             rig.wait_probe(WIN + ".mix", 1, 3)
             assert rig.probe(WIN + ".levels") == LOADS
+            assert rig.probe(WIN + ".pulseCounted") is False, "the lattice is still counted in at rest"
             rig.wait_probe("Pulse.ticking", False, 3)
-            assert rig.probe("Pulse.users") == users, "the lattice is still counted in at rest"
         finally:
             rig.ipc("bar", "toggle")
     rig.wait_probe("Pulse.ticking", True, 10)
@@ -975,3 +975,4 @@ def check_between_two_scales_it_is_as_sharp(rig):
         rig.write_config({"appearance": {"fontScale": scale}})
     rig.wait_probe("Config.appearance.fontScale", scale, 15)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
