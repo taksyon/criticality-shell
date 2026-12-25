@@ -236,17 +236,19 @@ Item {
         root.opened = o;
     }
     // The tool rows laid out whole (the key at a row's end), by tab and
-    // the row's number in the conversation as a whole: the view gives a
-    // row scrolled out of sight to the next that comes in, which must not
-    // come in laid out whole, and the row's own comes back so.
+    // the row's own call (its ref, or when it was said), as a stretch is
+    // (stretchKey): the view gives a row scrolled out of sight to the next
+    // that comes in, which must not come in laid out whole, and the row's
+    // own comes back so. Not by its place: the row at that place in the
+    // next conversation (a new one, one taken back) is another call.
     property var wholeRows: ({})
 
-    function toggleWhole(number: string): void {
+    function toggleWhole(key: string): void {
         const o = Object.assign({}, root.wholeRows);
-        if (o[number])
-            delete o[number];
+        if (o[key])
+            delete o[key];
         else
-            o[number] = true;
+            o[key] = true;
         root.wholeRows = o;
     }
     // "Read 4 files, ran 3 commands, edited 2 files": what a stretch of
@@ -2055,6 +2057,7 @@ Item {
                 required property string tag
                 required property string outcome
                 required property real at
+                required property string ref
                 required property string why
                 required property string pics
                 // the pictures it was sent with: [{path, name}]
@@ -2069,9 +2072,10 @@ Item {
                     }
                 }
                 readonly property bool writing: root.talk.busy && root.talk.live === index
-                // (which row it is in the conversation as a whole: its
-                // index moves when old rows are let go of)
-                readonly property string number: root.talk.key + ":" + (root.talk.origin + index)
+                // (which call it is, for wholeRows: its index moves when
+                // old rows are let go of, and is another row's in the next
+                // conversation)
+                readonly property string callKey: root.talk.key + ":" + (ref !== "" ? ref : String(at))
                 // focus mode: the first row of this row's stretch
                 // of tool calls (-1: shown as it always is), and
                 // whether this row draws the stretch's summary
@@ -2504,7 +2508,7 @@ Item {
                         id: toolRow
 
                         objectName: "toolRow"
-                        readonly property bool whole: root.wholeRows[row.number] === true
+                        readonly property bool whole: root.wholeRows[row.callKey] === true
                         readonly property bool said: row.why !== ""
                         // the command goes under the name, the
                         // row's whole width, when something is said
@@ -2628,7 +2632,7 @@ Item {
                                 // row grows: it is not a reply coming
                                 // in, to be followed to its end)
                                 view.stick = false;
-                                root.toggleWhole(row.number);
+                                root.toggleWhole(row.callKey);
                                 // (laid out now and not at the next
                                 // frame: what follows reads the
                                 // conversation's new height)

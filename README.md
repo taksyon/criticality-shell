@@ -170,8 +170,8 @@ flicker of bad signal before they lock on.
   scrolled up a key takes you back down. Only the rows in sight are laid
   out, so a long conversation opens, scrolls and follows the plate's edge
   as you drag it at once, and a reply being written changes only its last
-  paragraph. Past conversations come back
-  from a list, kept in a file of their own that a turn never rewrites. Its turns carry on through a
+  paragraph. Past conversations come back from a list, kept in a file
+  of their own that a turn never rewrites. Its turns carry on through a
   restart of the shell. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))

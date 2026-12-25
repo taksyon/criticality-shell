@@ -5,10 +5,11 @@ MarkdownBlocks, so a reply being written changes only its last block, and
 the blocks above it and the conversation's rows are not made again; the
 view (AssistantPane `talkView`) makes only the rows in sight and gives a
 row scrolled away to the next, each showing its own row; Page Up and Page
-Down, a row brought in and a growing reply followed at the end; and the
-switch to a tab of 300 rows, a step of a long reply and a change of the
-plate's width each under a bound measured against a probe's round trip
-(the three numbers are printed)."""
+Down, a row brought in and a growing reply followed at the end; a tool's
+row laid out whole stays so for its own call alone; and the switch to a
+tab of 300 rows, a step of a long reply and a change of the plate's
+width each under a bound measured against a probe's round trip (the
+three numbers are printed)."""
 
 import statistics
 import time
@@ -58,17 +59,22 @@ def _shut(rig):
     rig.wait_plate("assistant", False)
 
 
+# the switch timed through the view's settling (settled(), left by the
+# view to the next turn: Qt.callLater) and its jump to the end, laid out;
+# at the end after it
 SWITCH = """(function(p, v) {
     const t0 = Date.now();
     p.tab = %r;
+    if (v.settling)
+        v.settled();
     const h = (%s)(v);
-    return [Date.now() - t0, h];
+    return [Date.now() - t0, h, v.atEnd()];
 })(%s, %s)"""
 
 
 def check_switch_to_a_long_tab(rig):
     """Switching from the chat tab to a code tab of 300 rows (and back)
-    lays the conversation out in a bounded time."""
+    lays the conversation out and goes to its end in a bounded time."""
     assert rig.probe(FILL) == 300
     rig.probe("Assistant.chat.clear()")
     rig.probe("Assistant.chat.add('you', 'hello')")
@@ -77,15 +83,16 @@ def check_switch_to_a_long_tab(rig):
         trip = _round_trip(rig)
         took = []
         for _ in range(5):
-            ms, h = rig.probe(SWITCH % ("code", LAYOUT, PANE, VIEW))
-            assert h > 0
+            ms, h, end = rig.probe(SWITCH % ("code", LAYOUT, PANE, VIEW))
+            assert h > 0 and end, "after the switch: height %s, at the end %s" % (h, end)
             took.append(ms)
             rig.settle(0.2)
             rig.probe(SWITCH % ("chat", LAYOUT, PANE, VIEW))
             rig.settle(0.2)
         ms = statistics.median(took)
-        # (700 ms with every row made and laid out at once; about 10
-        # with the rows in sight, on a laptop where a round trip is 30)
+        # (700 ms with every row made and laid out at once; 26 to 29
+        # with the rows in sight, the jump to the end counted, on a
+        # laptop where a round trip is 33)
         assert ms < trip * 2, "the switch to a tab of 300 rows took %.1f ms, a round trip %.1f" % (ms, trip)
         return "switch to a tab of 300 rows: %.1f ms (median of 5; a probe's round trip %.1f ms)" % (ms, trip)
     finally:
@@ -330,6 +337,33 @@ def check_a_growing_reply_is_followed(rig):
         rig.settle(0.3)
         now = rig.probe(WHERE)
         assert now["top"] == was["top"] and abs(now["into"] - was["into"]) < 1 and not now["stick"], "read from %s, the reply took it to %s" % (was, now)
+    finally:
+        _shut(rig)
+
+
+# whether the row at index 1 of the view is a tool's row laid out whole
+WHOLE = "(function(v) { v.forceLayout(); const d = v.itemAtIndex(1); const t = d ? root.find(d, 'objectName', 'toolRow') : null; return t ? t.whole : null; })(%s)" % VIEW
+TOOL = ("(function(c) { c.add('you', %r); c.add('tool', 'find / -name ' + 'part'.repeat(60) + ' -print', 'Bash', 'ok'); })(Assistant.chat)")
+
+
+def check_a_row_laid_out_whole_is_its_own_call(rig):
+    """A tool's row laid out whole (the key at its end) stays so for that
+    call alone: in the next conversation on the tab, the tool's row at the
+    same place comes in folded to its two lines."""
+    rig.probe("Assistant.chat.clear()")
+    rig.probe(TOOL % "the first")
+    _open(rig, "chat")
+    try:
+        rig.settle(0.3)
+        assert rig.probe(WHOLE) is False
+        rig.probe("%s.toggleWhole(%s.itemAtIndex(1).callKey)" % (PANE, VIEW))
+        assert rig.probe(WHOLE) is True
+        # a new conversation, its tool's row at the same place
+        rig.probe("Assistant.chat.clear()")
+        rig.settle(0.1)
+        rig.probe(TOOL % "the next")
+        rig.settle(0.3)
+        assert rig.probe(WHOLE) is False, "the next conversation's tool row came in laid out whole"
     finally:
         _shut(rig)
 

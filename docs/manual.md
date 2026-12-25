@@ -2913,13 +2913,13 @@ conversation you are runs).
 Only the rows in sight are laid out (and a little either side), and a row
 scrolled away is given to the next one that comes in, so a conversation of
 hundreds of rows opens at once, and dragging the plate's edge lays out
-again only what is on show: about 10 ms to switch to a tab of 300 rows,
-and 2 ms for a change of the plate's width with them, where it was 700
-and 80. A reply being written changes only its last paragraph at each
-step, however long it is (MarkdownBlocks cuts again only from the part
-before the change). The mark that says how far down you are is reckoned
-from the rows made so far, so it can move a little as more come into
-sight.
+again only what is on show: about 30 ms to switch to a tab of 300 rows
+and be at its end, and 2 ms for a change of the plate's width with them,
+where it was 700 and 80. A reply being written changes only its last
+paragraph at each step, however long it is (MarkdownBlocks cuts again
+only from the part before the change). The mark that says how far down
+you are is reckoned from the rows made so far, so it can move a little
+as more come into sight.
 
 The end of the conversation is marked: under the last message a thin lit
 rule with a tag on it, **END** (orange) once the last reply is in and
@@ -3216,8 +3216,11 @@ Edited by another program, the file is taken as it is. One that can't be
 read (garbled, half written) is never written over: the history shows
 what `assistant.json` still had, a toast says so, and putting a
 conversation away (a new one, closing a tab, taking one back) is refused
-with the conversation left where it is, until the file is mended (or
-holds `{}` to start afresh).
+with the conversation left where it is, as is forgetting one, until the
+file is mended (or holds `{}` to start afresh). One that reads but can't
+be written (no room, no permission) loses nothing: what was put away
+meanwhile is kept in `assistant.json` too, and taken from there at the
+next start, until the file is written.
 
 Type and press Enter; Shift+Enter starts a new line. What is typed is each
 tab's own: go to another tab and it waits where you left it. The reply is written
@@ -3253,10 +3256,11 @@ the shell restarts (an update, a crash) is out again at once on the same
 screen, on its tab, locked or not as it was. Conversations are kept
 across restarts
 (`~/.local/state/criticality/assistant.json`, with what is under way and
-what is unread in `assistant-live.json` beside it, the past conversations
-in `assistant-archive.json`, and Claude Code's own sessions), and a turn runs as one `claude -p` process that is gone when its
-reply is in (or, with agents in the background, when they are done and
-Claude has read their reports), so nothing idles in between.
+what is unread in `assistant-live.json` beside it, the past
+conversations in `assistant-archive.json`, and Claude Code's own
+sessions), and a turn runs as one `claude -p` process that is gone when
+its reply is in (or, with agents in the background, when they are done
+and Claude has read their reports), so nothing idles in between.
 
 ### A turn outlives the shell
 

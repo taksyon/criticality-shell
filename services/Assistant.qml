@@ -3298,8 +3298,9 @@ Singleton {
     // The tabs and their conversations (assistant.json), at most turns'
     // events. Not the conversations put away: they are in their own file
     // (saveArchive), but for while that file does not hold them (not
-    // there yet, gone, or one that can't be read), when they stay in
-    // their old place here too, so no restart can lose them.
+    // there yet, gone, one that can't be read, or a change to it waiting
+    // or not written), when they stay in their old place here too, so no
+    // restart can lose them.
     function save(): void {
         // (not from the middle of a journal: see Channel.rewind)
         if (!loaded || channels.some(c => c.replaying))
@@ -3310,7 +3311,13 @@ Singleton {
             tab: lastTab,
             scopes: scopeNames
         };
-        const keepOld = !archiveHome;
+        // (asked now: called as archiveStore.pending changes, before the
+        // binding of archiveHome has heard of it)
+        const keepOld = !archiveHeld();
+        // (the old place newer than the file that reads: taken over it at
+        // the next start, takeArchive)
+        if (keepOld && archiveStore.pending && archiveStore.broken === "")
+            out.archiveWaiting = true;
         for (const c of channels)
             if (c.opened)
                 out[c.key] = Object.assign(c.dump(), {
@@ -3380,10 +3387,17 @@ Singleton {
 
     // ---- the conversations put away ----
 
-    // the archive file holds them: read, or written by the shell, and
-    // neither gone since nor garbled (until then save() keeps them in
-    // assistant.json, their old place, as well)
-    readonly property bool archiveHome: archiveStore.ready && archiveStore.value !== null && !archiveStore.missing && archiveStore.broken === ""
+    // the archive file holds them: read, or written by the shell, neither
+    // gone since nor garbled, and no change to it waiting or failed to be
+    // written (until then save() keeps them in assistant.json, their old
+    // place, as well: the file holds the last version that was written)
+    readonly property bool archiveHome: archiveHeld()
+    function archiveHeld(): bool {
+        return archiveStore.ready && archiveStore.value !== null && !archiveStore.missing && archiveStore.broken === "" && !archiveStore.pending;
+    }
+    // assistant.json was last saved with a change to the archive file not
+    // written yet: its old place is newer than the file
+    property bool archiveWaiting: false
 
     // each tab's `archive` by its key (the code tabs' on "code", where
     // they share theirs), only those that have any
@@ -3405,8 +3419,17 @@ Singleton {
     // One that reads is the truth. None at the start: what assistant.json
     // had in the old place (read into each tab already) is moved over,
     // once; one that can't be read is left as it is, and the old place's
-    // are shown and kept there, until it is mended.
+    // are shown and kept there, until it is mended. One that reads at the
+    // start but missed a change that could not be written (archiveWaiting)
+    // gives way to the old place's, which are written to it.
     function takeArchive(value: var, outside: bool): void {
+        const waiting = archiveWaiting && !outside && archiveStore.broken === "";
+        archiveWaiting = false;
+        if (waiting) {
+            Logger.info("assistant", `${archiveStore.path} missed a change that could not be written: the conversations put away kept in assistant.json are taken, and written to it`);
+            saveArchive();
+            return;
+        }
         if (value === null) {
             if (!outside && archiveStore.broken === "" && Object.keys(archives()).length > 0) {
                 Logger.info("assistant", `the conversations put away move from assistant.json to ${archiveStore.path}`);
@@ -3427,6 +3450,9 @@ Singleton {
         name: "assistant-archive.json"
         tag: "assistant"
         onTaken: (value, outside) => root.takeArchive(value, outside)
+        // (assistant.json keeps them in the old place while a change to
+        // this waits or is not written, and lets go of them once it is)
+        onPendingChanged: root.save()
     }
 
     FileView {
@@ -3462,6 +3488,7 @@ Singleton {
                     c.label = c.tools ? root.cleanLabel(String(was?.prefs?.label ?? "")) : "";
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
+                root.archiveWaiting = j.archiveWaiting === true;
                 // the models' own limits, by scope, as requests claimed
                 // them (one claimed before this file was read is newer)
                 if (j.scopes && typeof j.scopes === "object") {

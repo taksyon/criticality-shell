@@ -8,7 +8,8 @@ cheap with many put away as with none (the time it takes is said).
 Checked too: a state file from before keeps them in assistant.json, and
 they move over once; an archive file that can't be read is never written
 over (putting one away is refused, the old place's are kept); one
-mended, or changed by another program, is taken as it is.
+mended, or changed by another program, is taken as it is; one that
+reads but can't be written loses nothing put away meanwhile.
 """
 
 import contextlib
@@ -183,7 +184,51 @@ def check_garbled_archive_file_is_never_written_over(rig):
         rig.probe("Assistant.chat.reset()")
         assert rig.probe("Assistant.chat.log.count") == 0
         rig.wait_for(lambda: [a["title"] for a in rig.read_state(ARCHIVE)["chat"]] == ["still here", "mended"], 5, what="put away on the mended file")
-        assert no_archive_key(rig.read_state(STATE)), rig.read_state(STATE)
+        # (kept in the old place too until the archive file was written)
+        rig.wait_for(lambda: no_archive_key(rig.read_state(STATE, {})) or None, 5, what="assistant.json without them")
+
+
+def check_archive_write_that_fails_loses_nothing(rig):
+    """The archive file reads but can't be written (it points into a
+    folder that can't be written to): a conversation put away meanwhile
+    is kept in assistant.json too, and taken from there at a restart over
+    the file's older version; once the file can be written it lands
+    there, and assistant.json lets go of it."""
+    with scene(rig):
+        rig.write_state(ARCHIVE, {"chat": [put_away("written before", 1766500000007)]})
+        rig.wait_probe(TITLES % "chat", ["written before"], 5)
+        rig.wait_probe("Assistant.archiveHome", True, 5)
+        shut = os.path.join(rig.dir, "shut")
+        os.makedirs(shut, exist_ok=True)
+        real = os.path.join(shut, ARCHIVE)
+        try:
+            # (QSaveFile writes beside the file a link points to)
+            os.replace(rig.state_path(ARCHIVE), real)
+            os.symlink(real, rig.state_path(ARCHIVE))
+            os.chmod(shut, 0o555)
+            said(rig, "put away while it fails")
+            rig.probe("Assistant.chat.reset()")
+            assert rig.probe("Assistant.chat.log.count") == 0
+            rig.settle(0.5)
+            assert rig.probe("Assistant.archiveStore.pending") is True, "the write did not fail"
+            assert rig.probe("Assistant.archiveHome") is False
+            assert [a["title"] for a in rig.read_state(ARCHIVE)["chat"]] == ["written before"]
+            state = rig.read_state(STATE)
+            assert [a["title"] for a in state["chat"]["archive"]] == ["put away while it fails", "written before"], state
+            restart(rig)
+            assert rig.probe(TITLES % "chat") == ["put away while it fails", "written before"]
+            # written once it can be
+            os.chmod(shut, 0o755)
+            rig.probe("Assistant.archiveStore.flush()")
+            rig.wait_probe("Assistant.archiveStore.pending", False, 5)
+            assert [a["title"] for a in rig.read_state(ARCHIVE)["chat"]] == ["put away while it fails", "written before"]
+            rig.wait_for(lambda: (lambda st: no_archive_key(st) and "archiveWaiting" not in st or None)(rig.read_state(STATE, {})), 5, what="assistant.json letting go of them")
+        finally:
+            os.chmod(shut, 0o755)
+            if os.path.islink(rig.state_path(ARCHIVE)):
+                os.remove(rig.state_path(ARCHIVE))
+                if os.path.exists(real):
+                    os.replace(real, rig.state_path(ARCHIVE))
 
 
 def check_outside_change_is_taken(rig):
