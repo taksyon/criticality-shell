@@ -29,6 +29,11 @@ Singleton {
     // how long a counted launch waits for its window (a slow app's first
     // start can take a while)
     readonly property int pendingFor: 60000
+    // windows counted here as a launch, ms by id: word of that launch
+    // (`launcher launched`) can come in just after its window, and is then
+    // the same launch too
+    property var seen: ({})
+    readonly property int seenFor: 3000
 
     // the orders the list can stand in with nothing typed, as the
     // launcher's key steps round them (`brief`: its legend with no room)
@@ -218,6 +223,22 @@ Singleton {
         count(e);
     }
 
+    // `launcher launched`: an app started elsewhere, told here. A key tells
+    // the shell on the side as it starts the app, so a quick app's window
+    // can be here first and be counted (windowOpened): word of it within a
+    // moment of that is the same launch, not another one
+    function told(e: DesktopEntry): void {
+        if (!e)
+            return;
+        const at = seen[e.id];
+        if (at !== undefined) {
+            delete seen[e.id];
+            if (Date.now() - at < seenFor)
+                return;
+        }
+        credit(e);
+    }
+
     // A window Hyprland opened (`openwindow>>ADDRESS,WORKSPACE,CLASS,TITLE`)
     // that is an app's first, matched to its desktop entry by class, counts
     // as a launch: that is how one started by a key of Hyprland's, a
@@ -244,8 +265,10 @@ Singleton {
                 return;
         }
         const others = Hyprland.toplevels.values.some(t => String(t.address).replace(/^0x/, "") !== address && t.lastIpcObject?.class === cls);
-        if (!others)
+        if (!others) {
+            seen[e.id] = Date.now();
             count(e);
+        }
     }
 
     Connections {

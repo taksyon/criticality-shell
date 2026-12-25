@@ -361,7 +361,7 @@ Singleton {
             const e = Apps.entryFor(command);
             if (!e)
                 return "";
-            Apps.credit(e);
+            Apps.told(e);
             return e.id;
         }
 

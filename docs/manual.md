@@ -4219,7 +4219,9 @@ the shell also counts an app whose first window Hyprland opens, matched
 to its desktop entry by the window's class (`StartupWMClass`, else the
 entry's id or name), so anything started by any key or from a terminal
 counts once. A window of a launch already counted (from the launcher, or
-told within the minute before) is that same launch, and a second window
+told within the minute before) is that same launch, as is being told
+within three seconds after its window was counted (a quick app's window
+can beat its key's word), and a second window
 or a dialog of an app that already has one is not counted; nor are the
 shell's own windows, nor apps that are not installed as desktop entries.
 Apps are started by the shell, so
