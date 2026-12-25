@@ -23,6 +23,10 @@ Item {
     property real fontSize: Tokens.font.small
     // the legend as written, not in capitals (π, xʸ, sin)
     property bool asWritten: false
+    // A key to be found at a glance on a panel worked at length (the
+    // assistant's): its legend in the text colour and not the label's, its
+    // rim a step stronger, and dimmed less while it can't be pressed.
+    property bool strong: false
     readonly property bool pressed: mouse.pressed
     readonly property bool hovered: mouse.containsMouse
     // how far the cap stands off its skirt, and so how far it can go down
@@ -40,7 +44,7 @@ Item {
     // a text key is as wide and tall as its legend needs, at any font scale
     implicitWidth: text.length > 0 ? Math.max(Tokens.s(48), Math.ceil(legend.implicitWidth) + Tokens.s(16) + (both ? glyph.width + glyphGap : 0)) : Tokens.s(48)
     implicitHeight: text.length > 0 ? Math.max(Tokens.s(40), Math.ceil(legend.implicitHeight) + Tokens.s(14) + skirt) : Tokens.s(40)
-    opacity: enabled ? 1 : 0.35
+    opacity: enabled ? 1 : strong ? 0.5 : 0.35
 
     // the skirt the cap sits on
     CutBox {
@@ -71,7 +75,7 @@ Item {
             tl: root.cut
             br: root.cut
             color: root.pressed ? Colours.surface0 : root.lit ? Colours.lampFill(root.lamp) : Colours.plateRaised
-            borderColor: root.lit ? root.lamp : root.hovered ? Colours.edgeStrong : Colours.edge
+            borderColor: root.lit ? root.lamp : root.hovered ? (root.strong ? Colours.engraving : Colours.edgeStrong) : root.strong ? Colours.edgeStrong : Colours.edge
         }
 
         Rectangle {
@@ -80,7 +84,7 @@ Item {
             y: Tokens.s(4)
             width: parent.width - root.cut * 2 - Tokens.s(4) * 2
             height: 2
-            color: root.lit || root.ledLit ? root.lamp : Colours.surface1
+            color: root.lit || root.ledLit ? root.lamp : root.strong ? Colours.edgeStrong : Colours.surface1
 
             Behavior on color {
                 CAnim {
@@ -118,7 +122,7 @@ Item {
             text: root.text
             label: true
             font.capitalization: root.asWritten ? Font.MixedCase : Font.AllUppercase
-            color: root.lit ? Qt.lighter(root.lamp, 1.2) : root.hovered ? Colours.bright : Colours.label
+            color: root.lit ? Qt.lighter(root.lamp, 1.2) : root.hovered ? Colours.bright : root.strong ? Colours.text : Colours.label
             font.pixelSize: root.fontSize
             font.weight: Font.Bold
         }

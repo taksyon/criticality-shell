@@ -2756,6 +2756,24 @@ the margin to 0 and the measure to 0 for text that fills the plate (but
 for the sliver at its far edge, where the mark that says how far down the
 conversation you are runs).
 
+The end of the conversation is marked: under the last message a thin lit
+rule with a tag on it, **END** (orange) once the last reply is in and
+**LIVE** (amber) while one is coming, so a scroll down shows plainly that
+there is no more. Scrolled up away from the end, a key at the foot of
+the conversation reads **END** (or **LIVE**, its lamp lit, while a reply
+comes in below) with an arrow down; click it to go back to the end, where
+the conversation follows the reply again, and the key goes. Nothing on
+either moves while the conversation is idle.
+
+The panel's keys are drawn to be found at a glance: their legends in the
+text colour, their rims a step stronger than the shell's other keys, and
+a key that can't be pressed (on the CLAUDE tab, the commands, agents and
+mode) dimmed less. They follow the text size. On the narrowest plate or
+window the AGENTS and mode keys keep only a glyph (a robot, which shows
+how many are at work in its place; a hand for MANUAL, a bolt for AUTO, a
+page for EDITS, a list for PLAN; the name in the tip), so the model key
+keeps room for its name.
+
 Tabs, each a conversation of its own:
 
 - **CLAUDE** only talks. It has no tools: it can't read a file, run a

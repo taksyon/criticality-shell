@@ -49,6 +49,12 @@ import qs.modules.settings
 // work has a line of its own under the status line: a rod of how far it
 // has got and about how long it has left (`workflows`).
 //
+// Under the last message, a lit rule marks the end (END, or LIVE while a
+// reply is coming); scrolled up away from it, a key at the foot of the
+// conversation goes back down (endKey). The keys are `strong` ones, to be
+// found at a glance; on the narrowest plate the agents and mode keys keep
+// only a glyph (`bank.compact`).
+//
 // A reply finished on another tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
 // with no list over it (`sees`). Which tab is in view is told to the
@@ -1034,11 +1040,12 @@ Item {
             id: shut
 
             anchors.right: parent.right
-            width: Tokens.s(26)
-            height: Tokens.s(22)
+            width: Tokens.s(30)
+            height: Tokens.s(26)
             cut: Tokens.s(4)
+            strong: true
             icon: "close"
-            iconSize: 13
+            iconSize: 16
             onClicked: {
                 root.sheet = "";
                 root.engage();
@@ -1412,7 +1419,8 @@ Item {
         id: header
 
         width: parent.width
-        height: Tokens.s(22)
+        // (as tall as its keys)
+        height: Tokens.s(26)
 
         Rectangle {
             width: Tokens.s(3)
@@ -1572,11 +1580,12 @@ Item {
 
                 objectName: "focusKey"
                 visible: root.talk.tools
-                width: Tokens.s(26)
-                height: Tokens.s(22)
+                width: Tokens.s(30)
+                height: Tokens.s(26)
                 cut: Tokens.s(4)
+                strong: true
                 icon: "summarize"
-                iconSize: 13
+                iconSize: 16
                 latch: true
                 lit: Config.assistant.focus
                 lamp: Colours.uranium
@@ -1597,11 +1606,13 @@ Item {
             }
             // this tab's past conversations
             Key {
-                width: Tokens.s(26)
-                height: Tokens.s(22)
+                objectName: "historyKey"
+                width: Tokens.s(30)
+                height: Tokens.s(26)
                 cut: Tokens.s(4)
+                strong: true
                 icon: "history"
-                iconSize: 14
+                iconSize: 17
                 latch: true
                 lit: root.sheet === "history"
                 lamp: Colours.peach
@@ -1610,11 +1621,13 @@ Item {
             // a new conversation on this tab (this one is kept, under
             // the history key)
             Key {
-                width: Tokens.s(26)
-                height: Tokens.s(22)
+                objectName: "newKey"
+                width: Tokens.s(30)
+                height: Tokens.s(26)
                 cut: Tokens.s(4)
+                strong: true
                 icon: "add_comment"
-                iconSize: 13
+                iconSize: 16
                 enabled: root.talk.log.count > 0
                 onClicked: {
                     root.talk.reset();
@@ -1628,12 +1641,13 @@ Item {
                 id: popKey
 
                 objectName: "popKey"
-                width: Tokens.s(26)
-                height: Tokens.s(22)
+                width: Tokens.s(30)
+                height: Tokens.s(26)
                 cut: Tokens.s(4)
+                strong: true
                 // (the plate's side of the screen: the left with the bar on the right)
                 icon: !root.windowed ? "open_in_new" : Config.bar.side === "right" ? "dock_to_left" : "dock_to_right"
-                iconSize: 13
+                iconSize: 16
                 onClicked: root.popRequested()
 
                 SetTip {
@@ -1644,14 +1658,16 @@ Item {
             // the lock: a latching key that keeps the plate out (the
             // window is a window: it stays where it is put)
             Key {
+                objectName: "lockKey"
                 visible: !root.windowed
-                width: Tokens.s(22)
-                height: Tokens.s(22)
+                width: Tokens.s(26)
+                height: Tokens.s(26)
                 cut: Tokens.s(4)
+                strong: true
                 latch: true
                 lit: root.locked
                 icon: root.locked ? "lock" : "lock_open"
-                iconSize: 12
+                iconSize: 15
                 onClicked: {
                     root.locked = !root.locked;
                     root.engage();
@@ -1668,10 +1684,10 @@ Item {
         // and then the code key's name loses its CLAUDE (3: CODE 2),
         // so the tabs' names are read whole, clear of the code key's
         // caret, for as long as they can be.
-        readonly property real caretRoom: Tokens.s(18)
+        readonly property real caretRoom: Tokens.s(20)
         readonly property real nameRoom: Math.ceil(tabWide.implicitWidth) + Tokens.s(14) + caretRoom
         readonly property real benchFull: Math.ceil(benchWide.implicitWidth) + Tokens.s(40)
-        readonly property real benchSmall: Tokens.s(38)
+        readonly property real benchSmall: Tokens.s(42)
         // the two tab keys' (CLAUDE and the code tabs')
         readonly property real keyWidth: (width - spacing - (benchKey.visible ? benchKey.width + spacing : 0)) / 2
         readonly property int tight: {
@@ -1695,7 +1711,7 @@ Item {
             // longer name you gave one)
             text: root.codeTabs.reduce((a, c) => c.title.length > a.length ? c.title : a, "CLAUDE CODE 5")
             label: true
-            font.pixelSize: Tokens.font.tiny
+            font.pixelSize: Tokens.font.small
             font.weight: Font.Bold
         }
         Txt {
@@ -1704,7 +1720,7 @@ Item {
             visible: false
             text: "EDITOR"
             label: true
-            font.pixelSize: Tokens.font.tiny
+            font.pixelSize: Tokens.font.small
             font.weight: Font.Bold
         }
 
@@ -1713,12 +1729,14 @@ Item {
         Key {
             readonly property var its: Assistant.chat
 
+            objectName: "chatKey"
             width: tabs.keyWidth
-            height: Tokens.s(34)
+            height: Tokens.s(38)
+            strong: true
             text: "CLAUDE"
             icon: tabs.tight > 1 ? "" : "forum"
-            iconSize: 14
-            fontSize: Tokens.font.tiny
+            iconSize: 16
+            fontSize: Tokens.font.small
             latch: true
             led: true
             lit: root.tab === "chat"
@@ -1747,14 +1765,15 @@ Item {
             readonly property string othersWant: others.some(c => c.ask !== null) ? "ask" : others.some(c => c.unseen) ? "unseen" : others.some(c => c.busy) ? "busy" : ""
 
             width: tabs.keyWidth
-            height: Tokens.s(34)
+            height: Tokens.s(38)
+            strong: true
             // (only a tab's own name is shortened: one of yours is as
             // you wrote it)
             text: tabs.tight > 2 && its.label === "" ? its.title.replace("CLAUDE ", "") : its.title
             rightRoom: tabs.caretRoom
             icon: tabs.tight > 1 ? "" : "terminal"
-            iconSize: 14
-            fontSize: Tokens.font.tiny
+            iconSize: 16
+            fontSize: Tokens.font.small
             latch: true
             led: true
             lit: root.talk.tools
@@ -1777,9 +1796,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: Tokens.s(1)
                 text: root.sheet === "tabs" ? "arrow_drop_up" : "arrow_drop_down"
-                size: 14
+                size: 16
                 fill: codeKey.othersWant !== "" ? 1 : 0
-                color: codeKey.othersWant === "ask" ? Colours.accent : codeKey.othersWant === "unseen" ? Colours.peach : codeKey.othersWant === "busy" ? Colours.hazard : Colours.label
+                color: codeKey.othersWant === "ask" ? Colours.accent : codeKey.othersWant === "unseen" ? Colours.peach : codeKey.othersWant === "busy" ? Colours.hazard : Colours.text
             }
         }
         // the text editor out from under the plate's free edge
@@ -1791,11 +1810,12 @@ Item {
             objectName: "benchKey"
             visible: root.benchOn
             width: tabs.tight > 0 ? tabs.benchSmall : Math.max(implicitWidth, tabs.benchFull)
-            height: Tokens.s(34)
+            height: Tokens.s(38)
+            strong: true
             text: tabs.tight > 0 ? "" : "EDITOR"
             icon: "edit_note"
-            iconSize: 16
-            fontSize: Tokens.font.tiny
+            iconSize: 18
+            fontSize: Tokens.font.small
             latch: true
             led: true
             lit: root.benchOut
@@ -2021,17 +2041,17 @@ Item {
                             objectName: "passKey"
                             visible: row.role === "claude" && !row.writing && rowHover.hovered
                             anchors.right: copyKey.left
-                            anchors.rightMargin: Tokens.s(12)
+                            anchors.rightMargin: Tokens.s(14)
                             anchors.verticalCenter: who.verticalCenter
                             text: "forward"
-                            size: 13
-                            color: passArea.containsMouse ? Colours.bright : Colours.label
+                            size: 16
+                            color: passArea.containsMouse ? Colours.bright : Colours.text
 
                             MouseArea {
                                 id: passArea
 
                                 anchors.fill: parent
-                                anchors.margins: -Tokens.s(5)
+                                anchors.margins: -Tokens.s(7)
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
@@ -2052,14 +2072,14 @@ Item {
                             anchors.right: parent.right
                             anchors.verticalCenter: who.verticalCenter
                             text: copied.running ? "check" : "content_copy"
-                            size: 13
-                            color: copyArea.containsMouse ? Colours.bright : Colours.label
+                            size: 16
+                            color: copyArea.containsMouse ? Colours.bright : Colours.text
 
                             MouseArea {
                                 id: copyArea
 
                                 anchors.fill: parent
-                                anchors.margins: -Tokens.s(5)
+                                anchors.margins: -Tokens.s(7)
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
@@ -2312,8 +2332,8 @@ Item {
                                 anchors.rightMargin: Tokens.s(4)
                                 anchors.verticalCenter: foldCount.verticalCenter
                                 text: row.opened ? "unfold_less" : "unfold_more"
-                                size: 14
-                                color: foldArea.containsMouse ? Colours.bright : Colours.label
+                                size: 16
+                                color: foldArea.containsMouse ? Colours.bright : Colours.text
                             }
                             MouseArea {
                                 id: foldArea
@@ -2453,14 +2473,14 @@ Item {
                             anchors.right: parent.right
                             y: row.foldRoom + Tokens.s(1)
                             text: toolRow.whole ? "unfold_less" : "unfold_more"
-                            size: 14
-                            color: toolMoreArea.containsMouse ? Colours.bright : Colours.label
+                            size: 16
+                            color: toolMoreArea.containsMouse ? Colours.bright : Colours.text
 
                             MouseArea {
                                 id: toolMoreArea
 
                                 anchors.fill: parent
-                                anchors.margins: -Tokens.s(5)
+                                anchors.margins: -Tokens.s(7)
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
@@ -2506,9 +2526,92 @@ Item {
                         }
                     }
                 }
+
+                // The end of the conversation: a lit rule under the last
+                // message with a tag on it, END once the last reply is in
+                // and LIVE while one is coming, so that a scroll down
+                // shows plainly there is no more. Drawn once: nothing on
+                // it moves. (It has no `role`: what walks the rows passes
+                // over it.)
+                Item {
+                    id: talkEnd
+
+                    readonly property color hue: root.talk.busy ? Colours.hazard : Colours.peach
+
+                    objectName: "talkEnd"
+                    visible: talkRows.count > 0
+                    width: rows.width
+                    height: endTag.height + Tokens.s(10)
+
+                    // the rule either side of the tag, lit toward it
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: endTag.left
+                        anchors.rightMargin: Tokens.s(8)
+                        anchors.verticalCenter: endTag.verticalCenter
+                        height: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+
+                            GradientStop {
+                                position: 0
+                                color: Colours.alpha(talkEnd.hue, 0.08)
+                            }
+                            GradientStop {
+                                position: 1
+                                color: Colours.alpha(talkEnd.hue, 0.7)
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.left: endTag.right
+                        anchors.leftMargin: Tokens.s(8)
+                        anchors.right: parent.right
+                        anchors.verticalCenter: endTag.verticalCenter
+                        height: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+
+                            GradientStop {
+                                position: 0
+                                color: Colours.alpha(talkEnd.hue, 0.7)
+                            }
+                            GradientStop {
+                                position: 1
+                                color: Colours.alpha(talkEnd.hue, 0.08)
+                            }
+                        }
+                    }
+                    CutBox {
+                        id: endTag
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: Tokens.s(4)
+                        width: endWord.implicitWidth + Tokens.s(18)
+                        height: endWord.implicitHeight + Tokens.s(6)
+                        tl: Tokens.s(4)
+                        br: Tokens.s(4)
+                        color: Colours.alpha(talkEnd.hue, 0.1)
+                        borderColor: Colours.alpha(talkEnd.hue, 0.6)
+
+                        Txt {
+                            id: endWord
+
+                            objectName: "talkEndTag"
+                            anchors.centerIn: parent
+                            text: root.talk.busy ? "LIVE" : "END"
+                            label: true
+                            color: talkEnd.hue
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.trackingWide
+                        }
+                    }
+                }
             }
 
             Coast {
+                id: talkCoast
+
                 target: view
             }
         }
@@ -2521,6 +2624,38 @@ Item {
             width: 2
             height: Math.max(Tokens.s(12), view.visibleArea.heightRatio * parent.height)
             color: Colours.alpha(Colours.peach, 0.6)
+        }
+        // Scrolled up away from the end: a key back down to it, with the
+        // end's word on it (LIVE, its lamp lit, while a reply comes in
+        // below). Gone again at the end, where the end mark says it.
+        Key {
+            id: endKey
+
+            objectName: "endKey"
+            visible: root.sheet === "" && talkRows.count > 0 && !view.stick && view.contentHeight > view.height
+            anchors.right: parent.right
+            anchors.rightMargin: Tokens.s(14)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Tokens.s(8)
+            z: 3
+            height: Tokens.s(32)
+            cut: Tokens.s(4)
+            strong: true
+            icon: "keyboard_double_arrow_down"
+            iconSize: 16
+            text: root.talk.busy ? "LIVE" : "END"
+            fontSize: Tokens.font.tiny
+            led: true
+            ledLit: root.talk.busy
+            lamp: Colours.hazard
+            onClicked: {
+                // (a coast or a flick still going would carry it off again)
+                talkCoast.stop();
+                view.cancelFlick();
+                view.stick = true;
+                view.toEnd();
+                root.engage();
+            }
         }
 
         // Whether a button is down on the conversation: the reply menu
@@ -2591,20 +2726,22 @@ Item {
 
                 Key {
                     objectName: "replyKey"
-                    height: Tokens.s(26)
+                    height: Tokens.s(30)
                     cut: Tokens.s(4)
+                    strong: true
                     icon: "reply"
-                    iconSize: 13
+                    iconSize: 15
                     text: "REPLY"
                     fontSize: Tokens.font.tiny
                     onClicked: root.quote()
                 }
                 Key {
                     objectName: "chosenCopyKey"
-                    height: Tokens.s(26)
+                    height: Tokens.s(30)
                     cut: Tokens.s(4)
+                    strong: true
                     icon: "content_copy"
-                    iconSize: 13
+                    iconSize: 15
                     text: "COPY"
                     fontSize: Tokens.font.tiny
                     onClicked: {
@@ -2614,10 +2751,11 @@ Item {
                 }
                 Key {
                     objectName: "chosenPassKey"
-                    height: Tokens.s(26)
+                    height: Tokens.s(30)
                     cut: Tokens.s(4)
+                    strong: true
                     icon: "forward"
-                    iconSize: 13
+                    iconSize: 15
                     text: "PASS ON"
                     fontSize: Tokens.font.tiny
                     onClicked: root.passReply(root.chosenRow)
@@ -2862,7 +3000,8 @@ Item {
                     Key {
                         objectName: "sureYes"
                         width: (sureKeys.width - sureKeys.spacing) / 2
-                        height: Tokens.s(32)
+                        height: Tokens.s(34)
+                        strong: true
                         text: root.confirming === "close" ? "STOP AND CLOSE" : root.confirming === "ultra" ? "TURN IT OFF" : "STOP ^C"
                         fontSize: Tokens.font.tiny
                         lit: true
@@ -2875,7 +3014,8 @@ Item {
                     Key {
                         objectName: "sureNo"
                         width: (sureKeys.width - sureKeys.spacing) / 2
-                        height: Tokens.s(32)
+                        height: Tokens.s(34)
+                        strong: true
                         text: "KEEP WORKING ESC"
                         fontSize: Tokens.font.tiny
                         onClicked: {
@@ -2937,7 +3077,8 @@ Item {
 
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(32)
+                        height: Tokens.s(34)
+                        strong: true
                         text: "ALLOW ↵"
                         fontSize: Tokens.font.tiny
                         lit: true
@@ -2951,7 +3092,8 @@ Item {
                     // the conversation is started afresh
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(32)
+                        height: Tokens.s(34)
+                        strong: true
                         text: "ALWAYS"
                         fontSize: Tokens.font.tiny
                         onClicked: {
@@ -2961,7 +3103,8 @@ Item {
                     }
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(32)
+                        height: Tokens.s(34)
+                        strong: true
                         text: "REFUSE ESC"
                         fontSize: Tokens.font.tiny
                         lamp: Colours.accent
@@ -3357,21 +3500,59 @@ Item {
         Row {
             id: bank
 
-            readonly property real small: Tokens.s(38)
+            readonly property real small: Tokens.s(42)
+            readonly property real tall: Tokens.s(34)
             // the effort key of its own only where the model key keeps
             // room for its name; narrower (the floated window), effort is
             // a part of the model menu
             readonly property bool roomy: width >= Tokens.s(470)
+            // the agents and mode keys as wide as their names, unless
+            // that leaves the model key too little to read (the narrowest
+            // plate or window): then they keep only a glyph, and the
+            // mode's name is in its tip
+            readonly property real agentsFull: Math.ceil(agentsWide.implicitWidth) + Tokens.s(16)
+            readonly property real modeFull: Math.ceil(modeWide.implicitWidth) + Tokens.s(16)
+            readonly property bool compact: width - small * 3 - agentsFull - modeFull - (roomy ? effortKey.width + spacing : 0) - spacing * 5 < Tokens.s(100)
 
             width: parent.width
             spacing: Tokens.s(6)
 
+            Txt {
+                id: agentsWide
+
+                visible: false
+                text: "AGENTS 99"
+                label: true
+                font.pixelSize: Tokens.font.small
+                font.weight: Font.Bold
+            }
+            Txt {
+                id: modeWide
+
+                visible: false
+                text: "MANUAL"
+                label: true
+                font.pixelSize: Tokens.font.small
+                font.weight: Font.Bold
+            }
+            Txt {
+                id: effortWide
+
+                visible: false
+                text: "MEDIUM"
+                label: true
+                font.pixelSize: Tokens.font.small
+                font.weight: Font.Bold
+            }
+
             Key {
+                objectName: "attachKey"
                 width: bank.small
-                height: Tokens.s(30)
+                height: bank.tall
                 cut: Tokens.s(4)
+                strong: true
                 icon: "attach_file"
-                iconSize: 15
+                iconSize: 18
                 latch: true
                 lit: root.sheet === "files"
                 lamp: Colours.peach
@@ -3383,10 +3564,11 @@ Item {
 
                 objectName: "commandKey"
                 width: bank.small
-                height: Tokens.s(30)
+                height: bank.tall
                 cut: Tokens.s(4)
+                strong: true
                 text: "/"
-                fontSize: Tokens.font.body
+                fontSize: Tokens.font.large
                 enabled: root.talk.tools
                 latch: true
                 lit: root.menu === "commands"
@@ -3394,17 +3576,22 @@ Item {
                 onClicked: root.toggleMenu("commands")
             }
             // the agents Claude has set going (Claude Code's), and
-            // how many are at work
+            // how many are at work (compact: the count in the glyph's
+            // place while there are any)
             Key {
                 id: agentKey
 
+                objectName: "agentKey"
                 // (as wide with a count as without: the model
                 // key beside it doesn't jump)
-                width: Math.max(agentKey.implicitWidth, Math.ceil(agentsWide.implicitWidth) + Tokens.s(16))
-                height: Tokens.s(30)
+                width: bank.compact ? bank.small : bank.agentsFull
+                height: bank.tall
                 cut: Tokens.s(4)
-                text: root.talk.agentsRunning > 0 ? "AGENTS " + root.talk.agentsRunning : "AGENTS"
-                fontSize: Tokens.font.tiny
+                strong: true
+                text: bank.compact ? (root.talk.agentsRunning > 0 ? String(root.talk.agentsRunning) : "") : root.talk.agentsRunning > 0 ? "AGENTS " + root.talk.agentsRunning : "AGENTS"
+                icon: bank.compact && root.talk.agentsRunning === 0 ? "smart_toy" : ""
+                iconSize: 18
+                fontSize: Tokens.font.small
                 enabled: root.talk.tools
                 latch: true
                 led: root.talk.tools
@@ -3413,14 +3600,9 @@ Item {
                 lamp: root.sheet === "agents" ? Colours.peach : Colours.hazard
                 onClicked: root.toggleSheet("agents")
 
-                Txt {
-                    id: agentsWide
-
-                    visible: false
-                    text: "AGENTS 99"
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                    font.weight: Font.Bold
+                SetTip {
+                    want: bank.compact && agentKey.hovered && !agentKey.pressed
+                    text: "Agents" + (root.talk.agentsRunning > 0 ? `: ${root.talk.agentsRunning} at work` : "")
                 }
             }
             Key {
@@ -3428,11 +3610,12 @@ Item {
 
                 objectName: "modelKey"
                 width: Math.max(0, bank.width - bank.small * 3 - agentKey.width - (effortKey.visible ? effortKey.width + bank.spacing : 0) - modeKey.width - bank.spacing * 5)
-                height: Tokens.s(30)
+                height: bank.tall
                 cut: Tokens.s(4)
+                strong: true
                 // (ULTRA first, where it can't be cut short)
                 text: (root.ultraOn ? "ULTRA · " : "") + (root.talk.model || "MODEL") + (!bank.roomy && root.talk.effort ? " · " + root.talk.effort : "")
-                fontSize: Tokens.font.tiny
+                fontSize: Tokens.font.small
                 latch: true
                 lit: root.menu === "model"
                 lamp: Colours.peach
@@ -3443,39 +3626,57 @@ Item {
 
                 objectName: "effortKey"
                 visible: bank.roomy
-                width: Tokens.s(72)
-                height: Tokens.s(30)
+                width: Math.ceil(effortWide.implicitWidth) + Tokens.s(16)
+                height: bank.tall
                 cut: Tokens.s(4)
+                strong: true
                 text: root.talk.effort || "EFFORT"
-                fontSize: Tokens.font.tiny
+                fontSize: Tokens.font.small
                 latch: true
                 lit: root.menu === "effort"
                 lamp: Colours.peach
                 onClicked: root.toggleMenu("effort")
             }
-            // the permission mode, from a menu
+            // the permission mode, from a menu (compact: a glyph for it)
             Key {
                 id: modeKey
 
                 objectName: "modeKey"
-                width: Tokens.s(80)
-                height: Tokens.s(30)
+                readonly property var glyphs: ({
+                        manual: "back_hand",
+                        auto: "bolt",
+                        edits: "edit_document",
+                        plan: "checklist"
+                    })
+
+                width: bank.compact ? bank.small : bank.modeFull
+                height: bank.tall
                 cut: Tokens.s(4)
-                text: root.talk.tools ? root.talk.mode : "NO TOOLS"
-                fontSize: Tokens.font.tiny
+                strong: true
+                text: bank.compact ? "" : root.talk.tools ? root.talk.mode : "NO TOOLS"
+                icon: bank.compact ? (root.talk.tools ? modeKey.glyphs[root.talk.mode] ?? "tune" : "block") : ""
+                iconSize: 18
+                fontSize: Tokens.font.small
                 enabled: root.talk.tools
                 led: root.talk.tools
                 lit: root.talk.tools && root.talk.mode !== "manual"
                 lamp: root.talk.mode === "plan" ? Colours.coolant : root.talk.mode === "auto" ? Colours.accent : Colours.hazard
                 latch: true
                 onClicked: root.toggleMenu("mode")
+
+                SetTip {
+                    want: bank.compact && modeKey.hovered && !modeKey.pressed
+                    text: "Permission mode: " + root.talk.mode
+                }
             }
             Key {
+                objectName: "dictateKey"
                 width: bank.small
-                height: Tokens.s(30)
+                height: bank.tall
                 cut: Tokens.s(4)
+                strong: true
                 icon: Assistant.dictating === "rec" ? "stop" : "mic"
-                iconSize: 15
+                iconSize: 18
                 lit: Assistant.dictating !== ""
                 lamp: Assistant.dictating === "rec" ? Colours.accent : Colours.hazard
                 enabled: Assistant.dictating !== "work"
@@ -3494,7 +3695,7 @@ Item {
                 id: well
 
                 width: parent.width - sendKey.width - parent.spacing
-                implicitHeight: Math.min(Tokens.s(150), Math.max(Tokens.s(40), entry.contentHeight + padY * 2 + 2))
+                implicitHeight: Math.min(Tokens.s(150), Math.max(Tokens.s(44), entry.contentHeight + padY * 2 + 2))
                 padX: Tokens.s(10)
                 padY: Tokens.s(8)
 
@@ -3636,11 +3837,13 @@ Item {
                 // background, it stops them)
                 readonly property bool stops: (root.talk.busy || root.talk.lingering) && !sendKey.filled
 
+                objectName: "sendKey"
                 anchors.bottom: parent.bottom
-                width: Tokens.s(44)
-                height: Tokens.s(40)
+                width: Tokens.s(48)
+                height: Tokens.s(44)
+                strong: true
                 icon: sendKey.stops ? "stop" : "arrow_upward"
-                iconSize: 18
+                iconSize: 22
                 lit: sendKey.stops
                 lamp: Colours.accent
                 enabled: sendKey.stops || (root.ready && sendKey.filled)
