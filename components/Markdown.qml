@@ -15,7 +15,8 @@ import "Highlight.js" as Highlight
 // language its fence names (Highlight.js), with a key to copy it. No
 // HTML is taken as HTML, and a picture becomes its link, so nothing is
 // fetched from wherever the text says: MarkdownInk (C++) lays the words
-// out, and asks Qt's own parser rather than a pattern what is a picture.
+// out, and asks Qt's own parser rather than a pattern what is a picture;
+// MarkdownBlocks (C++) cuts the text into its parts.
 // A link opens only when it is http or https. Headings, lists, links,
 // quotes, tables, inline code, strong and emphasised words each take a
 // colour of their own (assistant.markdown, MarkdownInk). With `html`
@@ -102,148 +103,21 @@ Column {
         };
     }
 
-    // Whether `t` holds a run of that many letters with no space in it.
-    // Qt's word wrap (Wrap: at a word's edge, else anywhere) looks for the
-    // edge across the whole run for every line it lays out, so one run of
-    // 20,000 letters (a key, a blob, a line of minified code) stopped the
-    // shell for a second, and of 50,000 for twelve: such a paragraph is
-    // wrapped anywhere instead, which is what its long run got anyway.
-    function unbroken(t: string, most: int): bool {
-        let run = 0;
-        for (let i = 0; i < t.length; i++) {
-            const c = t.charCodeAt(i);
-            if (c === 32 || c === 10 || c === 9 || c === 13) {
-                run = 0;
-            } else if (++run >= most) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    // With `html`, paragraphs as they are laid out: one an HTML comment,
-    // a <div>, <p>, <center> or <table> is open at runs on into the next
-    // (MarkdownInk reads tags one paragraph at a time), and one of only
-    // comments and the tags round a block (a lone </details>) is none.
-    // Only a count of tags, never a guard: what is code is still the
-    // parser's to say. Tags in inline code are not counted (`<div>` in a
-    // sentence about HTML opens nothing): a run of backticks to the next
-    // run as long, as Markdown has it.
-    function held(paras: var): var {
-        const out = [];
-        let run = "";
-        let bare = "";
-        const count = (t, re) => (t.match(re) || []).length;
-        const code = /(^|[^`])(`+)(?!`)([\s\S]*?[^`])\2(?!`)/g;
-        for (const p of paras) {
-            const b = p.replace(code, "$1");
-            bare = run === "" ? b : bare + "\n\n" + b;
-            run = run === "" ? p : run + "\n\n" + p;
-            const opened = bare.lastIndexOf("<!--") > bare.lastIndexOf("-->") || count(bare, /<(div|p|center|table)(\s[^>]*)?>/gi) > count(bare, /<\/(div|p|center|table)\s*>/gi);
-            if (opened)
-                continue;
-            if (!/^\s*((<!--[\s\S]*?-->|<\/?(details|div|p|center|picture)(\s[^>]*)?>)\s*)*$/i.test(run))
-                out.push(run);
-            run = "";
-        }
-        if (run !== "")
-            out.push(run);
-        return out;
-    }
-
-    // [{code, text, lang, long}]
-    function parts(md: string): var {
-        const out = [];
-        const prose = t => {
-            for (const p of root.html ? root.held(t.split(/\n[ \t]*\n/)) : t.split(/\n[ \t]*\n/))
-                if (p.trim() !== "")
-                    out.push({
-                        code: false,
-                        text: p.replace(/^\n+|\s+$/g, ""),
-                        lang: "",
-                        long: root.unbroken(p, 1000)
-                    });
-        };
-        // a fence at the start of a line, to its end or the text's so far
-        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
-        let at = 0;
-        let m;
-        while ((m = fence.exec(md)) !== null) {
-            prose(md.slice(at, m.index));
-            out.push({
-                code: true,
-                text: m[3],
-                lang: m[2].trim(),
-                long: false
-            });
-            at = fence.lastIndex;
-        }
-        prose(md.slice(at));
-        return out;
-    }
-
-    // The parts are kept in a model changed in place, field by field: a
-    // reply being written changes only its last paragraph at each flush,
-    // and a fresh list would make every paragraph above it again (its
-    // words laid out, coloured and drawn anew) ten times a second.
-    //
-    // With `html`, a paragraph about to change or go is emptied first, so
-    // it gives back what it drew of the page's pictures before any other
-    // takes; and once some were refused, every paragraph from the first
-    // change on is laid out again, so the room goes to the first ones.
-    // What nothing refused before may refuse now (an earlier paragraph
-    // grown while a later one kept its share): then the paragraphs from
-    // the first change are laid out once more, in order.
-    function refresh(): void {
-        const now = parts(text);
-        const empty = (from, all) => {
-            for (let i = from; i < kept.count; i++) {
-                const was = kept.get(i);
-                const p = now[i];
-                if (!was.code && (all || !p || p.code || was.text !== p.text))
-                    kept.setProperty(i, "text", "");
-            }
-        };
-        const fill = () => {
-            for (let i = 0; i < now.length; i++) {
-                const p = now[i];
-                if (i >= kept.count) {
-                    kept.append(p);
-                    continue;
-                }
-                const was = kept.get(i);
-                // (the kind first: a part turned to code is made again as
-                // code, not filled in as prose a moment)
-                if (was.code !== p.code) {
-                    kept.set(i, p);
-                    continue;
-                }
-                for (const k of ["text", "lang", "long"])
-                    if (was[k] !== p[k])
-                        kept.setProperty(i, k, p[k]);
-            }
-            if (kept.count > now.length)
-                kept.remove(now.length, kept.count - now.length);
-        };
-        let first = 0;
-        const all = pictureBudget.refused > 0;
-        if (html) {
-            while (first < kept.count && first < now.length && kept.get(first).code === now[first].code && kept.get(first).text === now[first].text)
-                first++;
-            empty(first, all);
-        }
-        fill();
-        if (html && !all && pictureBudget.refused > 0) {
-            empty(first, true);
-            fill();
-        }
-    }
-    onTextChanged: refresh()
-    onHtmlChanged: refresh()
-    Component.onCompleted: refresh()
-
-    ListModel {
+    // The parts (MarkdownBlocks, C++: each paragraph, each block of code,
+    // with `html` the paragraphs a tag is open across run together) are
+    // changed in place, field by field: a reply being written changes only
+    // its last paragraph at each flush, and only that is cut again, so the
+    // paragraphs above it keep what was made of them (their words laid
+    // out, coloured and drawn) however long the reply is. With `html`, a
+    // paragraph about to change or go is emptied first, so it gives back
+    // what it drew of the page's pictures before any other takes.
+    MarkdownBlocks {
         id: kept
+
+        objectName: "markdownBlocks"
+        text: root.text
+        html: root.html
+        budget: pictureBudget
     }
 
     // (what the page's paragraphs may draw between them, with `html`)

@@ -38,6 +38,9 @@
 #   MarkdownInk   colours by Markdown element for a MarkdownText TextEdit
 #   MarkdownHtml  the document reader's inline HTML (internal to MarkdownInk)
 #   PictureBudget the pictures one page of the document reader may draw
+#   MarkdownBlocks  Markdown cut into paragraphs and blocks of code, changed
+#                 only where the text changed (components/Markdown.qml)
+#   Transcript    an assistant conversation's rows (services/Assistant.qml)
 #   JournalModel  the journal viewer's lines: a bounded buffer, filtered
 #   ZoneClock     time zones for the converter, from Qt's zone data
 #   FileFacts     what a path is, asked without opening it
@@ -97,6 +100,8 @@ qt_add_qml_module(criticality
         src/markdownink.h src/markdownink.cpp
         src/markdownhtml.h src/markdownhtml.cpp
         src/picturebudget.h src/picturebudget.cpp
+        src/markdownblocks.h src/markdownblocks.cpp
+        src/transcript.h src/transcript.cpp
         src/journalmodel.h src/journalmodel.cpp
         src/zoneclock.h src/zoneclock.cpp
         src/filefacts.h src/filefacts.cpp

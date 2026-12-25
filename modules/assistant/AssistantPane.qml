@@ -2453,7 +2453,11 @@ Item {
                                     objectName: "toolBeside"
                                     visible: !toolRow.under
                                     width: Math.max(0, toolHead.width - x)
-                                    text: row.body.replace(/\s+/g, " ")
+                                    // (each branch's words only on its
+                                    // own kind of row: one not shown still
+                                    // lays out what it is given, and a
+                                    // reply's body changes at every flush)
+                                    text: row.role === "tool" ? row.body.replace(/\s+/g, " ") : ""
                                     elide: Text.ElideRight
                                     maximumLineCount: 2
                                     wrapMode: Text.WrapAnywhere
@@ -2472,7 +2476,7 @@ Item {
                                 visible: toolRow.under && row.body !== ""
                                 x: toolName.x
                                 width: Math.max(0, toolRow.width - x - toolRow.keyRoom)
-                                text: toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
+                                text: row.role !== "tool" ? "" : toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
                                 elide: Text.ElideRight
                                 maximumLineCount: toolRow.whole ? 100000 : 2
                                 wrapMode: Text.WrapAnywhere
@@ -2530,7 +2534,7 @@ Item {
                             visible: row.role === "note"
                             x: Tokens.s(10)
                             width: parent.width - x
-                            text: row.body
+                            text: row.role === "note" ? row.body : ""
                             label: true
                             wrapMode: Text.Wrap
                             maximumLineCount: 4

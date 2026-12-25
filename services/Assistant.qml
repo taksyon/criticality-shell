@@ -1254,7 +1254,9 @@ Singleton {
         //   tag    a tool's name
         //   outcome  a tool's: run | ok | err | denied
         //   ref    a tool use's id
-        readonly property ListModel log: ListModel {}
+        // (a Transcript, C++: a ListModel's calls, and a change to one
+        // field of one row tells the view only that)
+        readonly property Transcript log: Transcript {}
         property string session: ""
         // where the session was made: it can only be resumed from there
         property string sessionDir: ""
