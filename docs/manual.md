@@ -1951,6 +1951,17 @@ for the job come and go: **CANCEL** while one runs, **UNDO** after one,
 - Search: typing narrows the folder (Ctrl+F); Ctrl+Shift+F searches the
   folders under this one by name, whatever the case, as a list of what was
   found with the folder each is in; Enter on one goes to it. Escape stops.
+- Search inside files: Ctrl+Alt+F (or Search inside files in the Go menu
+  and the folder's right-click menu) turns the pane's search field to the text of the files
+  here and in every folder under, searched by ripgrep (so what a
+  `.gitignore` leaves out, and hidden files, are left out). The lines
+  found are listed over the pane under the file each is in, with their
+  number and the match lit; a click on a line, or Down into the list and
+  Enter, opens the file in the editor at that line (with the editor off,
+  in the desktop's program). A search stops at 500 lines (the strip over
+  them says `500+`), the one running is stopped as you type on, and none
+  runs while the pane or the window is away. Escape ends it and gives the
+  folder back.
 - Escape backs out one thing at a time (a menu, a prompt, the search, a
   range, what is picked) and never closes the window: Ctrl+W or Ctrl+Q
   does (`q` with vim keys).

@@ -54,6 +54,8 @@ Item {
     property string search: ""
     // showing what a search of the tree found, not the folder
     property bool finding: false
+    // searching inside the files here and under (FileHits, over the list)
+    property bool inside: false
     property bool searching: false
     property int ticket: 0
 
@@ -89,6 +91,7 @@ Item {
     readonly property Item view: grid ? gridView : listView
     readonly property alias model: dir
     readonly property alias stackItem: stack
+    readonly property alias hits: hits
 
     function focusView(): void {
         stack.forceActiveFocus();
@@ -393,6 +396,7 @@ Item {
     function startSearch(tree: bool): void {
         if (inTrash && tree)
             return;
+        inside = false;
         if (tree && !finding) {
             finding = true;
             found.clear();
@@ -405,7 +409,21 @@ Item {
         searchField.forceActiveFocus();
         searchField.selectAll();
     }
+    // the search inside files: the field asks, the lines show over the list
+    function startInside(): void {
+        if (inTrash)
+            return;
+        if (!inside) {
+            if (finding)
+                endSearch();
+            inside = true;
+            dir.filter = "";
+        }
+        searchField.forceActiveFocus();
+        searchField.selectAll();
+    }
     function endSearch(): void {
+        inside = false;
         if (ticket !== 0)
             Files.ops.stop(ticket);
         ticket = 0;
@@ -426,6 +444,8 @@ Item {
             jump(i);
     }
     onSearchChanged: {
+        if (inside)
+            return;
         if (finding)
             seek.restart();
         else if (actions.vim) {
@@ -440,7 +460,7 @@ Item {
         id: narrow
 
         interval: 60
-        onTriggered: dir.filter = pane.actions.vim || pane.finding ? "" : pane.search
+        onTriggered: dir.filter = pane.actions.vim || pane.finding || pane.inside ? "" : pane.search
     }
     Timer {
         id: seek
@@ -744,7 +764,7 @@ Item {
                 actions.pending = "";
             else if (ranging)
                 ranging = false;
-            else if (search !== "" || finding)
+            else if (search !== "" || finding || inside)
                 endSearch();
             else if (nChosen > 0)
                 setChosen({});
@@ -1076,26 +1096,26 @@ Item {
             width: Math.round(bar.width * 0.28)
             height: parent.height
             scratch: true
-            hint: pane.finding ? "Search under here" : "Search here"
+            hint: pane.inside ? "Search inside files" : pane.finding ? "Search under here" : "Search here"
             text: pane.search
             onTextChanged: if (pane.search !== text)
                 pane.search = text
             onActiveFocusChanged: if (activeFocus)
                 pane.activated()
-            Keys.onDownPressed: pane.focusView()
-            Keys.onReturnPressed: pane.focusView()
-            Keys.onEnterPressed: pane.focusView()
+            Keys.onDownPressed: pane.inside ? hits.focusList() : pane.focusView()
+            Keys.onReturnPressed: pane.inside ? hits.focusList() : pane.focusView()
+            Keys.onEnterPressed: pane.inside ? hits.focusList() : pane.focusView()
             Keys.onEscapePressed: {
                 pane.endSearch();
                 pane.focusView();
             }
 
             Rectangle {
-                visible: pane.finding
+                visible: pane.finding || pane.inside
                 anchors.fill: parent
                 color: "transparent"
                 border.width: 1
-                border.color: Colours.hazard
+                border.color: pane.inside ? Colours.uranium : Colours.hazard
             }
         }
     }
@@ -1805,6 +1825,20 @@ Item {
         }
     }
 
+    // the search inside files, over the list and its heads
+    FileHits {
+        id: hits
+
+        x: stack.x
+        y: heads.y
+        width: stack.width
+        height: stack.y + stack.height - y
+        z: 20
+        visible: pane.inside
+        on: pane.inside
+        pane: pane
+    }
+
     // ---- the foot: what is here, what is picked, the room left ---------------
     Item {
         id: foot
@@ -1827,7 +1861,10 @@ Item {
                     parts.push(pane.actions.pending + "…");
                 if (pane.ranging)
                     parts.push("range · Esc ends");
-                parts.push(pane.finding ? pane.count + " found" + (pane.searching ? " · searching · Esc stops" : "") : pane.count + (pane.count === 1 ? " item" : " items"));
+                if (pane.inside)
+                    parts.push("inside files · Esc ends");
+                else
+                    parts.push(pane.finding ? pane.count + " found" + (pane.searching ? " · searching · Esc stops" : "") : pane.count + (pane.count === 1 ? " item" : " items"));
                 if (pane.nChosen > 0) {
                     let s = pane.nChosen + " picked";
                     if (pane.sum.files > 0)

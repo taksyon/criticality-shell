@@ -141,7 +141,7 @@ SetMenuBar {
     }
     SetMenu {
         // action ids, with "-" for a line between groups
-        property var ids: ["back", "forward", "parent", "-", "path", "otherSide", "otherPane", "-", "find", "findNext", "findPrev", "findTree"]
+        property var ids: ["back", "forward", "parent", "-", "path", "otherSide", "otherPane", "-", "find", "findNext", "findPrev", "findTree", "findInside"]
         property var made: []
 
         title: "Go"

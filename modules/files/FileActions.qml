@@ -522,6 +522,16 @@ QtObject {
             where: ["background"],
             run: c => c.pane.startSearch(true)
         },
+        {
+            id: "findInside",
+            text: "Search inside files",
+            legend: "Search the text of the files here and under",
+            glyph: "manage_search",
+            key: "Ctrl+Alt+F",
+            group: "select",
+            where: ["background"],
+            run: c => c.pane.startInside()
+        },
         // ---- the view -----------------------------------------------------
         {
             id: "sortName",

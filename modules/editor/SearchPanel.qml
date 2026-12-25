@@ -13,14 +13,9 @@ import qs.modules.settings
 // .* and \b as in find, and the lines that match, under the file each is
 // in. A click on a line (or Enter on it) opens the file there.
 //
-// ripgrep does the searching when it is on PATH, so a project's
-// .gitignore and its hidden files are left out as they are in most
-// editors; grep (which the package brings) does it otherwise, leaving out
-// .git and node_modules. Either one's lines are cut down here to LIMIT,
-// each to WIDE characters: a search of a large tree must not swamp the
-// window it is drawn in. A search stopped for the next one (the query
-// typed on) takes its tool with it, and nothing is searched while the
-// panel is away: the search is made when it is next shown.
+// The searching is TextSearch's (components/), shared with the file
+// manager: ripgrep or grep, its lines capped, stopped for the next query
+// and while the panel is away.
 Item {
     id: panel
 
@@ -31,20 +26,15 @@ Item {
     property bool regex: false
     property bool word: false
 
-    // [{path, rel, hits: [{line, text}]}], in the order the tool gave them;
-    // text is the line as it is in the file (its tabs too: the column of
-    // the match is counted in it)
-    property var results: []
+    // what was found, as TextSearch gives it ([{path, rel, hits}], by path)
+    readonly property alias results: engine.results
     // the paths of the files folded away
     property var folded: ({})
-    property int hitCount: 0
-    property bool truncated: false
-    property string error: ""
-    readonly property bool busy: search.running
+    readonly property alias hitCount: engine.hitCount
+    readonly property alias truncated: engine.truncated
+    readonly property alias error: engine.error
+    readonly property alias busy: engine.busy
     readonly property string query: field.text
-
-    readonly property int limit: 2000
-    readonly property int wide: 400
 
     signal openAt(string path, int line, int column)
 
@@ -59,152 +49,37 @@ Item {
         field.forceActiveFocus();
     }
 
-    // ---- the search --------------------------------------------------------------
-    // a search asked for while one runs: that one is stopped and this one
-    // follows it
-    property bool again: false
-    // the folder or a switch changed while the panel was away
-    property bool stale: false
-    function run(): void {
-        typing.stop();
-        if (!visible) {
-            stale = true;
-            return;
-        }
-        stale = false;
-        if (search.running) {
-            again = true;
-            search.running = false;
-            return;
-        }
-        if (query === "" || root === "") {
-            results = [];
-            hitCount = 0;
-            truncated = false;
-            error = "";
-            return;
-        }
-        search.workingDirectory = root;
-        search.command = ["bash", "-c", script, "search", query, caseSensitive ? "1" : "0", regex ? "1" : "0", word ? "1" : "0", String(limit + 1)];
-        search.running = true;
-    }
-    // rg when it is there, grep when not; each prints path NUL line:text.
-    // (grep's -P is closest to ripgrep's and JavaScript's patterns.) The
-    // tool runs behind the shell, which waits for `head`: stopped (TERM),
-    // or once head has its lines, the shell ends the tool, which would
-    // otherwise read the rest of the tree with nobody listening.
-    readonly property string script: 'q=$1 c=$2 r=$3 w=$4 n=$5\n' + 'trap \'kill $(jobs -pr) 2>/dev/null\' TERM\n' + 'if command -v rg >/dev/null 2>&1; then\n' + '  a=(--line-number --no-heading --color=never --null --max-columns=' + wide + ' --max-columns-preview)\n' + '  [ "$c" = 1 ] && a+=(-s) || a+=(-i); [ "$r" = 1 ] || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  rg "${a[@]}" -e "$q" . | head -n "$n" &\n' + 'else\n' + '  a=(-rnHI --null --color=never --exclude-dir=.git --exclude-dir=node_modules)\n' + '  [ "$c" = 1 ] || a+=(-i); [ "$r" = 1 ] && a+=(-P) || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  grep "${a[@]}" -e "$q" . | head -n "$n" &\n' + 'fi\n' + 'wait $!\n' + 'kill $(jobs -pr) 2>/dev/null\n' + 'exit 0\n'
+    // ---- the search ------------------------------------------------------------
+    // (stopped while the panel is away, and made once it is back)
+    TextSearch {
+        id: engine
 
-    function took(out: string, err: string): void {
-        const files = [];
-        const byPath = {};
-        const lines = out.split("\n");
-        let hits = 0;
-        for (const l of lines) {
-            const nul = l.indexOf("\0");
-            if (nul < 0)
-                continue;
-            if (hits >= limit) {
-                truncated = true;
-                break;
-            }
-            let rel = l.slice(0, nul);
-            if (rel.startsWith("./"))
-                rel = rel.slice(2);
-            const rest = l.slice(nul + 1);
-            const colon = rest.indexOf(":");
-            const line = parseInt(rest.slice(0, colon));
-            if (colon < 0 || isNaN(line))
-                continue;
-            let f = byPath[rel];
-            if (!f) {
-                f = byPath[rel] = {
-                    path: root.replace(/\/$/, "") + "/" + rel,
-                    rel: rel,
-                    hits: []
-                };
-                files.push(f);
-            }
-            f.hits.push({
-                line: line,
-                text: rest.slice(colon + 1, colon + 1 + wide)
-            });
-            hits++;
-        }
-        if (hits < limit)
-            truncated = false;
-        hitCount = hits;
-        // (by path: ripgrep searches files side by side and prints them as
-        // they finish, another order each time)
-        files.sort((a, b) => a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0);
-        results = files;
-        // a bad pattern says so on stderr and finds nothing
-        error = hits === 0 ? fault(err) : "";
+        root: panel.root
+        query: panel.query
+        caseSensitive: panel.caseSensitive
+        regex: panel.regex
+        word: panel.word
+        live: panel.visible
         // (a new model makes the ListView pick its first row: nothing is
         // picked until the arrows pick it)
-        list.currentIndex = -1;
+        onTook: list.currentIndex = -1
     }
-
-    // what the tool said was wrong, in a few words: the last line of
-    // ripgrep's four on a bad pattern ("error: unclosed group"), else the
-    // first line, without the tool's name. A file that could not be read
-    // is no fault of the query's: such lines are left out.
-    function fault(said: string): string {
-        const lines = said.split("\n").filter(l => l.trim() !== "" && l.indexOf("Permission denied") < 0 && !/\(os error \d+\)\s*$/.test(l));
-        if (lines.length === 0)
-            return "";
-        const line = lines[0].indexOf("regex parse error") >= 0 ? lines[lines.length - 1] : lines[0];
-        return line.trim().replace(/^(rg|grep|error): */, "");
+    function run(): void {
+        typing.stop();
+        engine.run();
+    }
+    function span(text: string): var {
+        return engine.span(text);
     }
     // a line as it is drawn: a tab as four spaces
     function drawn(text: string): string {
         return text.replace(/\t/g, "    ");
-    }
-
-    Process {
-        id: search
-
-        stdout: StdioCollector {
-            id: out
-        }
-        stderr: StdioCollector {
-            id: err
-        }
-        onExited: {
-            if (panel.again) {
-                panel.again = false;
-                Qt.callLater(panel.run);
-            } else
-                panel.took(out.text, err.text);
-        }
     }
     Timer {
         id: typing
 
         interval: 300
         onTriggered: panel.run()
-    }
-    onCaseSensitiveChanged: run()
-    onRegexChanged: run()
-    onWordChanged: run()
-    onRootChanged: run()
-    onVisibleChanged: if (visible && stale)
-        run()
-
-    // where the query is in a line, for its light: [start, end] or null
-    readonly property var finder: {
-        if (query === "")
-            return null;
-        try {
-            const body = regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            return new RegExp(word ? "\\b(?:" + body + ")\\b" : body, caseSensitive ? "" : "i");
-        } catch (e) {
-            return null;
-        }
-    }
-    function span(text: string): var {
-        const m = finder ? finder.exec(text) : null;
-        return m && m[0].length > 0 ? [m.index, m.index + m[0].length] : null;
     }
 
     // the rows shown: each file, then its lines unless it is folded
