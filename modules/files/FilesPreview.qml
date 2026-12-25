@@ -77,19 +77,39 @@ Rectangle {
     }
     // the cache file is named for the path, size and time of the video, so
     // a changed video gets a new poster; a frame three seconds in, or the
-    // first one of a shorter video; posters not looked at in a month go
+    // first one of a shorter video; posters not looked at in a month go.
+    // The video is what anyone may have put in the folder, so ffmpeg reads
+    // it as a file of its own and nothing else: only the file protocol
+    // (no network, no data: URLs), only the demuxers of the video kinds
+    // (an .mp4 that is really a concat script, an SDP or a playlist is
+    // refused, not followed to the files or the addresses it names), the
+    // name after "file:" (a name such as "http:x.mp4" is never a URL), no
+    // sound, subtitles or data, one frame, and 20 seconds at most. The
+    // frame is written to a part file made afresh (removed, then made
+    // with noclobber: a link planted there is never written through) and
+    // renamed over the poster's name (-T: never into a folder or a link's
+    // target). A maker stopped (the file left, the preview folded) is
+    // killed, with no chance to tidy: its part file is the one the next
+    // try at that video makes again, and any left an hour goes.
     readonly property string posterScript: `
 d="$1" src="$2" w="$3"
 command -v ffmpeg >/dev/null || exit 127
-mkdir -p "$d" || exit 3
+mkdir -p -m 700 "$d" && chmod 700 "$d" || exit 3
 k=$(printf "%s\\n%s" "$src" "$(stat -c "%s %Y" -- "$src")" | md5sum | cut -c1-32)
 out="$d/$k.jpg"
-if [ ! -s "$out" ]; then
-  find "$d" -name "*.jpg" -atime +30 -delete 2>/dev/null
-  ffmpeg -v error -nostdin -y -ss 3 -i "$src" -frames:v 1 -vf "scale=$w:-2" -f image2 "$out.part" </dev/null
-  [ -s "$out.part" ] || ffmpeg -v error -nostdin -y -i "$src" -frames:v 1 -vf "scale=$w:-2" -f image2 "$out.part" </dev/null
-  [ -s "$out.part" ] || { rm -f -- "$out.part"; exit 4; }
-  mv -f -- "$out.part" "$out"
+part="$d/.$k.part"
+grab() {
+  timeout -k 2 20 ffmpeg -v error -nostdin -y -protocol_whitelist file -format_whitelist mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi "$@" -an -sn -dn -frames:v 1 -vf "scale=$w:-2" -f image2 -update 1 "file:$part" </dev/null
+}
+if [ ! -s "$out" ] || [ -L "$out" ]; then
+  find "$d" -maxdepth 1 -name "*.jpg" -atime +30 -delete 2>/dev/null
+  find "$d" -maxdepth 1 -name ".*.part" -mmin +60 -delete 2>/dev/null
+  rm -f -- "$part"
+  (set -C; : >"$part") || exit 3
+  grab -ss 3 -i "file:$src"
+  [ -s "$part" ] || grab -i "file:$src"
+  [ -s "$part" ] || { rm -f -- "$part"; exit 4; }
+  mv -fT -- "$part" "$out"
 fi
 printf "%s\\n" "$out"
 `
