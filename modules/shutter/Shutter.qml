@@ -174,6 +174,11 @@ Scope {
         function onScreenshotRequested(purpose: string, auto: string): void {
             root.arm(purpose, auto);
         }
+
+        function onDarkroomRequested(file: string): void {
+            root.disarm();
+            preview.open(file, true, null);
+        }
     }
 
     Preview {

@@ -259,6 +259,9 @@ Singleton {
     signal toolRunRequested(string key, int delay)
     // the shutter (modules/shutter): purpose and auto as for its arm()
     signal screenshotRequested(string purpose, string auto)
+    // the shutter's preview, on a picture file to mark up (the archive's
+    // DARKROOM key); the file is left where it is
+    signal darkroomRequested(string file)
 
     IpcHandler {
         target: "bar"

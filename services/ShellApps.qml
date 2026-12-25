@@ -430,8 +430,8 @@ Singleton {
             key: "archive"
             name: "ARCHIVE"
             icon: "photo_library"
-            words: "screenshots recordings pictures videos"
-            about: "Your screenshots and recordings"
+            words: "screenshots recordings pictures photos images viewer videos"
+            about: "Your pictures, screenshots and recordings"
             lamp: Colours.accent
             on: Config.tools.enabled
             command: "archive"

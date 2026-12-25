@@ -3598,9 +3598,19 @@ The rest, with no number keys:
   in logical and physical pixels; C copies it.
 - **Magnifier**: a 2× to 16× lens over a still of the screen (wheel or
   +/-).
-- **Archive**: your screenshots and recordings, newest first: open, copy
-  the path, delete to the trash (pressed twice); TRIM takes a recording to
-  the trimmer.
+- **Archive**: a picture viewer for every image under your pictures
+  directory (xdg `PICTURES`, else `~/Pictures`; subfolders too, hidden
+  ones left out), with your screenshots and recordings. ALL, PICTURES,
+  SCREENSHOTS and RECORDINGS pick a view, FOLDER narrows it to one
+  folder, and SORT orders it by DATE, NAME or SIZE (press the lit key
+  again to turn the order round). Thumbnails are decoded small and only
+  while in view. Double-click a picture (or press Space) to hold it up
+  large on the light table: PREV and NEXT (Left, Right), FIT and 1:1
+  (Z toggles), BACK (Escape; the window stays). OPEN hands the file to
+  its app (Enter), DARKROOM takes a picture to the screenshot preview to
+  mark up, COPY PATH, DELETE to the trash (pressed twice); TRIM takes a
+  recording to the trimmer. The list is read when the window opens and
+  on RELOAD (at most 6,000 files, newest kept).
 - **Checksum**: the MD5, SHA-1, SHA-256 and SHA-512 sums of a text you
   type or paste, or of a file (FILE, then its path, or drop the file on
   the window), each with a COPY key. Paste the sum it should have on the

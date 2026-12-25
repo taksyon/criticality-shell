@@ -13,7 +13,7 @@ import qs.services
 //   RULER       an overlay on the focused screen: the distance between two
 //               points, in logical and in physical pixels
 //   MAGNIFIER   a lens over a still copy of the focused screen
-//   ARCHIVE     the screenshots and recordings, newest first
+//   ARCHIVE     every picture under ~/Pictures, the screenshots and recordings
 //   CHECKSUM    the MD5 and SHA sums of a text or a file, and one to
 //               compare them with
 //   SCRATCH PAD a text to and from base64 and URL encoding, JSON laid
@@ -36,6 +36,8 @@ Singleton {
     // "", "ruler" or "magnifier": the overlay that is up
     property string lens: ""
     property bool archiveOpen: false
+    // the archive window while it is open (for the rig's probe)
+    property var archiveView: null
 
     // the checksum window (HashWindow): the sums of a text or of a file,
     // by md5sum, sha1sum, sha256sum and sha512sum

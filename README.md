@@ -236,7 +236,7 @@ flicker of bad signal before they lock on.
 ### Tools
 
 - **Tool rack** (Super+G): screenshots, OCR, colour pick, clipboard, QR,
-  ruler, magnifier, checksums, a regex tester, video and sound trimmers
+  ruler, magnifier, a picture viewer for ~/Pictures, checksums, a regex tester, video and sound trimmers
   and more.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
