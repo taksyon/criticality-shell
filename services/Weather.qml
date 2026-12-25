@@ -95,20 +95,28 @@ Singleton {
                 const hit = r.results?.[0];
                 if (!hit)
                     return root.fail(gen, "LOCATION NOT FOUND");
-                root.lat = hit.latitude;
-                root.lon = hit.longitude;
-                root.place = hit.name;
-                root.forecast(gen);
+                root.fix(gen, hit.latitude, hit.longitude, hit.name);
             });
         }
         get("http://ip-api.com/json?fields=status,city,lat,lon", gen, r => {
             if (r.status !== "success")
                 return root.fail(gen, "NO FIX ON LOCATION");
-            root.lat = r.lat;
-            root.lon = r.lon;
-            root.place = r.city;
-            root.forecast(gen);
+            root.fix(gen, r.lat, r.lon, r.city);
         });
+    }
+
+    // Take a place a service answered with, and ask for its forecast. The
+    // answer is the network's (the lookup by address is plain http): only
+    // two numbers that are a latitude and a longitude go into the next
+    // request, and a name of a place's length is shown.
+    function fix(gen: int, la: var, lo: var, name: var): void {
+        const ok = typeof la === "number" && typeof lo === "number" && isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+        if (!ok)
+            return fail(gen, "NO FIX ON LOCATION");
+        lat = la;
+        lon = lo;
+        place = String(name ?? "").slice(0, 80);
+        forecast(gen);
     }
 
     function forecast(gen: int): void {

@@ -529,6 +529,11 @@ PanelWindow {
     // a window's title without the program's name on its end
     // ("Qt 6 QML Types — Mozilla Firefox": "Qt 6 QML Types")
     function bareTitle(title: string, name: string): string {
+        // (a title is the program's to write, and the search below goes
+        // back over a long run of spaces again and again: a title of that
+        // length is no page's name, and is shown as it is)
+        if (title.length > 300)
+            return title;
         const first = name.toLowerCase().split(" ")[0];
         const t = title.replace(/\s+[—–-]\s+[^—–-]+$/, m => first && m.toLowerCase().includes(first) ? "" : m);
         return t || title;

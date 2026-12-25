@@ -428,7 +428,11 @@ int Terminal::onTermProp(VTermProp prop, VTermValue *val, void *user)
     case VTERM_PROP_TITLE:
         if (val->string.initial)
             t->m_titleBuf.clear();
-        t->m_titleBuf.append(val->string.str, static_cast<qsizetype>(val->string.len));
+        // (a title is whatever the program writes, in as many pieces as
+        // it likes and with no end if it likes: a title's length is kept)
+        if (t->m_titleBuf.size() < 4096)
+            t->m_titleBuf.append(val->string.str,
+                                 qMin(static_cast<qsizetype>(val->string.len), 4096 - t->m_titleBuf.size()));
         if (val->string.final) {
             const QString title = QString::fromUtf8(t->m_titleBuf);
             if (title != t->m_title) {

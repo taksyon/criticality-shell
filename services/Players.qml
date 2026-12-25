@@ -2,6 +2,7 @@
 pragma Singleton
 
 import QtQuick
+import Criticality
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -35,9 +36,13 @@ Singleton {
     // the shell call out to the address it names, when the deck shows it.
     function artSource(url: var): string {
         const u = String(url ?? "");
+        // (a local path is the player's to name: a pipe or a device
+        // would hold the picture loader for good, so only a regular file)
         if (u.startsWith("/"))
-            return "file://" + u;
-        return /^(file|image|qrc|https?):/i.test(u) ? u : "";
+            return FileFacts.plainSize(u) >= 0 ? "file://" + u : "";
+        if (/^file:/i.test(u))
+            return FileFacts.plainSize(u) >= 0 ? u : "";
+        return /^(image|qrc|https?):/i.test(u) ? u : "";
     }
 
     readonly property var all: Mpris.players.values.filter(p => !/\.playerctld$/.test(String(p.dbusName ?? "")))

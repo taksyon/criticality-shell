@@ -171,7 +171,9 @@ Item {
                 anchors.fill: parent
                 visible: root.iconSource.length > 0 && status !== Image.Error
                 source: root.iconSource
-                asynchronous: false
+                // (a file the sender named is read off the shell's own
+                // thread; a theme icon is looked up at once, as before)
+                asynchronous: root.iconSource.startsWith("file:")
             }
             Icon {
                 anchors.centerIn: parent
@@ -254,7 +256,9 @@ Item {
                 anchors.margins: 1
                 source: root.imageSource
                 fillMode: Image.PreserveAspectCrop
-                asynchronous: false
+                // (the sender's file, of any size: never read on the
+                // shell's own thread)
+                asynchronous: true
                 sourceSize.width: 96
                 sourceSize.height: 96
             }

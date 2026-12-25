@@ -1904,6 +1904,10 @@ Singleton {
                     } else if (line.startsWith("F ")) {
                         ch.attach(line.slice(2));
                         any = true;
+                    } else if (line.startsWith("E ")) {
+                        // (a picture too long to send: said, not pasted as words)
+                        ch.add("note", line.slice(2));
+                        any = true;
                     }
                 }
                 if (!any)

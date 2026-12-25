@@ -3,6 +3,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Criticality
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
@@ -96,16 +97,30 @@ Singleton {
     }
 
     // an app icon or image as something an Image can load
+    // the most a picture's file may hold to be shown on a card
+    readonly property int pictureMost: 16 * 1024 * 1024
+    function pictureFile(path: string): bool {
+        const size = FileFacts.plainSize(path);
+        return size >= 0 && size <= pictureMost;
+    }
+
     function iconSource(icon: string): string {
         if (!icon)
             return "";
+        // (a path is whatever the sender wrote: only a regular file of a
+        // picture's size is opened. A pipe holds whoever opens it until
+        // somebody writes, a device never ends, and the loader that got
+        // stuck on one is the loader of every other picture.)
         if (icon.startsWith("/"))
-            return "file://" + icon;
+            return root.pictureFile(icon) ? "file://" + icon : "";
         // a file, or a picture Quickshell holds; never one off the network,
         // which would let whatever sent the notification have this machine
         // call out
-        if (icon.includes("://"))
-            return /^(file|image|qrc):/i.test(icon) ? icon : "";
+        if (icon.includes("://")) {
+            if (/^file:/i.test(icon))
+                return root.pictureFile(icon) ? icon : "";
+            return /^(image|qrc):/i.test(icon) ? icon : "";
+        }
         return Quickshell.iconPath(icon, true);
     }
 

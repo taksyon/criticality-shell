@@ -686,6 +686,15 @@ Singleton {
     function refused(): string {
         return store.canChange() ? "" : store.refusal;
     }
+    // What an IPC call says to words too long to keep, or "". Any program
+    // of the user's can call in, what it says is kept in the log for good
+    // and laid out whenever the log is on show: megabytes of it would
+    // hold the shell each time.
+    readonly property int most: 20000
+    function overlong(text: string): string {
+        const n = String(text ?? "").length;
+        return n > most ? "too long: " + n + " characters, " + most + " at most" : "";
+    }
     // what an IPC call that reads the log says before it can, or ""
     function unread(): string {
         return loaded ? "" : store.broken !== "" ? store.refusal : "the log isn't read yet: try again";
@@ -851,9 +860,10 @@ Singleton {
             root.leaf = "notes";
             root.show(root.todayKey());
         }
-        // a note on today's page, stamped now
+        // a note on today's page, stamped now (20,000 characters at most,
+        // as for every text these calls take)
         function add(text: string): string {
-            const no = root.refused();
+            const no = root.refused() || root.overlong(text);
             if (no)
                 return no;
             return root.add(text, "", "") ? "logged" : "nothing to log";
@@ -863,7 +873,7 @@ Singleton {
         // urgent): wo "replace the fan --urgent". What follows --desc or -d is
         // its description: wo "fan rattles -d only under load"
         function wo(text: string): string {
-            const no = root.refused();
+            const no = root.refused() || root.overlong(text);
             if (no)
                 return no;
             return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
@@ -899,7 +909,7 @@ Singleton {
         // clear an open order's tag (named as for clear) with a summary of
         // what was done, shown on its cleared card's report
         function done(which: string, summary: string): string {
-            const no = root.unread() || root.refused();
+            const no = root.unread() || root.refused() || root.overlong(summary);
             if (no)
                 return no;
             const found = root.findOpen(which);
@@ -912,7 +922,7 @@ Singleton {
         // by its id or the id's start, its title or words only one title
         // holds); "" takes it off
         function summary(which: string, text: string): string {
-            const no = root.unread() || root.refused();
+            const no = root.unread() || root.refused() || root.overlong(text);
             if (no)
                 return no;
             const found = root.findAny(which);

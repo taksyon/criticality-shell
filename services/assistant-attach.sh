@@ -8,7 +8,8 @@
 #                     "T" and its text
 #                     "P" (TAB is "code": Claude Code reads it itself)
 #                     "E <why not>"
-#   clip DIR        the clipboard: "I <file>" for a picture (saved under
+#   clip DIR        the clipboard: "E <why not>" for a picture over what a
+#                   message may carry, "I <file>" for a picture (saved under
 #                   DIR), "F <path>" for each file copied in a file
 #                   manager, nothing for anything else
 
@@ -46,7 +47,15 @@ clip)
         if printf '%s\n' "$types" | grep -qx "image/$e"; then
             mkdir -p "$2"
             f=$2/clipboard-$(date +%H%M%S)-$$.$e
-            wl-paste -t "image/$e" > "$f" && echo "I $f"
+            # (whoever owns the clipboard says how long the picture is:
+            # one over what a message may carry is not kept at all)
+            wl-paste -t "image/$e" | head -c 4500001 > "$f"
+            if [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt 4500000 ] || [ ! -s "$f" ]; then
+                rm -f -- "$f"
+                echo "E the picture on the clipboard is over 4.5 MB"
+            else
+                echo "I $f"
+            fi
             exit 0
         fi
     done

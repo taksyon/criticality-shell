@@ -2460,7 +2460,9 @@ A notification is written by whatever sent it, so the card takes little on
 trust: the body keeps its bold, italics, underlining, line breaks and
 links, and every other mark in it is shown as written, so a picture named
 in it is never fetched; a picture or icon is only ever a file on this
-machine, and a link opens only if it is a web or mail address. The summary, like every
+machine (a regular file of at most 16 MiB, read off the shell's own
+thread: a path that names a pipe or a device is not opened at all), and a
+link opens only if it is a web or mail address. The summary, like every
 other text the shell shows from outside (window titles, network names,
 tracks, calendar entries), is shown as plain text.
 
@@ -3262,6 +3264,10 @@ and pictures become their links: nothing is fetched.
   typed waits, marked amber at its end, and Escape takes it back.
 - From Fuel handling: **Open with…** on a `.md` or `.markdown` file lists
   Document control near the top, after the shell's editor.
+- Only a regular file of at most 4 MiB is read: the page is laid out
+  whole, and a path can name a pipe or a device that never ends. Anything
+  else is not opened, and the header says why (NOT A FILE TO READ, TOO
+  LARGE TO READ HERE). A file that is not there is still a new one.
 - Escape does nothing here; the window shuts by its close or the IPC call.
 
 A colour for a kind of Markdown is set under `assistant.markdown`
@@ -6099,6 +6105,7 @@ awkward at:
 |---|---|
 | `JournalModel` | The journal window's lines: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
 | `ZoneClock` | Time zones for the converter: a wall time in one zone shown in others, from Qt's zone data, summer time included. |
+| `FileFacts` | What a path is, asked without opening it: the size of a regular file, or that it is none (a pipe, a device, a folder), for paths another program chose. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |

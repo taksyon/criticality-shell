@@ -2,6 +2,7 @@
 pragma Singleton
 
 import QtQuick
+import Criticality
 import Quickshell
 import Quickshell.Io
 
@@ -33,6 +34,11 @@ Singleton {
     // a file asked for and not opened, the draft here being unsaved
     // ("" once that is saved or reverted)
     property string refused: ""
+    // what the FileView reads: the path, or nothing for a file that is
+    // not one to read (`unfit`)
+    property string source: ""
+    // the most a file may hold: the page is laid out whole, in the shell
+    readonly property int most: 4 * 1024 * 1024
     // the pane on show (ReaderPane.qml says so), for the rig's probe
     property Item pane: null
 
@@ -55,10 +61,37 @@ Singleton {
                 missing = false;
                 text = "";
                 draft = "";
+                source = "";
                 path = f;
+                admit();
             }
         }
         Windows.summon("reader", false);
+    }
+    // Why `f` is not read here ("" when it is). Whatever is at the path is
+    // looked at before it is opened: a pipe would hold the shell until
+    // somebody wrote to it, a device such as /dev/zero never ends, and a
+    // file of hundreds of megabytes would be laid out whole. A file that
+    // is not there is fine: SAVE makes it.
+    function unfit(f: string): string {
+        if (!FileFacts.exists(f))
+            return "";
+        const size = FileFacts.plainSize(f);
+        if (size < 0)
+            return "not a file to read";
+        return size > most ? "too large to read here (" + Math.ceil(size / 1048576) + " MiB, " + Math.round(most / 1048576) + " at most)" : "";
+    }
+    // read the file at `path`, or say why not
+    function admit(): void {
+        const why = unfit(path);
+        if (why === "") {
+            source = path;
+            return;
+        }
+        source = "";
+        fault = why;
+        missing = false;
+        took("");
     }
     function expand(f: string): string {
         const home = Quickshell.env("HOME") ?? "";
@@ -74,7 +107,8 @@ Singleton {
     // (only what was typed: a file that could not be read is not
     // written over with the nothing that was read of it)
     function save(): void {
-        if (!dirty)
+        // (nor is a pipe or a device written to)
+        if (!dirty || source === "")
             return;
         fault = "";
         file.setText(draft);
@@ -95,7 +129,7 @@ Singleton {
     FileView {
         id: file
 
-        path: root.path
+        path: root.source
         printErrors: false
         atomicWrites: true
         watchChanges: true
@@ -105,6 +139,9 @@ Singleton {
             root.took(file.text());
         }
         onLoadFailed: err => {
+            // (nothing was asked for: the fault shown is `unfit`'s)
+            if (root.source === "")
+                return;
             // (a file not there is no fault: a new one, SAVE makes it)
             root.missing = err === FileViewError.FileNotFound;
             root.fault = root.missing ? "" : FileViewError.toString(err);
@@ -115,7 +152,13 @@ Singleton {
             root.text = file.text();
         }
         onSaveFailed: err => root.fault = "can't write: " + FileViewError.toString(err)
-        onFileChanged: reload()
+        // (it may have grown past the most, or be something else now)
+        onFileChanged: {
+            if (root.unfit(root.path) === "")
+                reload();
+            else
+                root.admit();
+        }
     }
 
     IpcHandler {

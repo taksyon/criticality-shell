@@ -348,6 +348,8 @@ COMMANDS
                                 <day>
     shiftlog notes              open it on the free-form notes page
     shiftlog add <text>         a note on today's page, stamped now
+                                (20,000 characters at most, as for every
+                                text these calls take)
     shiftlog wo <text>          hang a work order: routine, or with
                                 --low, --routine, --priority or --urgent
                                 as its last word (or a leading ! for

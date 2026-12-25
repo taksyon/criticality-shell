@@ -1156,7 +1156,7 @@ Item {
                 if (e.image) {
                     const path = Clipboard.imagePath(e);
                     decoder.target = path;
-                    decoder.command = ["sh", "-c", '[ -s "$2" ] || { mkdir -p -- "${2%/*}" && printf "%s" "$1" | cliphist decode > "$2.part" && mv -- "$2.part" "$2"; }', "sh", e.line, path];
+                    decoder.command = ["sh", "-c", '[ -s "$2" ] || { umask 077; mkdir -p -m 700 -- "${2%/*}" && printf "%s" "$1" | cliphist decode > "$2.part" && mv -- "$2.part" "$2"; }', "sh", e.line, path];
                 } else {
                     decoder.target = "";
                     decoder.command = ["sh", "-c", 'printf "%s" "$1" | cliphist decode | head -c 8000', "sh", e.line];

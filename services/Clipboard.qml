@@ -42,7 +42,9 @@ Singleton {
         const out = [];
         for (const line of text.split("\n")) {
             const tab = line.indexOf("\t");
-            if (tab < 1)
+            // (an entry's id is a number, and it names a file in the
+            // cache: nothing else is taken for one)
+            if (tab < 1 || !/^[0-9]+$/.test(line.slice(0, tab)))
                 continue;
             const preview = line.slice(tab + 1);
             const m = /^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/.exec(preview);

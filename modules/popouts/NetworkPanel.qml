@@ -295,8 +295,9 @@ Panel {
                             root.ask(net);
                         else
                             // (the name as an argument, never in the script: a network
-                            // is named by whoever set it up)
-                            Quickshell.execDetached(["sh", "-c", 'exec ${TERMINAL:-foot} -e nmtui-connect "$1"', "sh", net.name]);
+                            // is named by whoever set it up; one named like an
+                            // option ("--help") gets nmtui's own list instead)
+                            Quickshell.execDetached(["sh", "-c", 'case $1 in -*) exec ${TERMINAL:-foot} -e nmtui-connect ;; *) exec ${TERMINAL:-foot} -e nmtui-connect "$1" ;; esac', "sh", net.name]);
                     }
                 }
 

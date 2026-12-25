@@ -83,7 +83,10 @@ Item {
                         const icon = entry.modelData.icon;
                         if (icon.includes("?path=")) {
                             const [name, path] = icon.split("?path=");
-                            return `file://${path}/${name.slice(name.lastIndexOf("/") + 1)}`;
+                            // (the folder is the app's to name: only a
+                            // regular file in it is opened, never a pipe)
+                            const file = `${path}/${name.slice(name.lastIndexOf("/") + 1)}`;
+                            return FileFacts.plainSize(file) >= 0 ? `file://${file}` : "";
                         }
                         return icon;
                     }
