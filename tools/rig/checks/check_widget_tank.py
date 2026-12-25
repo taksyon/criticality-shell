@@ -642,6 +642,35 @@ def check_gone_off_it_flashes_until_the_bell_is_stopped(rig):
         rig.wait_probe("[Chrono.ringing, Chrono.running, Chrono.setMs]", [False, True, 60000], 5)
 
 
+def check_with_the_bar_hidden_it_still_flashes(rig):
+    """The ambient tick runs only while something counts itself in
+    (Pulse.users), and with the bar hidden nothing else need: a tank that
+    has gone off counts itself in while it flashes, so it flashes as it
+    does with the bar up, and out again once the bell is stopped, so the
+    tick stops."""
+    assert rig.probe("Pulse.running") is True, "the ambient tick is stopped"
+    with _quiet(rig), _timer(rig), widgets.out(rig, KEY, at=AT):
+        rig.move(*REST)
+        # (a hidden bar still shows under a pointer at its edge: REST is not)
+        rig.ipc("bar", "toggle")
+        try:
+            rig.wait_probe("Pulse.ticking", False, 10)
+            users = rig.probe("Pulse.users")
+            rig.probe("(function() { Chrono.set(1500000); Chrono.leftMs = 0; Chrono.ringing = true; })()")
+            rig.wait_probe(WIN + ".shown.phase", "ringing", 5)
+            assert rig.probe(WIN + ".flashing") is True
+            assert rig.probe("Pulse.users") == users + 1, "the tank did not count itself in while it flashed"
+            for lit in (False, True, False):
+                rig.wait_probe(WIN + ".glare", lit, 5)
+            rig.probe("Chrono.quiet()")
+            rig.wait_probe("[%s.shown.phase, %s.flashing]" % (WIN, WIN), ["set", False], 5)
+            rig.wait_probe("Pulse.ticking", False, 3)
+            assert rig.probe("Pulse.users") == users, "the tank is still counted in with its bell stopped"
+        finally:
+            rig.ipc("bar", "toggle")
+    rig.wait_probe("Pulse.ticking", True, 10)
+
+
 def check_with_the_tick_stopped_a_reading_is_shown_at_once(rig):
     """With the ambient tick stopped (appearance.ambientFps 0) a timer that
     runs still steps, for it goes by Chrono's clock; a reading given is

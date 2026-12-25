@@ -664,6 +664,31 @@ def check_a_sample_eased_in_stands_still(rig):
         assert moved == 0, "%d px of the lattice changed in a second at rest" % moved
 
 
+def check_with_the_bar_hidden_a_sample_still_eases_in(rig):
+    """The ambient tick runs only while something counts itself in
+    (Pulse.users), and with the bar hidden nothing else need: the lattice
+    counts itself in while a sample eases in, so the ease ends as it does
+    with the bar up, and out again once it has, so the tick stops."""
+    assert rig.probe("Pulse.running") is True, "the ambient tick is stopped"
+    with _cut(rig):
+        _sample(rig, [0.0] * 8)
+        # (a hidden bar still shows under a pointer at its edge: REST is not)
+        rig.ipc("bar", "toggle")
+        try:
+            rig.wait_probe("Pulse.ticking", False, 10)
+            users = rig.probe("Pulse.users")
+            mix = rig.probe("(function(w) { w.usage = %s; return w.mix; })(%s)" % (json.dumps(LOADS), WIN))
+            assert mix < 1, "a sample on the tick was not eased to: mix %s" % mix
+            assert rig.probe("Pulse.users") == users + 1, "the lattice did not count itself in while it eased"
+            rig.wait_probe(WIN + ".mix", 1, 3)
+            assert rig.probe(WIN + ".levels") == LOADS
+            rig.wait_probe("Pulse.ticking", False, 3)
+            assert rig.probe("Pulse.users") == users, "the lattice is still counted in at rest"
+        finally:
+            rig.ipc("bar", "toggle")
+    rig.wait_probe("Pulse.ticking", True, 10)
+
+
 def check_cut_for_another_count(rig):
     """`threads` in the widget's kept state cuts the lattice for that many
     when it is next put out: a window of that lattice's size, in its

@@ -259,6 +259,8 @@ WidgetWindow {
         note();
         take();
     }
+    // (the tick is kept going while an ease is under way)
+    pulsing: mix < 1
     Connections {
         target: Pulse
         enabled: widget.live && widget.mix < 1

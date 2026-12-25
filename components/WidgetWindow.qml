@@ -49,6 +49,13 @@ FloatingWindow {
     // outline (the lattice waits for the number of CPU threads): its size
     // is taken then, to work out where it first stands
     property bool ready: true
+    // true while the widget steps on the shell's ambient tick (an ease
+    // under way, a lamp flashing on Pulse.time). The tick runs only while
+    // something counts itself in (Pulse.users), and with the bar hidden
+    // nothing else may: the frame counts the widget in while this is true
+    // and it is live, so an ease is never left waiting on a tick that
+    // does not come
+    property bool pulsing: false
 
     // ---- what it is given ----
     // window px to a design px, across (and for every length) and down.
@@ -200,8 +207,26 @@ FloatingWindow {
         if (!Widgets.entry(key))
             console.warn("WidgetWindow: no widget", key);
         Widgets.present(frame, true);
+        countPulse();
     }
-    Component.onDestruction: Widgets.present(frame, false)
+    Component.onDestruction: {
+        Widgets.present(frame, false);
+        if (pulseCounted)
+            Pulse.users--;
+    }
+
+    // the one place a widget is counted in and out of Pulse.users (see
+    // `pulsing`)
+    property bool pulseCounted: false
+    function countPulse(): void {
+        const wanted = pulsing && live;
+        if (wanted === pulseCounted)
+            return;
+        pulseCounted = wanted;
+        Pulse.users += wanted ? 1 : -1;
+    }
+    onPulsingChanged: countPulse()
+    onLiveChanged: countPulse()
 
     // it comes on like a tube, once, as it arrives
     PowerOn {

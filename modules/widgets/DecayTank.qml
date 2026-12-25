@@ -173,6 +173,8 @@ WidgetWindow {
     // while one of its windows is unacknowledged, which a timer is not).
     // Where that tick is stopped it stands lit.
     readonly property bool flashing: live && shown.phase === "ringing" && Pulse.running && Tokens.anim.speed > 0
+    // (the tick is kept going while it flashes)
+    pulsing: flashing
     property bool flash: true
     property real flashed: 0
     readonly property bool glare: flash || !flashing

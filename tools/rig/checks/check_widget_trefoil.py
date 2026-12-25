@@ -675,6 +675,31 @@ def check_a_reading_is_eased_on_the_ambient_tick(rig):
         rig.wait_probe("[%s.mix, %s.levels[0]]" % (WIN, WIN), [1, 0.2], 5)
 
 
+def check_with_the_bar_hidden_a_reading_still_eases_in(rig):
+    """The ambient tick runs only while something counts itself in
+    (Pulse.users), and with the bar hidden nothing else need: the trefoil
+    counts itself in while a reading eases in, so the ease ends as it does
+    with the bar up, and out again once it has, so the tick stops."""
+    assert rig.probe("Pulse.running") is True, "the ambient tick is stopped"
+    with widgets.out(rig, KEY, at=AT):
+        rig.move(*REST)
+        _give(rig, **CALM)
+        # (a hidden bar still shows under a pointer at its edge: REST is not)
+        rig.ipc("bar", "toggle")
+        try:
+            rig.wait_probe("Pulse.ticking", False, 10)
+            users = rig.probe("Pulse.users")
+            mix = rig.probe("(function(w) { w.power = 0.9; return w.mix; })(%s)" % WIN)
+            assert mix < 1, "a reading on the tick was not eased to: mix %s" % mix
+            assert rig.probe("Pulse.users") == users + 1, "the trefoil did not count itself in while it eased"
+            rig.wait_probe("[%s.mix, %s.levels[0]]" % (WIN, WIN), [1, 0.9], 5)
+            rig.wait_probe("Pulse.ticking", False, 3)
+            assert rig.probe("Pulse.users") == users, "the trefoil is still counted in at rest"
+        finally:
+            rig.ipc("bar", "toggle")
+    rig.wait_probe("Pulse.ticking", True, 10)
+
+
 def check_with_the_tick_stopped_a_reading_is_shown_at_once(rig):
     """With the ambient tick stopped (appearance.ambientFps 0) nothing
     eases: a reading is shown whole in the moment it is taken, where an
