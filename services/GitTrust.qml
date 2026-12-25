@@ -109,9 +109,9 @@ Singleton {
     // lines to show, `print` what trust is kept against
     function ask(path: string, done: var): void {
         const git = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false"];
-        run(git.concat(["-C", path, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]), (code, out) => {
+        run(git.concat(["-C", path, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-path", "hooks"]), (code, out) => {
             const at = out.split("\n");
-            if (code !== 0 || at.length < 2 || !at[0].startsWith("/")) {
+            if (code !== 0 || at.length < 3 || !at[0].startsWith("/")) {
                 done({
                     error: "NOT A REPOSITORY: " + path
                 });
@@ -119,6 +119,11 @@ Singleton {
             }
             const top = at[0], common = at[1];
             const items = [], print = [];
+            // (the hooks folder git really runs from, and files a listed
+            // value names: their contents are kept with the trust, so a
+            // script changed in the work tree asks again)
+            let hooksDir = common + "/hooks";
+            const named = [];
             run(git.concat(["-C", top, "config", "--list", "--show-scope", "-z", "--includes"]), (code, out) => {
                 // (settings that cannot be read are not settings that are
                 // fine: the repository is held)
@@ -137,11 +142,20 @@ Singleton {
                     const key = nl < 0 ? kv : kv.slice(0, nl);
                     if (root.plain(key))
                         continue;
-                    const line = nl < 0 ? key : key + " = " + kv.slice(nl + 1);
+                    const value = nl < 0 ? "" : kv.slice(nl + 1);
+                    // (git takes core.hooksPath from the closest scope: one
+                    // set here is the one it uses)
+                    if (key === "core.hookspath")
+                        hooksDir = at[2];
+                    for (const w of value.split(/[\s'"=;|&()<>]+/))
+                        if (w.includes("/") || w === value.split(/\s+/)[0])
+                            if (w !== "" && !w.startsWith("~") && !w.startsWith("-"))
+                                named.push(w.startsWith("/") ? w : top + "/" + w);
+                    const line = nl < 0 ? key : key + " = " + value;
                     items.push(line.replace(/[\n\r\t]/g, " "));
                     print.push("config " + line);
                 }
-                run(["find", "-L", common + "/hooks", "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-executable", "!", "-name", "*.sample", "-exec", "sha256sum", "-z", "--", "{}", "+"], (code, out) => {
+                run(["find", "-L", hooksDir, "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-executable", "!", "-name", "*.sample", "-exec", "sha256sum", "-z", "--", "{}", "+"], (code, out) => {
                     const hooks = out.split("\0").filter(s => s !== "").map(s => {
                         const sp = s.indexOf("  ");
                         return {
@@ -153,24 +167,31 @@ Singleton {
                         items.push("hook " + h.name.replace(/[\n\r\t]/g, " "));
                         print.push("hook " + h.name + " " + h.sum);
                     }
-                    run(git.concat(["-C", top, "ls-files", "--stage", "-z"]), (code, out) => {
-                        if (code !== 0) {
-                            items.push("its index could not be read");
-                            print.push("index unread");
+                    // (a path that is no file is left out: find only reads)
+                    run(["find", "-L"].concat(named.length ? [...new Set(named)].sort() : ["/dev/null/none"], ["-maxdepth", "0", "-type", "f", "-exec", "sha256sum", "-z", "--", "{}", "+"]), (code, out) => {
+                        for (const s of out.split("\0").filter(s => s !== "")) {
+                            const sp = s.indexOf("  ");
+                            print.push("file " + s.slice(sp + 2) + " " + s.slice(0, sp));
                         }
-                        for (const s of out.split("\0")) {
-                            if (s.startsWith("160000 ")) {
-                                const name = s.slice(s.indexOf("\t") + 1);
-                                items.push("submodule " + name.replace(/[\n\r\t]/g, " "));
-                                print.push("submodule " + name);
+                        run(git.concat(["-C", top, "ls-files", "--stage", "-z"]), (code, out) => {
+                            if (code !== 0) {
+                                items.push("its index could not be read");
+                                print.push("index unread");
                             }
-                        }
-                        const p = print.join("\n");
-                        done({
-                            top: top,
-                            items: items,
-                            print: p,
-                            trusted: items.length === 0 || root.trusted[top] === p
+                            for (const s of out.split("\0")) {
+                                if (s.startsWith("160000 ")) {
+                                    const name = s.slice(s.indexOf("\t") + 1);
+                                    items.push("submodule " + name.replace(/[\n\r\t]/g, " "));
+                                    print.push("submodule " + name);
+                                }
+                            }
+                            const p = print.join("\n");
+                            done({
+                                top: top,
+                                items: items,
+                                print: p,
+                                trusted: items.length === 0 || root.trusted[top] === p
+                            });
                         });
                     });
                 });
