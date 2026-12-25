@@ -78,6 +78,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `playlists.py`: The tape deck's playlists: what a music player offers, and playing one
 - `Polkit.qml`: The polkit authentication agent: when a program asks the system for something it needs a password for (mounting a disk, pkexec, a printer ...
 - `PowerMode.qml`: The power mode, where two things keep one: the power-profiles daemon (what the power supply panel's keys set), and the laptop's firmware (the ACPI ...
+- `PowerSwitches.qml`: The power supply panel's ALWAYS-ON USB and TURBO switches
 - `Procedures.qml`: PROCEDURES: the text editor (modules/editor)
 - `Processes.qml`: EVERY PROCESS, for the processes window (modules/processes): what the fuel channels (services/Channels.qml) show the top eight of, in full
 - `Pulse.qml`: The clock for the shell's ambient motion: the core's rings and glow and the battery's charge sweep
@@ -757,6 +758,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_netmon.py`: Effluent, the network monitor: a picked socket that closes stays on show as it last was, marked CLOSED, and can still be trusted
 - `check_pdf.py`: Records room, the PDF reader (services/PdfReader.qml, modules/pdf): a PDF made here by hand opens with its page count and sizes, only the pages in ...
 - `check_plates.py`: The frame's plates, as services/ShellPlates.qml lists them once
+- `check_power_switches.py`: The power supply panel's switches (services/PowerSwitches.qml, the BatteryPanel row): ALWAYS-ON USB and TURBO read and write their sysfs files (here ...
 - `check_processes.py`: The processes window reads /proc through the plugin's ProcessMonitor only while it is on screen, with no shell reader of its own, and its list keeps ...
 - `check_rail.py`: The dashboard and launch control run out on a rail and lock: the leading edge flashes as a whole stroke puts the plate home (RailLock), the plate ...
 - `check_reader.py`: DOCUMENT CONTROL, the Markdown reader: `reader file <path>` opens its window on the file, laid out by the shared Markdown renderer (a heading read ...
@@ -812,6 +814,7 @@ function. Where each target is handled:
 - `services/Perimeter.qml`: perimeter
 - `services/Players.qml`: media
 - `services/Polkit.qml`: polkit
+- `services/PowerSwitches.qml`: power
 - `services/Procedures.qml`: editor
 - `services/Processes.qml`: processes
 - `services/Reader.qml`: reader

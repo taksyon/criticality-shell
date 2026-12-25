@@ -1533,6 +1533,12 @@ Singleton {
                 // daemon has, a toast says so, and the annunciator's LOAD
                 // DISPATCH MISMATCH window lights.
                 property bool followPlatformProfile: true
+                // The auto saver (the power supply panel's AUTO SAVER switch):
+                // power saver when the charger comes out, and the mode it had
+                // before back when the charger goes in. It waits a moment after
+                // the charger so that TLP, which switches the mode by itself,
+                // goes first. A mode picked by hand on battery is kept.
+                property bool autoSaver: false
             }
 
             // the emoji picker (criticality:emoji)

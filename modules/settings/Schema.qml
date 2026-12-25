@@ -413,7 +413,8 @@ QtObject {
                                         }
                                     ]
                                 }),
-                                ck("battery.followPlatformProfile", "Follow the power-mode key", "A power-mode key that only changes the firmware's profile sets the power-profiles daemon's to match.")
+                                ck("battery.followPlatformProfile", "Follow the power-mode key", "A power-mode key that only changes the firmware's profile sets the power-profiles daemon's to match."),
+                                ck("battery.autoSaver", "Auto saver", "Power saver when the charger comes out, and the mode before back when it goes in. A mode picked by hand on battery is kept.")
                             ]
                         }
                     ]

@@ -104,7 +104,7 @@ GROUPS = [
                  "scroll"]),
     ("Screens and power", ["displays", "units", "calendar", "storage", "hardware", "pdf", "gitconsole", "journal", "processes", "netmon", "perimeter",
                            "shiftlog", "files", "editor", "diff", "reader", "mimic", "instruments", "alarm", "session", "vpn",
-                           "tablet", "charge"]),
+                           "tablet", "charge", "power"]),
     ("Alarms, messages and sounds", ["alarms", "lamps", "toast", "sounds"]),
     ("The log", ["log"]),
 ]

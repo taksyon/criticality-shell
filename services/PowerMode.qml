@@ -18,7 +18,8 @@ import qs.config
 // changes, whoever changed it (toasts.powerProfile). `shown` is the mode to
 // show: the change as soon as it is asked for. When the charger going in
 // or out changes the mode (TLP does), its toast sounds the charger's sound
-// in place of its own.
+// in place of its own. The auto saver (battery.autoSaver) puts power saver
+// on when the charger comes out, and the mode before back when it goes in.
 Singleton {
     id: root
 
@@ -65,15 +66,117 @@ Singleton {
         target: UPower
 
         function onOnBatteryChanged(): void {
-            root.chargerAt = Date.now();
+            root.charger(UPower.onBattery, !!UPower.displayDevice?.isLaptopBattery);
         }
+    }
+
+    // the charger went in or out (UPower's word, or a rig's)
+    function charger(onBattery: bool, laptop: bool): void {
+        root.chargerAt = Date.now();
+        // not UPower coming up as the shell starts: that is no unplugging
+        if (!root.armed)
+            return;
+        // the mode as it was before the charger changed it (TLP switches
+        // it on its own, a moment after)
+        if (onBattery)
+            root.beforeBattery = PowerProfiles.profile;
+        root.autoOnBattery = onBattery;
+        if (Config.battery.autoSaver && laptop)
+            autoSave.restart();
     }
 
     // a pick from the panel
     function choose(profile: int): void {
         root.pickedAt = Date.now();
         settle.stop();
+        autoSave.stop();
+        held.stop();
+        root.savedFrom = -1;
+        root.savingUntil = 0;
         root.send(profile);
+    }
+
+    // ---- the auto saver (battery.autoSaver) ----------------------------------
+    // Off the charger, power saver; back on it, the mode it had before. It
+    // waits a moment after the charger goes in or out, so that what TLP
+    // switches by itself comes first, and for a while after puts power saver
+    // back if something else takes it away. A mode picked by hand on battery
+    // is kept, and isn't undone on the charger.
+    readonly property bool autoSaver: Config.battery.autoSaver
+    // the mode before the charger last came out
+    property int beforeBattery: -1
+    // the mode power saver was put over, to go back to; -1 for none
+    property int savedFrom: -1
+    // until when a change away from power saver is undone (ms since epoch)
+    property real savingUntil: 0
+    // on battery, as the auto saver last heard it
+    property bool autoOnBattery: false
+    // how long power saver is held after it is first asked for
+    readonly property int holdFor: 8000
+
+    // (from the panel's switch or IPC: written to shell.json)
+    function setAutoSaver(on: bool): string {
+        const why = ShellJson.put("battery.autoSaver", on);
+        return why !== "" ? why : "auto saver " + (on ? "on" : "off");
+    }
+    // turned on while on battery: now, not at the next unplugging (but not
+    // as the shell starts, over a mode picked before)
+    onAutoSaverChanged: {
+        if (!autoSaver) {
+            autoSave.stop();
+            held.stop();
+            savedFrom = -1;
+            savingUntil = 0;
+        } else if (armed && UPower.onBattery && UPower.displayDevice?.isLaptopBattery) {
+            autoOnBattery = true;
+            autoSave.restart();
+        }
+    }
+
+    function autoStep(): void {
+        if (!Config.battery.autoSaver)
+            return;
+        if (root.autoOnBattery) {
+            if (PowerProfiles.profile === PowerProfile.PowerSaver && root.pending < 0)
+                return;
+            if (root.savedFrom < 0) {
+                root.savedFrom = root.beforeBattery >= 0 && root.beforeBattery !== PowerProfile.PowerSaver ? root.beforeBattery : PowerProfiles.profile;
+                root.savingUntil = Date.now() + root.holdFor;
+                held.restart();
+            }
+            // its own toast and sound, not the charger's again
+            root.pickedAt = Date.now();
+            root.send(PowerProfile.PowerSaver);
+        } else {
+            const back = root.savedFrom;
+            root.savedFrom = -1;
+            root.savingUntil = 0;
+            held.stop();
+            // (TLP may already have set one of its own: that stands)
+            if (back >= 0 && PowerProfiles.profile === PowerProfile.PowerSaver && root.allowed(back)) {
+                root.pickedAt = Date.now();
+                root.send(back);
+            }
+        }
+    }
+
+    Timer {
+        id: autoSave
+
+        interval: 2500
+        onTriggered: root.autoStep()
+    }
+    // The hold over: a power-mode key pressed in it wasn't followed (its
+    // firmware change was taken for TLP's), so follow the firmware once now
+    // if it still stands apart from the daemon.
+    Timer {
+        id: held
+
+        interval: root.holdFor + 100
+        onTriggered: {
+            if (root.apart && Config.battery.followPlatformProfile && root.pending < 0)
+                settle.restart();
+        }
     }
 
     readonly property var fromPlatform: ({
@@ -92,6 +195,10 @@ Singleton {
         if (!root.armed || !was || now === was)
             return;
         root.refused = false;
+        // TLP writes the firmware's profile itself as it takes power saver
+        // away: that is the auto saver's to answer, not the key's
+        if (Date.now() < root.savingUntil)
+            return;
         // The daemon sets the firmware's too, and says so a moment after:
         // wait to see whether the two agree before taking this for the
         // key. Shown at once all the same; fast presses of the key land
@@ -166,6 +273,10 @@ Singleton {
 
         function onProfileChanged(): void {
             root.refused = false;
+            // the auto saver's power saver, taken away soon after it was set
+            // (one of its own still on the way is asked for again by `answer`)
+            if (root.autoOnBattery && Date.now() < root.savingUntil && PowerProfiles.profile !== PowerProfile.PowerSaver && root.pending !== PowerProfile.PowerSaver && !autoSave.running)
+                autoSave.restart();
             if (!settle.running && (root.pending < 0 || root.pending === PowerProfiles.profile)) {
                 root.pending = -1;
                 answer.stop();

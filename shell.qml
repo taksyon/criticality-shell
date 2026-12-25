@@ -91,6 +91,8 @@ ShellRoot {
         Displays.available;
         // the charge limit answers `ipc call charge` from the start
         ChargeLimit.available;
+        // and the power switches `ipc call power`
+        PowerSwitches.hasUsb;
         // the mimic panel's shortcut and the wake alarms' timer from the start
         Mimic.open;
         WakeAlarms.alarms;

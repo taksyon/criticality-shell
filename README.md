@@ -119,8 +119,9 @@ flicker of bad signal before they lock on.
 - **Network and VPN**: Wi-Fi by signal, and a lamp that flashes red when
   the VPN drops. ([manual](docs/manual.md#network-settings))
 - **Bluetooth**: scan and connect. ([manual](docs/manual.md#bluetooth))
-- **Power supply**: charge, health, USB-C wattage, profiles and a charge
-  limit. ([manual](docs/manual.md#power-supply))
+- **Power supply**: charge, health, USB-C wattage, profiles, a charge
+  limit, and switches for always-on USB, turbo and an auto power saver.
+  ([manual](docs/manual.md#power-supply))
 - **Fuel channels**: the heaviest processes, held down to stop them.
   ([manual](docs/manual.md#fuel-channels))
 - **NixOS update status**: how far behind its flake the system is, with

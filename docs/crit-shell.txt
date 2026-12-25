@@ -500,6 +500,14 @@ COMMANDS
     charge status               the charge limit and what sets it
     charge conservation on|off  Lenovo's conservation mode
     charge limit <percent>      the battery's end threshold (20-100)
+    power status                always-on USB and turbo as last read
+                                (read again for the next call), and the
+                                auto saver
+    power usb on|off            keep the always-on USB port powered
+                                while the machine sleeps or is off
+    power turbo on|off          the processor's turbo boost
+    power saver on|off          power saver on battery
+                                (battery.autoSaver)
 
   Alarms, messages and sounds
     alarms list                 every annunciator window and its state

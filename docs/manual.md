@@ -208,7 +208,8 @@ The NixOS module (in the system configuration) adds what needs root:
 | Option | What it does |
 |---|---|
 | `gpuSampler.enable`, `.package`, `.group` (default `"users"`) | A `crit-gpu-sampler` security wrapper with `CAP_PERFMON`, run only while the performance page is open. |
-| `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files ([Charge limit](#charge-limit-and-history)). |
+| `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files and Lenovo's always-on USB ([Switches](#switches-charge-limit-and-history)). |
+| `turbo.enable`, `.group` | Lets that group turn the processor's turbo boost on and off ([Switches](#switches-charge-limit-and-history)). |
 | `ddc.enable` | Turns on `hardware.i2c`; add your user to the `i2c` group ([Displays](#displays)). |
 
 ### Hyprland
@@ -813,19 +814,41 @@ a laptop reads on battery and has no output reading on mains, and a desktop
 has none unless you make the counters readable (a udev or tmpfiles rule
 setting them `0444`) or it has an AMD or Intel GPU with a power sensor.
 
-### Charge limit and history
+### Switches, charge limit and history
 
-Under the battery, CONSERVATION holds it short of full, which keeps it
-young on a machine that lives plugged in: Lenovo's conservation mode
-(about 60 to 80 %, the firmware's choice) where the ideapad driver has it,
-or else the battery's own end threshold, with keys for 60, 80, 90 and 100 %.
+Under the battery is a row of switches, each with its name over it; hold
+the pointer on one to read what it does. A switch shows only where the
+machine has it.
+
+- **ALWAYS-ON USB**: Lenovo's always-on USB port (the ideapad driver's
+  `usb_charging`) keeps giving power while the laptop sleeps or is off.
+- **AUTO SAVER** (`battery.autoSaver`): power saver when the charger
+  comes out, and the mode it had before back when the charger goes in. It
+  waits a moment after the charger, so TLP (which switches the mode by
+  itself) goes first, and for a few seconds puts power saver back if
+  something else takes it away (a power-mode key press in those seconds
+  is followed when they are over). A mode picked by hand on battery is kept. The switch
+  writes the setting to shell.json.
+- **TURBO**: the processor's turbo boost (intel_pstate's `no_turbo`, or
+  cpufreq's `boost`). Off runs cooler, quieter and longer on battery.
+  Where TLP sets `CPU_BOOST_ON_AC`, `_BAT` or `_SAV`, it sets turbo again
+  at the charger or a change of mode; the switch follows it.
+- **CONSERVATION** holds the battery short of full, which keeps it young
+  on a machine that lives plugged in: Lenovo's conservation mode (about 60
+  to 80 %, the firmware's choice).
+
+Where the ideapad driver has no conservation mode, the battery's own end
+threshold takes its place, with keys for 60, 80, 90 and 100 %.
 Those files belong to root, so on NixOS turn on
 `programs.criticality-shell.chargeLimit.enable` (the flake's NixOS module):
 a udev rule hands them to the `users` group (`chargeLimit.group`), and the
 shell writes them itself with no root helper. Elsewhere, the same rule by
-hand, or the panel shows the setting read-only. From a script:
+hand, or the panel shows the setting read-only. The same option opens
+always-on USB; `programs.criticality-shell.turbo.enable` opens TURBO (a
+tmpfiles rule, `turbo.group`). From a script:
 `crit-shell ipc call charge status`, `charge conservation on|off`,
-`charge limit 80`.
+`charge limit 80`; `power status`, `power usb on|off`,
+`power turbo on|off`, `power saver on|off`.
 
 CHARGE HISTORY is UPower's record of the charge over the last 6 hours, 24
 hours or 7 days, the limit drawn across it.

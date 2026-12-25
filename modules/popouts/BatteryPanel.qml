@@ -8,6 +8,7 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // POWER SUPPLY: the battery and the generator on one panel.
 //   the charge on a 7-segment readout, a fuel track, time to empty or
@@ -19,8 +20,11 @@ import qs.components
 //   the reading and what it covers, a dial, three minutes of trace, the
 //   peak, mean and energy since the shell started, and each part that
 //   meters itself;
-//   CHARGE LIMIT: Lenovo's conservation mode as a lever, or the battery's
-//   charge threshold as keys (services/ChargeLimit.qml), where there is one;
+//   the switches, each with its name over it and what it does on hover:
+//   ALWAYS-ON USB and TURBO (services/PowerSwitches.qml), AUTO SAVER
+//   (PowerMode's battery.autoSaver), and CONSERVATION, Lenovo's charge
+//   limit; or the battery's charge threshold as keys
+//   (services/ChargeLimit.qml), where there is one;
 //   CHARGE HISTORY: UPower's record of the charge over 6 hours, a day or a
 //   week;
 //   LOAD DISPATCH: the power profile.
@@ -39,6 +43,7 @@ Panel {
 
     Component.onCompleted: {
         ChargeLimit.read();
+        PowerSwitches.read();
         ChargeLimit.fetch();
     }
     tag: UPower.onBattery ? "ISLAND MODE" : "GRID"
@@ -55,7 +60,7 @@ Panel {
     ColumnLayout {
         // (wider when the dispatch keys need it: the text grows before the
         // plates do)
-        width: Math.max(Tokens.s(340), modes.need)
+        width: Math.max(Tokens.s(340), modes.need, switches.need)
         spacing: Tokens.s(12)
 
         // ---- the battery ---------------------------------------------------
@@ -144,18 +149,87 @@ Panel {
             }
         }
 
-        // ---- the charge limit ------------------------------------------------
-        LeverSwitch {
-            visible: root.hasBattery && ChargeLimit.kind === "conservation"
+        // ---- the switches: always-on USB, the auto saver, turbo, and the
+        // charge limit where it is Lenovo's conservation mode ----------------
+        RowLayout {
+            id: switches
+
+            // each as wide as its longest word needs
+            readonly property real need: {
+                const shown = [usb, autoSaver, turbo, conserve].filter(x => x.visible);
+                return shown.reduce((a, x) => a + x.Layout.minimumWidth, 0) + spacing * Math.max(0, shown.length - 1);
+            }
+
+            // (not the switches' own `visible`: they are hidden while this is)
+            visible: PowerSwitches.hasUsb || PowerSwitches.hasTurbo || root.hasBattery
             Layout.fillWidth: true
-            inline: true
-            icon: checked ? "battery_saver" : "battery_full"
-            label: "CONSERVATION"
-            checked: ChargeLimit.conserving
-            colour: Colours.uranium
-            onText: "STOPS SHORT OF FULL · KINDER TO THE CELLS"
-            offText: "CHARGES TO FULL"
-            onToggled: c => ChargeLimit.setConservation(c)
+            spacing: Tokens.s(6)
+
+            Switch {
+                id: usb
+
+                objectName: "switchUsb"
+                visible: PowerSwitches.hasUsb
+                title: "ALWAYS-ON USB"
+                tip: "The always-on USB port keeps giving power while the laptop sleeps or is off, to charge a phone from it. Off saves a little battery while it sleeps."
+                checked: PowerSwitches.usbOn
+                busy: PowerSwitches.writing === "usb"
+                colour: Colours.coolant
+                onToggled: c => PowerSwitches.setUsb(c)
+            }
+            Switch {
+                id: autoSaver
+
+                objectName: "switchSaver"
+                visible: root.hasBattery
+                title: "AUTO SAVER"
+                tip: "Power saver when the charger comes out, and the mode it had before back when the charger goes in. A mode picked by hand on battery is kept."
+                checked: PowerMode.autoSaver
+                colour: Colours.coolant
+                onToggled: c => PowerMode.setAutoSaver(c)
+            }
+            Switch {
+                id: turbo
+
+                objectName: "switchTurbo"
+                visible: PowerSwitches.hasTurbo
+                title: "TURBO"
+                tip: "Lets the processor run past its base clock when there is work for it. Off runs cooler, quieter and longer on battery, and slower under load."
+                checked: PowerSwitches.turboOn
+                busy: PowerSwitches.writing === "turbo"
+                colour: Colours.hazard
+                onToggled: c => PowerSwitches.setTurbo(c)
+            }
+            Switch {
+                id: conserve
+
+                objectName: "switchConservation"
+                visible: root.hasBattery && ChargeLimit.kind === "conservation"
+                title: "CONSERVATION"
+                tip: "Stops charging short of full (about 60 to 80 %, as the firmware has it), which keeps the cells young on a laptop that lives plugged in. Off charges to full."
+                checked: ChargeLimit.conserving
+                colour: Colours.uranium
+                onToggled: c => ChargeLimit.setConservation(c)
+            }
+        }
+        Txt {
+            objectName: "switchNote"
+            visible: text !== ""
+            Layout.fillWidth: true
+            text: {
+                if (PowerSwitches.error)
+                    return PowerSwitches.error;
+                const want = [];
+                if (PowerSwitches.hasUsb && !PowerSwitches.usbWritable)
+                    want.push("ALWAYS-ON USB: programs.criticality-shell.chargeLimit.enable");
+                if (PowerSwitches.hasTurbo && !PowerSwitches.turboWritable)
+                    want.push("TURBO: programs.criticality-shell.turbo.enable");
+                return want.length ? "READ-ONLY. THE NIXOS MODULE LETS THE SHELL SET THEM: " + want.join(" · ") : "";
+            }
+            label: true
+            color: PowerSwitches.error ? Colours.accent : Colours.engraving
+            font.pixelSize: Tokens.font.tiny - 1
+            wrapMode: Text.WordWrap
         }
         ColumnLayout {
             visible: root.hasBattery && ChargeLimit.kind === "threshold"
@@ -587,6 +661,65 @@ Panel {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: PowerMode.choose(mode.profile)
+        }
+    }
+
+    // a switch of the row: its name over the lever, what it does on hover
+    component Switch: ColumnLayout {
+        id: sw
+
+        property string title
+        property string tip
+        property bool checked
+        property bool busy
+        property color colour
+
+        signal toggled(bool checked)
+
+        // (as wide as the others, whatever their names, but never
+        // narrower than the longest word of its own)
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: Math.max(lever.implicitWidth, Math.ceil(word.advanceWidth) + Tokens.s(2))
+        Layout.alignment: Qt.AlignBottom
+        spacing: Tokens.s(4)
+
+        HoverHandler {
+            id: hover
+        }
+
+        TextMetrics {
+            id: word
+
+            font: heading.font
+            text: sw.title.split(" ").reduce((a, w) => w.length > a.length ? w : a, "")
+        }
+        Txt {
+            id: heading
+
+            Layout.fillWidth: true
+            text: sw.title
+            label: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: sw.checked ? Colours.bright : Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+        }
+        LeverSwitch {
+            id: lever
+
+            Layout.alignment: Qt.AlignHCenter
+            bare: true
+            checked: sw.checked
+            busy: sw.busy
+            colour: sw.colour
+            plateColour: sw.colour
+            onToggled: c => sw.toggled(c)
+        }
+        SetTip {
+            want: sw.tip !== ""
+            source: hover
+            text: sw.tip
         }
     }
 }

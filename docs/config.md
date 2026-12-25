@@ -1010,6 +1010,7 @@ battery, or while charging; plugging in re-arms every warning.
 | `criticalLevel` | `3` | At or under this charge, a toast stays up and counts down a minute to `criticalAction`. Plugging in calls it off. `0` turns this off. |
 | `criticalAction` | `"hibernate"` | What happens when the minute runs out: `"hibernate"`, `"suspend"` or `"shutdown"`, using the commands in [session](#session). `""` only warns. Hibernating needs swap at least the size of your memory, set up as the resume device; if it isn't, choose `"suspend"`. |
 | `followPlatformProfile` | `true` | Some laptops have a power-mode key that changes only the firmware's profile (`/sys/firmware/acpi/platform_profile`), not the power-profiles daemon the power supply panel uses, so the key moves half of the power mode. With this on, the shell sets the daemon's profile to match when the firmware's changes by itself. It asks up to three times; if the daemon still hasn't followed, the panel goes back to the mode the daemon has, a toast says so, and the annunciator's LOAD DISPATCH MISMATCH window lights. |
+| `autoSaver` | `false` | The auto saver (the power supply panel's AUTO SAVER switch): power saver when the charger comes out, and the mode it had before back when the charger goes in. It waits a moment after the charger so that TLP, which switches the mode by itself, goes first. A mode picked by hand on battery is kept. |
 
 <!-- /keys -->
 

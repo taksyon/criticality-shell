@@ -10,11 +10,13 @@ let
   cfg = config.programs.criticality-shell.gpuSampler;
   charge = config.programs.criticality-shell.chargeLimit;
   ddc = config.programs.criticality-shell.ddc;
+  turbo = config.programs.criticality-shell.turbo;
 
   # Hand a battery's charge controls to a group: the shell writes them
   # itself, so it needs no root helper. Only the files a driver made.
   chargeAccess = pkgs.writeShellScript "crit-charge-access" ''
-    for f in "$1"/conservation_mode "$1"/charge_control_start_threshold \
+    for f in "$1"/conservation_mode "$1"/usb_charging \
+             "$1"/charge_control_start_threshold \
              "$1"/charge_control_end_threshold "$1"/charge_types; do
       [ -e "$f" ] || continue
       ${pkgs.coreutils}/bin/chgrp ${charge.group} "$f"
@@ -26,7 +28,8 @@ in
   # The NixOS side of the shell: system things a Home Manager module can't
   # do. The performance page's GPU sampler (helper/), which needs
   # CAP_PERFMON to read the xe driver's engine counters and RAPL's energy;
-  # the power panel's charge limit, whose sysfs files are root's; and the
+  # the power panel's charge limit, always-on USB and turbo switches, whose
+  # sysfs files are root's; and the
   # I2C buses that DDC brightness for external screens goes over.
   options.programs.criticality-shell.gpuSampler = {
     enable = lib.mkEnableOption ''
@@ -57,12 +60,25 @@ in
       the power panel's charge limit: lets a group write the battery's
       charge controls (Lenovo's conservation mode, or the standard
       charge_control_end_threshold), so the shell can hold the battery
-      short of full without a root helper'';
+      short of full without a root helper. Lenovo's always-on USB
+      (usb_charging) comes with it'';
 
     group = lib.mkOption {
       type = lib.types.str;
       default = "users";
       description = "The group that may change the charge limit.";
+    };
+  };
+
+  options.programs.criticality-shell.turbo = {
+    enable = lib.mkEnableOption ''
+      the power panel's TURBO switch: lets a group write the processor's
+      turbo boost (intel_pstate's no_turbo, or cpufreq's boost)'';
+
+    group = lib.mkOption {
+      type = lib.types.str;
+      default = "users";
+      description = "The group that may turn turbo boost on and off.";
     };
   };
 
@@ -91,6 +107,22 @@ in
         ACTION=="add|bind", SUBSYSTEM=="platform", KERNEL=="VPC2004:*", RUN+="${chargeAccess} /sys%p"
         ACTION=="add", SUBSYSTEM=="power_supply", ATTR{type}=="Battery", RUN+="${chargeAccess} /sys%p"
       '';
+      # (the udev rule runs at boot; this is for a switch to a new system,
+      # which doesn't wait for one: the always-on USB switch, and
+      # conservation mode)
+      systemd.tmpfiles.rules = [
+        "z /sys/bus/platform/drivers/ideapad_acpi/*/usb_charging 0664 root ${charge.group} - -"
+        "z /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 0664 root ${charge.group} - -"
+      ];
+    })
+
+    (lib.mkIf turbo.enable {
+      # Neither file is on a device udev hears of: set as the system
+      # starts, and again at each switch to a new one.
+      systemd.tmpfiles.rules = [
+        "z /sys/devices/system/cpu/intel_pstate/no_turbo 0664 root ${turbo.group} - -"
+        "z /sys/devices/system/cpu/cpufreq/boost 0664 root ${turbo.group} - -"
+      ];
     })
 
     (lib.mkIf ddc.enable {
