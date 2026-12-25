@@ -77,11 +77,4 @@ PlainRead readPlainHead(const QString &path, qint64 bytes, QByteArray *out)
     return r;
 }
 
-bool isPlainFile(const QString &path)
-{
-    struct stat st {};
-    const QByteArray name = QFile::encodeName(path);
-    return !name.isEmpty() && ::stat(name.constData(), &st) == 0 && S_ISREG(st.st_mode);
-}
-
 } // namespace criticality

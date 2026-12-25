@@ -29,7 +29,4 @@ PlainRead readPlainFile(const QString &path, qint64 maxBytes, QByteArray *out);
 // The first `bytes` of path (a sniff, a project file's head): Large never.
 PlainRead readPlainHead(const QString &path, qint64 bytes, QByteArray *out);
 
-// path (links followed) is a regular file, by stat alone: nothing is opened
-bool isPlainFile(const QString &path);
-
 } // namespace criticality

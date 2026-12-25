@@ -86,8 +86,11 @@ void Formatter::setTimeout(int v)
     Q_EMIT timeoutChanged();
 }
 
-QStringList Formatter::expand(const QString &commandTemplate, const QString &path) const
+QStringList Formatter::expand(const QString &commandTemplate, const QString &given) const
 {
+    // (the real path, as the folder it runs in is the real one: through a
+    // link from an untrusted folder its settings would come from there)
+    const QString path = FolderTrust::instance()->realPath(given);
     const QFileInfo info(path);
     QStringList words = criticality::splitCommand(commandTemplate);
     for (QString &w : words) {
@@ -120,7 +123,7 @@ int Formatter::run(const QString &commandTemplate, const QString &text, const QS
     if (!path.isEmpty()) {
         runDir = QFileInfo(FolderTrust::instance()->realPath(path)).absolutePath();
         // nothing runs in a folder the user has not trusted (FolderTrust)
-        if (!FolderTrust::instance()->covers(runDir)) {
+        if (!FolderTrust::instance()->allows(runDir)) {
             QTimer::singleShot(0, this, [this, id] {
                 finish(id, false, QString(), QStringLiteral("held: this folder is not trusted"));
             });

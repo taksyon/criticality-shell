@@ -233,7 +233,7 @@ bool CodeAssist::formatterTrusted() const
 {
     // (an unsaved buffer's formatter runs in no project: Formatter)
     const QString path = m_document ? m_document->path() : QString();
-    return path.isEmpty() || FolderTrust::instance()->covers(QFileInfo(FolderTrust::instance()->realPath(path)).absolutePath());
+    return path.isEmpty() || FolderTrust::instance()->allows(QFileInfo(FolderTrust::instance()->realPath(path)).absolutePath());
 }
 
 bool CodeAssist::triggers(const QString &typed) const

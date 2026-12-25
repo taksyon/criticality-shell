@@ -124,7 +124,7 @@ LanguagePool::LanguagePool(QObject *parent) : QObject(parent)
     connect(FolderTrust::instance(), &FolderTrust::foldersChanged, this, [this] {
         const auto clients = m_clients.values();
         for (LanguageClient *c : clients) {
-            if (!FolderTrust::instance()->covers(c->root()))
+            if (!FolderTrust::instance()->allows(c->root()))
                 retire(c);
         }
         bump();
@@ -330,7 +330,7 @@ QVariantMap LanguagePool::statusFor(const QString &languageId, const QString &pa
         out[QStringLiteral("state")] = QStringLiteral("off");
     } else if (argv.isEmpty()) {
         out[QStringLiteral("state")] = QStringLiteral("none");
-    } else if (!FolderTrust::instance()->covers(root)
+    } else if (!FolderTrust::instance()->allows(root)
                && !criticality::findProgram(argv.first()).isEmpty()) {
         out[QStringLiteral("state")] = QStringLiteral("held");
     } else if (LanguageClient *c = m_clients.value(keyOf(argv, root))) {
@@ -360,7 +360,7 @@ LanguageClient *LanguagePool::clientFor(const QString &languageId, const QString
     const QString root = rootFor(languageId, path);
     // nothing runs in a folder the user has not trusted (FolderTrust): told,
     // once a folder and server, for the editor's line
-    if (!FolderTrust::instance()->covers(root)) {
+    if (!FolderTrust::instance()->allows(root)) {
         if (!criticality::findProgram(argv.first()).isEmpty()) {
             const QString seen = keyOf(argv, root);
             if (!m_heldSeen.contains(seen)) {
@@ -513,9 +513,30 @@ QVariantMap LanguagePool::trustFor(const QString &languageId, const QString &pat
     const QString dir = path.isEmpty() ? QString() : QFileInfo(trust->realPath(path)).absolutePath();
     if (!fmt.isEmpty() && !criticality::findProgram(fmt.first()).isEmpty())
         formatter = QFileInfo(fmt.first()).fileName();
+    // files above a trusted root that its tools would read: the nearest
+    // one's folder is what trusting would clear
+    const QStringList above = trust->covers(root) ? trust->strayAbove(root) : QStringList();
+    QString target = root;
+    if (!above.isEmpty()) {
+        target = QFileInfo(above.first()).absolutePath();
+        if (target.endsWith(QLatin1String("/.cargo")))
+            target.chop(int(qstrlen("/.cargo")));
+    }
+    // a lone file: its root is its own folder, which holds no project file
+    bool lone = false;
+    if (root == dir) {
+        const Server s = serverTable().value(languageId);
+        lone = true;
+        for (const QString &m : s.markers + s.loose + QStringList{QStringLiteral(".git")})
+            lone = lone && !QFileInfo::exists(QDir(root).filePath(m));
+    }
     return QVariantMap{{QStringLiteral("root"), root},
                        {QStringLiteral("server"), server},
                        {QStringLiteral("formatter"), formatter},
-                       {QStringLiteral("trusted"), trust->covers(root) && (dir.isEmpty() || trust->covers(dir))},
-                       {QStringLiteral("offer"), trust->trustable(root)}};
+                       {QStringLiteral("trusted"), trust->allows(root) && (dir.isEmpty() || trust->allows(dir))},
+                       {QStringLiteral("above"), above},
+                       {QStringLiteral("target"), target},
+                       {QStringLiteral("offer"), trust->trustable(target)},
+                       {QStringLiteral("whyNot"), trust->whyNot(target)},
+                       {QStringLiteral("lone"), lone}};
 }

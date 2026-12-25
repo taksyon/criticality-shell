@@ -266,7 +266,7 @@ void LanguageClient::start()
         return;
     }
     // (the pool asks first; this holds for a client made any other way)
-    if (!FolderTrust::instance()->covers(m_root)) {
+    if (!FolderTrust::instance()->allows(m_root)) {
         fail(QStringLiteral("held: %1 is not a trusted folder").arg(m_root));
         return;
     }

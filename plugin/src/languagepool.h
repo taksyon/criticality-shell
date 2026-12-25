@@ -98,8 +98,14 @@ public:
     Q_INVOKABLE QVariantMap statusFor(const QString &languageId, const QString &path) const;
     // what the trust gate holds for a file (FolderTrust): {root (real), server
     // and formatter (the program names that would run there, "" none),
-    // trusted, offer (root may be trusted: not "/" or home)}
+    // trusted, above (stray files over a trusted root), target (the folder
+    // trusting would clear: root, or the nearest stray file's), offer and
+    // whyNot (FolderTrust's, for target), lone (root is the file's own
+    // folder and holds no project file)}
     Q_INVOKABLE QVariantMap trustFor(const QString &languageId, const QString &path) const;
+    // the folders on disk may have changed (a file above taken away): every
+    // binding on revision asks again
+    Q_INVOKABLE void recheck() { bump(); }
     // stops the language's servers and forgets their failures
     Q_INVOKABLE void restart(const QString &languageId);
     Q_INVOKABLE void stopAll();

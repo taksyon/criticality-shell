@@ -8,12 +8,14 @@ import qs.services
 import qs.components
 
 // The slim line over the text while the file's folder is not trusted
-// (services/EditorTrust): its language server, or its formatter, would run
-// the folder's own code, so neither is started until TRUST FOLDER is held.
+// (services/EditorTrust), or is but files its tools would read lie in an
+// untrusted folder above it: its language server, or its formatter, would
+// run that code, so neither is started until TRUST FOLDER is held.
 // NOT NOW puts the line away for that folder until the editor is opened
 // again; the file opens, edits, highlights and saves as ever, without a
-// server and without formatting. "/" and the home folder are never
-// trusted whole: the line says so and offers no TRUST key.
+// server and without formatting. "/", home, the folders home is in and a
+// folder anyone may write to are never trusted: the line says so and
+// offers no TRUST key.
 Item {
     id: line
 
@@ -25,6 +27,8 @@ Item {
     readonly property bool formatHeld: !!info && info.formatter !== "" && Config.editor.formatOnSave
     readonly property bool held: !!info && !info.trusted && (info.server !== "" || formatHeld)
     readonly property bool shown: held && !EditorTrust.dismissed[info.root]
+    // files in untrusted folders above a trusted root
+    readonly property var above: info ? info.above : []
     // what the server would do with the folder, in a few words
     readonly property string why: {
         if (!info)
@@ -38,14 +42,46 @@ Item {
             "clangd": "would read this folder's compile database and settings",
             "pylsp": "would load this folder's settings and plugins"
         }[s] ?? "would run in this folder and read what its files say";
+        if (above.length > 0)
+            return "The folder is trusted, but " + (s !== "" ? s : info.formatter) + " would read these files in folders above it too: " + above.map(p => Procedures.tilde(p)).join(", ") + ". Remove them, or trust the folder they are in.";
         const server = s !== "" ? s + " " + what + "." : "";
         const fmt = formatHeld ? (s !== "" ? " " : "") + "Format on save leaves its files as they are: " + info.formatter + " would run here too." : "";
         return server + fmt;
     }
 
+    // the folder, and what trusting it means or why it can't be
+    readonly property string place: {
+        if (!info)
+            return "";
+        const at = Procedures.tilde(info.target);
+        if (!info.offer)
+            return at + ({
+                    "root": " is the whole disk",
+                    "home": " is your home folder",
+                    "above-home": " holds your home folder",
+                    "shared": " is a folder anyone can write to"
+                }[info.whyNot] ?? " can't be trusted") + ": it is never trusted. " + (above.length > 0 ? "The file there must go." : "A lone file here opens without a server or a formatter.");
+        const lone = info.lone && above.length === 0 ? " It has no project file of its own: trusting it covers everything in it now and put into it later." : " Trusting it covers every folder in it, now and later.";
+        return at + "." + lone + " Nothing has run. Trust it only if you know where it came from; a folder put in its place later asks again.";
+    }
+
     implicitHeight: shown ? row.implicitHeight + Tokens.t(16) : 0
     visible: shown
     clip: true
+
+    // while it shows, a file taken away above (or a folder put back) lets
+    // the server start without a reopen: the pool is asked again when what
+    // it would say has changed
+    Timer {
+        interval: 2000
+        repeat: true
+        running: line.shown
+        onTriggered: {
+            const d = line.doc;
+            if (d && JSON.stringify(Procedures.servers.trustFor(d.languageId, d.path)) !== JSON.stringify(line.info))
+                Procedures.servers.recheck();
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -91,9 +127,9 @@ Item {
             }
             Txt {
                 width: parent.width
-                text: !line.info ? "" : line.info.offer ? Procedures.tilde(line.info.root) + ". Nothing has run. Trust it only if you know where it came from." : Procedures.tilde(line.info.root) + " is never trusted whole: a lone file here opens without a server or a formatter."
+                text: line.place
                 textFormat: Text.PlainText
-                elide: Text.ElideMiddle
+                wrapMode: Text.Wrap
                 font.family: Tokens.font.fixed
                 font.pixelSize: Tokens.font.small
                 color: Colours.bright
@@ -126,7 +162,7 @@ Item {
                 detail: "HOLD: LET IT RUN HERE"
                 icon: "verified_user"
                 accent: Colours.hazard
-                onActivated: EditorTrust.trust(line.info.root)
+                onActivated: EditorTrust.trust(line.info.target)
             }
         }
     }

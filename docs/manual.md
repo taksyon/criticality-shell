@@ -3645,13 +3645,35 @@ for the files already open there, and NOT NOW puts the line away for that
 folder until the editor is opened again. Held, the file opens, edits,
 highlights and saves as ever, only without a server and without
 formatting: *Format on save* writes the file as it is, which the line
-says. Trust is kept in `editortrust.json` in the state folder, as a list
-of folders by their real paths (links resolved); a folder covers what is
-under it, and a file is looked at where it really is, so a link out of a
-trusted folder brings no trust with it. `/` and the home folder are never
-trusted whole: a lone file there opens without a server, and the line
-says so instead of offering TRUST. The folders you already work in are
-not trusted beforehand: each asks once.
+says.
+
+Those tools also read files in the folders above their own: cargo's
+`.cargo/config.toml` (which can name a program to wrap the compiler),
+rustup's `rust-toolchain.toml`, `go.work`, `node_modules` and
+`package.json`, `.prettierrc`, `.clangd`, `.luarc.json`, `pyproject.toml`,
+`flake.nix`, `.envrc` and the like. A trusted folder is held too while one
+of them lies in a folder above it that is not trusted itself (your home
+folder, and folders only root can write to such as `/usr` and
+`/nix/store`, do not count): the line names the files. Remove them, or
+trust the folder they are in. This is looked at again before every start
+and every format.
+
+Trust is kept in `editortrust.json` in the state folder, as a list of
+folders by their real paths (links resolved) and their inode numbers. A
+folder covers every folder in it, now and later, and a file is looked at
+where it really is, so a link out of a trusted folder brings no trust with
+it. Trust is for the folder as it is: one deleted and made again in the
+same place (another archive unpacked to the same name) asks again. Never
+trusted whole: `/`, your home folder, the folders your home is in
+(`/home`), and a folder anyone can write to (`/tmp`, `/var/tmp`,
+`/dev/shm`); a lone file there opens without a server or a formatter, and
+the line says so instead of offering TRUST. A lone file's own folder
+elsewhere (`~/Downloads`) may be trusted, and the line says plainly that it
+has no project file and that trusting it covers whatever is put in it
+later. The folders you already work in are not trusted beforehand: each
+asks once. The gate is the built-in editor's: with `editor.engine` set to
+Vim or nvim, and in the editor's terminal, your own program runs and
+starts what it likes.
 
 FORMAT (Ctrl+Shift+I) asks the server first and, when it can't, runs the
 language's formatter over the text: as one undo step, the cursor kept on
