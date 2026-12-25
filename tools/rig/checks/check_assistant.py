@@ -257,7 +257,7 @@ def check_put_away_is_named(rig):
         assert "--no-session-persistence" in args and "--strict-mcp-config" in args, args
         assert "User: slowname why is the fan loud\nsince this morning" in call["text"] and "Claude: Dust, most likely." in call["text"], call["text"]
         # kept: the name is in the saved archive
-        rig.wait_for(lambda: (rig.read_state("assistant.json") or {}).get("chat", {}).get("archive", [{}])[0].get("title") == "Fake name: slowname why is the fan loud", 10, what="the name saved")
+        rig.wait_for(lambda: (rig.read_state("assistant-archive.json") or {}).get("chat", [{}])[0].get("title") == "Fake name: slowname why is the fan loud", 10, what="the name saved")
         # a naming that fails: the first message stays
         mark = rig.mark()
         rig.probe("Assistant.chat.add('you', 'fail to name this one')")
@@ -279,7 +279,7 @@ def check_put_away_is_named(rig):
         finally:
             rig.write_config({"assistant": {"nameModel": "haiku"}})
             rig.wait_probe("Config.assistant.nameModel", "haiku", 5)
-            rig.probe("(Assistant.chat.archive = [], Assistant.save())")
+            rig.probe("(Assistant.chat.archive = [], Assistant.saveArchive())")
 
 
 def check_plate_send_and_reply(rig):

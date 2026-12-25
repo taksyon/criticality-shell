@@ -77,8 +77,9 @@ import Criticality
 // - A component that goes (its window closes, the shell reloads) writes
 //   a waiting save first.
 //
-// The assistant's two files (services/Assistant.qml: assistant.json,
-// assistant-live.json) move over later; another branch owns that file now.
+// Two of the assistant's files (services/Assistant.qml: assistant.json,
+// assistant-live.json) move over later; its third, assistant-archive.json
+// (the conversations put away), is one of these.
 // shell.json keeps its own rules (services/ShellJson.qml, config/Config.qml,
 // modules/settings/Store.qml): it is settings, merged key by key, not state.
 Scope {

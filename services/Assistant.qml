@@ -39,7 +39,9 @@ import qs.config
 // cache for that (pruneClips).
 // Each tab has its own model and effort (pickModel, effort), the code tab
 // a permission mode (mode), and each keeps its past conversations
-// (archive, resume). dictate() records the microphone and has a speech
+// (archive, resume), in a file of their own (archiveStore,
+// assistant-archive.json) written only when one is put away, taken back,
+// forgotten or named. dictate() records the microphone and has a speech
 // recogniser (assistant.dictation: whisper.cpp) write it out.
 //
 // The code tab can have ultracode on (setUltracode): Claude may then run
@@ -459,7 +461,8 @@ Singleton {
         if (!c.idle)
             return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
         c.closing = false;
-        c.shelve();
+        if (!c.shelve())
+            return archiveStore.refusal;
         c.clear();
         // (its name goes with it: a closed tab has only its number)
         c.label = "";
@@ -538,7 +541,8 @@ Singleton {
         const file = (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects/" + c.realDirectory.replace(/[^A-Za-z0-9]/g, "-") + "/" + sid + ".jsonl";
         if (CodeFiles.probe(file).exists !== true)
             return "no session " + sid + " made in " + tilde(dir) + " (no " + tilde(file) + "): give the tab the folder it was made in first";
-        c.shelve();
+        if (!c.shelve())
+            return archiveStore.refusal;
         c.clear();
         c.session = sid;
         c.sessionDir = dir;
@@ -1994,14 +1998,19 @@ Singleton {
         // ---- past conversations ----
 
         // put the conversation on the plate away: named by its first
-        // message at once, and by Claude's few words on it once they come
-        function shelve(): void {
+        // message at once, and by Claude's few words on it once they come.
+        // False, and nothing put away, while the archive file can't be read
+        // (root.archiveStore: the caller leaves the conversation as it is);
+        // true too when there is nothing to put away.
+        function shelve(): bool {
             let title = "";
             for (let i = 0; i < log.count && title === ""; i++)
                 if (log.get(i).role === "you")
                     title = log.get(i).body.split("\n")[0].slice(0, 120);
             if (title === "")
-                return;
+                return true;
+            if (!root.archiveStore.canChange())
+                return false;
             const at = Date.now();
             shelf.archive = [
                 {
@@ -2014,7 +2023,9 @@ Singleton {
                     tab: key
                 }
             ].concat(shelf.archive).slice(0, 40);
+            root.saveArchive();
             nameLater(at);
+            return true;
         }
 
         // What was said, for the name: your messages and Claude's replies,
@@ -2051,23 +2062,38 @@ Singleton {
         function named(at: real, said: string): void {
             const line = said.split("\n").map(l => l.trim()).find(l => l !== "") ?? "";
             const name = line.replace(/^[#*\s]+/, "").replace(/^["'“‘]+|["'”’.]+$/g, "").trim().slice(0, 80);
-            if (name === "" || !shelf.archive.some(a => a.at === at))
+            // (a side effect of putting it away: not refused aloud)
+            if (name === "" || !root.archiveStore.canWrite() || !shelf.archive.some(a => a.at === at))
                 return;
             shelf.archive = shelf.archive.map(a => a.at === at ? Object.assign({}, a, {
                     title: name,
                     named: true
                 }) : a);
-            root.save();
+            root.saveArchive();
+        }
+
+        // the row `i` in `history` stands for, in the archive as it is once
+        // the file was looked at (an outside change taken there may have
+        // moved it): its place now, or -1 when it is gone (or refused)
+        function placeOf(i: int): int {
+            const want = shelf.archive[i];
+            if (!want || !root.archiveStore.canChange())
+                return -1;
+            return shelf.archive.findIndex(a => a.at === want.at && a.title === want.title && a.session === want.session);
         }
 
         // take one back out: what is on the plate is put away in its place
         // (`i` in `history`: a code tab takes one put away by any of them)
         function resume(i: int): void {
-            const old = shelf.archive[i];
-            if (!old || busy)
+            if (busy)
                 return;
-            shelf.archive = shelf.archive.filter((_, n) => n !== i);
+            const at = placeOf(i);
+            if (at < 0)
+                return;
+            const old = shelf.archive[at];
+            shelf.archive = shelf.archive.filter((_, n) => n !== at);
             shelve();
+            root.saveArchive();
             clear();
             restore(old);
             // A code tab goes back to the folder the conversation was had
@@ -2086,8 +2112,11 @@ Singleton {
         }
 
         function forget(i: int): void {
-            shelf.archive = shelf.archive.filter((_, n) => n !== i);
-            root.save();
+            const at = placeOf(i);
+            if (at < 0)
+                return;
+            shelf.archive = shelf.archive.filter((_, n) => n !== at);
+            root.saveArchive();
         }
 
         // `at`: when it was said, epoch ms (0: not known, a conversation
@@ -2983,7 +3012,8 @@ Singleton {
 
         // a new conversation; the one on the plate is put away (archive)
         function reset(): void {
-            shelve();
+            if (!shelve())
+                return;
             clear();
             root.save();
         }
@@ -3263,6 +3293,11 @@ Singleton {
 
     property bool loaded: false
 
+    // The tabs and their conversations (assistant.json), at most turns'
+    // events. Not the conversations put away: they are in their own file
+    // (saveArchive), but for while that file does not hold them (not
+    // there yet, gone, or one that can't be read), when they stay in
+    // their old place here too, so no restart can lose them.
     function save(): void {
         // (not from the middle of a journal: see Channel.rewind)
         if (!loaded || channels.some(c => c.replaying))
@@ -3273,12 +3308,14 @@ Singleton {
             tab: lastTab,
             scopes: scopeNames
         };
+        const keepOld = !archiveHome;
         for (const c of channels)
             if (c.opened)
                 out[c.key] = Object.assign(c.dump(), {
-                    prefs: c.prefs(),
+                    prefs: c.prefs()
+                }, keepOld && c.archive.length > 0 ? {
                     archive: c.archive
-                });
+                } : {});
         store.setText(JSON.stringify(out));
         scopesUnsaved = false;
         saveLive();
@@ -3295,7 +3332,7 @@ Singleton {
 
     // The jobs and what is unread, in a small file beside the state file
     // (assistant-live.json): written at every send, where the state file
-    // with its conversations put away would be megabytes each time.
+    // with every tab's conversation would be much more each time.
     function saveLive(): void {
         if (!loaded || channels.some(c => c.replaying))
             return;
@@ -3337,6 +3374,57 @@ Singleton {
     // go at each start, and their messages show a GONE tile in their place.
     function pruneClips(): void {
         Quickshell.execDetached(["find", cacheDir, "-maxdepth", "1", "-type", "f", "-name", "clipboard-*", "-mtime", "+30", "-delete"]);
+    }
+
+    // ---- the conversations put away ----
+
+    // the archive file holds them: read, or written by the shell, and
+    // neither gone since nor garbled (until then save() keeps them in
+    // assistant.json, their old place, as well)
+    readonly property bool archiveHome: archiveStore.ready && archiveStore.value !== null && !archiveStore.missing && archiveStore.broken === ""
+
+    // each tab's `archive` by its key (the code tabs' on "code", where
+    // they share theirs), only those that have any
+    function archives(): var {
+        const out = {};
+        for (const c of channels)
+            if (c.archive.length > 0)
+                out[c.key] = c.archive;
+        return out;
+    }
+
+    // after a change to an archive (Channel.shelve, resume, forget, named),
+    // made once archiveStore.canChange() (or canWrite) said it may be
+    function saveArchive(): void {
+        archiveStore.save(archives());
+    }
+
+    // The file read at the start, or changed by another program (outside).
+    // One that reads is the truth. None at the start: what assistant.json
+    // had in the old place (read into each tab already) is moved over,
+    // once; one that can't be read is left as it is, and the old place's
+    // are shown and kept there, until it is mended.
+    function takeArchive(value: var, outside: bool): void {
+        if (value === null) {
+            if (!outside && archiveStore.broken === "" && Object.keys(archives()).length > 0) {
+                Logger.info("assistant", `the conversations put away move from assistant.json to ${archiveStore.path}`);
+                saveArchive();
+            }
+            return;
+        }
+        for (const c of channels)
+            c.archive = Array.isArray(value[c.key]) ? value[c.key] : [];
+    }
+
+    // (Channel's way to it, and a check's)
+    readonly property alias archiveStore: archiveFile
+
+    StateFile {
+        id: archiveFile
+
+        name: "assistant-archive.json"
+        tag: "assistant"
+        onTaken: (value, outside) => root.takeArchive(value, outside)
     }
 
     FileView {

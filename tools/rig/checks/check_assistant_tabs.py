@@ -531,9 +531,11 @@ def check_old_state_file_is_two_tabs(rig):
             "tab": "code",
         }
         rig.write_state("assistant.json", old)
-        live = rig.state_path("assistant-live.json")
-        if os.path.exists(live):
-            os.remove(live)
+        # (from before the archive file too: its conversations put away
+        # are in assistant.json, moved over at the start)
+        for name in ("assistant-live.json", "assistant-archive.json"):
+            if os.path.exists(rig.state_path(name)):
+                os.remove(rig.state_path(name))
         rig.start_shell(sync=False)
         rig.wait_probe("Assistant.loaded", True, 20)
         assert rig.probe("Assistant.openTabs") == ["chat", "code"]

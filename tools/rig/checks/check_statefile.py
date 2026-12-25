@@ -1487,7 +1487,7 @@ def check_killed_mid_save_leaves_a_whole_file(rig):
 # dir: StateFile's own, and Colours' wallpaperSchemeCheck, which only reads
 # the wallpaper-scheme.txt that tools/gen-schemes.py writes.)
 OWN_FILEVIEWS = {
-    ("services/Assistant.qml", None): "the assistant's two files move over later (another branch owns the file now)",
+    ("services/Assistant.qml", None): "assistant.json and assistant-live.json move over later (assistant-archive.json is a StateFile)",
     ("services/Wallpapers.qml", "caelestia"): "Caelestia's wallpaper file: another shell's, read once",
 }
 

@@ -3196,6 +3196,18 @@ listed by its first message at first, then by a few words from Claude on
 what it was about: one short turn of `assistant.nameModel` (Haiku by
 default) on your account, with no tools. `""` keeps the first message.
 
+The past conversations have a file of their own,
+`~/.local/state/criticality/assistant-archive.json`, written only when
+one is put away, taken back, forgotten or named, so the shell's save at
+each turn stays as quick with 40 of them as with none. A state file from
+before keeps them in `assistant.json`: they move over at the first start.
+Edited by another program, the file is taken as it is. One that can't be
+read (garbled, half written) is never written over: the history shows
+what `assistant.json` still had, a toast says so, and putting a
+conversation away (a new one, closing a tab, taking one back) is refused
+with the conversation left where it is, until the file is mended (or
+holds `{}` to start afresh).
+
 Type and press Enter; Shift+Enter starts a new line. What is typed is each
 tab's own: go to another tab and it waits where you left it. The reply is written
 out as it comes, code on glass with a key to copy it (coloured by the
@@ -3230,8 +3242,8 @@ the shell restarts (an update, a crash) is out again at once on the same
 screen, on its tab, locked or not as it was. Conversations are kept
 across restarts
 (`~/.local/state/criticality/assistant.json`, with what is under way and
-what is unread in `assistant-live.json` beside it, and Claude Code's own
-sessions), and a turn runs as one `claude -p` process that is gone when its
+what is unread in `assistant-live.json` beside it, the past conversations
+in `assistant-archive.json`, and Claude Code's own sessions), and a turn runs as one `claude -p` process that is gone when its
 reply is in (or, with agents in the background, when they are done and
 Claude has read their reports), so nothing idles in between.
 
@@ -6403,7 +6415,8 @@ is the same: delete the key and its field, then `--write`.
 What the shell remembers between runs (not settings: those are
 `shell.json`) is a file in `$XDG_STATE_HOME/criticality`, and every one
 of them but the assistant's two (`assistant.json`, `assistant-live.json`:
-they move over later) is read and written through
+they move over later; its past conversations, `assistant-archive.json`,
+already have) is read and written through
 `services/StateFile.qml`. A service
 keeps its own state and its own format, and hands the file the value:
 
