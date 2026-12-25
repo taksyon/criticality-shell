@@ -314,6 +314,10 @@ COMMANDS
                                 directory ("" as it was)
     hardware toggle|open|close  the penetrations: each port and adapter
                                 of the machine and what it can do
+    pdf toggle|close            records room, the PDF reader: pages
+                                drawn as you scroll, zoom, fit, search,
+                                and dark, sepia and high-contrast modes
+    pdf open <path>             open it, with a PDF ("" as it was)
     gitconsole toggle|close     configuration control, the git console:
                                 status, staging, commits, branches and
                                 history of one repository

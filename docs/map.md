@@ -68,6 +68,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `NixStore.qml`: The plant room's readings (modules/plantroom): the system's generations, what changed between two of them, the store's size and what garbage ...
 - `Notifs.qml`: The notification daemon (org.freedesktop.Notifications) and its records
 - `Osk.qml`: The on-screen keyboard's state: whether it's up, which keys it shows, where it floats
+- `PdfReader.qml`: RECORDS ROOM, the PDF reader (modules/pdf): what the open document is, and its pages rendered to PNG by poppler's pdftocairo, one page at the width ...
 - `Perimeter.qml`: THE PERIMETER: the two feeds the effluent monitor (services/NetMon, modules/netmon) can't read from sockets, followed as they are written, with ...
 - `Plant.qml`: The machine, read as a reactor
 - `PlateSizes.qml`: The sizes the operator gave the frame's plates by dragging their edges ($XDG_STATE_HOME/criticality/plates.json): per plate key, a width and a height ...
@@ -303,7 +304,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `FilesTerminal.qml`: The terminal docked under the directories, Dolphin's way: F4 (or Ctrl+`, VS Code's key, or Ctrl+T) slides it up, started in the folder the active ...
 - `FilesWindow.qml`: FUEL HANDLING in a window of its own (FilesPane.qml is what it shows)
 - `MenuAct.qml`: One row of the file manager's menu (FilesMenu.qml): an Action that carries the key it is written with, its icon and what it does
-- `OpenWith.qml`: OPEN WITH (Shift+Enter, o with vim keys): the shell's own editor (when it is on) and, for a Markdown file, its reader (Document control), the ...
+- `OpenWith.qml`: OPEN WITH (Shift+Enter, o with vim keys): the shell's own PDF reader (for a PDF), its own editor (when it is on) and, for a Markdown file, its reader ...
 
 ### modules/fuelmap
 
@@ -377,6 +378,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `Keyboard.qml`: MANUAL INPUT: the on-screen keyboard, a key panel floating over the windows (nothing is pushed out of its way)
 - `Swipe.js`: Swipe typing: which word a finger's path over the letter keys spells
+
+### modules/pdf
+
+- `PdfPane.qml`: RECORDS ROOM: a PDF on a light table, its pages one under another (services/PdfReader)
+- `PdfWindow.qml`: RECORDS ROOM in a window of its own (PdfPane.qml is what it shows): the PDF reader
 
 ### modules/planner
 
@@ -675,6 +681,7 @@ Generators, the checks of the generated pages, the test rig.
 - `gen-emoji.py`: Build assets/emoji.tsv, the emoji picker's table, from Unicode's emoji-test.txt and CLDR's English annotations (search keywords)
 - `gen-nerd.py`: Make assets/nerd.tsv, the glyph register's Nerd Fonts table (its NF key)
 - `gen-schemes.py`: Generate the grey, high-contrast and sanrio schemes, assets/scheme/criticality-{dark,light}-{grey,high-contrast,sanrio}.txt, and the ones taken from ...
+- `gen-shaders.py`: Compile the shell's fragment shaders, assets/shaders/*.frag, to the .qsb files beside them that a ShaderEffect loads (Qt's qsb, from qtshadertools)
 - `gen-sounds.py`: Synthesise the shell's sound set into assets/sounds/
 - `gen-symbols.py`: Build assets/symbols.tsv, the symbol side of the emoji picker: Unicode symbols (arrows, maths, Greek, currency, box drawing, ...) by group, named ...
 - `gen-words.py`: The on-screen keyboard's swipe-typing word list
@@ -731,6 +738,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_live_core.py`: The live wallpaper (modules/background/Core.qml): the coolant's place is added up a tick at a time, so a new memory figure moves no streak and only ...
 - `check_load.py`: The shell comes up clean on the rig, and the rig's own parts work
 - `check_netmon.py`: Effluent, the network monitor: a picked socket that closes stays on show as it last was, marked CLOSED, and can still be trusted
+- `check_pdf.py`: Records room, the PDF reader (services/PdfReader.qml, modules/pdf): a PDF made here by hand opens with its page count and sizes, only the pages in ...
 - `check_plates.py`: The frame's plates, as services/ShellPlates.qml lists them once
 - `check_rail.py`: The dashboard and launch control run out on a rail and lock: the leading edge flashes as a whole stroke puts the plate home (RailLock), the plate ...
 - `check_reader.py`: DOCUMENT CONTROL, the Markdown reader: `reader file <path>` opens its window on the file, laid out by the shared Markdown renderer (a heading read ...
@@ -781,6 +789,7 @@ function. Where each target is handled:
 - `services/NixStore.qml`: nix
 - `services/Notifs.qml`: notifs
 - `services/Osk.qml`: osk
+- `services/PdfReader.qml`: pdf
 - `services/Perimeter.qml`: perimeter
 - `services/Players.qml`: media
 - `services/Polkit.qml`: polkit
