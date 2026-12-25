@@ -32,14 +32,21 @@ Singleton {
     readonly property bool sweeping: !!battery?.isLaptopBattery && (battery.state === UPowerDeviceState.Charging || battery.state === UPowerDeviceState.PendingCharge)
     // in steps of two, so the timer isn't reset at every sample
     readonly property int fps: sweeping || cap <= floor ? cap : Math.min(cap, Math.max(floor, 2 * Math.ceil(cap * Plant.activity / 2)))
+    // allowed to tick at all: what BatteryRod and CoreLogo test before
+    // they hand their drawing to the tick
     readonly property bool running: fps > 0 && Tokens.anim.speed > 0
+    // what steps on the tick now, counted up and down by each reader
+    // (a CoreView while it turns on the tick, a BatteryRod while it
+    // sweeps); with none, or nothing on screen to see it, it stops
+    property int users: 0
+    readonly property bool ticking: running && users > 0 && !Idle.screensOff && !ShellState.sessionLocked
 
     readonly property double start: Date.now()
 
     Timer {
         interval: Math.round(1000 / Math.max(1, root.fps))
         repeat: true
-        running: root.running
+        running: root.ticking
         onTriggered: root.time = (Date.now() - root.start) / 1000
     }
 

@@ -85,6 +85,19 @@ Item {
         }
     }
     onMovingChanged: lastPulse = -1
+    // keeps the shared tick going while this steps on it
+    readonly property bool onPulse: moving && !fluid
+    property bool pulseCounted: false
+    function countPulse(): void {
+        if (pulseCounted === onPulse)
+            return;
+        pulseCounted = onPulse;
+        Pulse.users += onPulse ? 1 : -1;
+    }
+    onOnPulseChanged: countPulse()
+    Component.onCompleted: countPulse()
+    Component.onDestruction: if (pulseCounted)
+        Pulse.users--
 
     // the viewport: a dark port into the pool, in every scheme. The ring
     // scale is drawn in pale ink, which vanishes on a light plate

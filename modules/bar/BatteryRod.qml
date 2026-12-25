@@ -33,6 +33,19 @@ Item {
     // the sweep up the rod while charging, on the shared ambient tick
     readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0
     property bool flash: true
+    // keeps the shared tick going while the sweep shows
+    readonly property bool onPulse: charging && visible
+    property bool pulseCounted: false
+    function countPulse(): void {
+        if (pulseCounted === onPulse)
+            return;
+        pulseCounted = onPulse;
+        Pulse.users += onPulse ? 1 : -1;
+    }
+    onOnPulseChanged: countPulse()
+    Component.onCompleted: countPulse()
+    Component.onDestruction: if (pulseCounted)
+        Pulse.users--
 
     // standing in a side bar (lying down on a wide one, as wide as the two
     // columns of lamps over it): the bar's width, not its height along an
