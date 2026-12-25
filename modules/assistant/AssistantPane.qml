@@ -1882,6 +1882,24 @@ Item {
                 moving_ = false;
             }
 
+            // Whether the view is at the end, judged against the whole
+            // box and not the view: the view gives up the end key's lane
+            // while the key shows, and judged against itself, a view a
+            // lane short stays short of its end, so the key and its lane
+            // would keep each other open.
+            function atEnd(): bool {
+                return contentY >= contentHeight - listBox.height - Tokens.s(8);
+            }
+
+            // (with no rows there is nothing read: the place and the hold
+            // on the end are those of the rows that were)
+            function judge(): void {
+                if (moving_ || !root.shown || talkRows.count === 0 || kept >= 0)
+                    return;
+                stick = atEnd();
+                last = contentY;
+            }
+
             anchors.fill: parent
             // (the key back to the end has a lane of its own under the
             // words while it shows: over them, it would sit on a copy key)
@@ -1891,16 +1909,15 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: width
             contentHeight: rows.height
-            onContentYChanged: {
-                // (with no rows there is nothing read: the place and the
-                // hold on the end are those of the rows that were)
-                if (moving_ || !root.shown || talkRows.count === 0 || kept >= 0)
-                    return;
-                stick = contentY >= contentHeight - height - Tokens.s(8);
-                last = contentY;
+            onContentYChanged: judge()
+            // (judged again as what is read grows or shrinks under a view
+            // that stays: a row folded back can bring the end to it)
+            onContentHeightChanged: {
+                if (!stick)
+                    judge();
+                if (stick)
+                    toEnd();
             }
-            onContentHeightChanged: if (stick)
-                toEnd()
             onHeightChanged: if (stick)
                 toEnd()
 
@@ -2354,7 +2371,7 @@ Item {
                                     root.toggleStretch(row.stretch);
                                     rows.forceLayout();
                                     view.returnToBounds();
-                                    view.stick = view.contentY >= view.contentHeight - view.height - Tokens.s(8);
+                                    view.stick = view.atEnd();
                                 }
                             }
                         }
@@ -2501,7 +2518,7 @@ Item {
                                     toolRow.forceLayout();
                                     rows.forceLayout();
                                     view.returnToBounds();
-                                    view.stick = view.contentY >= view.contentHeight - view.height - Tokens.s(8);
+                                    view.stick = view.atEnd();
                                 }
                             }
                         }

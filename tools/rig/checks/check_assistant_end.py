@@ -309,6 +309,32 @@ def check_end_of_the_conversation_is_marked(rig):
         shut(rig)
 
 
+def check_end_key_lane_goes_at_the_end(rig):
+    """The view gives up a lane to the key to the end while the key shows;
+    back at the end of the conversation's box (where a row folded back
+    leaves it), the key goes and the view has its lane back: whether it is
+    at the end is judged against the whole box, not the shortened view."""
+    box = VIEW + ".parent.height"
+    try:
+        opened(rig, "code")
+        whole = rig.probe(VIEW + ".height")
+        assert abs(whole - rig.probe(box)) < 0.5, "the view is not the whole box at the end: %r, box %r" % (whole, rig.probe(box))
+        rig.probe(VIEW + ".contentY = %s.contentHeight / 2" % VIEW)
+        rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
+        short = rig.probe(VIEW + ".height")
+        assert short < whole - 10, "the view gave up no lane to the key: %r, from %r" % (short, whole)
+        # the end of the box: short of the shortened view's own end by the lane
+        rig.probe(VIEW + ".contentY = %s.contentHeight - %s" % (VIEW, box))
+        rig.wait_for(lambda: not shown(rig, "endKey") or None, 5,
+                     what="the key to the end to go at the end of the box (%r)" % view(rig))
+        rig.wait_for(lambda: abs(rig.probe(VIEW + ".height") - whole) < 0.5 or None, 5,
+                     what="the view's lane back (%r, was %r)" % (rig.probe(VIEW + ".height"), whole))
+        v = view(rig)
+        assert v["stick"] and abs(v["y"] - v["end"]) < 1, "the view not at the end with its lane back: %r" % v
+    finally:
+        shut(rig)
+
+
 def check_keys_are_big_enough_to_hit(rig):
     try:
         # (every picture first, then what is judged of each)

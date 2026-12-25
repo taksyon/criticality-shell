@@ -76,7 +76,7 @@ CARET = """(function(p) {
     const caret = find(key, i => i.objectName === "codeCaret");
     return {text: key.text, truncated: legend.truncated, legendEnd: legend.mapToItem(key, legend.width, 0).x,
         caretAt: caret.mapToItem(key, 0, 0).x, keyWidth: key.width, want: key.othersWant,
-        lit: Qt.colorEqual(caret.color, Colours.peach), plain: Qt.colorEqual(caret.color, Colours.label)};
+        lit: Qt.colorEqual(caret.color, Colours.peach), plain: Qt.colorEqual(caret.color, Colours.text)};
 })(%s)"""
 # every tab idle and empty, the pool shut, no history (and so on a shell
 # of two tabs too, so a check there fails on its own assertions)
