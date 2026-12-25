@@ -186,6 +186,7 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#window-switcher))
 - **SCRAM window close**: a closing window cuts out like a monitor losing
   its feed. ([manual](docs/manual.md#scram-close))
+- **Shell windows tile** in Hyprland's layout, or float at their kept size ([windows.tile](docs/manual.md#hyprland)).
 - **Floating windows let go** when the pointer leaves them.
   ([manual](docs/manual.md#hyprland))
 - **Shaped windows**: a window in any shape, with its border on the

@@ -348,7 +348,8 @@ Singleton {
                 property bool themed: true
             }
 
-            // how windows take and lose focus, beyond Hyprland's own
+            // how the shell's windows are laid out, and how windows take and
+            // lose focus, beyond Hyprland's own
             property JsonObject windows: JsonObject {
                 // A focused floating window loses keyboard focus, and shows as
                 // inactive, when the pointer leaves it for the bare desktop
@@ -365,6 +366,15 @@ Singleton {
                 // Hyprland's `input:follow_mouse` at `1` (its default).
                 // `false`: focus stays until another window takes it.
                 property bool unfocusOnLeave: true
+                // The shell's app windows (settings, files, the assistant,
+                // the shift log and the rest) take a tile in Hyprland's
+                // layout as they open. `false`: they float instead, centred,
+                // at the size they ask for or the size you last gave them.
+                // Changed, the ones open now are tiled or floated to match.
+                // The darkroom always floats. Needs Hyprland's Lua config
+                // with the shell's `setup()`; with hyprland.conf, write the
+                // window rule for class `org.quickshell` yourself.
+                property bool tile: true
                 // windows of other shapes than a rectangle (the shell's
                 // Hyprland plugin, crit_shape: a window rule or
                 // hl.plugin.shape.set gives a window its shape)

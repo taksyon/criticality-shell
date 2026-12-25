@@ -312,12 +312,15 @@ function M.setup(opts)
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
     hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap|core)$" }, no_anim = true })
 
-    -- The shell's windows (settings, the apps) are windows like any other:
-    -- they float, at the size they ask for, instead of taking a tile. By
-    -- class alone, so a new one needs no entry here, and every one of them
-    -- gets the same rules (the shell learns their touchpad scroll factor
-    -- from whichever opens first: services/Scroll.qml).
-    hl.window_rule({
+    -- The shell's windows (settings, the apps) are windows like any other.
+    -- Until the shell says otherwise they float, centred, at the size they
+    -- ask for. The shell itself tiles them (its windows.tile, the
+    -- default): it turns this rule off over `hyprctl eval` by its global
+    -- and makes its own (services/Hypr.qml, layoutLua). By class alone,
+    -- so a new one needs no entry here, and every one of them gets the
+    -- same rules (the shell learns their touchpad scroll factor from
+    -- whichever opens first: services/Scroll.qml).
+    _G.criticalityFloats = hl.window_rule({
         match = { class = "^(org\\.quickshell)$" },
         float = true,
         center = true,

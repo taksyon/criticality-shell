@@ -430,6 +430,62 @@ def check_summon_plan(rig):
     assert old == "dispatch setfloating %s; %s" % (a, old_front), old
 
 
+def check_shell_windows_tile(rig):
+    """windows.tile: the shell's windows take a tile by default, and float
+    with it off. Hyprland is told by rules made over `hyprctl eval` (the
+    fake does not run them: the text is held here), and the windows open
+    as it changes are tiled or floated to match."""
+    lua = rig.probe("Hypr.layoutLua")
+    shell = 'class = "^(org\\\\.quickshell)$"'
+    assert rig.probe("Config.windows.tile") is True
+    tiles = '_G.criticalityTiles = _G.criticalityTiles or hl.window_rule({ match = { %s }, tile = true }); ' % shell
+    darkroom = ('_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { %s, title = "^(Exposure)$" }, '
+                'float = true, center = true })' % shell)
+    on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom
+    assert lua == on % ("true", "false"), lua
+    # with hyprland.conf, the same as one dispatch
+    assert rig.probe("Hypr.relayRequest('abc', true, false)") == "settiled address:0xabc"
+    assert rig.probe("Hypr.relayRequest('0xabc', false, false)") == "setfloating address:0xabc"
+    _go(rig, 1)
+    rig.ipc("settings", "open")
+    rig.wait_probe("ShellState.settingsOpen", True)
+    address = None
+    try:
+        address = _settings_client(rig, 1)
+        floating = "Hypr.shellToplevel(ShellState.settingsTitle)?.lastIpcObject?.floating ?? null"
+        a = 'window = "address:%s"' % address
+        # (the fake lists a new window floating: Hyprland would have tiled it)
+        rig.ctl("float", address, "on")
+        rig.probe("Hyprland.refreshToplevels()")
+        rig.wait_probe(floating, True)
+        # off: floated already, so nothing is sent for it
+        n = len(rig.dispatches())
+        rig.probe("Config.windows.tile = false")
+        assert rig.probe("Hypr.layoutLua") == on % ("false", "true")
+        _none_sent(rig, n)
+        # on again: the window open now is tiled
+        n = len(rig.dispatches())
+        rig.probe("Config.windows.tile = true")
+        want = ['hl.dsp.window.float({ %s, action = "disable" })' % a] if rig.lua else ["settiled address:%s" % address]
+        assert _sent(rig, n) == want, rig.dispatches(n)
+        rig.probe("Hyprland.refreshToplevels()")
+        rig.wait_probe(floating, False)
+        # and off again: floated
+        n = len(rig.dispatches())
+        rig.probe("Config.windows.tile = false")
+        want = ['hl.dsp.window.float({ %s, action = "enable" })' % a] if rig.lua else ["setfloating address:%s" % address]
+        assert _sent(rig, n) == want, rig.dispatches(n)
+        rig.probe("Hyprland.refreshToplevels()")
+        rig.wait_probe(floating, True)
+    finally:
+        rig.probe("Config.windows.tile = true")
+        rig.ipc("settings", "close")
+        rig.wait_probe("ShellState.settingsOpen", False)
+        if address:
+            _park(rig, address, 5)
+        rig.probe("Windows.forget('')")
+
+
 def _settings_client(rig, ws):
     """The settings window as the fake Hyprland lists it, on workspace
     `ws`: its address. The fake has no way to take a window away, so one

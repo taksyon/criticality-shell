@@ -276,6 +276,17 @@ without Nix, `make -C hyprland-plugin` and pass the `.so`'s path as
 `setup({ plugin = "/path/to/criticality-scram.so" })`. Close windows with
 `require("criticality").close()` so it plays before the window goes.
 
+The shell's own app windows (settings, files, the assistant, the shift
+log and the rest) take a tile in Hyprland's layout as they open
+(`windows.tile`, on by default; Settings, Appearance, "Shell windows
+tile"). Turned off, they float, centred, at the size they ask for or the
+size you last gave them, and the ones open at the time are tiled or
+floated at once. The darkroom always floats, and a window put back after
+a restart comes back tiled or floating as it was left. `setup()` floats
+them until the shell says otherwise; the shell switches that rule over
+`hyprctl eval`, so it needs the Lua config (with hyprland.conf, write a
+`windowrule` for class `org.quickshell` yourself).
+
 The same plugin lets a floating window go when the pointer leaves it
 (`windows.unfocusOnLeave`, [config](config.md#windows)). With Hyprland's
 follow-mouse, focus moves to whatever window the pointer enters, but

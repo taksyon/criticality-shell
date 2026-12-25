@@ -24,6 +24,7 @@
     },
     "windows": {
         "unfocusOnLeave": true,
+        "tile": true,
         "shapes": {
             "enabled": true,
             "border": true,
