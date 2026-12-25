@@ -13,6 +13,8 @@
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
 #   ProcessMonitor  the busiest processes, for the fuel channels
+#   NetSockets    every TCP and UDP socket (sock_diag) and /proc/net/dev, for
+#                 the effluent monitor, read off the GUI thread
 #   PowerMeter    watts drawn, from the battery or RAPL
 #   InputMethod   the on-screen keyboard's input method and virtual keyboard
 #   SoundBoard    the panel sounds: WAV files mixed into one PipeWire stream
@@ -68,6 +70,7 @@ qt_add_qml_module(criticality
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
         src/procmonitor.h src/procmonitor.cpp
+        src/netsockets.h src/netsockets.cpp
         src/powermeter.h src/powermeter.cpp
         src/inputmethod.h src/inputmethod.cpp
         src/soundboard.h src/soundboard.cpp

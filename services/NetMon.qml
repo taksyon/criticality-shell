@@ -12,14 +12,16 @@ import qs.config
 // effluent for radiation; this watches the machine's sockets for traffic
 // that looks like something it shouldn't be.
 //
-// Read without privileges: `ss -tuanpiH` (every TCP and UDP socket; the
-// process and pid only for the user's own, as anyone else's /proc/<pid>/fd
-// is closed to us) and /proc/net/dev (bytes in and out of each interface),
-// parsed here. Each socket's byte counts (ss -i: bytes_acked and
-// bytes_received, TCP only) give its rate between two reads, summed by
-// process. Read every `netmon.refresh` seconds while the window is open,
-// every `netmon.interval` seconds when `netmon.watch` is on, and not at
-// all otherwise.
+// Read without privileges by NetSockets (plugin/src/netsockets.cpp), off
+// the GUI thread: every TCP and UDP socket from the kernel's sock_diag, as
+// `ss -tuanpi` reads them (the process and pid only for the user's own, as
+// anyone else's /proc/<pid>/fd is closed to us), and /proc/net/dev (bytes
+// in and out of each interface). Each socket's byte counts (tcp_info's
+// bytes_acked and bytes_received, TCP only) give its rate between two
+// reads, summed by process. Read every `netmon.refresh` seconds while the
+// window is open, every `netmon.interval` seconds when `netmon.watch` is
+// on, and not at all otherwise. A table the kernel won't give (no
+// sock_diag) is left out, and the pane says why.
 //
 // MARKS are heuristics, not detection: each says why, as amber (worth a
 // look) or red (looks like trouble). Loopback traffic is never marked by
@@ -114,6 +116,10 @@ Singleton {
     property var lastDev: ({})
     property real lastAt: 0
     property int shellPid: -1
+    // why some sockets could not be read on the last read ("" for none)
+    property string readError: ""
+    // the reader, also for the rig's checks to read straight
+    readonly property alias reader: sockets
     readonly property string home: Quickshell.env("HOME")
 
     // the blocklist, parsed: [{ v6, net: [..words..], bits }]
@@ -145,6 +151,7 @@ Singleton {
         lastAt = 0;
         seenHosts = {};
         readAt = 0;
+        readError = "";
     }
 
     function show(id: string): void {
@@ -167,25 +174,6 @@ Singleton {
     }
 
     // ---- addresses -------------------------------------------------------
-
-    // "1.2.3.4:80", "[::1]:80", "10.0.0.2%wlan0:68", "*:5353", "[::ffff:1.2.3.4]:443"
-    function splitAddr(s: string): var {
-        const i = s.lastIndexOf(":");
-        let host = i >= 0 ? s.slice(0, i) : s;
-        const port = i >= 0 ? s.slice(i + 1) : "";
-        // ss prints a scoped v6 address as "[fe80::1]%wlan0": scope first
-        const pct = host.indexOf("%");
-        if (pct >= 0)
-            host = host.slice(0, pct);
-        if (host.startsWith("[") && host.endsWith("]"))
-            host = host.slice(1, -1);
-        if (host.startsWith("::ffff:") && host.indexOf(".") > 0)
-            host = host.slice(7);
-        return {
-            host: host,
-            port: port === "*" ? 0 : parseInt(port) || 0
-        };
-    }
 
     function v4(ip: string): var {
         const p = ip.split(".");
@@ -322,48 +310,17 @@ Singleton {
         return b < 1 ? "—" : bytes(b) + "/s";
     }
 
-    function parse(text: string): void {
+    // one read of NetSockets: { socks, dev, shellPid, error }
+    function parse(r: var): void {
         const now = Date.now();
         const dt = lastAt > 0 ? (now - lastAt) / 1000 : 0;
-        const parts = text.split("\n--dev--\n");
-        const lines = parts[0].split("\n");
-        shellPid = parseInt(lines.shift()) || -1;
-
-        const userRe = /\("((?:[^"\\]|\\.)*)",pid=(\d+),fd=\d+\)/;
-        const socks = [];
-        let cur = null;
-        for (const l of lines) {
-            if (!l)
-                continue;
-            if (l[0] === " " || l[0] === "\t") {
-                // ss -i: the socket above's TCP counters
-                if (cur) {
-                    const ack = /bytes_acked:(\d+)/.exec(l);
-                    const rcv = /bytes_received:(\d+)/.exec(l);
-                    if (ack || rcv)
-                        cur.bytes = Number(ack?.[1] ?? 0) + Number(rcv?.[1] ?? 0);
-                }
-                continue;
-            }
-            const f = l.trim().split(/\s+/);
-            if (f.length < 6)
-                continue;
-            const loc = splitAddr(f[4]);
-            const rem = splitAddr(f[5]);
-            const u = userRe.exec(f.slice(6).join(" "));
-            cur = {
-                proto: f[0],
-                state: f[1],
-                lip: loc.host,
-                lport: loc.port,
-                rip: rem.host,
-                rport: rem.port,
-                name: u ? u[1] : "",
-                pid: u ? parseInt(u[2]) : 0,
-                bytes: -1
-            };
-            socks.push(cur);
-        }
+        shellPid = r.shellPid;
+        // (in the log once, not at every read)
+        if (r.error && r.error !== readError)
+            Logger.warn("netmon", "sockets unread: " + r.error);
+        readError = r.error;
+        // { proto, state, lip, lport, rip, rport, inode, name, pid, bytes }
+        const socks = r.socks;
 
         const nc = [];
         const np = [];
@@ -411,15 +368,11 @@ Singleton {
         // the interfaces
         const dev = {};
         const ifs = [];
-        for (const l of (parts[1] ?? "").split("\n")) {
-            const c = l.indexOf(":");
-            if (c < 0)
+        for (const d of r.dev) {
+            const name = d.name;
+            if (name === "lo")
                 continue;
-            const name = l.slice(0, c).trim();
-            const f = l.slice(c + 1).trim().split(/\s+/);
-            if (name === "lo" || f.length < 9)
-                continue;
-            const rx = Number(f[0]), tx = Number(f[8]);
+            const rx = d.rx, tx = d.tx;
             dev[name] = {
                 rx: rx,
                 tx: tx
@@ -800,18 +753,17 @@ Singleton {
         interval: root.period
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!reader.running)
-            reader.running = true
+        // (a read still going is let finish: this one is skipped)
+        onTriggered: sockets.read()
     }
 
-    // $PPID is the shell: its own sockets are listed, it isn't signalled
-    Process {
-        id: reader
+    // its shellPid is the shell: its own sockets are listed, it isn't signalled
+    NetSockets {
+        id: sockets
 
-        command: ["sh", "-c", "echo $PPID; ss -tuanpiH 2>/dev/null; echo --dev--; cat /proc/net/dev"]
-        stdout: StdioCollector {
-            onStreamFinished: if (root.live)
-                root.parse(text)
+        onDone: result => {
+            if (root.live)
+                root.parse(result);
         }
     }
 

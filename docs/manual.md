@@ -1774,12 +1774,15 @@ own folder, with no global git config), and the window's lines in
 
 ### Effluent monitor
 
-A network monitor, named for a plant's stack monitor. It reads
-`ss -tuanpiH` and `/proc/net/dev` without privileges, every
-`netmon.refresh` seconds while its window is open and not at all once it
-is shut (unless `netmon.watch` is on). Process names and PIDs show only
-for your own processes; other users' and the kernel's sockets show as
-"not yours".
+A network monitor, named for a plant's stack monitor. It reads every TCP
+and UDP socket from the kernel's socket diagnostics (what `ss -tuanpi`
+shows, read the same way, by the shell itself off its main thread) and
+`/proc/net/dev`, without privileges, every `netmon.refresh` seconds while
+its window is open and not at all once it is shut (unless `netmon.watch`
+is on). Process names and PIDs show only for your own processes; other
+users' and the kernel's sockets show as "not yours". A kernel that won't
+give a table (built without `inet_diag` or `udp_diag`) leaves those
+sockets out, and the line under the table says UNREAD and why.
 
 - **CONNECTIONS**: each socket talking somewhere: the program, TCP or
   UDP, the remote host (by name where reverse DNS has one,
@@ -6210,6 +6213,7 @@ awkward at:
 | `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
+| `NetSockets` | The effluent monitor's reading: every TCP and UDP socket from the kernel's socket diagnostics (netlink `sock_diag`, as `ss` reads them), with TCP's byte counts, the owner of each of the user's own through `/proc/<pid>/fd`, and `/proc/net/dev`, read on a worker thread. |
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |

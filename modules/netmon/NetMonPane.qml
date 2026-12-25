@@ -639,6 +639,17 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                     elide: Text.ElideRight
                 }
+                // a table the kernel wouldn't give: the list is short of it
+                Txt {
+                    objectName: "readError"
+                    visible: NetMon.readError !== "" && !root.perimeterTab
+                    Layout.maximumWidth: Tokens.s(320)
+                    text: "UNREAD · " + NetMon.readError
+                    label: true
+                    color: Colours.hazard
+                    font.pixelSize: Tokens.font.tiny
+                    elide: Text.ElideRight
+                }
                 Txt {
                     text: `${NetMon.redCount} RED`
                     label: true
