@@ -157,7 +157,8 @@ flicker of bad signal before they lock on.
   once, each in its own session and folder, under a name of your own if
   you give it one, and ask first; a reply can be passed on from one tab
   to another, and the words you select in one answered on their own, as
-  a quote. Replies are coloured by Markdown element (headings, lists,
+  a quote. A session started in a terminal or on another machine can be
+  taken up on a tab by its id. Replies are coloured by Markdown element (headings, lists,
   links, code), each colour a setting. Model, effort, mode and commands
   are menus rising from their keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each

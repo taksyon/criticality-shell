@@ -21,6 +21,9 @@ refused; two tabs in one folder are warned of; each code tab's claude is
 told its name, its folder and the other code tabs; a reply (or what is
 selected in it) passed on to another tab starts a turn there, or is
 queued there with that tab at work.
+
+And a session made outside the panel (a terminal, another machine)
+taken up on a code tab by its id.
 """
 
 import contextlib
@@ -877,6 +880,43 @@ NAMED_JS = """(function(p, name) {
 
 def named(rig, name):
     return rig.probe(NAMED_JS % (PANE, json.dumps(name)))
+
+
+def check_a_session_from_elsewhere_taken_up(rig):
+    """`assistant resume <tab> <id>` takes up a Claude Code session made
+    outside the panel (a terminal, another machine): only a session id,
+    only a code tab, only one made in the tab's folder (its file under
+    ~/.claude/projects), not one another tab has, not while the tab is at
+    work. What was on the plate goes to the history, a note says what was
+    taken up, it is kept in the state file, and the tab's next message
+    resumes it."""
+    sid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    with scene(rig):
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        home = rig.probe(ch("code") + ".directory")
+        for key, arg, why in (("code", "not-an-id", "not a session id"), ("chat", sid, "no such tab"), ("codec", sid, "no such tab"),
+                              ("code", sid, "no session " + sid + " made in ")):
+            said = rig.ipc("assistant", "resume", key, arg)
+            assert said.startswith(why), (key, arg, said)
+        made = os.path.join(rig.home, ".claude", "projects", "".join(c if c.isalnum() and c.isascii() else "-" for c in os.path.realpath(home)))
+        os.makedirs(made, exist_ok=True)
+        with open(os.path.join(made, sid + ".jsonl"), "w") as f:
+            f.write("{}\n")
+        # something on the plate: put away in the history first
+        send(rig, "code", "before the move")
+        idle(rig, "code")
+        assert rig.ipc("assistant", "resume", "code", sid.upper()) == "resumed"
+        assert rig.probe("[%s.session, %s.sessionDir]" % (ch("code"), ch("code"))) == [sid, home]
+        assert [r[0] for r in rows(rig, "code")] == ["note"] and sid in rows(rig, "code")[0][1], rows(rig, "code")
+        assert rig.probe(ch("code") + ".archive[0].log.some(r => r.body === 'before the move')") is True
+        assert rig.ipc("assistant", "resume", "code", sid).startswith("resumed: ")
+        assert rig.ipc("assistant", "resume", "codeb", sid) == "taken: code has that session"
+        rig.wait_for(lambda: ((rig.read_state("assistant.json") or {}).get("code") or {}).get("session") == sid, 5, what="the session in the state file")
+        asked = len(rig.claude_calls())
+        send(rig, "code", "after the move")
+        idle(rig, "code")
+        args = last_call(rig, asked, "after the move")
+        assert args[args.index("--resume") + 1] == sid, args
 
 
 def check_a_tab_takes_a_name_of_your_own(rig):

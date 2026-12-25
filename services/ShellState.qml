@@ -657,6 +657,12 @@ Singleton {
         function rename(key: string, name: string): string {
             return Assistant.renameTab(key, name);
         }
+        // a Claude Code session started elsewhere (a terminal, another
+        // machine) taken up on a code tab by its id, in the folder it was
+        // made in: resumed, or why not (no such session, at work, taken)
+        function resume(key: string, id: string): string {
+            return Assistant.resumeSession(key, id);
+        }
     }
 
     // criticality-shell ipc call assistant-window toggle | open | close | chat | code

@@ -2808,6 +2808,24 @@ tree and one git index, so each one's row of the list warns in amber
 after its folder, SAME FOLDER AS CLAUDE CODE 2 (SAME REPOSITORY AS, or
 AS 2 OTHER TABS), and so does an empty conversation there. The folder
 is kept with the tab's model and mode.
+
+A Claude Code session begun outside the panel (`claude` in a terminal,
+or one carried over from another machine in a synced `~/.claude`) can
+be taken up on a code tab by its id: `crit-shell ipc call assistant
+resume code <session-id>` (the id is the session file's name, and what
+`claude --resume` takes). Only one made in the tab's folder is taken,
+since claude resumes a session only where it began (it looks for
+`~/.claude/projects/<the folder, each character not a letter or digit a
+dash>/<id>.jsonl`, the folder with its links resolved): give the tab that
+folder first. A folder whose path is over 200 characters is not
+found (claude shortens those names with a hash). Not while the tab
+is at work, and not a session another tab has. What was on the plate
+goes to the history, as for a new conversation, and a note says what
+was taken up. Claude remembers everything said in that session, but the
+plate shows only what is said from then on. Close the other copy first
+(leave the terminal's `claude`): two claudes writing one session at
+once each lose the other's turns.
+
 A past conversation taken back out of the history (whose rows name the
 tab and the folder it was had in) takes the code tab it is taken onto
 back to that folder, where alone its session can go on; a note says so.

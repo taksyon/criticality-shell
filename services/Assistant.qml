@@ -482,6 +482,44 @@ Singleton {
         return label === "" ? "unnamed" : "named";
     }
 
+    // A Claude Code session started somewhere else (a terminal, another
+    // machine's synced ~/.claude) taken up on a code tab, by its id: the
+    // tab's next message resumes it. Only one made in the tab's folder
+    // (claude keeps a folder's sessions in ~/.claude/projects/<folder,
+    // each character not a letter or digit a dash>/<id>.jsonl, and
+    // resumes one only there), with the tab idle, and not one another
+    // tab has. What is on the plate goes to the history first, as for a
+    // new conversation; the plate does not show what was said before (it
+    // is in the session: claude remembers it). Says "resumed", or why not.
+    function resumeSession(key: string, id: string): string {
+        const c = channel(key);
+        if (!pool.includes(key) || !c.opened)
+            return "no such tab: " + key + " (code tabs open: " + openTabs.filter(k => k !== "chat").join(" ") + ")";
+        const sid = String(id ?? "").trim().toLowerCase();
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sid))
+            return "not a session id: " + id;
+        if (!c.idle)
+            return "busy: " + c.title.toLowerCase() + " is at work; stop it first";
+        if (c.session === sid)
+            return "resumed: " + c.title.toLowerCase() + " has it already";
+        const other = channels.find(o => o !== c && o.opened && o.session === sid);
+        if (other)
+            return "taken: " + other.key + " has that session";
+        const dir = c.directory;
+        // (claude names it from its working directory, links resolved; one
+        // over 200 characters it shortens with a hash, not found here)
+        const file = (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects/" + c.realDirectory.replace(/[^A-Za-z0-9]/g, "-") + "/" + sid + ".jsonl";
+        if (CodeFiles.probe(file).exists !== true)
+            return "no session " + sid + " made in " + tilde(dir) + " (no " + tilde(file) + "): give the tab the folder it was made in first";
+        c.shelve();
+        c.clear();
+        c.session = sid;
+        c.sessionDir = dir;
+        c.add("note", "took up session " + sid + ", made outside this panel: Claude remembers what was said; the plate shows only what is said from here");
+        save();
+        return "resumed";
+    }
+
     // The tabs open, a line each, for `ipc call assistant tabs`: the key,
     // the title, what it is doing, and a code tab's folder.
     function tabs(): string {
