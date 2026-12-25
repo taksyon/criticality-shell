@@ -46,6 +46,12 @@ Singleton {
         return m === "symbols" ? symbols : m === "nerd" ? nerd : emoji;
     }
 
+    // a table is read the first time the picker opens on it, not at the
+    // start (the three are 14,000 lines, and most sessions never open it)
+    function want(m: string): void {
+        register(m).wanted = true;
+    }
+
     // the skin tone for emoji that take one: 0 none (yellow), 1-5 light..dark
     property int tone: 0
     readonly property int recentMax: 36
@@ -136,6 +142,7 @@ Singleton {
         required property string kind
         required property string path
 
+        property bool wanted: false
         property var entries: []
         property var groups: []
         property var legends: []
@@ -210,7 +217,7 @@ Singleton {
         }
 
         readonly property FileView table: FileView {
-            path: reg.path
+            path: reg.wanted ? reg.path : ""
             onLoaded: {
                 const list = [];
                 const names = [];

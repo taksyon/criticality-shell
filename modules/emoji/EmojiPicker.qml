@@ -29,6 +29,10 @@ Item {
     readonly property bool nerd: mode === "nerd"
     readonly property string face: nerd ? Emoji.nerdFamily : symbols ? Tokens.font.sans : Emoji.fontFamily
     readonly property var reg: Emoji.register(mode)
+    onIsOpenChanged: if (isOpen)
+        Emoji.want(mode)
+    onModeChanged: if (isOpen)
+        Emoji.want(mode)
     readonly property alias hitbox: clipper
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
