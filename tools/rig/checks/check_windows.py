@@ -30,7 +30,7 @@ from rig import KnownBug, RigError, Skip, known_bug, on_rig, tool
 # the default rig, but one of this file's own (`group`): with -j it runs
 # beside the other files. A check here takes a few seconds, the slow ones
 # about 20
-RIG = {"group": "windows"}
+RIG = {"group": "windows", "split": 4}
 
 # Known faults of the shell these checks run into. A check that meets one
 # (and nothing else) is an expected failure (XFAIL) with the reason, and

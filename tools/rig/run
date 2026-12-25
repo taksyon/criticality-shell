@@ -105,6 +105,11 @@ class Check:
         # (--cpu), which starts one rig at a time; a @static check of
         # such a file has no options, so it runs with the others
         self.alone = bool(opts.pop("alone", False))
+        # "split": N rigs for the file's checks in a -j run, each a run of
+        # them in order, of about equal time (split_groups): for a file
+        # whose checks don't lean on the ones before them, so long it
+        # would be most of a whole run on its own
+        self.split = max(1, int(opts.pop("split", 1)))
         self.options = opts
         self.known_bug = getattr(fn, "known_bug", None)
         # checks with the same options share one rig; a fresh one gets its own
@@ -433,10 +438,32 @@ def cost(checks, times):
     return spent + (0 if all(c.static for c in checks) else RIG_START)
 
 
+def split_groups(groups, times):
+    """The groups as a -j run gives them out: a group of a file with
+    RIG "split" N cut into up to N runs of its checks, in order, each of
+    about an Nth of its time (by the times of the last runs)."""
+    out = {}
+    for key, members in groups.items():
+        n = min(members[0].split, len(members))
+        if key == "static" or n < 2:
+            out[key] = members
+            continue
+        total = sum(times.get(c.name, GUESS) for c in members)
+        part, spent = 0, 0.0
+        for c in members:
+            # the next part starts once this one has its share
+            if spent >= total * (part + 1) / n and part < n - 1:
+                part += 1
+            out.setdefault("%s/%d" % (key, part), []).append(c)
+            spent += times.get(c.name, GUESS)
+    return out
+
+
 def span(groups, times, jobs):
     """About how long these groups take with `jobs` rigs side by side,
     the longest first (as run_workers gives them out)."""
     ends = [0.0] * max(1, jobs)
+    groups = split_groups(groups, times) if jobs > 1 else groups
     for c in sorted((cost(g, times) for g in groups.values()), reverse=True):
         ends[ends.index(min(ends))] += c
     return max(ends)
@@ -449,7 +476,7 @@ def run_workers(groups, args, results, counts):
     run on alone at the end."""
     lock = threading.Lock()
     times = load_times()
-    pending = sorted(groups.items(), key=lambda kv: -cost(kv[1], times))
+    pending = sorted(split_groups(groups, times).items(), key=lambda kv: -cost(kv[1], times))
     children = []
     failed = [False]
 

@@ -553,6 +553,7 @@ def check_opens_on_a_section(rig):
 | `group` | `""` | a name: the file gets a rig of its own, where its options alone would share one with other files |
 | `fresh` | `False` | every check of the file gets a rig of its own |
 | `timeout` | `120` | seconds a check may take |
+| `split` | `1` | in a `-j` run, N rigs for the file's checks, each a run of them in order of about equal time: for a long file whose checks don't lean on the ones before them (check_windows 4, check_shiftlog 2) |
 | `alone` | `False` | the file's checks measure: they are in no run but `tools/rig/run --cpu`, which starts one rig at a time (`check_cpu.py`) |
 
 `RIG = None` is a file of static checks: no rig is started and its

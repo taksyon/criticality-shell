@@ -12,7 +12,7 @@ import time
 
 from rig import RigError, Skip, on_rig, tool
 
-RIG = {"group": "shiftlog", "timeout": 180}
+RIG = {"group": "shiftlog", "timeout": 180, "split": 2}
 
 PANE = "ShiftLog.pane"
 # the launcher's command line (as in check_desktop.py)
