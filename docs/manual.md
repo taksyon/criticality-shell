@@ -3216,6 +3216,32 @@ listed by its first message at first, then by a few words from Claude on
 what it was about: one short turn of `assistant.nameModel` (Haiku by
 default) on your account, with no tools. `""` keeps the first message.
 
+The history also lists the conversations Claude Code keeps itself, so
+one had in a terminal, in VS Code or on your other laptop (with
+`~/.claude/projects` synced between them, by Syncthing say) is there
+too: a transcript each under `~/.claude/projects` (`$CLAUDE_CONFIG_DIR`
+if set), newest first by when the file last changed, titled by the name
+it was given (`/rename`) or Claude Code's own few words on it when those
+are near the start of the file, else by your first message, with where
+it was had and its folder under it. The CLAUDE tab lists those of its own
+folder (on any machine), the code tabs every other; one the panel put
+away is listed once, as the panel has it, and one open on a tab is not
+listed. Left out: Syncthing's conflict copies (`*.sync-conflict-*`),
+the transcripts of subagents, a session that was only a slash command
+(`/config`), and scratch folders under `/tmp`. They are looked for only
+while the list is on show (each time it is), reading no more than the
+first part of each file, and at most `assistant.outsideSessions` (40;
+`0` lists only the panel's own). Picking one reads its transcript then:
+what is on the plate is put away, the conversation is shown as the
+transcript has it (the last 300 rows: what was said, each tool and how it
+went, a note where it was compacted; no pictures), a code tab goes to the
+folder it was had in, and the next message goes on with its session
+(`claude --resume`). Nothing is ever written under `~/.claude/projects`:
+the bin on such a row only leaves it out of the list from then on (the
+sessions binned are kept in `assistant-archive.json`, and a conversation
+the panel put away that is binned stays out too). As with `assistant
+resume`, leave a `claude` still at work on that session elsewhere first.
+
 The past conversations have a file of their own,
 `~/.local/state/criticality/assistant-archive.json`, written only when
 one is put away, taken back, forgotten or named, so the shell's save at

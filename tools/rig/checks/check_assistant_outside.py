@@ -161,6 +161,7 @@ def show_history(rig, tab):
     rig.wait_probe("(function(p) { return p ? [p.shown, p.tab] : null; })(%s)" % PANE, [True, tab], 10)
     rig.wait_probe("Assistant.plateOut.settled ?? true", True, 5)
     rig.settle(0.5)
+    assert rig.probe("Assistant.outsideLists") == lists, "listed with the plate out but no history on show"
     at = rig.spot("objectName", "historyKey", top=PANE)
     assert at, "no history key"
     rig.click(*at)

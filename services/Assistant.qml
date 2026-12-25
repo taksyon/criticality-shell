@@ -41,7 +41,9 @@ import qs.config
 // a permission mode (mode), and each keeps its past conversations
 // (archive, resume), in a file of their own (archiveStore,
 // assistant-archive.json) written only when one is put away, taken back,
-// forgotten or named. dictate() records the microphone and has a speech
+// forgotten or named. The history lists beside them the conversations
+// Claude Code keeps itself, had in a terminal or on another machine
+// (lookOutside, Channel.takeOutside). dictate() records the microphone and has a speech
 // recogniser (assistant.dictation: whisper.cpp) write it out.
 //
 // The code tab can have ultracode on (setUltracode): Claude may then run
