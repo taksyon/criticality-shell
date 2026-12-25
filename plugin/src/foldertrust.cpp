@@ -8,6 +8,7 @@
 #include <QJSEngine>
 #include <QVariantMap>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -17,6 +18,19 @@ bool statOf(const QString &path, struct stat *st)
 {
     const QByteArray name = QFile::encodeName(path);
     return !name.isEmpty() && ::stat(name.constData(), st) == 0;
+}
+
+// a folder's inode and birth time in nanoseconds (0 where the filesystem
+// keeps none); false when it is no folder
+bool folderId(const QString &path, quint64 *inode, quint64 *born)
+{
+    const QByteArray name = QFile::encodeName(path);
+    struct statx sx {};
+    if (name.isEmpty() || ::statx(AT_FDCWD, name.constData(), 0, STATX_TYPE | STATX_INO | STATX_BTIME, &sx) != 0 || !S_ISDIR(sx.stx_mode))
+        return false;
+    *inode = sx.stx_ino;
+    *born = (sx.stx_mask & STATX_BTIME) ? quint64(sx.stx_btime.tv_sec) * 1000000000ULL + sx.stx_btime.tv_nsec : 0;
+    return true;
 }
 
 // files the servers and formatters read in the folders above their own
@@ -79,7 +93,7 @@ QVariantList FolderTrust::folders() const
 {
     QVariantList out;
     for (const Entry &e : m_folders)
-        out.append(QVariantMap{{QStringLiteral("path"), e.path}, {QStringLiteral("inode"), QString::number(e.inode)}});
+        out.append(QVariantMap{{QStringLiteral("path"), e.path}, {QStringLiteral("inode"), QString::number(e.inode)}, {QStringLiteral("born"), QString::number(e.born)}});
     return out;
 }
 
@@ -87,25 +101,27 @@ void FolderTrust::setFolders(const QVariantList &v)
 {
     QList<Entry> out;
     for (const QVariant &item : v) {
-        // (a bare path, or one with no inode, is not the folder that was
-        // trusted: dropped)
+        // (a bare path, or one with no inode or birth time, is not the
+        // folder that was trusted: dropped)
         if (item.typeId() != QMetaType::QVariantMap)
             continue;
         const QVariantMap m = item.toMap();
         const QString path = QDir::cleanPath(m.value(QStringLiteral("path")).toString());
         bool ok = false;
         const quint64 inode = m.value(QStringLiteral("inode")).toString().toULongLong(&ok);
-        if (!ok || inode == 0 || !trustable(path))
+        bool bornOk = false;
+        const quint64 born = m.value(QStringLiteral("born")).toString().toULongLong(&bornOk);
+        if (!ok || inode == 0 || !bornOk || !trustable(path))
             continue;
         bool seen = false;
         for (const Entry &e : std::as_const(out))
-            seen = seen || (e.path == path && e.inode == inode);
+            seen = seen || (e.path == path && e.inode == inode && e.born == born);
         if (!seen)
-            out.append({path, inode});
+            out.append({path, inode, born});
     }
     bool same = out.size() == m_folders.size();
     for (qsizetype i = 0; same && i < out.size(); ++i)
-        same = out[i].path == m_folders[i].path && out[i].inode == m_folders[i].inode;
+        same = out[i].path == m_folders[i].path && out[i].inode == m_folders[i].inode && out[i].born == m_folders[i].born;
     if (same)
         return;
     m_folders = out;
@@ -134,10 +150,14 @@ QString FolderTrust::realPath(const QString &path) const
 
 QString FolderTrust::inodeOf(const QString &folder) const
 {
-    struct stat st {};
-    if (!statOf(folder, &st) || !S_ISDIR(st.st_mode))
-        return QString();
-    return QString::number(quint64(st.st_ino));
+    quint64 inode = 0, born = 0;
+    return folderId(folder, &inode, &born) ? QString::number(inode) : QString();
+}
+
+QString FolderTrust::bornOf(const QString &folder) const
+{
+    quint64 inode = 0, born = 0;
+    return folderId(folder, &inode, &born) ? QString::number(born) : QString();
 }
 
 QString FolderTrust::whyNot(const QString &folder) const
@@ -174,8 +194,8 @@ bool FolderTrust::covers(const QString &realFolder) const
         if (p != e.path && !p.startsWith(e.path + u'/'))
             continue;
         // still the folder that was trusted, not one made in its place
-        struct stat st {};
-        if (statOf(e.path, &st) && S_ISDIR(st.st_mode) && quint64(st.st_ino) == e.inode)
+        quint64 inode = 0, born = 0;
+        if (folderId(e.path, &inode, &born) && inode == e.inode && born == e.born)
             return true;
     }
     return false;

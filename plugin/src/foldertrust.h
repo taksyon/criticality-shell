@@ -25,8 +25,11 @@ class QJSEngine;
 // Every path is a real one (links resolved): a folder covers itself and
 // what is under it, compared as strings against the real path of where the
 // program would run, so a link cannot borrow trust in either direction. A
-// trusted folder is kept with its inode: one deleted and made again at the
-// same path is another folder, and covers nothing. "/", the home folder,
+// trusted folder is kept with its inode and the time it was made (its
+// birth time): one deleted and made again at the same path is another
+// folder, and covers nothing. (The inode alone would not tell: a folder
+// made again at once is commonly given the same one. On a filesystem that
+// keeps no birth time it is 0, and the inode is all there is.) "/", the home folder,
 // the folders home lies in, and a folder anyone may write to (/tmp) are
 // never taken: they would cover what nobody vouched for.
 //
@@ -42,8 +45,9 @@ class FolderTrust : public QObject
     QML_ELEMENT
     QML_SINGLETON
 
-    // the trusted folders, [{path (real), inode (a string of digits)}]; an
-    // entry without both, or one never trustable, is dropped
+    // the trusted folders, [{path (real), inode, born (strings of
+    // digits)}]; an entry without all three, or one never trustable, is
+    // dropped
     Q_PROPERTY(QVariantList folders READ folders WRITE setFolders NOTIFY foldersChanged)
 
 public:
@@ -57,6 +61,9 @@ public:
     Q_INVOKABLE QString realPath(const QString &path) const;
     // the folder's inode as a string, "" when it is not there
     Q_INVOKABLE QString inodeOf(const QString &folder) const;
+    // when the folder was made, in nanoseconds since 1970 as a string: "0"
+    // where the filesystem keeps no birth time, "" when it is not there
+    Q_INVOKABLE QString bornOf(const QString &folder) const;
     // a folder that may be trusted: absolute, and none of the catch-alls
     Q_INVOKABLE bool trustable(const QString &folder) const;
     // why not: "" (it may be), "root", "home", "above-home", "shared"
@@ -80,6 +87,7 @@ private:
     {
         QString path;
         quint64 inode = 0;
+        quint64 born = 0;
     };
     QList<Entry> m_folders;
 };

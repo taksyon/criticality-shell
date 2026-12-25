@@ -3659,7 +3659,9 @@ trust the folder they are in. This is looked at again before every start
 and every format.
 
 Trust is kept in `editortrust.json` in the state folder, as a list of
-folders by their real paths (links resolved) and their inode numbers. A
+folders by their real paths (links resolved), their inode numbers and
+when they were made (a folder made again at once is often given the same
+inode number; the time tells them apart where the filesystem keeps it). A
 folder covers every folder in it, now and later, and a file is looked at
 where it really is, so a link out of a trusted folder brings no trust with
 it. Trust is for the folder as it is: one deleted and made again in the

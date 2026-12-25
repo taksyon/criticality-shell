@@ -419,13 +419,15 @@ def check_catch_all_folders_are_never_trusted(rig):
         assert rig.probe(LINE + ".info.offer") is False
         assert rig.spot("text", "TRUST FOLDER", top=PANE) is None, "TRUST offered for a folder anyone can write to"
         assert "anyone can write to" in rig.probe(LINE + ".place")
-        # a file naming them (and a bare path, and one with no inode) is
-        # taken without them
+        # a file naming them (and a bare path, one with no inode and one
+        # with no birth time) is taken without them
         ino = lambda p: str(os.stat(p).st_ino)
+        born = lambda p: rig.probe("%s.bornOf(%s)" % (NATIVE, _js(os.path.realpath(p))))
         rig.write_state("editortrust.json", {"folders": [
-            {"path": "/tmp", "inode": ino("/tmp")}, {"path": shared, "inode": ino(shared)},
-            {"path": above_home, "inode": ino(above_home)}, os.path.realpath(ok),
-            {"path": os.path.realpath(ok)}, {"path": os.path.realpath(ok), "inode": ino(ok)}]})
+            {"path": "/tmp", "inode": ino("/tmp"), "born": born("/tmp")}, {"path": shared, "inode": ino(shared), "born": born(shared)},
+            {"path": above_home, "inode": ino(above_home), "born": born(above_home)}, os.path.realpath(ok),
+            {"path": os.path.realpath(ok)}, {"path": os.path.realpath(ok), "inode": ino(ok)},
+            {"path": os.path.realpath(ok), "inode": ino(ok), "born": born(ok)}]})
         rig.wait_probe("EditorTrust.folders.map(f => f.path)", [os.path.realpath(ok)], 5)
         rig.wait_probe("%s.folders.length" % NATIVE, 1, 5)
     finally:
@@ -441,6 +443,10 @@ def check_a_folder_made_again_is_held_again(rig):
     main = os.path.join(top, "src", "main.rs")
     assert rig.probe("Procedures.servers.statusFor('rust', %s).state" % _js(main)) != "held"
     shutil.rmtree(top)
+    # (made again at once, as an archive unpacked again would be: the
+    # filesystem commonly gives it the inode the old one had, and only
+    # its birth time tells them apart)
+    os.mkdir(top)
     _crate(rig, "trust", "again", "proj")
     try:
         assert rig.probe("Procedures.servers.statusFor('rust', %s).state" % _js(main)) == "held"
