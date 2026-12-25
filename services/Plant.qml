@@ -31,8 +31,6 @@ Singleton {
     property real population: 0.05 // smoothed CPU, never 0 so k_eff stays finite
     property real keff: 1.0
     property list<real> flux: []
-    // memory in use, 0..1, on the same clock as the flux
-    property list<real> pressureTrace: []
     // each core's load, 0..1, on the same clock: one list per core
     property var coreFlux: []
     readonly property int fluxCapacity: 90
@@ -103,24 +101,14 @@ Singleton {
             root.keff = Math.max(0.9, Math.min(1.1, 0.5 * root.keff + 0.5 * k));
             root.population = next;
 
-            const f = root.flux.slice();
+            const f = root.flux.slice(-(root.fluxCapacity - 1));
             f.push(cpuUsage);
-            while (f.length > root.fluxCapacity)
-                f.shift();
             root.flux = f;
-
-            const p = root.pressureTrace.slice();
-            p.push(memUsage);
-            while (p.length > root.fluxCapacity)
-                p.shift();
-            root.pressureTrace = p;
 
             const cores = coreUsage;
             root.coreFlux = cores.map((u, i) => {
-                const c = (root.coreFlux[i] ?? []).slice();
+                const c = (root.coreFlux[i] ?? []).slice(-(root.fluxCapacity - 1));
                 c.push(u);
-                while (c.length > root.fluxCapacity)
-                    c.shift();
                 return c;
             });
         }
