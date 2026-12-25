@@ -1,16 +1,33 @@
 # tools/rig/checks/check_editor_hostile.py
-"""Files that lie to the editor do not hang or kill the shell:
+"""Files and servers that lie to the editor do not hang or kill the shell:
 a link to /dev/null or /dev/zero and a FIFO are refused at once as no plain
-file (the FIFO before any open that could block on it), and a project whose
-Cargo.toml is a FIFO opens without blocking."""
+file (the FIFO before any open that could block on it), a project whose
+Cargo.toml is a FIFO opens without blocking, and a language server that
+sends a giant Content-Length, or a header that never ends, is stopped with
+a logged line while the shell goes on answering."""
 
 import json
 import os
+import stat
+import sys
 
 RIG = {"group": "editor-hostile", "timeout": 120, "config": {"editor": {"restore": False, "vim": False}}}
 
 PANE = "Procedures.pane"
 BUF = PANE + ".buffer"
+
+# a stand-in server that breaks the framing at once, as argv[1] says
+SERVER = r'''#!%s
+import sys, time
+out = sys.stdout.buffer
+if sys.argv[1] == "giant":
+    out.write(b"Content-Length: 9223372036854775800\r\n\r\n{}")
+else:
+    out.write(b"Content-Length: 2\r\nX-Junk: " + b"a" * (4 * 1024 * 1024))
+out.flush()
+time.sleep(60)
+'''
+
 
 def _js(v):
     return json.dumps(v)
@@ -94,3 +111,41 @@ def check_fifo_project_file_does_not_block(rig):
     finally:
         rig.probe("%s.closeBuffer(0, true)" % PANE)
         rig.ipc("editor", "close")
+
+
+def _server_breaks(rig, mode):
+    script = os.path.join(rig.dir, "stand-ins", "framing-server")
+    os.makedirs(os.path.dirname(script), exist_ok=True)
+    with open(script, "w") as f:
+        f.write(SERVER % sys.executable)
+    os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR)
+    d = _folder(rig, "framing-" + mode)
+    with open(os.path.join(d, "Cargo.toml"), "w") as f:
+        f.write('[package]\nname = "x"\n')
+    main = os.path.join(d, "main.rs")
+    with open(main, "w") as f:
+        f.write("fn main() {}\n")
+    cmd = "%s %s" % (script, mode)
+    rig.write_config({"editor": {"lsp": True, "servers": {"rust": cmd}, "formatters": {"rust": ""}}})
+    rig.wait_probe("Config.editor.servers.rust ?? ''", cmd, 10)
+    _editor(rig, d)
+    mark = rig.mark()
+    try:
+        rig.ipc("editor", "open", main)
+        rig.wait_probe("(%s?.doc.path ?? '') === %s" % (BUF, _js(main)), True, 10)
+        rig.wait_probe("Procedures.servers.statusFor('rust', %s).state" % _js(main), "failed", 15)
+        _alive(rig)
+        assert any("framing-server" in l and "stopped" in l for l in rig.log(since=mark).split("\n")), "no line logged"
+    finally:
+        rig.probe("%s.closeBuffer(0, true)" % PANE)
+        rig.probe("Procedures.servers.restart('rust')")
+        rig.write_config({"editor": {"servers": {}, "formatters": {}}})
+        rig.ipc("editor", "close")
+
+
+def check_giant_content_length_stops_the_server(rig):
+    _server_breaks(rig, "giant")
+
+
+def check_endless_header_stops_the_server(rig):
+    _server_breaks(rig, "header")

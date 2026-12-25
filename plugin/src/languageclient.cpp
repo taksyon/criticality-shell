@@ -685,17 +685,40 @@ void LanguageClient::onReadyRead()
 {
     if (!m_process)
         return;
+    // turned away for what it sent: the rest is not read
+    if (m_state == QLatin1String("failed")) {
+        m_process->readAllStandardOutput();
+        return;
+    }
     m_in += m_process->readAllStandardOutput();
+    // (what the server says is not trusted for a size: a length near the
+    // largest number made "headerEnd + 4 + length" wrap, and the loop read
+    // the same header for ever on the GUI thread; a merely huge one let the
+    // buffer grow without end)
+    constexpr qint64 MaxMessage = 64ll * 1024 * 1024;
+    constexpr qsizetype MaxHeader = 64 * 1024;
     QPointer<LanguageClient> self(this);
-    while (self) {
+    while (self && m_process) {
         const qsizetype headerEnd = m_in.indexOf("\r\n\r\n");
         if (headerEnd < 0) {
-            // junk on stdout that never forms a header: don't grow forever
-            if (m_in.size() > 1024 * 1024)
+            // a header that never ends: the server is not speaking LSP
+            if (m_in.size() > MaxHeader) {
                 m_in.clear();
+                qWarning("language server %s: a header longer than %lld bytes, stopped", qPrintable(serverName()),
+                         qlonglong(MaxHeader));
+                fail(QStringLiteral("%1 sent a header that never ended").arg(serverName()));
+            }
             return;
         }
-        qsizetype length = -1;
+        if (headerEnd > MaxHeader) {
+            m_in.clear();
+            qWarning("language server %s: a header longer than %lld bytes, stopped", qPrintable(serverName()),
+                     qlonglong(MaxHeader));
+            fail(QStringLiteral("%1 sent a header that never ended").arg(serverName()));
+            return;
+        }
+        qint64 length = -1;
+        bool bad = false;
         const QList<QByteArray> headers = m_in.left(headerEnd).split('\n');
         for (const QByteArray &raw : headers) {
             const QByteArray h = raw.trimmed();
@@ -703,15 +726,22 @@ void LanguageClient::onReadyRead()
             if (colon > 0 && h.left(colon).trimmed().toLower() == "content-length") {
                 bool ok = false;
                 length = h.mid(colon + 1).trimmed().toLongLong(&ok);
-                if (!ok)
-                    length = -1;
+                if (!ok || length < 0 || length > MaxMessage)
+                    bad = true;
             }
+        }
+        if (bad) {
+            m_in.clear();
+            qWarning("language server %s: a Content-Length that is not 0 to %lld bytes, stopped",
+                     qPrintable(serverName()), qlonglong(MaxMessage));
+            fail(QStringLiteral("%1 sent a message size that can't be right").arg(serverName()));
+            return;
         }
         if (length < 0) {
             m_in.remove(0, headerEnd + 4);
             continue;
         }
-        if (m_in.size() < headerEnd + 4 + length)
+        if (m_in.size() - headerEnd - 4 < length)
             return;
         const QByteArray body = m_in.mid(headerEnd + 4, length);
         m_in.remove(0, headerEnd + 4 + length);
