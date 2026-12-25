@@ -548,13 +548,12 @@ def check_zoom(rig):
         rig.wait_for(lambda: abs(rig.probe(DESK + ".zoom") - rig.probe(DESK + ".actualZoom")) < 0.01, 5, what="Ctrl+1 to actual size")
         rig.key("ctrl+0")
         rig.wait_probe(DESK + ".zoom", 1)
-        rig.settle(0.3)
         fa = (ox + pic_a[0] / scale, oy + pic_a[1] / scale)
         fb = (ox + pic_b[0] / scale, oy + pic_b[1] / scale)
         left = (round(fa[0]) - 4, round(fa[1]) + 6, 8, round(fb[1] - fa[1]) - 12)
         top = (round(fa[0]) + 6, round(fa[1]) - 4, round(fb[0] - fa[0]) - 12, 8)
-        assert rig.image(left).count(red, 28) >= left[3], "fitted, the rectangle's left side is not where it was drawn zoomed in"
-        assert rig.image(top).count(red, 28) >= top[2], "fitted, the rectangle's top is not where it was drawn zoomed in"
+        rig.wait_for(lambda: rig.image(left).count(red, 28) >= left[3], 5, what="the rectangle's left side, fitted, where it was drawn zoomed in")
+        rig.wait_for(lambda: rig.image(top).count(red, 28) >= top[2], 5, what="the rectangle's top, fitted, where it was drawn zoomed in")
 
         # the tray's keys
         _press(rig, win, "zoomIn")
@@ -563,6 +562,88 @@ def check_zoom(rig):
         rig.wait_probe(DESK + ".zoom", 1)
     finally:
         rig.probe(PREVIEW + ".weight = 1")
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+MENU_UP_JS = "root.find(%s, 'text', 'Paste') !== null" % TOP
+
+
+def check_pan_follows_the_hand(rig):
+    """Zoomed in, a wheel's notch pans the shot 60 pixels of the desk and
+    two fingers on a touchpad pan it as far as they move (not by the
+    wheel angle Qt makes of them, which is twelve times that), down and
+    across. Only the left button draws: the middle button drags the shot
+    about with the text tool in hand and starts no text, and a right
+    click on nothing with the pen brings up the mark menu and leaves no
+    dot. With the desk put away the whole shot is on show again."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-pan.png")
+    _png(path, BIG, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.settle(0.8)
+        v = rig.probe(VIEW_JS)
+        ox, oy = _desk_box(rig, win)
+        mid = (round(ox + v["width"] / 2), round(oy + v["height"] / 2))
+        rig.move(*mid)
+        rig.wait_probe(DESK + ".pointerIn", True)
+        rig.key_until("plus", lambda: rig.probe(DESK + ".zoom") > 1.4, what="+ to zoom in")
+        rig.key("plus")
+        z = rig.wait_for(lambda: (lambda v: v if v["zoom"] > 2.2 else None)(rig.probe(VIEW_JS)), 5, what="a second +")
+        # picture pixels to one pixel of the desk
+        k = z["w"] / z["width"]
+
+        def moved(by, what):
+            want = (z["x"] + by[0] * k, z["y"] + by[1] * k)
+
+            def there():
+                v = rig.probe(VIEW_JS)
+                assert abs(v["x"] - want[0]) < 3 and abs(v["y"] - want[1]) < 3, "the view is at (%.0f, %.0f), not (%.0f, %.0f)" % (v["x"], v["y"], want[0], want[1])
+                return v
+
+            return rig.wait_for(there, 5, what="%s to move the view by %r pixels of the desk" % (what, by))
+
+        rig.wheel(1)
+        z = moved((0, 60), "a notch of the wheel")
+        rig.pointer.scroll(40)
+        z = moved((0, 40), "two fingers down a touchpad, 40 pixels")
+        rig.pointer.scroll(40, horizontal=True)
+        z = moved((40, 0), "two fingers across a touchpad, 40 pixels")
+
+        # the middle button with the text tool: the shot dragged, no text
+        rig.key("t")
+        rig.wait_probe(DESK + ".tool", "text")
+        rig.drag((mid[0] + 60, mid[1] + 40), (mid[0] - 20, mid[1] - 10), button="middle")
+        z = moved((80, 50), "a middle-button drag")
+        assert rig.probe(DESK + ".typing") is False, "the middle button started a text"
+
+        # a right click on nothing with the pen: the menu, and no dot
+        rig.key("p")
+        rig.wait_probe(DESK + ".tool", "pen")
+        rig.click(mid[0], mid[1], button="right")
+        rig.wait_probe(MENU_UP_JS, True)
+        rig.key("Escape")
+        rig.wait_probe(MENU_UP_JS, False)
+        got = rig.probe("[%s.revision, %s.canUndo, %s.tool, %s.editing]" % (DESK, DESK, DESK, PREVIEW))
+        assert got == [0, False, "pen", True], "a right click with the pen left a mark, or Esc on the menu did more than close it: %r" % (got,)
+
+        # the desk away: the whole shot
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is False, what="the desk away")
+        rig.wait_probe(DESK + ".zoom", 1)
+    finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
             os.remove(path)

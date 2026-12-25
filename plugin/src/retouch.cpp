@@ -1769,8 +1769,16 @@ void Retouch::release(qreal x, qreal y, bool constrain)
     update();
 }
 
+// The left button only. An item with a pointer handler on it (the desk has
+// them, for the mark menu and the pan) is sent every button, whatever it
+// says it accepts: a right click would leave a dot of the pen, and a
+// middle drag start a text.
 void Retouch::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() != Qt::LeftButton) {
+        event->ignore();
+        return;
+    }
     press(event->position().x(), event->position().y(), event->modifiers().testFlag(Qt::ShiftModifier));
     event->accept();
 }
@@ -1783,12 +1791,21 @@ void Retouch::mouseMoveEvent(QMouseEvent *event)
 
 void Retouch::mouseReleaseEvent(QMouseEvent *event)
 {
+    // (another button let go while the left one draws: not the stroke's end)
+    if (event->button() != Qt::LeftButton) {
+        event->ignore();
+        return;
+    }
     release(event->position().x(), event->position().y(), event->modifiers().testFlag(Qt::ShiftModifier));
     event->accept();
 }
 
 void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (event->button() != Qt::LeftButton) {
+        event->ignore();
+        return;
+    }
     if (kindOf(m_tool) == Select && edit(event->position().x(), event->position().y())) {
         event->accept();
         return;

@@ -4705,10 +4705,12 @@ about the pointer (about the middle when it is off the shot), Ctrl+wheel
 zooms about the pointer too, Ctrl+1 shows the shot at actual size (one of its
 pixels to one of the screen's) and Ctrl+0 the whole of it again. The same
 four are keys over undo in the tools' tray. Zoomed in, the wheel pans
-(Shift+wheel across) and the middle button drags the shot about with any
-tool; a MAG reading at the shot's corner says how large it is shown (100% is
-actual size). Every tool works as before, and a mark lands under the
-pointer at any zoom. A crop shows the cropped shot whole again.
+(Shift+wheel across), two fingers on a touchpad pan it both ways as far as
+they move, and the middle button drags the shot about with any tool; a MAG
+reading at the shot's corner says how large it is shown (100% is actual
+size). Every tool works as before, and a mark lands under the pointer at
+any zoom. A crop shows the cropped shot whole again, and so does putting
+the desk away.
 
 | Shortcut (global) | IPC | Takes | Then |
 | --- | --- | --- | --- |

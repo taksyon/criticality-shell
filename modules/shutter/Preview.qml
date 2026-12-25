@@ -325,6 +325,10 @@ Scope {
             return;
         if (on)
             touched = true;
+        else
+            // (the zoom's keys and wheel are the desk's: without it the
+            // preview would be left showing a part of the shot)
+            zoomFit();
         editing = on;
         Sounds.move(on ? "tray-out" : "tray-in");
     }
@@ -1509,22 +1513,44 @@ Scope {
                         HoverHandler {
                             id: deskHover
                         }
-                        // Ctrl+wheel zooms about the pointer; the plain
-                        // wheel pans a shot zoomed in (Shift: across)
+                        // The wheel: Ctrl zooms about the pointer, else a
+                        // shot zoomed in is panned (Shift: across). Two
+                        // fingers on a touchpad (a scroll with a phase to
+                        // it; a wheel's notch has none) say how far they
+                        // went, in pixels, and the shot goes as far: their
+                        // angle is twelve times that, and by it the shot
+                        // ran away from under them. A wheel's notch is 60.
+                        // `across` is the sideways turn, which pans and
+                        // never zooms.
+                        function wheeled(event: var, across: bool): void {
+                            const fingers = event.phase !== Qt.NoScrollPhase;
+                            const dx = fingers ? event.pixelDelta.x : event.angleDelta.x / 2;
+                            const dy = fingers ? event.pixelDelta.y : event.angleDelta.y / 2;
+                            if (event.modifiers & Qt.ControlModifier) {
+                                if (!across)
+                                    root.zoomBy(Math.pow(1.25, dy / 60), event.x, event.y);
+                            } else if (across) {
+                                retouch.panBy(dx, 0);
+                            } else if (event.modifiers & Qt.ShiftModifier) {
+                                retouch.panBy(dy, 0);
+                            } else {
+                                retouch.panBy(0, dy);
+                            }
+                        }
+
+                        // (a WheelHandler takes one way of turning only, so
+                        // one each; any device: a touchpad, and a virtual
+                        // pointer's wheel too)
                         WheelHandler {
                             enabled: root.editing
-                            // (any device: a virtual pointer's wheel too)
                             acceptedDevices: PointerDevice.AllDevices
-                            onWheel: event => {
-                                const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
-                                const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
-                                if (ctrl)
-                                    root.zoomBy(Math.pow(1.25, event.angleDelta.y / 120), event.x, event.y);
-                                else if (shift)
-                                    retouch.panBy(event.angleDelta.y / 2, 0);
-                                else
-                                    retouch.panBy(event.angleDelta.x / 2, event.angleDelta.y / 2);
-                            }
+                            onWheel: event => retouch.wheeled(event, false)
+                        }
+                        WheelHandler {
+                            enabled: root.editing
+                            orientation: Qt.Horizontal
+                            acceptedDevices: PointerDevice.AllDevices
+                            onWheel: event => retouch.wheeled(event, true)
                         }
                         // a right click: the mark under it picked up (with
                         // the select tool), and the mark menu at the pointer
