@@ -552,6 +552,14 @@ Item {
                 value: root.lockable
                 when: !!loader.item
             }
+            // (the core monitor's core turns in a window of its own only
+            // while nothing moves it)
+            Binding {
+                target: loader.item
+                property: "settled"
+                value: root.reveal >= 1 && !stroke.running && !loader.switching && !strike.running && loader.opacity === 1
+                when: loader.shown === "core" && !!loader.item
+            }
             Binding {
                 target: loader.item
                 property: "locked"

@@ -519,3 +519,36 @@ def check_core_window_goes_on_lock_and_fullscreen(rig):
         rig.ctl("workspace", 1)
         rig.wait_probe("Hyprland.focusedWorkspace?.id ?? null", 1)
         _close(rig)
+
+
+# the core monitor popout's core, the same kind of item under the bar's
+# popout plate
+POPCORE = CORE.replace('"dashCore"', '"popoutCore"').replace('root.panel("dashboard", "")', 'root.panel("popouts", "")')
+
+
+@on_rig(config={"appearance": {"animateCore": True}})
+def check_popout_core_turns_in_its_own_window(rig):
+    """The core monitor's core turns in a window of its own once the drawer
+    is out, never in the frame (where it had the whole screen redrawn every
+    frame), and nothing of it runs once the drawer is shut."""
+    rig.ipc("bar", "open", "core")
+    try:
+        rig.wait_plate("core", True)
+
+        def core():
+            c = rig.probe(POPCORE)
+            assert c is not None, "no core in the core monitor"
+            return c
+        rig.wait_for(lambda: core()["afloat"] is True and core()["live"]["running"] is True, 8, what="the popout's core turning in its window")
+        a = core()
+        time.sleep(0.6)
+        b = core()
+        assert b["window"]["visible"] and b["window"]["shown"], ("its window not up", b)
+        assert b["still"]["running"] is False and b["still"]["visible"] is False, ("the frame's copy runs or shows", b)
+        assert b["live"]["angle"] != a["live"]["angle"], ("the core did not turn", a, b)
+    finally:
+        rig.ipc("bar", "close")
+        rig.wait_for(lambda: rig.plates()["current"] == "", 10, what="the bar's panel to close")
+    # gone with the drawer, or held still in it: no FrameAnimation runs
+    rig.wait_for(lambda: (lambda c: c is None or _nothing_runs(c))(rig.probe(POPCORE)), 5, what="the popout's core stopped")
+

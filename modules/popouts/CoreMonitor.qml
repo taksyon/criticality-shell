@@ -5,6 +5,7 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.dashboard
 
 // CORE MONITOR: the machine read as a reactor (see services/Plant.qml).
 Item {
@@ -40,6 +41,10 @@ Item {
         onTriggered: root.detFlash = false
     }
 
+    // the drawer is all the way out and at rest (Popouts sets it): the
+    // core goes into its own window only then
+    property bool settled: false
+
     // the popout drawer's lock: the key is on the panel inside
     property alias lockable: main.lockable
     property alias locked: main.locked
@@ -67,8 +72,15 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     spacing: 2
 
-                    CoreView {
-                        fluid: true
+                    // Every display frame, but in a small window of its
+                    // own once the drawer is out and still (see
+                    // modules/dashboard/OverviewCore.qml): turning in the
+                    // frame it had the whole screen redrawn each frame.
+                    // Held still while the drawer moves or strikes up.
+                    OverviewCore {
+                        objectName: "popoutCore"
+                        plate: "popouts"
+                        turning: root.settled && Config.appearance.animateCore && !ShellState.sessionLocked && !Idle.screensOff
                         Layout.preferredWidth: Tokens.s(118)
                         Layout.preferredHeight: Tokens.s(118)
                         activity: Plant.activity

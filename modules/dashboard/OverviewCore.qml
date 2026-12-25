@@ -5,6 +5,9 @@ import qs.components
 
 // The dashboard's core, turning in a small window of its own.
 //
+// (The core monitor popout carries its core the same way: `plate` names
+// the plate it lies in, for coveredAt.)
+//
 // The dashboard is drawn in the frame window, one screen-sized surface,
 // and Qt redraws all of a window when anything in it changes. A core
 // turning there every display frame had the whole screen redrawn, and put
@@ -36,6 +39,8 @@ Item {
     objectName: "dashCore"
 
     property bool turning: false
+    // the frame's plate this lies in (its key in services/ShellPlates.qml)
+    property string plate: "dashboard"
     property real activity: 0.3
     property bool scram: false
 
@@ -77,7 +82,7 @@ Item {
     property bool kept: false
     readonly property bool up: kept && !!lifted.item && lifted.item.backingWindowVisible
     property bool placed: false
-    readonly property bool covered: turning && placed && (win?.coveredAt ? win.coveredAt("dashboard", frameRect) : true)
+    readonly property bool covered: turning && placed && (win?.coveredAt ? win.coveredAt(root.plate, frameRect) : true)
     readonly property bool afloat: turning && placed && up && !covered
     // the window and the copy in it, while there is one
     readonly property var pane: lifted.item ?? null
