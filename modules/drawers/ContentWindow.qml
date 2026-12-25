@@ -1647,6 +1647,21 @@ PanelWindow {
         }
     }
 
+    // the grips on the free edges of every plate its entry says can be
+    // sized (`sizing`), each hung on its plate's item
+    Instantiator {
+        id: grips
+
+        model: ShellPlates.all.filter(e => e.sizing)
+
+        PlateGrips {
+            required property ShellPlate modelData
+
+            entry: modelData
+            plate: win.plateItems[modelData.key]
+        }
+    }
+
     // the level gauges: raised each time they come out or a level changes,
     // so they come out over the other plates (until one of those is
     // actuated after them)

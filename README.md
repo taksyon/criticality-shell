@@ -89,6 +89,8 @@ Each area links to its section of the [manual](docs/manual.md).
   ([manual](docs/manual.md#frame-tools))
 - **Plates stack in the order you reach for them.**
   ([manual](docs/manual.md#which-plate-is-on-top))
+- **Drag the assistant plate's edges to size it**, kept across restarts.
+  ([manual](docs/manual.md#sizing-a-plate))
 - **Live reactor core logo** that spins up with CPU load, and SCRAMs when
   the machine runs hot.
 - **Workspaces as fuel assemblies**: hex cells that glow, count windows and

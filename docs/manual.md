@@ -613,6 +613,24 @@ window switcher, mimic panel, fuel map, cheatsheet, SCRAM confirm and
 two-key authorisation) and the on-screen keyboard are always over all of
 them.
 
+### Sizing a plate
+
+The assistant plate can be made wider or narrower, and taller or
+shorter, by dragging its edges. With the pointer on its free edge (the
+one away from the frame) or on its top or bottom edge, the cursor turns
+to a resize arrow and a thin teal line lights along that edge; drag it,
+and the plate follows, with its width (W) or height (H) shown in plate
+units while you drag. The top and bottom edges move together, as the
+plate stays level with its slot in the frame. It never gets narrower
+than 320 units or wider than half the screen, nor shorter than 260 or
+taller than the frame has room for. A double click on an edge gives that
+length back to its default (the width is then `assistant.width` again).
+
+The size is kept in `$XDG_STATE_HOME/criticality/plates.json` (by plate,
+in plate units, so it follows the UI scale) and is the plate's size from
+then on, after a restart too. The other plates keep the size they give
+themselves for now.
+
 ## Annunciator
 
 The alarm board, for things nothing else on the bar watches. It comes out
@@ -5378,6 +5396,17 @@ item (`p`) on the screen in question:
   only locked plates out the key goes on to close the window.
 - `clickedAway`: how a click elsewhere puts it away; `fullscreenAway`:
   how a window going fullscreen on its screen does.
+- `sizing`: the plate can be sized by dragging its edges (see [Sizing a
+  plate](#sizing-a-plate)). `p => p.isOpen ? p.sizing : null`, where the
+  item gives `{box, inset, edges, width, height, least, most}`: the drawn
+  plate (a child of the item, as `hitbox` is), how far it sits inside that
+  box at top and bottom (optional), its free edges with a gain each
+  (`{left: 1, top: 2, bottom: 2}`; 2 on an axis it is centred on), what
+  it holds now and its least and most `[width, height]`, in px. The frame
+  hangs `modules/drawers/PlateGrips.qml` on it, which writes
+  `services/PlateSizes.qml`; the plate reads its size back with
+  `PlateSizes.width(key, default)` and `.height(key, default)`. Left out,
+  the plate keeps its own size.
 - `mirror`: the singleton's property that follows it; `ipc`: the IPC
   target whose `open` brings it out. These two only name what is there,
   for the rig and the docs: the flag is still set and the `IpcHandler`

@@ -21,7 +21,7 @@ import os
 import re
 import sys
 
-from rig import REPO, static
+from rig import REPO, on_rig, static
 
 RIG = {"group": "plates", "timeout": 240}
 
@@ -176,6 +176,7 @@ NOT_PLATE_OBJECTS = {
     ("Item", "visible: win.barLifted"): "the carried bar's cover",
     ("Item", "barLanding"): "the carried bar's landing strips",
     ("Loader", "barGhost"): "the carried bar",
+    ("Instantiator", "grips"): "the edge grips of the plates that can be sized, hung on their plates",
 }
 
 # Plates with no _plate line in check_windows.py: the check of their own
@@ -915,3 +916,62 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
     rig.wait_probe("%s.run === null && !Updates.panelRun" % P, True, 5)
     _away(rig)
     _errors(rig, mark)
+
+
+# ---- sizing a plate by its edges ---------------------------------------
+
+def _box(rig, key):
+    """Where a plate's drawn plate (its `sizing` box) is: [x, y, w, h]."""
+    return rig.probe("(s => (r => [r.x, r.y + (s.inset || 0), r.width, r.height - 2 * (s.inset || 0)])"
+                     "(s.box.mapToItem(null, 0, 0, s.box.width, s.box.height)))"
+                     "(ShellPlates.all.find(e => e.key === %s).sizing(%s.plateItems[%s]))"
+                     % (json.dumps(key), FRAME, json.dumps(key)))
+
+
+def _size(rig, key):
+    return rig.probe("(s => [Math.round(s.width), Math.round(s.height)])"
+                     "(ShellPlates.all.find(e => e.key === %s).sizing(%s.plateItems[%s]))"
+                     % (json.dumps(key), FRAME, json.dumps(key)))
+
+
+@on_rig(group="plate-sizes")
+def check_plates_size_by_their_edges(rig):
+    """Every plate whose entry gives `sizing` has the frame's grips hung on
+    it, and none other; the assistant plate, out, is made wider by a drag
+    of its free edge and shorter by one of its top edge, the size is kept in
+    plates.json and given back after a restart, and a double click on the
+    edge gives the plate its default width again."""
+    sized = rig.probe("ShellPlates.all.filter(e => e.sizing).map(e => e.key)")
+    assert "assistant" in sized, sized
+    hung = rig.probe("Object.entries(%s.plateItems).filter(([k, v]) => Array.from(v.children)"
+                     ".some(c => c.entry !== undefined && c.plate === v)).map(([k, v]) => k)" % FRAME)
+    assert sorted(hung) == sorted(sized), "grips on %s, sizing given by %s" % (hung, sized)
+    rig.ipc("assistant", "open")
+    rig.wait_probe("%s.plateItems.assistant.reveal" % FRAME, 1, timeout=10)
+    w0, h0 = _size(rig, "assistant")
+    x, y, w, h = _box(rig, "assistant")
+    rig.drag((x + 2, y + h / 2), (x - 120, y + h / 2), steps=16)
+    rig.wait_for(lambda: _size(rig, "assistant")[0] >= w0 + 100, what="the plate wider by the drag")
+    w1 = _size(rig, "assistant")[0]
+    nx, _, nw, _ = _box(rig, "assistant")
+    assert abs(nx - (x - 122)) <= 6, "the free edge is at %s, the pointer left it at %s" % (nx, x - 120)
+    # the top edge: the plate stays level with its slot, so it shrinks by
+    # twice what the pointer moved (the top keeps under it)
+    x, y, w, h = _box(rig, "assistant")
+    rig.drag((x + w / 2, y + 2), (x + w / 2, y + 40), steps=10)
+    rig.wait_for(lambda: _size(rig, "assistant")[1] <= h0 - 60, what="the plate shorter by the drag")
+    rig.wait_for(lambda: (rig.read_state("plates.json") or {}).get("assistant", {}).get("w") is not None, what="plates.json written")
+    kept = rig.read_state("plates.json")["assistant"]
+    rig.restart_shell()
+    rig.ipc("assistant", "open")
+    rig.wait_probe("%s.plateItems.assistant.reveal" % FRAME, 1, timeout=10)
+    assert rig.probe("PlateSizes.sizes.assistant") == kept
+    assert abs(_size(rig, "assistant")[0] - w1) <= 2, "after a restart %s wide, %s before" % (_size(rig, "assistant")[0], w1)
+    # a double click on the free edge: the default width again
+    x, y, w, h = _box(rig, "assistant")
+    rig.move(x + 2, y + h / 2)
+    rig.click(x + 2, y + h / 2)
+    rig.click(x + 2, y + h / 2)
+    rig.wait_for(lambda: abs(_size(rig, "assistant")[0] - w0) <= 2, what="the default width back")
+    rig.wait_for(lambda: "w" not in rig.read_state("plates.json", {}).get("assistant", {}), what="the width out of plates.json")
+    rig.ipc("assistant", "close")

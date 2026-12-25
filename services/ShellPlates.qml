@@ -158,6 +158,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
+            sizing: p => p.isOpen ? p.sizing : null
             mirror: "Assistant.plateOut"
             ipc: "assistant"
         },

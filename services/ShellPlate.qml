@@ -37,6 +37,16 @@ QtObject {
     property var clickedAway: null
     // how a window going fullscreen on its screen puts it away (p => void)
     property var fullscreenAway: null
+    // It can be sized by dragging its free edges (p => object, or null
+    // while it can't be now): {box: the drawn plate (a child of the item,
+    // as `hitbox` is), inset: how far the plate sits inside it at top and
+    // bottom (px, optional), edges: {left|right|top|bottom: gain} (the free
+    // edges, as the item is laid out before any mirroring; gain 2 on an
+    // axis the plate is centred on), width, height: what it holds now
+    // (px), least, most: [width, height] (px)}. The frame hangs
+    // modules/drawers/PlateGrips.qml on it; the plate reads the size from
+    // services/PlateSizes.qml. Not given: it keeps the size it gives itself.
+    property var sizing: null
     // the property of a singleton that follows it ("ShellState.launcherOpen"),
     // where there is one. For the rig and the docs only: nothing here sets
     // it, that is written by hand where it always was

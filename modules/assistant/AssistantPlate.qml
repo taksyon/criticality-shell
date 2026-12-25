@@ -109,8 +109,28 @@ Item {
     property real reveal: 0
     // wide enough for a line of prose and most lines of code, and never
     // more than half the screen
-    readonly property real bodyWidth: Math.min(Tokens.s(Math.max(320, Config.assistant.width)), (width - thickness * 2) * 0.5) + gap * 2
-    readonly property real bodyHeight: Math.max(Tokens.s(260), Math.min(Tokens.s(860), height - thickness * 2 - gusset * 2 - Tokens.s(48)))
+    // more than half the screen; dragged wider or narrower (its free
+    // edge, the frame's grips), as the operator left it (PlateSizes)
+    readonly property real widest: Math.max(Tokens.s(320), (width - thickness * 2) * 0.5)
+    readonly property real tallest: Math.max(Tokens.s(260), height - thickness * 2 - gusset * 2 - Tokens.s(48))
+    readonly property real bodyWidth: Math.max(Tokens.s(320), Math.min(PlateSizes.width("assistant", Tokens.s(Math.max(320, Config.assistant.width))), widest)) + gap * 2
+    readonly property real bodyHeight: Math.max(Tokens.s(260), Math.min(PlateSizes.height("assistant", Math.min(Tokens.s(860), tallest)), tallest))
+    // for the frame's grips (its `sizing` in ShellPlates): the free edge
+    // gives the width, top and bottom the height (both edges move, as the
+    // plate stays level with its slot)
+    readonly property var sizing: ({
+            box: clipper,
+            inset: gusset,
+            edges: {
+                left: 1,
+                top: 2,
+                bottom: 2
+            },
+            width: bodyWidth - gap * 2,
+            height: bodyHeight,
+            least: [Tokens.s(320), Tokens.s(260)],
+            most: [widest, tallest]
+        })
     // level with its slot, as far as the frame allows
     readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
 
