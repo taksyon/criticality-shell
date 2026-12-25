@@ -1661,7 +1661,8 @@ A file read against git is held first if its repository names programs
 of its own (the same test as the git console's, below): git would run
 its filters or fsmonitor to compare. The pane then says REPOSITORY HELD,
 nothing of git's has run, and OPEN IN CONFIGURATION CONTROL takes you to
-the placard there; once trusted, the comparison runs by itself. Two files
+the placard there; once trusted, the comparison runs by itself. A new
+revision, F5 or the window opened again asks again before git runs. Two files
 compared with `--no-index` need no trust: git is run from `/` with whole
 paths, so no repository's config or attributes are read (not even the
 one the shell was started in).
@@ -1733,7 +1734,9 @@ and every submodule is listed. A repository with none opens at once. One
 with any shows a placard, REPOSITORY HELD, with the list, and nothing more
 runs until you hold TRUST (or BACK OUT). Trust is kept in `gittrust.json`
 in the state folder, by the repository's folder and the exact list shown
-(a hook by its contents): one more setting or hook, or a changed one,
+(a hook by its contents, in the folder `core.hooksPath` names when it is
+set, and so is a script in the repository that a listed setting names):
+one more setting or hook, or a changed one,
 holds it again, which is looked at on REFRESH and before every action.
 The same holds on `gitconsole open PATH` and when the last repository is
 taken up as the window opens. Git runs only while the window is open: when it
