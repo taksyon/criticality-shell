@@ -939,8 +939,9 @@ def check_plates_size_by_their_edges(rig):
     """Every plate whose entry gives `sizing` has the frame's grips hung on
     it, and none other; the assistant plate, out, is made wider by a drag
     of its free edge and shorter by one of its top edge, the size is kept in
-    plates.json and given back after a restart, and a double click on the
-    edge gives the plate its default width again."""
+    plates.json and given back after a restart, a double click on the
+    edge gives the plate its default width again, and so does a change of
+    assistant.width in the settings."""
     sized = rig.probe("ShellPlates.all.filter(e => e.sizing).map(e => e.key)")
     assert "assistant" in sized, sized
     hung = rig.probe("Object.entries(%s.plateItems).filter(([k, v]) => Array.from(v.children)"
@@ -974,4 +975,16 @@ def check_plates_size_by_their_edges(rig):
     rig.click(x + 2, y + h / 2)
     rig.wait_for(lambda: abs(_size(rig, "assistant")[0] - w0) <= 2, what="the default width back")
     rig.wait_for(lambda: "w" not in rig.read_state("plates.json", {}).get("assistant", {}), what="the width out of plates.json")
+    # a width set in the settings after one was dragged is the newer word:
+    # the dragged one is let go (or the setting would do nothing)
+    x, y, w, h = _box(rig, "assistant")
+    rig.drag((x + 2, y + h / 2), (x - 80, y + h / 2), steps=12)
+    rig.wait_for(lambda: (rig.probe("PlateSizes.sizes.assistant") or {}).get("w") is not None, what="a width kept again")
+    set_width = rig.probe("Config.assistant.width")
+    try:
+        rig.write_config({"assistant": {"width": set_width + 40}})
+        rig.wait_for(lambda: "w" not in (rig.probe("PlateSizes.sizes.assistant") or {}), what="the dragged width let go for the setting's")
+    finally:
+        rig.write_config({"assistant": {"width": set_width}})
+    rig.wait_for(lambda: abs(_size(rig, "assistant")[0] - w0) <= 2, what="the setting's width again")
     rig.ipc("assistant", "close")

@@ -625,6 +625,8 @@ plate stays level with its slot in the frame. It never gets narrower
 than 320 units or wider than half the screen, nor shorter than 260 or
 taller than the frame has room for. A double click on an edge gives that
 length back to its default (the width is then `assistant.width` again).
+A width dragged wins over `assistant.width` until then; changing
+`assistant.width` in the settings afterwards lets the dragged width go.
 
 The size is kept in `$XDG_STATE_HOME/criticality/plates.json` (by plate,
 in plate units, so it follows the UI scale) and is the plate's size from

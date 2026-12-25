@@ -108,13 +108,21 @@ Item {
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
     // wide enough for a line of prose and most lines of code, and never
-    // more than half the screen
     // more than half the screen; dragged wider or narrower (its free
     // edge, the frame's grips), as the operator left it (PlateSizes)
     readonly property real widest: Math.max(Tokens.s(320), (width - thickness * 2) * 0.5)
     readonly property real tallest: Math.max(Tokens.s(260), height - thickness * 2 - gusset * 2 - Tokens.s(48))
     readonly property real bodyWidth: Math.max(Tokens.s(320), Math.min(PlateSizes.width("assistant", Tokens.s(Math.max(320, Config.assistant.width))), widest)) + gap * 2
     readonly property real bodyHeight: Math.max(Tokens.s(260), Math.min(PlateSizes.height("assistant", Math.min(Tokens.s(860), tallest)), tallest))
+    // A width set in the settings after one was dragged is the newer
+    // word: the dragged one is let go, or the setting would do nothing
+    Connections {
+        target: Config.assistant
+
+        function onWidthChanged(): void {
+            PlateSizes.reset("assistant", "w");
+        }
+    }
     // for the frame's grips (its `sizing` in ShellPlates): the free edge
     // gives the width, top and bottom the height (both edges move, as the
     // plate stays level with its slot)
