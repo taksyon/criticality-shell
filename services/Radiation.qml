@@ -125,8 +125,16 @@ Singleton {
         }
         cps = trueRate * sensitivity;
     }
-    onTickingChanged: if (ticking)
-        catchUp()
+    // (Unseen, the meter reads its mean again, as it did before the first
+    // view: left at what it last read, the alarm would be taken from that
+    // old reading for a moment as the next view opened, and sound for a
+    // rise that never was.)
+    onTickingChanged: {
+        if (ticking)
+            catchUp();
+        else
+            cps = Qt.binding(() => trueRate * sensitivity);
+    }
 
     Timer {
         running: root.ticking

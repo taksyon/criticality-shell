@@ -51,6 +51,10 @@ def check_radiation_steps_only_watched(rig):
         rig.ipc("dashboard", "close")
         rig.wait_plate("dashboard", False)
     rig.wait_probe("Radiation.ticking", False, 10)
+    # unseen again, the meter reads its mean: left at its last reading, the
+    # alarm would be taken from that for a moment as the next view opened
+    off = rig.probe("Math.abs(Radiation.cps - Radiation.trueRate * Radiation.sensitivity)")
+    assert off < 1e-9, "the unseen meter is %s counts a second off its mean" % off
 
 
 def check_sticky_toast_not_counted(rig):
