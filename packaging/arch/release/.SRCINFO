@@ -48,6 +48,7 @@ pkgbase = criticality-shell
 	optdepends = qrencode: QR make
 	optdepends = wf-recorder: screen recording
 	optdepends = slurp: screen recording of a region
+	optdepends = gpu-screen-recorder: screen recording of a single window (through the screen-share portal)
 	optdepends = libpulse: pactl, to record sound and microphone together
 	optdepends = xdg-user-dirs: where recordings and screenshots go
 	optdepends = hyprsunset: the night light

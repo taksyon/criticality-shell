@@ -533,7 +533,8 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     Sounds.play(Recorder.running ? "lever-off" : "lever-on");
-                                    if (!Recorder.running && Recorder.region)
+                                    // (out of the way of the region or window picker)
+                                    if (!Recorder.running && (Recorder.region || Recorder.window))
                                         root.close();
                                     Recorder.toggle();
                                 }
@@ -549,7 +550,7 @@ Item {
                             Txt {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: Recorder.recording ? "RECORDING" : Recorder.running ? "PICK A REGION" : "RECORD SCREEN"
+                                text: Recorder.recording ? "RECORDING" : Recorder.running ? (Recorder.window ? "PICK A WINDOW" : "PICK A REGION") : "RECORD SCREEN"
                                 label: true
                                 color: Recorder.running ? Colours.accent : Colours.text
                                 font.pixelSize: Tokens.font.tiny
@@ -559,7 +560,7 @@ Item {
 
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.region ? "REGION" : "FOCUSED SCREEN"
+                                text: Recorder.recording ? Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") : Recorder.window ? "WINDOW" : Recorder.region ? "REGION" : "FOCUSED SCREEN"
                                 color: Recorder.recording ? Colours.bright : Colours.engraving
                                 font.pixelSize: Tokens.font.small
                                 font.weight: Font.Bold
@@ -573,15 +574,21 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Tokens.s(6)
 
+                            // what is recorded, in turn: the focused screen,
+                            // a region, a window picked in the switcher
                             Key {
                                 width: Tokens.s(44)
                                 height: Tokens.s(38)
-                                icon: "crop"
+                                icon: Recorder.window ? "web_asset" : "crop"
                                 iconSize: 18
                                 latch: true
-                                lit: Recorder.region
+                                lit: Recorder.region || Recorder.window
                                 enabled: !Recorder.running
-                                onClicked: Recorder.region = !Recorder.region
+                                onClicked: {
+                                    const next = Recorder.window ? "screen" : Recorder.region ? "window" : "region";
+                                    Recorder.region = next === "region";
+                                    Recorder.window = next === "window";
+                                }
                             }
                             Key {
                                 width: Tokens.s(44)

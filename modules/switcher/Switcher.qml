@@ -18,7 +18,9 @@ import qs.components
 // the other way, and letting go of Alt goes there. Type to filter by title,
 // program or workspace: then it waits for Enter. The arrows move too, a
 // click goes to a window, and Escape (or a click elsewhere) leaves things
-// as they were.
+// as they were. Asked for as a picker (ShellState.pickWindow, the
+// recorder's window recording) it says what it picks for, and the window
+// picked goes to whoever asked instead of being focused.
 //
 //   crit-shell ipc call switcher toggle | open | close | next | prev
 PanelWindow {
@@ -33,6 +35,8 @@ PanelWindow {
     property int pending: ShellState.switcherFirst
     // going by the held modifier; typing, or the arrows, let go of that
     property bool held: ShellState.switcherHeld
+    // what the window is picked for ("record"), or "" to go to it
+    readonly property string purpose: ShellState.switcherPurpose
 
     readonly property var found: {
         const words = query.toLowerCase().split(/\s+/).filter(w => w.length);
@@ -200,7 +204,7 @@ PanelWindow {
                 Txt {
                     x: Tokens.s(12)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "WINDOW CONTROL"
+                    text: root.purpose === "record" ? "WINDOW CONTROL · RECORD" : "WINDOW CONTROL"
                     color: Colours.text
                     font.pixelSize: Tokens.font.body
                     font.letterSpacing: Tokens.font.trackingWide
@@ -375,7 +379,7 @@ PanelWindow {
                 }
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.held ? "TAB NEXT   ⇧TAB BACK   RELEASE TO GO   ESC ABORT" : "TAB ←→↑↓ SELECT   ↵ GO   ESC ABORT"
+                    text: root.held ? "TAB NEXT   ⇧TAB BACK   RELEASE TO GO   ESC ABORT" : "TAB ←→↑↓ SELECT   " + (root.purpose === "record" ? "↵ RECORD" : "↵ GO") + "   ESC ABORT"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny

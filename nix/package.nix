@@ -34,6 +34,7 @@
   git,
   tesseract,
   wf-recorder,
+  gpu-screen-recorder,
   ffmpeg-headless,
   slurp,
   grim,
@@ -132,6 +133,9 @@ stdenv.mkDerivation (finalAttrs: {
           # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder
           slurp
+          # a single window, through the screen-share portal (no privilege:
+          # its KMS capture, which needs one, is never used)
+          gpu-screen-recorder
           # the trimmer's cuts and its strip of frames (the video itself is
           # played by Qt Multimedia, on the import and plugin paths above)
           ffmpeg-headless
@@ -217,6 +221,15 @@ stdenv.mkDerivation (finalAttrs: {
           gnugrep
         ]
       }
+
+    # the screen-share portal's picker for recording one window
+    # (hypr/share-picker.sh): xdg-desktop-portal-hyprland's
+    # screencopy:custom_picker_binary, or the Home Manager module's
+    # hyprland.sharePicker.enable; anything else falls through to
+    # hyprland-share-picker, which the portal puts on PATH
+    makeWrapper ${runtimeShell} $out/bin/crit-share-picker \
+      --add-flags $out/share/criticality-shell/hypr/share-picker.sh \
+      --suffix PATH : ${lib.makeBinPath [ coreutils ]}
   '';
 
   passthru.shellDir = "share/criticality-shell";

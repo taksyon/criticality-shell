@@ -223,6 +223,9 @@ COMMANDS
                                 to mark it up; the file is left where it
                                 is
     record toggle|start|stop    a screen recording
+    record window               pick a window in the switcher and record
+                                it alone (through the screen-share
+                                portal), or stop the recording running
     brightness up|down          a step of backlight
     brightness set <percent>    the backlight, 0-100, or a step from
                                 where it is: +5, -3

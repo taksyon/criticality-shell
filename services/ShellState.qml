@@ -16,7 +16,7 @@ import qs.config
 //   qs -c criticality ipc call osd open
 //   qs -c criticality ipc call controls toggle       (or open, close)
 //   qs -c criticality ipc call apps toggle           (or open, close)
-//   qs -c criticality ipc call record toggle         (or start, stop)
+//   qs -c criticality ipc call record toggle         (or start, stop, window)
 //   qs -c criticality ipc call keepAwake set 60      (minutes; 0 off, -1 until off)
 //   qs -c criticality ipc call emoji toggle          (or open, close, symbols)
 //   qs -c criticality ipc call calc toggle           (or open, close)
@@ -108,6 +108,14 @@ Singleton {
     property string switcherTarget: ""
 
     function switcherGo(address: string): void {
+        // picking for someone: they get the window, and nothing is focused
+        if (switcherPurpose !== "") {
+            const purpose = switcherPurpose;
+            switcherPurpose = "";
+            switcherOpen = false;
+            windowPicked(purpose, address);
+            return;
+        }
         switcherOpen = false;
         switcherTarget = address;
         switcherLeave.restart();
@@ -131,6 +139,32 @@ Singleton {
         switcherFirst = by;
         switcherFrom = Hypr.activeToplevel?.address ?? "";
         switcherOpen = true;
+    }
+
+    // The switcher as a picker of one window, for another part of the
+    // shell (the recorder's "record"): it opens on the window in hand,
+    // waits for Enter or a click, and says windowPicked(purpose, address)
+    // instead of going there. Put away any other way, it says
+    // windowPickCancelled(purpose).
+    property string switcherPurpose: ""
+    signal windowPicked(string purpose, string address)
+    signal windowPickCancelled(string purpose)
+
+    function pickWindow(purpose: string): void {
+        if (switcherOpen && switcherPurpose !== "" && switcherPurpose !== purpose)
+            windowPickCancelled(switcherPurpose);
+        switcherPurpose = purpose;
+        switcherHeld = false;
+        if (switcherOpen)
+            return;
+        switcherFirst = 0;
+        switcherFrom = Hypr.activeToplevel?.address ?? "";
+        switcherOpen = true;
+    }
+    onSwitcherOpenChanged: if (!switcherOpen && switcherPurpose !== "") {
+        const purpose = switcherPurpose;
+        switcherPurpose = "";
+        windowPickCancelled(purpose);
     }
 
     // windows on the focused monitor listen for these

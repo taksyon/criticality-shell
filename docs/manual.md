@@ -263,8 +263,9 @@ The default keys (`M.keys` in `hypr/criticality.lua`; override any in
 | Brightness keys | Backlight |
 | Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
 
-The control panel, settings, timer, stopwatch, terminal and a few others
-have shortcuts with no key by default.
+The control panel, settings, timer, stopwatch, terminal, recording a window
+(`criticality:recordWindow`) and a few others have shortcuts with no key by
+default.
 
 The SCRAM close ([SCRAM close](#scram-close)) is a Hyprland plugin that
 comes with the shell. `programs.criticality-shell.hyprland.plugin.enable =
@@ -358,6 +359,7 @@ brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
 (Shift+E in the preview) is whatever `screenshot.editor` names. The control panel uses `rfkill`
 (util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
+`gpu-screen-recorder` to record a single window,
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
 where a recording went. The emoji picker needs the Noto Color Emoji font (or set
@@ -1145,8 +1147,9 @@ the global shortcut `criticality:controls`. On it:
   a hex nut, thrown up to the red ON plate (which lights) or down to OFF. ALERTS, under them, silences notification popups (see
   [Notifications](#notifications)).
 - **Recording.** The red key records the focused screen with `wf-recorder`,
-  and stops it again; REGION records an area you pick with `slurp` instead, and
-  SOUND records what your speakers play and MIC your microphone (the default
+  and stops it again. The key beside it picks what is recorded, in turn: the
+  focused screen, REGION (an area you pick with `slurp`) and WINDOW (see
+  [Recording a window](#recording-a-window)). SOUND records what your speakers play and MIC your microphone (the default
   input). With both on, they're mixed into one track through a sink made for
   the recording and taken down after it. Files go to `recording.directory`
   (default: Recordings/ in your XDG videos directory), and a notification says
@@ -1179,9 +1182,46 @@ the global shortcut `criticality:controls`. On it:
 ```bash
 crit-shell ipc call controls toggle     # or open, close
 crit-shell ipc call record toggle       # or start, stop
+crit-shell ipc call record window       # pick a window and record it alone
 crit-shell ipc call keepAwake set 60    # minutes; -1 until turned off, 0 off
 crit-shell ipc call keepAwake off
 ```
+
+#### Recording a window
+
+WINDOW records one window and nothing else: it follows the window when it
+moves, and what lies over it stays out of the picture. The red key (or
+`criticality:recordWindow`, which has no key by default, or `crit-shell ipc
+call record window`) brings up the [window switcher](#window-switcher) as a
+picker, titled WINDOW CONTROL · RECORD, on the window you are in: Enter or a
+click records the window picked, Escape leaves it. The red key, the
+shortcut or `record stop` stop it, and it is saved, trimmed and announced as
+any recording is.
+
+Wayland gives no recorder a single window directly, so it goes through the
+screen-share portal (xdg-desktop-portal-hyprland), as a browser sharing a
+window does: `gpu-screen-recorder -w portal` records what the portal hands
+it, and needs no special permission (the Nix package brings it; on Arch it
+is an optional dependency). The portal asks which window with its own
+picker, unless the shell's is set up to answer it: `crit-share-picker`
+takes the window you picked in the switcher and answers at once, and hands
+every other share (a browser, a call) on to Hyprland's own picker.
+
+```ini
+# ~/.config/hypr/xdph.conf; restart xdg-desktop-portal-hyprland after
+screencopy {
+    custom_picker_binary = /path/to/crit-share-picker
+}
+```
+
+With Home Manager, `programs.criticality-shell.hyprland.sharePicker.enable
+= true` writes that file (the whole of it) with the package's path. Without
+it the portal's picker comes up after the switcher, and the recording's
+clock starts from the switcher, not from your second pick. Without
+`gpu-screen-recorder` a notification says it is needed, and one says so
+when the portal refused (the window closed meanwhile, or the share was
+cancelled). Sound and the microphone are mixed by gpu-screen-recorder itself;
+`recording.hardware` off records on the CPU.
 
 ### Apparatus rack
 
@@ -4593,6 +4633,11 @@ Enter, as it does when opened over IPC. The arrows move over the tiles, a
 click goes to a window, and Escape or a click off the plate leaves things
 as they were. A window with no picture to give shows its icon.
 
+The recorder uses the same plate to pick a window to record ([Recording a
+window](#recording-a-window)): titled WINDOW CONTROL · RECORD, it opens on
+the window you are in, and Enter or a click records that window instead of
+going to it.
+
 `criticality.lua` binds `criticality:switcher` to Alt+Tab and
 `criticality:switcherBack` to Alt+Shift+Tab (`keys = { switcher = false }`
 leaves Alt+Tab alone). The plate sees Alt come up itself; the file also
@@ -5585,7 +5630,8 @@ apparatus rack (every app of the shell's, as keys). The control panel has
 no default key; the apparatus rack has Super+A.
 The media shortcuts act on the player the dashboard shows. The record
 shortcuts start a recording, or stop the one running: of the screen, the
-screen with sound, or a region.
+screen with sound, or a region (and `criticality:recordWindow`, with no
+key, a window picked in the switcher).
 
 In a Lua config, `hypr/criticality.lua` binds them for you ([Hyprland](#hyprland)).
 

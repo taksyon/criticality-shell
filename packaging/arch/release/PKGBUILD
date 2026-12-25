@@ -42,6 +42,7 @@ optdepends=(
   'qrencode: QR make'
   'wf-recorder: screen recording'
   'slurp: screen recording of a region'
+  'gpu-screen-recorder: screen recording of a single window (through the screen-share portal)'
   'libpulse: pactl, to record sound and microphone together'
   'xdg-user-dirs: where recordings and screenshots go'
   'hyprsunset: the night light'
@@ -96,6 +97,14 @@ EOF
 exec /bin/sh $share/hypr/restart.sh "\$@"
 EOF
   chmod 755 "$pkgdir/usr/bin/crit-shell-restart"
+
+  # the screen-share portal's picker for recording one window: set it as
+  # screencopy:custom_picker_binary in ~/.config/hypr/xdph.conf
+  cat > "$pkgdir/usr/bin/crit-share-picker" <<EOF
+#!/bin/sh
+exec /bin/bash $share/hypr/share-picker.sh "\$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/crit-share-picker"
 
   install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

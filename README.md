@@ -273,7 +273,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
   ([manual](docs/manual.md#screenshots))
-- **Screen recorder**, with desktop audio and the mic.
+- **Screen recorder**, with desktop audio and the mic: the screen, a region,
+  or one window picked in the switcher (through the screen-share portal).
+  ([manual](docs/manual.md#recording-a-window))
 - **Glyph register**: emoji, symbols and Nerd Font glyphs.
   ([manual](docs/manual.md#emoji-picker))
 

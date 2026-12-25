@@ -71,6 +71,7 @@ M.keys = {
     record           = "CTRL + ALT + R",
     recordSound      = "SUPER + ALT + R",
     recordRegion     = "SUPER + SHIFT + ALT + R",
+    recordWindow     = false,             -- a window picked in the switcher (gpu-screen-recorder)
     brightnessUp     = "XF86MonBrightnessUp",
     brightnessDown   = "XF86MonBrightnessDown",
     mediaToggle      = { "CTRL + SUPER + Space", "XF86AudioPlay", "XF86AudioPause" },
