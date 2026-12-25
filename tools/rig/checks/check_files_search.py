@@ -120,10 +120,13 @@ def _searchers(rig, d):
     for name in os.listdir("/proc"):
         if not name.isdigit():
             continue
-        pid = int(name)
         try:
-            if os.readlink("/proc/%d/cwd" % pid) == d and in_rig(pid, rig.run_dir):
-                found.append(pid)
+            if os.readlink("/proc/%s/cwd" % name) == d and in_rig(int(name), rig.run_dir):
+                with open("/proc/%s/cmdline" % name, "rb") as f:
+                    argv = f.read().split(b"\0")
+                # (the search's shell, and the tools of its pipe)
+                if b"search" in argv[:4] or os.path.basename(argv[0]) in (b"rg", b"grep", b"cut", b"head"):
+                    found.append((int(name), argv[0].decode(errors="replace")))
         except OSError:
             pass
     return found

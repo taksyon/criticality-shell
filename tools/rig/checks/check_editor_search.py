@@ -7,6 +7,11 @@ Enter in the query open a line, Escape gives the keys to the text, a
 folded file stays the row picked, and Ctrl+O brings the tree back."""
 
 import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from rig import in_rig  # noqa: E402
 
 RIG = {"group": "editor-search", "timeout": 120}
 
@@ -44,6 +49,22 @@ def _row(rig, rect, test):
         return (rect[0] + round(at[0]), rect[1] + round(at[1])) if at else None
 
     return rig.wait_for(read, 3, what="the row where " + test)
+
+
+def _searchers(rig, d):
+    """This rig's processes working in folder d: the search under way."""
+    found = []
+    for name in os.listdir("/proc"):
+        try:
+            if name.isdigit() and os.readlink("/proc/%s/cwd" % name) == d and in_rig(int(name), rig.run_dir):
+                with open("/proc/%s/cmdline" % name, "rb") as f:
+                    argv = f.read().split(b"\0")
+                # (the search's shell, and the tools of its pipe)
+                if b"search" in argv[:4] or os.path.basename(argv[0]) in (b"rg", b"grep", b"cut", b"head"):
+                    found.append((int(name), argv[0].decode(errors="replace")))
+        except OSError:
+            pass
+    return found
 
 
 def _files(rig):
@@ -136,6 +157,40 @@ def check_search_the_folder(rig):
         rig.type("nowhere-at-all")
         rig.wait_for(lambda: rig.probe(SEARCH + ".query") == "nowhere-at-all" and _files(rig) == "" and rig.probe(SEARCH + ".busy") is False, 8, what="nothing found")
         assert rig.probe(SEARCH + ".error") == "", rig.probe(SEARCH + ".error")
+
+        # the panel put away and back: what was found stays, and is not
+        # searched again
+        rig.probe(SEARCH + ".open('needle')")
+        rig.wait_for(lambda: _files(rig) == "a.txt,sub/b.txt,t.go" and rig.probe(SEARCH + ".busy") is False, 8, what="three files once more")
+        rig.probe(PANE + ".side = 'tree'")
+        rig.wait_probe(SEARCH + ".visible", False, 3)
+        assert _files(rig) == "a.txt,sub/b.txt,t.go", _files(rig)
+        rig.probe(PANE + ".side = 'search'")
+        rig.wait_probe(SEARCH + ".visible", True, 3)
+        rig.settle(0.5)
+        assert rig.probe(SEARCH + ".busy") is False and _files(rig) == "a.txt,sub/b.txt,t.go", _files(rig)
+        # a long search (grep, without case, over forty lines of 50 MB
+        # that are not ASCII: many seconds) put away under way: its
+        # processes go, and it is made again once the panel is back
+        big = os.path.join(proj, "big")
+        os.makedirs(big)
+        with open(os.path.join(big, "0.txt"), "w") as f:
+            f.write("\u00e9" * 25000000 + "\n")
+        for i in range(1, 40):
+            os.link(os.path.join(big, "0.txt"), os.path.join(big, "%d.txt" % i))
+        rig.probe(SEARCH + ".engine.ripgrep = false")
+        rig.probe(SEARCH + ".open('nowhere-zz')")
+        rig.wait_for(lambda: _searchers(rig, proj), 5, interval=0.05, what="the long search under way")
+        time.sleep(0.5)
+        assert rig.probe(SEARCH + ".busy") is True
+        rig.probe(PANE + ".side = 'tree'")
+        rig.wait_for(lambda: not _searchers(rig, proj), 5, what="the search stopped while away")
+        rig.probe(SEARCH + ".engine.ripgrep = true")
+        rig.probe(PANE + ".side = 'search'")
+        rig.wait_for(lambda: rig.probe(SEARCH + ".busy") is False and _files(rig) == "", 30, what="the search made again")
+        for i in range(40):
+            os.unlink(os.path.join(big, "%d.txt" % i))
+        os.rmdir(big)
 
         # Ctrl+O is the tree with the keys: it comes in place of the search
         rig.key_until("ctrl+o", lambda: rig.probe(PANE + ".side") == "tree", 3, what="the tree at Ctrl+O")

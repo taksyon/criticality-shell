@@ -34,6 +34,7 @@ Item {
     readonly property alias truncated: engine.truncated
     readonly property alias error: engine.error
     readonly property alias busy: engine.busy
+    readonly property alias engine: engine
     readonly property string query: field.text
 
     signal openAt(string path, int line, int column)
