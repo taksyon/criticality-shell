@@ -74,7 +74,11 @@ Item {
     // The width the text is laid out at: the view's, but kept at its last
     // while the seat's window is being resized (EditorSeat.holdText), so
     // the text re-wraps once when the size rests and not at every step.
+    // Only with windows.holdTextOnResize: without it the text has the
+    // view's width directly, as it always had (laidWidth).
     property real textWidth: 0
+    readonly property bool holds: Config.windows.holdTextOnResize
+    readonly property real laidWidth: holds ? textWidth : flick.width
     // times the text was laid out at a new width (the rig counts the
     // reflows a series of resizes costs)
     property int reflows: 0
@@ -86,6 +90,7 @@ Item {
             textWidth = flick.width;
     }
     onHoldTextChanged: takeWidth()
+    onHoldsChanged: takeWidth()
 
     // the file in, or a new file for one that isn't there (the first save
     // makes it; until then its recovery copy keeps what is typed). False
@@ -720,7 +725,8 @@ Item {
                 flickableDirection: buffer.wrap ? Flickable.VerticalFlick : Flickable.AutoFlickDirection
                 boundsBehavior: Flickable.StopAtBounds
                 pixelAligned: true
-                onWidthChanged: Qt.callLater(buffer.takeWidth)
+                onWidthChanged: if (buffer.holds)
+                    Qt.callLater(buffer.takeWidth)
                 // the card is for a place in the text: it goes as that moves
                 onContentYChanged: buffer.pane.scrolled(buffer)
                 onContentXChanged: buffer.pane.scrolled(buffer)
@@ -749,7 +755,7 @@ Item {
                 TextEdit {
                     id: edit
 
-                    width: buffer.wrap ? buffer.textWidth : Math.max(buffer.textWidth, implicitWidth)
+                    width: buffer.wrap ? buffer.laidWidth : Math.max(buffer.laidWidth, implicitWidth)
                     leftPadding: Tokens.t(6)
                     rightPadding: Tokens.t(6)
                     topPadding: Tokens.t(4)

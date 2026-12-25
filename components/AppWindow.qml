@@ -50,8 +50,6 @@ FloatingWindow {
     // (a flag of its own: settle.running drops for a moment at each
     // restart, which would let the text go at every step)
     property bool resizing: false
-    // the size it came to rest at last (the size itself while it rests)
-    property size settledSize: Qt.size(width, height)
     // what a heavy pane is to do: hold its text while resizing, when
     // windows.holdTextOnResize says so
     readonly property bool holdText: resizing && Config.windows.holdTextOnResize
@@ -62,10 +60,7 @@ FloatingWindow {
         // (a rest, not a motion, but a shell at animation speed 0 wants
         // the text at once too)
         interval: Tokens.anim.slow
-        onTriggered: {
-            frame.settledSize = Qt.size(frame.width, frame.height);
-            frame.resizing = false;
-        }
+        onTriggered: frame.resizing = false
     }
 
     title: entry?.title ?? ""
@@ -89,12 +84,13 @@ FloatingWindow {
         Qt.callLater(tell);
     }
     // (not as it first comes up: that is no resize)
+    // (and only with the setting on: off, no window keeps a timer going
+    // for a flag nothing reads)
     function stir(): void {
-        if (backingWindowVisible) {
+        if (backingWindowVisible && Config.windows.holdTextOnResize) {
             resizing = true;
             settle.restart();
-        } else
-            settledSize = Qt.size(width, height);
+        }
     }
     function tell(): void {
         if (backingWindowVisible && !fullscreen && !maximized)
