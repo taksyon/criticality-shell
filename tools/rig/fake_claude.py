@@ -14,7 +14,8 @@ What it answers depends on how the prompt starts:
     steps ...  a turn of six steps, half a second each: a tool, its
                result, a line of the reply; "steps 12 ..." makes twelve
     quota {...} the rest of the prompt is said as the plan's use (a
-               rate_limit_event's unifiedWindows, as JSON), then a reply
+               rate_limit_event's unifiedWindows, as JSON, or its whole
+               rate_limit_info where it has that key), then a reply
     meanwhile ... two tools with word on how it goes between them and
                after them (the same words), sent as the CLI sends it (a
                thinking block that carries the words, in a message that
@@ -356,7 +357,8 @@ def main():
     elif text.startswith("quota"):
         # how much of the plan is used, as the CLI says it: the rest of
         # the prompt is the windows, as JSON
-        out({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": json.loads(text[len("quota"):])}})
+        told = json.loads(text[len("quota"):])
+        out({"type": "rate_limit_event", "rate_limit_info": told if "unifiedWindows" in told else {"status": "allowed", "unifiedWindows": told}})
         say("Counted.")
         result()
     elif text.startswith("meanwhile"):

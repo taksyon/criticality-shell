@@ -1267,22 +1267,25 @@ Item {
         Row {
             id: usage
 
-            // now, for the pace: looked at again each minute it is on show
+            // now, for the pace: looked at again each minute it is on
+            // show, and at each word on the use
             property real at: Date.now()
             readonly property var hues: [Colours.coolant, Colours.uranium, Colours.hazard, Colours.accent]
+            readonly property bool has5h: Assistant.used5h >= 0 && !(Assistant.resets5h > 0 && Assistant.resets5h * 1000 <= at)
+            readonly property bool has7d: Assistant.used7d >= 0 && !(Assistant.resets7d > 0 && Assistant.resets7d * 1000 <= at)
 
             function hue(used: real, level: int): color {
                 return level >= 0 ? hues[level] : used >= 0.9 ? Colours.accent : Colours.engraving;
             }
-            function tip(used: real, resets: real, span: real, name: string): string {
-                const level = Assistant.pace(used, resets, span, at);
+            function tip(used: real, resets: real, span: real, since: real, name: string): string {
+                const level = Assistant.pace(used, resets, span, at, since);
                 let t = `${Math.round(used * 100)}% of ${name} allowance is used.`;
                 if (level < 0)
                     return t;
                 t += ` It starts over in ${Time.duration(Math.max(0, resets - at / 1000))}.`;
                 if (used >= 1)
                     return t;
-                const end = Math.round(Assistant.paceEnd(used, resets, span, at) * 100);
+                const end = Math.round(Assistant.paceEnd(used, resets, span, at, since) * 100);
                 return t + ` At this pace it comes to ${end}% by then: ` + ["there is no way it runs out.", "it should last.", "more likely than not it runs out first.", "it will very likely run out first."][level];
             }
 
@@ -1303,10 +1306,10 @@ Item {
                 id: usage5h
 
                 objectName: "usage5h"
-                visible: Assistant.used5h >= 0
+                visible: usage.has5h
                 text: `5H ${Math.round(Assistant.used5h * 100)}%`
                 label: true
-                color: usage.hue(Assistant.used5h, Assistant.pace(Assistant.used5h, Assistant.resets5h, 5 * 3600, usage.at))
+                color: usage.hue(Assistant.used5h, Assistant.pace(Assistant.used5h, Assistant.resets5h, 5 * 3600, usage.at, Assistant.since5h))
                 font.pixelSize: Tokens.font.tiny
 
                 HoverHandler {
@@ -1314,7 +1317,7 @@ Item {
                 }
                 SetTip {
                     want: over5h.hovered
-                    text: usage.tip(Assistant.used5h, Assistant.resets5h, 5 * 3600, "the five hours'")
+                    text: usage.tip(Assistant.used5h, Assistant.resets5h, 5 * 3600, Assistant.since5h, "the five hours'")
                 }
             }
             Txt {
@@ -1324,14 +1327,21 @@ Item {
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
             }
+            Connections {
+                target: Assistant
+
+                function onUsedAtChanged(): void {
+                    usage.at = Date.now();
+                }
+            }
             Txt {
                 id: usage7d
 
                 objectName: "usage7d"
-                visible: Assistant.used7d >= 0
+                visible: usage.has7d
                 text: `7D ${Math.round(Assistant.used7d * 100)}%`
                 label: true
-                color: usage.hue(Assistant.used7d, Assistant.pace(Assistant.used7d, Assistant.resets7d, 7 * 86400, usage.at))
+                color: usage.hue(Assistant.used7d, Assistant.pace(Assistant.used7d, Assistant.resets7d, 7 * 86400, usage.at, Assistant.since7d))
                 font.pixelSize: Tokens.font.tiny
 
                 HoverHandler {
@@ -1339,7 +1349,7 @@ Item {
                 }
                 SetTip {
                     want: over7d.hovered
-                    text: usage.tip(Assistant.used7d, Assistant.resets7d, 7 * 86400, "the week's")
+                    text: usage.tip(Assistant.used7d, Assistant.resets7d, 7 * 86400, Assistant.since7d, "the week's")
                 }
             }
         }

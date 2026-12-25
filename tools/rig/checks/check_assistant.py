@@ -586,32 +586,49 @@ USAGE = """(function(p) {
 
 
 def check_usage_is_read_by_its_pace(rig):
-    """The header reads how much of the week's allowance is used whether or not the plan has a five hours' limit (the CLI names only the limits there are), the fullest of the week's limits where it names more than one, each readout in the colour of whether it will last at this pace: teal, green, amber, red. A window that has only just started over is not called by its first few per cent, and one with no time told is dim until it is nearly out."""
+    """The header reads how much of the week's allowance is used whether or not the plan has a five hours' limit, the fullest of the week's limits (among an event's windows or its scopes), each readout in the colour of whether it will last at this pace: teal, green, amber, red. A limit an event leaves out keeps its last word until its time is up; one whose time is up is not shown; one set back with its window still running is paced from then. A window that has only just started over is not called by its first few per cent, and one with no time told is dim until it is nearly out."""
     import time
     day = 86400
 
-    def told(windows, want):
+    def told(windows, want, scopes=None):
         now = time.time()
-        for w in windows.values():
+        for w in list(windows.values()) + list((scopes or {}).values()):
             if "left" in w:
-                w["resetsAt"] = int(now + w.pop("left"))
-        assert rig.probe("Assistant.code.send(%s)" % json.dumps("quota " + json.dumps(windows))) is True
+                w["resets_at" if "utilization" in w and scopes and w in scopes.values() else "resetsAt"] = int(now + w.pop("left"))
+        said = {"status": "allowed", "unifiedWindows": windows, "usageScopes": {"claimed": {}, "others": scopes}} if scopes else windows
+        assert rig.probe("Assistant.code.send(%s)" % json.dumps("quota " + json.dumps(said))) is True
         rig.wait_probe("Assistant.code.log.count > 0 && !Assistant.code.busy && Assistant.code.log.get(Assistant.code.log.count - 1).body", "Counted.", 15)
-        rig.wait_for(lambda: rig.probe(USAGE) == want, 5, what="%r for %r (it reads %r)" % (want, windows, rig.probe(USAGE)))
+        rig.wait_for(lambda: rig.probe(USAGE) == want, 5, what="%r for %r (it reads %r)" % (want, said, rig.probe(USAGE)))
 
     with scene(rig):
         open_plate(rig, "code")
         # a tenth used with a day to go: no way to run out. No five hours
         told({"seven_day": {"utilization": 0.1, "left": day}}, [None, ["7D 10%", "coolant"]])
         # at an even pace it lasts; the five hours nearly over, hardly used
-        told({"seven_day": {"utilization": 0.4, "left": 3.5 * day}, "five_hour": {"utilization": 0.2, "left": 1800}}, [["5H 20%", "coolant"], ["7D 40%", "uranium"]])
+        five = ["5H 20%", "coolant"]
+        told({"seven_day": {"utilization": 0.4, "left": 3.5 * day}, "five_hour": {"utilization": 0.2, "left": 1800}}, [five, ["7D 40%", "uranium"]])
         # the fuller of the week's two, a little ahead of its time; the
-        # five hours not named any more
-        told({"seven_day": {"utilization": 0.3, "left": 3.5 * day}, "seven_day_overage_included": {"utilization": 0.55, "left": 3.5 * day}}, [None, ["7D 55%", "hazard"]])
-        # three quarters gone with more than half the week to go
-        told({"seven_day": {"utilization": 0.51, "left": 4.3 * day}, "seven_day_overage_included": {"utilization": 0.76, "left": 4.3 * day}}, [None, ["7D 76%", "accent"]])
+        # five hours left out of this event keeps its last word
+        told({"seven_day": {"utilization": 0.3, "left": 3.5 * day}, "seven_day_overage_included": {"utilization": 0.55, "left": 3.5 * day}}, [five, ["7D 55%", "hazard"]])
+        # three quarters gone with more than half the week to go; the five
+        # hours' time is up, and nothing is known of the next
+        told({"five_hour": {"utilization": 0.2, "left": -300}, "seven_day": {"utilization": 0.51, "left": 4.3 * day},
+              "seven_day_overage_included": {"utilization": 0.76, "left": 4.3 * day}}, [None, ["7D 76%", "accent"]])
+        # an event with the fuller limit among its scopes only
+        told({"seven_day": {"utilization": 0.51, "left": 4.3 * day}}, [None, ["7D 76%", "accent"]],
+             scopes={"0a1b": {"usage_scope": "0a1b", "utilization": 0.76, "left": 4.3 * day}, "ffff": {"usage_scope": "ffff", "utilization": 0.99, "left": 1000}})
         # just started over: three per cent in the first hours is no pace
         told({"seven_day": {"utilization": 0.03, "left": 6.9 * day}}, [None, ["7D 3%", "coolant"]])
+        # set back half way through its week (the time it starts over the
+        # same): what is used since is paced from then, not from Monday
+        when = int(time.time() + 3.5 * day)
+        told({"seven_day": {"utilization": 0.62, "resetsAt": when}}, [None, ["7D 62%", "accent"]])
+        told({"seven_day": {"utilization": 0.12, "resetsAt": when}}, [None, ["7D 12%", "hazard"]])
+        # the tip says when it starts over and what the pace comes to
+        tip = rig.probe("(function(u) { return u.tip(0.4, Date.now() / 1000 + 3.5 * 86400, 7 * 86400, 0, \"the week's\"); })(root.find(%s, 'objectName', 'usage7d').parent)" % (PANE % "plate"))
+        assert tip.startswith("40% of the week's allowance is used. It starts over in 3d 1") and "comes to 80% by then: it should last." in tip, tip
+        # its time is up: last week's figure is not this week's
+        told({"seven_day": {"utilization": 0.95, "left": -300}}, [None, None])
         # no time told: dim, and red only when nearly out
         told({"seven_day": {"utilization": 0.5}}, [None, ["7D 50%", "engraving"]])
         told({"seven_day": {"utilization": 0.95}}, [None, ["7D 95%", "accent"]])

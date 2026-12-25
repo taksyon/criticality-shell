@@ -120,42 +120,109 @@ Singleton {
     // "max", "pro", ... as the CLI names the plan
     property string plan: ""
     // the plan's allowance in use, 0..1, as the CLI last told it; -1 not
-    // known, or not a limit this plan has (the CLI names a window only
-    // while the plan has it: there may be no five hours). The week's is the
-    // fullest of the week's limits it names.
+    // known. The week's is the fullest of the week's limits it names.
+    // (The CLI names a window only while the plan has it: there may be no
+    // five hours.)
     property real used5h: -1
     property real used7d: -1
     // when each starts over, epoch seconds (0: not known)
     property real resets5h: 0
     property real resets7d: 0
+    // from when what is used has been used, epoch seconds: 0 the
+    // window's own start, or when the figure was seen set back with its
+    // window still running (an allowance given again)
+    property real since5h: 0
+    property real since7d: 0
+    // when the last word on it came, epoch ms
+    property real usedAt: 0
 
+    // How much of a window has gone by, 0..1, at `at` (epoch ms): from
+    // its start, or from `since` where the use began later than that.
+    function paceGone(resets: real, span: real, at: real, since: real): real {
+        const start = since > 0 && since < resets ? Math.max(since, resets - span) : resets - span;
+        return Math.max(0, Math.min(1, (at / 1000 - start) / (resets - start)));
+    }
     // Whether a limit will last until it starts over, at the pace it has
-    // been used at since it last did: 0 no way it runs out, 1 not likely,
-    // 2 more likely than not, 3 very likely, or it is out (-1: not known).
+    // been used at: 0 no way it runs out, 1 not likely, 2 more likely
+    // than not, 3 very likely, or it is out (-1: not known, or its time
+    // to start over has passed and nothing newer was told).
     // `used` 0..1, `resets` epoch seconds, `span` the window's length in
-    // seconds, `at` now in epoch ms.
+    // seconds, `at` now in epoch ms, `since` as since7d.
     // (What is still to be used at this pace, over what is left: the
     // pace to come taken as half as uncertain as it is large, which puts
     // an even chance at 1, three in four at 1.5 and next to none at 0.5.
-    // The first tenth of a window is reckoned as a tenth: too little has
+    // The first tenth of the time is reckoned as a tenth: too little has
     // gone by to call a pace.)
-    function pace(used: real, resets: real, span: real, at: real): int {
-        if (used < 0 || resets <= 0 || span <= 0)
+    function pace(used: real, resets: real, span: real, at: real, since = 0): int {
+        if (used < 0 || resets <= 0 || span <= 0 || resets <= at / 1000)
             return -1;
         if (used >= 1)
             return 3;
-        const gone = Math.max(0, Math.min(1, 1 - (resets - at / 1000) / span));
+        const gone = paceGone(resets, span, at, since);
         const more = used * (1 - gone) / Math.max(gone, 0.1);
         const q = more / (1 - used);
         return q < 0.5 ? 0 : q <= 1 ? 1 : q <= 1.5 ? 2 : 3;
     }
-    // what the whole of a window comes to at this pace, 0..: used, over
-    // how much of it has gone by (-1: not known)
-    function paceEnd(used: real, resets: real, span: real, at: real): real {
-        if (used < 0 || resets <= 0 || span <= 0)
+    // what a window's use comes to by its end at this pace, 0..: used,
+    // and as much again for the time left as for the time gone (-1: not
+    // known)
+    function paceEnd(used: real, resets: real, span: real, at: real, since = 0): real {
+        if (used < 0 || resets <= 0 || span <= 0 || resets <= at / 1000)
             return -1;
-        const gone = Math.max(0, Math.min(1, 1 - (resets - at / 1000) / span));
-        return used / Math.max(gone, 0.1);
+        const gone = paceGone(resets, span, at, since);
+        return used + used * (1 - gone) / Math.max(gone, 0.1);
+    }
+    // The plan's use as a rate_limit_event tells it (`info`, its
+    // rate_limit_info). An event leaves out a limit that was not
+    // touched by the request it is about: the last word on a window
+    // stands until a newer one, or until its time to start over is past.
+    function counted(info: var): void {
+        const w = info?.unifiedWindows;
+        if (!w || typeof w !== "object")
+            return;
+        const now = Date.now() / 1000;
+        if (w.five_hour?.utilization !== undefined) {
+            const used = Number(w.five_hour.utilization), resets = Number(w.five_hour.resetsAt ?? 0);
+            since5h = began(used, resets, used5h, resets5h, since5h, now);
+            used5h = used;
+            resets5h = resets;
+        }
+        // the week's: the fullest of its limits. They are the windows
+        // named seven_day..., and the scopes that start over when one of
+        // those does: a limit kept for one kind of use is among the
+        // windows only in the events of that use, and among the scopes
+        // in the others.
+        let used = -1, resets = 0;
+        const times = [];
+        for (const k in w) {
+            if (!k.startsWith("seven_day") || w[k]?.utilization === undefined)
+                continue;
+            times.push(Number(w[k].resetsAt ?? 0));
+            if (Number(w[k].utilization) > used) {
+                used = Number(w[k].utilization);
+                resets = Number(w[k].resetsAt ?? 0);
+            }
+        }
+        const scopes = info.usageScopes ?? {};
+        for (const scope of [scopes.claimed].concat(Object.values(scopes.others ?? {}))) {
+            const when = Number(scope?.resets_at ?? 0);
+            if (scope?.utilization !== undefined && when > 0 && times.includes(when) && Number(scope.utilization) > used) {
+                used = Number(scope.utilization);
+                resets = when;
+            }
+        }
+        if (used >= 0) {
+            since7d = began(used, resets, used7d, resets7d, since7d, now);
+            used7d = used;
+            resets7d = resets;
+        }
+        usedAt = Date.now();
+    }
+    // from when a window's use counts, on a new word of it: its own
+    // start (0) once it has started over, now when the figure is well
+    // down with the window still running, else as it was
+    function began(used: real, resets: real, was: real, wasResets: real, since: real, now: real): real {
+        return resets !== wasResets ? 0 : was >= 0 && used < was - 0.05 ? now : since;
     }
 
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || home + "/.cache") + "/criticality/assistant"
@@ -2505,24 +2572,7 @@ Singleton {
                     add("note", "ultracode: " + String(m.response.error ?? "refused"));
                 break;
             case "rate_limit_event":
-                {
-                    // (every window the plan has is in each event: one
-                    // that is not there is not a limit any more)
-                    const w = m.rate_limit_info?.unifiedWindows;
-                    if (!w || typeof w !== "object")
-                        break;
-                    const five = w.five_hour?.utilization !== undefined ? w.five_hour : null;
-                    root.used5h = five ? Number(five.utilization) : -1;
-                    root.resets5h = five ? Number(five.resetsAt ?? 0) : 0;
-                    // the week's: the fullest of its limits (the plain
-                    // one, and those kept for a kind of use)
-                    let week = null;
-                    for (const k in w)
-                        if (k.startsWith("seven_day") && w[k]?.utilization !== undefined && (!week || Number(w[k].utilization) > Number(week.utilization)))
-                            week = w[k];
-                    root.used7d = week ? Number(week.utilization) : -1;
-                    root.resets7d = week ? Number(week.resetsAt ?? 0) : 0;
-                }
+                root.counted(m.rate_limit_info);
                 break;
             case "result":
                 endLive();

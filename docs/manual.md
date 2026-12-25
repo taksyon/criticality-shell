@@ -2235,7 +2235,10 @@ is no way it runs out, green when it should last, amber when it more
 likely than not runs out first, red when it very likely does, or is out.
 Hover one for when it starts over and what the pace comes to by then.
 (A limit that has only just started over is not judged by its first few
-per cent.) Nothing is read from a browser's claude.ai session. The same
+per cent; one that was set back with its week still running is paced
+from then; and a figure whose time to start over has passed is taken
+off, since nothing is known of the new one until Claude is next used.)
+Nothing is read from a browser's claude.ai session. The same
 assistant also stands in [a window of its own](#in-a-window-of-its-own).
 
 Each message has the time it was said beside its name (with the day, when
