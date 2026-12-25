@@ -49,6 +49,9 @@ Not where you would guess:
   frame is an entry in `services/ShellPlates.qml` and an item in
   `modules/drawers/ContentWindow.qml`. Plates are not windows.
 - All bar popouts share one plate, `modules/popouts/Popouts.qml`.
+- A desk widget is a window, not a plate or an app: a file under
+  `modules/widgets/` rooted at `components/WidgetWindow.qml`, and an entry
+  in `services/Widgets.qml`.
 - `Colours` is in `services/`. `Logger` is C++ (`import Criticality`).
 - `crit-shell` is not a file: `nix/package.nix` writes it at install.
 - Modules do not call each other: requests go through singletons. One
@@ -59,8 +62,8 @@ Not where you would guess:
 
 | Working on | Read |
 |---|---|
-| Adding anything (a setting, IPC call, sound, app, plate, bar entry, launcher command, check, C++ type, shortcut) | `docs/dev/recipes.md` |
-| The frame, plates, registries, settings plumbing, bar and popouts | `docs/dev/skeleton.md` |
+| Adding anything (a setting, IPC call, sound, app, plate, bar entry, launcher command, check, C++ type, shortcut, desk widget) | `docs/dev/recipes.md` |
+| The frame, plates, registries, settings plumbing, bar and popouts, desk widgets | `docs/dev/skeleton.md` |
 | Anything drawn: scaling, components, motion, scrolling, colours, sounds | `docs/dev/components.md` |
 | C++, Hyprland, the Hyprland plugin, Nix, packaging, `crit-shell` | `docs/dev/native.md` |
 | Running or writing checks, the generated pages, the docs | `docs/dev/rig.md` |
@@ -114,8 +117,9 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
    - `tools/rig/run --changed`: what the diff can break, plus every
      `@static` check of the other files (path comments, shortcuts,
      plates, schemes); `--changed --list` says what and how long. A
-     shared file (`components/`, `config/`, `modules/drawers/`,
-     `modules/bar/`, `ShellState`) means the whole suite.
+     shared file (`components/` but for the desk widgets' own
+     `Widget*.qml`, `config/`, `modules/drawers/`, `modules/bar/`,
+     `ShellState`) means the whole suite.
    - `tools/rig/run <file or check> -j 2`: by name.
    - `tools/rig/run -j 2`: everything, about 20 minutes. Before a merge.
    - `tools/rig/run --cpu`: not in any of the above. What the shell's

@@ -183,14 +183,21 @@ COMMANDS
     switcher toggle|open|close  the window switcher (Alt+Tab)
     switcher next|prev          open it, or step on or back in it
     fuelmap toggle|open|close   the fuel map: the line of workspaces
+    widgets toggle|open|close <key>
+                                a desk widget out or away, by its key:
+                                lattice, pendant, synchroscope, clock,
+                                trefoil or tank
+    widgets list                the widgets, a line each: its key, out
+                                or away (every one is away while
+                                widgets.enabled is off), what it is
     settings toggle|open|close  the settings window (open on another
                                 workspace: brought to yours)
     settings section <id>       open it on a tab: appearance, bar,
                                 plant, alarms, sounds, panels, launcher,
-                                fuelmap, terminal, editor, lock,
-                                capture, screens, network, bluetooth,
-                                osk, logging, nixos (the plant room),
-                                all
+                                fuelmap, widgets, terminal, editor,
+                                lock, capture, screens, network,
+                                bluetooth, osk, logging, nixos (the
+                                plant room), all
     network-window toggle|open|close
                                 network settings
     bluetooth-window toggle|open|close

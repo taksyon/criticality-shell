@@ -41,6 +41,16 @@ Singleton {
         return pts;
     }
 
+    // A polygon (no repeated end point) as a closed SVG path, for a
+    // ShapePath's PathSvg: closed so, its last corner is a join like the
+    // others (a PathPolyline run back to its start ends in two caps). ""
+    // for fewer than three points.
+    function closed(pts: var): string {
+        if (!pts || pts.length < 3)
+            return "";
+        return "M " + pts.map(p => p.x.toFixed(3) + " " + p.y.toFixed(3)).join(" L ") + " Z";
+    }
+
     // Offset a closed polygon (no repeated end point) inwards by d: each edge
     // moves along its inward normal, and neighbouring edges meet again.
     function inset(pts: var, d: real): var {

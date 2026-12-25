@@ -78,7 +78,7 @@ each path is:
 | full | something shared: `shell.qml`, `components/`, `config/`, the frame (`modules/drawers`), the bar, the background, the probe, the singletons most parts read (`ShellState`, `ShellApps`, `Windows`, `Colours`, ...; and any singleton ten module folders use), what anything can feed (the notifications, the shell's log), the default scheme, `shell.default.json`, the plugin, `nix/`, the flake, the fake Hyprland, the rig itself; and a file no rule knows | the whole suite, and it says which file made it so |
 | own | a check file | all its checks, and the checks that share a rig with them |
 | named | docs, packaging, the Hyprland plugin and config, the generators, the sounds, a check's helper | the checks whose text names the file |
-| area | a file of the shell in `modules/`, `services/`, `assets/` or `hypr/` | see below |
+| area | a file of the shell in `modules/`, `services/`, `assets/` or `hypr/` (and the desk widgets' own parts in `components/`) | see below |
 
 For a file of the shell it takes the file, then every QML file that uses
 it, as far up as the uses go: a type used where it can be seen, a
@@ -621,7 +621,12 @@ State and IPC:
   `root.panel("launcher")` one of its plates. `root.shutter.preview` is
   the screenshot preview (`modules/shutter/Preview.qml`), and
   `root.shutter.preview.desk` its retouching desk while its window is up
-  (`checks/check_darkroom.py`).
+  (`checks/check_darkroom.py`). `root.switcher.item` is the window
+  switcher and `root.fuelMap.item` the fuel map, null while each is
+  away, and `root.appWindow("mimic")` the window of one of the shell's
+  apps while it is open, by its key in `services/ShellApps.qml` (for the
+  mimic panel a window to a screen, its `instances`): what each lists is
+  read there (`checks/check_widgets.py`).
 - `rig.spot(key, value)`: where on the screen the first item on show
   whose property `key` is `value` has its middle,
   `rig.spot("text", "CLAUDE CODE")`, to click it. `top=` is a probe
@@ -663,15 +668,24 @@ The fake Hyprland and the stand-ins:
   address)` is a click on a window: the keyboard, and raised. `rig.ctl(
   "stack")` is the windows on view as Hyprland draws them, the one in
   front last: the tiles under the floating windows, these in z order,
-  a scratchpad open over the workspace after it. With a Lua config it
-  takes the one window rule the shell makes over `hyprctl eval` (to put
-  its window back as it maps after a restart) and applies it to a window
-  added so; `rig.ctl("rule")` prints that rule as JSON, and
-  `rig.ctl("evaldelay", 0.5)` makes the eval that makes it that slow;
+  a scratchpad open over the workspace after it. `rig.ctl("fullscreen",
+  1)` makes every window of the workspace in front fullscreen, and with
+  an address after it that window alone, on its own workspace: the
+  other windows there are then not `allowedOverFullscreen` in `clients`,
+  as on Hyprland, but for a floating one added or given the keyboard
+  since and any one raised (a pinned one's word is left as it was). With
+  a Lua config it
+  takes the window rules the shell makes over `hyprctl eval` (to put a
+  window where it belongs as it maps: an app's after a restart, a desk
+  widget's every time; one rule to a key) and applies each to a window
+  added so; `rig.ctl("rule")` prints them as JSON (`rules` by key, `rule`
+  the last one made, `evals`), and
+  `rig.ctl("evaldelay", 0.5)` makes the eval that makes one that slow;
   `rig.ctl("evalhold")` holds it after that too, until `rig.ctl("evalgo")`
   (a minute at most). Every other eval is refused, and kept: `rig.ctl(
   "evals")` prints each one the shell sent as JSON, for a check of what
-  Hyprland was told where the fake does not act on it.
+  Hyprland was told where the fake does not act on it. `rig.ctl("reload")`
+  is the config read again (the `configreloaded` event).
 - `rig.dispatches(since=0)`: every dispatch the shell sent, a line each.
 - `rig.claude_calls()`: what the fake `claude` was asked
   (`fake_claude.py`: a prompt that starts with `slow`, `ask` or `fail`
@@ -770,6 +784,67 @@ Input and pictures:
 - With scale 2, `rig.image()` has twice the pixels; `rig.pixel`,
   `rig.image(region)`, the pointer and `windows()` take logical pixels.
 
+### The desk widgets' checks
+
+`tools/rig/widgets.py` (beside rig.py, so a check file imports it as
+`widgets`) is what the checks of the desk widgets share:
+`checks/check_widgets.py` for the machinery every widget stands on, and
+a `checks/check_widget_<key>.py` for each widget, with
+`check_widget_lattice.py` the model. A widget's file starts
+
+```python
+import widgets
+
+RIG = dict(widgets.RIG)
+```
+
+so every widget's checks run on one rig and one shell (group `widgets`):
+put away what you put out, and put back the state you set. On that rig
+the wallpaper is one flat magenta, which nothing of the shell is (what
+shows of it is where a window is see-through), and sway floats a widget's
+window with no border, so its box is the widget's.
+
+- `with widgets.out(rig, "tank", at=(700, 300)) as box:` puts the widget
+  out over IPC, waits for its window (`box` is its `(x, y, w, h)` on the
+  screen) and puts it away again whatever happens. `put_out`, `put_away`,
+  `move(rig, key, (x, y))` and `box(rig, key)` are the parts.
+- `widgets.win("tank")` is the probe expression of the widget's window
+  (null while it is away): `rig.probe(widgets.win("tank") + ".running")`.
+  `widgets.read(rig, key, name, prop="text")` reads a property of the
+  item on show whose `objectName` is `name` (None when there is none),
+  `widgets.spot(rig, key, "objectName", name)` is where on the screen its
+  middle is, and `widgets.design(rig, key, x, y)` where a point of the
+  widget's design is: both are what `rig.click` and `rig.move` take.
+- `widgets.picture_problems(rig, key)` looks at the screen: the wallpaper
+  must show outside every piece of the widget's outline and through none
+  of them (`[]` when it is so). `widgets.spec(rig, key)` is the shape the
+  widget gives Hyprland and `widgets.spec_problems(spec)` what the plugin
+  would refuse in it (a copy of the plugin's limits, which
+  `check_widgets.check_spec_limits` holds to the numbers in the plugin's
+  two headers and to a few cases).
+- `widgets.shot(rig, key, path, margin=0)` writes a PNG of the one window
+  as it is on the screen, `widgets.crop(rig, (x, y, w, h), path)` of any
+  region.
+- The fake Hyprland does not know a widget's window, and with no Hyprland
+  to list it the window counts as seen (`live`) unless a fullscreen
+  window covers the screen (`rig.ctl("fullscreen", 1)`).
+  `widgets.listed(rig, key)` tells the fake of it, as a real Hyprland
+  would list it once mapped (a client of the shell's own pid with the
+  widget's title); only then is the shape sent
+  (`rig.dispatches()`) and the place read. A listed window is `live` as
+  Hyprland would draw it: by its own workspace, its pin and whether the
+  fake allows it over a fullscreen window, so name that window
+  (`rig.ctl("fullscreen", 1, "0x5a5a00000002")`, one of the fake's own on
+  workspace 2). The fake keeps a client for good, so a check lists a
+  window only if it must.
+
+```sh
+tools/rig/run check_widget_lattice              # one widget's checks
+tools/rig/run check_widgets 'check_widget_*'    # the machinery and every widget's
+RIG_KEEP_SHOTS=1 tools/rig/run check_widgets.check_every_widget_in_its_shape
+                                                # a picture of each in $TMPDIR/crit-rig-widgets
+```
+
 ## The probe
 
 `modules/rig/RigProbe.qml` is the one piece of the shell that exists for
@@ -794,7 +869,9 @@ how `root.frame()` and `rig.plates()` reach the plates, and
 is how `root.shutter.preview` reaches the darkroom. (`shell.qml` also
 hands the probe the wallpaper's loader, for `root.liveCore()`; the
 object names `liveCore` and `coolant` in `modules/background/Core.qml`
-are there for it.)
+are there for it. And the loaders of the switcher, of the fuel map and
+of the apps' windows, by their ids, for `root.switcher`, `root.fuelMap`
+and `root.appWindow(key)`.)
 
 ## The safety model
 

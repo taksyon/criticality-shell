@@ -65,7 +65,8 @@ AppWindow {
                 network: "../radios/NetworkPane.qml",
                 bluetooth: "../radios/BluetoothPane.qml",
                 displays: "../displays/DisplaysPane.qml",
-                plant: "../plantroom/PlantPane.qml"
+                plant: "../plantroom/PlantPane.qml",
+                widgets: "../widgets/WidgetsPane.qml"
             })
         readonly property bool paned: custom in panes
         property bool details: true

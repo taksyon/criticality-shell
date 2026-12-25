@@ -760,8 +760,9 @@ Singleton {
             root.settingsOpen = false;
         }
         // open it on a tab: appearance, bar, plant, alarms, sounds, panels,
-        // launcher, fuelmap, terminal, editor, lock, capture, screens,
-        // network, bluetooth, osk, logging, nixos (the plant room), all
+        // launcher, fuelmap, widgets, terminal, editor, lock, capture,
+        // screens, network, bluetooth, osk, logging, nixos (the plant
+        // room), all
         function section(id: string): void {
             root.showSettings(id);
         }

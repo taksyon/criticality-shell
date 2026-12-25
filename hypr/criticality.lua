@@ -325,6 +325,31 @@ function M.setup(opts)
         float = true,
         center = true,
     })
+    -- The desk widgets (title "Widget: ...", services/Widgets.qml) are small
+    -- windows cut to shapes of their own. Each gives Hyprland its shape
+    -- itself once it is up (hl.plugin.shape.set, by its address:
+    -- components/WidgetWindow.qml), so this rule is only what a see-through
+    -- window with a body of its own needs, with the plugin or without it:
+    -- square corners, a see-through border focused or not (two colours: one
+    -- alone sets only the focused border), and nothing shadowed, blurred or
+    -- dimmed behind the empty parts of its box. A widget comes up without
+    -- taking the keyboard (no_initial_focus), and the pointer passing over
+    -- one does not take the keyboard from another window for it
+    -- (no_follow_mouse). That is all the two can do: where no window has
+    -- the keyboard (a workspace of widgets alone, the bare desktop a
+    -- floating window was left for) Hyprland gives it to whatever the
+    -- pointer is over, a widget too, and to a widget that is the only
+    -- window of a workspace you come to.
+    hl.window_rule({
+        match = { class = "^(org\\.quickshell)$", title = "^(Widget: .*)$" },
+        rounding = 0,
+        border_color = "rgba(00000000) rgba(00000000)",
+        no_shadow = true,
+        no_blur = true,
+        no_dim = true,
+        no_initial_focus = true,
+        no_follow_mouse = true,
+    })
     -- The darkroom (the screenshot preview and its retouching desk, title
     -- "Exposure") is plates on a see-through window: its border is
     -- see-through, focused or not (two colours: one alone sets only the

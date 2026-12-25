@@ -973,6 +973,31 @@ QtObject {
             ]
         },
         {
+            // the desk widgets: which are out (WidgetsPane.qml; kept in
+            // widgets.json, not in shell.json), then the section's one key
+            id: "widgets",
+            title: "Widgets",
+            icon: "widgets",
+            pages: [
+                {
+                    title: "Widgets",
+                    custom: "widgets",
+                    groups: []
+                },
+                {
+                    title: "Options",
+                    groups: [
+                        {
+                            title: "Widgets",
+                            fields: [
+                                sw("widgets.enabled", "Widgets", "Small shaped windows of the shell's own, to stand on the desktop: put them out and away on this tab's first page, with the launcher or over IPC. Off, every one is away; which were out is kept for when this is on again.")
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             id: "terminal",
             title: "Terminal",
             icon: "terminal",

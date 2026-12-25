@@ -47,6 +47,7 @@ import qs.modules.rig
 import qs.modules.shutter
 import qs.modules.switcher
 import qs.modules.fuelmap
+import qs.modules.widgets
 
 ShellRoot {
     id: root
@@ -101,6 +102,9 @@ ShellRoot {
         // the keepers of the apps' windows (services/Windows.qml): the
         // sizes you gave, and a window left open is put up again
         Windows.begin();
+        // the desk widgets answer `ipc call widgets` from the start, and
+        // the ones left out come back (services/Widgets.qml)
+        Widgets.ready;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters
@@ -171,6 +175,9 @@ ShellRoot {
             frames: drawers
             shutter: camera
             wallpaper: backdrop
+            switcher: switching
+            fuelMap: mapping
+            apps: appWindows
         }
     }
 
@@ -191,12 +198,16 @@ ShellRoot {
     }
 
     LazyLoader {
+        id: switching
+
         active: ShellState.switcherOpen
 
         Switcher {}
     }
 
     LazyLoader {
+        id: mapping
+
         active: FuelMap.open
 
         FuelMapWindow {}
@@ -213,6 +224,8 @@ ShellRoot {
     // the windows of the shell's own apps (services/ShellApps.qml), each
     // made while it is open
     Variants {
+        id: appWindows
+
         model: ShellApps.windowed
 
         LazyLoader {
@@ -228,6 +241,9 @@ ShellRoot {
 
     // the tool rack's QR, ruler, magnifier and archive windows
     InstrumentWindows {}
+
+    // the desk widgets that are out, a small shaped window each
+    WidgetWindows {}
 
     LazyLoader {
         active: Config.osk.enabled

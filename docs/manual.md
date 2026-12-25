@@ -4405,7 +4405,7 @@ the window shows the settings and says so.
 
 ```bash
 crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
-crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
+crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, widgets, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
 ## Vim keys in text fields
@@ -4543,7 +4543,9 @@ underneath, and focus-follows-mouse moves on to it.
 The first shaped window is the darkroom (the screenshot preview,
 [Screenshots](#screenshots)): its window is the shape of its plate and its
 trays, following them as they slide out and back. The plates keep their own
-machined lines; the plugin draws nothing round it.
+machined lines; the plugin draws nothing round it. The desk
+[widgets](#widgets) are shaped windows too: each tells the plugin its own
+outline, and draws its own edge.
 
 Shapes are a tool for windows made with one (a widget, a Quickshell
 window, an app of your own), not a way to reshape ordinary apps. The
@@ -4624,6 +4626,136 @@ pointer leaves its box for the desktop. If anything in
 the plugin's pass-through fails, it turns itself off with a notification
 and the pointer works as it always has; switching "Shaped windows" off in
 the settings takes every shape away at once.
+
+## Widgets
+
+Six small windows of the shell's own that stand on the desktop, each cut
+to a shape of its own: a honeycomb, a tabbed plate, a triangle, two
+leaning shards, a trefoil, an hourglass. They are windows, not parts of
+the frame: Hyprland floats them, you drag them to where they should stand,
+and each is the shape it is drawn in ([window shapes](#window-shapes)), so
+the desktop shows between a widget's pieces and round them.
+
+| Widget | Key | What it is |
+|---|---|---|
+| FUEL LATTICE | `lattice` | The CPU threads as a honeycomb of fuel cells, the busiest named beside it |
+| PENDANT STATION | `pendant` | A tabbed plate of keys that start what you pick for them |
+| SYNCHROSCOPE | `synchroscope` | The music player, as a triangle with a dial |
+| MASTER CLOCK | `clock` | The time and the date on two leaning shards of glass |
+| TREFOIL | `trefoil` | Three blades of plant readings round a hub |
+| DECAY TANK | `tank` | The timer, as an hourglass |
+
+None is out until you put it out:
+
+- the settings window's **Widgets** tab has a switch for each (`:widgets`
+  in the launcher opens it there);
+- the launcher has a command for each: `:lattice`, `:pendant`,
+  `:synchroscope`, `:clock`, `:trefoil` and `:tank` put that widget out,
+  or away if it is out;
+- over IPC, for a key of your own:
+
+```bash
+crit-shell ipc call widgets toggle lattice   # or open, close
+crit-shell ipc call widgets list             # each widget, out or away
+```
+
+The first time, a widget comes up at a spot of its own on the screen in
+front of you, the whole of it clear of the bar and the frame whatever its
+size (the six have six different ones, the lattice's at the top right).
+From then on it stands where you left it: which widgets are out,
+and where each stands (its workspace, and whether you pinned it), is kept
+in `$XDG_STATE_HOME/criticality/widgets.json`, and they come back there
+when the shell starts again, in a new login too.
+
+**Moving one, and putting it away.** Drag a widget by its body, anywhere
+that is not a key or a dial of its own. A middle click on its body puts it
+away; so does closing it as you close any window. To Hyprland it is an
+ordinary floating window titled `Widget: ` and its name (`Widget: Fuel
+lattice`), so your own binds move it to another workspace or pin it to
+all of them, and a window rule of yours can match the title. It has one
+size, which follows the shell's UI scale. A widget does not take the
+keyboard as it comes up, and the pointer crossing it does not take the
+keyboard from another window; a click on it gives it the keyboard as on
+any window. Where no window has the keyboard (a workspace with nothing but
+widgets on it, the bare desktop after you left a floating window) Hyprland
+gives it to whatever the pointer is over, a widget too, and a bind of
+yours on the active window (close, fullscreen) then acts on the widget.
+
+**The shape.** With the shell's Hyprland plugin loaded (as in
+[Hyprland](#hyprland)) each widget tells Hyprland its outline, and again
+whenever the outline changes (the pendant's tabs, the tank's neck). A
+rule in `hypr/criticality.lua` takes Hyprland's border, shadow, blur and
+dimming off these windows, so nothing is drawn round a widget's box with
+the plugin or without it. The empty parts of the box still take the
+pointer, as a rectangle's would, until "Pointer passes through" is on
+(`windows.shapes.passThrough`, with the other [window
+shapes](#window-shapes) settings; the Widgets tab says which it is): then
+the pointer goes through them to the window or the desktop underneath,
+but for the band round the outline that Hyprland keeps for resizing while
+its `general:resize_on_border` is on (`border_size` and
+`extend_border_grab_area` wide). So the room round a widget lets the
+pointer through, and a narrow slot between two of its pieces may not. It
+goes through one window only: another shaped window underneath takes it
+in its own empty parts.
+
+**What they cost.** A widget works only while it can be seen. Under a
+fullscreen or maximised window, on a workspace that is not shown, with
+the session locked or the screens off it reads nothing and moves nothing,
+and it shows the reading of the moment when it is seen again. What is
+over such a window is as Hyprland draws it, and works: a widget pinned to
+all workspaces, one on the special workspace that is open, and one put
+out or given the keyboard since the window went fullscreen.
+
+**Where they are not listed.** The window switcher, the fuel map, the
+mimic panel, the bar's workspace cells and active-window legend and the
+launcher's window search leave the widgets out: they are furniture, not
+windows to go to.
+
+`widgets.enabled` ([config](config.md#widgets)) off puts every widget
+away (`widgets list` says so of each) and takes their commands out of the
+launcher; which were out is kept for when it is on again.
+
+### Fuel lattice
+
+The processor as a reactor core seen from above: one hexagonal fuel cell
+to a CPU thread, in rows that interlock into one saw-edged plate. The
+lattice is cut for your machine as the widget is put out: eight threads
+are rows of 3, 2 and 3, sixteen rows of 5, 6 and 5, thirty-two five rows
+of 6 and 7 by turns, the cells smaller as there are more of them. A count
+that fills no such pattern leaves its last cells dark, and past 80 threads
+two or more share a cell, which then shows the busiest of them.
+
+In each cell is a pane of glass, and in the pane a pellet that grows and
+brightens with the thread's load: teal, and amber from `plant.loadWarn`
+(85 %) up. The cells are numbered as the dashboard's performance tab
+names the threads (`00` is `C00`), where they are large enough to hold a
+number. Each new sample of the plant (`plant.interval`) is eased to over
+a moment on the shell's ambient tick; with animations off, or
+`appearance.ambientFps` at 0, the cells step straight to it.
+
+One more cell is drawn out to the right of the lattice: the **HOT
+CHANNEL**. It names the busiest thread, its load, and `Fq`, the peaking
+factor: the busiest thread's load over the mean of them all (1.00 with
+every thread alike, 8.00 with one of eight threads working alone). The
+busiest thread's cell has a lit edge, and keeps it until another is
+clearly busier, so that on an idle machine the mark does not hop about.
+Put the pointer on a cell and the channel names that cell instead.
+
+Red is kept for one thing: with the core outlet too hot (the CPU over
+`plant.tempWarn`, when the bar's core SCRAMs and the
+[annunciator](#annunciator) lights CORE OUTLET TEMP HI), the hot channel's
+edge and its figure turn red.
+
+A click on the lattice opens the [processes
+window](#units-storage-and-processes); a click on the hot channel brings
+the [dashboard](#dashboard) down on its performance tab.
+
+### The other five
+
+PENDANT STATION, SYNCHROSCOPE, MASTER CLOCK, TREFOIL and DECAY TANK are
+in the shell as their bodies only for now: each comes out in its shape,
+with its name on it, moves, is kept and is put away as above, and shows
+nothing yet.
 
 ## Fuel map
 
@@ -4891,6 +5023,8 @@ A line that starts with `:` is a command (the empty command line says so).
 | `:pass <words>` | Your password manager's entries: rbw (Bitwarden), pass, gopass or op (1Password), as `launcher.passwords` says or the first installed. Enter copies the password, Shift+Enter the user name, Ctrl+Enter the one-time code. A secret goes from the manager to `wl-copy --sensitive` without passing through the shell or any command line, is left out of clipboard history, and is cleared after `launcher.clearAfter` seconds unless something else was copied since. The manager may ask to be unlocked the first time. |
 | `:plant` | The [plant room](#plant-room). |
 | `:displays` | The [displays window](#displays). |
+| `:widgets` | The settings window's tab of the desk [widgets](#widgets), with a switch for each. |
+| `:lattice` `:pendant` `:synchroscope` `:clock` `:trefoil` `:tank` | A desk [widget](#widgets), each by itself: out on the desktop, or away again if it is out. |
 
 The launcher stays out after applying one, so you can try another; Esc puts
 it away. `crit-shell ipc call launcher command wallpaper` opens it on a
@@ -5357,6 +5491,7 @@ crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
 crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
+crit-shell ipc call widgets toggle lattice   # a desk widget out or away; or open, close (lattice, pendant, synchroscope, clock, trefoil, tank), list
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call network-window toggle    # network settings; or open, close
 crit-shell ipc call bluetooth-window toggle  # Bluetooth settings; or open, close
@@ -5546,24 +5681,29 @@ HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
 
 The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
 `title <text>`, `fullscreen 1|0 [<address>]` (with an address, that window
-alone), `layout <name>`, `client <workspace> <class>
+alone, on its own workspace; `hyprctl clients -j` then says of every
+other window there whether it is `allowedOverFullscreen`, as Hyprland
+does), `layout <name>`, `client <workspace> <class>
 <title> [pid]` (one window more; prints its address), `where <address>`,
 and for a window by its address `place <address> <x> <y> [<w> <h>]` (a
 floating one dragged there), `float` and `pin <address> on|off|toggle`,
 and `focus <address>` (the window clicked); `rule` prints the window
-rule the shell made to put its window back after a restart, and every
-eval that named it, as JSON; `evaldelay <seconds>` makes the eval that
-makes that rule answer that much later (0 for at once), and `evalhold`
-holds it after that too, until `evalgo` (a minute at most); `evals`
-prints every `hyprctl eval` it was sent, refused or not, as JSON.
+rules the shell made to put its windows where they belong as they map
+(an app's after a restart, a desk widget's every time; each under its
+key, and the last one made), and every eval that named one, as JSON;
+`reload` says the config was read again (the `configreloaded` event);
+`evaldelay <seconds>` makes the eval that makes such a rule answer that
+much later (0 for at once), and `evalhold` holds it after that too, until
+`evalgo` (a minute at most); `evals` prints every `hyprctl eval` it was
+sent, refused or not, as JSON.
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
 `FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
 dispatch that moves a window by its address (to a workspace, to a place,
 to a size), floats, tiles or pins it, or gives it the keyboard is carried
 out, in either syntax, and `hyprctl clients -j` says where each window is.
-`hyprctl eval` is refused, but with a Lua config it takes that one rule
-(`Hypr.comeBackRule`): a window added over `ctl client` that it matches
-comes up as it says. Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
+`hyprctl eval` is refused, but with a Lua config it takes those rules
+(`Hypr.comeBackRule`, one to a key): a window added over `ctl client` that
+one matches comes up as it says. Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
 including `hyprctl --batch "dispatch a; dispatch b"`.
 It won't serve where a Hyprland already answers on the socket (run from inside
 a real session, it would cut that session's IPC off until Hyprland restarts),

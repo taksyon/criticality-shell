@@ -71,7 +71,7 @@ Item {
         }
         const perMon = Config.bar.workspaces.perMonitor;
         const list = Hypr.workspaces.values
-            .filter(w => w.id > 0 && (!perMon || w.monitor === root.monitor) && (w.toplevels.values.length > 0 || w.id === root.activeId))
+            .filter(w => w.id > 0 && (!perMon || w.monitor === root.monitor) && (w.toplevels.values.some(t => !Hypr.isWidget(t)) || w.id === root.activeId))
             .map(w => w.id)
             .sort((a, b) => a - b);
         if (!list.includes(activeId) && activeId > 0)
@@ -903,7 +903,8 @@ Item {
         property string specialName
         property color specialTone: Colours.hazard
 
-        readonly property int windows: ws?.toplevels?.values.length ?? 0
+        // (a desk widget is no window of the workspace's)
+        readonly property int windows: (ws?.toplevels?.values ?? []).filter(t => !Hypr.isWidget(t)).length
         readonly property bool occupied: windows > 0
         readonly property bool urgent: !!ws?.urgent
         readonly property bool elsewhere: !Config.bar.workspaces.perMonitor && !!ws?.monitor && ws.monitor !== root.monitor

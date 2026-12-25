@@ -98,6 +98,7 @@ FORMATS = {
     "inks.json": (None, False),
     "grapher.json": (None, True),
     "keep-awake.json": (None, False),
+    "widgets.json": (None, False),
 }
 
 DATA = {
@@ -142,6 +143,10 @@ DATA = {
     # loaded, within what 240 minutes give, so it is taken as it is; one
     # past that is cut and written, see check_keep_awake.py)
     "keep-awake.json": {"minutes": 240, "until": int(time.time() * 1000) + 3 * 3600000},
+    # (none out: a widget on the desk has its place read from Hyprland and
+    # written. A place and a state of two that are away are kept as they are)
+    "widgets.json": {"out": [], "places": {"tank": {"x": 311, "y": 207, "w": 220, "h": 380, "ws": "2", "wsId": 2, "pinned": False}},
+                     "state": {"pendant": {"bank": 2}}},
 }
 
 NOTES = "notes from the fixture\nsecond line\n"
@@ -179,6 +184,7 @@ TAKEN = [
     ("[Apps.sort, Apps.last['rig-fixture.desktop'] ?? null]", ["za", 1797600000000]),
     ("[NightLight.loaded, NightLight.night]", [True, 3150]),
     ("[KeepAwake.ready, KeepAwake.minutes, KeepAwake.until]", [True, 240, DATA["keep-awake.json"]["until"]]),
+    ("[Widgets.ready, Widgets.out, Widgets.places.tank?.x ?? null, Widgets.state('pendant').bank ?? null]", [True, [], 311, 2]),
 ]
 
 # Files a service writes as the shell starts, whatever they held, and why.
@@ -295,6 +301,7 @@ CHANGES = [
     ("NightLight.setNight(3200)", "nightlight.json", lambda d: d["night"] == 3200),
     ("Alarms.clearHistory()", "alarm-history.json", lambda d: d == []),
     ("KeepAwake.set(30)", "keep-awake.json", lambda d: d["minutes"] == 30),
+    ("Widgets.setState('pendant', 'bank', 1)", "widgets.json", lambda d: d["state"]["pendant"]["bank"] == 1),
 ]
 
 
@@ -366,6 +373,8 @@ KEPT = [
     (("alarms", "warn", "rigrestart", "RIG RESTART", "a window kept over a restart"), "scripts.json", lambda d: "rigrestart" in d,
      "Alarms.ready && !!Alarms.scripted['rigrestart']", True),
     ("KeepAwake.set(-1)", "keep-awake.json", lambda d: d["minutes"] == -1, "[KeepAwake.ready, KeepAwake.minutes]", [True, -1]),
+    ("Widgets.setState('tank', 'rig', 7)", "widgets.json", lambda d: d["state"].get("tank", {}).get("rig") == 7,
+     "Widgets.ready && Widgets.state('tank').rig", 7),
 ]
 
 

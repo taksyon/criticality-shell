@@ -219,6 +219,9 @@ flicker of bad signal before they lock on.
   turn it on. ([manual](docs/manual.md#vim-keys-in-text-fields))
 - **Shaped windows**: a window in any shape, with its border on the
   outline. ([manual](docs/manual.md#window-shapes))
+- **Desk widgets**: small windows cut to shapes of their own, to stand on
+  the desktop; the first is a honeycomb of the CPU's threads.
+  ([manual](docs/manual.md#widgets))
 - **Fuel map**: four fingers up to see every workspace at once.
   ([manual](docs/manual.md#fuel-map))
 - **Units**, **processes** and **spent fuel pool** (disk usage).

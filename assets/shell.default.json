@@ -251,6 +251,9 @@
         "riseDistance": 80,
         "instantSwitch": true
     },
+    "widgets": {
+        "enabled": true
+    },
     "controls": {
         "enabled": true,
         "showOnHover": true

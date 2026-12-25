@@ -24,8 +24,8 @@ right: fix the line in the same change.
 - On a `Display` use `Colours.display*` colours, or `Colours.lit(c)` for a computed one: plate colours are printed ink on a light scheme.
 - Controls: `Key` (push key, plays its own key-down/key-up), `KeySwitch`, `LeverSwitch` (both play lever-on/off), `HoldButton` (hold to confirm), `ListRow`, `RodBar`. Do not add sounds on top of these. Only a cap that travels on a skirt (`Key`, the apparatus rack's keys, the service bay's) plays `key-up` as it comes back; a flat button that only lights (`SetButton`, `SetToolButton`) plays `key-down` alone.
 - Form controls are not in components/: `modules/settings/Set*.qml` (SetButton, SetField, SetSwitch, SetCombo, SetScrollBar, SetMenu, SetTip ...) are imported by the other modules via `import qs.modules.settings`.
-- Tooltips: `modules/settings/SetTip.qml`. Drive it with `want` (and `source`, anything with `hovered`), not `visible`; SetButton and SetToolButton take a `tip:` string.
-- Windows: `AppWindow` (takes `app`, a key in services/ShellApps.qml; no window closes on Escape).
+- Tooltips: `modules/settings/SetTip.qml`. Drive it with `want` (and `source`, anything with `hovered`), not `visible`; SetButton and SetToolButton take a `tip:` string. Not in a desk widget: a tip is drawn inside its window, so a widget's small shaped window cuts it at its box and shows it outside the outline. There a hover writes into the widget's own readout (`docs/dev/recipes.md`, "Add a widget", "The hand").
+- Windows: `AppWindow` (takes `app`, a key in services/ShellApps.qml; no window closes on Escape). `WidgetWindow` for a desk widget (takes `key`, a design size and `pieces`; it draws them with `WidgetBody` and its name goes on with `WidgetLegend`): `docs/dev/recipes.md`, "Add a widget". A widget's content is placed in design px times the window's `unit` and `unitY`, not `Tokens.s()`.
 
 ## Motion
 
@@ -87,3 +87,4 @@ right: fix the line in the same change.
 - An interrupted flash leaves its values: clear before restarting (components/RailLock.qml `clear()`).
 - A long-lived child process is started under `setpriv --pdeathsig TERM` so it dies with the shell (Sounds.qml notes the shell wrapper must take its child with it).
 - `Lift`'s face must hold nothing that takes input: its small window passes the pointer through.
+- A `HoverHandler` inside a `MouseArea` costs the area its clicks: after any frame drawn in the middle of a press Qt tells the area that the pointer has left it, and a press that ends so is no click. The handler goes beside the area (components/WidgetWindow.qml).

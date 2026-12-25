@@ -44,6 +44,7 @@ Singleton {
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
     readonly property alias fuelmap: adapter.fuelmap
+    readonly property alias widgets: adapter.widgets
     readonly property alias screenshot: adapter.screenshot
     readonly property alias controls: adapter.controls
     readonly property alias apps: adapter.apps
@@ -1121,6 +1122,15 @@ Singleton {
                 // `workspacesIn`/`workspacesOut` left to follow it); otherwise
                 // it slides.
                 property bool instantSwitch: true
+            }
+
+            // the desk widgets: small shaped windows of the shell's own
+            property JsonObject widgets: JsonObject {
+                // `false` puts every widget away and takes their commands out
+                // of the launcher. Which ones were out is kept
+                // (`$XDG_STATE_HOME/criticality/widgets.json`), so they come
+                // back where they were when this is `true` again.
+                property bool enabled: true
             }
 
             // the control panel out of the bottom frame, near the right corner

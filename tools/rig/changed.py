@@ -17,7 +17,9 @@ this choice:
             config, a generator, a sound, a check's helper): the checks whose text
             names the file, if any
     area    a file of the shell (modules/, services/, assets/, hypr/):
-            the checks that name it or what it is part of, as below
+            the checks that name it or what it is part of, as below (and
+            the checks that have one of the rule's own words, if it
+            gives any)
 
 A file that no rule knows gives the whole suite.
 
@@ -96,6 +98,8 @@ FULL, OWN, NAMED, AREA = "full", "own", "named", "area"
 RULES = [
     # the shell's shared parts: every check runs on them
     ("shell.qml", FULL, "the shell's root, which every check starts from"),
+    # (the desk widgets' own parts: only modules/widgets uses them)
+    ("components/Widget*.qml", AREA, "a part of every desk widget's window", ["widgets"]),
     ("components/*", FULL, "a shared component, used all over the shell"),
     ("config/*", FULL, "Config, Tokens or Assets, which every part reads"),
     ("modules/drawers/*", FULL, "the frame window, which holds every plate and panel"),
@@ -111,12 +115,17 @@ RULES = [
     ("services/StateFile.qml", FULL, "the reading and writing of every state file"),
     ("services/Windows.qml", FULL, "the keepers of every app's window"),
     ("services/WindowKeep.qml", FULL, "the keeper of an app's window"),
+    # (made by services/Widgets.qml alone, so nothing but its own words
+    # would say what it is part of)
+    ("services/WidgetKeep.qml", AREA, "the keeper of a desk widget's window", ["widgets"]),
+    ("services/Widgets.qml", FULL, "the registry of the desk widgets, which the registry of apps and shell.qml read"),
     ("services/Hypr.qml", FULL, "the shell's view of Hyprland"),
     ("services/Stacking.qml", FULL, "the stacking of every plate"),
     ("services/Toasts.qml", FULL, "the toasts, which any part raises"),
     ("services/FrameTools.qml", FULL, "the frame's tools, on show under every check"),
     ("services/Scroll.qml", FULL, "scrolling, shared by many parts"),
     ("services/Time.qml", FULL, "the clock, read by many parts"),
+    ("services/Pulse.qml", FULL, "the ambient tick, which the bar's logo and the background's core run on"),
     # what anything can feed: another program over D-Bus, the assistant,
     # a check's own notify-send, every Hyprland event and every panel
     ("modules/notifications/*", FULL, "the notifications, which any program or part can post"),
@@ -140,6 +149,7 @@ RULES = [
     ("tools/rig/checks/*", NAMED, "a check's helper"),
     ("tools/rig/README.md", NAMED, "the rig's docs"),
     ("tools/rig/changed.py", NAMED, "this choice (its own check is static)"),
+    ("tools/rig/widgets.py", NAMED, "the desk widgets' checks' helper", ["widgets"]),
     ("tools/rig/*", FULL, "the rig itself"),
     # what no rig check runs
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
@@ -618,6 +628,7 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
             choice.files.append((path, FULL, found_full, []))
             continue
         kws = [(os.path.basename(path), path, False)]
+        kws += [(w, why or path, False) for w in more]
         if path.startswith("assets/") and len(stem(path)) > 3:
             # (a picture or a sound is named by its stem)
             kws.append((stem(path), path, False))

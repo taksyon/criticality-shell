@@ -18,7 +18,8 @@ Drive it from another shell:
     ./fake-hyprland.py ctl special scratch      (or: special off)
     ./fake-hyprland.py ctl urgent 4
     ./fake-hyprland.py ctl title "new title"
-    ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window alone)
+    ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window
+                                           alone, on its own workspace)
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
     ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID [tiled]
                                            (a window more, on top; prints its
@@ -32,10 +33,13 @@ Drive it from another shell:
     ./fake-hyprland.py ctl stack           (the windows on view as Hyprland
                                            draws them, the front one last,
                                            as JSON)
-    ./fake-hyprland.py ctl rule            (the shell's coming-back rule and
-                                           every eval that named it, as JSON)
+    ./fake-hyprland.py ctl rule            (the shell's coming-back rules, the
+                                           last one made and every eval that
+                                           named one, as JSON)
     ./fake-hyprland.py ctl evals           (every `hyprctl eval` the shell
                                            sent, made or refused, as JSON)
+    ./fake-hyprland.py ctl reload          (the config read again: the
+                                           `configreloaded` event)
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
                                            done that much later; 0 to stop)
 
@@ -56,6 +60,16 @@ top|bottom`; `window.bring_to_top()` and `bringactivetotop` raise the
 focused one). A window added over ctl floats (unless `tiled`); `clients`
 gives each its place, size, floating and pin.
 
+`ctl fullscreen 1 ADDRESS` makes one window fullscreen, and its workspace
+the one that `hasfullscreen` (with no address it is every window of the
+workspace in front). As on Hyprland (setNoMembersAboveFullscreen), the
+other windows of that workspace are then no longer `allowedOverFullscreen`
+in `clients`, but for a pinned one, whose own word Hyprland leaves as it
+was; a floating window added after that, or given the keyboard (`ctl
+focus`, a focus dispatch), is allowed over, and so is any window raised
+(a raise dispatch); one lowered is not. `ctl fullscreen 0` allows every
+window again.
+
 The z order is Hyprland 0.57's: one list of windows, a new one on top of
 it, and raised by `alter_zorder`, by being floated and by a click (`ctl
 focus`), never by a focus dispatch (Hyprland's Actions::focus gives the
@@ -65,12 +79,14 @@ front, the tiled windows first (the focused one last of them), then the
 floating ones in z order; then the special workspace open over it, the
 same way; pinned windows last.
 
-`hyprctl eval` is refused ("unknown request") but for the one rule the
-shell makes over it to put a window back as it maps, after a restart
-(Hypr.comeBackRule, kept in the Lua global `criticalityComeBack`), and
-only with FAKE_HYPRLAND_LUA: an `hl.window_rule({ match = { class, title },
-workspace, tile, float, pin, move })` is the rule, and `set_enabled(false)`
-turns it off. A window added over ctl that the rule matches (class and
+`hyprctl eval` is refused ("unknown request") but for the rules the
+shell makes over it to put a window where it belongs as it maps (after a
+restart, and every desk widget: Hypr.comeBackRule, kept in the Lua global
+`criticalityComeBack`, one to a key), and only with FAKE_HYPRLAND_LUA: an
+`hl.window_rule({ match = { class, title }, workspace, tile, float, pin,
+move })` is the rule of the key it is kept under, in place of the one that
+key had, and `set_enabled(false)` turns off the rule of the key it names.
+A window added over ctl that a rule matches (class and
 title in full, while it is on) comes up as the rule says: on its
 workspace (as Hyprland does, not where it names the one in front of
 you, which is the special one where one is open), tiled or floating, at
@@ -140,9 +156,10 @@ class Desktop:
         self.pids = {}
         # where each window is, by the same: see place()
         self.places = {}
-        # the shell's coming-back rule ({key, enabled, class, title,
-        # workspace, floating, at, pinned}), or None; and every eval that
-        # named it, in order
+        # the shell's coming-back rules by key ({key, enabled, class,
+        # title, workspace, floating, at, pinned}); the last one made, or
+        # None; and every eval that named one, in order
+        self.rules = {}
         self.rule = None
         self.evals = []
         # every eval it was sent, taken or refused, in order (ctl evals):
@@ -156,9 +173,18 @@ class Desktop:
         self.eval_go.set()
 
     def place(self, i):
-        """Window i's {at, size, floating, pinned}; one added over ctl floats."""
+        """Window i's {at, size, floating, pinned, over}; one added over ctl
+        floats. `over`: it is allowed over a fullscreen window of its
+        workspace (Hyprland's allowedOverFullscreen)."""
         return self.places.setdefault(i, {
-            "at": [60, 20], "size": [1200, 800], "floating": i in self.pids, "pinned": False})
+            "at": [60, 20], "size": [1200, 800], "floating": i in self.pids, "pinned": False, "over": True})
+
+    def fullscreen_ws(self):
+        """The workspace that has the fullscreen window: the one window's
+        own, or else the one in front. None with no fullscreen window."""
+        if not self.fullscreen:
+            return None
+        return self.clients[self.fullscreen_only - 1][0] if self.fullscreen_only else self.active
 
     # --- JSON views ---------------------------------------------------
     def ws_name(self, wid):
@@ -197,7 +223,7 @@ class Desktop:
             out.append({
                 "id": wid, "name": self.ws_name(wid), "monitor": MON, "monitorID": 0,
                 "windows": len(wins),
-                "hasfullscreen": self.fullscreen and wid == self.active,
+                "hasfullscreen": wid == self.fullscreen_ws(),
                 "lastwindow": addr(1), "lastwindowtitle": wins[0][2] if wins else "",
                 "ispersistent": False,
             })
@@ -214,9 +240,10 @@ class Desktop:
                 "floating": at["floating"], "pseudo": False, "monitor": 0,
                 "class": cls, "title": title, "initialClass": cls, "initialTitle": title,
                 "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": at["pinned"],
-                "fullscreen": 2 if (self.fullscreen and wid == self.active
+                "fullscreen": 2 if (wid == self.fullscreen_ws()
                                     and self.fullscreen_only in (0, i)) else 0,
-                "fullscreenClient": 0, "grouped": [], "tags": [], "swallowing": "0x0",
+                "fullscreenClient": 0, "allowedOverFullscreen": at["over"],
+                "grouped": [], "tags": [], "swallowing": "0x0",
                 "focusHistoryID": 0 if i == self.focus_addr else i,
             })
         return out
@@ -306,13 +333,26 @@ def switched(now, action):
 
 
 def raise_window(i, top=True):
-    """Window i to the top (or the bottom) of the z order."""
+    """Window i to the top (or the bottom) of the z order: over a
+    fullscreen window too, or under it (Hyprland's CWindowState::moveToZ)."""
     if i in D.stack:
         D.stack.remove(i)
+        D.place(i)["over"] = top
         if top:
             D.stack.append(i)
         else:
             D.stack.insert(0, i)
+
+
+def cover():
+    """The fullscreen window has changed: while a workspace has one, its
+    other windows are not allowed over it, but for a pinned one, which is
+    left as it was; with none, every window is again."""
+    full = D.fullscreen_ws()
+    for i, c in enumerate(D.clients, 1):
+        at = D.place(i)
+        if not at["pinned"] and not (c[0] == full and D.fullscreen_only in (0, i)):
+            at["over"] = c[0] != full
 
 
 def drawn():
@@ -388,6 +428,10 @@ def focus_window(address):
             emit(f"createworkspace>>{wid}", f"createworkspacev2>>{wid},{wid}")
         emit(f"workspace>>{wid}", f"workspacev2>>{wid},{wid}", f"focusedmon>>{MON},{wid}")
     D.focus_addr = i
+    # (a floating window given the keyboard comes over a fullscreen one:
+    # Hyprland's onFullscreenWorkspaceFocusWindow)
+    if D.place(i)["floating"]:
+        D.place(i)["over"] = True
     emit(f"activewindow>>{cls},{title}", f"activewindowv2>>{address[2:]}")
 
 
@@ -502,13 +546,15 @@ def lua_string(body, key):
 
 
 def come_back_eval(text):
-    """The shell's coming-back rule: made anew, or turned off."""
+    """One of the shell's coming-back rules: made anew, or turned off (the
+    rule of the key the eval names)."""
     import re
     D.evals.append(text)
     m = re.search(r'\["(\w+)"\]\s*=\s*hl\.window_rule\(\{(.*)\}\)', text)
     if not m:
-        if "set_enabled(false)" in text and D.rule:
-            D.rule["enabled"] = False
+        named = re.search(r'criticalityComeBack\["(\w+)"\]', text)
+        if "set_enabled(false)" in text and named and named.group(1) in D.rules:
+            D.rules[named.group(1)]["enabled"] = False
         return "ok"
     body = m.group(2)
     match = re.search(r'match\s*=\s*\{(.*?)\}', body)
@@ -529,15 +575,20 @@ def come_back_eval(text):
         cx, cy = float(mid.group(1)), float(mid.group(2))
         if 0 <= cx < 2000 and 0 <= cy < 1250:
             rule["at"] = [int(at.group(1)), int(at.group(2))]
+    D.rules[rule["key"]] = rule
     D.rule = rule
     return "ok"
 
 
 def come_back(i, cls, title):
-    """A window just added: as the coming-back rule says, if it matches."""
+    """A window just added: as every coming-back rule that matches it says."""
+    for r in list(D.rules.values()):
+        come_back_by(r, i, cls, title)
+
+
+def come_back_by(r, i, cls, title):
     import re
-    r = D.rule
-    if not r or not r["enabled"]:
+    if not r["enabled"]:
         return
     try:
         if not (r["class"] and re.fullmatch(r["class"], cls) and r["title"] and re.fullmatch(r["title"], title)):
@@ -686,6 +737,7 @@ def serve_control():
             elif what == "fullscreen":
                 D.fullscreen = args[1] == "1"
                 D.fullscreen_only = (window_index(args[2]) or 0) if len(args) > 2 else 0
+                cover()
                 emit(f"fullscreen>>{args[1]}")
             elif what == "submap":
                 D.submap = "" if args[1] in ("reset", "default") else args[1]
@@ -701,6 +753,9 @@ def serve_control():
                 if len(args) > 5 and args[5] == "tiled":
                     D.place(i)["floating"] = False
                 come_back(i, args[2], args[3])
+                # (a new floating window is allowed over a fullscreen one,
+                # a new tile on that workspace is not)
+                D.place(i)["over"] = D.place(i)["floating"] or D.clients[i - 1][0] != D.fullscreen_ws()
                 emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(D.clients[i - 1][0])},{args[2]},{args[3]}")
                 c.sendall(addr(i).encode())
                 c.close()
@@ -736,13 +791,15 @@ def serve_control():
             elif what == "evalgo":
                 D.eval_go.set()
             elif what == "rule":
-                c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
+                c.sendall(json.dumps({"rule": D.rule, "rules": D.rules, "evals": D.evals}).encode())
                 c.close()
                 continue
             elif what == "evals":
                 c.sendall(json.dumps(D.said).encode())
                 c.close()
                 continue
+            elif what == "reload":
+                emit("configreloaded>>")
         c.sendall(b"ok")
         c.close()
 

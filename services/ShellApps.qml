@@ -692,6 +692,91 @@ Singleton {
             rack: false
             command: "convert"
             detail: "Converter: units, and a time across time zones"
+        },
+        // the desk widgets (services/Widgets.qml): the settings window's
+        // page of them, then one command each that puts it out or away
+        ShellApp {
+            key: "widgets"
+            name: "WIDGETS"
+            icon: "widgets"
+            words: ""
+            lamp: Colours.coolant
+            rack: false
+            opens: () => ShellState.showSettings("widgets")
+            command: "widgets"
+            detail: "Widgets: the desk widgets, each put out or away (a settings tab)"
+        },
+        ShellApp {
+            key: "widget-lattice"
+            name: "FUEL LATTICE"
+            icon: "hive"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("lattice")
+            command: "lattice"
+            detail: "Fuel lattice: the CPU threads as a honeycomb, on the desk or away"
+        },
+        ShellApp {
+            key: "widget-pendant"
+            name: "PENDANT STATION"
+            icon: "grid_view"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("pendant")
+            command: "pendant"
+            detail: "Pendant station: a plate of keys for what you start most, on the desk or away"
+        },
+        ShellApp {
+            key: "widget-synchroscope"
+            name: "SYNCHROSCOPE"
+            icon: "music_note"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("synchroscope")
+            command: "synchroscope"
+            detail: "Synchroscope: the music player as a triangle, on the desk or away"
+        },
+        ShellApp {
+            key: "widget-clock"
+            name: "MASTER CLOCK"
+            icon: "schedule"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("clock")
+            command: "clock"
+            detail: "Master clock: the time on two shards of glass, on the desk or away"
+        },
+        ShellApp {
+            key: "widget-trefoil"
+            name: "TREFOIL"
+            icon: "mode_fan"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("trefoil")
+            command: "trefoil"
+            detail: "Trefoil: three blades of plant readings, on the desk or away"
+        },
+        ShellApp {
+            key: "widget-tank"
+            name: "DECAY TANK"
+            icon: "hourglass_bottom"
+            words: ""
+            lamp: Colours.coolant
+            on: Config.widgets.enabled
+            rack: false
+            opens: () => Widgets.flip("tank")
+            command: "tank"
+            detail: "Decay tank: the timer as an hourglass, on the desk or away"
         }
     ]
 

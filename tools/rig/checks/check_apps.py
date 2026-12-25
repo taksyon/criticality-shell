@@ -114,13 +114,27 @@ def _tool_windows():
     return sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith("Window.qml"))
 
 
+def _widget_titles():
+    """The desk widgets' window titles: the prefix every one starts with
+    (services/Hypr.qml) and each one's name in services/Widgets.qml's list,
+    which components/WidgetWindow.qml puts together."""
+    with open(os.path.join(REPO, "services", "Hypr.qml")) as f:
+        prefix = re.search(r'^    readonly property string widgetPrefix: "([^"]+)"$', f.read(), re.M)
+    assert prefix, "services/Hypr.qml: no plain widgetPrefix"
+    with open(os.path.join(REPO, "services", "Widgets.qml")) as f:
+        names = re.findall(r'^            name: "([^"]+)",$', f.read(), re.M)
+    assert len(names) >= 6, names
+    return [prefix.group(1) + n for n in names]
+
+
 @static
 def check_windows_have_titles():
     """Every app whose window is a window of its own (a FloatingWindow, or
     the frame of them, components/AppWindow.qml) says its title in the
     registry; the layer surfaces (the mimic panel, the cheatsheet) have
     none. No two windows of the shell have one title: not two apps', and
-    not an app's and a tool rack window's or the screenshot preview's."""
+    not an app's and a tool rack window's, the screenshot preview's or a
+    desk widget's (and no app's title starts as a widget's does)."""
     titles = []
     for a in _entries():
         key = _text(a["key"])
@@ -145,6 +159,11 @@ def check_windows_have_titles():
         assert own, "%s: no plain title" % os.path.relpath(path, REPO)
         titles.append(own.group(1))
     assert len(titles) >= 22, titles
+    widgets = _widget_titles()
+    prefix = os.path.commonprefix(widgets)
+    assert prefix.endswith(": "), widgets
+    assert not [t for t in titles if t.startswith(prefix)], "a window titled as a desk widget: %s" % sorted(titles)
+    titles += widgets
     assert len(set(titles)) == len(titles), "a title said twice: %s" % sorted(titles)
 
 
@@ -154,8 +173,9 @@ def check_app_windows_use_the_frame():
     (components/AppWindow.qml). An app's says its key (`app`) and no title
     or size of its own (a first size is `firstWidth`, `firstHeight`: the
     size it opens at is the frame's and its keeper's); none says the
-    frame's colour or `share` again, or hides itself; and only the frame
-    and the screenshot preview are a FloatingWindow themselves."""
+    frame's colour or `share` again, or hides itself; and only the frame,
+    the desk widgets' frame (components/WidgetWindow.qml) and the
+    screenshot preview are a FloatingWindow themselves."""
     seen = 0
     for a in _entries():
         key = _text(a["key"])
@@ -194,7 +214,7 @@ def check_app_windows_use_the_frame():
                 assert not re.search(r"^    (readonly )?property \w+ share\b", text, re.M), "%s: a `share` of its own (the frame has one)" % name
                 # (hidden, it would be open and out of sight: Escape did that)
                 assert not re.search(r"\bwin\.visible\s*=\s*false", text), "%s: it hides itself (win.visible = false) where it should stay or close" % name
-    assert sorted(floating) == ["components/AppWindow.qml", "modules/shutter/Preview.qml"], floating
+    assert sorted(floating) == ["components/AppWindow.qml", "components/WidgetWindow.qml", "modules/shutter/Preview.qml"], floating
 
 
 @static

@@ -97,8 +97,8 @@ EXAMPLE_TARGETS = {"logbook"}
 GROUPS = [
     ("Panels", ["bar", "dashboard", "terminal", "controls", "apps", "notifs", "osd", "media", "panels"]),
     ("Launcher and tools", ["launcher", "tools", "bay", "emoji", "calc", "assistant", "assistant-window", "timer",
-                            "stopwatch", "cheatsheet", "switcher", "fuelmap", "settings", "network-window",
-                            "bluetooth-window", "alarm-history", "grapher", "osk"]),
+                            "stopwatch", "cheatsheet", "switcher", "fuelmap", "widgets", "settings",
+                            "network-window", "bluetooth-window", "alarm-history", "grapher", "osk"]),
     ("Screen", ["screenshot", "record", "brightness", "wallpaper"]),
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
                  "scroll"]),

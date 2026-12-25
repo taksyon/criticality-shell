@@ -35,6 +35,9 @@ Singleton {
             return [];
         const out = [];
         for (const t of Hyprland.toplevels.values) {
+            // (a desk widget is not a window to go to)
+            if (Hypr.isWidget(t))
+                continue;
             const ipc = t.lastIpcObject ?? {};
             const cls = String(ipc.class || ipc.initialClass || t.wayland?.appId || "");
             const title = String(t.title || ipc.title || "");

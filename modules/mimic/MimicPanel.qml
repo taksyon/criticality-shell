@@ -32,17 +32,18 @@ Variants {
         property string dropOn: ""
 
         // the workspaces as boards: {key, label, ws (dispatch name), mon, wins}
+        // (the desk widgets are on none: they are not windows to carry about)
         readonly property var boards: {
             const all = Hyprland.workspaces.values;
             const normal = all.filter(w => w.id > 0).sort((a, b) => a.id - b.id);
-            const special = all.filter(w => Hypr.isSpecial(w) && w.toplevels.values.length > 0);
+            const special = all.filter(w => Hypr.isSpecial(w) && w.toplevels.values.some(t => !Hypr.isWidget(t)));
             const out = normal.map(w => ({
                         key: String(w.id),
                         label: w.name && w.name !== String(w.id) ? `${w.id} ${w.name}` : String(w.id),
                         ws: String(w.id),
                         mon: w.monitor,
                         live: w,
-                        wins: w.toplevels.values
+                        wins: w.toplevels.values.filter(t => !Hypr.isWidget(t))
                     }));
             const next = normal.length ? normal[normal.length - 1].id + 1 : 1;
             out.push({
@@ -60,7 +61,7 @@ Variants {
                     ws: w.name.startsWith("special:") ? w.name : "special:" + Hypr.trimSpecial(w.name),
                     mon: w.monitor,
                     live: w,
-                    wins: w.toplevels.values
+                    wins: w.toplevels.values.filter(t => !Hypr.isWidget(t))
                 });
             return out;
         }

@@ -21,8 +21,10 @@
 // root.panel("popouts") one of its plates (isOpen, and `current` for the
 // bar's panels), root.shutter.preview the screenshot preview (its
 // retouching desk, a Retouch, is root.shutter.preview.desk while the
-// window is up), root.liveCore() the live wallpaper, root.find() and
-// root.spot() look an item up and say where it is.
+// window is up), root.liveCore() the live wallpaper, root.switcher.item
+// the window switcher and root.fuelMap.item the fuel map while each is up,
+// root.appWindow("mimic") the window of one of the shell's apps while it
+// is open, root.find() and root.spot() look an item up and say where it is.
 
 import QtQuick
 import Quickshell
@@ -38,6 +40,20 @@ Scope {
     property var shutter: null
     // the loader of modules/background/Wallpaper.qml in shell.qml
     property var wallpaper: null
+    // the loaders of modules/switcher/Switcher.qml and of
+    // modules/fuelmap/FuelMapWindow.qml in shell.qml: `item` is the window
+    // while it is up
+    property var switcher: null
+    property var fuelMap: null
+    // the loaders of the apps' windows in shell.qml, one to an app
+    property var apps: null
+
+    // the window of one of the shell's apps (its key in
+    // services/ShellApps.qml) as its file makes it, or null while it is
+    // shut: for the mimic panel a window to a screen, `instances`
+    function appWindow(key: string): var {
+        return (root.apps?.instances ?? []).find(l => l.modelData.key === key)?.item ?? null;
+    }
 
     // the live wallpaper (modules/background/Core.qml) of the first
     // screen, or null while it is off

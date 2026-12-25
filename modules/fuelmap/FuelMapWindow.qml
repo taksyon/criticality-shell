@@ -410,7 +410,8 @@ PanelWindow {
         list.sort((a, b) => (a.workspace?.id ?? 0) - (b.workspace?.id ?? 0) || (a.at?.[0] ?? 0) - (b.at?.[0] ?? 0));
         for (const c of list) {
             const id = c.workspace?.id ?? 0;
-            if (id <= 0 || c.mapped === false || c.hidden)
+            // (nor the desk widgets: they are no window of a workspace's work)
+            if (id <= 0 || c.mapped === false || c.hidden || Hypr.isWidget(c))
                 continue;
             const m = mons[c.monitor] ?? {
                 x: 0,

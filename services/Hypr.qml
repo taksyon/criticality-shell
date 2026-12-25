@@ -20,10 +20,25 @@ Singleton {
     readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
     readonly property HyprlandToplevel activeToplevel: {
         const t = Hyprland.activeToplevel;
-        // Hyprland keeps reporting the last window after its workspace empties
-        if (!t || (focusedWorkspace && t.workspace !== focusedWorkspace && !isSpecial(t.workspace)))
+        // Hyprland keeps reporting the last window after its workspace
+        // empties; and a desk widget with the keyboard is no window in hand
+        if (!t || isWidget(t) || (focusedWorkspace && t.workspace !== focusedWorkspace && !isSpecial(t.workspace)))
             return null;
         return t;
+    }
+
+    // The desk widgets' windows (components/WidgetWindow.qml): every one's
+    // title starts with this. It is how hypr/criticality.lua's rule knows
+    // them, and how the shell's own lists of windows leave them out.
+    readonly property string widgetPrefix: "Widget: "
+    // one of them: a window as Hyprland lists it (a HyprlandToplevel) or
+    // as `hyprctl clients -j` gives it. Another program's window of such
+    // a title is none, once Hyprland has said whose it is.
+    function isWidget(w: var): bool {
+        if (!w || !String(w.title ?? "").startsWith(widgetPrefix))
+            return false;
+        const pid = w.lastIpcObject?.pid ?? w.pid;
+        return pid === undefined || pid === null || pid === Quickshell.processId;
     }
 
     // keyboard layout, short form ("US", "DE", ...)
@@ -212,6 +227,16 @@ Singleton {
         if (!available || !takesLua())
             return;
         Quickshell.execDetached(["hyprctl", "eval", shapeLua]);
+    }
+
+    // The Lua that gives one window (`address` as Hyprland gives it) the
+    // shape `spec`, in the plugin's shape language: nothing without the
+    // plugin's shapes, and an error for what the plugin refuses (no such
+    // window, a spec it can't read). Sent as a dispatch, "function() ...
+    // end", so Quickshell logs the error (components/WidgetWindow.qml).
+    function shapeSetLua(address: string, spec: string): string {
+        const w = lua("address:" + (address.startsWith("0x") ? address : "0x" + address));
+        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then local ok, err = hl.plugin.shape.set(${w}, ${lua(spec)}); if not ok then error(err, 0) end end`;
     }
 
     // touch.*: the plugin's crit_palm, which holds a resting hand's touches
@@ -726,7 +751,7 @@ Singleton {
             return list;
         }
         const all = root.workspaces.values.filter(w => root.isSpecial(w));
-        const list = all.filter(w => w.toplevels.values.length > 0 || root.trimSpecial(w.name) === openName).map(w => ({
+        const list = all.filter(w => w.toplevels.values.some(t => !root.isWidget(t)) || root.trimSpecial(w.name) === openName).map(w => ({
                     name: root.trimSpecial(w.name),
                     ws: w,
                     spare: false
@@ -738,7 +763,7 @@ Singleton {
                 ws: open,
                 spare: false
             });
-        if (Config.bar.workspaces.spareSpecial && list.every(e => (e.ws?.toplevels?.values.length ?? 0) > 0))
+        if (Config.bar.workspaces.spareSpecial && list.every(e => (e.ws?.toplevels?.values ?? []).some(t => !root.isWidget(t))))
             list.push({
                 name: root.spareSpecialName(),
                 ws: null,
