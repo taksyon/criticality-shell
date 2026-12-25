@@ -123,6 +123,7 @@ Column {
                     out.push({
                         code: false,
                         text: p.replace(/^\n+|\s+$/g, ""),
+                        lang: "",
                         long: root.unbroken(p, 1000)
                     });
         };
@@ -135,7 +136,8 @@ Column {
             out.push({
                 code: true,
                 text: m[3],
-                lang: m[2].trim()
+                lang: m[2].trim(),
+                long: false
             });
             at = fence.lastIndex;
         }
@@ -143,114 +145,161 @@ Column {
         return out;
     }
 
-    Repeater {
-        model: root.parts(root.text)
+    // The parts are kept in a model changed in place, field by field: a
+    // reply being written changes only its last paragraph at each flush,
+    // and a fresh list would make every paragraph above it again (its
+    // words laid out, coloured and drawn anew) ten times a second.
+    function refresh(): void {
+        const now = parts(text);
+        for (let i = 0; i < now.length; i++) {
+            const p = now[i];
+            if (i >= kept.count) {
+                kept.append(p);
+                continue;
+            }
+            const was = kept.get(i);
+            // (the kind first: a part turned to code is made again as
+            // code, not filled in as prose a moment)
+            if (was.code !== p.code) {
+                kept.set(i, p);
+                continue;
+            }
+            for (const k of ["text", "lang", "long"])
+                if (was[k] !== p[k])
+                    kept.setProperty(i, k, p[k]);
+        }
+        if (kept.count > now.length)
+            kept.remove(now.length, kept.count - now.length);
+    }
+    onTextChanged: refresh()
+    Component.onCompleted: refresh()
 
-        Item {
+    ListModel {
+        id: kept
+    }
+
+    Repeater {
+        model: kept
+
+        // one branch made per part: prose, or code on its glass
+        Loader {
             id: part
 
-            required property var modelData
+            required property bool code
+            required property string text
+            required property string lang
+            required property bool long
 
             width: root.width
-            height: modelData.code ? glass.height : prose.height
+            sourceComponent: code ? codePart : prosePart
+        }
+    }
+
+    Component {
+        id: prosePart
+
+        TextEdit {
+            id: prose
+
+            // (the Loader the part is in, for its fields)
+            readonly property Item part: parent
+            objectName: "replyProse"
+            width: root.width
+            textFormat: TextEdit.MarkdownText
+            // (its words come from MarkdownInk below, never through
+            // `text`: Qt's own way in takes HTML and fetches pictures)
+            wrapMode: prose.part?.long ? TextEdit.WrapAnywhere : TextEdit.Wrap
+            color: root.ink
+            palette.link: root.elementInk.link
+            font.family: root.face
+            font.pixelSize: root.px
+            font.weight: Font.Medium
+            renderType: TextEdit.NativeRendering
+            readOnly: true
+            selectByMouse: true
+            selectionColor: root.selection
+            selectedTextColor: root.ink
+            onLinkActivated: link => {
+                if (/^https?:\/\//i.test(link))
+                    Qt.openUrlExternally(link);
+            }
+            onSelectedTextChanged: root.chosen(prose)
+
+            TapHandler {
+                onTapped: root.tapped(prose)
+            }
+            HoverHandler {
+                enabled: prose.hoveredLink !== ""
+                cursorShape: Qt.PointingHandCursor
+            }
+            MarkdownInk {
+                objectName: "markdownInk"
+                document: prose.textDocument
+                colours: root.elementInk
+                markdown: prose.part?.text ?? ""
+            }
+        }
+    }
+
+    // code, on glass, with a key to copy it
+    Component {
+        id: codePart
+
+        Display {
+            id: glass
+
+            readonly property Item part: parent
+            width: root.width
+            implicitHeight: codeText.height + padY * 2
+            padX: root.u(10)
+            padY: root.u(8)
 
             TextEdit {
-                id: prose
+                id: codeText
 
-                objectName: "replyProse"
-                visible: !part.modelData.code
-                width: parent.width
-                textFormat: TextEdit.MarkdownText
-                // (its words come from MarkdownInk below, never through
-                // `text`: Qt's own way in takes HTML and fetches pictures)
-                wrapMode: part.modelData.long ? TextEdit.WrapAnywhere : TextEdit.Wrap
-                color: root.ink
-                palette.link: root.elementInk.link
-                font.family: root.face
-                font.pixelSize: root.px
-                font.weight: Font.Medium
+                objectName: "replyCode"
+                width: parent.width - root.u(18)
+                textFormat: TextEdit.RichText
+                text: glass.part ? Highlight.html(glass.part.text, glass.part.lang, root.codeInk) : ""
+                wrapMode: TextEdit.WrapAnywhere
+                color: Colours.displayText
+                font.family: root.codeFace
+                font.pixelSize: root.codePx
                 renderType: TextEdit.NativeRendering
                 readOnly: true
                 selectByMouse: true
-                selectionColor: root.selection
-                selectedTextColor: root.ink
-                onLinkActivated: link => {
-                    if (/^https?:\/\//i.test(link))
-                        Qt.openUrlExternally(link);
-                }
-                onSelectedTextChanged: root.chosen(prose)
+                selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
+                selectedTextColor: Colours.displayText
+                onSelectedTextChanged: root.chosen(codeText)
 
                 TapHandler {
-                    onTapped: root.tapped(prose)
-                }
-                HoverHandler {
-                    enabled: prose.hoveredLink !== ""
-                    cursorShape: Qt.PointingHandCursor
-                }
-                MarkdownInk {
-                    objectName: "markdownInk"
-                    document: prose.textDocument
-                    colours: root.elementInk
-                    markdown: part.modelData.code ? "" : part.modelData.text
+                    onTapped: root.tapped(codeText)
                 }
             }
-            // code, on glass, with a key to copy it
-            Display {
-                id: glass
+            Icon {
+                anchors.right: parent.right
+                text: codeCopied.running ? "check" : "content_copy"
+                size: 12
+                color: codeCopy.containsMouse ? Colours.displayText : Colours.displayLabel
 
-                visible: part.modelData.code
-                width: parent.width
-                implicitHeight: codeText.height + padY * 2
-                padX: root.u(10)
-                padY: root.u(8)
+                MouseArea {
+                    id: codeCopy
 
-                TextEdit {
-                    id: codeText
-
-                    objectName: "replyCode"
-                    width: parent.width - root.u(18)
-                    textFormat: TextEdit.RichText
-                    text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.codeInk) : ""
-                    wrapMode: TextEdit.WrapAnywhere
-                    color: Colours.displayText
-                    font.family: root.codeFace
-                    font.pixelSize: root.codePx
-                    renderType: TextEdit.NativeRendering
-                    readOnly: true
-                    selectByMouse: true
-                    selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
-                    selectedTextColor: Colours.displayText
-                    onSelectedTextChanged: root.chosen(codeText)
-
-                    TapHandler {
-                        onTapped: root.tapped(codeText)
+                    anchors.fill: parent
+                    anchors.margins: -root.u(5)
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        Sounds.play("copy");
+                        Quickshell.execDetached(["wl-copy", "--", glass.part?.text ?? ""]);
+                        codeCopied.restart();
+                        root.copied();
                     }
                 }
-                Icon {
-                    anchors.right: parent.right
-                    text: codeCopied.running ? "check" : "content_copy"
-                    size: 12
-                    color: codeCopy.containsMouse ? Colours.displayText : Colours.displayLabel
+                Timer {
+                    id: codeCopied
 
-                    MouseArea {
-                        id: codeCopy
-
-                        anchors.fill: parent
-                        anchors.margins: -root.u(5)
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Sounds.play("copy");
-                            Quickshell.execDetached(["wl-copy", "--", part.modelData.text]);
-                            codeCopied.restart();
-                            root.copied();
-                        }
-                    }
-                    Timer {
-                        id: codeCopied
-
-                        interval: 1200
-                    }
+                    interval: 1200
                 }
             }
         }
