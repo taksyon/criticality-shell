@@ -495,6 +495,15 @@ def check_reader_holds_pictures_to_a_budget(rig):
         _open(rig, "many.md", " ".join("![f%d](pics/dot.png)" % n for n in range(64)) + "\n\nthe end\n")
         got = rig.wait_for(lambda: (lambda b: b if b["inks"] == 2 else None)(rig.probe(BUDGET)), 10, what="two paragraphs")
         assert got["drawn"] == 64 and got["budget"] == [64, 64 * 40 * 20, 0], "the first paragraph did not get the budget whole: %r" % got
+        # ... and an earlier paragraph grown while nothing was refused yet
+        # still comes first: 1 and 63 fill the budget, then the first is 2
+        rest = " ".join("![b%d](pics/dot.png)" % n for n in range(63)) + "\n\nthe end\n"
+        _open(rig, "many.md", "![a0](pics/dot.png)\n\n" + rest)
+        rig.wait_for(lambda: (lambda b: b["inks"] == 3 and b["budget"] == [64, 64 * 40 * 20, 0])(rig.probe(BUDGET)), 10, what="1 and 63 pictures")
+        _open(rig, "many.md", "![a0](pics/dot.png) ![a1](pics/dot.png)\n\n" + rest)
+        rig.wait_for(lambda: rig.probe(BUDGET)["budget"] == [64, 64 * 40 * 20, 1], 10, what="one picture refused")
+        words = "\n".join(rig.probe(WORDS % (PANE, "replyProse")))
+        assert "a1" not in words and "b62" in words, "a later paragraph kept the room an earlier one grew into: %r" % words[:200]
         rig.shot("reader-budget")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
         return "500 pictures laid out in %.1f s" % took

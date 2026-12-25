@@ -191,39 +191,52 @@ Column {
     // it gives back what it drew of the page's pictures before any other
     // takes; and once some were refused, every paragraph from the first
     // change on is laid out again, so the room goes to the first ones.
+    // What nothing refused before may refuse now (an earlier paragraph
+    // grown while a later one kept its share): then the paragraphs from
+    // the first change are laid out once more, in order.
     function refresh(): void {
         const now = parts(text);
-        if (html) {
-            let first = 0;
-            while (first < kept.count && first < now.length && kept.get(first).code === now[first].code && kept.get(first).text === now[first].text)
-                first++;
-            const all = pictureBudget.refused > 0;
-            for (let i = first; i < kept.count; i++) {
+        const empty = (from, all) => {
+            for (let i = from; i < kept.count; i++) {
                 const was = kept.get(i);
                 const p = now[i];
                 if (!was.code && (all || !p || p.code || was.text !== p.text))
                     kept.setProperty(i, "text", "");
             }
-        }
-        for (let i = 0; i < now.length; i++) {
-            const p = now[i];
-            if (i >= kept.count) {
-                kept.append(p);
-                continue;
+        };
+        const fill = () => {
+            for (let i = 0; i < now.length; i++) {
+                const p = now[i];
+                if (i >= kept.count) {
+                    kept.append(p);
+                    continue;
+                }
+                const was = kept.get(i);
+                // (the kind first: a part turned to code is made again as
+                // code, not filled in as prose a moment)
+                if (was.code !== p.code) {
+                    kept.set(i, p);
+                    continue;
+                }
+                for (const k of ["text", "lang", "long"])
+                    if (was[k] !== p[k])
+                        kept.setProperty(i, k, p[k]);
             }
-            const was = kept.get(i);
-            // (the kind first: a part turned to code is made again as
-            // code, not filled in as prose a moment)
-            if (was.code !== p.code) {
-                kept.set(i, p);
-                continue;
-            }
-            for (const k of ["text", "lang", "long"])
-                if (was[k] !== p[k])
-                    kept.setProperty(i, k, p[k]);
+            if (kept.count > now.length)
+                kept.remove(now.length, kept.count - now.length);
+        };
+        let first = 0;
+        const all = pictureBudget.refused > 0;
+        if (html) {
+            while (first < kept.count && first < now.length && kept.get(first).code === now[first].code && kept.get(first).text === now[first].text)
+                first++;
+            empty(first, all);
         }
-        if (kept.count > now.length)
-            kept.remove(now.length, kept.count - now.length);
+        fill();
+        if (html && !all && pictureBudget.refused > 0) {
+            empty(first, true);
+            fill();
+        }
     }
     onTextChanged: refresh()
     onHtmlChanged: refresh()
