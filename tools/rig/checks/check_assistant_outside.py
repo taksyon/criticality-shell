@@ -12,9 +12,10 @@ name or its first message, newest first; Syncthing's conflict copies,
 subagent and sidechain transcripts, a slash command alone and scratch
 projects under /tmp left out; an archive entry with the same session shown
 once, as the archive has it; the chat tab's history lists its own folder's
-alone; the cap. A row clicked shows the conversation rebuilt from the
-transcript, and the next message resumes that session in its folder;
-nothing is written under projects. The bin leaves one out from then on.
+alone; the cap; both histories asked at once, each list under its own. A
+row clicked shows the conversation rebuilt from the transcript, and the
+next message resumes that session in its folder; nothing is written
+under projects. The bin leaves one out from then on.
 """
 
 import contextlib
@@ -245,3 +246,21 @@ def check_opened_conversation_resumes_there(rig):
         rig.wait_for(lambda: S_WORK in rig.read_state("assistant-archive.json", {}).get("hidden", []), 5, what="hidden in the archive file")
         assert "why is the fan loud" not in [t for t, _ in rig.probe(TITLES % "code")]
         assert tree(projects) == before, "something under projects changed"
+
+
+def check_two_listings_back_to_back(rig):
+    """The chat tab's history and the code tabs' asked for at once: the
+    second waits for the first's output, and each list is filed under its
+    own history (the one the listing was made for, not the one asked
+    next)."""
+    with scene(rig):
+        fixtures(rig)
+        lists = rig.probe("Assistant.outsideLists")
+        rig.probe("(Assistant.outside = {chat: [], code: []}, Assistant.lookOutside('chat'), Assistant.lookOutside('code'), true)")
+        rig.wait_for(lambda: rig.probe("Assistant.outsideLists") >= lists + 2, 10, what="both listings made")
+        rig.settle(0.5)
+        assert rig.probe("Assistant.outsideLists") == lists + 2, "listed more than twice"
+        chat = [o["session"] for o in rig.probe("Assistant.outside.chat")]
+        code = sorted(o["session"] for o in rig.probe("Assistant.outside.code"))
+        assert chat == [S_CHAT], chat
+        assert code == sorted([S_THERE, S_WORK, S_NAMED, S_KEPT]), code

@@ -3476,7 +3476,7 @@ Singleton {
     // folder alone; "code": every other, but the namer's), at most
     // assistant.outsideSessions, leaving out the sessions its archive has.
     function lookOutside(scope: string): void {
-        if (lister.running) {
+        if (lister.running || !lister.read) {
             lister.next = scope;
             return;
         }
@@ -3533,17 +3533,27 @@ Singleton {
     Process {
         id: lister
 
+        // the scope of the listing that runs: set with its command, and
+        // changed only once its output is read
         property string scope: ""
         // asked for while one ran: made once it is done
         property string next: ""
+        // the output of the last one started is read: the next waits for
+        // that as well as the exit, two signals whose order is
+        // Quickshell's (cleared once it starts, so one that never starts
+        // holds nothing up)
+        property bool read: true
 
-        onRunningChanged: {
-            if (!running && next !== "") {
-                const n = next;
-                next = "";
-                root.lookOutside(n);
-            }
+        function advance(): void {
+            if (running || !read || next === "")
+                return;
+            const n = next;
+            next = "";
+            root.lookOutside(n);
         }
+
+        onStarted: read = false
+        onRunningChanged: advance()
         stdout: StdioCollector {
             onStreamFinished: {
                 let got = null;
@@ -3557,6 +3567,8 @@ Singleton {
                 else
                     Logger.warn("assistant", `Claude Code's past conversations in ${root.projectsDir} could not be listed`);
                 root.outsideLists++;
+                lister.read = true;
+                lister.advance();
             }
         }
     }
