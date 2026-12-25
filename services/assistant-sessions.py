@@ -23,7 +23,7 @@ a file whose records are a sidechain), one with no message of yours in
 its head (a slash command does not count), a session given with --not, and scratch projects under /tmp
 (-tmp-*) unless they are --keep or in it (the home directory, as a
 project name: a home under /tmp is not scratch). --only lists those
-projects alone; --except leaves those out.
+projects alone, wherever they are; --except leaves those out.
 
 `read` prints one JSON object, the conversation in the shell's own shape
 for a tab's log: {"session", "dir", "first", "log": [{role, body, tag,
@@ -97,6 +97,7 @@ def head(path):
     if len(data) == HEAD:
         lines = lines[:-1]
     custom = ai = first = cwd = where = ""
+    side = None
     for line in lines:
         try:
             o = json.loads(line)
@@ -104,8 +105,11 @@ def head(path):
             continue
         if not isinstance(o, dict):
             continue
-        if o.get("isSidechain") is True:
-            return None
+        # (a subagent's transcript: its first message is a sidechain's)
+        if side is None and "isSidechain" in o:
+            side = o["isSidechain"] is True
+            if side:
+                return None
         t = o.get("type")
         if t == "custom-title" and o.get("customTitle"):
             custom = str(o["customTitle"])
@@ -152,7 +156,7 @@ def listing(projects, cap, only, leave, keep, skip):
             continue
         if d.name in leave:
             continue
-        if d.name.startswith("-tmp-") and not (keep and (d.name == keep or d.name.startswith(keep + "-"))):
+        if not only and d.name.startswith("-tmp-") and not (keep and (d.name == keep or d.name.startswith(keep + "-"))):
             continue
         try:
             entries = list(os.scandir(d.path))
