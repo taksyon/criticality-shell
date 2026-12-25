@@ -1,48 +1,70 @@
-// modules/assistant/Markdown.qml
+// components/Markdown.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
 import qs.config
 import qs.services
-import qs.components
 import "Highlight.js" as Highlight
 
-// Markdown laid out to read, as the assistant shows Claude's replies: a
-// paragraph at a time (Text gives Markdown's no room between them), each
-// fenced block of code on glass as written, in the colours of the
-// language its fence names (Highlight.js), with a key to copy it. Made
-// safe first: outside code a `<` is spelt out, so no HTML is taken as
-// HTML, and a picture becomes its link, so nothing is fetched. Shared by
-// the assistant's replies and the shift log's notes page.
+// Markdown laid out to be read: the assistant's replies, the document
+// reader's pages and the shift log's notes. Cut where it is laid out apart: each paragraph (Text
+// gives Markdown's no room between them), and each fenced block of code,
+// which goes on the display glass as written, in the colours of the
+// language its fence names (Highlight.js), with a key to copy it. A `<`
+// outside code is spelt out, so no HTML is taken as HTML, and a picture
+// becomes its link, so nothing is fetched from wherever the text says.
+// A link opens only when it is http or https.
 Column {
     id: root
 
+    // the Markdown
     property string text: ""
     property string face: Tokens.font.mono
     property int px: Tokens.font.body
     property string codeFace: Tokens.font.mono
     property int codePx: Tokens.font.small
+    // the colour of the words, and of what is selected
     property color ink: Colours.text
-    // sizes as a form window's (Tokens.t, the text size) or the frame's
-    // (Tokens.s)
+    property color selection: Colours.alpha(Colours.coolant, 0.35)
+    // sizes as a form window's (Tokens.t, the text size: the shift log's
+    // notes) or the frame's (Tokens.s: the assistant, the reader)
     property bool form: false
 
-    // a press on words (tapped), their selection changing (chosen), a
-    // block's code copied
+    // a press on words that can be selected, and a change to what is
+    // selected in them (`words` is the TextEdit)
     signal tapped(TextEdit words)
     signal chosen(TextEdit words)
+    // the copy key on a block of code was clicked
     signal copied
 
     function u(n: real): real {
         return form ? Tokens.t(n) : Tokens.s(n);
     }
 
+    spacing: u(8)
+
+    // the code's colours, on the display glass (dark in every scheme, so
+    // the light schemes' darker inks give way to brighter ones there)
+    readonly property var codeInk: ({
+            text: String(Colours.displayText),
+            keyword: String(Colours.isLight ? "#c99bff" : Colours.mauve),
+            string: String(Colours.displayUranium),
+            number: String(Colours.isLight ? "#ffa66b" : Colours.peach),
+            comment: String(Colours.displayLabel),
+            fn: String(Colours.isLight ? "#7cb4ff" : Colours.blue),
+            type: String(Colours.displayHazard),
+            key: String(Colours.displayCoolant),
+            add: String(Colours.displayUranium),
+            del: String(Colours.displayAccent),
+            meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
+        })
+
     function safe(md: string): string {
         return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
     }
 
-    // the text cut where it is laid out apart [{code, text, lang}]
+    // [{code, text, lang}]
     function parts(md: string): var {
         const out = [];
         const prose = t => {
@@ -69,24 +91,6 @@ Column {
         prose(md.slice(at));
         return out;
     }
-
-    // the code's colours, on the display glass (dark in every scheme, so
-    // the light schemes' darker inks give way to brighter ones there)
-    readonly property var codeInk: ({
-            text: String(Colours.displayText),
-            keyword: String(Colours.isLight ? "#c99bff" : Colours.mauve),
-            string: String(Colours.displayUranium),
-            number: String(Colours.isLight ? "#ffa66b" : Colours.peach),
-            comment: String(Colours.displayLabel),
-            fn: String(Colours.isLight ? "#7cb4ff" : Colours.blue),
-            type: String(Colours.displayHazard),
-            key: String(Colours.displayCoolant),
-            add: String(Colours.displayUranium),
-            del: String(Colours.displayAccent),
-            meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
-        })
-
-    spacing: u(8)
 
     Repeater {
         model: root.parts(root.text)
@@ -116,7 +120,7 @@ Column {
                 renderType: TextEdit.NativeRendering
                 readOnly: true
                 selectByMouse: true
-                selectionColor: Colours.alpha(Colours.coolant, 0.35)
+                selectionColor: root.selection
                 selectedTextColor: root.ink
                 onLinkActivated: link => {
                     if (/^https?:\/\//i.test(link))

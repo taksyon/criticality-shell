@@ -8,7 +8,6 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.settings
-import qs.modules.assistant
 
 // THE SHIFT LOG: the operator's logbook and the work orders
 // (services/ShiftLog).

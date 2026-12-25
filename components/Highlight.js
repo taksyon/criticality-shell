@@ -1,7 +1,7 @@
-// modules/assistant/Highlight.js
+// components/Highlight.js
 .pragma library
 
-// Syntax colours for the code Claude writes in the assistant's replies.
+// Syntax colours for the code in Markdown the shell lays out (Markdown.qml).
 //
 //   html(code, lang, ink)   rich text (spans in a pre-wrap div) for a Text
 //                           with textFormat RichText

@@ -73,6 +73,22 @@ Singleton {
             detail: "Procedures: the text editor"
         },
         ShellApp {
+            key: "reader"
+            name: "READER"
+            icon: "article"
+            words: "markdown md document notes readme viewer"
+            about: "Read a Markdown file, or edit it as text"
+            lamp: Colours.coolant
+            holder: Reader
+            flag: "windowOpen"
+            opens: () => Reader.show("")
+            window: "qs.modules.reader.ReaderWindow"
+            title: "Document control"
+            command: "md"
+            commandIcon: "article"
+            detail: "Document control: a Markdown file, laid out or as text"
+        },
+        ShellApp {
             key: "assistant"
             name: "ASSISTANT"
             icon: "forum"

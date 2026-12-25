@@ -32,6 +32,7 @@
     "window_processes": 2,
     "window_netmon": 2,
     "window_units": 2,
+    "window_reader": 2,
     "window_storage": 2,
     "window_hardware": 2,
     "window_displays": 2,

@@ -58,8 +58,8 @@ CASES = [
     (["modules/tools/HashWindow.qml"],
      ["check_windows.check_window_hash", "check_windows.check_escape_leaves_hash", "check_windows.check_window_hash_closed_by_you"],
      ["check_terminal.*", "check_assistant_sure.*"], False),
-    # the assistant's code highlighter (the change of commit cb766f0)
-    (["modules/assistant/Highlight.js"], ["check_assistant_code.*"], ["check_bay_edge.*", "check_variants.*"], False),
+    # the Markdown reader's pane
+    (["modules/reader/ReaderPane.qml"], ["check_reader.*", "check_windows.check_window_reader"], ["check_bay_edge.*"], False),
     # the shift log's pane
     (["modules/shiftlog/ShiftLogPane.qml"],
      ["check_shiftlog.*", "check_windows.check_window_shiftlog", "check_windows.check_escape_leaves_shiftlog"],

@@ -110,6 +110,19 @@ Item {
                 fits: true,
                 editor: true
             });
+        // the shell's own Markdown reader, for a Markdown file
+        const reader = "Document control (the shell's Markdown reader)";
+        if (/\.(md|markdown)$/i.test(path) && (q === "" || reader.toLowerCase().includes(q)))
+            out.push({
+                entry: {
+                    id: "",
+                    name: reader,
+                    reader: true
+                },
+                fits: true,
+                // (the shell's own: no default to make of it)
+                editor: true
+            });
         for (const id of ids) {
             const e = byId[id];
             if (e && !used[e.id] && (q === "" || e.name.toLowerCase().includes(q))) {
@@ -134,6 +147,11 @@ Item {
         if (!e)
             return;
         Sounds.play("key-down", 0.7);
+        if (e.reader) {
+            Reader.show(path);
+            close();
+            return;
+        }
         if (e.id === "") {
             Procedures.show("");
             Procedures.open(path, -1, 0);

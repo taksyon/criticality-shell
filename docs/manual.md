@@ -1964,7 +1964,7 @@ opens, a long press picks the row and opens the menu.
 (`xdg-open`), or in [Procedures](#procedures-text-editor) when
 `editor.openText` is on and the file is text (found out off the main
 thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
-**Open with…** lists the shell's editor, then the applications that say
+**Open with…** lists Document control for a Markdown file and the shell's editor, then the applications that say
 they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
 default for the type.
@@ -2911,6 +2911,33 @@ gets asked when it is floated, tiled, pinned, sent to a workspace or let
 go of, and every few seconds while it has the keyboard: one moved a moment
 before the shell went may come back where it was just before. A place that is on no screen any more is not
 gone back to.
+
+## Document control (Markdown reader)
+
+DOCUMENT CONTROL (READER on the apparatus rack, `:md` in the launcher) is
+a bare reader for Markdown files. The page is laid out by the same
+renderer as the assistant's replies (`components/Markdown.qml`): headings,
+lists, emphasis, links (only http and https ones open, in the browser),
+and fenced code on the display glass in its language's colours, with a
+key to copy it. As in the assistant, HTML in the file is shown as written
+and pictures become their links: nothing is fetched.
+
+- **EDIT** (Ctrl+E) swaps the page for the file's plain text in a box on
+  the glass; **READ** swaps back. The header's lamp and line go amber
+  with UNSAVED while the box differs from the file.
+- **SAVE** (Ctrl+S) writes the box back to the file, whole. A file that
+  is not there yet is made by the first save. A change made to the file
+  elsewhere is read again; unsaved typing stays in the box.
+- The line under the header is the file's path: type another and press
+  Enter to open it (`~` is your home folder).
+- From Fuel handling: **Open with…** on a `.md` or `.markdown` file lists
+  Document control first.
+- Escape does nothing here; the window shuts by its close or the IPC call.
+
+```
+crit-shell ipc call reader toggle | open | close
+crit-shell ipc call reader file ~/notes/plan.md
+```
 
 ## Procedures (text editor)
 

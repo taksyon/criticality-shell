@@ -78,6 +78,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `RackState.qml`: What the apparatus rack remembers ($XDG_STATE_HOME/criticality/apps.json): how its keys are shown (a grid of keys or a list of rows), the order they ...
 - `Radiation.qml`: The area radiation monitor: a mock Geiger-Müller tube in the plant (see Plant.qml)
 - `Radios.qml`: Bluetooth's power switch, and Blueman's tools where it is installed
+- `Reader.qml`: DOCUMENT CONTROL, the Markdown reader (modules/reader): the file it has open, read and written whole through a FileView, and whether its window is up
 - `Recorder.qml`: Screen recording, with wf-recorder: the focused screen, or a region picked with slurp, optionally with what's playing (the default output's monitor) ...
 - `Reserved.qml`: The screen edges the frame and the bar keep clear of windows
 - `Safety.qml`: The safety record: days since the last unplanned shutdown, for the sign on the plant power panel
@@ -133,6 +134,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Glide.qml`: A smooth run with no detent or knock (Tokens.anim.strokes.slide): for things that follow your hand, like the dashboard's pages under a swipe
 - `GlitchHit.qml`: The bar rail's glitch, turned well down, for a plate on the move: enough to catch the eye, not enough to get in the way
 - `HazardStripes.qml`: Diagonal hazard striping, as round the SCRAM guard
+- `Highlight.js`: Syntax colours for the code in Markdown the shell lays out (Markdown.qml)
 - `HoldButton.qml`: Press and hold to confirm (from the SDDM plant-power panel): a bar fills while held; let go early to cancel
 - `Icon.qml`: A Material Symbols glyph by ligature name ("volume_up", "wifi", ...)
 - `Key.qml`: A hardware push key: a cut-corner cap on a dark skirt, so it stands proud of the panel
@@ -142,6 +144,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Lift.qml`: Something on the bar that flashes or ticks, drawn in a small window of its own while it does
 - `ListRow.qml`: One selectable line in a popout list (networks, devices, sinks)
 - `MachinedPlate.qml`: A drawer plate machined out of the frame: braced into it with angled gussets, its far corners cut (one in two steps), a keyed notch along the outer ...
+- `Markdown.qml`: Markdown laid out to be read: the assistant's replies, the document reader's pages and the shift log's notes
 - `OperatorBadge.qml`: The operator on shift: a hexagonal photo (or their initial), full name from the passwd entry, and the login name as their ID
 - `Panel.qml`: A control-board panel: a cut-corner plate (square at the top left, where the coloured tab sits), a wide-tracked title, a dim tag on the right, a pair ...
 - `Plate.qml`: A dark instrument plate with a 1px edge and two corners cut
@@ -176,8 +179,6 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `AssistantPane.qml`: The assistant's pane: Claude (services/Assistant.qml, through the Claude Code CLI and its sign-in), as the plate out of the frame shows it ...
 - `AssistantPlate.qml`: The assistant: a tall plate driven out of the right side of the frame, with Claude on it (AssistantPane.qml is what it shows: the two tabs, the ...
 - `AssistantWindow.qml`: THE ASSISTANT in a window of its own (AssistantPane.qml is what it shows, as the plate out of the frame does): Claude where a window can go, on any ...
-- `Highlight.js`: Syntax colours for the code Claude writes in the assistant's replies
-- `Markdown.qml`: Markdown laid out to read, as the assistant shows Claude's replies: a paragraph at a time (Text gives Markdown's no room between them), each fenced ...
 
 ### modules/background
 
@@ -403,6 +404,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `NetworkPane.qml`: NETWORK SETTINGS: what the network popout leaves out, in a window of its own
 - `NetworkWindow.qml`: NETWORK SETTINGS in a window of its own (NetworkPane.qml is what it shows; the settings window shows the same as a page)
 - `Nm.qml`: NetworkManager as nmcli reports it, for the network window: devices with their addresses, and the saved connection profiles
+
+### modules/reader
+
+- `ReaderPane.qml`: DOCUMENT CONTROL: a Markdown file, laid out as the assistant lays out its replies (components/Markdown.qml), under a header with the file's name and ...
+- `ReaderWindow.qml`: DOCUMENT CONTROL, the Markdown reader, in a window of its own (ReaderPane.qml is what it shows)
 
 ### modules/rig
 
@@ -690,6 +696,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_netmon.py`: Effluent, the network monitor: a picked socket that closes stays on show as it last was, marked CLOSED, and can still be trusted
 - `check_plates.py`: The frame's plates, as services/ShellPlates.qml lists them once
 - `check_rail.py`: The dashboard and launch control run out on a rail and lock: the leading edge flashes as a whole stroke puts the plate home (RailLock), the plate ...
+- `check_reader.py`: DOCUMENT CONTROL, the Markdown reader: `reader file <path>` opens its window on the file, laid out by the shared Markdown renderer (a heading read ...
 - `check_recorder.py`: Recording a region: slurp's picker shows, a drag picks the region, and wf-recorder records it to a file
 - `check_resize_hold.py`: A heavy window being resized (windows.holdTextOnResize): the editor's text keeps its width while a series of resizes comes in and is laid out again ...
 - `check_rig.py`: The rig's own hands: keys, the pointer, the stand-in commands, a restart, and the shell's sandbox
@@ -739,6 +746,7 @@ function. Where each target is handled:
 - `services/Polkit.qml`: polkit
 - `services/Procedures.qml`: editor
 - `services/Processes.qml`: processes
+- `services/Reader.qml`: reader
 - `services/Recorder.qml`: record
 - `services/Scroll.qml`: scroll
 - `services/Session.qml`: session
