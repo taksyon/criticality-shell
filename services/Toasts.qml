@@ -50,10 +50,20 @@ Singleton {
         property bool held: false
     }
 
+    // how many are counting down: a toast that stays until put away, or one
+    // held under the pointer, needs no tick
+    property int counting: 0
+    function recount(): void {
+        counting = toasts.filter(t => t.timeout > 0 && !t.held).length;
+    }
+    onToastsChanged: recount()
+
     Component {
         id: toastComp
 
-        Toast {}
+        Toast {
+            onHeldChanged: root.recount()
+        }
     }
 
     function show(title: string, message: string, icon: string, level: string, timeout: int, from): QtObject {
@@ -110,7 +120,7 @@ Singleton {
 
     // counts the toasts down while any are up
     Timer {
-        running: root.toasts.length > 0
+        running: root.counting > 0
         interval: 50
         repeat: true
         onTriggered: {
