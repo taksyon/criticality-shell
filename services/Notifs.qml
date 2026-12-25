@@ -20,13 +20,17 @@ import qs.config
 Singleton {
     id: root
 
-    // Entry objects, newest first
-    property var list: []
+    // the record, a model of entry objects, newest first (C++: a new one is
+    // a row inserted, and the counts below are kept as entries change)
+    readonly property alias history: record
+    // the same as a list, for scripts and lookups; views take the model
+    // (an alias: made into a list only when it is read)
+    readonly property alias list: record.values
     // those popping up, newest first (the first notifications.maxPopups show)
-    readonly property var popups: list.filter(e => e.popup).slice(0, Math.max(1, Config.notifications.maxPopups))
-    readonly property int unread: list.filter(e => !e.read).length
+    readonly property alias popups: record.popups
+    readonly property alias unread: record.unread
     // an unread critical one: the bar lamp flashes for it
-    readonly property bool alarm: list.some(e => !e.read && e.critical)
+    readonly property alias alarm: record.alarm
     // popups held back (critical ones still come); kept across restarts
     property bool silenced: false
     // the log is open somewhere: nothing pops up, it's all in there
@@ -63,23 +67,20 @@ Singleton {
     function dismiss(e: QtObject): void {
         if (!e)
             return;
-        list = list.filter(x => x !== e);
+        history.remove(e);
         e.notification?.dismiss();
         e.destroy(1000);
     }
 
     function clear(): void {
-        const all = list;
-        list = [];
-        for (const e of all) {
+        for (const e of history.clear()) {
             e.notification?.dismiss();
             e.destroy(1000);
         }
     }
 
     function markRead(): void {
-        for (const e of list)
-            e.read = true;
+        history.markAllRead();
     }
 
     // (refused while notifications.json can't be read: nothing changes)
@@ -88,9 +89,7 @@ Singleton {
             return;
         silenced = on;
         if (on)
-            for (const e of list)
-                if (!e.critical)
-                    e.popup = false;
+            history.endPopups(true);
         store.save({
             silenced: silenced
         });
@@ -152,23 +151,25 @@ Singleton {
         const e = entryComponent.createObject(root, {
             notification: n
         });
-        let next = [e, ...list];
-        const max = Math.max(1, Config.notifications.history);
-        while (next.length > max) {
-            const old = next.pop();
+        for (const old of history.prepend(e)) {
             old.notification?.dismiss();
             old.destroy(1000);
         }
-        list = next;
         // held popups are quiet too, but for a critical one
         if (!silenced || e.critical)
             Sounds.play("notify");
     }
 
     onLogOpenChanged: if (logOpen) {
-        for (const e of list)
-            e.popup = false;
+        history.endPopups(false);
         markRead();
+    }
+
+    NotifHistory {
+        id: record
+
+        limit: Math.max(1, Config.notifications.history)
+        popupLimit: Math.max(1, Config.notifications.maxPopups)
     }
 
     LazyLoader {
@@ -189,7 +190,7 @@ Singleton {
             Component.onCompleted: {
                 // after a reload, pick the ones still open back up
                 for (const n of trackedNotifications.values)
-                    if (!root.list.some(e => e.notification === n))
+                    if (!record.values.some(e => e.notification === n))
                         root.add(n);
             }
         }

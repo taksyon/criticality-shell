@@ -151,11 +151,11 @@ Panel {
 
         // every event off the record, in the log as here
         Key {
-            visible: Notifs.list.length > 0
+            visible: Notifs.history.count > 0
             Layout.fillWidth: true
             Layout.topMargin: Tokens.s(4)
             Layout.preferredHeight: Tokens.s(34)
-            text: Notifs.list.length > root.latest.length ? `CLEAR ALL ${Notifs.list.length}` : "CLEAR ALL"
+            text: Notifs.history.count > root.latest.length ? `CLEAR ALL ${Notifs.history.count}` : "CLEAR ALL"
             fontSize: Tokens.font.tiny
             onClicked: Notifs.clear()
         }
@@ -175,7 +175,7 @@ Panel {
 
             Txt {
                 Layout.fillWidth: true
-                text: Notifs.list.length > root.latest.length ? `+${Notifs.list.length - root.latest.length} MORE IN THE LOG` : "SWIPE → TO DISMISS"
+                text: Notifs.history.count > root.latest.length ? `+${Notifs.history.count - root.latest.length} MORE IN THE LOG` : "SWIPE → TO DISMISS"
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny - 1

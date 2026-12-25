@@ -184,7 +184,7 @@ Item {
                     Txt {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Notifs.list.length === 1 ? "1 EVENT" : Notifs.list.length + " EVENTS"
+                        text: Notifs.history.count === 1 ? "1 EVENT" : Notifs.history.count + " EVENTS"
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -214,7 +214,7 @@ Item {
                         height: Tokens.s(34)
                         text: "CLEAR ALL"
                         fontSize: Tokens.font.tiny
-                        enabled: Notifs.list.length > 0
+                        enabled: Notifs.history.count > 0
                         onClicked: Notifs.clear()
                     }
                 }
@@ -233,16 +233,25 @@ Item {
                         clip: true
                         spacing: Tokens.s(8)
                         boundsBehavior: Flickable.StopAtBounds
-                        model: ScriptModel {
-                            values: Notifs.list
-                        }
+                        // (a model: a new event is a row inserted, and only
+                        // the cards in view are made, then handed on as the
+                        // log scrolls)
+                        model: Notifs.history
+                        reuseItems: true
 
+                        // (`entry` is the model's role)
                         delegate: Card {
-                            required property QtObject modelData
+                            id: card
 
                             width: list.width - Tokens.s(6)
-                            entry: modelData
                             now: root.now
+
+                            // a card handed on after its own was swiped or
+                            // slid away starts in place
+                            ListView.onReused: {
+                                card.x = 0;
+                                card.reset();
+                            }
                         }
 
                         remove: Transition {
@@ -278,7 +287,7 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
-                        visible: Notifs.list.length === 0
+                        visible: Notifs.history.count === 0
                         spacing: Tokens.s(10)
 
                         Icon {
@@ -342,7 +351,7 @@ Item {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape)
                 root.close();
-            else if (event.key === Qt.Key_Delete && Notifs.list.length > 0)
+            else if (event.key === Qt.Key_Delete && Notifs.history.count > 0)
                 Notifs.clear();
             else
                 return;

@@ -67,6 +67,15 @@ Item {
         }
     }
 
+    // back in place and whole (a delegate handed on to another entry)
+    function reset(): void {
+        settle.stop();
+        swiping = true;
+        travel = 0;
+        gone = false;
+        swiping = false;
+    }
+
     Timer {
         id: settle
 
