@@ -2193,9 +2193,10 @@ cross, a right-click or a two-finger swipe to the right dismisses it. Critical o
 striping and stay until dismissed.
 
 A notification is written by whatever sent it, so the card takes little on
-trust: the body keeps its bold, italics and links, but a picture named in
-it is dropped, a picture or icon is only ever a file on this machine, and a
-link opens only if it is a web or mail address. The summary, like every
+trust: the body keeps its bold, italics, underlining, line breaks and
+links, and every other mark in it is shown as written, so a picture named
+in it is never fetched; a picture or icon is only ever a file on this
+machine, and a link opens only if it is a web or mail address. The summary, like every
 other text the shell shows from outside (window titles, network names,
 tracks, calendar entries), is shown as plain text.
 
@@ -2667,7 +2668,9 @@ HTML and XML, CSS and diffs; a `text` block, or `txt`, `plain`,
 shown as written, uncoloured; any other name gets strings, numbers, comments
 and the common keywords), and a key on each
 message (under the pointer) copies the whole of it. Links open in the
-browser; pictures in a reply are shown as links and never fetched.
+browser; pictures in a reply are shown as links and never fetched, and
+HTML in a reply is shown as written (Qt's own parser is asked what is a
+picture, and takes no HTML: a reply cannot talk its way round that).
 
 | Key | Does |
 |---|---|

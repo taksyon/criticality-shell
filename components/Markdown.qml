@@ -12,9 +12,10 @@ import "Highlight.js" as Highlight
 // reader's pages and the shift log's notes. Cut where it is laid out apart: each paragraph (Text
 // gives Markdown's no room between them), and each fenced block of code,
 // which goes on the display glass as written, in the colours of the
-// language its fence names (Highlight.js), with a key to copy it. A `<`
-// outside code is spelt out, so no HTML is taken as HTML, and a picture
-// becomes its link, so nothing is fetched from wherever the text says.
+// language its fence names (Highlight.js), with a key to copy it. No
+// HTML is taken as HTML, and a picture becomes its link, so nothing is
+// fetched from wherever the text says: MarkdownInk (C++) lays the words
+// out, and asks Qt's own parser rather than a pattern what is a picture.
 // A link opens only when it is http or https. Headings, lists, links,
 // quotes, tables, inline code, strong and emphasised words each take a
 // colour of their own (assistant.markdown, MarkdownInk).
@@ -94,10 +95,6 @@ Column {
         };
     }
 
-    function safe(md: string): string {
-        return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
-    }
-
     // [{code, text, lang}]
     function parts(md: string): var {
         const out = [];
@@ -144,7 +141,8 @@ Column {
                 visible: !part.modelData.code
                 width: parent.width
                 textFormat: TextEdit.MarkdownText
-                text: part.modelData.code ? "" : root.safe(part.modelData.text)
+                // (its words come from MarkdownInk below, never through
+                // `text`: Qt's own way in takes HTML and fetches pictures)
                 wrapMode: TextEdit.Wrap
                 color: root.ink
                 palette.link: root.elementInk.link
@@ -173,6 +171,7 @@ Column {
                     objectName: "markdownInk"
                     document: prose.textDocument
                     colours: root.elementInk
+                    markdown: part.modelData.code ? "" : part.modelData.text
                 }
             }
             // code, on glass, with a key to copy it

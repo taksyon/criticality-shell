@@ -11,11 +11,22 @@
 
 class QTextDocument;
 
-// Colours by Markdown element for a TextEdit laid out as MarkdownText
-// (components/Markdown.qml): once Qt has laid the Markdown out, each part
-// of the document is given the colour QML names for what it is. Qt's
-// MarkdownText has no style sheet, so this walks the blocks and fragments
-// the importer made and sets their colour in the document itself.
+// Markdown for a TextEdit (components/Markdown.qml), laid out safely and
+// coloured by element.
+//
+// `markdown` is put into the TextEdit's document from here, not through
+// the TextEdit's own `text`, because the text is not ours (a model's
+// reply, a file): Qt's own parser is told to take no HTML, and a text
+// that holds a picture has its pictures made links before it is laid out,
+// so nothing is ever fetched from wherever the text says. Whether a text
+// holds a picture is asked of the parser itself (a scratch document, the
+// same flags), never guessed with a pattern: a pattern and the parser
+// disagree about what is code, and what the pattern let by was fetched.
+//
+// Once the Markdown is laid out, each part of the document is given the
+// colour QML names for what it is. Qt's MarkdownText has no style sheet,
+// so this walks the blocks and fragments the importer made and sets
+// their colour in the document itself.
 //
 // `colours` holds a colour (or "" for none) by element: heading1,
 // heading2, heading3 (and every smaller heading), strong, emphasis, link,
@@ -29,6 +40,7 @@ class MarkdownInk : public QObject
     QML_ELEMENT
     Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(QVariantMap colours READ colours WRITE setColours NOTIFY coloursChanged)
+    Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
 
 public:
     explicit MarkdownInk(QObject *parent = nullptr) : QObject(parent) {}
@@ -37,6 +49,10 @@ public:
     void setDocument(QQuickTextDocument *d);
     QVariantMap colours() const { return m_colours; }
     void setColours(const QVariantMap &c);
+    QString markdown() const { return m_markdown; }
+    void setMarkdown(const QString &md);
+    // how many pictures the document holds (none, ever: what the rig asks)
+    Q_INVOKABLE int pictures() const;
     // the colour set at the first place `text` is found ("" for none, or
     // not found): what the rig reads to see an element was coloured
     Q_INVOKABLE QString colourOf(const QString &text) const;
@@ -44,8 +60,10 @@ public:
 signals:
     void documentChanged();
     void coloursChanged();
+    void markdownChanged();
 
 private:
+    void render();
     void schedule();
     void apply();
     QColor colour(const char *key) const;
@@ -53,6 +71,9 @@ private:
     QPointer<QQuickTextDocument> m_quick;
     QPointer<QTextDocument> m_doc;
     QVariantMap m_colours;
+    QString m_markdown;
+    // `markdown` was given: the document is this object's to fill
+    bool m_fills = false;
     bool m_busy = false;
     bool m_queued = false;
 };

@@ -2,11 +2,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "markdownink.h"
 
+#include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextList>
 #include <QTextTable>
+
+namespace {
+
+// GitHub's dialect as the TextEdit's own MarkdownText has it, less HTML:
+// a `<` is a letter, whatever follows it
+const QTextDocument::MarkdownFeatures kFeatures = QTextDocument::MarkdownFeatures::fromInt(int(QTextDocument::MarkdownDialectGitHub) | int(QTextDocument::MarkdownNoHTML));
+
+int picturesIn(const QTextDocument *doc)
+{
+    int n = 0;
+    const QList<QTextFormat> formats = doc->allFormats();
+    for (const QTextFormat &f : formats)
+        if (f.isImageFormat() || f.objectType() == QTextFormat::ImageObject)
+            ++n;
+    return n;
+}
+
+} // namespace
 
 void MarkdownInk::setDocument(QQuickTextDocument *d)
 {
@@ -19,7 +38,55 @@ void MarkdownInk::setDocument(QQuickTextDocument *d)
     if (m_doc)
         connect(m_doc, &QTextDocument::contentsChanged, this, &MarkdownInk::schedule);
     emit documentChanged();
+    if (m_fills)
+        render();
     schedule();
+}
+
+void MarkdownInk::setMarkdown(const QString &md)
+{
+    if (m_fills && md == m_markdown)
+        return;
+    m_markdown = md;
+    m_fills = true;
+    emit markdownChanged();
+    render();
+}
+
+int MarkdownInk::pictures() const
+{
+    return m_doc ? picturesIn(m_doc) : 0;
+}
+
+// The Markdown into the document, with no HTML taken and no picture left.
+// A picture is written `![`: a text without one has none (the common
+// case, one parse). With one, the parser says whether it is a picture or
+// only letters (code such as `vec![1]`); if a picture, every `![` of the
+// text loses its marks, which leaves a link where each picture was (and
+// costs code in that same text its `!`, the price of not guessing where
+// code is). Should a picture come through all the same, the text is laid
+// out as plain text.
+void MarkdownInk::render()
+{
+    if (!m_doc)
+        return;
+    QString md = m_markdown;
+    if (md.contains(QLatin1String("!["))) {
+        QTextDocument scratch;
+        scratch.setMarkdown(md, kFeatures);
+        if (picturesIn(&scratch) > 0) {
+            static const QRegularExpression marks(QStringLiteral("!+\\["));
+            md.replace(marks, QStringLiteral("["));
+            scratch.setMarkdown(md, kFeatures);
+            if (md.contains(QLatin1String("![")) || picturesIn(&scratch) > 0) {
+                m_doc->setPlainText(m_markdown);
+                return;
+            }
+        }
+    }
+    m_doc->setMarkdown(md, kFeatures);
+    if (picturesIn(m_doc) > 0)
+        m_doc->setPlainText(m_markdown);
 }
 
 void MarkdownInk::setColours(const QVariantMap &c)

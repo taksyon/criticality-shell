@@ -109,10 +109,16 @@ Singleton {
         return Quickshell.iconPath(icon, true);
     }
 
-    // a notification's body as the card shows it: its markup less any
-    // pictures, which a Text would go and fetch
+    // A notification's body as the card shows it. Whoever sent it wrote
+    // it, so its markup is not taken as it comes: every `<` is spelt out,
+    // and only the plain marks of the notification spec are given back
+    // (bold, italic, underline, a line break, a link). A picture is not
+    // among them: a Text would go and fetch it from wherever it says.
+    // (Taking `<img>` out with a pattern was not enough: `<im<img>g ...>`
+    // is a picture again once the inner one is gone.)
     function bodyText(body: string): string {
-        return (body || "").replace(/<\s*img\b[^>]*>/gi, "");
+        const mark = "\u0001";
+        return (body || "").split(mark).join("").replace(/</g, mark).replace(/\u0001(\/?)(b|i|u|s|em|strong)>/gi, (m, slash, tag) => "<" + slash + tag.toLowerCase() + ">").replace(/\u0001br\s*\/?>/gi, "<br>").replace(/\u0001a\s+href=(?:"([^"\u0001>]*)"|'([^'\u0001>]*)')\s*>/gi, (m, a, b) => "<a href=\"" + (a ?? b).replace(/"/g, "%22") + "\">").replace(/\u0001\/a>/gi, "</a>").split(mark).join("&lt;");
     }
 
     // a link in a notification is opened only if it is one of these

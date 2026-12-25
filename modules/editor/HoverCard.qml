@@ -68,15 +68,16 @@ Item {
         prose(md.slice(at));
         return out;
     }
-    // Markdown made safe: outside code a `<` is spelt out, and a picture
-    // becomes its link (the assistant's way). Inline code goes in the
+    // Markdown made safe: every `<` is spelt out, in code and out of it,
+    // and a picture becomes its link (every run of `!` before a `[` goes:
+    // taking one `!` from `!![` left a picture, which was fetched). Inline code goes in the
     // code's face, as a span of HTML (Markdown's own code is in Qt's fixed
     // font): its text spelt out as HTML, and its Markdown marks escaped so
     // that `__init__` isn't taken as bold.
     function safe(md: string): string {
         const face = Procedures.face.replace(/['"<>&;]/g, "");
         const code = c => "<span style=\"font-family:'" + face + "'\">" + c.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/([!-%'-/:=?@[-`{-~])/g, "\\$1") + "</span>";
-        return md.split(/(`[^`\n]*`)/).map((part, i) => i % 2 ? code(part.slice(1, -1)) : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
+        return md.split(/(`[^`\n]*`)/).map((part, i) => i % 2 ? code(part.slice(1, -1)) : part.replace(/</g, "&lt;").replace(/!+\[/g, "[")).join("");
     }
     function severityName(s: int): string {
         return s === 1 ? "ERROR" : s === 2 ? "WARNING" : s === 3 ? "INFO" : "HINT";
