@@ -2664,7 +2664,10 @@ Everything goes in the **event log** too, a tall plate out of the top right
 corner of the frame, joined to its top edge and its side: open it with the
 notification lamp on the bar, the lit slot at the top of the right frame, the global
 shortcut `criticality:sidebar` or `crit-shell ipc call notifs toggle`.
-Opening it marks everything read. SILENCE there (or right-clicking the lamp,
+Opening it marks everything read. It keeps the last
+`notifications.history` notifications (100 by default, 1000 at most),
+the oldest going first; a long log costs no more to add to or open than
+a short one, as only the cards in view are made. SILENCE there (or right-clicking the lamp,
 or the ALERTS lever on the control panel) holds popups back, though critical
 ones still come through; it stays set across restarts. CLEAR ALL, Delete or
 `criticality:clearNotifs` clears the log.
@@ -6578,6 +6581,7 @@ awkward at:
 | Type | What it does |
 |---|---|
 | `JournalModel` | The journal window's lines: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
+| `NotifHistory` | The event log's record: the notifications on record newest first, kept to `notifications.history`, as rows for the log's list (one more is a row inserted, not the list handed over again), with the unread count, the critical alarm and the first few popping up counted as each entry changes. |
 | `ZoneClock` | Time zones for the converter: a wall time in one zone shown in others, from Qt's zone data, summer time included. |
 | `FileFacts` | What a path is, asked without opening it: the size of a regular file, or that it is none (a pipe, a device, a folder), for paths another program chose. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
