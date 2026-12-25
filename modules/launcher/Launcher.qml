@@ -1714,17 +1714,17 @@ Item {
         required property string copy
         required property int index
         readonly property bool current: ListView.isCurrentItem && root.marked
-        readonly property DesktopEntry app: kind === "app" ? entry : null
+        readonly property DesktopEntry app: row.kind === "app" ? row.entry : null
         // a theme icon: the app's, or the window's app's
-        readonly property string iconPath: kind === "app" ? Quickshell.iconPath(app?.icon ?? "", true) : kind === "window" ? Quickshell.iconPath(icon, true) : ""
+        readonly property string iconPath: row.kind === "app" ? Quickshell.iconPath(row.app?.icon ?? "", true) : row.kind === "window" ? Quickshell.iconPath(row.icon, true) : ""
         // else one of the shell's own
-        readonly property string glyph: kind === "app" ? "apps" : kind === "window" ? "select_window" : kind === "file" ? "description" : kind === "web" ? "travel_explore" : icon || "apps"
-        readonly property bool answer: kind === "calc" || kind === "convert"
+        readonly property string glyph: row.kind === "app" ? "apps" : row.kind === "window" ? "select_window" : row.kind === "file" ? "description" : row.kind === "web" ? "travel_explore" : row.icon || "apps"
+        readonly property bool answer: row.kind === "calc" || row.kind === "convert"
         // (an app's own, so that a renamed one shows its new name)
-        readonly property string shownTitle: kind === "app" ? app?.name ?? "" : title
-        readonly property string shownDetail: kind === "app" ? app?.genericName || app?.comment || "" : detail
-        readonly property string badge: kind === "calc" ? "SUM" : kind === "convert" ? "CONVERT" : kind === "window" ? "WINDOW" : kind === "file" ? "FILE" : kind === "web" ? "WEB" : (app?.runInTerminal ?? false) ? "TERM" : ""
-        readonly property string act: kind === "app" ? "EXEC ↵" : answer ? (copy ? "COPY ↵" : "") : kind === "window" ? "GO ↵" : kind === "file" ? "OPEN ↵" : "SEARCH ↵"
+        readonly property string shownTitle: row.kind === "app" ? row.app?.name ?? "" : row.title
+        readonly property string shownDetail: row.kind === "app" ? row.app?.genericName || row.app?.comment || "" : row.detail
+        readonly property string badge: row.kind === "calc" ? "SUM" : row.kind === "convert" ? "CONVERT" : row.kind === "window" ? "WINDOW" : row.kind === "file" ? "FILE" : row.kind === "web" ? "WEB" : (row.app?.runInTerminal ?? false) ? "TERM" : ""
+        readonly property string act: row.kind === "app" ? "EXEC ↵" : row.answer ? (row.copy ? "COPY ↵" : "") : row.kind === "window" ? "GO ↵" : row.kind === "file" ? "OPEN ↵" : "SEARCH ↵"
 
         width: ListView.view.width
         height: root.rowHeight

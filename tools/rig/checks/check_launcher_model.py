@@ -195,8 +195,10 @@ def check_ranking_is_the_old_one(rig):
 def check_a_keystroke_keeps_the_rows_it_keeps(rig):
     """A letter more that leaves the first row first keeps that row's
     delegate (the same item), and so does the web row at the end; the rows
-    are those the line asks for, in order, and the keys go down them."""
+    are those the line asks for, in order, and the keys go down them; each
+    kind of row shows its own words, and nothing is logged against them."""
     _ready(rig)
+    mark = rig.mark()
     try:
         _open(rig)
         same = rig.probe("""(() => {
@@ -222,7 +224,24 @@ def check_a_keystroke_keeps_the_rows_it_keeps(rig):
         assert rig.probe(LIST + ".currentIndex") == len(rows) - 1
         assert rig.probe(L + ".currentKind") == "web"
         assert rig.probe(L + ".hits") == len(rows) - 1
+        # what each row shows: an app's name and kind, a sum, a file, the web
+        shown = "(list => (list.forceLayout(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => list.itemAtIndex(i))" \
+                ".filter(r => r).map(r => [r.kind, r.shownTitle, r.shownDetail, r.badge])))(%s)" % LIST
+        assert rig.probe(shown)[0] == ["app", "Firefox", "Web Browser", ""], rig.probe(shown)
+        assert rig.probe(shown)[-1] == ["web", "firefox", "SEARCH " + rig.probe("Finder.webName"), "WEB"], rig.probe(shown)
+        rig.probe(LINE + ".text = '6*7'")
+        assert rig.probe(shown)[0] == ["calc", "= 42", "6*7", "SUM"], rig.probe(shown)
+        assert rig.probe("root.find(%s, 'text', '= 42') !== null" % LIST) is True
+        rig.probe(LINE + ".text = 'rigdoc'")
+        rig.probe("(Finder.filesFor = 'rigdoc', Finder.files = [{ kind: 'file', path: '/rig/docs/rigdoc.txt', name: 'rigdoc.txt', dir: '~/docs' }])")
+        assert ["file", "rigdoc.txt", "~/docs", "FILE"] in rig.probe(shown), rig.probe(shown)
+        # a window of the fake desktop's (nvim, on workspace 2)
+        rig.probe(LINE + ".text = 'nvim'")
+        windows = [r for r in rig.probe(shown) if r[0] == "window"]
+        assert windows and windows[0][2].endswith("WORKSPACE 2") and windows[0][3] == "WINDOW", rig.probe(shown)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.probe("(Finder.files = [], Finder.filesFor = '')")
         _away(rig)
 
 
