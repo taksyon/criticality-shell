@@ -36,6 +36,8 @@ Drive it from another shell:
                                            every eval that named it, as JSON)
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
                                            done that much later; 0 to stop)
+    ./fake-hyprland.py ctl evals           (every `hyprctl eval` it was sent,
+                                           refused or not, as JSON)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
@@ -143,6 +145,9 @@ class Desktop:
         # named it, in order
         self.rule = None
         self.evals = []
+        # every eval it was sent, taken or refused, in order (ctl evals):
+        # what the shell told Hyprland, where the fake does not act on it
+        self.said = []
         # seconds the eval that makes that rule waits before it is done
         # (ctl evaldelay); with ctl evalhold, it waits until ctl evalgo
         # (a minute at most) as well
@@ -595,6 +600,8 @@ def answer(req):
         }
         if cmd == "submap":
             return (getattr(D, "submap", "") or "default") + "\n"
+        if req.startswith("eval "):
+            D.said.append(req[len("eval "):])
         if req.startswith("eval ") and LUA and "criticalityComeBack" in req:
             try:
                 return come_back_eval(req[len("eval "):])
@@ -730,6 +737,10 @@ def serve_control():
                 D.eval_go.set()
             elif what == "rule":
                 c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
+                c.close()
+                continue
+            elif what == "evals":
+                c.sendall(json.dumps(D.said).encode())
                 c.close()
                 continue
         c.sendall(b"ok")

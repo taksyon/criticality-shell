@@ -110,9 +110,13 @@ See [the manual](manual.md#scram-close) for which closes it plays on.
 
 ## windows
 
-How windows take and lose focus, where Hyprland's own settings leave a gap,
-and windows of other shapes than a rectangle.
-Done by the shell's Hyprland plugin, the same one as the
+How the shell's own windows are laid out, how windows take and lose
+focus where Hyprland's own settings leave a gap, and windows of other
+shapes than a rectangle.
+`tile` is a window rule the shell makes itself over `hyprctl eval`, as it
+starts and again after each config reload: it needs Hyprland's Lua config
+and not the plugin ([the manual](manual.md#hyprland)).
+The rest is done by the shell's Hyprland plugin, the same one as the
 [SCRAM close](#closeeffect): these keys reach it over `hyprctl eval`, and
 again after each config reload. Without the plugin (or with a
 `hyprland.conf`) they do nothing.

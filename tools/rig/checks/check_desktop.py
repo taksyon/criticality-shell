@@ -433,8 +433,16 @@ def check_summon_plan(rig):
 def check_shell_windows_tile(rig):
     """windows.tile: the shell's windows take a tile by default, and float
     with it off. Hyprland is told by rules made over `hyprctl eval` (the
-    fake does not run them: the text is held here), and the windows open
-    as it changes are tiled or floated to match."""
+    fake does not run them: the text is held here, and that it was sent),
+    as the shell starts and again as the setting changes, and the windows
+    open as it changes are tiled or floated to match."""
+    def said(since=0):
+        """The layout evals among those the fake was sent after `since`."""
+        return [x for x in json.loads(rig.ctl("evals"))[since:] if "criticalityTiles" in x]
+
+    def sent_evals():
+        return len(json.loads(rig.ctl("evals")))
+
     lua = rig.probe("Hypr.layoutLua")
     shell = 'class = "^(org\\\\.quickshell)$"'
     assert rig.probe("Config.windows.tile") is True
@@ -443,6 +451,11 @@ def check_shell_windows_tile(rig):
                 'float = true, center = true })' % shell)
     on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom
     assert lua == on % ("true", "false"), lua
+    # Hyprland has been told since the shell started: nothing before this
+    # changed the setting or read the config again (Hyprland.usingLua is
+    # not yet true as Hypr.qml is made, so an eval that waits for it is
+    # never sent then)
+    rig.wait_for(lambda: lua in said(), 10, what="the layout rule, sent as the shell started")
     # with hyprland.conf, the same as one dispatch
     assert rig.probe("Hypr.relayRequest('abc', true, false)") == "settiled address:0xabc"
     assert rig.probe("Hypr.relayRequest('0xabc', false, false)") == "setfloating address:0xabc"
@@ -460,12 +473,16 @@ def check_shell_windows_tile(rig):
         rig.wait_probe(floating, True)
         # off: floated already, so nothing is sent for it
         n = len(rig.dispatches())
+        e = sent_evals()
         rig.probe("Config.windows.tile = false")
         assert rig.probe("Hypr.layoutLua") == on % ("false", "true")
+        rig.wait_for(lambda: said(e) == [on % ("false", "true")], 10, what="the rule switched over")
         _none_sent(rig, n)
         # on again: the window open now is tiled
         n = len(rig.dispatches())
+        e = sent_evals()
         rig.probe("Config.windows.tile = true")
+        rig.wait_for(lambda: said(e) == [on % ("true", "false")], 10, what="the rule switched back")
         want = ['hl.dsp.window.float({ %s, action = "disable" })' % a] if rig.lua else ["settiled address:%s" % address]
         assert _sent(rig, n) == want, rig.dispatches(n)
         rig.probe("Hyprland.refreshToplevels()")

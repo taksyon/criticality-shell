@@ -238,8 +238,15 @@ Singleton {
         relayWindows();
     }
 
+    // Not held back until Hyprland is known to take Lua, as the others
+    // are: Quickshell learns that only a moment after the shell starts
+    // (Hyprland.usingLua is false in Component.onCompleted), and nothing
+    // here changes afterwards to send it then, so the rule would not be
+    // made until the setting changed or the config was read again, and
+    // the windows would float with the setting saying they tile. With
+    // hyprland.conf the eval fails at once and does nothing.
     function applyLayout(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available)
             return;
         Quickshell.execDetached(["hyprctl", "eval", layoutLua]);
     }
