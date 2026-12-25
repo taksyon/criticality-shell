@@ -128,6 +128,7 @@ def check_converter_window_units_and_zones(rig):
     assert conv("1", "B", "B") == "1"
     assert conv("1e3", "m", "km") == "1"
     assert conv("x", "m", "km").startswith("error:")
+    assert conv("1e400", "m", "km").startswith("error:")
     assert conv("1", "kg", "m").startswith("error:")
     for fam, v, a, b, want in CASES:
         got = float(conv(repr(v), a, b))

@@ -229,5 +229,7 @@ function read(text) {
     var t = String(text).trim().replace(/[\s  _]/g, "").replace(",", ".");
     if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(t))
         return NaN;
-    return Number(t);
+    // (a number past what a double holds, 1e400, is no number to show)
+    var n = Number(t);
+    return isFinite(n) ? n : NaN;
 }
