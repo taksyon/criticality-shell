@@ -113,6 +113,8 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `WakeAlarms.qml`: Wake alarms: times of day that ring (the timer in services/Chrono.qml only counts down)
 - `Wallpapers.qml`: The wallpaper: which image is on, or which one flat colour in its place (kept in $XDG_STATE_HOME/criticality/wallpaper.json), and the images there ...
 - `Weather.qml`: Outside conditions, from Open-Meteo (no key needed)
+- `WidgetKeep.qml`: What the shell keeps of one desk widget while its window comes and goes: whether the window is to be up, the place it is sent to as it maps, and the ...
+- `Widgets.qml`: THE DESK WIDGETS: small windows of the shell's own, each cut to a shape of its own, that stand on the desktop (modules/widgets; every one starts at ...
 - `WindowKeep.qml`: What the shell keeps of one app's window while the window itself comes and goes: it brings it to you, gives it the keyboard as it comes up if its app ...
 - `Windows.qml`: The keepers of the apps' windows (WindowKeep.qml), one for each app of services/ShellApps.qml whose window has a title, and what they share: one ...
 - `WorldClocks.qml`: The world clocks on the clock panel (modules/chrono/ClockExtras.qml): clock.zones, each { label, tz } with tz a name from the TZ database ...
@@ -168,6 +170,9 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Txt.qml`: Text in the control-room face
 - `VimEdit.js`: Basic Vim editing for the shell's text fields (windows.vimFields), over whatever text a host hands it: normal, insert and visual modes, the motions h ...
 - `VimField.qml`: Basic Vim editing for a text field, with windows.vimFields on: put one inside a TextInput, TextField or TextEdit, give it an id and give the field ...
+- `WidgetBody.qml`: THE BODY of a desk widget (WidgetWindow.qml): its pieces, each a polygon in straight lines, all drawn the one way so that the six read as one family
+- `WidgetLegend.qml`: A desk widget's name on its body, the one way every widget says it: a small tab of the widget's colour, and beside it the name once, in label capitals
+- `WidgetWindow.qml`: THE FRAME of a desk widget: a small see-through window of a fixed size, with a body of one or more pieces drawn on it (WidgetBody.qml) and the same ...
 
 ## modules
 
@@ -536,6 +541,17 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `UnitsPane.qml`: THE UNITS: systemd's units, the system's and the user's own (services/Units), so a SAFETY SYSTEM FAULT can be seen to from where it is named
 - `UnitsWindow.qml`: THE UNITS in a window of its own (UnitsPane.qml is what it shows)
 
+### modules/widgets
+
+- `DecayTank.qml`: DECAY TANK, a desk widget: the timer, as an hourglass in straight lines
+- `FuelLattice.qml`: FUEL LATTICE, a desk widget: the processor as a reactor core seen from above
+- `MasterClock.qml`: MASTER CLOCK, a desk widget: the time and the date on two leaning shards of glass
+- `PendantStation.qml`: PENDANT STATION, a desk widget: a tabbed plate of keys that start what you pick for them
+- `Synchroscope.qml`: SYNCHROSCOPE, a desk widget: the music player, as a triangle with a dial
+- `Trefoil.qml`: TREFOIL, a desk widget: three blades of plant readings round a hub
+- `WidgetsPane.qml`: WIDGETS, the settings window's page of them: the desk widgets down the page, each with a switch that puts it out or away (services/Widgets.qml keeps ...
+- `WidgetWindows.qml`: The desk widgets' windows: each is made while its keeper says it is to be up (services/WidgetKeep.qml) and found by the name of its file (`type` in ...
+
 ## plugin
 
 The C++ QML module `Criticality`: what QML should not compute.
@@ -703,6 +719,7 @@ Generators, the checks of the generated pages, the test rig.
 - `rig.py`: The test rig: the shell from this working tree on a private desktop
 - `stub.py`: Stand-ins for the commands a rig's shell must never really run: the ones that sleep, lock or switch off the machine, change the backlight or the ...
 - `vptr.py`: A raw zwlr_virtual_pointer_v1 client: the rig's mouse
+- `widgets.py`: What the desk widgets' checks share (checks/check_widgets.py, and a check_widget_<key>.py for each widget): the one rig they all run on, and how a ...
 
 ### tools/rig/checks
 
@@ -779,6 +796,13 @@ Generators, the checks of the generated pages, the test rig.
 - `check_updates.py`: The update status: a submodule of the flake with commits since the switch is listed by their titles, on the panel's readout and over IPC
 - `check_variants.py`: A rig with other options: a HiDPI screen, a classic-syntax Hyprland, and the shell as a normal session runs it, without CRITICALITY_RIG
 - `check_vim_fields.py`: Vim's basic keys in the shell's text fields (windows.vimFields, components/VimField.qml and VimEdit.js): the key logic case by case in a one-line ...
+- `check_widget_clock.py`: MASTER CLOCK, the desk widget of the time and the date (modules/widgets/MasterClock.qml)
+- `check_widget_lattice.py`: FUEL LATTICE, the desk widget of the CPU threads (modules/widgets/FuelLattice.qml): the lattice it cuts for any number of threads is whole (an ...
+- `check_widget_pendant.py`: PENDANT STATION, the desk widget of the keys that start what you pick for them (modules/widgets/PendantStation.qml)
+- `check_widget_synchroscope.py`: SYNCHROSCOPE, the desk widget of the music player (modules/widgets/Synchroscope.qml)
+- `check_widget_tank.py`: DECAY TANK, the desk widget of the timer (modules/widgets/DecayTank.qml)
+- `check_widget_trefoil.py`: TREFOIL, the desk widget of the plant's readings (modules/widgets/Trefoil.qml)
+- `check_widgets.py`: The desk widgets (services/Widgets.qml, components/WidgetWindow.qml, modules/widgets): every widget of the registry comes out over IPC as a window of ...
 - `check_windows.py`: Every window, panel and plate the shell has: asked for over IPC it really comes up, once, with no error in the log, and goes away again
 
 ## IPC targets
@@ -832,3 +856,4 @@ function. Where each target is handled:
 - `services/Updates.qml`: updates
 - `services/WakeAlarms.qml`: alarm
 - `services/Wallpapers.qml`: wallpaper
+- `services/Widgets.qml`: widgets

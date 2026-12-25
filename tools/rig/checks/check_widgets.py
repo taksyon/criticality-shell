@@ -6,8 +6,9 @@ magenta wallpaper: the wallpaper round its pieces, none of it in them),
 with a shape spec the Hyprland plugin would take, and goes away again;
 the outline follows a widget's state at once; the shape is given to
 Hyprland once it lists the window as the shell's, for every new spec and
-after a config reload; a widget is live where Hyprland draws it; the
-shell's lists of windows leave a widget out; a widget is dragged by its
+after a config reload; a widget floats whatever windows.tile says; a
+widget is live where Hyprland draws it; the shell's lists of windows
+leave a widget out; a widget is dragged by its
 body, put away by a middle click or by the window manager's close, and
 made again at another UI scale; each first stands at a spot of its own,
 the whole of it on the screen, and is not shown before Hyprland has the
@@ -345,6 +346,58 @@ def check_shape_is_given_to_hyprland(rig):
         rig.settle(0.5)
         assert _shape_calls(rig, since, address) == [standing, running, running], "the shape is sent over and over"
         assert not [ln for ln in rig.dispatches(since) if "shape.set" in ln and other in ln]
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_floats_whatever_the_setting(rig):
+    """windows.tile is not for a widget. The layout Lua the shell sends
+    Hyprland ends in a rule, made after the one that tiles the shell's
+    windows, which floats every window of the shell's whose title starts
+    as a widget's does; and when the setting is turned on with a widget
+    out, the shell tiles its other floating window and sends nothing for
+    the widget's."""
+    mark = rig.mark()
+    key = "clock"
+    shell = 'class = "^(org\\\\.quickshell)$"'
+    rule = ('_G.criticalityWidgetFloats = _G.criticalityWidgetFloats or hl.window_rule({ match = { %s, title = "^(%s.*)$" }, float = true })'
+            % (shell, widgets.PREFIX))
+    lua = rig.probe("Hypr.layoutLua")
+    assert lua.endswith("; " + rule), lua
+    assert 0 <= lua.find("_G.criticalityTiles = ") < lua.index(rule), "the widgets' rule is not made after the tiling one: %s" % lua
+    assert rig.probe("Config.windows.tile") is True
+
+    def evals():
+        return json.loads(rig.ctl("evals"))
+
+    def switch(tile):
+        e = len(evals())
+        word = "true" if tile else "false"
+        rig.probe("Config.windows.tile = " + word)
+        rig.wait_for(lambda: any("criticalityTiles:set_enabled(%s)" % word in x for x in evals()[e:]), 10, what="the layout rule switched")
+
+    floating = "Hyprland.toplevels.values.find(t => '0x' + t.address === '%s')?.lastIpcObject?.floating ?? null"
+    try:
+        with widgets.out(rig, key):
+            address = widgets.listed(rig, key)
+            # another window of the shell's, floating as the widget's is
+            other = rig.ctl("client", 2, "org.quickshell", "Bench", rig.probe("Quickshell.processId"))
+            rig.wait_for(lambda: rig.probe(widgets.win(key) + ".keeper.address").replace("0x", "") == address.replace("0x", ""), 8,
+                         what="the widget's window listed as the shell's")
+            for a in (address, other):
+                rig.ctl("float", a, "on")
+            switch(False)
+            rig.probe("Hyprland.refreshToplevels()")
+            for a in (address, other):
+                rig.wait_probe(floating % a, True, 8)
+            rig.settle(0.8)
+            n = len(rig.dispatches())
+            switch(True)
+            rig.wait_for(lambda: [ln for ln in rig.dispatches(n) if other in ln], 8, what="the shell's other window tiled")
+            rig.settle(0.7)
+            assert len([ln for ln in rig.dispatches(n) if other in ln]) == 1, rig.dispatches(n)
+            assert not [ln for ln in rig.dispatches(n) if address in ln], "the widget's window was tiled with the rest: %s" % rig.dispatches(n)
+    finally:
+        rig.probe("Config.windows.tile = true")
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 

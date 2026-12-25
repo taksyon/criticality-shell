@@ -273,16 +273,21 @@ Singleton {
     // a rule made again adds to what it did. The darkroom (title
     // "Exposure", plates on a see-through window the size of the screen)
     // floats either way, by a third rule made after the tiling one so
-    // that it wins. The coming-back rule (comeBackRule) is made later
-    // still, so a window left floating comes back floating and one left
-    // tiled comes back tiled whatever this says. Again after a reload.
+    // that it wins, and so do the desk widgets (titled "Widget: ...":
+    // small windows in shapes of their own, which a tile would stretch
+    // into a box), by a fourth, with no `center`: a widget is put where
+    // it belongs by a rule of its own (services/WidgetKeep.qml). The
+    // coming-back rule (comeBackRule) is made later still, so a window
+    // left floating comes back floating and one left tiled comes back
+    // tiled whatever this says. Again after a reload.
     readonly property string layoutLua: {
         const tile = Config.windows.tile;
         const shell = `class = "^(org\\\\.quickshell)$"`;
         return `_G.criticalityTiles = _G.criticalityTiles or hl.window_rule({ match = { ${shell} }, tile = true }); `
             + `_G.criticalityTiles:set_enabled(${tile}); `
             + `if _G.criticalityFloats then _G.criticalityFloats:set_enabled(${!tile}) end; `
-            + `_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { ${shell}, title = "^(Exposure)$" }, float = true, center = true })`;
+            + `_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { ${shell}, title = "^(Exposure)$" }, float = true, center = true }); `
+            + `_G.criticalityWidgetFloats = _G.criticalityWidgetFloats or hl.window_rule({ match = { ${shell}, title = ${lua("^(" + widgetPrefix + ".*)$")} }, float = true })`;
     }
 
     onLayoutLuaChanged: {
@@ -303,8 +308,9 @@ Singleton {
 
     // The setting changed: the shell's windows open now are tiled or
     // floated to match, as the rule does for the ones that open from now
-    // on (the darkroom aside). Floated, one comes up at the size it last
-    // floated at, which is the size the shell keeps for it.
+    // on (the darkroom and the desk widgets aside: they float either
+    // way). Floated, one comes up at the size it last floated at, which
+    // is the size the shell keeps for it.
     function relayWindows(): void {
         if (!available)
             return;
@@ -312,7 +318,7 @@ Singleton {
         const tile = Config.windows.tile;
         for (const t of Hyprland.toplevels.values) {
             const o = t.lastIpcObject;
-            if (!o || o.class !== "org.quickshell" || (o.pid ?? pid) !== pid || t.title === "Exposure" || o.floating === !tile)
+            if (!o || o.class !== "org.quickshell" || (o.pid ?? pid) !== pid || t.title === "Exposure" || isWidget(t) || o.floating === !tile)
                 continue;
             dispatch(relayRequest(t.address, tile, Hyprland.usingLua));
         }

@@ -466,8 +466,12 @@ def check_shell_windows_tile(rig):
     assert rig.probe("Config.windows.tile") is True
     tiles = '_G.criticalityTiles = _G.criticalityTiles or hl.window_rule({ match = { %s }, tile = true }); ' % shell
     darkroom = ('_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { %s, title = "^(Exposure)$" }, '
-                'float = true, center = true })' % shell)
-    on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom
+                'float = true, center = true }); ' % shell)
+    # (the desk widgets float either way too: check_widgets.py holds the
+    # shell to sending nothing for one as the setting changes)
+    desk = ('_G.criticalityWidgetFloats = _G.criticalityWidgetFloats or hl.window_rule({ match = { %s, title = "^(Widget: .*)$" }, '
+            'float = true })' % shell)
+    on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom + desk
     assert lua == on % ("true", "false"), lua
     # Hyprland has been told since the shell started: nothing before this
     # changed the setting or read the config again (Hyprland.usingLua is

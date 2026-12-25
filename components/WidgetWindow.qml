@@ -164,7 +164,7 @@ FloatingWindow {
     // window): then, for every new spec, and again after every config
     // reload, which is also how a plugin loaded late shows up. Sent as a
     // dispatch, so what the plugin refuses is in the log.
-    readonly property string shapeRequest: (keeper?.address ?? "") !== "" && spec !== "" && Hyprland.usingLua ? Hypr.shapeSetLua(keeper.address, spec) : ""
+    readonly property string shapeRequest: (keeper?.address ?? "") !== "" && spec !== "" && Hypr.takesLua() ? Hypr.shapeSetLua(keeper.address, spec) : ""
 
     function shape(): void {
         if (shapeRequest !== "")

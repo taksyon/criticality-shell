@@ -278,7 +278,8 @@ log and the rest) take a tile in Hyprland's layout as they open
 (`windows.tile`, on by default; Settings, Appearance, "Shell windows
 tile"). Turned off, they float, centred, at the size they ask for or the
 size you last gave them, and the ones open at the time are tiled or
-floated at once. The darkroom always floats, and a window put back after
+floated at once. The darkroom and the desk widgets ([Widgets](#widgets))
+always float, and a window put back after
 a restart comes back tiled or floating as it was left. `setup()` floats
 them until the shell says otherwise; the shell switches that rule over
 `hyprctl eval`, as it starts and again after each config reload, so it
@@ -4672,7 +4673,9 @@ that is not a key or a dial of its own. A middle click on its body puts it
 away; so does closing it as you close any window. To Hyprland it is an
 ordinary floating window titled `Widget: ` and its name (`Widget: Fuel
 lattice`), so your own binds move it to another workspace or pin it to
-all of them, and a window rule of yours can match the title. It has one
+all of them, and a window rule of yours can match the title. It floats
+whatever `windows.tile` says: that setting tiles the shell's app windows,
+never a widget. It has one
 size, which follows the shell's UI scale. A widget does not take the
 keyboard as it comes up, and the pointer crossing it does not take the
 keyboard from another window; a click on it gives it the keyboard as on
@@ -5803,7 +5806,7 @@ What is checked of the apps' windows, and where:
 | `check_windows.check_window_*_closed_by_you` | a window closed through the compositor is closed for the shell |
 | `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows), and is raised to the top of the z order as it gets the keyboard |
 | `check_shiftlog.check_work_order_comes_over_the_preview` | the preview's WORK ORDER brings the shift log in front of the preview with the keyboard, from wherever it was (shut and so opening as a tile, under the preview, tiled, on another workspace, in a scratchpad), by the fake Hyprland's z order |
-| `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
+| `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom and the desk widgets floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
 | `check_apps.check_short_windows_stay_short` | the least height of every window stays at `Tokens.t(380)` or under (`Tokens.s(460)` in a window sized by the UI scale), so each fits a quarter of the screen at text scale 1.2 |
 | `check_apps.check_short_panes_scroll` | at their window's least height the penetrations window's buses and the plant room's waste disposal box end inside the pane and scroll; at the network window's least width, text scale 1.2, its keys lie clear of its title |
 | `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |
