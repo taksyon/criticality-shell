@@ -250,7 +250,7 @@ Item {
             key: "trim",
             icon: "content_cut",
             name: "TRIM VIDEO",
-            detail: "VIDEO · CUT ENDS",
+            detail: "CUT THE ENDS",
             lamp: Colours.uranium
         },
         {

@@ -578,6 +578,33 @@ def _positions(rig, seconds):
     return seen
 
 
+# the deck's player (a Loader), and the MediaPlayer inside it
+PLAYER = "Array.from(%s.children).find(c => c.item !== undefined && String(c.source).endsWith('SoundTrimPlayer.qml'))" % DECK
+MEDIA = "(l => l?.item ? Array.from(l.item.resources).find(o => o.mediaStatus !== undefined) : null)(%s)" % PLAYER
+
+# A seek that lands short of where it was put, as one in a compressed
+# file may: each time the player jumps to within 60 ms of the start
+# handle while it is at 1.5 s, it is put 0.4 s before it.
+EARLY = """(m => { let last = m.position; m.positionChanged.connect(() => {
+    const p = m.position, was = last; last = p;
+    if (%s?.inAt === 1500 && Math.abs(p - 1500) <= 60 && Math.abs(p - was) > 300) m.position = 1100;
+}); return true; })(%s)""" % (DECK, MEDIA)
+
+
+def _click_strip(rig, ms, done, what):
+    """Click the waveform at `ms` into the file, until `done()`."""
+    expr = "(s => { const p = s.mapToItem(null, s.at(%d), s.height / 2); return [p.x, p.y]; })(root.find(%s, 'objectName', 'soundTrimStrip'))" % (ms, PANE)
+    for _ in range(3):
+        at = rig.probe(expr)
+        x, y = _rect(rig)[:2]
+        rig.click(round(x + at[0]), round(y + at[1]))
+        try:
+            return rig.wait_for(done, 3, what=what)
+        except RigError:
+            pass
+    return rig.wait_for(done, 1, what=what)
+
+
 def _wraps(seen):
     """How many times the position went back by more than a third of a
     second (a round of the loop)."""
@@ -586,10 +613,13 @@ def _wraps(seen):
 
 def check_loop_goes_round_and_follows_the_handles(rig):
     """LOOP lit (its key), PLAY goes round what is kept: it keeps playing
-    past the end handle, back at the start one each time. Moved while it
+    past the end handle, back at the start one each time. A press on the
+    strip or an arrow moves a handle and it plays on; a seek that lands
+    short of the start handle does not send it round again. Moved while it
     loops, it follows the handles; at the very end of the file it goes
     round too; L puts it out, and then it stops at the end handle. Space
-    stops a loop for good. By its state alone: the rig has no sound."""
+    stops a loop for good. Without the player LOOP is dark and L does
+    nothing. By its state alone: the rig has no sound."""
     path = _tone(rig)
     _shut(rig)
     mark = rig.mark()
@@ -608,6 +638,27 @@ def check_loop_goes_round_and_follows_the_handles(rig):
         assert all(p for p, _ in seen), "the loop stopped: %r" % seen
         assert all(900 <= at <= 2500 for _, at in seen), "it played outside the handles: %r" % seen
         assert _wraps(seen) >= 2, "it went round %d times in 3.5 s: %r" % (_wraps(seen), seen)
+        # a press on the strip while it loops brings the nearer handle
+        # there and it plays on; so does an arrow moving that handle
+        _click_strip(rig, 1800, lambda: _deck(rig, "d.held") == "out" and abs(_deck(rig, "d.outAt") - 1800) <= 60, "the end handle at the press")
+        seen = _positions(rig, 1.5)
+        assert all(p for p, _ in seen), "a press on the strip stopped the loop: %r" % seen
+        out = _deck(rig, "d.outAt")
+        rig.key_until("Right", lambda: _deck(rig, "d.outAt") == out + 100, what="the end handle a tenth on")
+        seen = _positions(rig, 1.5)
+        assert all(p for p, _ in seen), "an arrow stopped the loop: %r" % seen
+        assert _wraps(seen) >= 1, "it did not go round after the arrow: %r" % seen
+        # a seek that lands short of the start handle plays on from there,
+        # and is not taken for a new round (that would seek again, and
+        # again, and the loop would stand still)
+        assert rig.probe(EARLY) is True, "the player is not there to be made to land early"
+        rig.probe("%s.setOut(2300)" % DECK)
+        rig.probe("%s.setIn(1500)" % DECK)
+        seen = _positions(rig, 4)
+        assert all(p for p, _ in seen), "the loop stopped when a seek landed early: %r" % seen
+        assert any(at < 1400 for _, at in seen), "no seek landed early (the rig's fake did not take): %r" % seen
+        assert max(at for _, at in seen) >= 2100, "a seek landed early and the loop stood still: %r" % seen
+        assert _wraps(seen) >= 2, "it went round %d times with seeks landing early: %r" % (_wraps(seen), seen)
         # the handles moved on while it loops: it follows them
         rig.probe("%s.setOut(3800)" % DECK)
         rig.probe("%s.setIn(3000)" % DECK)
@@ -637,9 +688,20 @@ def check_loop_goes_round_and_follows_the_handles(rig):
         rig.key_until("space", lambda: _deck(rig, "d.playing") is False, what="Space to stop the loop")
         time.sleep(1.5)
         assert _deck(rig, "d.playing") is False, "the loop started again by itself"
+        # without the player there is no LOOP: its key is dark, and L does
+        # nothing (F after it says the keys arrived)
+        rig.key_until("l", lambda: _deck(rig, "d.loop") is False, what="L to put LOOP out")
+        rig.probe("(%s).active = false" % PLAYER)
+        rig.wait_for(lambda: _deck(rig, "d.canPlay") is False, 3, what="the player gone")
+        assert rig.probe('root.find(%s, "text", "LOOP")?.enabled' % PANE) is False, "LOOP can be pressed with no player"
+        fade = _deck(rig, "d.fade")
+        rig.key("l", "f")
+        rig.wait_for(lambda: _deck(rig, "d.fade") is (not fade), 3, what="F to turn FADE over")
+        assert _deck(rig, "d.loop") is False, "L lit LOOP with no player"
     finally:
         try:
-            rig.probe("(d => { if (d) d.loop = false; })(%s)" % DECK)
+            rig.probe("(d => { if (d) { d.loop = false; d.fade = false; } })(%s)" % DECK)
+            rig.probe("(l => { if (l) l.active = true; })(%s)" % PLAYER)
         except RigError:
             pass
         _shut(rig)

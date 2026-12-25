@@ -9,15 +9,16 @@ import qs.services
 import qs.components
 
 // TRIM VIDEO, the video trimmer: a video with its two ends cut off. With
-// no file it lists the videos on disk (MediaPicker.qml: the recordings, then the XDG videos
-// directory, newest first) and takes a path typed or pasted in; with one
-// it is the deck (TrimDeck.qml), which plays the video over a strip of
-// its frames with a handle at each end. The deck is loaded by name, so a
-// system without Qt Multimedia still has the rest of the shell, and a
-// line here saying what is missing. A finished recording opens here by
-// itself (recording.trimAfter); the archive's TRIM key, the tool rack's
-// TRIM VIDEO and the launcher's :trimvideo (or :trim) do too. The IPC
-// calls kept their old names, so binds made for them still work.
+// no file it lists the videos on disk (MediaPicker.qml: the recordings,
+// then the XDG videos directory, newest first) and takes a path typed or
+// pasted in; with one it is the deck (TrimDeck.qml), which plays the
+// video over a strip of its frames with a handle at each end. The deck
+// is loaded by name, so a system without Qt Multimedia still has the
+// rest of the shell, and a line here saying what is missing. A finished
+// recording opens here by itself (recording.trimAfter); the archive's
+// TRIM key, the tool rack's TRIM VIDEO and the launcher's :trimvideo (or
+// :trim) do too. The IPC calls kept their old names, so binds made for
+// them still work.
 //   crit-shell ipc call instruments trim
 //   crit-shell ipc call instruments trimfile <path>
 AppWindow {

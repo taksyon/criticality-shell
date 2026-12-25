@@ -45,6 +45,9 @@ Item {
     // what is kept plays round and round (unlit while it plays, it goes
     // on to the end handle and stops there)
     property bool loop: false
+    // a loop's round to the start handle is asked for: positions at the
+    // end handle until its seek takes are the old round's, not a new one
+    property bool rounding: false
     readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
     // the least that can be kept
     readonly property real least: Math.min(100, total)
@@ -59,12 +62,13 @@ Item {
     }
     // the last file saved
     property string saved: ""
-    readonly property bool canPlay: player.status === Loader.Ready
-    readonly property bool playing: canPlay && player.item.playing
+    // (the player's item goes before its status says so, as it is let go)
+    readonly property bool canPlay: player.status === Loader.Ready && player.item !== null
+    readonly property bool playing: canPlay && (player.item?.playing ?? false)
     // where it plays, in milliseconds
-    readonly property real at: canPlay ? player.item.position : 0
+    readonly property real at: canPlay ? player.item?.position ?? 0 : 0
     // why it can't play this file ("" while it can)
-    readonly property string fault: canPlay ? player.item.fault : ""
+    readonly property string fault: canPlay ? player.item?.fault ?? "" : ""
     // the fade, in milliseconds, as the cut makes it
     readonly property real fadeLength: Math.min(500, (outAt - inAt) / 4)
 
@@ -72,6 +76,11 @@ Item {
 
     // (the question was about the cut as it then was)
     onFadeChanged: asking = false
+    // a start handle moved past the playhead takes a loop along. Only a
+    // move does: a seek that lands a little short of the handle, as one
+    // in a compressed file may, plays on from there
+    onInAtChanged: if (loop && playing && at < inAt)
+        begin()
 
     function setIn(ms: real): void {
         inAt = Math.max(0, Math.min(outAt - least, Math.round(ms)));
@@ -171,7 +180,7 @@ Item {
             reset();
         else if (k === Qt.Key_F)
             fade = !fade;
-        else if (k === Qt.Key_L)
+        else if (k === Qt.Key_L && canPlay)
             loop = !loop;
         else if (k === Qt.Key_Escape && (clash || asking)) {
             clash = "";
@@ -268,17 +277,20 @@ Item {
         function onPositionChanged(): void {
             if (!root.playing)
                 return;
-            // (a start handle moved past the playhead takes it along; a
-            // little short of it is the player landing near where it was put)
-            if (root.at >= root.outAt || (root.loop && root.at < root.inAt - 50)) {
-                // (round again once this change is over: a seek from inside
-                // it would be a binding loop on the player's position)
-                if (root.loop)
-                    Qt.callLater(root.round);
-                else
+            // (only the end handle sends a loop round, once each time it
+            // gets there: where a seek lands is never a reason to seek)
+            if (root.at >= root.outAt) {
+                if (!root.loop)
                     root.stop();
+                else if (!root.rounding) {
+                    root.rounding = true;
+                    // (round again once this change is over: a seek from
+                    // inside it would be a binding loop on the position)
+                    Qt.callLater(root.round);
+                }
                 return;
             }
+            root.rounding = false;
             const f = root.fadeLength;
             player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, (root.at - root.inAt) / f, (root.outAt - root.at) / f)) : 1;
         }
@@ -350,6 +362,8 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
         Item {
             id: strip
 
+            // (the rig's check clicks it at a time)
+            objectName: "soundTrimStrip"
             readonly property real grip: Tokens.s(14)
             function at(ms: real): real {
                 return root.total > 0 ? ms / root.total * width : 0;
@@ -559,6 +573,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.toggle()
                 }
                 Key {
+                    enabled: root.canPlay
                     latch: true
                     led: true
                     lit: root.loop
