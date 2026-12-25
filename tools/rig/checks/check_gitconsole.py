@@ -441,6 +441,45 @@ def check_git_console_holds_a_repository_with_a_submodule(rig):
     assert not rig.log_errors(since=mark0)
 
 
+def check_git_console_asks_again_when_a_named_script_changes(rig):
+    """With core.hooksPath set to a folder in the work tree (as husky does)
+    the hooks git runs are there, and a filter may name a script in the
+    work tree: their contents are part of what was trusted, so a sync that
+    changes one asks again on REFRESH."""
+    mark0 = rig.mark()
+    top = _make_repo(rig, "husky")
+    os.makedirs(os.path.join(top, ".githooks"))
+    hook = os.path.join(top, ".githooks", "pre-commit")
+    with open(hook, "w") as f:
+        f.write("#!/bin/sh\nexit 0\n")
+    os.chmod(hook, 0o755)
+    script = os.path.join(top, "tools", "clean.sh")
+    os.makedirs(os.path.dirname(script))
+    with open(script, "w") as f:
+        f.write("#!/bin/sh\ncat\n")
+    os.chmod(script, 0o755)
+    _git(top, "config", "core.hooksPath", ".githooks")
+    _git(top, "config", "filter.mark.clean", "tools/clean.sh %f")
+    rig.ipc("gitconsole", "open", top)
+    try:
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        items = rig.probe("GitConsole.heldItems")
+        assert "hook pre-commit" in items, items
+        for body, path in (("#!/bin/sh\nexit 1\n", hook), ("#!/bin/sh\n# changed\ncat\n", script)):
+            rig.probe("GitConsole.trustHeld()")
+            rig.wait_probe("GitConsole.held", False, 20)
+            _settled(rig)
+            with open(path, "w") as f:
+                f.write(body)
+            rig.probe("GitConsole.refresh()")
+            rig.wait_probe("GitConsole.held", True, 20)
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark0)
+
+
 @static
 def check_git_console_reads_are_kept_out_of_submodules():
     """The defence behind the gate: every call has no fsmonitor, no pager,

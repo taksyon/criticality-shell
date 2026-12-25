@@ -458,6 +458,39 @@ def check_against_git_holds_an_untrusted_repository(rig):
     assert not rig.log_errors(since=mark)
 
 
+def check_a_new_revision_waits_for_a_new_clearance(rig):
+    """The clearance GitTrust gives is for one file, one revision and one
+    asking. A new revision, a reopened window or F5 takes it back at once,
+    before the model's 0 ms timer can start git, so a filter put in since
+    the last clearance never runs before the hold."""
+    mark = rig.mark()
+    repo = os.path.join(rig.home, "cleared")
+    f = os.path.join(repo, "n.txt")
+    _write(f, "1\n2\n")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "n.txt")
+    _git(repo, "commit", "-qm", "a")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "b")
+    _write(f, "1\nX\n")
+    assert _compare(rig, "revision", f, "HEAD") == "ready"
+    marks = _hostile(rig, repo, "late")
+    # (the file's time moved, so git must read it through the filter)
+    os.utime(f, (time.time() + 5, time.time() + 5))
+    # in the same turn of the event loop as the change: the model has
+    # already lost its A, so its timer has nothing to run
+    for change in ("ChannelCheck.revision = 'HEAD~1'", "ChannelCheck.reload()",
+                   "(ChannelCheck.open = false, ChannelCheck.open = true)"):
+        got = rig.probe("(%s, [%s.left, %s.active])" % (change, M, M))
+        assert got == ["", False], (change, got)
+    rig.ipc("diff", "revision", f, "HEAD~2")
+    rig.wait_probe("ChannelCheck.held", repo, 20)
+    rig.wait_probe("GitTrust.busy", False, 10)
+    rig.settle(1.0)
+    assert _fired(marks) == [], _fired(marks)
+    rig.ipc("diff", "close")
+    assert not rig.log_errors(since=mark)
+
+
 def check_two_files_read_no_repository_settings(rig):
     """Two files compared with git --no-index read no repository's config
     or attributes, not the one the shell was started in, not the one the
