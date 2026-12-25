@@ -47,6 +47,21 @@ def link(*parts):
         return ""
 
 
+def parent(*parts):
+    """The name of the device a sysfs device hangs off (a root hub's PCI
+    controller). The path is a link, so its ".." is not one to read."""
+    try:
+        return os.path.basename(os.path.dirname(os.path.realpath(p(*parts))))
+    except OSError:
+        return ""
+
+
+def side(words):
+    """Where the firmware says a socket is ("left", "front centre"), from
+    the physical_location words; "" when it does not say."""
+    return " ".join(w for w in words if w and w != "unknown").replace("center", "centre")
+
+
 def bracketed(s):
     """The chosen word of a sysfs list such as "source [sink]"."""
     for w in s.split():
@@ -91,7 +106,7 @@ def usb_classes(dev):
     return seen
 
 
-def usb_device_card(dev, port_label=""):
+def usb_device_card(dev):
     d = ("sys/bus/usb/devices", dev)
     name = read(*d, "product") or "USB device"
     maker = read(*d, "manufacturer")
@@ -104,7 +119,7 @@ def usb_device_card(dev, port_label=""):
             ("CLASS", ", ".join(classes)), ("DRAWS UP TO", power),
             ("PORTS", read(*d, "maxchild") if read(*d, "maxchild") not in ("", "0") else ""),
             ("FITTED", "inside the machine" if read(*d, "removable") == "fixed" else ""),
-            ("PORT", port_label), ("BUS", f"{read(*d, 'busnum')}-{read(*d, 'devnum')}")]
+            ("BUS", f"{read(*d, 'busnum')}-{read(*d, 'devnum')}")]
     return card(name, dev, "live", line, rows)
 
 
@@ -137,14 +152,14 @@ def usb_group():
             s["oc"] += int(read(*base, "over_current_count", default="0") or 0)
             loc = [read(*base, "physical_location", f) for f in ("panel", "horizontal_position")]
             if any(x and x != "unknown" for x in loc):
-                s["where"] = [x for x in loc if x and x != "unknown"]
+                s["where"] = loc
     for key, s in sorted(sockets.items()):
         fastest = max((float(x or 0) for x in s["speeds"]), default=0)
         cap = "USB 3 (" + USB_SPEEDS.get(f"{fastest:g}", f"{fastest:g} Mb/s").split(", ")[-1] + ")" if fastest >= 5000 else "USB 2 (480 Mb/s)"
         kind = {"hotplug": "a socket you can plug into", "hardwired": "wired inside to a built-in device"}.get(s["ctype"], "a port")
-        where = " ".join(s["where"]) if s["where"] else ""
+        where = side(s["where"])
         devs = [read("sys/bus/usb/devices", d, "product") or d for d in s["dev"]]
-        line = f"{cap}, {kind}" + (f", on the {where} side" if where else "") + "."
+        line = f"{cap}, {kind}" + (f", on the {where}" if where else "") + "."
         state = "warn" if s["oc"] else "live" if s["dev"] else "idle"
         cards.append(card(" + ".join(s["names"]), "PORT", state, line,
                           [("HOLDS", ", ".join(devs) or "nothing"), ("KIND", s["ctype"]),
@@ -157,7 +172,7 @@ def usb_group():
         d = ("sys/bus/usb/devices", hub)
         cards.append(card(read(*d, "product") or "USB host controller", hub, "idle",
                           f"A root hub with {read(*d, 'maxchild')} port{'' if read(*d, 'maxchild') == '1' else 's'} at {USB_SPEEDS.get(read(*d, 'speed'), read(*d, 'speed'))}.",
-                          [("DRIVER", read(*d, "manufacturer")), ("PCI", link(*d, "..")),
+                          [("DRIVER", read(*d, "manufacturer")), ("PCI", parent(*d)),
                            ("SPEED", USB_SPEEDS.get(read(*d, "speed"), ""))]))
     return cards
 
@@ -166,6 +181,9 @@ def usb_group():
 
 SVIDS = {"ff01": "DisplayPort", "8087": "Thunderbolt", "17ef": "Lenovo",
          "05ac": "Apple", "1d5c": "Fresco", "04e8": "Samsung"}
+
+
+TB_GENERATIONS = {"1": "Thunderbolt 1", "2": "Thunderbolt 2", "3": "Thunderbolt 3", "4": "USB4"}
 
 
 def typec_group():
@@ -199,8 +217,8 @@ def typec_group():
                 ("TYPE-C", read(*d, "usb_typec_revision")), ("PD", pd),
                 ("ALT MODES", ", ".join(modes)),
                 ("ACCESSORIES", read(*d, "supported_accessory_modes")),
-                ("SIDE", " ".join(x for x in (read(*d, "physical_location", "panel"),
-                                              read(*d, "physical_location", "horizontal_position")) if x and x != "unknown"))]
+                ("SIDE", side([read(*d, "physical_location", "panel"),
+                               read(*d, "physical_location", "horizontal_position")]))]
         if has:
             pp = ("sys/class/typec", partner)
             rows += [("PARTNER", read(*pp, "type") or "connected"),
@@ -215,12 +233,21 @@ def typec_group():
                               "A Thunderbolt or USB4 controller; security says what may connect without asking.",
                               [("SECURITY", read(*d, "security")), ("DMA GUARD", read(*d, "iommu_dma_protection"))]))
         elif read(*d, "device_name") or read(*d, "vendor_name"):
-            gen = read(*d, "generation")
+            gen = TB_GENERATIONS.get(read(*d, "generation"), "Thunderbolt")
             rx = read(*d, "rx_speed")
-            cards.append(card(read(*d, "device_name") or dev, dev, "live",
-                              f"A Thunderbolt device{', generation ' + gen if gen else ''}{', ' + rx + ' per lane' if rx else ''}.",
-                              [("MAKER", read(*d, "vendor_name")), ("AUTHORISED", read(*d, "authorized")),
-                               ("SPEED", rx), ("LANES", read(*d, "rx_lanes")), ("FIRMWARE", read(*d, "nvm_version"))]))
+            name = " ".join(x for x in (read(*d, "vendor_name"), read(*d, "device_name")) if x)
+            rows = [("MAKER", read(*d, "vendor_name")),
+                    ("AUTHORISED", {"0": "no", "1": "yes", "2": "yes, by key"}.get(read(*d, "authorized"), "")),
+                    ("SPEED", rx), ("LANES", read(*d, "rx_lanes")), ("FIRMWARE", read(*d, "nvm_version"))]
+            if dev.endswith("-0"):
+                # route 0 of a domain is the machine's own end of it, not
+                # something plugged in
+                n = len([x for x in ls(*d) if x.startswith("usb4_port")])
+                cards.append(card(name, dev, "idle",
+                                  f"The machine's own {gen} controller" + (f", with {n} port{'' if n == 1 else 's'}" if n else "") +
+                                  "; what is plugged into them shows as a card of its own.", rows))
+            else:
+                cards.append(card(name, dev, "live", f"A {gen} device plugged in{', at ' + rx + ' a lane' if rx else ''}.", rows))
     return cards
 
 
@@ -257,7 +284,7 @@ def drm_group():
         what = {"eDP": "the built-in panel", "DP": "a DisplayPort output (often through USB-C)",
                 "HDMI-A": "an HDMI output", "DVI-D": "a DVI output", "VGA": "a VGA output",
                 "Writeback": "a writeback output (no socket)"}.get(kind, "a display output")
-        line = f"{conn} is {what}; " + (f"a screen is on it, best mode {modes[0]}." if status == "connected" and modes
+        line = f"{conn} is {what}; " + ("a screen is on it" + (f", best mode {modes[0]}." if modes else ".") if status == "connected"
                                         else "nothing is plugged in.")
         cards.append(card(conn, c.split("-")[0], "live" if status == "connected" else "idle", line,
                           [("STATUS", status), ("ENABLED", read(*d, "enabled")),
@@ -267,6 +294,12 @@ def drm_group():
 
 
 # ---- audio ---------------------------------------------------------------
+
+# the plug switches of an input device (SW_* in the kernel's input codes)
+JACK_SWITCHES = [(2, "headphones"), (4, "a microphone"), (6, "line out"), (13, "line in")]
+# (SW_VIDEOOUT_INSERT: the sound that goes out with a screen)
+JACK_SCREEN = 8
+
 
 def audio_group():
     cards = []
@@ -287,25 +320,28 @@ def audio_group():
         cards.append(card(name, c, "live", f"A sound card with {play} playback and {cap} capture devices.",
                           [("DRIVER", link("sys/class/sound", c, "device", "driver")),
                            ("CODECS", ", ".join(codecs)), ("PLAYBACK", play), ("CAPTURE", cap)]))
-    # the jacks the kernel can sense, as their input devices name them
-    jacks = []
+    # the jacks the kernel can sense: input devices with a plug switch (by
+    # the switch, not the name, or a "Microsoft" keyboard is a "Mic")
     block = {}
     for ln in read("proc/bus/input/devices").splitlines() + [""]:
         if ln.startswith("N: Name="):
             block["name"] = ln[8:].strip('"')
+        elif ln.startswith("B: SW="):
+            try:
+                block["sw"] = int(ln[6:].strip(), 16)
+            except ValueError:
+                pass
         elif not ln.strip():
-            nm = block.get("name", "")
-            if nm and ("Jack" in nm or "HDMI/DP" in nm or "Headphone" in nm or "Mic" in nm and "Mouse" not in nm):
-                jacks.append(nm)
+            sw = block.get("sw", 0)
+            senses = [what for bit, what in JACK_SWITCHES if sw >> bit & 1]
+            screen = sw >> JACK_SCREEN & 1 and not sw & (1 << 2 | 1 << 4)
+            if block.get("name") and (senses or screen):
+                if screen:
+                    line = "Sound sent out with a screen on HDMI or DisplayPort; the machine can tell when one is plugged in."
+                else:
+                    line = "An audio jack; the machine can tell when these are plugged in: " + ", ".join(senses) + "."
+                cards.append(card(block["name"], "JACK", "idle", line, []))
             block = {}
-    for j in jacks:
-        if "HDMI/DP" in j:
-            line = "Sound sent out with a screen on HDMI or DisplayPort."
-        elif "Mic" in j and "Head" in j:
-            line = "A headset jack: headphones and a microphone on one plug."
-        else:
-            line = "An audio jack the machine can tell is plugged or not."
-        cards.append(card(j, "JACK", "idle", line, []))
     return cards
 
 
@@ -330,15 +366,20 @@ def storage_group():
             continue
         rot = read(*d, "queue", "rotational") == "1"
         rem = read(*d, "removable") == "1"
-        if b.startswith("nvme"):
+        if b.startswith("mmcblk"):
+            # (its boot and rpmb areas are block devices of their own)
+            if not b[6:].isdigit():
+                continue
+            model, bus, fw = read(*d, "device", "name"), "the card reader", read(*d, "device", "fwrev")
+        elif b.startswith("nvme"):
             ctl = ("sys/class/nvme", b.rsplit("n", 1)[0])
             model, bus = read(*ctl, "model") or read(*d, "device", "model"), "NVMe over " + (read(*ctl, "transport") or "PCIe").upper()
             fw = read(*ctl, "firmware_rev")
         else:
             model, bus, fw = read(*d, "device", "model"), ("USB" if "/usb" in os.path.realpath(p(*d)) else "SATA/SCSI"), read(*d, "device", "rev")
-        kind = "a spinning disk" if rot else "a removable drive" if rem else "a solid-state drive"
+        kind = "a spinning disk" if rot else "a removable drive" if rem else f"an {read(*d, 'device', 'type') or 'MMC'} card" if b.startswith("mmcblk") else "a solid-state drive"
         parts = [x for x in ls(*d) if x.startswith(b)]
-        cards.append(card(model or b, b, "live", f"{kind.capitalize()} on {bus}, {size_of(read(*d, 'size'))}.",
+        cards.append(card(model or b, b, "live", f"{kind[:1].upper() + kind[1:]} on {bus}, {size_of(read(*d, 'size'))}.",
                           [("SIZE", size_of(read(*d, "size"))), ("BUS", bus), ("FIRMWARE", fw),
                            ("PARTITIONS", len(parts)), ("SCHEDULER", bracketed(read(*d, "queue", "scheduler"))),
                            ("LOGICAL BLOCK", read(*d, "queue", "logical_block_size"))]))
@@ -348,7 +389,7 @@ def storage_group():
 def lspci():
     names = {}
     try:
-        out = subprocess.run(["lspci", "-mm"], capture_output=True, text=True, timeout=5).stdout
+        out = subprocess.run(["lspci", "-D", "-mm"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
         return names
     import shlex
@@ -376,7 +417,7 @@ def pci_group():
         d = ("sys/bus/pci/devices", dev)
         cls = read(*d, "class")[2:4]
         short = dev.split(":", 1)[1] if dev.count(":") == 2 else dev
-        kind, vendor, name = names.get(short, (PCI_CLASSES.get(cls, "device"), read(*d, "vendor"), read(*d, "device")))
+        kind, vendor, name = names.get(dev, (PCI_CLASSES.get(cls, "device"), read(*d, "vendor"), read(*d, "device")))
         cur, top = read(*d, "current_link_speed"), read(*d, "max_link_speed")
         w, tw = read(*d, "current_link_width"), read(*d, "max_link_width")
         line = f"{kind[:1].upper() + kind[1:]}" + (f", on a PCIe link of {cur} x{w}" if cur and "Unknown" not in cur and w != "0" else "") + \
@@ -403,6 +444,26 @@ def camera_group():
 
 def net_group():
     cards = []
+    # radios switched off (rfkill): by the adapter's own switch ("phy0",
+    # "hci0") or by one of the machine's for the whole kind ("ideapad_wlan")
+    off = {}
+    for r in ls("sys/class/rfkill"):
+        d = ("sys/class/rfkill", r)
+        hard = read(*d, "hard") == "1"
+        if hard or read(*d, "soft") == "1":
+            name, kind = read(*d, "name") or r, read(*d, "type")
+            own = name.startswith(("phy", "hci"))
+            for k in ([name] if own else [kind]):
+                off[k] = off.get(k) or hard
+    said = set()
+
+    def radio(name, kind):
+        """None when it is on, else how it was switched off."""
+        hit = [k for k in (name, kind) if k in off]
+        said.update(hit)
+        said.add(kind) if hit else None
+        return None if not hit else " by a switch" if any(off[k] for k in hit) else ""
+
     for n in ls("sys/class/net"):
         d = ("sys/class/net", n)
         if not os.path.exists(p(*d, "device")):
@@ -411,23 +472,25 @@ def net_group():
         speed = read(*d, "speed")
         speed = "" if not speed or speed.startswith("-") else speed + " Mb/s"
         up = read(*d, "operstate")
-        line = ("Wi-Fi" if wifi else "Wired Ethernet") + (", connected" if up == "up" else ", not connected") + \
+        how = radio(link(*d, "phy80211"), "wlan") if wifi else None
+        line = ("Wi-Fi" if wifi else "Wired Ethernet") + (f", switched off{how}" if how is not None else ", connected" if up == "up" else ", not connected") + \
             (f" at {speed}" if speed else "") + "."
         cards.append(card(n, "WI-FI" if wifi else "ETHERNET", "live" if up == "up" else "idle", line,
-                          [("STATE", up), ("ADDRESS", read(*d, "address")), ("SPEED", speed),
+                          [("STATE", up), ("RADIO", "off" if how is not None else ""), ("ADDRESS", read(*d, "address")), ("SPEED", speed),
                            ("DRIVER", link(*d, "device", "driver")), ("MTU", read(*d, "mtu"))]))
     for h in ls("sys/class/bluetooth"):
         if ":" in h:
             continue
         d = ("sys/class/bluetooth", h)
-        cards.append(card(h, "BLUETOOTH", "live", "A Bluetooth adapter.",
-                          [("DRIVER", link(*d, "device", "driver")), ("ADDRESS", read(*d, "address"))]))
-    for r in ls("sys/class/rfkill"):
-        d = ("sys/class/rfkill", r)
-        blocked = read(*d, "soft") == "1" or read(*d, "hard") == "1"
-        if blocked:
-            cards.append(card(read(*d, "name") or r, "RADIO OFF", "warn",
-                              f"This {read(*d, 'type')} radio is switched off" + (" by a switch" if read(*d, "hard") == "1" else "") + ".", []))
+        how = radio(h, "bluetooth")
+        cards.append(card(h, "BLUETOOTH", "idle" if how is not None else "live",
+                          "A Bluetooth adapter" + (f", switched off{how}." if how is not None else "."),
+                          [("RADIO", "off" if how is not None else "on"), ("DRIVER", link(*d, "device", "driver"))]))
+    # a kind switched off with no adapter to say it on (a modem, or an
+    # adapter that goes away while it is off)
+    for k in sorted(off):
+        if k not in said and not k.startswith(("phy", "hci")):
+            cards.append(card(k, "RADIO OFF", "idle", f"The {k} radio is switched off" + (" by a switch" if off[k] else "") + ".", []))
     return cards
 
 
@@ -446,22 +509,33 @@ def power_group():
             health = f"{round(full * 100 / design)}%" if design else ""
             warn = design and full * 100 / design < 70
             cards.append(card(ev.get("MODEL_NAME") or s, s, "warn" if warn else "live",
-                              f"The battery: {ev.get('CAPACITY', '?')}% charged, {ev.get('STATUS', '').lower()}" +
+                              ("A device's battery" if ev.get("SCOPE") == "Device" else "The battery") +
+                              f": {ev.get('CAPACITY', '?')}% charged, {ev.get('STATUS', 'state unknown').lower()}" +
                               (f"; it holds {health} of what it did new." if health else "."),
                               [("MAKER", ev.get("MANUFACTURER", "").strip()), ("CHEMISTRY", ev.get("TECHNOLOGY")),
                                ("CHARGE", ev.get("CAPACITY", "") + "%"), ("HEALTH", health),
                                ("CYCLES", ev.get("CYCLE_COUNT")),
                                ("DESIGN", f"{design / 1e6:.1f} Wh" if design and "ENERGY_FULL_DESIGN" in ev else ""),
                                ("NOW", f"{int(ev.get('POWER_NOW', 0) or 0) / 1e6:.1f} W" if ev.get("POWER_NOW") else ""),
-                               ("CHARGE TYPE", ev.get("CHARGE_TYPES", ev.get("CHARGE_TYPE", "")))]))
+                               ("CHARGE TYPE", bracketed(ev.get("CHARGE_TYPES", ev.get("CHARGE_TYPE", ""))).replace("_", " "))]))
         else:
             on = ev.get("ONLINE") == "1"
             vmax, imax = int(ev.get("VOLTAGE_MAX", 0) or 0), int(ev.get("CURRENT_MAX", 0) or 0)
             watts = f"{vmax * imax / 1e12:.0f} W" if vmax and imax else ""
-            what = "A USB-C charging port" if "ucsi" in s or t == "USB" else "The mains adapter"
-            cards.append(card(s, t.upper() or "SUPPLY", "live" if on else "idle",
+            usbc = "ucsi" in s or t == "USB"
+            what = "A USB-C charging port" if usbc else "The mains adapter"
+            # (the kernel's name for a USB-C one ends in its socket's number)
+            n = s.rsplit(":", 1)[-1].lstrip("0") if usbc and ":" in s else ""
+            types = ev.get("USB_TYPE", "")
+            now_v, now_i = int(ev.get("VOLTAGE_NOW", 0) or 0), int(ev.get("CURRENT_NOW", 0) or 0)
+            cards.append(card(f"USB-C supply {n}" if n.isdigit() else s, "USB-C" if usbc else t.upper() or "SUPPLY", "live" if on else "idle",
                               f"{what}, " + ("giving power" + (f", up to {watts}" if watts else "") if on else "nothing charging from it") + ".",
-                              [("ONLINE", "yes" if on else "no"), ("USB TYPES", ev.get("USB_TYPE")),
+                              [("ONLINE", "yes" if on else "no"),
+                               ("USB TYPE", bracketed(types).replace("_", " ") if "[" in types else ""),
+                               ("CAN BE", ", ".join(w.strip("[]").replace("_", " ") for w in types.split())),
+                               ("VOLTAGE NOW", f"{now_v / 1e6:.1f} V" if now_v else ""),
+                               ("CURRENT NOW", f"{now_i / 1e6:.2f} A" if now_i else ""),
+                               ("KERNEL NAME", s if n.isdigit() else ""),
                                ("VOLTAGE", f"{vmax / 1e6:.1f} V" if vmax else ""),
                                ("CURRENT", f"{imax / 1e6:.2f} A" if imax else ""), ("UP TO", watts)]))
     return cards

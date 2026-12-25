@@ -12,8 +12,8 @@ import qs.components
 //   - The buses on the left: USB, USB-C, displays, audio, storage,
 //     cameras, network, power, PCI and the board, each with how many of
 //     its cards are live (something on it, or working) and a lamp lit
-//     amber when one wants a look (an overcurrent, a worn battery, a radio
-//     switched off). Pick one, or Up and Down.
+//     amber when one wants a look (an overcurrent, a worn battery, a bus
+//     that could not be read). Pick one, or Up and Down.
 //   - Its cards on the right: a card a port or device, with a line on what
 //     it is capable of and the details below it.
 //   - REFRESH (or F5) reads it all again; a device plugged in or out
@@ -132,7 +132,9 @@ Item {
                     id: bus
 
                     required property var modelData
-                    readonly property bool chosen: pane.group === modelData
+                    // (by key: the model hands each delegate a copy of
+                    // its group, never the object pane.group is)
+                    readonly property bool chosen: pane.group !== null && pane.group.key === modelData.key
                     readonly property int live: modelData.cards.filter(c => c.state === "live").length
                     readonly property bool wants: modelData.cards.some(c => c.state === "warn")
 
@@ -212,116 +214,135 @@ Item {
                 target: cards
             }
 
-            Flow {
+            // A stack of cards to each column, dealt in turn: cards are of
+            // many heights, and a grid in rows would leave a hole under
+            // every short one.
+            Row {
                 id: flow
 
                 width: cards.width
                 spacing: Tokens.t(12)
 
                 Repeater {
-                    model: pane.group ? pane.group.cards : []
+                    model: cards.columns
 
-                    Item {
-                        id: plate
+                    Column {
+                        id: stack
 
-                        required property var modelData
-                        readonly property color tone: pane.stateColour(modelData.state)
+                        required property int index
 
                         width: cards.cardWidth
-                        height: body.height + Tokens.t(24)
+                        spacing: Tokens.t(12)
 
-                        CutBox {
-                            anchors.fill: parent
-                            tr: Tokens.t(14)
-                            bl: Tokens.t(6)
-                            color: Colours.plate
-                            borderColor: plate.modelData.state === "warn" ? Colours.hazard : Colours.edge
-                        }
-                        // the state, down the left edge
-                        Rectangle {
-                            x: Tokens.t(1)
-                            y: Tokens.t(10)
-                            width: Tokens.t(3)
-                            height: parent.height - Tokens.t(20)
-                            color: plate.tone
-                        }
-                        Column {
-                            id: body
-
-                            x: Tokens.t(16)
-                            y: Tokens.t(12)
-                            width: parent.width - Tokens.t(32)
-                            spacing: Tokens.t(6)
+                        Repeater {
+                            model: (pane.group ? pane.group.cards : []).filter((c, i) => i % cards.columns === stack.index)
 
                             Item {
-                                width: parent.width
-                                height: Math.max(name.height, tag.height)
+                                id: plate
 
-                                Txt {
-                                    id: name
+                                required property var modelData
+                                readonly property color tone: pane.stateColour(modelData.state)
 
-                                    width: parent.width - tag.width - Tokens.t(10)
-                                    text: plate.modelData.title
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                    color: Colours.bright
-                                    font.pixelSize: Tokens.font.small
-                                    font.weight: Font.Bold
+                                width: stack.width
+                                height: body.height + Tokens.t(24)
+
+                                CutBox {
+                                    anchors.fill: parent
+                                    tr: Tokens.t(14)
+                                    bl: Tokens.t(6)
+                                    color: Colours.plate
+                                    borderColor: plate.modelData.state === "warn" ? Colours.hazard : Colours.edge
                                 }
-                                Txt {
-                                    id: tag
-
-                                    anchors.right: parent.right
-                                    text: plate.modelData.tag
-                                    label: true
+                                // the state, down the left edge
+                                Rectangle {
+                                    x: Tokens.t(1)
+                                    y: Tokens.t(10)
+                                    width: Tokens.t(3)
+                                    height: parent.height - Tokens.t(20)
                                     color: plate.tone
-                                    font.pixelSize: Tokens.font.tiny
-                                    font.letterSpacing: Tokens.font.trackingWide
                                 }
-                            }
-                            Txt {
-                                width: parent.width
-                                text: plate.modelData.line
-                                wrapMode: Text.Wrap
-                                color: Colours.text
-                                font.pixelSize: Tokens.font.small
-                            }
-                            Rectangle {
-                                width: parent.width
-                                height: 1
-                                visible: plate.modelData.rows.length > 0
-                                color: Colours.edge
-                            }
-                            Repeater {
-                                model: plate.modelData.rows
+                                Column {
+                                    id: body
 
-                                Item {
-                                    id: row
+                                    x: Tokens.t(16)
+                                    y: Tokens.t(12)
+                                    width: parent.width - Tokens.t(32)
+                                    spacing: Tokens.t(6)
 
-                                    required property var modelData
+                                    Item {
+                                        width: parent.width
+                                        height: Math.max(name.height, tag.height)
 
-                                    width: body.width
-                                    height: value.height
+                                        Txt {
+                                            id: name
 
-                                    Txt {
-                                        width: Tokens.t(110)
-                                        text: row.modelData[0]
-                                        label: true
-                                        elide: Text.ElideRight
-                                        color: Colours.label
-                                        font.pixelSize: Tokens.font.tiny
-                                        anchors.baseline: value.baseline
+                                            width: parent.width - tag.width - Tokens.t(10)
+                                            text: plate.modelData.title
+                                            wrapMode: Text.Wrap
+                                            maximumLineCount: 2
+                                            elide: Text.ElideRight
+                                            color: Colours.bright
+                                            font.pixelSize: Tokens.font.small
+                                            font.weight: Font.Bold
+                                        }
+                                        Txt {
+                                            id: tag
+
+                                            anchors.right: parent.right
+                                            text: plate.modelData.tag
+                                            label: true
+                                            color: plate.tone
+                                            font.pixelSize: Tokens.font.tiny
+                                            font.letterSpacing: Tokens.font.trackingWide
+                                        }
                                     }
                                     Txt {
-                                        id: value
-
-                                        x: Tokens.t(116)
-                                        width: parent.width - x
-                                        text: row.modelData[1]
-                                        wrapMode: Text.WrapAnywhere
+                                        width: parent.width
+                                        text: plate.modelData.line
+                                        wrapMode: Text.Wrap
                                         color: Colours.text
-                                        font.pixelSize: Tokens.font.tiny
+                                        font.pixelSize: Tokens.font.small
+                                    }
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        visible: plate.modelData.rows.length > 0
+                                        color: Colours.edge
+                                    }
+                                    Repeater {
+                                        model: plate.modelData.rows
+
+                                        Item {
+                                            id: row
+
+                                            required property var modelData
+
+                                            width: body.width
+                                            height: value.height
+
+                                            // (the longest labels, FIRMWARE
+                                            // DATE and PARTNER MODES, with
+                                            // air before the value)
+                                            Txt {
+                                                width: Tokens.t(124)
+                                                text: row.modelData[0]
+                                                label: true
+                                                elide: Text.ElideRight
+                                                color: Colours.label
+                                                font.pixelSize: Tokens.font.tiny
+                                                anchors.baseline: value.baseline
+                                            }
+                                            Txt {
+                                                id: value
+
+                                                x: Tokens.t(134)
+                                                width: parent.width - x
+                                                text: row.modelData[1]
+                                                wrapMode: Text.WrapAnywhere
+                                                color: Colours.text
+                                                font.pixelSize: Tokens.font.tiny
+                                            }
+                                        }
                                     }
                                 }
                             }

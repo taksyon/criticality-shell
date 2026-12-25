@@ -29,10 +29,14 @@ Singleton {
     readonly property string helper: Quickshell.shellDir + "/services/hardware-survey.py"
 
     onOpenChanged: {
-        if (open)
+        if (open) {
             refresh();
-        else
+        } else {
             groups = [];
+            // (one asked for is not owed to the next opening, which reads
+            // for itself)
+            again = false;
+        }
     }
 
     function refresh(): void {

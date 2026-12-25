@@ -1482,13 +1482,20 @@ and the devices with their speed, class and power draw), USB-C (power and
 data roles, power delivery, alternate modes such as DisplayPort, the
 partner plugged in, Thunderbolt and USB4 devices), DISPLAY (each connector,
 the screen on it by its EDID name, its modes), AUDIO (cards, codecs and the
-jacks the kernel can sense), STORAGE, CAMERA, NETWORK (adapters, Bluetooth,
-radios switched off), POWER (battery health and cycles, chargers and USB-C
-supplies), PCI (each device, its driver and its PCIe link) and BOARD (the
-machine, board and firmware, from DMI). The count by a bus is how many of
-its cards are live; its lamp is amber when one wants a look (an
-overcurrent, a battery under 70% of its new size, a radio off). Up and Down
-step through the buses.
+jacks the kernel can sense, with what each can tell is plugged in),
+STORAGE, CAMERA, NETWORK (adapters and Bluetooth, each saying so when its
+radio is switched off), POWER (battery health and cycles, chargers and
+USB-C supplies), PCI (each device, its driver and its PCIe link) and BOARD
+(the machine, board and firmware, from DMI). The bus whose cards show is
+lit in the list. The count by a bus is how many of its cards are live; its
+lamp is amber when one wants a look (an overcurrent, a battery under 70% of
+its new size, a bus that could not be read). A radio you switched off is
+no fault: its card is grey, not amber. Up and Down step through the buses.
+
+It says what the machine's firmware and the kernel say, and no more: a USB
+socket is named by its kernel port (`usb3-port2`), the two halves of a
+USB 3 socket are one card only where the firmware pairs them, and the side
+a socket is on is the firmware's word for it.
 
 It is read without root, from sysfs and `lspci`, by
 `services/hardware-survey.py`: when the window opens, on REFRESH (or F5),
