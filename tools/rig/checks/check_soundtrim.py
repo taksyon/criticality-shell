@@ -806,7 +806,9 @@ def check_spans_are_cut_out_on_save(rig):
 def check_play_skips_the_spans(rig):
     """PLAY goes over a span cut out, and on to the end handle; a span up
     to the end handle ends it there, and one from the start handle is
-    where it begins. With LOOP lit it goes round and still skips them."""
+    where it begins. With LOOP lit it goes round and still skips them; a
+    span over all that is kept stops the loop, and PLAY then plays
+    nothing."""
     path = _tone(rig)
     _shut(rig)
     mark = rig.mark()
@@ -843,7 +845,18 @@ def check_play_skips_the_spans(rig):
         assert all(p for p, _ in seen), "the loop stopped: %r" % seen
         assert not [at for _, at in seen if 1650 <= at <= 2400], "the loop played the span cut out: %r" % seen
         assert _wraps(seen) >= 2, "it went round %d times in 5 s: %r" % (_wraps(seen), seen)
-        rig.key_until("space", lambda: _deck(rig, "d.playing") is False, what="Space to stop the loop")
+        # a span over all that is kept, while it loops: nothing is left to
+        # play, so it stops (and does not run on past the end handle)
+        _deck(rig, "d.cuts = [[900, 3600]]")
+        seen = _positions(rig, 2.5)
+        assert seen[-1][0] is False, "the loop played on with everything cut out: %r" % seen
+        assert not [at for p, at in seen if p and at > 3700], "it played past the end handle with everything cut out: %r" % seen
+        assert _deck(rig, "d.at") <= 3700, "it stopped at %d, past the end handle (3500)" % _deck(rig, "d.at")
+        # and Space then plays nothing (L after it says the keys arrived)
+        rig.key("space", "l")
+        rig.wait_for(lambda: _deck(rig, "d.loop") is False, 3, what="L to put LOOP out")
+        seen = _positions(rig, 1.5)
+        assert not any(p for p, _ in seen), "Space played with everything cut out: %r" % seen
     finally:
         try:
             rig.probe("(d => { if (d) { d.loop = false; d.cuts = []; } })(%s)" % DECK)

@@ -159,11 +159,14 @@ Item {
     }
 
     // play from the start handle (a loop's every round starts here), or
-    // from the end of a span cut from there
+    // from the end of a span cut from there. With everything kept cut
+    // out there is nothing to play: it stops (a loop with it)
     function begin(): void {
         const from = spans.length && spans[0][0] <= inAt ? spans[0][1] : inAt;
-        if (from >= playEnd)
+        if (from >= playEnd) {
+            stop();
             return;
+        }
         passed = from;
         // (faded in, it begins silent)
         player.item.volume = fade && fadeLength > 0 ? 0 : 1;
