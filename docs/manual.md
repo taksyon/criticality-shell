@@ -4577,6 +4577,11 @@ then take the shot with its marks, at full size. E or Esc puts the trays away
 (the marks stay), Esc again closes. Rest the pointer on a key and its name and
 shortcut come up beside the tray.
 
+Tiled, or in any window smaller than it asks for, the preview fits what it
+is given: the shot is scaled down further and the keys under it wrap onto a
+second row, so all of them stay in view. (The trays keep their size: in a
+window shorter than they are, their feet are cut off.)
+
 The plate prints no list of keys. Rest the pointer on the **KEYS** chip at
 the right of the preview's header and a card comes up under it with every
 key the preview takes: its own (copy, save, edit, work order, close) or,

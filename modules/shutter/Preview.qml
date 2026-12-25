@@ -421,8 +421,10 @@ Scope {
             readonly property real toolRoom: toolTray.width - rim
             readonly property real inkRoom: inkTray.width - rim
 
-            implicitWidth: Math.ceil(toolRoom + plate.width + inkRoom + margin * 2)
-            implicitHeight: Math.ceil(plate.height + margin * 2)
+            // (from the size the plate asks for, not the one it has: tiled,
+            // the window is the size it is given and the plate fits it)
+            implicitWidth: Math.ceil(toolRoom + plate.askWidth + inkRoom + margin * 2)
+            implicitHeight: Math.ceil(plate.askHeight + margin * 2)
 
             // closed by the window manager (its close key): put away
             onClosed: root.close()
@@ -1125,8 +1127,24 @@ Scope {
                 readonly property real natW: pixels.width / win.dpr
                 readonly property real natH: pixels.height / win.dpr
                 readonly property real fit: natW > 0 && natH > 0 ? Math.min(1, win.screenW * 0.6 / natW, win.screenH * 0.6 / natH) : 1
-                readonly property real shotW: Math.max(1, Math.round(natW * fit))
-                readonly property real shotH: Math.max(1, Math.round(natH * fit))
+                // the size it asks for, the window floating
+                readonly property real askShotW: Math.max(1, Math.round(natW * fit))
+                readonly property real askShotH: Math.max(1, Math.round(natH * fit))
+                readonly property real askWidth: Math.max(Math.max(askShotW, Tokens.s(160)), keysWide, deskWidth) + pad * 2
+                readonly property real askHeight: chrome + Math.max(askShotH, trayStage)
+                // The room the window gives it, which is less than it asked
+                // for when it is tiled: the shot is scaled down further to
+                // fit, and the keys wrap (the trays' room either side is
+                // kept, so the desk still comes out inside the window)
+                readonly property real roomW: Math.max(Tokens.s(240), win.width - win.toolRoom - win.inkRoom - win.margin * 2)
+                readonly property real roomH: win.height - win.margin * 2
+                readonly property real shown: natW > 0 && natH > 0 ? Math.min(fit, (width - pad * 2) / natW, Math.max(Tokens.s(80), roomH - chrome) / natH) : 1
+                readonly property real shotW: Math.max(1, Math.round(natW * shown))
+                readonly property real shotH: Math.max(1, Math.round(natH * shown))
+                // the keys in one row
+                readonly property real keysWide: Tokens.s(108) * 4 + orderKey.width + keyRow.spacing * 4
+                // the least the stage is, for the trays to come out of
+                readonly property real trayStage: toolTray.height + win.trayDrop + Tokens.s(14) - chrome
 
                 // centred in the window (with room for the trays), should
                 // it be bigger than it asked for (tiled)
@@ -1142,7 +1160,7 @@ Scope {
                 readonly property real deskWidth: Math.min(Tokens.s(880), Math.max(880, deskRoom))
 
                 // always the desk's width: the window never resizes for it
-                width: Math.max(stage.width, keyRow.implicitWidth, deskWidth) + pad * 2
+                width: Math.min(askWidth, roomW)
                 height: chrome + stage.height
                 focus: true
 
@@ -1345,7 +1363,9 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: header.y + header.height + Tokens.s(12)
                     width: Math.max(plate.shotW, Tokens.s(160))
-                    height: Math.max(plate.shotH, toolTray.height + win.trayDrop + Tokens.s(14) - plate.chrome)
+                    // (no taller for the trays than the window has room
+                    // for: the keys under it stay in view)
+                    height: Math.max(plate.shotH, Math.min(plate.trayStage, plate.roomH - plate.chrome))
                 }
                 Item {
                     id: frame
@@ -1503,12 +1523,15 @@ Scope {
                 }
 
                 // ---- the keys ----------------------------------------
-                Row {
+                // (in rows, centred, where the plate is too narrow for
+                // one: tiled into a narrow column)
+                Flow {
                     id: keyRow
 
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    objectName: "keyRow"
+                    x: Math.round((parent.width - width) / 2)
                     y: stage.y + stage.height + Tokens.s(18)
-                    height: Tokens.s(40)
+                    width: Math.min(plate.keysWide, plate.width - plate.pad * 2)
                     spacing: Tokens.s(10)
 
                     Key {
@@ -1538,6 +1561,8 @@ Scope {
                     }
                     // onto a work order: the shift log takes it from here
                     Key {
+                        id: orderKey
+
                         width: Math.max(Tokens.s(124), implicitWidth)
                         text: "WORK ORDER"
                         led: true

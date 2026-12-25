@@ -570,3 +570,67 @@ def check_zoom(rig):
     time.sleep(0.3)
     errors = rig.log_errors(since=mark)
     assert not errors, "\n".join(errors[:12])
+
+
+# ---- a window smaller than the preview asks for ------------------------
+
+# given a size, as tiling does: narrower and shorter than it asks for
+NARROW = {"sway_config": ['for_window [title="^Exposure$"] floating enable, resize set 900 820, border none', "floating_maximum_size -1 x -1"]}
+
+# every key on the plate and the shot's frame, as boxes in the window
+FIT_JS = """(function (top) {
+    const box = i => { const p = i.mapToItem(null, 0, 0); return [p.x, p.y, i.width, i.height]; };
+    // (by the CLOSE key, should the row have lost its name)
+    const row = root.find(top, 'objectName', 'keyRow') || root.find(top, 'text', 'CLOSE').parent;
+    const keys = [];
+    for (const k of row.children)
+        if (k.visible && k.width > 0)
+            keys.push(box(k));
+    const desk = %s;
+    return {keys: keys, shot: box(desk), plate: box(desk.parent.parent)};
+})(%s)""" % (DESK, TOP)
+
+
+@on_rig(**NARROW)
+def check_fits_a_small_window(rig):
+    """Given a window smaller than it asks for (tiled), the preview fits
+    it: the shot is scaled down and every key (COPY to CLOSE) is inside
+    the window, wrapped onto a second row if need be; the plate too, and
+    the trays when the desk comes out."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-small.png")
+    _png(path, BIG, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.wait_for(lambda: _window(rig)["rect"][2] <= 905, 10, what="the window given its small size")
+        rig.settle(0.8)
+        win = _window(rig)
+        w, h = win["rect"][2], win["rect"][3]
+        asked = rig.probe("[%s.parent.parent.askWidth, %s.parent.parent.width]" % (DESK, DESK))
+        assert asked[0] is None or asked[0] > asked[1] + 100, "the plate asks for no more than it was given (%s): nothing to fit" % (asked,)
+        got = rig.probe(FIT_JS)
+        inside = lambda b: b[0] >= -0.5 and b[1] >= -0.5 and b[0] + b[2] <= w + 0.5 and b[1] + b[3] <= h + 0.5
+        assert len(got["keys"]) == 5, got
+        for k in got["keys"]:
+            assert inside(k), "a key is out of the window (%dx%d): %r" % (w, h, k)
+        assert inside(got["shot"]), "the shot is out of the window (%dx%d): %r" % (w, h, got["shot"])
+        assert inside(got["plate"]), "the plate is out of the window (%dx%d): %r" % (w, h, got["plate"])
+        assert abs(got["shot"][2] / got["shot"][3] - BIG[0] / BIG[1]) < 0.02, "the shot is not scaled in proportion: %r" % (got["shot"],)
+        # the desk out: its trays inside the window too
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True, what="the desk out")
+        rig.settle(0.8)
+        for name in ("swatch0", "zoomActual", "fillKey"):
+            spot = rig.spot("objectName", name, top=TOP)
+            assert spot and 0 <= spot[0] <= w and 0 <= spot[1] <= h, "%s is out of the window: %r" % (name, spot)
+    finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
