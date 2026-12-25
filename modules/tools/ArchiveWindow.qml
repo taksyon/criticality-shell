@@ -191,6 +191,9 @@ vids=$(xdg-user-dir VIDEOS 2>/dev/null)
 [ -n "$recs" ] || recs="$vids/Recordings"
 case $shots in "~"*) shots="$HOME\${shots#\\~}" ;; esac
 case $recs in "~"*) recs="$HOME\${recs#\\~}" ;; esac
+# a folder spelt "~/Shots/" or "~//Shots" is the same folder: tidied the
+# way find will print its files, as the paths are held to these strings
+pics=$(realpath -ms -- "$pics") shots=$(realpath -ms -- "$shots") recs=$(realpath -ms -- "$recs")
 printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
 {
     [ -d "$pics" ] && find -L "$pics" -mindepth 1 -name '.*' -prune -o -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.svg' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.avif' -o -iname '*.jxl' \\) -printf '%T@\\t%s\\t%p\\0'

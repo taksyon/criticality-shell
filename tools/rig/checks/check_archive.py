@@ -200,3 +200,37 @@ def check_archive_refuses_forged_and_linked(rig):
                 os.unlink(d)
             elif os.path.isdir(d):
                 shutil.rmtree(d)
+
+
+def check_archive_capture_folder_spellings(rig):
+    """A screenshot folder outside the pictures, spelt with a trailing or a
+    doubled slash, is the same folder: its captures are listed, and one
+    can be deleted. The paths are held to the folder as a string, so the
+    lister must tidy the spelling the way find prints it."""
+    import shutil
+
+    home = rig.probe('Quickshell.env("HOME")')
+    shots = os.path.join(home, "Shots")
+    shot = os.path.join(shots, "s1.png")
+    was = rig.probe("Config.screenshot.directory")
+    try:
+        os.makedirs(shots, exist_ok=True)
+        _png(shot, (20, 20), (1, 2, 3))
+        for spelt in ("~/Shots", "~/Shots/", "~//Shots", "~/Shots//"):
+            rig.probe("Config.screenshot.directory = %s" % json.dumps(spelt))
+            _open(rig, 0)
+            rig.wait_probe("%s?.items.some(f => f.path === %s) ?? false" % (WIN, json.dumps(shot)), True, 15)
+            rig.ipc("instruments", "close")
+            rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 10, what="the archive shut")
+        rig.probe("Config.screenshot.directory = '~/Shots/'")
+        _open(rig, 0)
+        rig.wait_probe("%s?.items.some(f => f.path === %s) ?? false" % (WIN, json.dumps(shot)), True, 15)
+        rig.probe("%s.picked = %s.shown.findIndex(f => f.path === %s)" % (WIN, WIN, json.dumps(shot)))
+        rig.probe(WIN + ".confirming = true")
+        rig.wait_probe(WIN + ".pickSafe", True, 5)
+        rig.probe(WIN + ".remove()")
+        rig.wait_for(lambda: not os.path.exists(shot), 10, what="the capture deleted")
+    finally:
+        rig.ipc("instruments", "close")
+        rig.probe("Config.screenshot.directory = %s" % json.dumps(was))
+        shutil.rmtree(shots, ignore_errors=True)
