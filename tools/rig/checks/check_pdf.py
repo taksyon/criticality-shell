@@ -181,6 +181,111 @@ def check_pdf_cache_is_held_to_its_cap(rig):
         rig.probe("PdfReader.cacheCap = 600")
 
 
+def _slow_pdf(pages=3, depth=40):
+    """A PDF whose pages each draw a form that draws the next twice, forty
+    deep: valid, and more work than pdftocairo ends in its time limit."""
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>"]
+    first = 3 + 2 * pages
+    kids = " ".join("%d 0 R" % (3 + 2 * i) for i in range(pages))
+    objs.append(("<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, pages)).encode())
+    for i in range(pages):
+        objs.append(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /X %d 0 R >> >> "
+                     "/Contents %d 0 R >>" % (first, 4 + 2 * i)).encode())
+        objs.append(b"<< /Length 5 >>\nstream\n/X Do\nendstream")
+    for k in range(depth):
+        me = first + k
+        last = k == depth - 1
+        c = b"0 0 100 100 re f" if last else b"/X Do /X Do"
+        res = b"" if last else b"/Resources << /XObject << /X %d 0 R >> >>" % (me + 1)
+        objs.append(b"<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] " + res + b" /Length %d >>\nstream\n" % len(c) + c + b"\nendstream")
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for k, o in enumerate(objs):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % (k + 1) + o + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for o in offsets:
+        out += b"%010d 00000 n \n" % o
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
+
+
+def _drawing(rig):
+    """The pdftocairo processes of this rig's shell."""
+    import rig as rigmod
+    out = []
+    for pid in rigmod.pids_of(rig.run_dir):
+        try:
+            with open("/proc/%d/cmdline" % pid, "rb") as f:
+                argv = f.read().split(b"\0")
+        except OSError:
+            continue
+        if os.path.basename(argv[0]) == b"pdftocairo":
+            out.append(pid)
+    return out
+
+
+def check_pdf_holds_a_hostile_document_to_its_bounds(rig):
+    """A hair-thin page is drawn, inside the cap on a picture's area (left
+    to pdftocairo its height came to twice the cap, and a thinner page
+    failed); a page that takes for ever to draw is stopped when another
+    document is opened and when the window shuts (it ran to its 30 s limit
+    and the next document drew nothing meanwhile); and a long document read
+    through keeps its pictures to the cap while it is open."""
+    d = os.path.join(rig.home, "docs")
+    os.makedirs(d, exist_ok=True)
+    thin = os.path.join(d, "thin.pdf")
+    with open(thin, "wb") as f:
+        f.write(make_pdf([(100, 1800, ["thin"])]))
+    slow = os.path.join(d, "slow.pdf")
+    with open(slow, "wb") as f:
+        f.write(_slow_pdf())
+    cap = rig.probe("PdfReader.areaCap")
+    try:
+        rig.ipc("pdf", "open", thin)
+        rig.wait_probe("PdfReader.phase", "ready", 20)
+        rig.wait_for(lambda: rig.probe("Object.keys(PdfReader.done).length + Object.keys(PdfReader.failed).length") > 0, 30,
+                     what="the thin page drawn or given up")
+        assert rig.probe("Object.keys(PdfReader.failed)") == [], "the thin page could not be drawn"
+        folder = rig.probe("PdfReader.docDir")
+        for png in glob.glob(os.path.join(folder, "*.png")):
+            with open(png, "rb") as f:
+                head = f.read(24)
+            w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+            assert w * h <= cap, "%s is %d x %d, over the cap of %d px" % (os.path.basename(png), w, h, cap)
+        assert oct(os.stat(folder).st_mode & 0o777) == "0o700", oct(os.stat(folder).st_mode)
+
+        rig.ipc("pdf", "open", slow)
+        rig.wait_probe("PdfReader.phase", "ready", 20)
+        rig.wait_for(lambda: len(_drawing(rig)) > 0, 15, what="the slow pages being drawn")
+        old = set(_drawing(rig))
+        rig.ipc("pdf", "open", _document(rig, "after.pdf"))
+        rig.wait_for(lambda: not old & set(_drawing(rig)), 5, what="the slow document's drawing stopped for the next one")
+        rig.wait_for(lambda: rig.probe("PdfReader.title === 'after.pdf' && Object.keys(PdfReader.done).length > 0") is True, 10,
+                     what="the next document drawn at once")
+        rig.ipc("pdf", "open", slow)
+        rig.wait_probe("PdfReader.phase", "ready", 20)
+        rig.wait_for(lambda: len(_drawing(rig)) > 0, 15, what="the slow pages being drawn again")
+        rig.ipc("pdf", "close")
+        rig.wait_for(lambda: _drawing(rig) == [], 5, what="no page still being drawn with the window shut")
+
+        rig.probe("(() => { PdfReader.cacheCap = 3; PdfReader.trimEvery = 2; return true; })()")
+        rig.ipc("pdf", "open", _document(rig, "long.pdf"))
+        rig.wait_probe("PdfReader.pane !== null && PdfReader.phase === 'ready'", True, 20)
+        for page in (10, 20, 30, 40):
+            rig.probe("PdfReader.pane.go(%d)" % page)
+            rig.wait_for(lambda: any(n.startswith("%d-" % page) for n in _pictures(rig)), 30, what="page %d drawn" % page)
+            _idle(rig)
+        rig.wait_for(lambda: not rig.probe("PdfReader.open") or len(_pictures(rig)) <= 3 + 8, 10,
+                     what="the cache held to its cap while open, not %d pictures" % len(_pictures(rig)))
+        # (and the page in view is still shown: its picture was the newest)
+        assert rig.probe("PdfReader.open") is True
+    finally:
+        rig.probe("(() => { PdfReader.cacheCap = 600; PdfReader.trimEvery = 100; return true; })()")
+        rig.ipc("pdf", "close")
+
+
 def check_pdf_says_what_it_cannot_read(rig):
     """A file that is not a PDF, one named like an option, and one that is
     missing each say so in the window; with pdfinfo missing, the window

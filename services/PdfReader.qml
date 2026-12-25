@@ -47,6 +47,8 @@ Singleton {
     readonly property int widthCap: 4096
     readonly property int areaCap: 24000000
     property int cacheCap: 600
+    // (and it is held to that every so many pages drawn, while open)
+    property int trimEvery: 100
 
     // the window's pane while it is up (modules/pdf/PdfPane)
     property var pane: null
@@ -85,8 +87,27 @@ Singleton {
             look.running = true;
         } else {
             queue = [];
-            prune.running = true;
+            stopWorkers();
+            trim();
         }
+    }
+    // a page being drawn for a document that is gone, or for a window that
+    // is shut: stopped, not left to run to its time limit (a hostile PDF
+    // held both workers for 30 s, and the next document drew nothing)
+    function stopWorkers(): void {
+        for (const w of workers) {
+            w.job = "";
+            w.running = false;
+        }
+    }
+    // the cache held to its cap: when the window shuts, and every so many
+    // pages while it is open (a long document read through left a picture
+    // a page on disk until then)
+    function trim(): void {
+        if (prune.running)
+            return;
+        prune.command = ["sh", "-c", 'cd -- "$1" 2>/dev/null || exit 0; find . -name "*.png" -printf "%T@ %p\\n" | sort -rn | tail -n +"$2" | cut -d" " -f2- | xargs -r -d "\\n" rm -f --; find . -mindepth 1 -type d -empty -delete; [ -n "$3" ] && find "$3" -maxdepth 1 -name "*.png" -printf "%f\\n" 2>/dev/null; true', "sh", cacheRoot, String(cacheCap + 1), open ? docDir : ""];
+        prune.running = true;
     }
 
     // a path made absolute (a relative one is the home folder's), so that
@@ -115,6 +136,7 @@ Singleton {
         failed = {};
         renders = 0;
         queue = [];
+        stopWorkers();
         texts = null;
         hits = [];
         docDir = "";
@@ -179,6 +201,12 @@ Singleton {
         const n = nameOf(page, width);
         if (queue.some(j => j.name === n))
             queue = queue.filter(j => j.name !== n);
+        for (const w of workers) {
+            if (w.job === n) {
+                w.job = "";
+                w.running = false;
+            }
+        }
     }
     function pump(): void {
         for (const w of workers) {
@@ -186,9 +214,20 @@ Singleton {
                 continue;
             const j = queue[0];
             queue = queue.slice(1);
+            // (a page asked for a document that has since gone)
+            if (!sizes[j.page - 1])
+                continue;
             w.job = j.name;
             w.dir = docDir;
-            w.command = ["sh", "-c", 'mkdir -p -- "$1" && timeout 30 pdftocairo -png -singlefile -f "$3" -l "$3" -scale-to-x "$4" -scale-to-y -1 -- "$2" "$1/$5.part" && mv -f -- "$1/$5.part.png" "$1/$5.png"', "sh", docDir, path, String(j.page), String(j.width), j.name];
+            // Both sides are asked for, from the size the page is shown at
+            // (read() holds a silly page to 1:8): with the height left to
+            // pdftocairo a hair-thin page came out 1732 x 31176, twice the
+            // cap in area, and a thinner one failed outright. The drawing
+            // is a child of this shell and ends with it when the worker is
+            // stopped; the folder is the user's alone.
+            const s = sizes[j.page - 1];
+            const high = Math.max(1, Math.round(j.width * s.h / s.w));
+            w.command = ["sh", "-c", 'mkdir -p -m 700 -- "$1" || exit 1; trap \'kill "$c" 2>/dev/null\' TERM INT HUP; timeout 30 pdftocairo -png -singlefile -f "$3" -l "$3" -scale-to-x "$4" -scale-to-y "$6" -- "$2" "$1/$5.part" & c=$!; wait "$c" && mv -f -- "$1/$5.part.png" "$1/$5.png"', "sh", docDir, path, String(j.page), String(j.width), j.name, String(high)];
             w.running = true;
         }
     }
@@ -207,6 +246,8 @@ Singleton {
         }
         // (counted either way: a page that waited on this worker asks again)
         renders++;
+        if (renders % trimEvery === 0)
+            trim();
         pump();
     }
 
@@ -307,7 +348,7 @@ Singleton {
                 count = Number(m[1]);
             m = l.match(/^Title:\s+(.+)$/);
             if (m && m[1].trim() !== "")
-                title = m[1].trim();
+                title = m[1].trim().slice(0, 200);
             m = l.match(/^Page\s+(\d+)\s+size:\s+([\d.]+) x ([\d.]+)/);
             if (m)
                 sizes[Number(m[1]) - 1] = {
@@ -385,7 +426,22 @@ Singleton {
     Process {
         id: prune
 
-        command: ["sh", "-c", 'cd -- "$1" 2>/dev/null || exit 0; find . -name "*.png" -printf "%T@ %p\\n" | sort -rn | tail -n +"$2" | cut -d" " -f2- | xargs -r -d "\\n" rm -f --; find . -mindepth 1 -type d -empty -delete', "sh", root.cacheRoot, String(root.cacheCap + 1)]
+        stdout: StdioCollector {
+            // what is left of this document's pictures: a page whose
+            // picture went is drawn again when next shown
+            onStreamFinished: {
+                if (!root.open)
+                    return;
+                const kept = {};
+                for (const l of text.split("\n")) {
+                    const n = l.slice(0, -4);
+                    if (root.done[n])
+                        kept[n] = true;
+                }
+                root.done = kept;
+                root.renders++;
+            }
+        }
     }
 
     IpcHandler {
