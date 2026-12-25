@@ -33,6 +33,9 @@ Scope {
     property string errand: ""
     // and floated if it is tiled (summon's `over`)
     property bool lifting: false
+    // asked for `over` while it was shut: floated and put in front once
+    // Hyprland lists it
+    property bool lifts: false
 
     // Open the window, or follow you with it: open on another workspace
     // (another monitor's too) it moves to the one in front of you
@@ -43,15 +46,18 @@ Scope {
     // top of the other floating windows: a tiled window stays under them
     // (Hyprland draws the tiles first), unless `over` floats it, for a
     // window that must come over one (the shift log over the darkroom
-    // that hands it a shot). Shut, it opens, and Hyprland puts a new
-    // window up on top with the keyboard by itself. Off Hyprland it opens
-    // and closes as ever.
+    // that hands it a shot). Shut, it opens, and Hyprland gives a new
+    // window the keyboard by itself; with `over` it is floated and put in
+    // front as soon as Hyprland lists it, since a new window of the
+    // shell's comes up a tile (windows.tile) and so under the floating
+    // ones. Off Hyprland it opens and closes as ever.
     function summon(toggle: bool, over = false): void {
         const t = up ? Hypr.shellToplevel(app.title) : null;
         const plan = Hypr.summonPlan(up, toggle, app.follows ? t?.workspace ?? null : null, Hypr.hereWorkspace());
-        if (plan === "open")
+        if (plan === "open") {
             app.raise();
-        else if (plan === "close")
+            lifts = over && up;
+        } else if (plan === "close")
             app.close();
         else if (t) {
             summoned = t;
@@ -194,6 +200,7 @@ Scope {
         came = null;
         settling.stop();
         summoned = null;
+        lifts = false;
         keep();
     }
     // Hyprland lists the window: back to its place, if the shell before
@@ -214,6 +221,16 @@ Scope {
         // plate (the grapher, from the calculator) the compositor leaves
         // the focus where it was.
         fresh = false;
+        // (opened to come over the floating windows: the same as for one
+        // that was open, the keyboard with it)
+        if (lifts) {
+            lifts = false;
+            summoned = toplevel;
+            errand = "focus";
+            lifting = true;
+            later.restart();
+            return;
+        }
         if (app.grabs && !summoned) {
             summoned = toplevel;
             errand = "take";

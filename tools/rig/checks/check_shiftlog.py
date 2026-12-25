@@ -1561,8 +1561,9 @@ def _park(rig, address, ws, floating=True):
 def check_work_order_comes_over_the_preview(rig):
     """WORK ORDER (Shift+W, the key's own) in the darkroom hands the shot
     to the shift log, which comes up on the orders in front of the
-    darkroom with the keyboard, wherever it was: shut (Hyprland puts a
-    new window up on top, with the keyboard: nothing to send), open here
+    darkroom with the keyboard, wherever it was: shut (a new window of
+    the shell's comes up a tile, windows.tile, and so under the darkroom:
+    it is floated and put in front once Hyprland lists it), open here
     under the darkroom (Hyprland 0.57's focus dispatch leaves the z order
     as it is: it is raised as well), tiled here (floated: Hyprland draws
     every tile under every floating window), on another workspace, tiled
@@ -1606,18 +1607,20 @@ def check_work_order_comes_over_the_preview(rig):
             assert rig.probe("[ShiftLog.windowOpen, ShiftLog.side]") == [True, "orders"]
             assert [w for w in rig.windows() if w["title"] == "Exposure"], "the darkroom went"
 
-        # shut: it opens on the orders, the shot in hand; Hyprland puts the
-        # new window up on top of the others and gives it the keyboard
+        # shut: it opens on the orders, the shot in hand. The shell's
+        # windows tile (windows.tile; the fake has no rules, so the window
+        # is added tiled, as the rule maps it), and a tile is under the
+        # darkroom: floated and put in front once Hyprland lists it
         n = order()
         rig.wait_probe("ShiftLog.windowOpen", True)
         assert rig.probe("ShiftLog.side") == "orders"
         rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Shift Log"], 15, what="the shift log")
-        log = rig.ctl("client", 1, "org.quickshell", "Shift Log", pid)
+        log = rig.ctl("client", 1, "org.quickshell", "Shift Log", pid, "tiled")
         stand_ins.append((log, "Shift Log"))
         rig.wait_probe('Hypr.shellToplevel("Shift Log")?.address ?? null', log[2:])
-        rig.settle(0.7)
-        assert rig.dispatches(n) == [], rig.dispatches(n)
-        assert _drawn(rig)[-1] == log, _drawn(rig)
+        sent = _sent(rig, n)
+        in_front(log)
+        assert sent == [_front(log, True)], sent
 
         # open here, floating, under the darkroom: raised over it
         n = order()
