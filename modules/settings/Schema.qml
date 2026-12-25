@@ -1223,6 +1223,20 @@ QtObject {
                             ]
                         }
                     ]
+                },
+                {
+                    title: "Pointer",
+                    groups: [
+                        {
+                            title: "Mouse",
+                            fields: [
+                                sw("pointer.setSpeed", "Set the pointer speed", "Off: the speed is whatever your Hyprland config says. Needs a Lua config (Hyprland 0.57+)."),
+                                sl("pointer.speed", "Pointer speed", "Hyprland's input sensitivity, applied as you move it: -1 slowest, 0 libinput's own, 1 fastest. Every mouse and touchpad alike.", -1, 1, 0.05, false, {
+                                    settle: true
+                                })
+                            ]
+                        }
+                    ]
                 }
             ]
         },

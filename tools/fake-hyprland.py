@@ -34,10 +34,10 @@ Drive it from another shell:
                                            as JSON)
     ./fake-hyprland.py ctl rule            (the shell's coming-back rule and
                                            every eval that named it, as JSON)
+    ./fake-hyprland.py ctl evals           (every `hyprctl eval` the shell
+                                           sent, made or refused, as JSON)
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
                                            done that much later; 0 to stop)
-    ./fake-hyprland.py ctl evals           (every `hyprctl eval` it was sent,
-                                           refused or not, as JSON)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes

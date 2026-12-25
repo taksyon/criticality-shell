@@ -35,6 +35,7 @@ Singleton {
     readonly property alias displays: adapter.displays
     readonly property alias tablet: adapter.tablet
     readonly property alias touch: adapter.touch
+    readonly property alias pointer: adapter.pointer
     readonly property alias polkit: adapter.polkit
     readonly property alias drives: adapter.drives
     readonly property alias network: adapter.network
@@ -1911,6 +1912,19 @@ Singleton {
                 // together, and an app that loses the second finger pans
                 // instead of zooming.
                 property bool clusterApps: false
+            }
+
+            property JsonObject pointer: JsonObject {
+                // Set the mouse pointer's speed from here. `false`: the
+                // shell leaves `input.sensitivity` as your Hyprland config
+                // has it (switching this off puts that back with a config
+                // reload).
+                property bool setSpeed: false
+                // Hyprland's `input.sensitivity`, from `-1` (slowest) to `1`
+                // (fastest); `0` is libinput's own speed. Sent over
+                // `hyprctl eval` as it changes and again after each config
+                // reload; needs a Lua config (Hyprland 0.57+).
+                property real speed: 0
             }
 
             property JsonObject lock: JsonObject {

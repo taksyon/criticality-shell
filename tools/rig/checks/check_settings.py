@@ -698,6 +698,46 @@ def check_broken_file_is_survived(rig):
         put_back(rig, text)
 
 
+def check_pointer_speed_reaches_hyprland(rig):
+    """pointer.speed goes to Hyprland as input.sensitivity over `hyprctl
+    eval` once pointer.setSpeed is on, and not before: off, the config's
+    own speed is left alone."""
+    import time
+    text = file_text(rig)
+    mark = rig.mark()
+
+    def sent():
+        return [e for e in json.loads(rig.ctl("evals")) if "sensitivity" in e]
+
+    try:
+        before = len(sent())
+        assert before == 0, "a pointer speed was sent with pointer.setSpeed off: %s" % sent()
+        rig.write_config({"pointer": {"setSpeed": True, "speed": -0.4}})
+        rig.wait_probe("Config.pointer.speed", -0.4, 10)
+        deadline = time.time() + 10
+        while time.time() < deadline and not any("sensitivity = -0.400" in e for e in sent()):
+            time.sleep(0.2)
+        got = sent()
+        assert any(e == "hl.config({ input = { sensitivity = -0.400 } })" for e in got), \
+            "no `input.sensitivity = -0.400` eval reached the fake Hyprland: %s" % got
+        # out of range is held to Hyprland's -1..1
+        rig.write_config({"pointer": {"speed": 3}})
+        deadline = time.time() + 10
+        while time.time() < deadline and not any("sensitivity = 1.000" in e for e in sent()):
+            time.sleep(0.2)
+        assert any("sensitivity = 1.000" in e for e in sent()), sent()
+        rig.write_config({"pointer": {"setSpeed": False}})
+        rig.wait_probe("Config.pointer.setSpeed", False, 10)
+        n = len(sent())
+        rig.write_config({"pointer": {"speed": 0.2}})
+        rig.wait_probe("Config.pointer.speed", 0.2, 10)
+        time.sleep(1)
+        assert len(sent()) == n, "a speed was sent with pointer.setSpeed off: %s" % sent()[n:]
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        put_back(rig, text)
+
+
 # ---- state files -------------------------------------------------------------
 
 

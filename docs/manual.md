@@ -1378,6 +1378,19 @@ hears it end. And a drag and drop in progress (a file dragged with the
 pen) still ends where the pen is when a held-back touch lifts: Hyprland's
 drag code listens to every touch, held back or not.
 
+### Pointer speed
+
+Settings, SCREENS, POINTER. Turn on **Set the pointer speed** and the
+slider sets Hyprland's own `input.sensitivity` as you let it go: -1 is
+the slowest, 0 libinput's own speed, 1 the fastest. It is sent over
+`hyprctl eval` and sent again after every config reload, so it holds
+through one. Off (the default), the shell sends nothing and your Hyprland
+config's speed stands; turning it off reloads the config to put that
+back. The one speed is for every mouse and touchpad: Hyprland has no
+touchpad-wide speed, only rules per device by name, so a touchpad of its
+own speed goes in your Hyprland config. Needs a Lua config (Hyprland
+0.57+). Keys: [`pointer`](config.md#pointer).
+
 ## Displays
 
 The screens, in a window of their own (`:displays` in the launcher, or

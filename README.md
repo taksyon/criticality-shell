@@ -243,6 +243,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#tablet), [keyboard](docs/manual.md#on-screen-keyboard))
 - **Palm rejection**: a resting hand never reaches an app.
   ([manual](docs/manual.md#palm-rejection))
+- **Pointer speed** set from the settings window, live in Hyprland.
+  ([manual](docs/manual.md#pointer-speed))
 - **Touchpad scrolling** that coasts. ([manual](docs/manual.md#scrolling))
 
 ### Look and sound

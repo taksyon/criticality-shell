@@ -528,6 +528,10 @@
         "clusterTime": 150,
         "clusterApps": false
     },
+    "pointer": {
+        "setSpeed": false,
+        "speed": 0
+    },
     "lock": {
         "enabled": true,
         "beforeSleep": true,

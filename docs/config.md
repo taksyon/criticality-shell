@@ -687,6 +687,23 @@ touch, as before. See [Palm rejection](manual.md#palm-rejection).
 
 <!-- /keys -->
 
+## pointer
+
+The mouse pointer's speed, sent to Hyprland as its own
+`input.sensitivity` over `hyprctl eval` and again after each config
+reload, the way the [window borders](#appearance) are. Needs a Lua
+Hyprland config (0.57+). One speed for every mouse and touchpad: Hyprland
+has no touchpad-wide sensitivity, only per-device rules by name. See
+[Pointer speed](manual.md#pointer-speed).
+
+<!-- keys pointer -->
+| Key | Default | What it does |
+|---|---|---|
+| `setSpeed` | `false` | Set the mouse pointer's speed from here. `false`: the shell leaves `input.sensitivity` as your Hyprland config has it (switching this off puts that back with a config reload). |
+| `speed` | `0` | Hyprland's `input.sensitivity`, from `-1` (slowest) to `1` (fastest); `0` is libinput's own speed. Sent over `hyprctl eval` as it changes and again after each config reload; needs a Lua config (Hyprland 0.57+). |
+
+<!-- /keys -->
+
 ## screenshot
 
 The screenshot tool and its preview window.
