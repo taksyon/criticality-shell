@@ -172,7 +172,9 @@ public:
     // (the recogniser a stroke held still goes through): one change, kept
     // picked up. false if it is none of them, or not a pen stroke
     Q_INVOKABLE bool straighten();
-    Q_INVOKABLE bool canStraighten() const;
+    // whether straighten() would make anything of it (the recogniser is
+    // asked, quietly)
+    Q_INVOKABLE bool canStraighten();
     // the picked-up mark given the colour, the weight or the fill in hand,
     // as a change of that does by itself (for one chosen again that is in
     // hand already). Nothing for a mark it is no part of: a blur, a
@@ -310,7 +312,11 @@ private:
     // a text mark taken off the picture into m_live, to be typed on
     bool reopen(int index);
     // the pen stroke being drawn, as the shape it looks like (false: none)
-    bool recognise();
+    // (`aloud`: shapeSnapped() is sent)
+    bool recognise(bool aloud = true);
+    // the picked-up pen stroke through the recogniser: the shape it makes
+    // of it, false for none (or no pen stroke picked up)
+    bool shapeOf(Mark &shape, bool aloud);
     // a closed stroke as a regular triangle or five-pointed star
     bool figure(Mark &shape, QString &name) const;
 

@@ -4700,9 +4700,12 @@ puts what is held where you right clicked (at the pointer with the key),
 on this shot or a later one, **Straighten** makes a pen stroke the line,
 arrow, ellipse, rectangle, triangle or star it looks like, as holding the
 pen still at the end of a stroke does (`screenshot.smartShapes`), and
-**Delete** (Del) takes it off. A right click on nothing offers Paste. Each
-is one change for Ctrl+Z, and the new or changed mark is left picked up.
-Ctrl+C still copies the whole shot.
+**Delete** (Del) takes it off. A right click on nothing offers Paste. A
+row that does not apply is greyed: Straighten for anything but a pen stroke
+that a shape can be made of, Paste with nothing held. Each is one change
+for Ctrl+Z, and the new or changed mark is left picked up. Ctrl+C still
+copies the whole shot. Only the left button draws: a right click or a
+middle drag leaves no mark of its own.
 
 **Zoom.** To work on small things, look closer: `+` and `-` zoom in and out
 about the pointer (about the middle when it is off the shot), Ctrl+wheel

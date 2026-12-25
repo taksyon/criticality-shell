@@ -834,6 +834,18 @@ def check_save_as(rig):
 # ---- the mark menu -----------------------------------------------------
 
 
+# the mark menu's popup and its twin in the window's shape, as boxes in
+# the window (the twin has no size while the menu is away)
+MENU_SHAPE_JS = """(function (top) {
+    const twin = root.find(top, 'objectName', 'menuHit');
+    let i = root.find(top, 'text', 'Duplicate');
+    while (i && String(i).indexOf('PopupItem') < 0)
+        i = i.parent;
+    const at = i ? i.mapToItem(null, 0, 0) : null;
+    return {menu: i ? [at.x, at.y, i.width, i.height] : null, twin: twin ? [twin.x, twin.y, twin.width, twin.height] : null};
+})(%s)""" % TOP
+
+
 def _menu_row(rig, win, text):
     """Click the mark menu's row with this text (the menu must be open)."""
     spot = rig.wait_for(lambda: rig.spot("text", text, top=TOP), 5, what="the mark menu's %s row" % text)
@@ -845,7 +857,9 @@ def check_mark_menu(rig):
     taken up, the mark picked up): DUPLICATE puts a copy beside it, COPY
     and then PASTE on a right click elsewhere puts one there, STRAIGHTEN
     makes a rough loop drawn with the pen an ellipse (offered only for a
-    pen stroke), DELETE takes the mark off; each one change for undo."""
+    pen stroke a shape can be made of: not for a zigzag), DELETE takes
+    the mark off; each one change for undo. While it is up the menu has
+    its twin in the window's shape."""
     path = os.path.join(rig.work_dir, "rig-darkroom-menu.png")
     _png(path, SIZE, GROUND)
     mark = rig.mark()
@@ -874,19 +888,26 @@ def check_mark_menu(rig):
         rig.click(*desk.at((60, 100)), button="right")
         rig.wait_probe(DESK + ".selected", True)
         assert rig.probe(DESK + ".tool") == "select"
+        # the menu is part of the window's shape while it is up (it opens
+        # at the pointer and can run past the plate and the trays, where
+        # the window takes no click and, shaped, is not drawn)
+        rig.wait_for(lambda: rig.spot("text", "Duplicate", top=TOP), 5, what="the mark menu")
+        shape = rig.wait_for(lambda: (lambda g: g if g["twin"] and g["twin"][2] > 0 else None)(rig.probe(MENU_SHAPE_JS)), 5, what="the mark menu's twin in the window's shape")
+        m, t = shape["menu"], shape["twin"]
+        assert t[0] <= m[0] and t[1] <= m[1] and t[0] + t[2] >= m[0] + m[2] and t[1] + t[3] >= m[1] + m[3] and t[2] <= m[2] + 4 and t[3] <= m[3] + 4, "the shape's twin of the mark menu is not where the menu is: %r" % (shape,)
         revision = rig.probe(DESK + ".revision")
         _menu_row(rig, win, "Duplicate")
-        copy = ((76, 76), (176, 156))
         right = ((170, 90), (182, 150))
         rig.wait_for(lambda: desk.count(right, red, pad=0) >= 60, 5, what="a copy of the rectangle beside it")
         assert rig.probe(DESK + ".revision") == revision + 1
+        rig.wait_for(lambda: rig.probe(MENU_SHAPE_JS)["twin"][2] == 0, 5, what="the menu's twin to go with the menu")
 
         # COPY, then PASTE where a right click on nothing was
         rig.click(*desk.at((76, 116)), button="right")
         _menu_row(rig, win, "Copy")
         rig.settle(0.3)
         rig.click(*desk.at((450, 300)), button="right")
-        assert rig.probe(DESK + ".selected") is False
+        rig.wait_probe(DESK + ".selected", False)
         _menu_row(rig, win, "Paste")
         pasted = ((400, 260), (500, 340))
         _wait_colour(desk, pasted, red, 200, "the rectangle pasted round the right click")
@@ -921,6 +942,22 @@ def check_mark_menu(rig):
         rig.settle(0.3)
         after = rig.image((round(desk.x + 230), round(desk.y + 80), 140, 100))
         assert before.diff(after) > 0, "straightened, the loop looks the same"
+
+        # a zigzag, which is no shape: STRAIGHTEN is not offered for it
+        zig = [(100 + 5 * i, 270 + 15 * (i % 8 if i % 8 <= 4 else 8 - i % 8)) for i in range(33)]
+        rig.key("p")
+        rig.wait_probe(DESK + ".tool", "pen")
+        rig.probe("(function (d) { d.press(%f, %f); %s d.release(%f, %f); return true; })(%s)" % (
+            zig[0][0], zig[0][1], " ".join("d.drag(%f, %f);" % p for p in zig[1:]), zig[-1][0], zig[-1][1], DESK))
+        revision = rig.probe(DESK + ".revision")
+        rig.click(*desk.at(zig[4]), button="right")
+        rig.wait_probe(DESK + ".selected", True)
+        rig.wait_for(lambda: rig.spot("text", "Straighten", top=TOP), 5, what="the mark menu on the zigzag")
+        offered = rig.probe("[%s.canStraighten(), root.find(%s, 'text', 'Straighten').enabled]" % (DESK, TOP))
+        assert offered == [False, False], "STRAIGHTEN is offered for a zigzag it can make nothing of (canStraighten, the row): %r" % (offered,)
+        rig.key("Escape")
+        rig.wait_probe(MENU_UP_JS, False)
+        assert rig.probe(DESK + ".revision") == revision
     finally:
         rig.probe(PREVIEW + ".weight = 1")
         rig.ipc("screenshot", "close")

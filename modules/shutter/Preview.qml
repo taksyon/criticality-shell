@@ -638,6 +638,14 @@ Scope {
 
                 of: keysCard
             }
+            // (the mark menu, which opens at the pointer and can run past
+            // the plate and under a tray's foot: its popup, in the window)
+            Twin {
+                id: menuHit
+
+                objectName: "menuHit"
+                of: markMenu.contentItem?.parent ?? null
+            }
             Region {
                 id: outline
 
@@ -655,6 +663,9 @@ Scope {
                 }
                 Region {
                     item: keysHit
+                }
+                Region {
+                    item: menuHit
                 }
             }
 
@@ -2145,6 +2156,14 @@ Scope {
         }
     }
 
+    // a row of the mark menu: the key it says and its icon (no shortcut,
+    // which would be live while the menu is: the plate takes the keys)
+    component MarkAct: T.Action {
+        property string keys: ""
+        property string glyph: ""
+        property var tone: undefined
+    }
+
     // Twins of the plates for the shape: a Region follows only
     // its item's own place and size (not `visible`, not a parent's
     // move), and takes whole pixels by cutting the start and
@@ -2154,14 +2173,6 @@ Scope {
     // window's foot (the plate can outgrow a window that cannot
     // resize while shown) and widens while it arrives, for the
     // glitch's offset bands.
-    // a row of the mark menu: the key it says and its icon (no shortcut,
-    // which would be live while the menu is: the plate takes the keys)
-    component MarkAct: T.Action {
-        property string keys: ""
-        property string glyph: ""
-        property var tone: undefined
-    }
-
     component Twin: Item {
         property Item of
         property bool shown: of?.visible ?? false

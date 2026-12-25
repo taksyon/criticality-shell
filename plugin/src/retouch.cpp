@@ -246,7 +246,7 @@ bool Retouch::figure(Mark &shape, QString &name) const
 //              rectangle if they keep to the box's sides
 // The stroke is replaced by the clean shape (the stroke's colour and
 // weight; never filled). Anything else stays as drawn.
-bool Retouch::recognise()
+bool Retouch::recognise(bool aloud)
 {
     const QList<QPointF> &pts = m_live.points;
     if (pts.size() < 6)
@@ -414,7 +414,8 @@ bool Retouch::recognise()
     }
     m_live = shape;
     m_snapped = true;
-    Q_EMIT shapeSnapped(name);
+    if (aloud)
+        Q_EMIT shapeSnapped(name);
     return true;
 }
 
@@ -1250,28 +1251,35 @@ bool Retouch::paste(qreal x, qreal y)
     return true;
 }
 
-bool Retouch::canStraighten() const
+bool Retouch::shapeOf(Mark &shape, bool aloud)
 {
     if (m_selected < 0 || m_selected >= m_marks.size())
         return false;
     const Mark &m = m_marks[m_selected];
-    return m.kind == Pen && !m.sharp && m.points.size() >= 6;
-}
-
-bool Retouch::straighten()
-{
-    if (!canStraighten())
+    if (m.kind != Pen || m.sharp || m.points.size() < 6)
         return false;
     // the recogniser works on the stroke in hand: lend it this one
     const Mark live = m_live;
     const bool snapped = m_snapped;
-    m_live = m_marks[m_selected];
+    m_live = m;
     m_snapped = false;
-    const bool ok = recognise();
-    const Mark shape = m_live;
+    const bool ok = recognise(aloud);
+    shape = m_live;
     m_live = live;
     m_snapped = snapped;
-    if (!ok)
+    return ok;
+}
+
+bool Retouch::canStraighten()
+{
+    Mark shape;
+    return shapeOf(shape, false);
+}
+
+bool Retouch::straighten()
+{
+    Mark shape;
+    if (!shapeOf(shape, true))
         return false;
     const int at = m_selected;
     checkpoint();
