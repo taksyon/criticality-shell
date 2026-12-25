@@ -243,12 +243,23 @@ Item {
                         delegate: Card {
                             id: card
 
+                            // (its row: -1 once out of the record)
+                            required property int index
+
+                            // set aside to be handed on: the list only
+                            // culls it, so it is hidden here too (a search
+                            // of what is on show would find it otherwise)
+                            property bool pooled: false
+
+                            visible: !pooled
                             width: list.width - Tokens.s(6)
                             now: root.now
 
+                            ListView.onPooled: card.pooled = true
                             // handed on after its own was swiped or slid
                             // away, a card starts in place
                             ListView.onReused: {
+                                card.pooled = false;
                                 card.x = 0;
                                 card.reset();
                             }

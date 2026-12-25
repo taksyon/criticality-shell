@@ -1,8 +1,8 @@
 # tools/rig/checks/check_notif_history.py
 """The event log at length: with 600 notifications on record (its most,
 notifications.history) adding one, opening the log with every one unread
-and marking them read stay small steps, and the counts the bar shows stay
-those of the entries."""
+and marking them read stay small steps, the counts the bar shows stay
+those of the entries, and a card the log's list sets aside is hidden."""
 
 import statistics
 import time
@@ -164,9 +164,72 @@ def check_history_counts(rig):
         rig.wait_probe("Notifs.list.length", 0)
 
 
+VIEW = "root.find(root.frame(''), 'model', Notifs.history)"
+# the log's cards on show: any whose entry is not where it is in the record
+# (set aside by the list for handing on, or showing what has gone)
+STRAYS = ("(() => { const v = %s; return v.contentItem.children.filter(c => c.entry !== undefined && c.visible)"
+          ".filter(c => c.index < 0 || c.index >= Notifs.list.length || c.entry !== Notifs.list[c.index])"
+          ".map(c => [c.index, c.entry ? c.entry.summary : null]); })()" % VIEW)
+
+
+def _open_log(rig, n):
+    rig.ipc("notifs", "close")
+    rig.ipc("notifs", "clear")
+    rig.wait_probe("Notifs.list.length", 0)
+    rig.ipc("notifs", "open")
+    rig.wait_probe("Notifs.logOpen", True)
+    _fill(rig, n)
+    rig.wait_probe("Notifs.list.length", n, 30)
+    rig.wait_for(lambda: rig.probe(VIEW + " !== null"), 10, what="the log's list")
+
+
+def check_log_pool(rig):
+    """A card the log's list sets aside for handing on is hidden: with the
+    record cut short, every card on show is a row of it."""
+    try:
+        _open_log(rig, 40)
+        rig.probe("%s.positionViewAtIndex(20, ListView.Center)" % VIEW)
+        time.sleep(0.3)
+        rig.probe("%s.positionViewAtBeginning()" % VIEW)
+        time.sleep(0.3)
+        # all but the newest three go at once
+        rig.probe("Notifs.list.slice(3).forEach(e => Notifs.dismiss(e))")
+        rig.wait_probe("Notifs.list.length", 3)
+        # (the cards slide away, then are set aside)
+        time.sleep(1)
+        assert rig.probe(STRAYS) == [], rig.probe(STRAYS)
+        # nor does a search of what is on show find one
+        assert rig.probe("root.find(%s, 'text', 'bench 10') === null" % VIEW)
+        # and once their entries are destroyed
+        time.sleep(1.2)
+        assert rig.probe(STRAYS) == [], rig.probe(STRAYS)
+    finally:
+        rig.ipc("notifs", "close")
+        rig.ipc("notifs", "clear")
+        rig.wait_probe("Notifs.list.length", 0)
+
+
 def check_quiet_log(rig):
-    """After all of the above (cards set aside, their entries destroyed)
-    the shell's output has no error lines."""
+    """Cards handed on as the log scrolls, one swiped away, the record cut
+    short and cleared, the entries destroyed: the shell's output has no
+    error lines."""
+    try:
+        _open_log(rig, 60)
+        for where in ("positionViewAtEnd()", "positionViewAtIndex(30, ListView.Center)", "positionViewAtBeginning()"):
+            rig.probe("%s.%s" % (VIEW, where))
+            time.sleep(0.3)
+        rig.probe("(() => { const c = %s.itemAtIndex(0); c.swiping = true; c.gone = true; c.travel = c.width; Notifs.dismiss(c.entry); })()" % VIEW)
+        rig.wait_probe("Notifs.list.length", 59)
+        rig.probe("Notifs.list.slice(5).forEach(e => Notifs.dismiss(e))")
+        rig.wait_probe("Notifs.list.length", 5)
+        rig.ipc("notifs", "clear")
+        rig.wait_probe("Notifs.list.length", 0)
+        _fill(rig, 3)
+        rig.wait_probe("Notifs.list.length", 3)
+    finally:
+        rig.ipc("notifs", "close")
+        rig.ipc("notifs", "clear")
+        rig.wait_probe("Notifs.list.length", 0)
     # (an entry is destroyed a second after it leaves the record)
     time.sleep(1.5)
     errors = rig.log_errors()
