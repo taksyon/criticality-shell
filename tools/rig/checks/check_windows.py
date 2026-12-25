@@ -473,7 +473,8 @@ def check_escape_keeps_its_own_jobs(rig):
         x, y, w, h = _titled(rig, "Shift Log")[0]["rect"]
         rig.click(x + w // 2, y + 40)
         rig.settle(0.3)
-        rig.probe("ShiftLog.leaf = 'log'")
+        # (the search key is on the WORK ORDERS tab)
+        rig.probe("ShiftLog.leaf = 'orders'")
         at = rig.wait_for(lambda: rig.spot("objectName", "orderSearch", top="ShiftLog.pane"), 10, what="the search key")
         rig.settle(0.4)
         at = rig.spot("objectName", "orderSearch", top="ShiftLog.pane")
@@ -489,6 +490,7 @@ def check_escape_keeps_its_own_jobs(rig):
     finally:
         rig.ipc("assistant-window", "close")
         rig.ipc("shiftlog", "close")
+        rig.probe("ShiftLog.leaf = 'log'")
     _no_window(rig, "Shift Log", "ShiftLog.windowOpen")
     _errors(rig, mark)
 

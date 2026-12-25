@@ -106,8 +106,8 @@ Singleton {
     // "log" | "orders": the side the window shows on a narrow screen and
     // where the keyboard starts
     property string side: "log"
-    // "log" | "notes": what the left side shows, the dated log or the
-    // page of free-form notes
+    // "orders" | "log" | "notes": the window's tab, what hangs a new
+    // work order, the dated log or the page of free-form notes
     property string leaf: "log"
     // the order the window is to bring into view and light (the
     // launcher's :wo --search), by id; the window puts it out again

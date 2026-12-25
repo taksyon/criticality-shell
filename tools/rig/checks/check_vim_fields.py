@@ -114,6 +114,7 @@ def check_vim_keys_typed_into_the_shift_log(rig):
     log._fresh(rig)
     try:
         win = log._open(rig)
+        log._orders_tab(rig, win)
         rig.click(*log._at(rig, win, "orderEntry"))
         rig.settle(0.3)
         rig.type("one two three")
@@ -196,6 +197,7 @@ def check_vim_keys_off_take_nothing(rig):
     try:
         rig.wait_probe("Config.windows.vimFields", False)
         win = log._open(rig)
+        log._orders_tab(rig, win)
         rig.click(*log._at(rig, win, "orderEntry"))
         rig.settle(0.3)
         rig.type("abc")

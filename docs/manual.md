@@ -1913,12 +1913,18 @@ ringing.
   with this is no new session: a size you gave it before holds until
   you next log in.)
 
-  The whole window is one page that scrolls: the header, the log, the
-  boxes a new order is written in and every card, so nothing is cut off
-  in a small window. The log's box keeps one height whatever the
-  window's (about five notes), with a scroll of its own for a longer
-  day. Standing up, the log is over the new order's boxes and the cards
-  under them, one to a row, each the window's whole width. Give the
+  Under the header are three tabs, **WORK ORDERS**, **LOG** and
+  **NOTES**, and one shows at a time across the window: WORK ORDERS
+  holds the boxes a new order is written in (its tab puts the cursor
+  in the title), LOG the day's page, NOTES the free-form page. The
+  cards hang under them whichever is up.
+
+  The whole window is one page that scrolls: the header, the tabs and
+  every card, so nothing is cut off in a small window. The tabs' box
+  keeps one height whatever the window's (about five notes on the log,
+  with a scroll of its own for a longer day; a long new description
+  makes the work orders' higher). Standing up, the cards are one to a
+  row, each the window's whole width. Give the
   window more width than height and the cards hang in **groups by
   urgency**, one group under another: URGENT, PRIORITY, ROUTINE and
   LOW, each a heading across the page in its colour with how many hang
@@ -1926,8 +1932,6 @@ ringing.
   in rows, left to right, the newest first and its cleared cards last.
   As many cards go to a row as the window has room for (each wide
   enough for its row of keys), and the cards of a row are one height.
-  With enough width for a card's row of keys beside the log, the new
-  order's boxes go to the right of the log.
 
   A note is written on the line at the foot of the log; one that starts
   with a time (`06:40 pump started`) is stamped with it, and the time
@@ -1936,8 +1940,7 @@ ringing.
   words or its time (Enter keeps it, Escape leaves it; emptied, it goes);
   the cross takes it out.
 
-  **NOTES**, beside LOG over the log's side, turns it to one page of
-  free-form text that belongs to no day. It shows rendered as
+  **NOTES** is one page of free-form text that belongs to no day. It shows rendered as
   Markdown (headings, lists, bold, links, and fenced code on glass with
   a key to copy it, laid out and coloured as the assistant lays out
   Claude's replies, `assistant.markdown`). The **EDIT** key in its title bar makes it the text to type
@@ -1948,7 +1951,7 @@ ringing.
   window on it.
 
   A work order has a title and, if it needs one, a **description** under
-  it. Over the cards, the title box hangs a new one (Enter) and the box
+  it. On the WORK ORDERS tab, the title box hangs a new one (Enter) and the box
   under it is its description, given as it is hung: Tab goes between
   them, Enter there starts a new line and Ctrl+Enter hangs the order.
   With no title nothing is hung, and what was written waits. The
@@ -1997,11 +2000,12 @@ ringing.
   a few seconds (a search on the log that hid it is put away). Nothing is
   ever hung from a search, whatever Enter is pressed on. `shiftlog search
   <words>` prints the same list with ids.
-  On the log itself, the magnifying glass at the right of the WORK
-  ORDERS heading, over the HANG key, opens a search line that slides
-  out to the left of it: the rack then holds only the cards, hanging or
-  cleared, that have every word typed, and the heading says how many it
-  found. The key again, or Escape in the line, puts the search away.
+  On the log itself, the magnifying glass on the WORK ORDERS tab, at
+  the right end of the tabs' row over the HANG key, opens a search line
+  that slides out to the left of it: the rack then holds only the cards, hanging or
+  cleared, that have every word typed, and the row says how many it
+  found. The key again, Escape in the line, or another tab puts the
+  search away.
 
   A word can also be an order's **ID**, whole or its first four
   characters or more (`my0h9b`), in all three searches: it holds for the
@@ -5600,7 +5604,8 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
 | `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least width and the clipboard's height, on the screen; on a 900 x 1440 one held to the width left, in the same shape |
-| `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it took (whole, never cut) and the pencil one after another on a line of the readout |
+| `check_shiftlog.check_tabs_one_at_a_time` | WORK ORDERS, LOG and NOTES lie on one line in that order and one shows at a time, the work orders' boxes over the log's place and the cards where they were; a tab gives its box the keys, and another tab puts a search away |
+| `check_shiftlog.check_card_layout` | at the clipboard size, at 1130 x 810, at 900 x 600 and at the least size, the WORK ORDERS tab over the log's place and never beside it, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it took (whole, never cut) and the pencil one after another on a line of the readout |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it took; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

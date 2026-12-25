@@ -109,6 +109,14 @@ def _at(rig, win, name, top=PANE):
     return (rect[0] + at[0], rect[1] + at[1])
 
 
+def _orders_tab(rig, win):
+    """The WORK ORDERS tab up, by its key, with the new order's title
+    taking the keys."""
+    rig.click(*_at(rig, win, "leaf-orders"))
+    rig.wait_probe("ShiftLog.leaf", "orders")
+    rig.wait_probe("root.find(%s, 'objectName', 'orderEntry').activeFocus" % PANE, True)
+
+
 def _shut(rig):
     rig.ipc("shiftlog", "close")
     rig.wait_probe(PANE + " === null", True)
@@ -267,6 +275,7 @@ def check_order_hung_with_description(rig):
     entry = "root.find(%s, 'objectName', 'orderEntry')" % PANE
     try:
         win = _open(rig)
+        _orders_tab(rig, win)
         rig.click(*_at(rig, win, "orderEntry"))
         rig.settle(0.3)
         rig.type("Replace the fan")
@@ -314,6 +323,7 @@ def check_priority_click_leaves_the_writing(rig):
     title = "root.find(%s, 'objectName', 'cardTitle')" % PANE
     try:
         win = _open(rig)
+        _orders_tab(rig, win)
         rig.click(*_at(rig, win, "orderEntry"))
         rig.settle(0.3)
         rig.type("Replace")
@@ -561,7 +571,9 @@ def check_notes_page(rig):
         # Escape while editing ends the editing, and the window stays
         rig.click(*_at(rig, win, "notesEdit"))
         rig.wait_probe(PANE + ".notesEditing", True)
-        rig.click(*_at(rig, win, "notesPad"))
+        # (the page's box, not the text's middle: scrolled to its end, a
+        # long text's middle is off the top of the screen)
+        rig.click(*_at(rig, win, "notesPage"))
         rig.key("Escape")
         rig.wait_probe(PANE + ".notesEditing", False)
         assert rig.probe("ShiftLog.windowOpen") is True
@@ -680,6 +692,7 @@ def check_order_search_key(rig):
     _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door", "description": "the fan room's"}, {"title": "Paint the door", "open": False}])
     shown = PANE + ".cards.map(o => o.title).sort()"
     win = _open(rig)
+    _orders_tab(rig, win)
     try:
         assert len(rig.probe(shown)) == 3
         assert rig.probe(PANE + ".searching") is False
@@ -722,9 +735,11 @@ def check_hang_key_and_search_line(rig):
         return rig.spot("objectName", "orderFindSlot", top=PANE) is None
 
     def heading(text):
-        rig.wait_for(lambda: rig.spot("text", text, top=PANE) is not None, 10, what="the heading %r" % text)
+        tally = "root.find(%s, 'objectName', 'orderTally').text" % PANE
+        rig.wait_probe(tally, text, 10)
     try:
         win = _open(rig)
+        _orders_tab(rig, win)
         assert rig.probe(hang + ".enabled") is False
         assert rig.probe(hang + ".opacity") < 0.5
         # nothing is hung by the dim key
@@ -766,7 +781,7 @@ def check_hang_key_and_search_line(rig):
         assert _bottom(glass) <= key[1], got
         assert abs((glass[0] + glass[2]) - (key[0] + key[2])) <= 1, got
         assert away(), "the search line is out before it is asked for"
-        heading("WORK ORDERS")
+        heading("")
         # the search line: in the key's row, to its left
         rig.click(*_at(rig, win, "orderSearch"))
         rig.wait_probe(PANE + ".searching", True)
@@ -788,7 +803,7 @@ def check_hang_key_and_search_line(rig):
         rig.key("Escape")
         rig.wait_probe(PANE + ".searching", False)
         rig.wait_for(away, 10, what="the search line put away")
-        heading("WORK ORDERS")
+        heading("")
         assert len(rig.probe(shown)) == 2
         # what was being written is still there
         assert rig.probe(entry + ".text") == "Paint it"
@@ -881,6 +896,7 @@ def check_order_search_key_by_id(rig):
     _fresh(rig, BY_ID)
     shown = PANE + ".cards.map(o => o.id).sort()"
     win = _open(rig)
+    _orders_tab(rig, win)
     mark = rig.mark()
     try:
         rig.click(*_at(rig, win, "orderSearch"))
@@ -1085,20 +1101,19 @@ def _layout(rig, size, scale):
         want = (max(size[0], least[0]), max(size[1], least[1]))
         assert (win["rect"][2], win["rect"][3]) == want, (what, win["rect"], want)
     rig.settle(0.5)
-    # standing up (a clipboard's shape), or too narrow for a row of a
-    # card's keys in the orders' column beside the log, the log is over
-    # the orders, each the window's width; else side by side
-    w, h = win["rect"][2:]
-    t60, t360 = rig.probe("[Tokens.t(60), Tokens.t(360)]")
-    one = h > w or int((w - t60) * 0.42 + 0.5) < t360
-    assert rig.probe(PANE + ".oneColumn") is one, (what, win["rect"])
-    if size in NARROW:
-        assert one and w > h, "%s: not a window lying down too narrow for two columns" % what
-    sides = _boxes(rig, ["logEntry", "orderEntry"])
-    if one:
-        assert sides["orderEntry"][1] > _bottom(sides["logEntry"]), (what, sides)
-    else:
-        assert sides["orderEntry"][0] > sides["logEntry"][0] + sides["logEntry"][2], (what, sides)
+    # the tabs: the log's shown, not the work orders' beside it or under
+    # it; the work orders' then over the same place, the log gone
+    sides = _boxes(rig, ["logSide", "logEntry", "orderEntry", "orderHang", "orderSearch"])
+    assert sides["logEntry"] and not sides["orderEntry"], (what, sides)
+    _orders_tab(rig, win)
+    sides = _still(rig, lambda: _boxes(rig, ["logSide", "logEntry", "orderEntry", "orderHang", "orderSearch", "leaf-notes"]), "the work orders' tab")
+    assert not sides["logEntry"] and sides["orderEntry"], (what, sides)
+    side = sides["logSide"]
+    assert sides["orderEntry"][0] == side[0] and _inside(sides["orderHang"], side), (what, sides)
+    assert sides["orderHang"][0] + sides["orderHang"][2] >= side[0] + side[2] - 1, (what, sides)
+    # (the search key at the right end of the tabs' row, after them)
+    glass, notes = sides["orderSearch"], sides["leaf-notes"]
+    assert glass[0] > notes[0] + notes[2] and abs((glass[1] + glass[3] / 2) - (notes[1] + notes[3] / 2)) <= 1.5, (what, sides)
     # the open card: its text across the card, its keys in a row under it
     got = _still(rig, lambda: _boxes(rig, VIEW_TEXT + VIEW_KEYS + ["cardKeys", "cardId", "cardEstimate"], "card-o0"), "the card")
     card = got["card"]
@@ -1151,8 +1166,8 @@ def _layout(rig, size, scale):
     return win
 
 
-# a window lying down but too narrow for the orders' column beside the
-# log, and one under the window's least size (raised to it)
+# a window lying down but narrow, and one under the window's least size
+# (raised to it)
 NARROW = ((900, 600),)
 TINY = (1, 1)
 
@@ -1196,16 +1211,58 @@ def _lit_all_over(rig, win, card, key):
 CLIP_RIG = dict(FLOAT, scale=1.6)
 
 
+def check_tabs_one_at_a_time(rig):
+    """Under the header three tabs, WORK ORDERS first, then LOG and
+    NOTES, and one shown at a time: the work orders' boxes over the log's
+    place (the log, its entry line and the notes gone), the cards under
+    it where they were. Its tab gives the new order's title the keys,
+    LOG the entry line's. A search left on another tab is put away, the
+    cards whole again."""
+    _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door"}])
+    mark = rig.mark()
+    shown = PANE + ".cards.length"
+    try:
+        win = _open(rig)
+        tabs = _still(rig, lambda: _boxes(rig, ["leaf-orders", "leaf-log", "leaf-notes"]), "the tabs")
+        _one_line(tabs, ["leaf-orders", "leaf-log", "leaf-notes"], "the tabs")
+        parts = ["logSide", "logEntry", "orderEntry", "orderRack", "orderSearch"]
+        log = _still(rig, lambda: _boxes(rig, parts), "the log's tab")
+        assert log["logEntry"] and not log["orderEntry"] and not log["orderSearch"], log
+        _orders_tab(rig, win)
+        orders = _still(rig, lambda: _boxes(rig, parts), "the work orders' tab")
+        assert orders["orderEntry"] and orders["orderSearch"] and not orders["logEntry"], orders
+        assert orders["logSide"] == log["logSide"] and orders["orderRack"] == log["orderRack"], (log, orders)
+        assert orders["orderEntry"][1] >= _bottom(tabs["leaf-orders"]), (tabs, orders)
+        rig.click(*_at(rig, win, "leaf-notes"))
+        rig.wait_probe("ShiftLog.leaf", "notes")
+        notes = _boxes(rig, parts)
+        assert not notes["orderEntry"] and not notes["logEntry"], notes
+        # a search, then another tab: put away
+        _orders_tab(rig, win)
+        rig.click(*_at(rig, win, "orderSearch"))
+        rig.wait_probe(PANE + ".searching", True)
+        rig.type("fan")
+        rig.wait_probe(shown, 1)
+        rig.click(*_at(rig, win, "leaf-log"))
+        rig.wait_probe("ShiftLog.leaf", "log")
+        rig.wait_probe(PANE + ".searching", False)
+        assert rig.probe(shown) == 2
+        rig.wait_probe("root.find(%s, 'objectName', 'logEntry').activeFocus" % PANE, True)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("ShiftLog.leaf = 'log'")
+        _shut(rig)
+
+
 @on_rig(**CLIP_RIG)
 def check_card_layout(rig):
     """A card's title, description and band span the card, its keys lie
     in one row under them and over the ID line, the same opened to change
     (its fields across, SAVE and CANCEL in the row), and the priorities
-    (to hang with and on the opened card) on one line: at the window's
-    own size (a clipboard's, the log over the orders), at 1130 x 810
-    (side by side), at 900 x 600 (lying down but too narrow for two
-    columns: the log over the orders) and at the window's least size, at
-    text scale 1 and 1.2, on a screen at a scale of 1.6."""
+    (to hang with and on the opened card) on one line, and the WORK
+    ORDERS tab over the log's place, never beside it: at the window's own
+    size (a clipboard's), at 1130 x 810, at 900 x 600 and at the window's
+    least size, at text scale 1 and 1.2, on a screen at a scale of 1.6."""
     mark = rig.mark()
     try:
         for size in (None, (1130, 810)) + NARROW + (TINY,):
@@ -1315,8 +1372,8 @@ def check_one_page_and_groups_by_urgency(rig):
         tally = "root.find(root.find(%s, 'objectName', 'group-%%s'), 'objectName', 'groupTally').text" % PANE
         assert [rig.probe(tally % g) for g in GROUPS] == ["01", "02", "06", "01"]
         assert got["logSide"][3] == log_height, (got["logSide"], log_height)
-        assert got["orderEntry"][0] > got["logSide"][0] + got["logSide"][2], got
-        assert got["orderRack"][1] >= _bottom(got["logSide"]) and got["orderRack"][2] > got["logSide"][2], got
+        assert got["orderEntry"] is None, got
+        assert got["orderRack"][1] >= _bottom(got["logSide"]) and got["orderRack"][2] == got["logSide"][2], got
         says = "root.find(%s, 'objectName', 'cardSays').color" % PANE
         assert rig.probe("Qt.colorEqual(%s, Colours.label) && !Qt.colorEqual(%s, Colours.text)" % (says, says)) is True
         _shut(rig)
@@ -1355,7 +1412,7 @@ def check_one_page_and_groups_by_urgency(rig):
         assert rig.probe(PANE + ".grouped") is False
         got = _rack(rig)
         assert got["logSide"][3] == log_height, (got["logSide"], log_height)
-        assert got["orderEntry"][1] > _bottom(got["logSide"]), got
+        assert got["orderEntry"] is None, got
         assert not any(got["group-" + g] for g in GROUPS), got
         assert rig.spot("objectName", "groupHead", top=PANE) is None
         order = rig.probe(PANE + ".cards.map(o => o.id)")

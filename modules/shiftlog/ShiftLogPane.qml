@@ -10,8 +10,9 @@ import qs.components
 import qs.modules.settings
 
 // THE SHIFT LOG: the operator's logbook and the work orders
-// (services/ShiftLog).
-//   - The LOG on the left: a page a day, each note under the time it was
+// (services/ShiftLog). Under the header, three tabs, one shown at a time
+// across the window: WORK ORDERS (what hangs a new one), LOG and NOTES.
+//   - The LOG: a page a day, each note under the time it was
 //     made. PREV and NEXT turn the page, TODAY goes back to now, CALENDAR
 //     opens the shift calendar on the same day. Type on the line at the
 //     foot and Enter to write; a note starting with a time ("06:40 …")
@@ -19,14 +20,13 @@ import qs.modules.settings
 //     note (or its pencil) to change it (emptied, it goes); the cross
 //     takes it out. A time typed at the front of a line shows in cyan
 //     while it is one the note will be stamped with.
-//   - NOTES, the other leaf of the left side: one page of free-form text,
+//   - NOTES: one page of free-form text,
 //     not dated, shown rendered as Markdown; the EDIT key in its title
 //     bar makes it the text to type in (written to its file as you type)
 //     until it is pressed again, or Escape.
-//   - The WORK ORDERS: what hangs a new one on the right of the log (under
-//     it in a window standing up, as the window first floats: a
-//     clipboard's shape, or one too narrow for the two side by side), and
-//     under both, across the window, the to-dos hung as tag-out cards. In
+//   - The WORK ORDERS tab: what hangs a new one, and its search at the
+//     right of the tabs' row. Under the tabs, whichever is shown, across
+//     the window, the to-dos hung as tag-out cards. In
 //     a window standing up they are one to a row, the most pressing first
 //     and, among equals, the newest; in one lying down they hang in groups
 //     by urgency, one group under another, each a heading across the page
@@ -59,8 +59,9 @@ import qs.modules.settings
 // or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
 //
-// The whole of it is one page that scrolls: the header, the log (a box
-// of one height, with a scroll of its own for a long day) and every card.
+// The whole of it is one page that scrolls: the header, the tabs (a box
+// of one height, the log with a scroll of its own for a long day) and
+// every card.
 //   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 Item {
     id: win
@@ -114,6 +115,7 @@ Item {
     // the priority a new work order gets
     property string priority: "normal"
     readonly property bool notesUp: ShiftLog.leaf === "notes"
+    readonly property bool ordersUp: ShiftLog.leaf === "orders"
     // the notes page taking typing (its EDIT key); otherwise it shows
     // them rendered as Markdown
     property bool notesEditing: false
@@ -127,12 +129,9 @@ Item {
             page.forceActiveFocus();
         }
     }
-    // The log over the work orders, each the window's whole width: in a
-    // window standing up (its first, a clipboard's), or one too narrow
-    // for a row of a card's keys in the orders' column beside the log.
-    readonly property bool oneColumn: height > width || Math.round((width - Tokens.t(60)) * 0.42) < Tokens.t(360)
-    // the log's side, from its leaves to its entry line: one height
-    // whatever the window's, the page under it being the cards'
+    // the tabs' box, from the tabs to the log's entry line: one height
+    // whatever the window's (a long new description makes the work
+    // orders' higher), the page under it being the cards'
     readonly property real logHeight: Tokens.t(248)
     // The cards in groups by urgency, one group under another: in a
     // window lying down. A group is a heading the page's width and its
@@ -192,7 +191,7 @@ Item {
         // the page scrolled past it, what was typed next would go into a
         // box nobody sees (and Enter would hang it)
         const top = right.y + order.y;
-        if (top + order.height > page.contentY && top < page.contentY + page.height)
+        if (win.ordersUp && top + order.height > page.contentY && top < page.contentY + page.height)
             order.forceActiveFocus();
         else
             page.forceActiveFocus();
@@ -262,14 +261,16 @@ Item {
         // a shot arrives in hand (the darkroom's WORK ORDER): its bar,
         // and DISCARD, in view
         function onOfferedChanged(): void {
-            if (ShiftLog.offered !== "")
-                Qt.callLater(win.showShotBar);
+            if (ShiftLog.offered === "")
+                return;
+            ShiftLog.leaf = "orders";
+            Qt.callLater(win.showShotBar);
         }
         // a picture that did not get onto its card, with the page
         // scrolled past the line that says why: said in a toast, the card
         // left where it is
         function onShotErrorChanged(): void {
-            if (ShiftLog.shotError !== "" && page.contentY > right.y + shotBar.y + shotBar.height)
+            if (ShiftLog.shotError !== "" && (!win.ordersUp || page.contentY > right.y + shotBar.y + shotBar.height))
                 Toasts.show("Shift log", "No picture attached: " + ShiftLog.shotError, "image_not_supported", "error", 4000, "app:shiftlog");
         }
     }
@@ -302,7 +303,9 @@ Item {
     }
 
     Component.onCompleted: {
-        if (notesUp && notesEditing)
+        if (ordersUp)
+            order.forceActiveFocus();
+        else if (notesUp && notesEditing)
             padText.forceActiveFocus();
         else if (notesUp)
             page.forceActiveFocus();
@@ -421,19 +424,19 @@ Item {
             }
         }
 
-        // ---- the log -----------------------------------------------------
+        // ---- the tabs, and the log and the notes -------------------------
         Item {
             id: left
 
             objectName: "logSide"
             x: Tokens.t(20)
             y: header.y + header.height + Tokens.t(16)
-            width: win.oneColumn ? page.width - Tokens.t(40) : Math.round((page.width - Tokens.t(60)) * 0.58)
-            // (beside the new order's boxes it is as high as they are, if
-            // a long description makes them higher)
-            height: win.oneColumn ? win.logHeight : Math.max(win.logHeight, right.height)
+            width: page.width - Tokens.t(40)
+            // (on the work orders, as high as the new order's boxes, if a
+            // long description makes them higher)
+            height: win.ordersUp ? Math.max(win.logHeight, right.height) : win.logHeight
 
-            // the two leaves of this side
+            // the three tabs, one shown at a time
             Row {
                 id: leaves
 
@@ -441,6 +444,7 @@ Item {
 
                 Repeater {
                     model: [
+                        { key: "orders", name: "WORK ORDERS" },
                         { key: "log", name: "LOG" },
                         { key: "notes", name: "NOTES" }
                     ]
@@ -455,9 +459,19 @@ Item {
                             if (ShiftLog.leaf === modelData.key)
                                 return;
                             win.editing = "";
+                            // (the search lives on the work orders' tab:
+                            // left behind, it would narrow the cards with
+                            // nothing to say so)
+                            if (win.searching) {
+                                win.searching = false;
+                                win.words = "";
+                                finder.text = "";
+                            }
                             ShiftLog.leaf = modelData.key;
                             Sounds.play("tab");
-                            if (modelData.key === "notes" && win.notesEditing)
+                            if (modelData.key === "orders")
+                                order.forceActiveFocus();
+                            else if (modelData.key === "notes" && win.notesEditing)
                                 padText.forceActiveFocus();
                             else if (modelData.key === "notes")
                                 page.forceActiveFocus();
@@ -472,6 +486,7 @@ Item {
                 y: leaves.height + Tokens.t(6)
                 width: parent.width
                 height: parent.height - y - (win.notesUp ? 0 : entry.height + Tokens.t(8))
+                visible: !win.ordersUp
                 color: Colours.display
                 border.color: padText.activeFocus && win.notesUp ? Colours.coolant : Colours.displayEdge
                 border.width: 1
@@ -801,7 +816,7 @@ Item {
 
                 objectName: "logEntry"
                 anchors.bottom: parent.bottom
-                visible: !win.notesUp
+                visible: !win.notesUp && !win.ordersUp
                 width: parent.width
                 implicitHeight: Tokens.t(32)
                 scratch: true
@@ -817,31 +832,35 @@ Item {
             }
         }
 
-        // ---- work orders -------------------------------------------------
+        // ---- the work orders' tab: over the log's place, its heading in
+        // the tabs' row --------------------------------------------------
         Item {
             id: right
 
-            x: win.oneColumn ? left.x : left.x + left.width + Tokens.t(20)
-            y: win.oneColumn ? left.y + left.height + Tokens.t(16) : left.y
-            width: page.width - x - Tokens.t(20)
+            x: left.x
+            y: left.y
+            width: left.width
+            visible: win.ordersUp
             // (to the priorities, or to the shot bar under them when it
             // holds something)
             height: shotBar.height > 0 ? shotBar.y + shotBar.height : prios.y + prios.height
 
-            // the heading's row: the name (how many were found, while a
-            // search has words), the search key at its right end and, from
-            // under the key leftwards, the search line
+            // the heading's row, beside the tabs: how many were found
+            // (while a search has words), the search key at its right end
+            // and, from under the key leftwards, the search line
             Item {
                 id: woHead
 
                 // how far out the search line is, 0 to 1
                 property real out: win.searching ? 1 : 0
-                // the line's whole length: from the name to the key (the
-                // name's own length, not the tally's that takes its place:
-                // the line must not move as the count is typed up)
+                // the line's whole length: from the tally to the key (room
+                // for a tally of three figures, not the one there: the line
+                // must not move as the count is typed up)
                 readonly property real reach: Math.max(0, width - Math.max(woName.advanceWidth, woTitle.width) - searchKey.width - Tokens.t(6) - Tokens.t(10))
 
-                width: parent.width
+                // (beside the tabs, which name it)
+                x: leaves.width + Tokens.t(12)
+                width: parent.width - x
                 height: searchKey.height
 
                 Behavior on out {
@@ -854,13 +873,14 @@ Item {
                     id: woName
 
                     font: woTitle.font
-                    text: "WORK ORDERS"
+                    text: "000 FOUND"
                 }
                 Txt {
                     id: woTitle
 
+                    objectName: "orderTally"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: win.searching && win.words.trim() !== "" ? win.cards.length + " FOUND" : "WORK ORDERS"
+                    text: win.searching && win.words.trim() !== "" ? win.cards.length + " FOUND" : ""
                     label: true
                     color: win.searching && win.words.trim() !== "" ? Colours.coolant : Colours.label
                     font.pixelSize: Tokens.font.tiny
@@ -913,7 +933,7 @@ Item {
                 id: order
 
                 objectName: "orderEntry"
-                y: woHead.height + Tokens.t(6)
+                y: Math.max(woHead.height, leaves.height) + Tokens.t(6)
                 width: parent.width - hangKey.width - Tokens.t(6)
                 scratch: true
                 hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
@@ -987,9 +1007,9 @@ Item {
 
                 y: order.y + order.height + Tokens.t(6)
                 width: parent.width
-                // (beside the log, it takes what the log's height leaves
-                // over the priorities)
-                height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.oneColumn ? 0 : win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
+                // (it takes what the tabs' height leaves over the
+                // priorities)
+                height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
                 color: Colours.display
                 border.width: 1
                 border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
@@ -1142,7 +1162,7 @@ Item {
 
             objectName: "orderRack"
             x: left.x
-            y: Math.max(left.y + left.height, right.y + right.height) + Tokens.t(16)
+            y: left.y + left.height + Tokens.t(16)
             width: page.width - Tokens.t(40)
             // a card's width: the cards of a row share the rack's
             readonly property real cardWidth: Math.floor((width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
