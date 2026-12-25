@@ -51,6 +51,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `FrameTools.qml`: How the tools in the frame show themselves (border.tools): "slots" a lit slot for each in the frame, shining softly at rest "dark" the same slots ...
 - `FuelMap.qml`: The fuel map (modules/fuelmap): the workspaces zoomed out to a line of cards, as the bar's fuel cells are a line of them, to pick one from
 - `Generator.qml`: The turbine generator: what the machine draws, in watts, read as the plant's electrical output (1 W to the megawatt, so a laptop idles at 6 MWe and a ...
+- `GitConsole.qml`: Configuration control, the git console (modules/gitconsole): status, staging, commits, branches and history of one repository
 - `hardware-survey.py`: The penetrations survey: every port and adapter of this machine, read without root from sysfs (and lspci for the PCI names), printed once as JSON
 - `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
@@ -307,6 +308,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 ### modules/fuelmap
 
 - `FuelMapWindow.qml`: FUEL MAP: the workspaces zoomed out to a line of cards on the screen it was opened on, as the bar's fuel cells are a line of them
+
+### modules/gitconsole
+
+- `GitConsolePane.qml`: CONFIGURATION CONTROL: one repository's changes, branches and history, as a plant keeps every change to its design under control (services/GitConsole)
+- `GitConsoleWindow.qml`: CONFIGURATION CONTROL, the git console, in a window of its own (GitConsolePane.qml is what it shows): one repository's changes, branches and history
 
 ### modules/grapher
 
@@ -715,6 +721,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_files_preview.py`: Fuel handling's preview (modules/files/FilesPreview.qml): a picture under the cursor shows at the foot of the places, read at the size shown (a ...
 - `check_files_search.py`: Fuel handling's search inside files (Ctrl+Alt+F, modules/files/ FileHits.qml over components/TextSearch.qml): the pane's field searches the text of ...
 - `check_fuelmap.py`: The fuel map (modules/fuelmap/FuelMapWindow.qml) on its way into a workspace: the card it zooms into shows the wallpaper round its windows, as the ...
+- `check_gitconsole.py`: Configuration control, the git console: on a throwaway repository of its own it reads status, branches and history only while open, stages, unstages ...
 - `check_hardware.py`: The penetrations, the hardware window: the survey is read when the window opens and on REFRESH or F5, never while it is shut, the bus picked is the ...
 - `check_idle.py`: The idle dimmer and wluma: wluma (automatic brightness), where it runs, is stopped while the backlight is dimmed and started again after, so it does ...
 - `check_journal.py`: The sequence of events, the journal window: journalctl's follow runs only while the window is open and seen and goes on from its last line when seen ...
@@ -762,6 +769,7 @@ function. Where each target is handled:
 - `services/Drives.qml`: drives
 - `services/Files.qml`: files
 - `services/FuelMap.qml`: fuelmap
+- `services/GitConsole.qml`: gitconsole
 - `services/Idle.qml`: idle
 - `services/KeepAwake.qml`: keepAwake
 - `services/Lamps.qml`: lamps

@@ -361,6 +361,22 @@ Singleton {
             detail: "Penetrations: every port and adapter, and what it can do"
         },
         ShellApp {
+            key: "gitconsole"
+            name: "GIT"
+            icon: "commit"
+            words: "git version control commit branch diff history repository configuration"
+            about: "Status, staging, commits, branches and history of a repository"
+            lamp: Colours.coolant
+            holder: GitConsole
+            flag: "open"
+            opens: () => GitConsole.show("")
+            window: "qs.modules.gitconsole.GitConsoleWindow"
+            title: "Configuration control"
+            command: "git"
+            commandIcon: "commit"
+            detail: "Configuration control: a repository's changes, branches and history"
+        },
+        ShellApp {
             key: "displays"
             name: "DISPLAYS"
             icon: "desktop_windows"

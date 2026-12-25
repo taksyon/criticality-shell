@@ -1604,6 +1604,50 @@ crit-shell ipc call diff toggle|close
 
 Checks: `check_diff.py`, and the window's lines in `check_windows.py`.
 
+### Configuration control: the git console
+
+CONFIGURATION CONTROL (GIT on the apparatus rack, `:git` in the launcher,
+`crit-shell ipc call gitconsole toggle|open [path]|close`) is for everyday
+git work in one repository, as a plant keeps every change to its design
+under control.
+
+- **The repository**: type a folder in it (`~/` is your home) and press
+  Enter or OPEN; the console works at the repository's top. The last six
+  opened are keys beside the field, and the window opens on the last one.
+  `gitconsole open PATH` opens it straight on a folder.
+- **CHANGES**: what is staged, changed and untracked, each file with its
+  letter (M modified, A added, D deleted, R renamed, U a conflict, ? not
+  tracked) and a STAGE or UNSTAGE key; STAGE ALL stages everything. Pick a
+  file to see its diff. A changed file can have its changes thrown away
+  with DISCARD CHANGES, held until its bar fills (the file goes back to
+  what is staged, or committed); a file git does not track is never
+  deleted from here. Write the message in the box under the list and press
+  COMMIT or Ctrl+Enter to commit what is staged.
+- **BRANCHES**: the local branches, the one you are on lit. Pick one to
+  SWITCH to it (or double-click it), or hold DELETE BRANCH: git's own
+  `branch -d`, which refuses a branch not merged, and never the one you are
+  on. A name typed under NEW BRANCH and CREATE makes a branch where you are
+  and switches to it.
+- **HISTORY**: the last 300 commits, newest first. Pick one for its files
+  and its diff.
+- REFRESH (or F5) reads it all again. The header says the branch, its
+  upstream with how far ahead and behind, and what git said went wrong.
+
+It is safe by construction. Every git call is a list of arguments run
+straight (no shell, nothing put together as a string), paths come after
+`--`, and a branch name that could read as an option is refused. It knows
+only status, diff, show, log, add, reset (of a path, to unstage), restore,
+commit, switch and branch: nothing pushes, fetches, pulls, resets hard,
+cleans or rebases. Diffs are read with no external diff program or text
+conversion and with `core.fsmonitor` off, so a repository's own config
+cannot make a read run a program (a commit still runs the repository's
+hooks, as git does). Git runs only while the window is open: when it
+opens, after its own actions and on REFRESH, never on a timer. The list of
+recent repositories is kept in `gitconsole.json` in the state folder.
+Checks: `check_gitconsole.py` (on a throwaway repository under the rig's
+own folder, with no global git config), and the window's lines in
+`check_windows.py`.
+
 ### Effluent monitor
 
 A network monitor, named for a plant's stack monitor. It reads

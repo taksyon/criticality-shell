@@ -1290,7 +1290,7 @@ _locked = set()
 # the app windows, by their keys in services/ShellApps.qml (the static
 # check below fails when the registry has one that is not here)
 WINDOWS = ["files", "editor", "diff", "assistant", "settings", "grapher", "calendar", "shiftlog", "alarms", "processes", "netmon", "units",
-           "reader", "storage", "hardware", "journal", "displays", "network", "bluetooth", "plant", "mimic", "cheatsheet"]
+           "reader", "storage", "hardware", "gitconsole", "journal", "displays", "network", "bluetooth", "plant", "mimic", "cheatsheet"]
 PAGES = ["dashboard", "media", "performance", "weather", "operator", "simulator"]
 RESIZES_A_SECOND = 10
 # the fake claude's reply: so many seconds of it (longer than the state

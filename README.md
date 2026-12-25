@@ -226,6 +226,10 @@ flicker of bad signal before they lock on.
 - **Sequence of events**: the system journal live, filtered by unit,
   priority or text, with a hold.
   ([manual](docs/manual.md#sequence-of-events-the-journal))
+- **Configuration control**: a git console for one repository: status,
+  staging, diffs, commits, branches and history, with nothing that pushes
+  and every destructive step held to confirm.
+  ([manual](docs/manual.md#configuration-control-the-git-console))
 - **Effluent monitor**: every connection on the network, with marks on what
   looks wrong, and Suricata's alerts if you run it.
   ([manual](docs/manual.md#effluent-monitor))
