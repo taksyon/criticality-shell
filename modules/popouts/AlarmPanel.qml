@@ -146,6 +146,8 @@ Item {
             anchors.fill: parent
             anchors.margins: Tokens.s(3)
             text: window.tile?.legend ?? ""
+            // (a legend can come over IPC: `alarms trip`. Letters only)
+            textFormat: Text.PlainText
             color: window.lit ? Colours.crust : window.stage === 4 ? window.tone : Colours.engraving
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.tiny

@@ -300,6 +300,7 @@ Item {
         Text {
             id: legendText
 
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             color: plate.ink
             font.family: Tokens.font.sans

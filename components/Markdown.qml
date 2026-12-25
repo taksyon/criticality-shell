@@ -95,7 +95,26 @@ Column {
         };
     }
 
-    // [{code, text, lang}]
+    // Whether `t` holds a run of that many letters with no space in it.
+    // Qt's word wrap (Wrap: at a word's edge, else anywhere) looks for the
+    // edge across the whole run for every line it lays out, so one run of
+    // 20,000 letters (a key, a blob, a line of minified code) stopped the
+    // shell for a second, and of 50,000 for twelve: such a paragraph is
+    // wrapped anywhere instead, which is what its long run got anyway.
+    function unbroken(t: string, most: int): bool {
+        let run = 0;
+        for (let i = 0; i < t.length; i++) {
+            const c = t.charCodeAt(i);
+            if (c === 32 || c === 10 || c === 9 || c === 13) {
+                run = 0;
+            } else if (++run >= most) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // [{code, text, lang, long}]
     function parts(md: string): var {
         const out = [];
         const prose = t => {
@@ -103,7 +122,8 @@ Column {
                 if (p.trim() !== "")
                     out.push({
                         code: false,
-                        text: p.replace(/^\n+|\s+$/g, "")
+                        text: p.replace(/^\n+|\s+$/g, ""),
+                        long: root.unbroken(p, 1000)
                     });
         };
         // a fence at the start of a line, to its end or the text's so far
@@ -143,7 +163,7 @@ Column {
                 textFormat: TextEdit.MarkdownText
                 // (its words come from MarkdownInk below, never through
                 // `text`: Qt's own way in takes HTML and fetches pictures)
-                wrapMode: TextEdit.Wrap
+                wrapMode: part.modelData.long ? TextEdit.WrapAnywhere : TextEdit.Wrap
                 color: root.ink
                 palette.link: root.elementInk.link
                 font.family: root.face

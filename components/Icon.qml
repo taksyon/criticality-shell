@@ -9,6 +9,7 @@ import qs.services
 Text {
     id: glyph
 
+    textFormat: Text.PlainText
     property real fill: 0
     property int size: 18
     readonly property int px: Tokens.s(size)

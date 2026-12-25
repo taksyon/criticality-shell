@@ -118,7 +118,10 @@ Singleton {
     // is a picture again once the inner one is gone.)
     function bodyText(body: string): string {
         const mark = "\u0001";
-        return (body || "").split(mark).join("").replace(/</g, mark).replace(/\u0001(\/?)(b|i|u|s|em|strong)>/gi, (m, slash, tag) => "<" + slash + tag.toLowerCase() + ">").replace(/\u0001br\s*\/?>/gi, "<br>").replace(/\u0001a\s+href=(?:"([^"\u0001>]*)"|'([^'\u0001>]*)')\s*>/gi, (m, a, b) => "<a href=\"" + (a ?? b).replace(/"/g, "%22") + "\">").replace(/\u0001\/a>/gi, "</a>").split(mark).join("&lt;");
+        // (the card shows six lines at most: a body of a megabyte is cut
+        // before it is read through, or one notification held the shell)
+        const words = (body || "").slice(0, 4000);
+        return words.split(mark).join("").replace(/</g, mark).replace(/\u0001(\/?)(b|i|u|s|em|strong)>/gi, (m, slash, tag) => "<" + slash + tag.toLowerCase() + ">").replace(/\u0001br\s*\/?>/gi, "<br>").replace(/\u0001a\s+href=(?:"([^"\u0001>]*)"|'([^'\u0001>]*)')[^\u0001>]*>/gi, (m, a, b) => "<a href=\"" + (a ?? b).replace(/"/g, "%22") + "\">").replace(/\u0001\/a>/gi, "</a>").split(mark).join("&lt;");
     }
 
     // a link in a notification is opened only if it is one of these

@@ -632,6 +632,7 @@ Item {
                     Text {
                         id: big
 
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         width: Tokens.s(34)
                         horizontalAlignment: Text.AlignHCenter
@@ -730,6 +731,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: cellItem.modelData ? Emoji.shown(cellItem.modelData) : ""
+            textFormat: Text.PlainText
             font.family: root.face
             font.pixelSize: Math.round(root.cell * (root.symbols ? 0.5 : 0.56))
             color: cellItem.current ? Colours.bright : Colours.text

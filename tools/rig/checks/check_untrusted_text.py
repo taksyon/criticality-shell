@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_editor_header as editor  # noqa: E402
+from rig import REPO, static  # noqa: E402
 
 RIG = {"group": "untrusted", "timeout": 180}
 
@@ -114,6 +115,70 @@ def check_markdown_takes_no_html_and_fetches_no_picture(rig):
     return "%d texts" % len(texts)
 
 
+WRAP = """(function() {
+    const made = root.make(%s);
+    const out = [];
+    for (const text of ["short words here", "x".repeat(20000), "words " + "y".repeat(999) + " words"]) {
+        made.md.text = text;
+        const walk = it => {
+            if (it.objectName === "replyProse" && it.visible)
+                out.push(it.wrapMode === TextEdit.WrapAnywhere);
+            const kids = it.children || [];
+            for (let i = 0; i < kids.length; i++)
+                walk(kids[i]);
+        };
+        walk(made.md);
+    }
+    made.destroy();
+    return out;
+})()"""
+
+
+def check_markdown_wraps_a_monster_word_anywhere(rig):
+    """A paragraph with a run of a thousand letters and no space is
+    wrapped anywhere: Qt's word wrap takes a second over a run of twenty
+    thousand, and the shell stood still for it. Other paragraphs wrap at
+    words as they did."""
+    assert rig.probe(WRAP % json.dumps(MADE)) == [False, True, False]
+
+
+def _unpinned():
+    """Every Text or Label in the shell's QML that does not say its
+    textFormat: [(file, line)]. (A Text left to guess takes anything that
+    looks like HTML as HTML.)"""
+    found = []
+    for top in ("components", "modules", "services", "config"):
+        for folder, _, files in os.walk(os.path.join(REPO, top)):
+            for name in files:
+                if not name.endswith(".qml"):
+                    continue
+                path = os.path.join(folder, name)
+                with open(path) as f:
+                    text = f.read()
+                for m in re.finditer(r"(?<![\w.])(?:Text|Label)\s*\{", text):
+                    depth, k, own = 1, m.end(), []
+                    while k < len(text) and depth:
+                        c = text[k]
+                        if c == "{":
+                            depth += 1
+                        elif c == "}":
+                            depth -= 1
+                        elif depth == 1:
+                            own.append(c)
+                        k += 1
+                    if not re.search(r"\btextFormat\s*:", "".join(own)):
+                        found.append("%s:%d" % (os.path.relpath(path, REPO), text.count("\n", 0, m.start()) + 1))
+    return found
+
+
+@static
+def check_every_text_says_its_format():
+    """No Text is left to guess whether its words are HTML: each pins a
+    textFormat (Txt pins PlainText for the rest of the shell)."""
+    found = _unpinned()
+    assert not found, "a Text without a textFormat (use Txt, or pin Text.PlainText): " + ", ".join(found)
+
+
 BODIES = [
     ('<im<img>g src="%sa.png">' % U, None),
     ('<img src="%sb.png">' % U, None),
@@ -128,6 +193,7 @@ BODIES = [
     ("1 < 2 & 3 > 2", "1 &lt; 2 & 3 > 2"),
     ("&lt;b>said as letters", "&lt;b>said as letters"),
     ("\x01b>not a mark", "b>not a mark"),
+    ('<a href="https://example.invalid/" style="x">link</a>', '<a href="https://example.invalid/">link</a>'),
 ]
 ALLOWED = re.compile(r'</?(?:b|i|u|s|em|strong)>|<br>|<a href="[^"<>]*">|</a>')
 
@@ -144,6 +210,9 @@ def check_notification_body_keeps_only_plain_marks(rig):
         if want is not None and out != want:
             wrong.append("%r came out as %r, not %r" % (body, out, want))
     assert not wrong, "\n".join(wrong)
+    # a body of any length is cut before it is read through
+    long = rig.probe("Notifs.bodyText('<b>x'.repeat(250000)).length")
+    assert long <= 4000, "a body of a million letters came out %d long" % long
     return "%d bodies" % len(BODIES)
 
 
