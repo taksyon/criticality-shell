@@ -95,6 +95,18 @@ Item {
     signal popRequested
 
     onShownChanged: {
+        // Its rows are let go as it hides and made anew as it shows: what
+        // pointed into them goes, and the view goes back where it was
+        // (kept at the end if it was there, as a reply grows meanwhile).
+        if (!shown) {
+            view.kept = view.stick ? -1 : view.contentY;
+            chosenEdit = null;
+            chosenRow = -1;
+            choosing = false;
+            chooseWait.stop();
+        } else {
+            view.back();
+        }
         Assistant.present(root, shown);
         if (shown) {
             takeOver();
@@ -160,7 +172,8 @@ Item {
         const log = root.talk.log;
         const n = log.count;
         const of = [], last = ({}), said = ({});
-        if (!root.focusing || root.talk.replaying)
+        // (a pane not shown has no rows to fold: worked out once it is)
+        if (!root.focusing || root.talk.replaying || !root.shown)
             return {
                 of: of,
                 last: last,
@@ -1810,6 +1823,23 @@ Item {
             // at the end, and kept there as the reply grows
             property bool stick: true
             property bool moving_: false
+            // where it was read as the pane hid (-1: at the end)
+            property real kept: -1
+
+            function back(): void {
+                const y = kept;
+                kept = -1;
+                stick = y < 0;
+                // (a pane not at the end keeps its contentY while hidden;
+                // with the rows made already they are laid out now, so
+                // the view is where it was before the first frame)
+                if (stick || talkRows.count === 0)
+                    return;
+                rows.forceLayout();
+                moving_ = true;
+                contentY = Math.max(0, Math.min(y, contentHeight - height));
+                moving_ = false;
+            }
 
             function toEnd(): void {
                 moving_ = true;
@@ -1855,7 +1885,11 @@ Item {
                     // (a journal being caught up with brings its rows all
                     // at once: they are made once it is, not laid out
                     // again at each)
-                    model: root.talk.replaying ? null : root.talk.log
+                    // A pane not shown (each screen's shut plate, the
+                    // window closed) makes no rows: they would be made
+                    // and laid out again at every flush of a reply no one
+                    // sees. They are made as it shows, at the end.
+                    model: root.talk.replaying || !root.shown ? null : root.talk.log
 
                     Item {
                         id: row
