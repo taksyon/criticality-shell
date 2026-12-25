@@ -216,7 +216,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**, with a darkroom to retouch them.
   ([manual](docs/manual.md#screenshots))
-- **Screen recorder**, with desktop audio and the mic.
+- **Screen recorder**, with desktop audio and the mic; a single window
+  through the screen-share portal, whose picker is the shell's.
+  ([manual](docs/manual.md#screen-share-picker))
 - **Glyph register**: emoji, symbols and Nerd Font glyphs.
   ([manual](docs/manual.md#emoji-picker))
 

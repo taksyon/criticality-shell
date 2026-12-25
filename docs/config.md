@@ -786,6 +786,7 @@ Screen recordings, made with `wf-recorder` from the control panel's record key,
 | `directory` | `""` | Where recordings are saved, as `Recording_<date>.mp4`. `""` is `Recordings/` in your XDG videos directory. A leading `~` works. |
 | `hardware` | `true` | Encode on the GPU with VA-API (`/dev/dri/renderD128`). If that won't start, the recording falls back to the CPU at once. `false` always uses the CPU. |
 | `trimAfter` | `true` | A finished recording opens in the trimmer, to cut off its ends. `false`: only the notification. |
+| `portal` | `false` | Record a region with gpu-screen-recorder through the screen-share portal, whose picker is the shell's (xdph's `custom_picker_binary = crit-share-picker`): a screen, a window or a region, a window followed as itself. `false`: wf-recorder and slurp, a fixed rectangle of the screen. |
 
 <!-- /keys -->
 

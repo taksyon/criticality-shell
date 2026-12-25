@@ -347,7 +347,7 @@ to set the backlight, have `brightnessctl` on your `PATH` (the Nix package
 brings its own); for screenshots on the clipboard,
 `wl-copy` (wl-clipboard). The screenshot editor is built in; an outside one
 (Shift+E in the preview) is whatever `screenshot.editor` names. The control panel uses `rfkill`
-(util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen,
+(util-linux) for airplane mode, `wf-recorder` and `slurp` to record the screen (`gpu-screen-recorder` for a window, with `recording.portal`),
 `xdg-user-dir` to find your videos directory, `pactl` (PipeWire's Pulse
 server) to record sound and microphone together, and `notify-send` to say
 where a recording went. The emoji picker needs the Noto Color Emoji font (or set
@@ -1098,6 +1098,13 @@ the global shortcut `criticality:controls`. On it:
   (VA-API) when it can be, else on the CPU (`recording.hardware`). A finished
   recording opens in the [trimmer](#trimmer), to cut off its ends
   (`recording.trimAfter`; off for only the notification).
+  With `recording.portal` on, REGION (and `criticality:recordRegion`)
+  records with `gpu-screen-recorder` through the screen-share portal
+  instead: the [screen-share picker](#screen-share-picker) comes up, and a
+  window picked there is recorded as itself, following it when it moves and
+  never showing what covers it or what takes its place on a workspace
+  switch. Each recording is picked afresh (no remembered session); sound and
+  mic are mixed by gpu-screen-recorder itself.
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
   inhibitor, so hypridle and similar daemons respect it. It is kept through
@@ -4476,6 +4483,33 @@ save writes a new one.
 | `criticality:screenshotWindow` | `screenshot window` | the active window, at once | preview |
 | `criticality:screenshotClip` | `screenshot clip` | what you pick | clipboard only |
 | `criticality:screenshotText` | `screenshot text` | what you pick | its text (OCR) on the clipboard |
+
+### Screen-share picker
+
+When an app asks to share the screen through the portal (a browser, Discord,
+OBS, or the recorder with `recording.portal`), the shutter can be the picker
+instead of xdg-desktop-portal-hyprland's own window. It comes up as for a
+screenshot, headed SHARE REQUEST, with a list at the left, LINE REQUESTED:
+every screen, then every window the portal offers, those on other workspaces
+too. Click a row, or in the scene click a window (one the portal doesn't
+offer says NOT OFFERED), drag out a region, or press Enter for the whole
+screen. The lamp at the foot, REMEMBER THIS CHOICE (`R`), lets the app keep
+the choice for next time; it starts lit when xdph's `allow_token_by_default`
+is on. Escape, a right click or `screenshot close` refuses the share.
+
+Turn it on in `~/.config/hypr/xdph.conf`:
+
+```
+screencopy {
+    custom_picker_binary = crit-share-picker
+}
+```
+
+`crit-share-picker` (the package installs it; `hypr/share-picker.sh`) asks
+the shell with `crit-shell ipc call share pick`, waits for the answer and
+hands it to the portal; with no shell running it opens xdph's own
+`hyprland-share-picker`. The answer is refused after five minutes with no
+choice.
 
 ## Keybinds (IPC)
 

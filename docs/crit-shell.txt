@@ -216,6 +216,15 @@ COMMANDS
     screenshot open <file>      hold a picture file up in the preview,
                                 to mark it up; the file is left where it
                                 is
+    share pick <reply> <windows> <remember>
+                                the screen-share portal's picker: the
+                                shutter in share mode asks what an app
+                                may see, and writes xdph's answer to the
+                                file reply; windows is
+                                XDPH_WINDOW_SHARING_LIST, remember the
+                                "remember this choice" switch to start
+                                with. Says ok, or busy. Run by
+                                hypr/share-picker.sh, not by hand
     record toggle|start|stop    a screen recording
     brightness up|down          a step of backlight
     brightness set <percent>    the backlight, 0-100, or a step from

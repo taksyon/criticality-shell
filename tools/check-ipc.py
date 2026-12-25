@@ -99,7 +99,7 @@ GROUPS = [
     ("Launcher and tools", ["launcher", "tools", "bay", "emoji", "calc", "assistant", "assistant-window", "timer",
                             "stopwatch", "cheatsheet", "switcher", "fuelmap", "settings", "network-window",
                             "bluetooth-window", "alarm-history", "grapher", "osk"]),
-    ("Screen", ["screenshot", "record", "brightness", "wallpaper"]),
+    ("Screen", ["screenshot", "share", "record", "brightness", "wallpaper"]),
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
                  "scroll"]),
     ("Screens and power", ["displays", "units", "calendar", "storage", "processes", "netmon", "perimeter",

@@ -18,6 +18,11 @@ import qs.config
 // recording.hardware is on; if the encoder won't start, it falls back to
 // software at once. Stopping sends SIGINT, so wf-recorder finishes the file,
 // and with recording.trimAfter the trimmer opens on it (modules/tools).
+// With recording.portal a region is recorded by gpu-screen-recorder through
+// the screen-share portal instead, whose picker is the shell's shutter
+// (hypr/share-picker.sh): a window can be picked there, and is recorded as
+// itself, wherever it goes and whatever covers it, which a rectangle of the
+// screen can't be.
 //   criticality-shell ipc call record toggle | start | stop
 Singleton {
     id: root
@@ -40,7 +45,7 @@ Singleton {
             return;
         recording = false;
         lastFile = "";
-        proc.command = ["bash", "-c", script, "recorder", Config.recording.directory, region ? "1" : "0", sound ? "1" : "0", mic ? "1" : "0", Config.recording.hardware ? "1" : "0", Hypr.focusedMonitor?.name ?? ""];
+        proc.command = ["bash", "-c", script, "recorder", Config.recording.directory, region ? "1" : "0", sound ? "1" : "0", mic ? "1" : "0", Config.recording.hardware ? "1" : "0", Hypr.focusedMonitor?.name ?? "", region && Config.recording.portal ? "1" : "0"];
         proc.running = true;
     }
 
@@ -57,13 +62,39 @@ Singleton {
     }
 
     readonly property string script: `
-dir=$1 region=$2 sound=$3 mic=$4 hw=$5 output=$6
+dir=$1 region=$2 sound=$3 mic=$4 hw=$5 output=$6 portal=$7
 [ -n "$dir" ] || dir="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/Recordings"
 case $dir in "~"*) dir="$HOME\${dir#\\~}" ;; esac
 mkdir -p "$dir" || exit 2
 file="$dir/Recording_$(date +%Y-%m-%d_%H-%M-%S).mp4"
 pid= stopped=0
 trap 'stopped=1; [ -n "$pid" ] && kill -INT "$pid" 2>/dev/null' INT TERM
+# Through the portal: its picker (the shell's, with xdph's
+# custom_picker_binary) chooses a screen, a window or a region. No restored
+# session, so each recording is picked afresh. gpu-screen-recorder mixes
+# sources joined by |, so no sink is made. Recording has begun once the
+# file has something in it; none at all means the pick was refused.
+if [ "$portal" = 1 ]; then
+    command -v gpu-screen-recorder >/dev/null || exit 6
+    gargs=(-w portal -restore-portal-session no -k h264 -o "$file")
+    if [ "$hw" = 1 ]; then gargs+=(-encoder gpu -fallback-cpu-encoding yes); else gargs+=(-encoder cpu); fi
+    if [ "$sound" = 1 ] && [ "$mic" = 1 ]; then gargs+=(-a "default_output|default_input")
+    elif [ "$sound" = 1 ]; then gargs+=(-a default_output)
+    elif [ "$mic" = 1 ]; then gargs+=(-a default_input); fi
+    gpu-screen-recorder "\${gargs[@]}" >/dev/null 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        [ -s "$file" ] && { echo REC; break; }
+        sleep 0.2
+    done
+    while :; do
+        wait "$pid"
+        kill -0 "$pid" 2>/dev/null || break
+    done
+    [ -s "$file" ] || { rm -f -- "$file"; exit 7; }
+    echo "SAVED $file"
+    exit 0
+fi
 args=()
 if [ "$region" = 1 ]; then
     # (stdin from nothing: slurp reads boxes from a stdin that isn't a
@@ -144,6 +175,10 @@ echo "SAVED $file"
             }
             else if (code === 5)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "Couldn't mix the sound and the microphone (pactl)"]);
+            else if (code === 6)
+                Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "gpu-screen-recorder isn't installed (recording.portal)"]);
+            else if (code === 7)
+                Quickshell.execDetached(["notify-send", "-a", "Criticality", "Nothing recorded", "The screen-share pick was refused, or gpu-screen-recorder couldn't record"]);
             else if (code !== 3)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "wf-recorder couldn't record (exit " + code + ")"]);
         }

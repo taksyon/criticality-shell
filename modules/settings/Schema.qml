@@ -1142,7 +1142,8 @@ QtObject {
                             fields: [
                                 tx("recording.directory", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
                                 ck("recording.hardware", "Encode on the GPU", "VA-API when it can; software if not."),
-                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in the trimmer, to cut off its ends. Off: only the notification.")
+                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in the trimmer, to cut off its ends. Off: only the notification."),
+                                ck("recording.portal", "Region through the portal", "REGION records with gpu-screen-recorder through the screen-share portal: pick a screen, a window (followed as itself) or a region in the shell's picker. Needs custom_picker_binary = crit-share-picker in xdph.conf. Off: wf-recorder and slurp.")
                             ]
                         }
                     ]

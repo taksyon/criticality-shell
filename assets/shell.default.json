@@ -258,7 +258,8 @@
     "recording": {
         "directory": "",
         "hardware": true,
-        "trimAfter": true
+        "trimAfter": true,
+        "portal": false
     },
     "notifications": {
         "enabled": true,

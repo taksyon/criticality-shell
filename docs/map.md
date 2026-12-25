@@ -533,6 +533,7 @@ The Hyprland side: the Lua the user's config requires.
 
 - `criticality.lua`: criticality.lua: what criticality-shell needs from a Hyprland Lua config (Hyprland 0.57+)
 - `restart.sh`: Restart criticality-shell without the screen going bare (Hyprland, Lua config):
+- `share-picker.sh`: The screen-share portal's picker, drawn by the shell: what xdg-desktop-portal-hyprland runs to ask what an app may see, set in ...
 
 ## hyprland-plugin
 
@@ -671,7 +672,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_netmon.py`: Effluent, the network monitor: a picked socket that closes stays on show as it last was, marked CLOSED, and can still be trusted
 - `check_plates.py`: The frame's plates, as services/ShellPlates.qml lists them once
 - `check_rail.py`: The dashboard and launch control run out on a rail and lock: the leading edge flashes as a whole stroke puts the plate home (RailLock), the plate ...
-- `check_recorder.py`: Recording a region: slurp's picker shows, a drag picks the region, and wf-recorder records it to a file
+- `check_recorder.py`: Recording a region: slurp's picker shows, a drag picks the region, and wf-recorder records it to a file; the screen-share portal's picker (the ...
 - `check_rig.py`: The rig's own hands: keys, the pointer, the stand-in commands, a restart, and the shell's sandbox
 - `check_runner.py`: The runner leaves nothing behind when it is interrupted or killed
 - `check_schemes.py`: The bundled colour schemes: every one the shell names has its file, whole and as tools/gen-schemes.py makes it, and the shell takes each when it is ...
@@ -692,7 +693,7 @@ function. Where each target is handled:
 
 - `modules/lock/Lock.qml`: lock
 - `modules/rig/RigProbe.qml`: rig
-- `modules/shutter/Shutter.qml`: screenshot
+- `modules/shutter/Shutter.qml`: screenshot, share
 - `modules/tools/Instruments.qml`: instruments
 - `services/Alarms.qml`: alarms
 - `services/ChargeLimit.qml`: charge

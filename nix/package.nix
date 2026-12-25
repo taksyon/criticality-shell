@@ -34,6 +34,7 @@
   git,
   tesseract,
   wf-recorder,
+  gpu-screen-recorder,
   ffmpeg-headless,
   slurp,
   grim,
@@ -132,6 +133,9 @@ stdenv.mkDerivation (finalAttrs: {
           # directory, pactl to mix sound and mic; rfkill for airplane mode
           wf-recorder
           slurp
+          # a region or a window through the screen-share portal
+          # (recording.portal)
+          gpu-screen-recorder
           # the trimmer's cuts and its strip of frames (the video itself is
           # played by Qt Multimedia, on the import and plugin paths above)
           ffmpeg-headless
@@ -213,6 +217,17 @@ stdenv.mkDerivation (finalAttrs: {
           procps
           gawk
           gnugrep
+        ]
+      }
+
+    # the screen-share portal's picker, drawn by the shell
+    # (hypr/share-picker.sh; xdph.conf's custom_picker_binary)
+    makeWrapper ${runtimeShell} $out/bin/crit-share-picker \
+      --add-flags $out/share/criticality-shell/hypr/share-picker.sh \
+      --prefix PATH : $out/bin \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          coreutils
         ]
       }
   '';

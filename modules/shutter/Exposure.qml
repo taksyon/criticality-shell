@@ -59,6 +59,9 @@ PanelWindow {
             list.push({
                 rect: r,
                 name: (o.class === "org.quickshell" ? t.title : "") || o.class || t.title || "WINDOW",
+                // the portal's handle for it, in share mode: "" if it isn't
+                // offered (the shell's own surfaces, say)
+                handle: win.handleFor(o),
                 special: Hypr.isSpecial(t.workspace),
                 floating: !!o.floating,
                 order: o.focusHistoryID ?? 1000,
@@ -67,11 +70,29 @@ PanelWindow {
         }
         return list.sort((a, b) => (b.special - a.special) || (b.floating - a.floating) || (a.order - b.order));
     }
-    readonly property var hovered: pointerIn ? windows.find(w => pointer.x >= w.rect.x && pointer.x < w.rect.x + w.rect.width && pointer.y >= w.rect.y && pointer.y < w.rect.y + w.rect.height) ?? null : null
+    // share mode (Shutter.share): what is picked goes to the portal
+    readonly property bool sharing: shutter.purpose === "share"
+    // a row of the share list under the pointer: its window is sighted
+    property string listHandle: ""
+
+    function handleFor(o: var): string {
+        if (!sharing)
+            return "";
+        const offered = shutter.shareWindows;
+        const address = String(o.address ?? "").toLowerCase();
+        const same = offered.find(w => w.address && w.address === address);
+        if (same)
+            return same.handle;
+        // by name, when the address can't be read
+        const named = offered.filter(w => !w.address && w.cls === o.class && w.title === o.title);
+        return named.length === 1 ? named[0].handle : "";
+    }
+
+    readonly property var hovered: listHandle !== "" ? windows.find(w => w.handle === listHandle) ?? null : pointerIn ? windows.find(w => pointer.x >= w.rect.x && pointer.x < w.rect.x + w.rect.width && pointer.y >= w.rect.y && pointer.y < w.rect.y + w.rect.height) ?? null : null
 
     // what a click (or a release) takes
     readonly property rect target: dragging ? dragRect : hovered ? hovered.rect : screenRect
-    readonly property string kind: dragging ? "REGION" : hovered ? "WINDOW" : "FULL SCREEN"
+    readonly property string kind: dragging ? "REGION" : hovered ? (sharing && !hovered.handle ? "NOT OFFERED" : "WINDOW") : "FULL SCREEN"
     readonly property bool whole: !dragging && !hovered
 
     // A rect read from a property stays tied to it (Qt 6 value-type
@@ -80,7 +101,26 @@ PanelWindow {
         return Qt.rect(r.x, r.y, r.width, r.height);
     }
 
+    // the answer to a share request: the screen, the window sighted (if
+    // the portal offered it) or the region, in this screen's logical
+    // pixels, as xdph's own picker has them from slurp (%o %X %Y %W %H)
+    function choose(area: rect, window: var): void {
+        const r = copy(area);
+        if (window) {
+            if (window.handle)
+                shutter.answer("window:" + window.handle);
+        } else if (r.width >= width && r.height >= height) {
+            shutter.answer("screen:" + modelData.name);
+        } else if (r.width >= 2 && r.height >= 2) {
+            shutter.answer("region:" + modelData.name + "@" + [r.x, r.y, r.width, r.height].map(n => Math.round(n)).join(","));
+        }
+    }
+
     function take(area: rect): void {
+        if (sharing) {
+            choose(area, null);
+            return;
+        }
         const r = copy(area);
         if (shot || !ready || r.width < 2 || r.height < 2)
             return;
@@ -154,8 +194,12 @@ PanelWindow {
                 win.shutter.disarm();
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 win.take(win.screenRect);
+            else if (event.key === Qt.Key_Space && win.sharing)
+                win.choose(win.target, win.dragging ? null : win.hovered);
             else if (event.key === Qt.Key_Space)
                 win.take(win.target);
+            else if (event.key === Qt.Key_R && win.sharing)
+                win.shutter.shareRemember = !win.shutter.shareRemember;
             else
                 return;
             event.accepted = true;
@@ -363,20 +407,20 @@ PanelWindow {
                 spacing: Tokens.s(18)
 
                 Txt {
-                    text: "SHUTTER ARMED"
+                    text: win.sharing ? "SHARE REQUEST" : "SHUTTER ARMED"
                     label: true
                     color: Colours.bright
                     font.letterSpacing: Tokens.font.trackingWide
                 }
                 Txt {
-                    text: ({ clip: "→ CLIPBOARD", text: "→ TEXT (OCR)" })[win.shutter.purpose] ?? "→ PREVIEW"
+                    text: ({ clip: "→ CLIPBOARD", text: "→ TEXT (OCR)", share: "→ PORTAL" })[win.shutter.purpose] ?? "→ PREVIEW"
                     label: true
                     color: Colours.coolant
                     font.pixelSize: Tokens.font.tiny
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Repeater {
-                    model: [["DRAG", "REGION"], ["CLICK", "WINDOW"], ["↵", "SCREEN"], ["ESC", "ABORT"]]
+                    model: win.sharing ? [["DRAG", "REGION"], ["CLICK", "WINDOW"], ["↵", "SCREEN"], ["R", "REMEMBER"], ["ESC", "REFUSE"]] : [["DRAG", "REGION"], ["CLICK", "WINDOW"], ["↵", "SCREEN"], ["ESC", "ABORT"]]
 
                     Row {
                         required property var modelData
@@ -428,9 +472,262 @@ PanelWindow {
                 // a copy: `win.target` itself would be read again after
                 // the drag ends, and give the window under the pointer
                 const r = win.copy(win.target);
+                const over = win.dragging ? null : win.hovered;
                 win.pressed = false;
                 win.dragging = false;
-                win.take(r);
+                if (win.sharing)
+                    win.choose(r, over);
+                else
+                    win.take(r);
+            }
+        }
+
+        // ---- the share list, at the left -------------------------------
+        // Everything the portal offers, a row each: the screens, then the
+        // windows, those on other workspaces too, which the frozen copy
+        // can't show. A window row sights its window when it is on this
+        // screen. Over the scene's own mouse area, so its rows take the
+        // pointer first.
+        Item {
+            id: sheet
+
+            readonly property var rows: {
+                const out = [
+                    {
+                        kind: "head",
+                        text: "SCREENS"
+                    }
+                ];
+                Quickshell.screens.forEach((s, i) => out.push({
+                        kind: "screen",
+                        tag: "S" + (i + 1),
+                        name: s.name,
+                        title: s.width + " × " + s.height + (s === win.modelData ? "  · THIS ONE" : "")
+                    }));
+                out.push({
+                    kind: "head",
+                    text: "WINDOWS  " + String(win.shutter.shareWindows.length).padStart(2, "0")
+                });
+                win.shutter.shareWindows.forEach((w, i) => out.push({
+                        kind: "window",
+                        tag: "W" + String(i + 1).padStart(2, "0"),
+                        name: (w.cls || "WINDOW").toUpperCase(),
+                        title: w.title,
+                        handle: w.handle
+                    }));
+                return out;
+            }
+            readonly property real rowHeight: Tokens.s(34)
+
+            visible: win.sharing && win.focusedHere
+            x: Tokens.s(28)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(Tokens.s(440), parent.width / 3)
+            height: Math.min(parent.height - Tokens.s(200), head.height + list.contentHeight + foot.height + Tokens.s(16))
+            onVisibleChanged: if (visible)
+                win.shutter.sheet = sheet
+            Component.onCompleted: if (visible)
+                win.shutter.sheet = sheet
+
+            CutBox {
+                anchors.fill: parent
+                tl: Tokens.s(14)
+                br: Tokens.s(14)
+                color: Colours.alpha(Colours.plate, 0.95)
+                borderColor: Colours.alpha(Colours.accent, 0.7)
+            }
+
+            // the plate's head: a red tab, and the cut corner's notch
+            Item {
+                id: head
+
+                width: parent.width
+                height: Tokens.s(52)
+
+                Rectangle {
+                    x: Tokens.s(14)
+                    y: Tokens.s(12)
+                    width: Tokens.s(4)
+                    height: parent.height - Tokens.s(22)
+                    color: Colours.accent
+                }
+                Column {
+                    x: Tokens.s(28)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Tokens.s(2)
+
+                    Txt {
+                        text: "LINE REQUESTED"
+                        label: true
+                        color: Colours.bright
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    Txt {
+                        text: "AN APP ASKS TO SEE ONE OF THESE"
+                        label: true
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    x: Tokens.s(14)
+                    width: parent.width - Tokens.s(28)
+                    height: 1
+                    color: Colours.alpha(Colours.coolant, 0.5)
+                }
+            }
+
+            ListView {
+                id: list
+
+                y: head.height + Tokens.s(4)
+                width: parent.width
+                height: parent.height - y - foot.height - Tokens.s(4)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: sheet.rows
+
+                Coast {
+                    target: list
+                }
+
+                delegate: Item {
+                    id: row
+
+                    required property var modelData
+                    readonly property bool heading: modelData.kind === "head"
+                    readonly property bool lit: !heading && rowMouse.containsMouse
+
+                    objectName: heading ? "" : "share-" + modelData.kind + "-" + (modelData.handle ?? modelData.name)
+                    width: list.width
+                    height: heading ? Tokens.s(28) : sheet.rowHeight
+
+                    Txt {
+                        visible: row.heading
+                        x: Tokens.s(28)
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Tokens.s(4)
+                        text: row.modelData.text ?? ""
+                        label: true
+                        color: Colours.coolant
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+
+                    Rectangle {
+                        visible: row.lit
+                        x: Tokens.s(10)
+                        width: parent.width - Tokens.s(20)
+                        height: parent.height
+                        color: Colours.alpha(Colours.accent, 0.16)
+                    }
+                    Rectangle {
+                        visible: row.lit
+                        x: Tokens.s(10)
+                        width: Tokens.s(3)
+                        height: parent.height
+                        color: Colours.accent
+                    }
+                    Row {
+                        visible: !row.heading
+                        x: Tokens.s(22)
+                        width: parent.width - x - Tokens.s(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Tokens.s(10)
+
+                        Txt {
+                            id: tagText
+
+                            width: Tokens.s(30)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: row.modelData.tag ?? ""
+                            label: true
+                            color: Colours.accent
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            id: nameText
+
+                            width: Math.min(implicitWidth, (parent.width - tagText.width) * 0.45)
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            text: row.modelData.name ?? ""
+                            label: true
+                            color: row.lit ? Colours.bright : Colours.text
+                            font.pixelSize: Tokens.font.small
+                        }
+                        Txt {
+                            width: parent.width - tagText.width - nameText.width - parent.spacing * 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            text: row.modelData.title ?? ""
+                            color: Colours.engraving
+                            font.pixelSize: Tokens.font.small
+                        }
+                    }
+                    MouseArea {
+                        id: rowMouse
+
+                        anchors.fill: parent
+                        enabled: !row.heading
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: {
+                            if (row.modelData.kind !== "window")
+                                return;
+                            if (containsMouse)
+                                win.listHandle = row.modelData.handle;
+                            else if (win.listHandle === row.modelData.handle)
+                                win.listHandle = "";
+                        }
+                        onClicked: win.shutter.answer(row.modelData.kind === "window" ? "window:" + row.modelData.handle : "screen:" + row.modelData.name)
+                    }
+                }
+            }
+
+            // the remember switch: a lamp, lit when the app may keep it
+            Item {
+                id: foot
+
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: Tokens.s(44)
+
+                Rectangle {
+                    anchors.top: parent.top
+                    x: Tokens.s(14)
+                    width: parent.width - Tokens.s(28)
+                    height: 1
+                    color: Colours.edgeStrong
+                }
+                Rectangle {
+                    id: lamp
+
+                    objectName: "share-remember"
+                    x: Tokens.s(28)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Tokens.s(12)
+                    height: Tokens.s(12)
+                    color: win.shutter.shareRemember ? Colours.accent : "transparent"
+                    border.width: 1
+                    border.color: win.shutter.shareRemember ? Colours.accent : Colours.engraving
+                }
+                Txt {
+                    x: lamp.x + lamp.width + Tokens.s(10)
+                    width: parent.width - x - Tokens.s(16)
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: "REMEMBER THIS CHOICE  [R]"
+                    label: true
+                    color: win.shutter.shareRemember ? Colours.bright : Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: win.shutter.shareRemember = !win.shutter.shareRemember
+                }
             }
         }
     }

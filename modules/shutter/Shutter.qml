@@ -21,11 +21,15 @@ import qs.services
 //   screen   the focused screen at once, then the preview
 //   window   the active window at once, then the preview
 //   clip     pick, and straight to the clipboard; no preview
+//   share    a screen-share request from the portal (share()): pick a
+//            screen, a window or a region for the app, nothing is shot
 //   text     pick, read the text in it (tesseract), and put that on the
 //            clipboard; the shot itself is never kept
 //
 //   crit-shell ipc call screenshot <freeze|screen|window|clip|text|close>
 //   crit-shell ipc call screenshot open <file>   any picture, in the preview
+//   crit-shell ipc call share pick <reply> <windows> <remember>   the portal's
+//   picker (hypr/share-picker.sh, set as xdph's custom_picker_binary)
 //   hl.dsp.global("criticality:screenshot")  (and screenshotScreen,
 //   screenshotWindow, screenshotClip, screenshotText)
 Scope {
@@ -49,6 +53,75 @@ Scope {
     property bool keptNow: false
     property var fromScreen: null
 
+    // A screen-share request in hand (purpose "share"): the file the
+    // answer goes to (hypr/share-picker.sh waits on it and prints it for
+    // xdg-desktop-portal-hyprland), the windows the portal offers, a list
+    // of {handle, cls, title, address}, and whether the app may keep the
+    // choice for next time (xdph's restore token, the "r" flag).
+    property string shareReply: ""
+    property var shareWindows: []
+    property bool shareRemember: false
+    readonly property bool sharing: armed && purpose === "share"
+    // the focused screen's list of what can be shared, for the rig's probe
+    property Item sheet: null
+
+    // XDPH_WINDOW_SHARING_LIST as xdph 1.5.0 writes it: one window after
+    // another, each "<handle>[HC>]<class>[HT>]<title>[HE>]<address>[HA>]",
+    // the address being Hyprland's, in decimal
+    function parseShareList(list: string): var {
+        const out = [];
+        for (const entry of list.split("[HA>]")) {
+            const c = entry.indexOf("[HC>]"), t = entry.indexOf("[HT>]"), e = entry.indexOf("[HE>]");
+            if (c < 0 || t < c || e < t)
+                continue;
+            const handle = entry.slice(0, c).trim();
+            const raw = entry.slice(e + 5).trim();
+            const n = raw.startsWith("0x") ? parseInt(raw, 16) : Number(raw);
+            out.push({
+                handle: handle,
+                cls: entry.slice(c + 5, t),
+                title: entry.slice(t + 5, e),
+                // as Hyprland's IPC writes it ("0x55d0c3a1b2c0"); an address
+                // past 2^53 loses its last digits and is matched by name
+                address: Number.isSafeInteger(n) ? "0x" + n.toString(16) : ""
+            });
+        }
+        return out;
+    }
+
+    // a share request from the portal; "busy" while one is still open
+    function share(reply: string, list: string, remember: bool): string {
+        if (shareReply !== "")
+            return "busy";
+        // a screenshot being picked gives way to it
+        if (armed)
+            disarm();
+        shareWindows = parseShareList(list);
+        shareRemember = remember;
+        shareReply = reply;
+        arm("share", "");
+        return "ok";
+    }
+
+    // The answer, in the form xdph reads from its picker: "[SELECTION]",
+    // the flags ("r": keep it), "/", then screen:<output>, window:<handle>
+    // or region:<output>@<x>,<y>,<w>,<h>. "" refuses the share. Written
+    // whole and then moved, so the helper never reads half of it.
+    function reply(selection: string): void {
+        const path = shareReply;
+        if (!path)
+            return;
+        shareReply = "";
+        shareWindows = [];
+        const text = selection ? "[SELECTION]" + (shareRemember ? "r" : "") + "/" + selection : "";
+        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$2" > "$1.part" && mv -f -- "$1.part" "$1"', "sh", path, text]);
+    }
+
+    function answer(selection: string): void {
+        reply(selection);
+        disarm();
+    }
+
     function arm(purpose: string, auto: string): void {
         if (armed)
             return;
@@ -68,6 +141,8 @@ Scope {
 
     function disarm(): void {
         armed = false;
+        // put away unanswered: the share is refused
+        reply("");
     }
 
     // a second press of the same shortcut puts the shutter away
@@ -221,6 +296,19 @@ Scope {
         function open(file: string): void {
             root.disarm();
             preview.open(file, true, null);
+        }
+    }
+
+    IpcHandler {
+        target: "share"
+
+        // the screen-share portal's picker: the shutter in share mode asks
+        // what an app may see, and writes xdph's answer to the file reply;
+        // windows is XDPH_WINDOW_SHARING_LIST, remember the "remember this
+        // choice" switch to start with. Says ok, or busy. Run by
+        // hypr/share-picker.sh, not by hand
+        function pick(reply: string, windows: string, remember: bool): string {
+            return root.share(reply, windows, remember);
         }
     }
 

@@ -1120,6 +1120,12 @@ Singleton {
                 // A finished recording opens in the trimmer, to cut off its
                 // ends. `false`: only the notification.
                 property bool trimAfter: true
+                // Record a region with gpu-screen-recorder through the
+                // screen-share portal, whose picker is the shell's (xdph's
+                // `custom_picker_binary = crit-share-picker`): a screen, a
+                // window or a region, a window followed as itself. `false`:
+                // wf-recorder and slurp, a fixed rectangle of the screen.
+                property bool portal: false
             }
 
             // the notification daemon: popups at the top right, and the
