@@ -1759,7 +1759,7 @@ Item {
 
             SetTip {
                 want: benchKey.hovered && !benchKey.pressed
-                text: root.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
+                text: root.place === "window" ? (root.benchOut ? "Put the editor away" : "PROCEDURES, the text editor, beside the conversation") : root.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
             }
         }
     }
@@ -3808,12 +3808,14 @@ Item {
                     height: Math.round(implicitHeight * lightboxView.fit)
                     source: lightboxView.visible ? root.fileUrl(String(root.lightbox?.path ?? "")) : ""
                     // (decoded at no more than the pane can show: a
-                    // photograph's full size is many times that)
+                    // photograph's full size is many times that. No
+                    // fillMode: with PreserveAspectFit the decoder takes
+                    // sourceSize as a box to fill and blows a small
+                    // picture up; without, it only ever scales down.)
                     sourceSize.width: Math.max(1, Math.round(lightboxView.roomW))
                     sourceSize.height: Math.max(1, Math.round(lightboxView.roomH))
                     asynchronous: true
                     cache: false
-                    fillMode: Image.PreserveAspectFit
                     smooth: true
                     mipmap: true
                 }

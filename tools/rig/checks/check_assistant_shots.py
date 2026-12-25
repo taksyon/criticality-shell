@@ -80,6 +80,10 @@ def check_sent_pictures_are_shown_and_kept_by_path(rig):
         rig.click(round(at[0]), round(at[1]))
         rig.wait_probe(PANE + ".lightbox?.path ?? ''", kept, 5)
         rig.wait_probe("root.find(%s, 'objectName', 'lightboxImage').status" % PANE, 1, 10)
+        # held up at its own size at most: never blown up past its pixels
+        # (480 x 300, smaller than the room in the pane)
+        size = rig.probe("(function(i) { return [i.implicitWidth, i.implicitHeight]; })(root.find(%s, 'objectName', 'lightboxImage'))" % PANE)
+        assert size == [480, 300], size
         rig.settle(0.4)
         rig.shot("shots-lightbox")
         rig.key("Escape")
