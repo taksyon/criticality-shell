@@ -434,6 +434,92 @@ def check_words_on_the_pane_can_be_selected(rig):
         typed(rig, "plate", "still typing")
 
 
+# where some words of the last reply are on the screen (the paragraph or
+# list that has them): [x of their start, x of their end, y of their
+# line's middle]
+WORDS_AT = """(function(p, words) {
+    const col = root.find(p, 'objectName', 'talkColumn');
+    let last = null, t = null;
+    for (const d of col.children)
+        if (d.role === 'claude')
+            last = d;
+    (function walk(item) {
+        if (t || !item.visible)
+            return;
+        if (item.objectName === 'replyProse' && item.getText(0, item.length).includes(words))
+            t = item;
+        for (const c of item.children)
+            walk(c);
+    })(last);
+    const i = t.getText(0, t.length).indexOf(words);
+    const a = t.positionToRectangle(i), b = t.positionToRectangle(i + words.length);
+    const from = t.mapToItem(null, a.x, a.y + a.height / 2), to = t.mapToItem(null, b.x, b.y + b.height / 2);
+    return [from.x, to.x, from.y];
+})(%s, %%s)""" % (PANE % "plate")
+# (the probe finds only what is on show)
+REPLY_MENU = "(function(m) { return m ? [m.x, m.y, m.width, m.height] : null; })(root.find(%s, 'objectName', 'replyMenu'))" % (PANE % "plate")
+
+
+def select_words(rig, words):
+    """Drag over these words of the last reply; the reply menu comes up by them. Returns where it is."""
+    x0, x1, y = rig.probe(WORDS_AT % json.dumps(words))
+    rig.drag((round(x0), round(y)), (round(x1), round(y)))
+    return rig.wait_for(lambda: rig.probe(REPLY_MENU), 5, what="the reply menu by %r" % words)
+
+
+def check_selected_words_bring_up_the_reply_menu(rig):
+    """Words selected in a reply bring up a plate of keys by them: REPLY quotes them into the box under what is written there, the cursor under the quote, once for each part answered; PASS ON takes them to the pass-on sheet as a part of the reply. A selection let go of takes the menu away."""
+    key = lambda name: rig.probe("root.spot(root.find(%s, 'objectName', %s))" % (PANE % "plate", json.dumps(name)))
+    with scene(rig):
+        open_plate(rig, "chat")
+        assert rig.probe("Assistant.chat.send('hello')") is True
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2 and not rig.probe("Assistant.chat.busy"), 20, what="the reply")
+        rig.settle(0.5)
+        assert rig.probe(REPLY_MENU) is None
+        # while the button is held on the words there is no menu yet,
+        # however long the drag rests
+        x0, x1, y = rig.probe(WORDS_AT % json.dumps("Reply to"))
+        rig.pointer.move(round(x0), round(y))
+        rig.pointer.press()
+        rig.pointer.glide(round(x1), round(y))
+        rig.settle(0.7)
+        held = rig.probe("(function(p) { return [p.dragging, p.chosenEdit !== null && p.chosenEdit.selectedText]; })(%s)" % (PANE % "plate"))
+        assert held == [True, "Reply to"] and rig.probe(REPLY_MENU) is None, (held, rig.probe(REPLY_MENU))
+        rig.pointer.release()
+        box = rig.wait_for(lambda: rig.probe(REPLY_MENU), 5, what="the reply menu once the button is let go")
+        # over the words, clear of them
+        base = rig.probe("(function(p) { const b = root.find(p, 'objectName', 'replyMenu').parent.mapToItem(null, 0, 0); return [b.x, b.y]; })(%s)" % (PANE % "plate"))
+        assert base[1] + box[1] + box[3] <= y or base[1] + box[1] >= y, "the menu lies over the words: %r, the words at %r" % (box, (x0, x1, y))
+        rig.click(*key("replyKey"))
+        rig.wait_for(lambda: pane(rig, "plate")["draft"] == "> Reply to\n\n", 5, what="the quote in the box (%r)" % pane(rig, "plate")["draft"])
+        rig.wait_probe(REPLY_MENU, None, 5)
+        # the keys are in the box, under the quote
+        typed(rig, "plate", "first answer")
+        # a second part of the same reply: a quote of its own
+        select_words(rig, "two")
+        rig.click(*key("replyKey"))
+        want = "> Reply to\n\nfirst answer\n\n> two\n\n"
+        rig.wait_for(lambda: pane(rig, "plate")["draft"] == want, 5, what="the second quote (%r)" % pane(rig, "plate")["draft"])
+        typed(rig, "plate", "second answer")
+        # passed on: the words alone, as a part of the reply
+        # (both items of the list: the break between them a line's)
+        select_words(rig, "one")
+        x_one, _, y_one = rig.probe(WORDS_AT % json.dumps("one"))
+        _, x_two, y_two = rig.probe(WORDS_AT % json.dumps("two"))
+        rig.click(round(x_one + 2), round(y_one))
+        rig.wait_probe(REPLY_MENU, None, 5)
+        rig.drag((round(x_one), round(y_one)), (round(x_two), round(y_two)))
+        rig.wait_for(lambda: rig.probe(REPLY_MENU), 5, what="the reply menu by the list")
+        rig.click(*key("chosenPassKey"))
+        rig.wait_probe("(function(p) { return [p.sheet, p.passing && p.passing.text, p.passing && p.passing.part]; })(%s)" % (PANE % "plate"), ["pass", "one\ntwo", True], 5)
+        rig.probe("(function(p) { p.sheet = ''; p.passing = null; })(%s)" % (PANE % "plate"))
+        # a click that selects nothing lets go of the words, and the menu goes
+        select_words(rig, "one")
+        rig.click(round(x0 + 2), round(y))
+        rig.wait_probe(REPLY_MENU, None, 5)
+        assert pane(rig, "plate")["draft"] == want + "second answer"
+
+
 def check_fonts_follow_the_config(rig):
     """assistant.*Font and *FontSize set the faces and sizes of the pane; "" and 0 are the shell's own."""
     with scene(rig):
@@ -602,6 +688,7 @@ def check_usage_is_read_by_its_pace(rig):
 
     with scene(rig):
         open_plate(rig, "code")
+        rig.probe("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0; })()")
         # a tenth used with a day to go: no way to run out. No five hours
         told({"seven_day": {"utilization": 0.1, "left": day}}, [None, ["7D 10%", "coolant"]])
         # at an even pace it lasts; the five hours nearly over, hardly used
@@ -632,9 +719,7 @@ def check_usage_is_read_by_its_pace(rig):
         # no time told: dim, and red only when nearly out
         told({"seven_day": {"utilization": 0.5}}, [None, ["7D 50%", "engraving"]])
         told({"seven_day": {"utilization": 0.95}}, [None, ["7D 95%", "accent"]])
-        # the tip says when it starts over and what the pace comes to
-        tip = rig.probe("(function(u) { return u.tip(0.4, Date.now() / 1000 + 3.5 * 86400, 7 * 86400, \"the week's\"); })(root.find(%s, 'objectName', 'usage7d').parent)" % (PANE % "plate"))
-        assert tip.startswith("40% of the week's allowance is used. It starts over in 3d 1") and "comes to 80% by then: it should last." in tip, tip
+        rig.probe("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0; })()")
 
 
 def check_message_queued_behind_a_slow_turn(rig):

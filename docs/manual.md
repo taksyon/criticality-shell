@@ -2265,6 +2265,16 @@ header, the keys and the lists you pick from. A click that selects
 nothing, on any of them, puts the keys back in the box; after a
 selection, click the box to go on typing.
 
+Words selected in one of Claude's replies bring up a small plate of keys
+by them, when the mouse lets go. **REPLY** puts them in the
+box as a quote (`> ` before each line) under what is written there, with
+the cursor under the quote, so you answer that part of the reply and no
+other; select another part and REPLY again, and one message answers
+several parts of a reply, each under the words it is about. **COPY**
+copies the words. **PASS ON** sends them to another Claude Code tab, as
+the key on the reply does. The plate goes with the words as the
+conversation scrolls, and away when they are let go of.
+
 The faces and sizes of what is read are settings: `assistant.messageFont`
 and `messageFontSize` for what you and Claude say and the box you type
 in, `codeFont` and `codeFontSize` for the code in a reply, `commandFont`

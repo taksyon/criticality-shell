@@ -326,14 +326,66 @@ Item {
     property TextEdit chosenEdit: null
     property int chosenRow: -1
 
+    // (`choosing`: the mouse has let go of them, or they have held still
+    // a moment where no mouse chose them: the reply menu comes up by
+    // them. `dragging`: a button is down on the conversation.)
+    property bool choosing: false
+    property bool dragging: false
+
+    onDraggingChanged: if (!dragging && chosenEdit !== null)
+        chooseWait.restart()
+
+    // (words of nothing but space are no choice: there is nothing in
+    // them to answer, copy or pass on)
     function chose(words: TextEdit, row: int): void {
-        if (words.selectedText !== "") {
+        if (words.selectedText.trim() !== "") {
             chosenEdit = words;
             chosenRow = row;
+            choosing = false;
+            chooseWait.restart();
         } else if (chosenEdit === words) {
             chosenEdit = null;
             chosenRow = -1;
+            choosing = false;
+            chooseWait.stop();
         }
+    }
+    // The reply menu's REPLY: the selected words go into the box as a
+    // quote, under what is written there already, with the cursor under
+    // them. Each use adds a quote of its own, so one message can answer
+    // several parts of a reply, each under the words it answers.
+    // the words chosen, as words: a selection over more than one
+    // paragraph has their breaks as U+2029, and a line break inside one
+    // as U+2028
+    function chosenWords(): string {
+        return chosenEdit === null ? "" : chosenEdit.selectedText.replace(/[\u2028\u2029]/g, "\n");
+    }
+    function quote(): void {
+        const said = chosenWords().trim();
+        if (said === "")
+            return;
+        const lines = said.split("\n").map(l => l.trim() === "" ? ">" : "> " + l).join("\n");
+        const had = entry.text.replace(/\s+$/, "");
+        chosenEdit.deselect();
+        entry.text = (had === "" ? "" : had + "\n\n") + lines + "\n\n";
+        entry.cursorPosition = entry.length;
+        engage();
+    }
+    function copyChosen(): void {
+        if (chosenWords() === "")
+            return;
+        Quickshell.execDetached(["wl-copy", "--", chosenWords()]);
+        chosenEdit.deselect();
+        engage();
+    }
+
+    Timer {
+        id: chooseWait
+
+        interval: 200
+        // (not while a button is held on them: letting go starts this
+        // again, onDraggingChanged)
+        onTriggered: root.choosing = root.chosenEdit !== null && !root.dragging
     }
     // the pass-on key on a reply: what is selected in it, or all of it
     function passReply(row: int): void {
@@ -342,7 +394,7 @@ Item {
         const part = chosenEdit !== null && chosenRow === row && chosenEdit.selectedText !== "";
         passing = {
             from: tab,
-            text: part ? chosenEdit.selectedText : talk.log.get(row).body,
+            text: part ? chosenWords() : talk.log.get(row).body,
             part: part
         };
         passSaid = "";
@@ -1263,7 +1315,8 @@ Item {
         }
         // how much of the plan's five hours and week is used, each in the
         // colour of whether it will last at this pace (Assistant.pace):
-        // teal, green, amber, red
+        // teal, green, amber, red. One whose time to start over is past
+        // is not shown: nothing is known of the new one yet.
         Row {
             id: usage
 
@@ -1292,6 +1345,8 @@ Item {
             anchors.right: headKeys.left
             anchors.rightMargin: Tokens.s(10)
             anchors.verticalCenter: parent.verticalCenter
+            // (on show while there is a figure at all, so that the clock
+            // below runs until the last of them is out of date)
             visible: Assistant.used5h >= 0 || Assistant.used7d >= 0
             spacing: Tokens.s(5)
 
@@ -1301,6 +1356,13 @@ Item {
                 triggeredOnStart: true
                 running: usage.visible
                 onTriggered: usage.at = Date.now()
+            }
+            Connections {
+                target: Assistant
+
+                function onUsedAtChanged(): void {
+                    usage.at = Date.now();
+                }
             }
             Txt {
                 id: usage5h
@@ -1326,13 +1388,6 @@ Item {
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
-            }
-            Connections {
-                target: Assistant
-
-                function onUsedAtChanged(): void {
-                    usage.at = Date.now();
-                }
             }
             Txt {
                 id: usage7d
@@ -2083,6 +2138,108 @@ Item {
             width: 2
             height: Math.max(Tokens.s(12), view.visibleArea.heightRatio * parent.height)
             color: Colours.alpha(Colours.peach, 0.6)
+        }
+
+        // Whether a button is down on the conversation: the reply menu
+        // waits for it to be let go. (Over the view, so that its handler
+        // sees the press before the words take it; it only looks.)
+        Item {
+            anchors.fill: parent
+            z: 4
+
+            PointHandler {
+                acceptedButtons: Qt.LeftButton
+                onActiveChanged: root.dragging = active
+            }
+        }
+        // The reply menu: a small plate of keys by the words selected in
+        // a reply, over them where there is room and under them where
+        // there is not, going with them as the conversation scrolls and
+        // away when they are out of sight. REPLY quotes them into the
+        // box (root.quote), COPY copies them, PASS ON sends them to
+        // another Claude Code tab.
+        Plate {
+            id: chosenMenu
+
+            objectName: "replyMenu"
+            // where the selected words are on this box: their left end,
+            // top and bottom (null: none, or scrolled out of sight)
+            readonly property var span: {
+                view.contentY;
+                view.contentHeight;
+                listBox.width;
+                listBox.height;
+                const e = root.choosing ? root.chosenEdit : null;
+                if (e === null || e.selectedText === "")
+                    return null;
+                const a = e.positionToRectangle(e.selectionStart), b = e.positionToRectangle(e.selectionEnd);
+                const p = e.mapToItem(listBox, a.x, a.y), q = e.mapToItem(listBox, b.x, b.y + b.height);
+                return q.y < 0 || p.y > listBox.height ? null : {
+                    x: p.x,
+                    top: p.y,
+                    bottom: q.y
+                };
+            }
+            readonly property real gap: Tokens.s(6)
+
+            visible: span !== null && root.sheet === ""
+            z: 5
+            width: chosenKeys.width + Tokens.s(12)
+            height: chosenKeys.height + Tokens.s(10)
+            x: span === null ? 0 : Math.max(Tokens.s(6), Math.min(listBox.width - width - Tokens.s(14), span.x))
+            y: span === null ? 0 : span.top - height - gap >= 0 ? span.top - height - gap : Math.max(0, Math.min(listBox.height - height, span.bottom + gap))
+            color: Colours.plateRaised
+            accent: Colours.coolant
+            cut: Tokens.s(4)
+
+            // (a press on its rim or between its keys is the plate's:
+            // it does not fall through to the words under it and let
+            // go of the selection. The wheel goes through.)
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
+            Row {
+                id: chosenKeys
+
+                x: Tokens.s(6)
+                y: Tokens.s(6)
+                spacing: Tokens.s(6)
+
+                Key {
+                    objectName: "replyKey"
+                    height: Tokens.s(26)
+                    cut: Tokens.s(4)
+                    icon: "reply"
+                    iconSize: 13
+                    text: "REPLY"
+                    fontSize: Tokens.font.tiny
+                    onClicked: root.quote()
+                }
+                Key {
+                    objectName: "chosenCopyKey"
+                    height: Tokens.s(26)
+                    cut: Tokens.s(4)
+                    icon: "content_copy"
+                    iconSize: 13
+                    text: "COPY"
+                    fontSize: Tokens.font.tiny
+                    onClicked: {
+                        Sounds.play("copy");
+                        root.copyChosen();
+                    }
+                }
+                Key {
+                    objectName: "chosenPassKey"
+                    height: Tokens.s(26)
+                    cut: Tokens.s(4)
+                    icon: "forward"
+                    iconSize: 13
+                    text: "PASS ON"
+                    fontSize: Tokens.font.tiny
+                    onClicked: root.passReply(root.chosenRow)
+                }
+            }
         }
 
         // nothing said yet, or nothing to say it to
