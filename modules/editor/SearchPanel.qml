@@ -134,6 +134,9 @@ Item {
         if (hits < limit)
             truncated = false;
         hitCount = hits;
+        // (by path: ripgrep searches files side by side and prints them as
+        // they finish, another order each time)
+        files.sort((a, b) => a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0);
         results = files;
         // a bad pattern says so on stderr and finds nothing
         error = hits === 0 ? fault(err) : "";
