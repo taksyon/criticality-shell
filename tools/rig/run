@@ -9,10 +9,10 @@
     tools/rig/run --list             name them and do nothing
     tools/rig/run --keep ...         leave a failed check's scratch dir
     tools/rig/run -j 3 ...           three rigs side by side (without -j:
-                                     4 on the charger, 2 on battery,
-                                     never more than half the processors)
+                                     2 on battery; on the charger half
+                                     the processors, 8 at the most)
     tools/rig/run --smoke            a quick look at the whole shell
-                                     (changed.SMOKE): about 2 min
+                                     (changed.SMOKE): about 20 s
     tools/rig/run --changed [BASE]   only the checks the files changed
                                      against BASE can break (default: the
                                      merge-base with origin/main, and the
@@ -383,8 +383,22 @@ def load_times():
         return {}
 
 
+# a check not run for this long, in any tree, is forgotten (one renamed
+# or removed); seen.json says when each last ran, apart from times.json,
+# which older runners read and write whole as {name: seconds}
+FORGET_DAYS = 30
+
+
+def _write_json(path, value):
+    tmp = path + ".%d" % os.getpid()
+    with open(tmp, "w") as f:
+        json.dump(value, f, indent=0, sort_keys=True)
+    os.replace(tmp, path)
+
+
 def save_times(new):
-    """Write down how long these checks took, beside the others' times."""
+    """Write down how long these checks took, beside the others' times,
+    and forget the times of checks not run for FORGET_DAYS."""
     if not new:
         return
     try:
@@ -392,10 +406,23 @@ def save_times(new):
             fcntl.flock(lock, fcntl.LOCK_EX)
             times = load_times()
             times.update(new)
-            tmp = times_path() + ".%d" % os.getpid()
-            with open(tmp, "w") as f:
-                json.dump(times, f, indent=0, sort_keys=True)
-            os.replace(tmp, times_path())
+            seen_path = os.path.join(rigmod.cache_dir(), "seen.json")
+            try:
+                with open(seen_path) as f:
+                    seen = {k: float(v) for k, v in json.load(f).items()}
+            except (OSError, ValueError, AttributeError, TypeError):
+                seen = {}
+            now = time.time()
+            # (a time from before seen.json, or from an older runner:
+            # seen now, so it is kept another FORGET_DAYS)
+            for name in times:
+                if name in new or name not in seen:
+                    seen[name] = now
+            old = now - FORGET_DAYS * 86400
+            times = {k: v for k, v in times.items() if seen[k] >= old}
+            seen = {k: v for k, v in seen.items() if k in times}
+            _write_json(times_path(), times)
+            _write_json(seen_path, seen)
     except OSError:
         pass
 
@@ -482,28 +509,45 @@ def on_charger():
     except OSError:
         return True
     for name in names:
-        try:
-            with open(os.path.join(base, name, "type")) as f:
-                kind = f.read().strip()
-        except OSError:
-            continue
-        if kind == "Battery":
-            battery = True
-            continue
-        try:
-            with open(os.path.join(base, name, "online")) as f:
-                if kind in ("Mains", "USB") and f.read().strip() == "1":
-                    return True
-        except OSError:
-            pass
+        def read(what):
+            try:
+                with open(os.path.join(base, name, what)) as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        if read("type") == "Battery":
+            # (a mouse's or a headset's own battery is not the machine's)
+            if read("scope") != "Device":
+                battery = True
+        elif read("online") == "1":
+            # Mains, USB, USB_PD, Wireless, ... (a USB-C port's supply is
+            # scope Device too, and it is how many laptops charge)
+            return True
     return not battery
 
 
+def memory_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) // (1024 * 1024)
+    except (OSError, ValueError, IndexError):
+        pass
+    return 0
+
+
 def default_jobs():
-    """How many rigs side by side when -j isn't given: 4 on the charger,
-    2 on battery (some chargers drop out under a heavy run), never more
-    than half the processors."""
-    return max(1, min(4 if on_charger() else 2, (os.cpu_count() or 2) // 2))
+    """How many rigs side by side when -j isn't given: on battery 2 (some
+    chargers drop out under a heavy run, and a battery run is a short
+    one); on the charger half the processors, a rig for every 3 GB of
+    memory, 8 at the most (past that the longest file, check_windows,
+    is the whole run)."""
+    cpus = max(1, (os.cpu_count() or 2) // 2)
+    if not on_charger():
+        return min(2, cpus)
+    mem = memory_gb()
+    return max(1, min(8, cpus, mem // 3 if mem else 8))
 
 
 def slot_count():
@@ -515,62 +559,52 @@ def slot_count():
         return default_jobs()
 
 
-def take_slots(every=False):
-    """Wait for a rig slot (every slot for --cpu, which needs the machine
-    to itself) and hold it until this process ends: lock files under the
-    cache dir ($RIG_SLOTS_DIR), so runs in other trees count too. Returns
-    the held files."""
+# the locks this runner holds, kept until the process ends: a local of
+# main() would be let go as main returns, before atexit stops the rigs,
+# and another run could bring its rig up beside ours going down
+HELD = []
+
+
+def _lock(path, mode, waiting):
+    """Take a lock on the file, saying `waiting` first if it has to wait."""
+    f = open(path, "a")
+    try:
+        fcntl.flock(f, mode | fcntl.LOCK_NB)
+    except OSError:
+        print(waiting, file=sys.stderr, flush=True)
+        fcntl.flock(f, mode)
+    HELD.append(f)
+
+
+def take_slots(machine=False):
+    """Wait for a rig slot and hold it until this process ends: lock files
+    under the cache dir ($RIG_SLOTS_DIR), so runs in other trees count
+    too. Every such runner also holds machine.lock shared; --cpu
+    (machine=True) holds it alone instead, so it waits for every other
+    run to end and none starts while it measures."""
     d = os.environ.get("RIG_SLOTS_DIR") or os.path.join(rigmod.cache_dir(), "slots")
     os.makedirs(d, exist_ok=True)
+    gate = os.path.join(d, "machine.lock")
+    if machine:
+        _lock(gate, fcntl.LOCK_EX, "rig: waiting for every other run on this machine to end (--cpu measures alone)")
+        return
+    _lock(gate, fcntl.LOCK_SH, "rig: waiting for a --cpu run to end")
     count = slot_count()
-    held = []
-    mine = set()
-    if every:
-        # one collector at a time: two each holding some slots and
-        # waiting for the rest would wait for ever (a runner that takes
-        # one slot never waits holding another)
-        gate = open(os.path.join(d, "every.lock"), "w")
-        fcntl.flock(gate, fcntl.LOCK_EX)
-        held.append(gate)
     said = False
     while True:
         for k in range(count):
-            if k in mine:
-                continue
-            f = open(os.path.join(d, "%d.lock" % k), "w")
+            f = open(os.path.join(d, "%d.lock" % k), "a")
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 f.close()
                 continue
-            held.append(f)
-            mine.add(k)
-            if not every:
-                return held
-        if every and len(mine) == count:
-            return held
+            HELD.append(f)
+            return
         if not said:
-            print("rig: waiting for %s (%d on this machine, RIG_SLOTS)" % ("every rig slot" if every else "a rig slot", count),
-                  file=sys.stderr, flush=True)
+            print("rig: waiting for a rig slot (%d on this machine, RIG_SLOTS)" % count, file=sys.stderr, flush=True)
             said = True
         time.sleep(1)
-
-
-def prune_times(names):
-    """Drop the times of checks this tree doesn't have (after a whole run)."""
-    try:
-        with open(os.path.join(rigmod.cache_dir(), "times.lock"), "w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            times = load_times()
-            kept = {k: v for k, v in times.items() if k in names}
-            if len(kept) == len(times):
-                return
-            tmp = times_path() + ".%d" % os.getpid()
-            with open(tmp, "w") as f:
-                json.dump(kept, f, indent=0, sort_keys=True)
-            os.replace(tmp, times_path())
-    except OSError:
-        pass
 
 
 def main():
@@ -579,8 +613,8 @@ def main():
     ap.add_argument("--list", action="store_true", help="name the checks and do nothing")
     ap.add_argument("--keep", action="store_true", help="leave a failed check's scratch dir and print where it is")
     ap.add_argument("-j", "--jobs", type=int, default=None,
-                    help="how many rigs to run side by side (default: 4 on the charger, 2 on battery, at most half the processors)")
-    ap.add_argument("--smoke", action="store_true", help="a quick look at the whole shell: changed.SMOKE, about 2 min")
+                    help="how many rigs to run side by side (default: 2 on battery; on the charger half the processors, 8 at the most)")
+    ap.add_argument("--smoke", action="store_true", help="a quick look at the whole shell: changed.SMOKE, about 20 s")
     ap.add_argument("--results", help="where failures leave their screenshot and log (default: a new dir under $TMPDIR)")
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
                     help="only the checks that the files changed against BASE can break (default: the merge-base with "
@@ -591,9 +625,12 @@ def main():
     args = ap.parse_args()
     chosen = args.jobs is None
     if chosen:
-        args.jobs = 1 if args.cpu or args.worker else default_jobs()
+        args.jobs = 1 if args.cpu or args.worker else min(default_jobs(), slot_count())
 
     # before anything is looked for or started
+    if args.smoke and (args.cpu or args.changed is not None):
+        print("rig: --smoke is a run of its own: not with --cpu or --changed", file=sys.stderr)
+        return 2
     if args.cpu and (args.jobs > 1 or args.changed is not None or args.worker):
         print("rig: %s (no -j above 1, no --changed)" % ALONE, file=sys.stderr)
         return 2
@@ -671,8 +708,15 @@ def main():
             print("-j %d (%s, %d processors)" % (args.jobs, "on the charger" if on_charger() else "on battery", os.cpu_count() or 0),
                   flush=True)
     # a runner that brings rigs up itself holds a slot while it runs (a -j
-    # parent's children each take their own); --cpu holds every slot
-    slots = take_slots(every=args.cpu) if with_rig and not parent else []
+    # parent's children each take their own), and so does one running a
+    # file that starts runners of its own (STARTS_RIGS: check_runner.py,
+    # whose runners count their slots apart); --cpu has the machine alone
+    starts = with_rig or any(getattr(c.module, "STARTS_RIGS", False) for c in checks)
+    try:
+        if starts and not parent:
+            take_slots(machine=args.cpu)
+    except KeyboardInterrupt:
+        return 1 if args.worker else 130
     if not args.worker:
         # a check file's word before anything is started: a line from its
         # before_run(the names of its checks in this run) refuses the run
@@ -710,8 +754,6 @@ def main():
         print("rig: %s" % e, file=sys.stderr)
         return 2
     save_times(runner.times)
-    if not args.worker and not args.names and args.changed is None and not args.smoke and not args.cpu and not interrupted:
-        prune_times({c.name for c in discover(alone=False) + discover(alone=True)})
     if args.worker:
         return 1 if counts["FAIL"] or interrupted else 0
     # a check file's last word on the run (check_cpu.py: its table), said

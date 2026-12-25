@@ -5613,7 +5613,7 @@ checks and the checks of the whole shell's start. A change to something
 shared (`components/`, `config/`, the frame, the bar, `shell.qml`, the
 plugin, `nix/`, the rig itself) or to a file it does not know runs the
 whole suite, and it says so. Before a merge, run the whole suite
-(`tools/rig/run -j 2`): checks that share a rig can still meet each
+(`tools/rig/run`, rigs side by side): checks that share a rig can still meet each
 other in ways no choice by file sees. `tools/rig/changed.py` says how
 the choice is made.
 

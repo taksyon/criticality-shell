@@ -16,6 +16,9 @@ from rig import HERE, RigError, package, pids_of, sweep, tmp_base
 
 # no rig from the runner: each check starts its own runner
 RIG = None
+# but the runner running this file holds a rig slot for them (the runners
+# here count slots of their own: start())
+STARTS_RIGS = True
 
 RUN = os.path.join(HERE, "run")
 
@@ -40,7 +43,7 @@ def wait(predicate, timeout, what):
 def start(tmp, args, extra=None):
     """A runner in a session of its own, its output in tmp/out."""
     # (slots of its own: the run this check is in holds the machine's)
-    env = dict(os.environ, TMPDIR=tmp, RIG_PKG=package(), RIG_SLOTS_DIR=os.path.join(tmp, "slots"))
+    env = dict(os.environ, TMPDIR=tmp, RIG_PKG=package(), RIG_SLOTS_DIR=os.path.join(tmp, "slots"), RIG_SLOTS="8")
     env.update(extra or {})
     out = open(os.path.join(tmp, "out"), "wb")
     try:
@@ -147,6 +150,48 @@ def check_a_run_waits_for_a_rig_slot():
             assert p.poll() is None and "rig up in" not in output(tmp) and rig_dirs(tmp) == [], output(tmp)
         finally:
             held.close()
+        wait(lambda: "rig up in" in output(tmp) or p.poll() is not None, 150, "the rig to be up")
+        assert p.poll() is None, output(tmp)
+        os.kill(p.pid, signal.SIGTERM)
+        assert p.wait(120) == 130, (p.returncode, output(tmp))
+        assert left(tmp) == [], "left running: %s" % left(tmp)
+    scene(body)
+
+
+def check_cpu_and_other_runs_wait_for_each_other():
+    """--cpu measures alone: with another run holding machine.lock shared,
+    a --cpu run waits and says so, brings nothing up, and a SIGTERM
+    while it waits ends it (130). With a --cpu run holding it, a plain
+    run waits the same way and brings its rig up once it is let go."""
+    import fcntl
+
+    def body(tmp, procs):
+        slots = os.path.join(tmp, "slots")
+        os.makedirs(slots)
+        gate = os.path.join(slots, "machine.lock")
+        other = open(gate, "a")
+        fcntl.flock(other, fcntl.LOCK_SH)
+        try:
+            p = start(tmp, ["--cpu", "cpu.idle"])
+            procs.append(p)
+            wait(lambda: "waiting for every other run" in output(tmp) or p.poll() is not None, 60, "the --cpu run to wait")
+            time.sleep(2)
+            assert p.poll() is None and rig_dirs(tmp) == [], output(tmp)
+            os.kill(p.pid, signal.SIGTERM)
+            assert p.wait(60) == 130, (p.returncode, output(tmp))
+        finally:
+            other.close()
+        os.remove(os.path.join(tmp, "out"))
+        measuring = open(gate, "a")
+        fcntl.flock(measuring, fcntl.LOCK_EX)
+        try:
+            p = start(tmp, ["layout.big_left"])
+            procs.append(p)
+            wait(lambda: "waiting for a --cpu run" in output(tmp) or p.poll() is not None, 60, "the run to wait")
+            time.sleep(2)
+            assert p.poll() is None and "rig up in" not in output(tmp) and rig_dirs(tmp) == [], output(tmp)
+        finally:
+            measuring.close()
         wait(lambda: "rig up in" in output(tmp) or p.poll() is not None, 150, "the rig to be up")
         assert p.poll() is None, output(tmp)
         os.kill(p.pid, signal.SIGTERM)

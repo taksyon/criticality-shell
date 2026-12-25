@@ -16,7 +16,7 @@ tools/rig/run load            # the checks of checks/check_load.py
 tools/rig/run 'rig.key*'      # by name, with globs
 tools/rig/run --list          # name them and do nothing
 tools/rig/run --keep load     # leave a failed check's scratch dir
-tools/rig/run -j 3            # three rigs side by side (default: 4 on the charger, 2 on battery)
+tools/rig/run -j 3            # three rigs side by side (default: half the processors on the charger, 8 at most; 2 on battery)
 tools/rig/run --smoke         # a quick look at the whole shell, about 20 s
 tools/rig/run --changed       # only the checks the change can break
 tools/rig/run --changed --list  # what that would run, and why
@@ -55,17 +55,24 @@ With `-j N` the runner starts a child runner for each rig (each group of
 checks that share one) and runs N of them at a time, the groups that took
 longest last time first, so that a long group does not start last and
 run on alone at the end. The lines of different groups then come mixed.
-Without `-j` the runner picks it: 4 on the charger, 2 on battery (some
-chargers drop out under a heavy run), never more than half the
-processors. Each runner that brings rigs up holds a rig slot while it
-runs (a lock file in `~/.cache/criticality-rig/slots`, `$RIG_SLOTS_DIR`),
-`$RIG_SLOTS` of them on the machine (default: the same number), so runs
-in several trees at once can't bring up more rigs than the machine runs
-well: with none free a run says so and waits.
-How long each check took is kept in `~/.cache/criticality-rig/times.json`
-(a check not in it counts as 5 seconds). `--cpu` refuses `-j` above 1,
-and does not start while another rig is up: its checks measure, and a
-second rig at work makes their numbers meaningless.
+Without `-j` the runner picks it: on the charger half the processors,
+a rig for every 3 GB of memory, 8 at the most (past that the longest
+file, check_windows, is the whole run); on battery 2 (some chargers drop
+out under a heavy run). Each runner that brings rigs up holds a rig slot
+while it runs (a lock file in `~/.cache/criticality-rig/slots`,
+`$RIG_SLOTS_DIR`), `$RIG_SLOTS` of them on the machine (default: the
+same number), so runs in several trees at once can't bring up more rigs
+than the machine runs well: with none free a run says so and waits. A
+file whose checks start runners of their own (`STARTS_RIGS = True`,
+check_runner.py) holds one too, and gives those runners a slot dir of
+their own. How long each check took is kept in
+`~/.cache/criticality-rig/times.json` (a check not in it counts as 5
+seconds), and when it last ran in `seen.json`: a check not run in any
+tree for 30 days is forgotten. `--cpu` refuses `-j` above 1, waits for
+every other run on the machine to end (it holds the slot dir's
+`machine.lock` alone; every other runner holds it shared), and does not
+start while another rig is up: its checks measure, and a second rig at
+work makes their numbers meaningless.
 
 ### Only what a change can break
 
