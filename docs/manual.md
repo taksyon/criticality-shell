@@ -1713,8 +1713,8 @@ ringing.
   **NOTES**, beside LOG over the log's side, turns it to one page of
   free-form text that belongs to no day. It shows rendered as
   Markdown (headings, lists, bold, links, and fenced code on glass with
-  a key to copy it, laid out as the assistant lays out Claude's
-  replies). The **EDIT** key in its title bar makes it the text to type
+  a key to copy it, laid out and coloured as the assistant lays out
+  Claude's replies, `assistant.markdown`). The **EDIT** key in its title bar makes it the text to type
   in, written as you go, until you press it again (DONE) or Escape. It
   is plain text in
   `$XDG_STATE_HOME/criticality/shiftlog-notes.txt`, and a change made to
@@ -2418,8 +2418,9 @@ keeps the plate's ink. Each is a setting under `assistant.markdown`
 (`heading1`, `heading2`, `heading3`, `strong`, `emphasis`, `link`,
 `code`, `quote`, `bullet`, `number`, `table`): a `#rrggbb` colour or a
 colour name of the scheme (`accent`, `hazard`, `mauve`, ...), empty for the
-scheme's own; what is neither is taken as empty. The same colours are used by Document control, which lays
-Markdown out with the same renderer.
+scheme's own; what is neither is taken as empty. The same colours are used by Document control and
+the shift log's NOTES page, which lay Markdown out with the same renderer
+(`components/Markdown.qml`).
 
 The conversation is set as a column of text, not from edge to edge: room
 is left either side of it (`assistant.margin`, 24 px), and it grows no
