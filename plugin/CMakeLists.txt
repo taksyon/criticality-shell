@@ -50,6 +50,8 @@
 #                 side-by-side rows with word marks, off the GUI thread
 #   WorkOrderRows the shift log's work orders as its list's rows: searched,
 #                 sorted, grouped and cut into rows of cards
+#   AppCatalogue  the launcher's search over the desktop entries: ranked in C++
+#   LauncherModel the launcher's rows, changed in place a keystroke at a time
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -112,6 +114,8 @@ qt_add_qml_module(criticality
         src/filefacts.h src/filefacts.cpp
         src/diffmodel.h src/diffmodel.cpp
         src/workorderrows.h src/workorderrows.cpp
+        src/appcatalogue.h src/appcatalogue.cpp
+        src/launchermodel.h src/launchermodel.cpp
 )
 
 find_package(PkgConfig REQUIRED)

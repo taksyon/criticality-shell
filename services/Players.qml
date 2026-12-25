@@ -116,7 +116,9 @@ Singleton {
         const named = Config.dashboard.media.apps;
         if (named.length > 0)
             return named.map(n => DesktopEntries.byId(n) ?? DesktopEntries.heuristicLookup(n)).filter(e => !!e);
-        return DesktopEntries.applications.values.filter(e => isMusicApp(e)).sort((a, b) => a.name.localeCompare(b.name));
+        // (Apps' list: already by name, and changed once for a scan, not
+        // once for every entry it brings)
+        return Apps.entries.filter(e => isMusicApp(e));
     }
     // a desktop entry against a player: the same app?
     function sameApp(e: DesktopEntry, p: MprisPlayer): bool {

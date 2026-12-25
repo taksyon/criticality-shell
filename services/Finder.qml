@@ -75,7 +75,10 @@ Singleton {
             fileProc.running = false;
             fileQuery = q;
             filesFor = "";
-            files = [];
+            // (only when there were some: every new list is heard by the
+            // launcher, which builds its rows again)
+            if (files.length > 0)
+                files = [];
             fileSearching = false;
             return;
         }

@@ -9,6 +9,7 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.apps
+import Criticality
 import "Convert.js" as Convert
 
 // Launch control: a plate driven up out of the bottom of the frame with a
@@ -134,13 +135,16 @@ Item {
     readonly property int rowHeight: Tokens.s(46)
     readonly property int shown: Math.max(3, Config.launcher.shown)
 
-    // [{ kind, ... }]: see above
-    property var results: []
+    // the rows, by kind (see above): changed in place as the line is
+    // typed, so the list keeps the delegates of the rows a key keeps
+    readonly property LauncherModel results: LauncherModel {
+        catalogue: Apps.catalogue
+    }
     // what Enter does to the row picked, for the footer
     readonly property string action: currentKind === "calc" || currentKind === "convert" ? "↵ COPY" : currentKind === "window" ? "↵ GO TO" : currentKind === "file" ? "↵ OPEN   ⇧↵ FOLDER" : currentKind === "web" ? "↵ SEARCH" : "↵ LAUNCH"
     // what was found, the web search left out
-    readonly property int hits: results.filter(r => r.kind !== "web").length
-    readonly property string currentKind: commanding ? "" : results[list.currentIndex]?.kind ?? ""
+    readonly property int hits: results.hits
+    readonly property string currentKind: commanding || results.revision < 0 ? "" : results.kindAt(list.currentIndex)
     // a line starting with ":" is a command (CommandDeck)
     readonly property bool commanding: search.text.startsWith(":")
 
@@ -281,8 +285,8 @@ Item {
     function pointerLeft(): void {
         if (keyRow < 0)
             return;
-        if (!commanding && !racking && results.length > 0)
-            list.currentIndex = Math.min(keyRow, results.length - 1);
+        if (!commanding && !racking && results.count > 0)
+            list.currentIndex = Math.min(keyRow, results.count - 1);
         keyRow = -1;
     }
 
@@ -386,13 +390,14 @@ Item {
     // the row that was picked
     function build(keep: bool): void {
         if (commanding || racking) {
-            results = [];
+            results.clear();
             return;
         }
         // (picked by hand: the first row stays the first, whatever it is)
-        const was = keep && list.currentIndex > 0 ? results[list.currentIndex] : null;
+        const was = keep && list.currentIndex > 0 ? results.keyAt(list.currentIndex) : "";
         const text = search.text, q = text.trim();
-        const out = [];
+        // what comes before the apps, and after them
+        const out = [], tail = [];
         if (q) {
             const c = Convert.convert(q, Finder.rates);
             if (c) {
@@ -427,37 +432,36 @@ Item {
                     });
             }
         }
-        const apps = Apps.query(text);
-        for (const e of q ? apps.slice(0, 8) : apps)
-            out.push({
-                kind: "app",
-                key: "app:" + e.id,
-                entry: e
-            });
         if (q) {
             for (const w of Finder.windows(q))
-                out.push(Object.assign({
-                    key: "window:" + w.address
+                tail.push(Object.assign({
+                    key: "window:" + w.address,
+                    detail: [w.cls, w.ws ? "WORKSPACE " + w.ws : ""].filter(t => t).join(" · ")
                 }, w));
             if (Finder.filesFor === q)
                 for (const f of Finder.files)
-                    out.push(Object.assign({
-                        key: "file:" + f.path
+                    tail.push(Object.assign({
+                        key: "file:" + f.path,
+                        title: f.name,
+                        detail: f.dir
                     }, f));
             if (Config.launcher.webSearch)
-                out.push({
+                tail.push({
                     kind: "web",
                     key: "web",
-                    query: q
+                    query: q,
+                    title: q,
+                    detail: "SEARCH " + Finder.webName
                 });
         }
-        results = out;
+        // the apps between, ranked in C++ (at most 8 once something is typed)
+        results.show(text, out, tail, q ? 8 : -1);
         keyRow = -1;
-        const again = was ? out.findIndex(r => r.key === was.key) : -1;
+        const again = was ? results.indexOf(was) : -1;
         if (again >= 0) {
             list.currentIndex = again;
         } else {
-            list.currentIndex = out.length > 0 ? 0 : -1;
+            list.currentIndex = results.count > 0 ? 0 : -1;
             list.positionViewAtBeginning();
         }
     }
@@ -474,9 +478,9 @@ Item {
                 launchRack(k.key);
             return;
         }
-        const r = results[index];
+        const r = results.get(index);
         // a conversion still waiting on its rates does nothing yet
-        if (!r || ((r.kind === "calc" || r.kind === "convert") && !r.copy))
+        if (!r.kind || ((r.kind === "calc" || r.kind === "convert") && !r.copy))
             return;
         Sounds.play("key-down", 0.7);
         if (locked) {
@@ -520,11 +524,11 @@ Item {
             keys.move(0, by);
             return;
         }
-        if (results.length === 0)
+        if (results.count === 0)
             return;
         coast.stop();
         keyRow = -1;
-        list.currentIndex = Math.max(0, Math.min(results.length - 1, list.currentIndex + by));
+        list.currentIndex = Math.max(0, Math.min(results.count - 1, list.currentIndex + by));
     }
 
     // ---- Vim keys (launcher.vimKeys) ----------------------------------
@@ -550,7 +554,7 @@ Item {
         return commanding ? deck.currentIndex : racking ? keys.current : list.currentIndex;
     }
     function rows(): int {
-        return commanding ? deck.count : racking ? rack.shown.length : results.length;
+        return commanding ? deck.count : racking ? rack.shown.length : results.count;
     }
     function setRow(i: int): void {
         keyed = true;
@@ -850,9 +854,10 @@ Item {
         }
     }
 
-    // the catalogue changes when apps are installed
+    // the catalogue changes when apps are installed (heard from the
+    // catalogue itself, which has its new entries by then)
     Connections {
-        target: Apps
+        target: Apps.catalogue
 
         function onEntriesChanged(): void {
             if (root.isOpen)
@@ -1569,6 +1574,7 @@ Item {
                     ListView {
                         id: list
 
+                        objectName: "launcherList"
                         anchors.fill: parent
                         visible: !root.commanding && !root.racking
                         clip: true
@@ -1578,6 +1584,9 @@ Item {
                         onCurrentIndexChanged: if (currentIndex >= 0)
                             positionViewAtIndex(currentIndex, ListView.Contain)
 
+                        // (a row a keystroke takes out lends its delegate to
+                        // one it puts in)
+                        reuseItems: true
                         delegate: Row_ {}
 
                         Coast {
@@ -1614,7 +1623,7 @@ Item {
 
                     Txt {
                         anchors.centerIn: parent
-                        visible: list.visible && root.results.length === 0
+                        visible: list.visible && root.results.count === 0
                         text: "NO PROGRAM ON FILE"
                         label: true
                         font.pixelSize: Tokens.font.small
@@ -1695,20 +1704,27 @@ Item {
     component Row_: Item {
         id: row
 
-        required property var modelData
+        // the row's roles (LauncherModel): an app's entry, or what a
+        // provider row shows
+        required property string kind
+        required property var entry
+        required property string title
+        required property string detail
+        required property string icon
+        required property string copy
         required property int index
         readonly property bool current: ListView.isCurrentItem && root.marked
-        readonly property string kind: modelData?.kind ?? ""
-        readonly property DesktopEntry entry: kind === "app" ? modelData.entry : null
+        readonly property DesktopEntry app: kind === "app" ? entry : null
         // a theme icon: the app's, or the window's app's
-        readonly property string iconPath: kind === "app" ? Quickshell.iconPath(entry?.icon ?? "", true) : kind === "window" ? Quickshell.iconPath(modelData.icon ?? "", true) : ""
+        readonly property string iconPath: kind === "app" ? Quickshell.iconPath(app?.icon ?? "", true) : kind === "window" ? Quickshell.iconPath(icon, true) : ""
         // else one of the shell's own
-        readonly property string glyph: kind === "app" ? "apps" : kind === "window" ? "select_window" : kind === "file" ? "description" : kind === "web" ? "travel_explore" : modelData?.icon ?? "apps"
+        readonly property string glyph: kind === "app" ? "apps" : kind === "window" ? "select_window" : kind === "file" ? "description" : kind === "web" ? "travel_explore" : icon || "apps"
         readonly property bool answer: kind === "calc" || kind === "convert"
-        readonly property string title: kind === "app" ? entry?.name ?? "" : kind === "window" ? modelData.title : kind === "file" ? modelData.name : kind === "web" ? modelData.query : modelData?.title ?? ""
-        readonly property string detail: kind === "app" ? entry?.genericName || entry?.comment || "" : kind === "window" ? [modelData.cls, modelData.ws ? "WORKSPACE " + modelData.ws : ""].filter(t => t).join(" · ") : kind === "file" ? modelData.dir : kind === "web" ? "SEARCH " + Finder.webName : modelData?.detail ?? ""
-        readonly property string badge: kind === "calc" ? "SUM" : kind === "convert" ? "CONVERT" : kind === "window" ? "WINDOW" : kind === "file" ? "FILE" : kind === "web" ? "WEB" : (entry?.runInTerminal ?? false) ? "TERM" : ""
-        readonly property string act: kind === "app" ? "EXEC ↵" : answer ? (modelData.copy ? "COPY ↵" : "") : kind === "window" ? "GO ↵" : kind === "file" ? "OPEN ↵" : "SEARCH ↵"
+        // (an app's own, so that a renamed one shows its new name)
+        readonly property string shownTitle: kind === "app" ? app?.name ?? "" : title
+        readonly property string shownDetail: kind === "app" ? app?.genericName || app?.comment || "" : detail
+        readonly property string badge: kind === "calc" ? "SUM" : kind === "convert" ? "CONVERT" : kind === "window" ? "WINDOW" : kind === "file" ? "FILE" : kind === "web" ? "WEB" : (app?.runInTerminal ?? false) ? "TERM" : ""
+        readonly property string act: kind === "app" ? "EXEC ↵" : answer ? (copy ? "COPY ↵" : "") : kind === "window" ? "GO ↵" : kind === "file" ? "OPEN ↵" : "SEARCH ↵"
 
         width: ListView.view.width
         height: root.rowHeight
@@ -1773,7 +1789,7 @@ Item {
 
             Txt {
                 width: parent.width
-                text: row.title
+                text: row.shownTitle
                 elide: row.kind === "file" ? Text.ElideMiddle : Text.ElideRight
                 // an answer in the panel's own digits; the rest in sans
                 font.family: row.answer ? Tokens.font.mono : Tokens.font.sans
@@ -1784,7 +1800,7 @@ Item {
             Txt {
                 width: parent.width
                 visible: text.length > 0
-                text: row.detail
+                text: row.shownDetail
                 elide: row.kind === "file" ? Text.ElideMiddle : Text.ElideRight
                 label: true
                 font.pixelSize: Tokens.font.tiny

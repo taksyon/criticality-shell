@@ -10,13 +10,16 @@ import qs.config
 
 // The launcher's catalogue: installed applications (desktop entries), how
 // often each has been launched (kept in $XDG_STATE_HOME/criticality), and the
-// search over them. A launch from elsewhere counts too: told here (Hyprland's
-// app keys), or seen as the first window of an app opening.
+// search over them (AppCatalogue, in C++). A launch from elsewhere counts
+// too: told here (Hyprland's app keys), or seen as the first window of an
+// app opening.
 //   crit-shell ipc call launcher launched <command or desktop id>
 Singleton {
     id: root
 
-    readonly property var entries: [...DesktopEntries.applications.values].sort((a, b) => a.name.localeCompare(b.name))
+    // every one, by name (put in order by the catalogue, once for a scan
+    // that brings many)
+    readonly property var entries: catalogue.entries
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
     // launches per desktop entry id
@@ -89,6 +92,16 @@ Singleton {
         });
     }
 
+    // The search over the entries (plugin/src/appcatalogue.h): what each
+    // is searched by, kept between keystrokes, and the ranking. The
+    // launcher's rows (LauncherModel) read it as it is.
+    readonly property AppCatalogue catalogue: AppCatalogue {
+        source: DesktopEntries.applications.values
+        counts: root.counts
+        last: root.last
+        sort: root.sort
+    }
+
     // Entries for `text`, best first. Every word of the query has to match
     // somewhere (name, then generic name and keywords, the id, then the
     // description), and a word that starts the name or a word in it beats
@@ -96,93 +109,7 @@ Singleton {
     // With no query, they stand in the order picked (`sort`): the most
     // used first, the last used first, or by name either way.
     function query(text: string): var {
-        const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
-        if (words.length === 0)
-            return sorted();
-        const scored = [];
-        for (const e of entries) {
-            let s = 0;
-            for (const w of words) {
-                const ws = scoreWord(e, w);
-                if (ws <= 0) {
-                    s = -1;
-                    break;
-                }
-                s += ws;
-            }
-            if (s < 0)
-                continue;
-            scored.push({
-                entry: e,
-                score: s + usage(e) * (words.length > 0 ? 1 : 1000)
-            });
-        }
-        scored.sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name));
-        return scored.map(x => x.entry);
-    }
-
-    // every entry in the order picked (`entries` is by name, A to Z); what
-    // was never launched comes after what was, by name
-    function sorted(): var {
-        const list = [...entries];
-        const by = v => (a, b) => (v[b.id] ?? 0) - (v[a.id] ?? 0) || a.name.localeCompare(b.name);
-        if (sort === "za")
-            return list.reverse();
-        if (sort === "az")
-            return list;
-        return list.sort(sort === "recent" ? by(last) : by(counts));
-    }
-
-    // a bonus for use: grows slowly, and stops counting past a few hundred
-    function usage(e: DesktopEntry): real {
-        const n = counts[e.id] ?? 0;
-        return Math.min(160, 32 * Math.log2(1 + n));
-    }
-
-    function scoreWord(e: DesktopEntry, w: string): real {
-        const name = (e.name ?? "").toLowerCase();
-        if (name === w)
-            return 1000;
-        if (name.startsWith(w))
-            return 800;
-        const nameWords = name.split(/[\s\-_.:]+/);
-        if (nameWords.some(n => n.startsWith(w)))
-            return 650;
-        if (name.includes(w))
-            return 500;
-        const generic = (e.genericName ?? "").toLowerCase();
-        if (generic.split(/[\s\-_.]+/).some(n => n.startsWith(w)))
-            return 380;
-        if ((e.keywords ?? []).some(k => k.toLowerCase().startsWith(w)))
-            return 340;
-        // the id often has the name people know it by (org.gnome.Nautilus)
-        if ((e.id ?? "").toLowerCase().includes(w))
-            return 300;
-        if (generic.includes(w))
-            return 250;
-        const sub = subsequence(name, w);
-        if (sub > 0)
-            return 100 + sub;
-        if ((e.comment ?? "").toLowerCase().includes(w))
-            return 60;
-        return 0;
-    }
-
-    // `w`'s letters in order in `name` (gimp in "GNU Image Manipulation
-    // Program"); scores tighter matches and word starts higher. 0 if not.
-    function subsequence(name: string, w: string): real {
-        if (w.length < 2)
-            return 0;
-        let i = 0, score = 0, last = -2;
-        for (let j = 0; j < name.length && i < w.length; j++) {
-            if (name[j] !== w[i])
-                continue;
-            const wordStart = j === 0 || /[\s\-_.]/.test(name[j - 1]);
-            score += wordStart ? 12 : j === last + 1 ? 8 : 2;
-            last = j;
-            i++;
-        }
-        return i === w.length ? score : 0;
+        return catalogue.query(text);
     }
 
     // Start it on a workspace of Hyprland's by name ("special:music"),

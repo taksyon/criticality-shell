@@ -926,7 +926,7 @@ def check_launcher_remembers_the_line(rig):
     ran = os.path.join(rig.work_dir, "rigline-ran")
     ids = "Apps.entries.map(e => e.id).filter(i => i === 'rigline')"
     line = "(l => [l.text, l.selectedText])(root.find(%s, 'objectName', 'launcherLine'))" % L
-    first = L + ".results[0]?.title ?? null"
+    first = L + ".results.get(0)?.title ?? null"
     rig.ipc("toast", "clear")
     try:
         # put away by Escape: back, selected, its sum the first row
@@ -989,7 +989,7 @@ def check_launcher_remembers_the_line(rig):
         rig.wait_probe("ShellState.launcherOpen", False)
         _launcher_back(rig)
         rig.type("rigline")
-        rig.wait_probe(L + ".results[0]?.key ?? null", "app:rigline")
+        rig.wait_probe(L + ".results.get(0)?.key ?? null", "app:rigline")
         rig.key("Return")
         rig.wait_for(lambda: os.path.exists(ran), 15, what="the program's command to run")
         rig.wait_probe("ShellState.launcherOpen", False)
@@ -1257,7 +1257,7 @@ def check_launcher_sort(rig):
     names = ("alpha", "beta", "gamma")
     ids = "Apps.entries.map(e => e.id).filter(i => i.startsWith('rigsort-')).sort()"
     listed = "Apps.query('').map(e => e.id).filter(i => i.startsWith('rigsort-')).map(i => i.slice(8))"
-    shown = ("root.panel('launcher', '').results.filter(r => r.kind === 'app' && r.entry.id.startsWith('rigsort-'))"
+    shown = ("root.panel('launcher', '').results.list().filter(r => r.kind === 'app' && r.entry.id.startsWith('rigsort-'))"
              ".map(r => r.entry.id.slice(8))")
     try:
         for name in names:
