@@ -304,7 +304,7 @@ Singleton {
     // value back). Switched off, a reload puts the config's value back now
     // rather than leaving the last one sent in force
     readonly property bool pointerWanted: Config.pointer.setSpeed
-    readonly property string pointerLua: `hl.config({ input = { sensitivity = ${Math.max(-1, Math.min(1, Number(Config.pointer.speed))).toFixed(3)} } })`
+    readonly property string pointerLua: `hl.config({ input = { sensitivity = ${Math.max(-1, Math.min(1, Number.isFinite(Number(Config.pointer.speed)) ? Number(Config.pointer.speed) : 0)).toFixed(3)} } })`
     property bool pointerSet: false
 
     onPointerLuaChanged: applyPointer()

@@ -64,14 +64,15 @@ Singleton {
         return true;
     }
 
-    // what the file holds, kept to sizes that are numbers
+    // what the file holds, kept to sizes that are numbers a plate could
+    // have (1e999 in a file is Infinity here)
     function takeFile(json: var): void {
         const out = {};
         if (json && typeof json === "object")
             for (const k in json) {
                 const one = {};
                 for (const a of ["w", "h"])
-                    if (typeof json[k]?.[a] === "number" && json[k][a] > 0)
+                    if (Number.isFinite(json[k]?.[a]) && json[k][a] > 0 && json[k][a] < 100000)
                         one[a] = json[k][a];
                 if (Object.keys(one).length > 0)
                     out[k] = one;

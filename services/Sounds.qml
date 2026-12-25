@@ -206,7 +206,7 @@ while [ $# -ge 2 ]; do
     if [ -f "$d" ] && [ "$(cat "$d.from" 2>/dev/null)" = "$src" ] && [ "$d" -nt "$src" ]; then
         continue
     fi
-    if [ -f "$src" ] && ffmpeg -nostdin -loglevel error -y -i "$src" -t 30 -vn -ac 1 -ar 48000 -c:a pcm_s16le -f wav "$d.part" </dev/null; then
+    if [ -f "$src" ] && ffmpeg -nostdin -loglevel error -y -i "file:$src" -t 30 -vn -ac 1 -ar 48000 -c:a pcm_s16le -f wav "$d.part" </dev/null; then
         mv -f "$d.part" "$d" && printf %s "$src" >"$d.from"
     else
         rm -f "$d.part" "$d" "$d.from"
