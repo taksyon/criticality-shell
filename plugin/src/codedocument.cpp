@@ -232,7 +232,14 @@ QString rawRange(QTextDocument *doc, int pos, int length)
 // barely touched stays where it was. QTextDocument's counts can take in
 // the last block's end; when what is left of both texts is not the same
 // length, the whole of them is compared instead.
-void carryChange(QTextDocument *to, QTextDocument *from, int position, int removed, int added)
+//
+// typed: the change was typed in a second view and goes onto the original's
+// undo stack. Text in with nothing taken out, or one code point out, is
+// then made as the TextEdit makes a key's (no edit block), so Qt merges a
+// run of typing into one undo step just as it does in the original's own
+// pane; anything else (a replaced selection, a line break, a cut) is one
+// step of its own, as there.
+void carryChange(QTextDocument *to, QTextDocument *from, int position, int removed, int added, bool typed)
 {
     const int toEnd = to->characterCount() - 1;
     const int fromEnd = from->characterCount() - 1;
@@ -255,13 +262,29 @@ void carryChange(QTextDocument *to, QTextDocument *from, int position, int remov
         ++tail;
     if (head == was.size() && head == now.size())
         return;
+    const int start = pos + int(head);
+    const int end = pos + int(was.size() - tail);
+    const QString in = now.mid(head, now.size() - head - tail);
     QTextCursor c(to);
+    if (typed && start == end) {
+        // (insertText() makes its own edit block for a line break)
+        c.setPosition(start);
+        c.insertText(in);
+        return;
+    }
+    if (typed && in.isEmpty() && (end - start == 1 || (end - start == 2 && was.at(head).isHighSurrogate()))) {
+        // one code point out, as Backspace takes it
+        c.setPosition(end);
+        c.deletePreviousChar();
+        return;
+    }
+    // (the cursor where the change starts: an edit block begun anywhere else
+    // puts a cursor move of its own on the undo stack)
+    c.setPosition(end);
+    c.setPosition(start, QTextCursor::KeepAnchor);
     c.beginEditBlock();
-    c.setPosition(pos + int(head));
-    c.setPosition(pos + int(was.size() - tail), QTextCursor::KeepAnchor);
     if (c.hasSelection())
         c.removeSelectedText();
-    const QString in = now.mid(head, now.size() - head - tail);
     if (!in.isEmpty())
         c.insertText(in);
     c.endEditBlock();
@@ -431,7 +454,7 @@ void CodeDocument::followOriginal(int position, int removed, int added)
     if (m_forwarding || !m_doc || !m_original || !m_original->m_doc)
         return;
     m_syncing = true;
-    carryChange(m_doc, m_original->m_doc, position, removed, added);
+    carryChange(m_doc, m_original->m_doc, position, removed, added, false);
     m_syncing = false;
 }
 
@@ -460,11 +483,11 @@ void CodeDocument::onContentsChange(int position, int removed, int added)
     if (!m_find.pattern().isEmpty())
         m_findTimer.start();
     if (m_original) {
-        // typed here: into the original, as one step on its undo stack (the
-        // recovery copy is its to keep)
+        // typed here: into the original, onto its undo stack as typing in
+        // its own pane would go (the recovery copy is its to keep)
         if (!m_syncing && m_original->m_doc) {
             m_forwarding = true;
-            carryChange(m_original->m_doc, m_doc, position, removed, added);
+            carryChange(m_original->m_doc, m_doc, position, removed, added, true);
             m_forwarding = false;
         }
         m_dropUndo.start();

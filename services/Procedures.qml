@@ -232,7 +232,8 @@ Singleton {
 
     // ---- the session: $XDG_STATE_HOME/criticality/procedures.json -----------
     // {root, rootChosen, files: [{path, line, column, fresh}], active (a
-    // path), tree, vty, treeWidth, vtyHeight, expanded: [...]}
+    // path), split: {dir, other, otherFirst, viewKeys} or null, tree, vty,
+    // treeWidth, vtyHeight, expanded: [...]}
     property var keep: null
 
     function session(): var {

@@ -55,7 +55,8 @@ class QTextDocument;
 //   original to the file's own CodeDocument. Its TextEdit keeps its own
 //   cursor, selection and scroll; the text is the original's, carried over
 //   both ways (only the span that changed), and each typed change goes onto
-//   the original's undo stack, so undo() and redo() here work that one
+//   the original's undo stack (a run of typing merged into one step, as in
+//   the original's own TextEdit), so undo() and redo() here work that one
 //   history. The file itself (saving, the disk, recovery copies, the
 //   modified flag, readOnly) is the original's: those calls and properties
 //   go to it, and load(), create() and moved() refuse.

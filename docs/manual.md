@@ -3612,7 +3612,8 @@ keys, where the first was in the file; from then on each pane has its own
 cursor, selection and scroll (and Vim mode), over the one text: what you
 type in one shows in the other as you type it. There is one undo history,
 whichever pane the changes were made in: Ctrl+Z (or `u`) in either takes
-back the last change made in either. Ctrl+S in either writes the file
+back the last change made in either, a run of typing in the second pane
+being one step, as it is in the first. Ctrl+S in either writes the file
 once, and the unsaved dot, the file changing on disk and the recovery copy
 are the file's, not a pane's. The file keeps one tab, lit while it fills
 both panes. Closing either pane (Ctrl+W or the tab's cross, `:q` or
@@ -3620,7 +3621,8 @@ Ctrl+W c with Vim's keys) leaves the file open in the other, as that pane
 showed it; picking another tab puts that file in the focused pane and
 leaves this one in the other. The language server sees the file once:
 its faults are drawn in both panes and its completion and cards come up
-in the pane you asked from. The split comes back with the session.
+in the pane you asked from. The split comes back with the session, the
+keys in the pane that had them.
 
 With the editor on the bench the split works the same, in the bench's
 narrower space.

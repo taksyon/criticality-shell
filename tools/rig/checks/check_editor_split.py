@@ -7,10 +7,14 @@ and closing a pane's file leaves the other. With editor.vim, :vsplit FILE,
 Ctrl+W l/h/w/o/c and :q work the panes as Vim's windows. One file in both
 panes (Ctrl+\\ with one file open, :vsplit with none): typing in either
 shows in the other, the cursors stay apart, undo walks one history from
-either pane, Ctrl+S writes the file once, and closing either pane leaves
-the other with the file, as it showed it."""
+either pane (a typed word one step, as in the file's own pane), Ctrl+S
+writes the file once, closing either pane leaves the other with the file,
+as it showed it, and the session brings the keys back to the pane that had
+them."""
 
+import ctypes
 import os
+import struct
 
 RIG = {"group": "editor-split", "timeout": 150, "config": {"editor": {"vim": True, "restore": False}}}
 
@@ -134,6 +138,41 @@ def check_split_two_files(rig):
     rig.ipc("editor", "close")
 
 
+class _Writes:
+    """Counts the times a file is written, from the kernel's word on it
+    (inotify): closed after writing, or a new copy renamed over it (a
+    QSaveFile), whoever wrote it."""
+
+    IN_CLOSE_WRITE = 0x08
+    IN_MOVED_TO = 0x80
+
+    def __init__(self, path):
+        self.name = os.fsencode(os.path.basename(path))
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.fd = self.libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+        assert self.fd >= 0, os.strerror(ctypes.get_errno())
+        wd = self.libc.inotify_add_watch(self.fd, os.fsencode(os.path.dirname(path)), self.IN_CLOSE_WRITE | self.IN_MOVED_TO)
+        assert wd >= 0, os.strerror(ctypes.get_errno())
+        self.n = 0
+
+    def count(self):
+        while True:
+            try:
+                data = os.read(self.fd, 65536)
+            except BlockingIOError:
+                return self.n
+            at = 0
+            while at < len(data):
+                _wd, _mask, _cookie, length = struct.unpack_from("iIII", data, at)
+                at += 16
+                if data[at : at + length].rstrip(b"\0") == self.name:
+                    self.n += 1
+                at += length
+
+    def close(self):
+        os.close(self.fd)
+
+
 def _text(rig, what):
     return rig.probe(what + ".doc.text()")
 
@@ -219,18 +258,17 @@ def check_split_one_file(rig):
     assert _same_text(rig) == "alpha\nbeta\nXYZgamma\n"
     assert rig.probe("%s.edit.cursorPosition !== %s.edit.cursorPosition" % (BUF, TWIN)), "the cursors should be apart"
 
-    # Ctrl+S from the second view: the file written, once
-    made = rig.probe("""(() => {
-        const o = root.make("import QtQuick\\nQtObject {\\nid: o\\nproperty int n: 0\\nproperty QtObject a: null\\nproperty QtObject b: null\\nproperty Connections ca: Connections {\\ntarget: o.a\\nfunction onSaved(p) { o.n++; }\\n}\\nproperty Connections cb: Connections {\\ntarget: o.b\\nfunction onSaved(p) { o.n++; }\\n}\\n}");
-        o.a = %s.doc;
-        o.b = %s.doc;
-        return root.made.length - 1;
-    })()""" % (BUF, TWIN))
-    rig.key("ctrl+s")
-    rig.wait_for(lambda: open(path).read() == "alpha\nbeta\nXYZgamma\n", 3, what="one.txt written")
-    rig.wait_probe("%s.dirty || %s.dirty" % (BUF, TWIN), False, 3)
-    rig.settle(0.5)
-    assert rig.probe("root.made[%d].n" % made) == 1, "the file should be saved once"
+    # Ctrl+S from the second view: the file written, once (counted on the
+    # file itself, so a write by either view shows)
+    writes = _Writes(path)
+    try:
+        rig.key("ctrl+s")
+        rig.wait_for(lambda: open(path).read() == "alpha\nbeta\nXYZgamma\n", 3, what="one.txt written")
+        rig.wait_probe("%s.dirty || %s.dirty" % (BUF, TWIN), False, 3)
+        rig.settle(0.5)
+        assert writes.count() == 1, "one.txt was written %d times" % writes.count()
+    finally:
+        writes.close()
 
     # :q in the second view: its pane goes, the file stays in the other,
     # its cursor where it was there
@@ -275,6 +313,33 @@ def check_split_one_file(rig):
         rig.wait_for(lambda: _text(rig, TWIN).startswith("Walpha"), 3, what="Ctrl+Shift+Z from the second view")
         rig.key("ctrl+z")
         rig.wait_probe("%s.dirty || %s.dirty" % (BUF, TWIN), False, 3)
+
+        # a word typed in either pane is one step, and one Ctrl+Z takes it
+        # all, as Qt merges a run of typing in the file's own pane
+        clean = _same_text(rig)
+        for here in (True, False):
+            if rig.probe(PANE + ".viewHere") != here:
+                rig.key("F6")
+                rig.wait_probe(PANE + ".viewHere", here, 3)
+            steps = rig.probe(BUF + ".doc.undoSteps()")
+            rig.probe(BUF + ".edit.cursorPosition = 0")
+            rig.type("word")
+            rig.wait_for(lambda: _text(rig, TWIN).startswith("wordalpha"), 3, what="the word in the other pane")
+            assert rig.probe(BUF + ".doc.undoSteps()") == steps + 1, "a word typed %s is %d undo steps" % ("in the second view" if here else "in the file's own pane", rig.probe(BUF + ".doc.undoSteps()") - steps)
+            rig.key("ctrl+z")
+            rig.wait_for(lambda: not _text(rig, TWIN).startswith("word"), 3, what="Ctrl+Z")
+            rig.settle(0.3)
+            assert _same_text(rig) == clean, "one Ctrl+Z %s left %r" % ("in the second view" if here else "in the file's own pane", _text(rig, BUF))
+
+        # the session keeps which pane had the keys: here the file's own,
+        # at the left, which a restore gives back (not the second view)
+        assert not rig.probe(PANE + ".viewHere")
+        rig.wait_probe("Procedures.keep?.split?.viewKeys === false && Procedures.keep.split.otherFirst === false", True, 5)
+        rig.probe("(() => { const s = JSON.parse(JSON.stringify(Procedures.keep)); %s.unsplit(); %s.restore(s); })()" % (PANE, PANE))
+        rig.wait_probe(PANE + ".view !== null && " + PANE + ".splitShown", True, 3)
+        assert rig.probe("!%s.viewHere && %s === %s.buffers[0] && %s.original === %s" % (PANE, BUF, PANE, TWIN, BUF)), "the keys came back in the second view"
+        assert rig.probe("%s.x + %s.width < %s.x" % (BUF, BUF, TWIN)), "the file's own pane should be at the left again"
+        rig.wait_probe(BUF + ".edit.activeFocus", True, 3)
         rig.key("ctrl+backslash")
         rig.wait_probe(PANE + ".view === null && !" + PANE + ".splitShown", True, 3)
     finally:

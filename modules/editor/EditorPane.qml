@@ -519,6 +519,7 @@ FocusScope {
         viewHere = !viewHere;
         twin = was;
         twinFirst = !twinFirst;
+        keep();
     }
     // The second view goes. keepView: its pane stays, the file's own buffer
     // taking its cursor, selection and scroll there.
@@ -1811,10 +1812,13 @@ FocusScope {
                         fresh: false
                     }))),
             active: (pane.term ?? pane.buffer)?.path ?? "",
+            // (viewKeys: one file in both panes, the keys in its second
+            // view's pane, not its own buffer's)
             split: pane.splitShown ? {
                 dir: pane.splitDir,
                 other: pane.twin.path,
-                otherFirst: pane.twinFirst
+                otherFirst: pane.twinFirst,
+                viewKeys: !!pane.view && pane.viewHere
             } : null,
             tree: pane.treeShown,
             vty: dock.open,
@@ -1871,10 +1875,17 @@ FocusScope {
             // the split, if both its files came back
             const other = s.split ? buffers.find(b => b.path === s.split.other) : null;
             if (other && buffer && (s.split.dir === "beside" || s.split.dir === "below")) {
-                // (one file in both panes: its second view again)
-                if (other === buffer)
+                // (one file in both panes: its second view again, the keys
+                // where they were, in the view's pane when a session has no
+                // word on it)
+                if (other === buffer) {
                     splitSame(s.split.dir, true);
-                else {
+                    if (s.split.viewKeys === false) {
+                        swapView();
+                        if (Procedures.seat)
+                            Qt.callLater(() => pane.focusEditor());
+                    }
+                } else {
                     twin = other;
                     splitDir = s.split.dir;
                 }
