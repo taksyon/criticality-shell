@@ -108,9 +108,13 @@ void ProcessMonitor::setRunning(bool running)
     if (running == m_timer.isActive())
         return;
     if (running) {
-        // the processes window comes back from hidden with its last sample
-        // kept, so its first rates are the average over the time away, not 0
-        if (!m_everything) {
+        // The processes window comes back from a moment hidden with its
+        // last sample kept, so its first rates are the average over the
+        // moment away, not 0. After longer than a few samples that average
+        // says nothing of now (ten minutes of a build, shown as the load
+        // of this second): the sample is let go and a fresh pair is taken.
+        const bool stale = m_lastMs >= 0 && m_clock.elapsed() - m_lastMs > 3 * qint64(m_timer.interval());
+        if (!m_everything || stale) {
             m_seen.clear();
             m_lastMs = -1;
         }
