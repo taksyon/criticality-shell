@@ -109,6 +109,11 @@ Item {
     function overviewGroups(): var {
         return rows.overview();
     }
+    // the rows made now if a change waits for them (they are made a moment
+    // after it): the checks time a change with its rows
+    function settle(): void {
+        rows.rowOf("");
+    }
     // the search has words
     readonly property bool finding: searching && words.trim() !== ""
     // what a card shows while its row is between two orders

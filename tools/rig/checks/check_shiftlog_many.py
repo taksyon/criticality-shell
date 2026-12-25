@@ -6,6 +6,7 @@ that makes only the ones near the view, a sought one far down coming
 into view all the same."""
 
 import statistics
+import time
 
 from rig import on_rig
 
@@ -19,6 +20,16 @@ PRIOS = ["low", "normal", "high", "urgent"]
 # under it (lying down, four cards to a row)
 FEW = MANY // 3
 ABOUT = ["panels", "bar", "editor", "files", "", "sync", "lock"]
+# the most each may take to the first frame after, in ms (and a probe's
+# round trip over it, so a loaded machine does not fail them): well over
+# what they take, well under what they took when every card was made
+OPEN_MOST = 1000
+KEY_MOST = 200
+ONE_MOST = 200
+# what the timed call ends with: the rows made then, not a moment after
+# (the model makes them on a queued call), so the part done at once has
+# the rebuild in it
+SETTLE = "if (ShiftLog.pane) ShiftLog.pane.settle()"
 
 # The clock the timings are read from: made once in the shell, found by
 # its name. `arm` starts one; `frame` is when the window it watches
@@ -119,6 +130,28 @@ def _ms(rig):
     return t
 
 
+def _trip(rig):
+    """A probe's round trip, in ms (the middle of five)."""
+    trips = []
+    for _ in range(5):
+        t = time.monotonic()
+        rig.probe("1+1")
+        trips.append((time.monotonic() - t) * 1000)
+    return statistics.median(trips)
+
+
+def _within(rig, what, most, measure):
+    """measure()'s times, its frame under `most` ms and a round trip;
+    over it, measured once more (a hiccup of the machine), and over
+    again a failure."""
+    limit = most + _trip(rig)
+    t = measure()
+    if t[2] > limit:
+        t = measure()
+    assert t[2] <= limit, "%s: %d ms to the first frame, over %d ms (%d and a round trip)" % (what, t[2], limit, most)
+    return t
+
+
 def _med(xs):
     return round(statistics.median(xs))
 
@@ -127,15 +160,17 @@ def _mean(xs):
     return round(statistics.mean(xs))
 
 
+def _open(rig):
+    rig.probe("(function(m) { m.arm(null); ShiftLog.show(''); %s; m.done = Date.now(); return true; })(%s)" % (SETTLE, TIMER))
+    rig.wait_probe(PANE + " !== null", True, 20)
+    t = _ms(rig)
+    rig.ipc("shiftlog", "close")
+    rig.wait_probe(PANE + " === null", True)
+    return t
+
+
 def _open_times(rig, runs):
-    got = []
-    for _ in range(runs):
-        rig.probe("(function(m) { m.arm(null); ShiftLog.show(''); m.done = Date.now(); return true; })(%s)" % TIMER)
-        rig.wait_probe(PANE + " !== null", True, 20)
-        got.append(_ms(rig))
-        rig.ipc("shiftlog", "close")
-        rig.wait_probe(PANE + " === null", True)
-    return got
+    return [_within(rig, "open with %d orders" % MANY, OPEN_MOST, lambda: _open(rig)) for _ in range(runs)]
 
 
 def _sized(rig, size):
@@ -146,14 +181,15 @@ def _sized(rig, size):
 
 def _armed(rig, js):
     """Run `js` with the clock armed on the open window; its times."""
-    rig.probe("(function(m) { m.arm(null); %s; m.done = Date.now(); return true; })(%s)" % (js, TIMER))
+    rig.probe("(function(m) { m.arm(null); %s; %s; m.done = Date.now(); return true; })(%s)" % (js, SETTLE, TIMER))
     return _ms(rig)
 
 
 def check_many_orders_times(rig):
     """Opening with 300 orders (the first time, then again), a keystroke
     in the search, a change to one order: what each takes, in ms (the
-    part done at once, and to the first frame after)."""
+    part done at once, the rows made in it, and to the first frame
+    after), each to the first frame under its bound."""
     _fresh(rig)
     lines = []
     try:
@@ -169,14 +205,24 @@ def check_many_orders_times(rig):
         rig.probe(PANE + ".search(true)")
         find = "root.find(%s, 'objectName', 'orderFind')" % PANE
         keys = []
+        was = ""
         for words in ("v", "va", "val", "valv", "valve", "valve 2", "valve 29", "valve 2", "valve", ""):
-            keys.append(_armed(rig, "%s.text = %r" % (find, words)))
+            def key(words=words, was=was):
+                # (measured again: the words before put back first)
+                if rig.probe("%s.text" % find) != was:
+                    rig.probe("(function() { %s.text = %r; %s; return true; })()" % (find, was, SETTLE))
+                    rig.settle(0.3)
+                return _armed(rig, "%s.text = %r" % (find, words))
+            keys.append(_within(rig, "a keystroke (%r)" % words, KEY_MOST, key))
+            was = words
         rig.probe(PANE + ".search(false)")
         # a change to one order
         changes = []
         # (one of the cards on show: one out of sight changes no frame)
+        titles = iter(range(100))
         for n in range(6):
-            changes.append(_armed(rig, "ShiftLog.amend(ShiftLog.sortedOrders()[%d].id, {title: 'routine order changed %d'})" % (n % 3, n)))
+            changes.append(_within(rig, "a change to one order", ONE_MOST, lambda n=n: _armed(
+                rig, "ShiftLog.amend(ShiftLog.sortedOrders()[%d].id, {title: 'routine order changed %d'})" % (n % 3, next(titles)))))
         made = rig.probe(CARDS_JS)
         lines.append("keystroke mean %d/%d ms (most %d/%d), one order %d/%d ms, %d cards made" % (
             _mean([t[0] for t in keys]), _mean([t[2] for t in keys]), max(t[0] for t in keys), max(t[2] for t in keys),
@@ -186,10 +232,6 @@ def check_many_orders_times(rig):
         rig.probe("Windows.forget('shiftlog')")
         rig.probe("ShiftLog.leaf = 'log'")
     return "; ".join(lines)
-
-
-
-
 
 
 def _card_box(rig, id):
