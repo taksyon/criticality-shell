@@ -405,7 +405,14 @@ def check_order_summary(rig):
         rig.wait_probe(PANE + ".summing", "o0")
         rig.settle(0.3)
         rig.key("ctrl+a")
-        rig.type("bearing and belt replaced")
+        rig.type("bearing and belt")
+        rig.wait_probe(PANE + ".draftSummary", "bearing and belt")
+        # another order changes under the writing (every card is made
+        # again): what is typed next still goes on at the end
+        rig.probe("ShiftLog.changeOrder('o1', {priority: 'high'})")
+        rig.wait_probe("ShiftLog.orders.find(o => o.id === 'o1').priority", "high")
+        rig.settle(0.3)
+        rig.type(" replaced")
         rig.wait_probe(PANE + ".draftSummary", "bearing and belt replaced")
         rig.key("ctrl+Return")
         rig.wait_probe(PANE + ".summing", "")
@@ -418,6 +425,9 @@ def check_order_summary(rig):
         rig.key("Escape")
         rig.wait_probe(PANE + ".summing", "")
         assert rig.probe("ShiftLog.orders.find(o => o.id === 'o0').summary") == "bearing and belt replaced"
+        # (still there to take a click: its key shuts the report)
+        rig.click(*_at(rig, win, "cardReport", top="root.find(%s, 'objectName', 'card-o0')" % PANE))
+        rig.wait_probe(PANE + ".reading", "")
         assert rig.probe("ShiftLog.windowOpen") is True
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
@@ -440,6 +450,9 @@ def check_overview_groups(rig):
         rig.wait_probe(PANE + ".rackTab", "overview")
         rig.wait_probe(groups, [["PANELS", ["o0", "o2"]], ["SHIFT LOG", ["o1"]], ["OTHER", ["o3"]]])
         assert rig.spot("objectName", "card-o0", top=PANE) is None
+        # a line has the title without what its group says already
+        line = "root.find(%s, 'objectName', 'overviewLine-o0')" % PANE
+        assert rig.probe("root.find(%s, 'objectName', 'overviewTitle').text" % line) == "the clock drifts"
         group = "root.find(%s, 'objectName', 'overview-PANELS')" % PANE
         rig.click(*_at(rig, win, "overviewHead", top=group))
         rig.wait_probe("ShiftLog.folded['PANELS']", True)
@@ -449,11 +462,19 @@ def check_overview_groups(rig):
         # the groups the settings name, in their order
         rig.probe("Config.shiftlog.groups = ['shift log', 'panels']")
         rig.wait_probe(groups, [["SHIFT LOG", ["o1"]], ["PANELS", ["o0", "o2"]], ["OTHER", ["o3"]]])
+        # as they may be typed: a colon after the name, capitals, one twice
+        rig.probe("Config.shiftlog.groups = ['Shift log:', 'panels', 'PANELS']")
+        rig.wait_probe(groups, [["SHIFT LOG", ["o1"]], ["PANELS", ["o0", "o2"]], ["OTHER", ["o3"]]])
         rig.probe("Config.shiftlog.groups = ['shift log']")
         rig.wait_probe(groups, [["SHIFT LOG", ["o1"]], ["OTHER", ["o0", "o2", "o3"]]])
         rig.click(*_at(rig, win, "overviewLine-o1"))
         rig.wait_probe(PANE + ".rackTab", "tags")
         rig.wait_for(lambda: rig.spot("objectName", "card-o1", top=PANE) is not None, what="the card on TAGS")
+        # and again while that card is still lit (the id sought is the same)
+        rig.click(*_at(rig, win, "rackTab-overview"))
+        rig.wait_probe(PANE + ".rackTab", "overview")
+        rig.click(*_at(rig, win, "overviewLine-o1"))
+        rig.wait_probe(PANE + ".rackTab", "tags")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("Config.shiftlog.groups = []")
@@ -524,13 +545,19 @@ def check_notes_page(rig):
         rig.click(*_at(rig, win, "notesEdit"))
         rig.wait_probe(PANE + ".notesEditing", False)
         time.sleep(3.2)
-        rig.write_state("shiftlog-notes.txt", "# Fuses\n\nin the **grey** cabinet\n\n```sh\nls /fuses\n```\n")
+        rig.write_state("shiftlog-notes.txt", "# Fuses\n\nin the **grey** cabinet\n\n```sh\nls /fuses\n```\n" + "".join("\nrow %d\n" % i for i in range(40)))
         view = "root.find(%s, 'objectName', 'notesView')" % PANE
         rig.wait_probe("root.find(%s, 'objectName', 'replyCode') !== null" % view, True)
         prose = "root.find(%s, 'objectName', 'replyProse')" % view
         assert rig.probe(prose + ".textFormat") == rig.probe("TextEdit.MarkdownText")
         assert rig.probe(prose + ".getText(0, 100)") == "Fuses", rig.probe(prose + ".getText(0, 100)")
         assert rig.spot("objectName", "notesPad", top=PANE) is None
+        # the editor's cursor, moved while it is out of sight (as the
+        # window's width changing moves it), leaves the rendered page be:
+        # it was scrolled past its end, blank
+        assert rig.probe("(function(pad) { const t = Array.prototype.find.call(pad.contentItem.children, c => c.objectName === 'notesPad');"
+                         " t.cursorPosition = t.length; return [pad.contentY, t.cursorRectangle.y > pad.height]; })"
+                         "(root.find(%s, 'objectName', 'notesPage'))" % PANE) == [0, True]
         # Escape while editing ends the editing, and the window stays
         rig.click(*_at(rig, win, "notesEdit"))
         rig.wait_probe(PANE + ".notesEditing", True)
@@ -1044,7 +1071,8 @@ def _layout(rig, size, scale):
     what = "%s at text scale %s" % (size or "the default size", scale)
     rig.write_config({"appearance": {"fontScale": scale}})
     rig.wait_probe("Config.appearance.fontScale", scale, 15)
-    _fresh(rig, [LONG, CLEARED])
+    # (the cleared one took 23 h 59 min: about the longest its report says)
+    _fresh(rig, [LONG, dict(CLEARED, closed=1797900000000 + (23 * 60 + 59) * 60000 + 5000)])
     rig.probe("Windows.forget('shiftlog')")
     if size:
         # (as if you had given it the size: Windows.seed gives none to a
@@ -1080,10 +1108,28 @@ def _layout(rig, size, scale):
     _below_above(got, VIEW_TEXT, VIEW_KEYS, what + ", the open card")
     assert got["cardEstimate"] and got["cardEstimate"][1] >= max(_bottom(got[n]) for n in VIEW_KEYS), (what, got)
     _keep(rig, "shiftlog-cards-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
-    # the cleared card: HANG TAG and its SCRAP
-    got = _boxes(rig, VIEW_TEXT + ["cardTag", "cardScrap", "cardId"], "card-o1")
-    _one_line(got, ["cardTag", "cardScrap"], what + ", the cleared card's keys")
-    _below_above(got, VIEW_TEXT, ["cardTag", "cardScrap"], what + ", the cleared card")
+    # the cleared card: HANG TAG, REPORT and its SCRAP
+    cleared = ["cardTag", "cardReport", "cardScrap"]
+    got = _boxes(rig, VIEW_TEXT + cleared + ["cardId"], "card-o1")
+    _one_line(got, cleared, what + ", the cleared card's keys")
+    _below_above(got, VIEW_TEXT, cleared, what + ", the cleared card")
+    # its report: the heading, the time whole and the pencil, in that
+    # order on one line of the readout
+    rig.probe(PANE + ".readReport('o1')")
+    rig.wait_probe(PANE + ".reading", "o1")
+    head = ["cardReportName", "cardTook", "cardSummaryEdit"]
+    got = _still(rig, lambda: _boxes(rig, head + ["cardReportBox"], "card-o1"), "the report")
+    box = got["cardReportBox"]
+    assert box and all(got[n] for n in head), (what, got)
+    for a, b in zip(head, head[1:]):
+        assert got[a][0] + got[a][2] <= got[b][0], "%s, the report: %s runs into %s: %s" % (what, a, b, got)
+    assert got[head[0]][0] >= box[0] and got[head[-1]][0] + got[head[-1]][2] <= box[0] + box[2], (what, got)
+    took = "root.find(root.find(%s, 'objectName', 'card-o1'), 'objectName', 'cardTook')" % PANE
+    assert rig.probe("[%s.text, %s.width >= %s.implicitWidth - 0.5]" % (took, took, took)) == ["TOOK 23 H 59 MIN", True], \
+        "%s: the report's time is cut: %s" % (what, rig.probe("[%s.text, %s.width, %s.implicitWidth]" % (took, took, took)))
+    _keep(rig, "shiftlog-report-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
+    rig.probe(PANE + ".readReport('o1')")
+    rig.wait_probe(PANE + ".reading", "")
     # the priorities a new order is hung with
     got = _boxes(rig, ["prio-" + p for p in PRIOS])
     _one_line(got, ["prio-" + p for p in PRIOS], what + ", the priorities to hang with")

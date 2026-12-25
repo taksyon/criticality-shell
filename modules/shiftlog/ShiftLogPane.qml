@@ -121,10 +121,12 @@ Item {
     function editNotes(on: bool): void {
         notesEditing = on;
         Sounds.play("tick");
-        if (on)
+        if (on) {
             padText.forceActiveFocus();
-        else
+            padText.keepCursor();
+        } else {
             page.forceActiveFocus();
+        }
     }
     // The log over the work orders, each the window's whole width: in a
     // window standing up (its first, a clipboard's), or one too narrow
@@ -535,6 +537,7 @@ Item {
                         target: pad
                     }
 
+                    objectName: "notesPage"
                     visible: win.notesUp
                     anchors.fill: parent
                     anchors.margins: 1
@@ -586,14 +589,20 @@ Item {
                         Component.onCompleted: text = ShiftLog.notes
                         onTextChanged: ShiftLog.setNotes(text)
                         Keys.onEscapePressed: win.editNotes(false)
-                        // the cursor kept on the page as it moves
-                        onCursorRectangleChanged: {
+                        // The cursor kept on the page as it moves, while
+                        // this is the page: rendered, the page is not this
+                        // text's height, and a cursor moved by the window's
+                        // width changing left it scrolled past its end,
+                        // blank.
+                        function keepCursor(): void {
                             const r = cursorRectangle;
                             if (r.y < pad.contentY)
                                 pad.contentY = Math.max(0, r.y - padding);
                             else if (r.y + r.height > pad.contentY + pad.height)
                                 pad.contentY = r.y + r.height + padding - pad.height;
                         }
+                        onCursorRectangleChanged: if (win.notesEditing)
+                            keepCursor()
 
                         Connections {
                             target: ShiftLog
@@ -1358,8 +1367,10 @@ Item {
     }
 
     // An order's line on the OVERVIEW: its priority's colour in a band, the
-    // title without what it is about (the group says that), its state and
-    // its id. A click shows its card on the TAGS tab, lit.
+    // title without what it is about (the group says that), its state
+    // and, on a line with room for it, its id as its card has it (in a
+    // narrow window the title has the room: two titles cut short read the
+    // same). A click shows its card on the TAGS tab, lit.
     component OverviewLine: Item {
         id: ol
 
@@ -1388,6 +1399,7 @@ Item {
             color: Colours.alpha(ol.tone, ol.modelData.open ? 0.85 : 0.3)
         }
         Txt {
+            objectName: "overviewTitle"
             x: Tokens.t(14)
             anchors.verticalCenter: parent.verticalCenter
             width: olState.x - x - Tokens.t(10)
@@ -1400,12 +1412,27 @@ Item {
         Txt {
             id: olState
 
+            objectName: "overviewState"
+            anchors.right: olId.visible ? olId.left : parent.right
+            anchors.rightMargin: Tokens.t(10)
+            anchors.verticalCenter: parent.verticalCenter
+            text: ol.modelData.open ? win.prioName(ol.modelData.priority) : "CLEARED"
+            label: true
+            color: ol.tone
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.tiny
+        }
+        // (not a label: an id is typed as it is written, in small letters)
+        Txt {
+            id: olId
+
+            objectName: "overviewId"
+            visible: ol.width >= Tokens.t(440)
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(10)
             anchors.verticalCenter: parent.verticalCenter
-            text: (ol.modelData.open ? win.prioName(ol.modelData.priority) : "CLEARED") + "  " + ol.modelData.id
-            label: true
-            color: ol.tone
+            text: ol.modelData.id
+            color: Colours.engraving
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.tiny
         }
@@ -1417,7 +1444,12 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 Sounds.play("tab");
-                ShiftLog.sought = ol.modelData.id;
+                // (its card still lit from a click just before: the id
+                // does not change, so nothing would bring the card back)
+                if (ShiftLog.sought === ol.modelData.id)
+                    win.reveal();
+                else
+                    ShiftLog.sought = ol.modelData.id;
             }
         }
     }
@@ -2111,6 +2143,13 @@ Item {
 
                     // COMPLETION REPORT ........ TOOK 3 D 4 H  [pencil]
                     Item {
+                        id: reportHead
+
+                        // The time is what is read here: in a card too
+                        // narrow for both, the heading gives way (REPORT)
+                        // and the time is whole.
+                        readonly property bool tight: reportFull.implicitWidth + reportTook.implicitWidth + reportPen.width + Tokens.t(32) > width
+
                         width: parent.width
                         height: Math.max(reportName.implicitHeight, reportPen.height)
 
@@ -2119,23 +2158,36 @@ Item {
                             height: parent.height
                             color: Colours.displayCoolant
                         }
+                        // (the long heading, only to measure it)
+                        Txt {
+                            id: reportFull
+
+                            visible: false
+                            text: "COMPLETION REPORT"
+                            label: true
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.tracking
+                        }
                         Txt {
                             id: reportName
 
+                            objectName: "cardReportName"
                             x: Tokens.t(8)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "COMPLETION REPORT"
+                            text: reportHead.tight ? "REPORT" : "COMPLETION REPORT"
                             label: true
                             color: Colours.displayCoolant
                             font.pixelSize: Tokens.font.tiny
                             font.letterSpacing: Tokens.font.tracking
                         }
                         Txt {
+                            id: reportTook
+
                             objectName: "cardTook"
                             anchors.right: reportPen.left
                             anchors.rightMargin: Tokens.t(8)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(16))
+                            width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(24))
                             elide: Text.ElideRight
                             text: "TOOK " + (ShiftLog.took(card.modelData) || "-")
                             label: true
@@ -2190,9 +2242,13 @@ Item {
                             selectByMouse: true
                             font.family: Tokens.font.mono
                             font.pixelSize: Tokens.font.small
+                            // (made again with its card while it is
+                            // written in: the cursor back at the end, not
+                            // before what was typed)
                             Component.onCompleted: if (report.writing) {
                                 text = win.draftSummary;
                                 forceActiveFocus();
+                                cursorPosition = length;
                             }
                             onTextChanged: if (report.writing)
                                 win.draftSummary = text

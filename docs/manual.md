@@ -1590,20 +1590,23 @@ ringing.
   takes it off). `report <which>` prints its line, when it was hung and
   cleared, the time it took and the summary. On a cleared card the
   **REPORT** key (a clipboard with a tick beside HANG TAG, lit cyan once
-  a summary is written) opens a
-  COMPLETION REPORT under its keys: the time it took from hung to
-  cleared (TOOK 3 D 4 H), worked out from the order's own times, and
-  the summary. Its pencil opens the summary to write: Ctrl+Enter or
-  SAVE keeps it, Escape or CANCEL leaves it as it was.
+  a summary is written) opens a COMPLETION REPORT under its keys: the
+  time it took from hung to cleared (TOOK 3 D 4 H), worked out from the
+  order's own times, and the summary. In a card too narrow for both the
+  heading is REPORT, and the time is whole. Its pencil opens the summary
+  to write: Ctrl+Enter or SAVE keeps it, Escape or CANCEL leaves it as
+  it was.
 
   Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
   broad view of every order as one line (its priority's colour, the
-  title, its priority or CLEARED and its ID), in groups by what the title
-  is about, its start before the first colon (`panels: the clock drifts`
-  goes under PANELS, shown as `the clock drifts`). With
-  `shiftlog.groups` empty (Settings, Calendar, Shift log groups) every
-  start the titles have is a group, A to Z; name groups there and only
-  those are kept, in your order. Titles no group takes go under OTHER.
+  title, its priority or CLEARED and, on a line with room for it, its
+  ID), in groups by what the title is about, its start before the first
+  colon (`panels: the clock drifts` goes under PANELS, shown as `the
+  clock drifts`). With `shiftlog.groups` empty (Settings, Panels,
+  Dashboard: Overview groups, under Shift log) every start the titles
+  have is a group, A to Z; name groups there and only those are kept, in
+  your order (`panels`, or `panels:` as the titles have it; capitals do
+  not matter). Titles no group takes go under OTHER.
   A click on a group's heading folds it shut or opens it (kept while
   the shell runs); its heading counts the open orders and all of them.
   A click on a line shows its card on TAGS, lit. A search narrows the
@@ -4929,7 +4932,10 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
 | `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least size, a clipboard's shape too; on a 900 x 1440 one held to the width left, in the same shape |
-| `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should |
+| `check_shiftlog.check_card_layout` | at the clipboard size (the log over the orders), at 1130 x 810 (side by side), at 900 x 600 (lying down but too narrow for two columns: the log over the orders) and at the least size, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it took (whole, never cut) and the pencil one after another on a line of the readout |
+| `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it took; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
+| `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
+| `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |
 | `check_shiftlog.check_one_page_and_groups_by_urgency` | the pane is one page (a wheel over a card takes the header and the log up with it, a sought card comes into view); the log's side is one height at every window size; lying down the cards hang in groups by urgency one under another, each a heading the page's width and its cards in rows (four to a row at 1700 wide, three at 1130, a row's cards one height), each heading with how many hang, a cleared card last in its group; standing up one to a row with no headings; a card's description in the labels' grey |
 
 A check that opens a window and looks at its size starts with

@@ -637,15 +637,18 @@ Singleton {
     // The orders given, in the OVERVIEW's groups [{ name, orders }]: the
     // settings' groups (shiftlog.groups) in their order, or with none set
     // every start the titles have, A to Z; then OTHER, for the titles no
-    // group takes. A group with no orders is left out.
+    // group takes. A group with no orders is left out. A name is taken
+    // as it may be typed in the settings: "Panels:" is "panels", and one
+    // written twice is one group (two of a name would share their fold).
     function groupsOf(list: var): var {
-        const named = Config.shiftlog.groups.map(g => String(g).trim()).filter(g => g !== "");
+        const named = [...new Set(Config.shiftlog.groups.map(g => String(g).replace(/:\s*$/, "").trim().toLowerCase()).filter(g => g !== ""))];
         const names = named.length > 0 ? named : [...new Set(list.map(o => about(o.title).toLowerCase()).filter(a => a !== ""))].sort();
-        const out = names.map(n => ({
+        // (titles that start "other:" go with the rest, under the one OTHER)
+        const out = names.filter(n => n !== "other").map(n => ({
                     name: n.toUpperCase(),
-                    orders: list.filter(o => about(o.title).toLowerCase() === n.toLowerCase())
+                    orders: list.filter(o => about(o.title).toLowerCase() === n)
                 }));
-        const taken = new Set(names.map(n => n.toLowerCase()));
+        const taken = new Set(out.map(g => g.name.toLowerCase()));
         out.push({
             name: "OTHER",
             orders: list.filter(o => !taken.has(about(o.title).toLowerCase()))

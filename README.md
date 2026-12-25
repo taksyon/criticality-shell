@@ -171,10 +171,10 @@ flicker of bad signal before they lock on.
   come in.
 - **Shift calendar** in its own window, with ICS and webcal feeds.
   ([manual](docs/manual.md#calendar))
-- **Shift log and work orders**: a page a day, and tag-out cards for what
-  needs doing, a notes page rendered as Markdown, an overview of them grouped by title prefix, and a
-  cleared card's report says what was done and how long
-  it took.
+- **Shift log and work orders**: a page a day, a notes page rendered as
+  Markdown, and tag-out cards for what needs doing, with an overview of
+  them in groups by what their titles start with, and on a cleared card
+  a report of what was done and how long it took.
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
   trash, a menu bar, a terminal docked below and a deck that plays
   the sound under the cursor or opens it in a trimmer.
