@@ -77,8 +77,12 @@ def check_cpu_runs_alone():
     check prints a list and fails, and does not start a CPU run inside
     whatever run it is part of)."""
     def run(*args):
+        # (as typed at a prompt: inside a whole run this check is a child
+        # of the runner's second start, which keeps the line about what
+        # was left out to itself)
+        env = {k: v for k, v in os.environ.items() if k != "RIG_REEXEC"}
         r = subprocess.run([sys.executable, RUN] + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           text=True, timeout=120)
+                           text=True, timeout=120, env=env)
         return r.returncode, [line.split()[0] for line in r.stdout.splitlines() if line.startswith("check_")], r.stderr
 
     status, plain, _ = run("--list")
