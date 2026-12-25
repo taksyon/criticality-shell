@@ -3015,6 +3015,7 @@ few below that work from anywhere.
 | F8 / Shift+F8 | The next / previous fault, with its card |
 | Escape | Puts away the completion, the card, find or the question, in that order |
 | Right click, Menu, Shift+F10 | The text's menu (below) |
+| Ctrl+Shift+F | Search the project folder's files (below); Ctrl+Shift+E the tree back |
 
 **The text's menu.** A right click in the text opens a menu of what can
 be done there: cut, copy, paste, select all, find (the selection fills
@@ -3027,6 +3028,21 @@ mode too. Each row is written with the key that does the same; rows
 that cannot act (cut with nothing picked, anything that edits a read only
 file, the definition with no language server) are dimmed. It is for the
 built-in editor: an `editor.engine` tab (nvim, vim) has its own.
+
+**Search in the folder.** Ctrl+Shift+F (or Search the folder in the EDIT
+menu or the text's menu) turns the left column from the tree to a search
+across the files of the project folder, a selection on one line filling
+the query. It searches as you type; Aa matches case, `.*` takes the query
+as a regular expression and `\b` finds whole words only. The lines that
+match come under the file each is in, with the count beside it and the
+match lit; a click on a file folds it, a click on a line opens the file
+with the cursor there. In the query, Up and Down pick a row and Enter
+opens it (or searches again when none is picked); Escape gives the keys
+back to the text. ripgrep does the search when it is installed, leaving
+out what `.gitignore` names and hidden files; otherwise grep does it,
+leaving out `.git` and `node_modules`. At most 2,000 lines are shown (the
+count then ends in +). Ctrl+Shift+E brings the tree back; Ctrl+B puts the column away and
+brings it out again as it was.
 
 From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
 down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys

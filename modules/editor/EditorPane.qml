@@ -37,7 +37,8 @@ import qs.modules.settings
 // its card: the hover card says the faults at a place before the word),
 // Alt+Left back from a definition, Escape puts away what is up. From
 // anywhere in it, the vty too: F4 or Ctrl+` the vty, Ctrl+Shift+E the
-// tree, Ctrl+1 the text.
+// tree, Ctrl+Shift+F the search across the folder (SearchPanel), Ctrl+1
+// the text.
 //
 // editor.vim: Vim's keys in the text (CodeBuffer, VimKeys.js) and the tree;
 // what they ask of the editor (:w, :q, :e, gt, gd, Ctrl+O...) comes to
@@ -71,6 +72,9 @@ FocusScope {
     property bool engineWarned: false
 
     property bool treeShown: Config.editor.tree
+    // what the left column shows: "tree" (the file tree) or "search"
+    // (SearchPanel, across the project folder's files)
+    property string side: "tree"
     property real treeWidth: Tokens.t(280)
     property bool faultsShown: false
 
@@ -550,6 +554,8 @@ FocusScope {
     // picked; a click anywhere else puts the cursor there first, as most
     // editors do, so a paste lands where the pointer was.
     property var menuBuffer: null
+    // (for the rig, as textMenu)
+    property alias searchPanel: searchPanel
     // (for the rig: a popup is not under the pane, so root.find misses it)
     property alias textMenu: textMenu
     function textMenuAt(b: var, at: point, keyed: bool): void {
@@ -640,6 +646,12 @@ FocusScope {
             enabled: textMenu.writable
             onTriggered: pane.find("replace")
         }
+        Act {
+            text: textMenu.picked ? "Search the folder for it" : "Search the folder"
+            keys: "Ctrl+Shift+F"
+            glyph: "manage_search"
+            onTriggered: pane.searchFolder()
+        }
         SetMenuSeparator {}
         Act {
             text: "Comment the lines"
@@ -683,6 +695,16 @@ FocusScope {
             glyph: "info"
             onTriggered: pane.textDo(textMenu.b, "hover")
         }
+    }
+
+    // ---- search across the folder's files (SearchPanel) ---------------------
+    // the left column turns to the search, the selection (one line of it)
+    // filling the query
+    function searchFolder(): void {
+        const sel = buffer ? buffer.edit.selectedText : "";
+        side = "search";
+        treeShown = true;
+        Qt.callLater(() => searchPanel.open(sel.indexOf("\n") < 0 && sel.indexOf("\u2029") < 0 ? sel : ""));
     }
 
     // ---- faults ------------------------------------------------------------
@@ -1317,7 +1339,9 @@ FocusScope {
     function toggleTree(): void {
         treeShown = !treeShown;
         Sounds.play("tick");
-        if (treeShown)
+        if (treeShown && side === "search")
+            searchPanel.focusField();
+        else if (treeShown)
             tree.focusView();
         else if (buffer)
             buffer.focusText();
@@ -1415,9 +1439,15 @@ FocusScope {
         sequence: "Ctrl+Shift+E"
         enabled: pane.keysOn && pane.visible
         onActivated: {
+            pane.side = "tree";
             pane.treeShown = true;
             tree.focusView();
         }
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+F"
+        enabled: pane.keysOn && pane.visible
+        onActivated: pane.searchFolder()
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -1745,6 +1775,15 @@ FocusScope {
                         }
                     }
                     Act {
+                        text: "Search the folder"
+                        keys: "Ctrl+Shift+F"
+                        glyph: "manage_search"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.searchFolder();
+                        }
+                    }
+                    Act {
                         text: "Go to a line"
                         keys: "Ctrl+G"
                         glyph: "format_list_numbered"
@@ -1943,6 +1982,7 @@ FocusScope {
             FileTree {
                 id: tree
 
+                visible: pane.side === "tree"
                 x: 1
                 y: 1
                 width: body.treeRoom - 2
@@ -1954,6 +1994,18 @@ FocusScope {
                 onOpenFile: path => pane.open(path, -1, 0)
                 onAsk: (what, paths) => pane.ask(what, paths, null)
                 onExpandedChanged: pane.keep()
+            }
+            SearchPanel {
+                id: searchPanel
+
+                visible: pane.side === "search"
+                x: 1
+                y: 1
+                width: body.treeRoom - 2
+                height: parent.height - 2
+                pane: pane
+                root: Procedures.root || Files.home
+                onOpenAt: (path, line, column) => pane.open(path, line, column)
             }
         }
         // drag for a wider tree

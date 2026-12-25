@@ -181,7 +181,7 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers, Vim's keys or
   your own nvim, in a window or on a bench beside the assistant, and a
-  right-click menu on the text.
+  right-click menu on the text and a search across the folder's files.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.
