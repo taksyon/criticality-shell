@@ -155,7 +155,8 @@ flicker of bad signal before they lock on.
   once, each in its own session and folder, under a name of your own if
   you give it one, and ask first; a reply can be passed on from one tab
   to another, and the words you select in one answered on their own, as
-  a quote. Its turns carry on through a
+  a quote. Replies are coloured by Markdown element (headings, lists,
+  links, code), each colour a setting. Its turns carry on through a
   restart of the shell. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))

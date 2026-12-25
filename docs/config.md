@@ -880,6 +880,17 @@ both. See the [manual](manual.md#assistant).
 | `commandFontSize` | `0` | Its size; `0` is the shell's own (12). |
 | `summaryFont` | `""` | The face of the panel's own notes, of messages waiting their turn and of an agent's line in the agents list. Empty is the panel font. |
 | `summaryFontSize` | `0` | Its size; `0` is the shell's own (11). |
+| `markdown.heading1` | `""` | A `#` heading. Empty: the scheme's `coolant`. |
+| `markdown.heading2` | `""` | A `##` heading. Empty: the scheme's `pink`. |
+| `markdown.heading3` | `""` | A `###` heading and every smaller one. Empty: the scheme's `hazard`. |
+| `markdown.strong` | `""` | **Strong** words. Empty: the scheme's `bright`. |
+| `markdown.emphasis` | `""` | *Emphasised* words. Empty: the scheme's `lavender`. |
+| `markdown.link` | `""` | A link. Empty: the scheme's `sky`. |
+| `markdown.code` | `""` | `Inline code` (a fenced block keeps its language's colours, on the glass). Empty: the scheme's `uranium`. |
+| `markdown.quote` | `""` | A `>` quote. Empty: the scheme's `label`. |
+| `markdown.bullet` | `""` | The markers of a `-` list. Empty: the scheme's `hazard`. |
+| `markdown.number` | `""` | The numbers of a `1.` list. Empty: the scheme's `hazard`. |
+| `markdown.table` | `""` | The words in a table. Empty: the scheme's `teal`. |
 
 <!-- /keys -->
 

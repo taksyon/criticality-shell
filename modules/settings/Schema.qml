@@ -727,7 +727,18 @@ QtObject {
                                 f("font", "assistant.commandFont", "Commands font", "A tool's row in the conversation, and what leave is asked for. Empty: the panel font."),
                                 sp("assistant.commandFontSize", "Commands size", "Before the text size setting. 0: the shell's own (12).", 0, 40, 1, "px"),
                                 f("font", "assistant.summaryFont", "Summaries font", "The panel's own notes, messages waiting their turn, and an agent's line in the agents list. Empty: the panel font."),
-                                sp("assistant.summaryFontSize", "Summaries size", "Before the text size setting. 0: the shell's own (11).", 0, 40, 1, "px")
+                                sp("assistant.summaryFontSize", "Summaries size", "Before the text size setting. 0: the shell's own (11).", 0, 40, 1, "px"),
+                                tx("assistant.markdown.heading1", "Heading 1 colour", "A # heading in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's coolant.", "coolant"),
+                                tx("assistant.markdown.heading2", "Heading 2 colour", "A ## heading in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's pink.", "pink"),
+                                tx("assistant.markdown.heading3", "Heading 3+ colour", "A ### heading and every smaller one in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's hazard.", "hazard"),
+                                tx("assistant.markdown.strong", "Strong colour", "**Strong** words in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's bright.", "bright"),
+                                tx("assistant.markdown.emphasis", "Emphasis colour", "*Emphasised* words in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's lavender.", "lavender"),
+                                tx("assistant.markdown.link", "Link colour", "A link in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's sky.", "sky"),
+                                tx("assistant.markdown.code", "Inline code colour", "Inline code (a fenced block keeps its language's colours, on the glass) in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's uranium.", "uranium"),
+                                tx("assistant.markdown.quote", "Quote colour", "A > quote in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's label.", "label"),
+                                tx("assistant.markdown.bullet", "Bullet colour", "The markers of a - list in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's hazard.", "hazard"),
+                                tx("assistant.markdown.number", "List number colour", "The numbers of a 1. list in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's hazard.", "hazard"),
+                                tx("assistant.markdown.table", "Table colour", "The words in a table in laid-out Markdown. A #rrggbb colour or a scheme colour name. Empty: the scheme's teal.", "teal")
                             ]
                         },
                         {

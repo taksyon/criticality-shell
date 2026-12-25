@@ -2409,6 +2409,17 @@ messages and an agent's line. An empty font is the panel font, a size of
 0 the shell's own; sizes go through the text size setting like every
 other.
 
+Replies are coloured by Markdown element, as a console reads: `#`
+headings cyan (coolant), `##` magenta (pink), `###` and smaller amber,
+strong words bright, emphasis lavender, links sky, inline code green,
+list bullets and numbers amber, tables teal and quotes dimmed; the body
+keeps the plate's ink. Each is a setting under `assistant.markdown`
+(`heading1`, `heading2`, `heading3`, `strong`, `emphasis`, `link`,
+`code`, `quote`, `bullet`, `number`, `table`): a `#rrggbb` colour or a
+colour name of the scheme (`accent`, `hazard`, `mauve`, ...), empty for the
+scheme's own. The same colours are used by Document control, which lays
+Markdown out with the same renderer.
+
 The conversation is set as a column of text, not from edge to edge: room
 is left either side of it (`assistant.margin`, 24 px), and it grows no
 wider than `assistant.measure` (760 px) however wide the plate or the
@@ -5681,6 +5692,7 @@ awkward at:
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
+| `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`). |
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
 | `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme, find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |

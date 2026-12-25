@@ -1287,6 +1287,34 @@ Singleton {
                 property string summaryFont: ""
                 // Its size; `0` is the shell's own (11).
                 property int summaryFontSize: 0
+                // Colours by Markdown element, wherever the shell lays Markdown
+                // out (the assistant's replies, Document control): a `#rrggbb`
+                // colour, or a colour name of the scheme (`coolant`, `hazard`,
+                // `pink`, ...). Empty is the scheme's own pick, given with each.
+                property JsonObject markdown: JsonObject {
+                    // A `#` heading. Empty: the scheme's `coolant`.
+                    property string heading1: ""
+                    // A `##` heading. Empty: the scheme's `pink`.
+                    property string heading2: ""
+                    // A `###` heading and every smaller one. Empty: the scheme's `hazard`.
+                    property string heading3: ""
+                    // **Strong** words. Empty: the scheme's `bright`.
+                    property string strong: ""
+                    // *Emphasised* words. Empty: the scheme's `lavender`.
+                    property string emphasis: ""
+                    // A link. Empty: the scheme's `sky`.
+                    property string link: ""
+                    // `Inline code` (a fenced block keeps its language's colours, on the glass). Empty: the scheme's `uranium`.
+                    property string code: ""
+                    // A `>` quote. Empty: the scheme's `label`.
+                    property string quote: ""
+                    // The markers of a `-` list. Empty: the scheme's `hazard`.
+                    property string bullet: ""
+                    // The numbers of a `1.` list. Empty: the scheme's `hazard`.
+                    property string number: ""
+                    // The words in a table. Empty: the scheme's `teal`.
+                    property string table: ""
+                }
             }
 
             // the timer and the stopwatch: a plate out of the right frame,

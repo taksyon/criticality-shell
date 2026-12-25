@@ -33,6 +33,7 @@
 #                 off the GUI thread
 #   FileOps       the file manager's jobs: copy, move, trash, delete, with
 #                 progress, cancel, name-clash questions and undo
+#   MarkdownInk   colours by Markdown element for a MarkdownText TextEdit
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
@@ -79,6 +80,7 @@ qt_add_qml_module(criticality
         src/fileutil.h src/fileutil.cpp
         src/dirmodel.h src/dirmodel.cpp
         src/fileops.h src/fileops.cpp
+        src/markdownink.h src/markdownink.cpp
 )
 
 find_package(PkgConfig REQUIRED)

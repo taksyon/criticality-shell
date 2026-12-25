@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Criticality
 import qs.config
 import qs.services
 import "Highlight.js" as Highlight
@@ -14,7 +15,9 @@ import "Highlight.js" as Highlight
 // language its fence names (Highlight.js), with a key to copy it. A `<`
 // outside code is spelt out, so no HTML is taken as HTML, and a picture
 // becomes its link, so nothing is fetched from wherever the text says.
-// A link opens only when it is http or https.
+// A link opens only when it is http or https. Headings, lists, links,
+// quotes, tables, inline code, strong and emphasised words each take a
+// colour of their own (assistant.markdown, MarkdownInk).
 Column {
     id: root
 
@@ -59,6 +62,36 @@ Column {
             del: String(Colours.displayAccent),
             meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
         })
+
+    // The colour of each element: the setting's (a #rrggbb or a name of
+    // the scheme's), or the scheme's own pick. Picked to read as a
+    // console: cyan, magenta and amber headings, green code, amber list
+    // marks, the body left in the plate's ink so it reads as before.
+    function tone(set: string, own: color): color {
+        const v = String(set ?? "").trim();
+        if (v === "")
+            return own;
+        if (v.startsWith("#"))
+            return v;
+        const c = Colours[v];
+        return c !== undefined && typeof c !== "function" ? c : own;
+    }
+    readonly property var elementInk: {
+        const m = Config.assistant.markdown;
+        return {
+            heading1: String(tone(m.heading1, Colours.coolant)),
+            heading2: String(tone(m.heading2, Colours.pink)),
+            heading3: String(tone(m.heading3, Colours.hazard)),
+            strong: String(tone(m.strong, Colours.bright)),
+            emphasis: String(tone(m.emphasis, Colours.lavender)),
+            link: String(tone(m.link, Colours.sky)),
+            code: String(tone(m.code, Colours.uranium)),
+            quote: String(tone(m.quote, Colours.label)),
+            bullet: String(tone(m.bullet, Colours.hazard)),
+            number: String(tone(m.number, Colours.hazard)),
+            table: String(tone(m.table, Colours.teal))
+        };
+    }
 
     function safe(md: string): string {
         return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
@@ -113,7 +146,7 @@ Column {
                 text: part.modelData.code ? "" : root.safe(part.modelData.text)
                 wrapMode: TextEdit.Wrap
                 color: root.ink
-                palette.link: Colours.coolant
+                palette.link: root.elementInk.link
                 font.family: root.face
                 font.pixelSize: root.px
                 font.weight: Font.Medium
@@ -134,6 +167,11 @@ Column {
                 HoverHandler {
                     enabled: prose.hoveredLink !== ""
                     cursorShape: Qt.PointingHandCursor
+                }
+                MarkdownInk {
+                    objectName: "markdownInk"
+                    document: prose.textDocument
+                    colours: root.elementInk
                 }
             }
             // code, on glass, with a key to copy it
