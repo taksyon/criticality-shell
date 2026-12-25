@@ -162,14 +162,15 @@ QList<QObject *> NotifHistory::clear()
         return all;
     const int unread = m_unread;
     const int alarm = m_alarm;
-    beginResetModel();
+    // (rows removed, not a reset: the cards in view slide away as one does)
+    beginRemoveRows({}, 0, int(all.size()) - 1);
     for (QObject *e : all)
         disconnect(e, nullptr, this, nullptr);
     m_rows.clear();
     m_flags.clear();
     m_unread = 0;
     m_alarm = 0;
-    endResetModel();
+    endRemoveRows();
     emit countChanged();
     emit valuesChanged();
     announce(unread, alarm);
