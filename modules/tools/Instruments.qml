@@ -196,6 +196,8 @@ printf '%s' "$out"`
     // videos: the trimmer cuts their sound.
     readonly property var soundKinds: ["wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "aif", "aiff", "wv", "mka"]
     readonly property var soundPlaces: ["4:@MUSIC", "2/mp4|mkv|webm:" + (recordingDir || "@VIDEOS/Recordings"), "2:" + Config.sounds.directory, "2:@DOWNLOAD"]
+    // the ends of the names the video trimmer lists (fuel handling offers TRIM on these too)
+    readonly property var videoKinds: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
     // the file being cut, while a cut is under way
     property string soundCutSource: ""
     // a cut of `source` has ended: the file written ("" when it failed)

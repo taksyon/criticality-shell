@@ -1907,6 +1907,15 @@ size (a folder's is counted as you watch, links not followed), the dates,
 owner and group, and the mode, which the nine keys change (on your own
 files). For several things picked, their count and total size.
 
+**The sample deck.** With a sound file under the cursor (wav, mp3, flac,
+ogg, opus, m4a and the other kinds the sound trimmer reads), the foot of
+the places shows it: its name, **PLAY** (**STOP** while it plays), where it
+is and how long it runs, and a bar to click to go to a point of it. **TRIM**
+opens it in the [sound trimmer](#sound-trimmer). With a video under the
+cursor (mp4, mkv, webm, mov, m4v, avi) the deck holds only **TRIM**, which
+opens it in the [trimmer](#trimmer). Moving the cursor off the file stops it; the deck
+is away on any other file, in the trash, and while the places are icons.
+
 **Storage.** While the terminal is docked (F4, Ctrl+`), the room under the
 places beside it lists the disks: every mounted filesystem, the fullest
 first, with how full it is (the bar amber from `alarms.diskPercent`) and

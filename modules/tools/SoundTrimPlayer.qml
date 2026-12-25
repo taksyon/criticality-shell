@@ -13,6 +13,8 @@ Item {
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     // milliseconds
     readonly property real position: player.position
+    // milliseconds, 0 until the file is read (fuel handling's deck shows it)
+    readonly property real duration: player.duration
     // why it can't play ("" while it can)
     property string fault: ""
 

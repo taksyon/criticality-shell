@@ -94,7 +94,7 @@ AppWindow {
                     visible: !win.file
                     width: parent.width
                     listHeight: win.bodyHeight
-                    kinds: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
+                    kinds: Instruments.videoKinds
                     places: ["4:" + (Instruments.recordingDir || "@VIDEOS/Recordings"), "4:@VIDEOS"]
                     icon: "movie"
                     accent: Colours.uranium

@@ -174,7 +174,8 @@ flicker of bad signal before they lock on.
 - **Shift log and work orders**: a page a day, and tag-out cards for what
   needs doing.
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
-  trash, a menu bar and a terminal docked below.
+  trash, a menu bar, a terminal docked below and a deck that plays
+  the sound under the cursor or opens it in a trimmer.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers, Vim's keys or
   your own nvim, in a window or on a bench beside the assistant.

@@ -56,6 +56,8 @@ Item {
     // the menu bar is out, beside the header's menu key
     property bool menuOut: false
     readonly property alias placesView: placesList
+    // the sample deck under the places (for the rig to read while it is away)
+    readonly property alias deck: deck
     // narrow: the places as icons; narrower: one pane (two need some 430
     // of text-sized room each)
     readonly property bool slim: width < Tokens.t(1000)
@@ -579,8 +581,10 @@ Item {
                     target: placesList
                 }
 
-                anchors.fill: parent
-                anchors.margins: 1
+                x: 1
+                y: 1
+                width: parent.width - 2
+                height: parent.height - 2 - (deck.visible ? deck.height : 0)
                 clip: true
                 model: root.places
                 boundsBehavior: Flickable.StopAtBounds
@@ -728,6 +732,18 @@ Item {
                         }
                     }
                 }
+            }
+            // the sample deck, under the places: a sound or a video under
+            // the cursor (the places give it room, keeping a few rows)
+            FilesDeck {
+                id: deck
+
+                x: 1
+                y: parent.height - 1 - height
+                width: parent.width - 2
+                height: implicitHeight
+                visible: !root.slim && deck.wanted && parent.height >= height + Tokens.t(120)
+                pane: root.here
             }
         }
 
