@@ -1066,6 +1066,10 @@ class Rig:
             '#!%s -I\nimport sys\nfake = %r\nsys.argv[0] = "hyprctl"\n'
             'exec(compile(open(fake).read(), fake, "exec"), {"__name__": "__main__", "__file__": fake})\n' % (py, self.fake),
         )
+        # journalctl: the journal window's follow is fed by the check
+        # (journal.jsonl); every other call reaches the real one
+        shutil.copy2(os.path.join(HERE, "fake_journalctl.py"), os.path.join(self.dir, "fake_journalctl.py"))
+        self._script(os.path.join(self.bin_dir, "journalctl"), '#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (py, os.path.join(self.dir, "fake_journalctl.py")))
         # the commands that must not really run
         import stub
         with open(os.path.join(HERE, "stub.py")) as f:

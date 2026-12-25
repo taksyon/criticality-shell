@@ -35,6 +35,7 @@
     "window_reader": 2,
     "window_storage": 2,
     "window_hardware": 2,
+    "window_journal": 2,
     "window_displays": 2,
     "window_network": 2,
     "window_bluetooth": 2,

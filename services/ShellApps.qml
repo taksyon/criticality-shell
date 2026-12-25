@@ -310,6 +310,23 @@ Singleton {
             title: "Spent fuel pool"
         },
         ShellApp {
+            key: "journal"
+            name: "JOURNAL"
+            icon: "receipt_long"
+            words: "journal journalctl log logs syslog events systemd messages errors sequence recorder"
+            about: "The system journal, live, filtered by unit, priority or text"
+            lamp: Colours.coolant
+            holder: Journal
+            flag: "open"
+            window: "qs.modules.journal.JournalWindow"
+            title: "Sequence of events"
+            // the sequence of events: the journal, live
+            ipc: "journal"
+            command: "journal"
+            commandIcon: "receipt_long"
+            detail: "Sequence of events: the journal, live and filtered"
+        },
+        ShellApp {
             key: "hardware"
             name: "HARDWARE"
             icon: "usb"

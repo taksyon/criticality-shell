@@ -219,6 +219,9 @@ flicker of bad signal before they lock on.
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do.
   ([manual](docs/manual.md#penetrations-the-hardware-window))
+- **Sequence of events**: the system journal live, filtered by unit,
+  priority or text, with a hold.
+  ([manual](docs/manual.md#sequence-of-events-the-journal))
 - **Effluent monitor**: every connection on the network, with marks on what
   looks wrong, and Suricata's alerts if you run it.
   ([manual](docs/manual.md#effluent-monitor))

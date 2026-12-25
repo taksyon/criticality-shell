@@ -1533,6 +1533,35 @@ and when udev sees a device come or go while it is open. Nothing is read
 while it is shut. Checks: `check_hardware.py`, and the window's lines in
 `check_windows.py`.
 
+### Sequence of events: the journal
+
+SEQUENCE OF EVENTS (JOURNAL on the apparatus rack, `:journal` in the
+launcher, `crit-shell ipc call journal toggle|open|close`) follows the
+system journal live, as a plant's sequence of events recorder logs each
+trip in order. A line a row: its time, its unit (a user unit by its own
+name, the kernel as `kernel`), a band down its left in the colour of its
+priority (red for emerg to crit, orange err, amber warning, violet notice,
+teal info, grey debug) and its message, always plain text: terminal
+escapes and control characters are taken out and markup shows as the
+characters it is.
+
+Narrow it by text (in the message or the unit's name), by a unit from
+those seen (or click a row's unit; again to let it go), and by priority:
+click a cell of the gauge to show that priority and the more urgent ones.
+HOLD (or Space) keeps the rows still while new lines wait, counted in the
+header; FOLLOW lets them in. Scrolled up, the list stays put while lines
+come in; NEWEST (or End) goes back to the bottom. A right click on a
+message copies the line.
+
+It runs `journalctl --follow --output=json` only while the window is open
+and seen: hidden, or on a workspace out of sight, the follow is stopped,
+and seen again it goes on from the last line read, so nothing is missed or
+doubled. It holds the newest 5,000 lines and drops the oldest; shut, they
+are let go. journalctl shows your own journal, and the system's if you are
+in the `systemd-journal`, `adm` or `wheel` group. Check: `check_journal.py`
+(the rig's `journalctl` is a stand-in its check feeds), and the window's
+lines in `check_windows.py`.
+
 ### Effluent monitor
 
 A network monitor, named for a plant's stack monitor. It reads
@@ -5779,6 +5808,7 @@ awkward at:
 
 | Type | What it does |
 |---|---|
+| `JournalModel` | The journal window's lines: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |

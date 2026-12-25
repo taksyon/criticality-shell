@@ -54,6 +54,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
 - `Idle.qml`: The vigilance device: the shell's own idle timeouts (idle.enabled), in place of hypridle
+- `Journal.qml`: The sequence of events recorder, the live journal (modules/journal): `journalctl --follow --output=json` read into a bounded buffer (JournalModel ...
 - `KeepAwake.qml`: Keep awake: holds off the idle timeouts (dimming, locking, sleeping) for a while or until turned off
 - `Lamps.qml`: Lamps scripts light on the bar's status block (bar.status.lamps), below the shell's own: a VPN up, a build running, a backup overdue
 - `Logging.qml`: Feeds the shell's log (Criticality's Logger: the file, the heartbeat, the watchdog and every Qt message are its part) with the settings and the ...
@@ -317,6 +318,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `Vigilance.qml`: The vigilance device (services/Idle.qml): nobody has touched the console for a while, so a plate comes down on every screen and counts to the lock
 
+### modules/journal
+
+- `JournalPane.qml`: THE SEQUENCE OF EVENTS: the journal, live (services/Journal), a line a row: its time, its unit, its priority as the colour of the band down its left ...
+- `JournalWindow.qml`: THE SEQUENCE OF EVENTS in a window of its own (JournalPane.qml is what it shows): the journal, live
+
 ### modules/launcher
 
 - `ColourChooser.qml`: The colour selector behind `:wallpaper colour`: a hue and saturation wheel, a level rod beside it, and what they come to: the colour next to the one ...
@@ -525,6 +531,7 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `glow.h`: In-place approximate gaussian blur: three passes of a separable box blur over a premultiplied ARGB image
 - `hexcell.h`: One hexagonal fuel assembly, as drawn in the reactor core: a filled hex, an optional border ring and an optional inner hex, with a bloom
 - `inputmethod.h`: The on-screen keyboard's link to the compositor
+- `journalmodel.h`: The sequence of events: the journal's lines as `journalctl -o json` says them, one JSON object a line fed in by QML (services/Journal.qml runs the ...
 - `keyinfo.h`: Names for what a key event carries, for the key interrogator (the tool rack): QML gets the numbers, not what they are called
 - `languageclient.h`: One language server: its process, the JSON-RPC between us, and its life
 - `languagepool.h`: The text editor's language servers and formatters: which command serves which language, which project folder a file belongs to, and one running ...
@@ -659,6 +666,7 @@ Generators, the checks of the generated pages, the test rig.
 
 - `changed.py`: Which checks a change can break: what `tools/rig/run --changed [BASE]` runs
 - `fake_claude.py`: A stand-in for the `claude` CLI in the rig: canned turns, no model, no network
+- `fake_journalctl.py`: The rig's journalctl: a follow in JSON (`--follow --output=json`, the journal window's) is answered from journal.jsonl beside this file, which a ...
 - `rig.py`: The test rig: the shell from this working tree on a private desktop
 - `stub.py`: Stand-ins for the commands a rig's shell must never really run: the ones that sleep, lock or switch off the machine, change the backlight or the ...
 - `vptr.py`: A raw zwlr_virtual_pointer_v1 client: the rig's mouse
@@ -696,6 +704,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_fuelmap.py`: The fuel map (modules/fuelmap/FuelMapWindow.qml) on its way into a workspace: the card it zooms into shows the wallpaper round its windows, as the ...
 - `check_hardware.py`: The penetrations, the hardware window: the survey is read when the window opens and on REFRESH or F5, never while it is shut, the bus picked is the ...
 - `check_idle.py`: The idle dimmer and wluma: wluma (automatic brightness), where it runs, is stopped while the backlight is dimmed and started again after, so it does ...
+- `check_journal.py`: The sequence of events, the journal window: journalctl's follow runs only while the window is open and seen and goes on from its last line when seen ...
 - `check_keep_awake.py`: Keep awake (services/KeepAwake.qml) over a restart of the shell: what is set is kept in keep-awake.json ({"minutes": N, "until": ms}, compact) and is ...
 - `check_launcher_counts.py`: The launcher's "most used" counts an app whose first window Hyprland opens (started by a key of Hyprland's or anything else), matched to its desktop ...
 - `check_layout.py`: Layout variants: the bar on each edge, at two text sizes, on two screen sizes, with the frame tools as slots or as the service bay
@@ -759,7 +768,7 @@ function. Where each target is handled:
 - `services/Recorder.qml`: record
 - `services/Scroll.qml`: scroll
 - `services/Session.qml`: session
-- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, network-window, plant-room
+- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, journal, network-window, plant-room
 - `services/ShellState.qml`: apps, assistant, assistant-window, bar, bay, brightness, calc, calendar, controls, dashboard, emoji, launcher, osd, panels, settings, switcher, terminal, tools
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds
