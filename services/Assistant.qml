@@ -144,6 +144,9 @@ Singleton {
     // it again.
     property string ownName: ""
     property var scopeNames: ({})
+    // a name learned while save() could not write (before the state file
+    // was read, or in the middle of a journal): written once it can
+    property bool scopesUnsaved: false
     // when each starts over, epoch seconds (0: not known)
     property real resets5h: 0
     property real resets7d: 0
@@ -234,6 +237,7 @@ Singleton {
             scopeNames = Object.assign({}, scopeNames, {
                 [scopes.claimed.usage_scope]: m[1].toUpperCase()
             });
+            scopesUnsaved = true;
             save();
         }
         const listed = Object.entries(scopes.others ?? {}).map(([id, sc]) => Object.assign({
@@ -1448,6 +1452,9 @@ Singleton {
                 job.seen = proc.results;
             root.saveLive();
         }
+        // (once the journal is caught up with, or given up on)
+        onReplayingChanged: if (!replaying)
+            Qt.callLater(root.saveScopes)
         onAskChanged: {
             if (ask !== null) {
                 if (!replaying)
@@ -3273,8 +3280,18 @@ Singleton {
                     archive: c.archive
                 });
         store.setText(JSON.stringify(out));
+        scopesUnsaved = false;
         saveLive();
     }
+
+    // (a scope's name learned while save() could not write)
+    function saveScopes(): void {
+        if (scopesUnsaved)
+            save();
+    }
+
+    onLoadedChanged: if (loaded)
+        saveScopes()
 
     // The jobs and what is unread, in a small file beside the state file
     // (assistant-live.json): written at every send, where the state file

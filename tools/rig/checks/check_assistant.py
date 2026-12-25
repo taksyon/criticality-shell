@@ -672,6 +672,13 @@ USAGE = """(function(p) {
 })(%s)""" % (PANE % "plate")
 
 
+# no use known, and no model's name for a scope, kept or in memory (the
+# state file keeps the names: a check that taught one would leave it to
+# the next)
+USAGE_RESET = ("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0;"
+               " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; Assistant.save(); })()")
+
+
 def check_usage_is_read_by_its_pace(rig):
     """The header reads how much of the week's allowance is used whether or not the plan has a five hours' limit: the whole week's, as the plan's page shows it, and beside it a weekly limit of a model's own (the fullest of the other windows and the scopes) while it is fuller, named after the model once a request on it counts toward it; each readout in the colour of whether it will last at this pace: teal, green, amber, red. A limit an event leaves out keeps its last word until its time is up; one whose time is up is not shown; one set back with its window still running is paced from then. A window that has only just started over is not called by its first few per cent, and one with no time told is dim until it is nearly out."""
     import time
@@ -691,8 +698,7 @@ def check_usage_is_read_by_its_pace(rig):
 
     with scene(rig):
         open_plate(rig, "code")
-        rig.probe("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0;"
-                  " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; })()")
+        rig.probe(USAGE_RESET)
         # a tenth used with a day to go: no way to run out. No five hours
         told({"seven_day": {"utilization": 0.1, "left": day}}, [None, ["7D 10%", "coolant"], None])
         # at an even pace it lasts; the five hours nearly over, hardly used
@@ -739,12 +745,7 @@ def check_usage_is_read_by_its_pace(rig):
         # no time told: dim, and red only when nearly out
         told({"seven_day": {"utilization": 0.5}}, [None, ["7D 50%", "engraving"], None])
         told({"seven_day": {"utilization": 0.95}}, [None, ["7D 95%", "accent"], None])
-        rig.probe("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0;"
-                  " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; })()")
-
-
-USAGE_RESET = ("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0;"
-               " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; })()")
+        rig.probe(USAGE_RESET)
 
 
 def check_own_limit_keeps_its_model_name(rig):
@@ -761,26 +762,30 @@ def check_own_limit_keeps_its_model_name(rig):
     with scene(rig):
         rig.probe(USAGE_RESET)
         open_plate(rig, "code")
-        rig.probe("Assistant.code.pickModel = 'fable'")
-        # listed among the others before any request has claimed it
-        told({"others": {"f4b1": {"utilization": 0.9, "resets_at": when}}}, "LIMIT 90%")
-        # a request on Fable claims it, and the name is kept
-        told({"claimed": {"usage_scope": "f4b1", "utilization": 0.94, "resets_at": when}}, "FABLE 94%")
-        rig.wait_for(lambda: (rig.read_state("assistant.json") or {}).get("scopes") == {"f4b1": "FABLE"}, 10,
-                     what="the scope's name in assistant.json (%r)" % ((rig.read_state("assistant.json") or {}).get("scopes"),))
-        rig.probe("(function() { Assistant.code.pickModel = ''; Assistant.code.clear(); Assistant.save(); })()")
-        shut_plate(rig)
-        rig.restart_shell("TERM")
-        rig.wait_probe("Assistant.loaded", True, 15)
-        assert rig.probe("Assistant.scopeNames") == {"f4b1": "FABLE"}, rig.probe("Assistant.scopeNames")
-        open_plate(rig, "code")
-        # back on Opus, the scope comes only by its id
-        told({"others": {"f4b1": {"utilization": 0.95, "resets_at": when}}}, "FABLE 95%")
-        tip = rig.probe("root.find(%s, 'objectName', 'usageOwn').tip" % (PANE % "plate"))
-        assert tip.startswith("95% of FABLE's own weekly allowance is used."), tip
-        # a window that names its model, fuller still
-        told({}, "SONNET 97%", windows={"seven_day_sonnet": {"utilization": 0.97, "resetsAt": when}})
-        rig.probe(USAGE_RESET)
+        try:
+            rig.probe("Assistant.code.pickModel = 'fable'")
+            # listed among the others before any request has claimed it
+            told({"others": {"f4b1": {"utilization": 0.9, "resets_at": when}}}, "LIMIT 90%")
+            # a request on Fable claims it, and the name is kept
+            told({"claimed": {"usage_scope": "f4b1", "utilization": 0.94, "resets_at": when}}, "FABLE 94%")
+            rig.wait_for(lambda: (rig.read_state("assistant.json") or {}).get("scopes") == {"f4b1": "FABLE"}, 10,
+                         what="the scope's name in assistant.json (%r)" % ((rig.read_state("assistant.json") or {}).get("scopes"),))
+            rig.probe("(function() { Assistant.code.pickModel = ''; Assistant.code.clear(); Assistant.save(); })()")
+            shut_plate(rig)
+            rig.restart_shell("TERM")
+            rig.wait_probe("Assistant.loaded", True, 15)
+            assert rig.probe("Assistant.scopeNames") == {"f4b1": "FABLE"}, rig.probe("Assistant.scopeNames")
+            open_plate(rig, "code")
+            # back on Opus, the scope comes only by its id
+            told({"others": {"f4b1": {"utilization": 0.95, "resets_at": when}}}, "FABLE 95%")
+            tip = rig.probe("root.find(%s, 'objectName', 'usageOwn').tip" % (PANE % "plate"))
+            assert tip.startswith("95% of FABLE's own weekly allowance is used."), tip
+            # a window that names its model, fuller still
+            told({}, "SONNET 97%", windows={"seven_day_sonnet": {"utilization": 0.97, "resetsAt": when}})
+        finally:
+            if rig.shell_pid():
+                rig.probe("Assistant.code.pickModel = ''")
+                rig.probe(USAGE_RESET)
 
 
 def check_message_queued_behind_a_slow_turn(rig):

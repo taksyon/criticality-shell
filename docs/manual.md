@@ -2654,17 +2654,18 @@ the model once a request on it has counted toward it (`LIMIT` until
 then; the CLI names such a limit only by an id, and the name learned for
 it is kept with the conversations, so it holds after a restart), or at
 once where the CLI's own name for the limit says the model
-(`seven_day_sonnet`). Each is in the colour of whether it will last until it starts
-over, at the pace it has been used at since it last did: teal when there
-is no way it runs out, green when it should last, amber when it more
-likely than not runs out first, red when it very likely does, or is out.
-Hover one for when it starts over and what the pace comes to by then.
-(A limit that has only just started over is not judged by its first few
-per cent; one that was set back with its week still running is paced
-from then; and a figure whose time to start over has passed is taken
-off, since nothing is known of the new one until Claude is next used.)
-Nothing is read from a browser's claude.ai session. The same
-assistant also stands in [a window of its own](#in-a-window-of-its-own).
+(`seven_day_sonnet`). Each is in the colour of whether it will last
+until it starts over, at the pace it has been used at since it last did:
+teal when there is no way it runs out, green when it should last, amber
+when it more likely than not runs out first, red when it very likely
+does, or is out. Hover one for when it starts over and what the pace
+comes to by then. (A limit that has only just started over is not judged
+by its first few per cent; one that was set back with its week still
+running is paced from then; and a figure whose time to start over has
+passed is taken off, since nothing is known of the new one until Claude
+is next used.) Nothing is read from a browser's claude.ai session. The
+same assistant also stands in
+[a window of its own](#in-a-window-of-its-own).
 
 Each message has the time it was said beside its name (with the day, when
 that wasn't today). A tool Claude uses has a row of its own: a lamp
