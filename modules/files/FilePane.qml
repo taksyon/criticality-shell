@@ -92,6 +92,7 @@ Item {
     readonly property alias model: dir
     readonly property alias stackItem: stack
     readonly property alias hits: hits
+    readonly property alias nameTip: nameTip
 
     function focusView(): void {
         stack.forceActiveFocus();
@@ -642,6 +643,20 @@ Item {
             win.menu.openFor(actions.context(pane, false), stack, Tokens.t(40), Tokens.t(20), false, true);
         } else
             menuAt(-1, Tokens.t(40), Tokens.t(20), false, true);
+    }
+    // the pointer on (or off) a row's name: the tip of its whole name
+    // follows it. It is moved only to a name, and back once that is left,
+    // so it never comes up on a row the pointer is not on.
+    function hoverName(item: Txt, on: bool): void {
+        if (on) {
+            // (off first: the wait starts again for this name)
+            nameTip.over = null;
+            nameTip.parent = item;
+            nameTip.over = item;
+        } else if (nameTip.over === item) {
+            nameTip.over = null;
+            nameTip.parent = stack;
+        }
     }
     function indexAtPoint(x: real, y: real): int {
         if (grid)
@@ -1316,6 +1331,10 @@ Item {
                 width: ListView.view.width
                 height: pane.rowH
 
+                // (a row put aside or gone never hears the pointer leave)
+                ListView.onPooled: pane.hoverName(rowName, false)
+                Component.onDestruction: pane.hoverName(rowName, false)
+
                 HoverHandler {
                     id: rowHover
 
@@ -1343,6 +1362,8 @@ Item {
                     opacity: row.isCut ? 0.4 : 1
                 }
                 Txt {
+                    id: rowName
+
                     x: Tokens.t(34)
                     width: parent.width - x - pane.whereW - pane.sizeW - pane.timeW - Tokens.t(6)
                     anchors.verticalCenter: parent.verticalCenter
@@ -1351,6 +1372,12 @@ Item {
                     color: row.broken ? Colours.accent : row.hidden || row.odd ? Colours.displayLabel : Colours.displayText
                     font.pixelSize: Tokens.font.small
                     opacity: row.isCut ? 0.5 : 1
+
+                    // the whole name, in the tip, when this one is cut short
+                    HoverHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onHoveredChanged: pane.hoverName(rowName, hovered)
+                    }
                 }
                 Txt {
                     visible: pane.whereW > 0
@@ -1428,6 +1455,9 @@ Item {
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight
 
+                GridView.onPooled: pane.hoverName(cellName, false)
+                Component.onDestruction: pane.hoverName(cellName, false)
+
                 HoverHandler {
                     id: cellHover
 
@@ -1453,6 +1483,8 @@ Item {
                     opacity: cell.isCut ? 0.4 : 1
                 }
                 Txt {
+                    id: cellName
+
                     x: Tokens.t(6)
                     y: Tokens.t(48)
                     width: parent.width - Tokens.t(12)
@@ -1466,6 +1498,11 @@ Item {
                     color: cell.broken ? Colours.accent : cell.hidden ? Colours.displayLabel : Colours.displayText
                     font.pixelSize: Tokens.font.tiny
                     opacity: cell.isCut ? 0.5 : 1
+
+                    HoverHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onHoveredChanged: pane.hoverName(cellName, hovered)
+                    }
                 }
             }
         }
@@ -1692,6 +1729,35 @@ Item {
                 }
             }
         }
+        // The whole of a name cut short, under the pointer resting on it:
+        // one tip for every row, moved to the name it is for. Never while a
+        // button is down or a drag is out (it would sit over where they go),
+        // over the rename field, with the menu up, or as the list scrolls.
+        SetTip {
+            id: nameTip
+
+            // the name under the pointer (its Txt), or null
+            property Txt over: null
+
+            objectName: "filesNameTip"
+            want: over !== null && over.truncated && !mouseTap.pressed && !pane.dragOn && pane.editing !== "rename" && !(pane.win?.menu?.visible ?? false) && !scrollQuiet.running
+            text: over?.text ?? ""
+        }
+        // a scroll moves the rows under a pointer held still: the tip goes,
+        // and waits for the list to rest before it comes up again
+        Timer {
+            id: scrollQuiet
+
+            interval: 300
+        }
+        Connections {
+            target: pane.view
+
+            function onContentYChanged(): void {
+                scrollQuiet.restart();
+            }
+        }
+
         // what the field at the foot is for
         Rectangle {
             visible: pane.editing !== "" && !nameField.overRow

@@ -190,8 +190,9 @@ flicker of bad signal before they lock on.
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
   trash, a menu bar, a terminal docked below, a preview of the picture
   or video under the cursor, a search inside files that opens each
-  match in the editor at its line, and a deck that plays the sound under it or
-  opens it in a trimmer.
+  match in the editor at its line, a deck that plays the sound under it or
+  opens it in a trimmer, and a name cut short shown whole as the pointer
+  rests on it.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers (started only in
   a folder you have trusted), Vim's keys or

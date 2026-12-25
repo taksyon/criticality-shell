@@ -2111,7 +2111,11 @@ thousands of files opens without the shell stopping, and a mount that has
 stopped answering holds up nothing but itself. Names sort in natural order
 (`file2` before `file10`), folders first. Every entry is listed: dot files
 with Ctrl+H, a link with an arrow to what it points at, a broken link in
-red, names that are not UTF-8 with a mark where the bad bytes are. The pane
+red, names that are not UTF-8 with a mark where the bad bytes are. A name too
+long for its row or cell is cut short (in the middle in the list, at the
+end of its second line in the grid); rest the pointer on it and a tip
+shows it whole (with a link's target), and goes as the pointer leaves, a
+button is pressed or the list scrolls. A name shown whole has none. The pane
 follows the disk: a file put in or taken out elsewhere comes and goes
 without the list jumping, and the cursor stays on its file. A folder that
 cannot be read says so in the middle of the pane; one that goes away under
