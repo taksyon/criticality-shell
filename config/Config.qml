@@ -122,7 +122,8 @@ Singleton {
                 const holds = here !== null && typeof here === "object" && !Array.isArray(here) ? here : {};
                 restore(at[key], held, holds, defaults[key]);
             } else if (here === undefined) {
-                at[key] = defaults[key];
+                // (a copy: `defaults` is the parse defaultOf keeps)
+                at[key] = JSON.parse(JSON.stringify(defaults[key]));
             }
         }
     }
@@ -134,7 +135,10 @@ Singleton {
         if (doc === null)
             return;
         if (lastDoc !== null) {
-            const defaults = parsed(defaultsFile.text());
+            // parsed once, not at every save of the settings window
+            if (defaultsRead.doc === undefined)
+                defaultsRead.doc = parsed(defaultsFile.text());
+            const defaults = defaultsRead.doc;
             if (defaults !== null)
                 restore(adapter, lastDoc, doc, defaults);
         }
