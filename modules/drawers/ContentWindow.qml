@@ -385,7 +385,8 @@ PanelWindow {
         onCleared: win.everyPlate("clickedAway")
     }
 
-    // keep awake (the control panel): hypridle holds off while it's on
+    // keep awake (the control panel): an idle daemon that honours
+    // inhibitors (hypridle does) holds off while it's on
     IdleInhibitor {
         window: win
         enabled: KeepAwake.active

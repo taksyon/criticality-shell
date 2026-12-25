@@ -6,9 +6,12 @@ import Quickshell
 import Quickshell.Io
 
 // Keep awake: holds off the idle timeouts (dimming, locking, sleeping) for
-// a while or until turned off. The content windows carry a Wayland idle
-// inhibitor bound to `active`; hypridle honours those. Lid and power-key
-// actions are logind's and still apply.
+// a while or until turned off. The shell's own (services/Idle.qml) wait
+// while `active`, and the content windows carry a Wayland idle inhibitor
+// bound to it, which an idle daemon that honours those (hypridle does)
+// waits for too. It is not a logind inhibitor: closing the lid or the
+// power key still does what the system has them do (logind, or a service
+// of the system's own).
 //   criticality-shell ipc call keepAwake set 60   (minutes; 0 off, -1 until off)
 //
 // It is kept through a restart of the shell within the login session (a

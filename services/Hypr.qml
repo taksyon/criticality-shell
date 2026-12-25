@@ -224,11 +224,14 @@ Singleton {
     // Whether the plugin's window shapes are there, asked with every
     // applyShape (the start, a setting, a reload). shapeRound counts the
     // yeses: a window with a shape (components/WindowShape.qml) sends it
-    // again on each, since a reload drops the rule it made and a plugin
-    // loaded anew knows no shape
+    // again on each, since a plugin loaded anew (as a reload may do) knows
+    // no shape
     property bool shapeLoaded: false
     property int shapeRound: 0
-    // a newer question waits for the one out: only the newest answer counts
+    // a newer question waits for the one out: only the newest answer counts.
+    // Quickshell (0.3.2, Process::onFinished) gives the collector its
+    // streamFinished before exited, so a stale answer is passed over here
+    // while shapeProbeAgain is still set, and exited then asks again
     property bool shapeProbeAgain: false
 
     Process {

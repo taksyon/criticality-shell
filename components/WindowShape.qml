@@ -90,7 +90,8 @@ Scope {
     }
 
     // what was last sent: the address, the spec and the plugin's round
-    // (sent again when the plugin is found anew: a reload drops the rule)
+    // (sent again when the plugin is found anew: one loaded anew knows no
+    // shape)
     property string sent: ""
     property string sentAddress: ""
 
