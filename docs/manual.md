@@ -1236,7 +1236,10 @@ stroke back toward the frame and a fullscreen window still put it away,
 and unlock it.
 
 The rack remembers the order and the view, and how often and how lately each app was
-started, in `$XDG_STATE_HOME/criticality/apps.json`. Over IPC:
+started, in `$XDG_STATE_HOME/criticality/apps.json`. The file keeps no
+list of keys, so an app the shell gains later is on the rack with an
+older file too: at its place in RACK ORDER, and among the ones never
+started in MOST USED and LAST USED. Over IPC:
 
 ```sh
 crit-shell ipc call apps view list     # or grid
@@ -5943,7 +5946,9 @@ its window, which is one app's only (Hyprland, the keeper and the rig
 find the window by it); `plate: true` for one the rack opens itself
 rather than as a window through the frame's `toolRunRequested` (a plate
 of the frame, listed in `ShellPlates`, or the on-screen keyboard's own
-layer); `rack: false` for one that isn't on the rack. And for its
+layer); `rack: false` for one kept off the rack on purpose (every app
+stands on it otherwise, and `check_apparatus` fails on one left off
+that its `OFF_RACK` doesn't name, with why). And for its
 window: `follows: false` for one that stays on its workspace when asked
 for; `grabs: true` for one that must take the keyboard through Hyprland
 as it comes up (the grapher, opened from a plate); `keepsSize: false`

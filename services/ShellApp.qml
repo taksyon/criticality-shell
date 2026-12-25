@@ -20,7 +20,9 @@ QtObject {
     property color lamp: "transparent"
     // its part of the shell is turned on: off, nothing offers it
     property bool on: true
-    // it stands on the apparatus rack (some of the tool rack's own don't)
+    // it stands on the apparatus rack: every app does, so that none is
+    // forgotten there; one kept off on purpose is also named, with why,
+    // in OFF_RACK in tools/rig/checks/check_apparatus.py
     property bool rack: true
 
     // Whether it is open: the flag that holds that, as an object and the

@@ -1,11 +1,135 @@
 # tools/rig/checks/check_apparatus.py
 """The apparatus rack as a picker: what's typed puts the best answers
 first, the plate keeps its height while a search thins the keys, and the
-picked key is lit lighter than the rest with a legend that reads."""
+picked key is lit lighter than the rest with a legend that reads. Every
+app of services/ShellApps.qml stands on it (RackState's apps.json from
+before a new key still loads, with the new key in its order)."""
+
+import os
+import re
+
+from rig import REPO, static
 
 RIG = {"group": "apparatus", "timeout": 120}
 
 RACK = "root.panel('apps', '')"
+
+# The apps kept off the rack on purpose, each with why. Every other entry
+# of services/ShellApps.qml stands on it, so that a new app can't be
+# forgotten there (it was: the checksum, scratch pad, regex and converter).
+OFF_RACK = {}
+
+# the tool rack's tools that came after the rack's keys first stood
+NEW_KEYS = ["hash", "scratch", "regex", "converter"]
+
+
+def _registry():
+    """services/ShellApps.qml's entries as written: [{field: text}]."""
+    with open(os.path.join(REPO, "services", "ShellApps.qml")) as f:
+        text = f.read()
+    return [dict(re.findall(r"^            (\w+): (.*)$", m.group(1), re.M))
+            for m in re.finditer(r"\n        ShellApp \{\n(.*?)\n        \}", text, re.S)]
+
+
+def _rack_state(rig):
+    """What RackState holds, as apps.json holds it."""
+    return rig.probe("({view: RackState.view, sort: RackState.sort, counts: RackState.counts, last: RackState.last})")
+
+
+def _put_back(rig, was):
+    """apps.json and RackState as _rack_state found them (a key started
+    counts, and the checks after this one share the shell)."""
+    rig.write_state("apps.json", was)
+    rig.wait_probe("[RackState.view, RackState.sort, RackState.counts, RackState.last]", [was["view"], was["sort"], was["counts"], was["last"]])
+
+
+@static
+def check_every_app_meant_for_the_rack_is_on_it():
+    """Every app of the registry stands on the rack but those OFF_RACK
+    names, each with a line to say what it is and more names to find it
+    by, and every tool of the tool rack is one of them."""
+    apps = _registry()
+    assert len(apps) > 40, "only %d apps read from services/ShellApps.qml" % len(apps)
+    keys = [a["key"].strip('"') for a in apps]
+    off = [k for k, a in zip(keys, apps) if a.get("rack") == "false"]
+    assert sorted(off) == sorted(OFF_RACK), "off the apparatus rack and not in OFF_RACK (or the other way): %s" % off
+    for key, a in zip(keys, apps):
+        if key in OFF_RACK:
+            continue
+        for field in ("name", "icon", "about", "words"):
+            assert a.get(field, '""') != '""', "%s: on the rack with no %s" % (key, field)
+    with open(os.path.join(REPO, "modules", "tools", "Toolbox.qml")) as f:
+        toolbox = f.read()
+    start = toolbox.index("readonly property var tools: [")
+    tools = re.findall(r'^            key: "(\w+)",$', toolbox[start:toolbox.index("\n    ]\n", start)], re.M)
+    assert len(tools) > 15, tools
+    missing = [t for t in tools if t not in keys or t in OFF_RACK]
+    assert not missing, "tools of the tool rack with no key on the apparatus rack: %s" % missing
+
+
+def check_every_app_stands_in_the_shell(rig):
+    """In the shell, the rack holds every app of the registry but those
+    OFF_RACK names, the new tools at the end of the instruments (after
+    MAGNIFIER, before KEYBOARD), each found by its name and by what it
+    does, and one started puts the rack away and opens its window."""
+    every = rig.probe("ShellApps.all.map(a => a.key)")
+    keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
+    assert keys == [k for k in every if k not in OFF_RACK], (keys, every)
+    at = keys.index("magnifier") + 1
+    assert keys[at:at + len(NEW_KEYS) + 1] == NEW_KEYS + ["osk"], keys
+    was = _rack_state(rig)
+    _open(rig)
+    try:
+        for query, key in (("checksum", "hash"), ("sha256", "hash"), ("scratch", "scratch"), ("base64", "scratch"),
+                           ("regex", "regex"), ("pattern", "regex"), ("conv", "converter"), ("time zones", "converter")):
+            assert _found(rig, query)[0] == key, (query, _found(rig, query))
+        # what was found first before stays so
+        assert _found(rig, "time")[0] == "timer", _found(rig, "time")
+        assert _found(rig, "units")[0] == "units", _found(rig, "units")
+        _found(rig, "")
+        rig.probe(RACK + ".launch('converter')")
+        rig.wait_probe("Instruments.converterOpen", True)
+        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Converter"], 20, what="the converter's window")
+        rig.wait_plate("apps", out=False)
+    finally:
+        rig.ipc("instruments", "close")
+        rig.ipc("apps", "close")
+        rig.wait_probe("Instruments.converterOpen", False)
+        _put_back(rig, was)
+
+
+def check_an_older_apps_json(rig):
+    """An apps.json written before the new keys were (an order chosen, the
+    old keys' counts), there as the shell starts, loads as it was, and the
+    new keys stand in every order: at their places in the rack's, and with
+    the ones never started in MOST USED and LAST USED."""
+    was = _rack_state(rig)
+    old = {"view": "grid", "sort": "used", "counts": {"ruler": 3, "files": 1, "trim": 2}, "last": {"ruler": 2000, "files": 3000, "trim": 1000}}
+    rig.stop_shell()
+    rig.write_state("apps.json", old)
+    rig.start_shell()
+    try:
+        rig.wait_probe("[RackState.sort, RackState.view]", ["used", "grid"])
+        _open(rig)
+        assert rig.probe("RackState.counts") == old["counts"], rig.probe("RackState.counts")
+        _found(rig, "")
+        rack = rig.probe(RACK + ".rack.available.map(a => a.key)")
+        assert all(k in rack for k in NEW_KEYS), rack
+        rest = [k for k in rack if k not in ("ruler", "trim", "files")]
+        assert _keys(rig) == ["ruler", "trim", "files"] + rest, _keys(rig)
+        rig.ipc("apps", "sort", "recent")
+        assert _keys(rig) == ["files", "ruler", "trim"] + rest, _keys(rig)
+        rig.ipc("apps", "sort", "rack")
+        assert _keys(rig) == rack
+        # the counts were kept, and a new key counts as the old ones do
+        rig.probe(RACK + ".launch('regex')")
+        rig.wait_probe("Instruments.regexOpen", True)
+        rig.wait_for(lambda: ((rig.read_state("apps.json") or {}).get("counts") or {}).get("regex") == 1, what="the regex's count in apps.json")
+        assert rig.read_state("apps.json")["counts"]["ruler"] == 3, rig.read_state("apps.json")
+    finally:
+        rig.ipc("instruments", "close")
+        rig.ipc("apps", "close")
+        _put_back(rig, was)
 
 
 def _open(rig):
@@ -144,7 +268,7 @@ def check_not_on_the_rack(rig):
     """The dashboard, the launcher and the simulator have no key."""
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
-    assert len(keys) == 44, len(keys)
+    assert len(keys) == 48, len(keys)
 
 
 def check_sound_trimmer_has_a_key(rig):

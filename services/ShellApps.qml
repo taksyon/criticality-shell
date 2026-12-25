@@ -641,6 +641,50 @@ Singleton {
             detail: "Magnifier: a lens on the screen"
         },
         ShellApp {
+            key: "hash"
+            name: "CHECKSUM"
+            icon: "fingerprint"
+            words: "hash md5 sha sha256 sum verify integrity"
+            about: "MD5 and SHA sums of a text or a file"
+            lamp: Colours.coolant
+            on: Config.tools.enabled
+            command: "hash"
+            detail: "Checksum: MD5 and SHA sums of a text or file"
+        },
+        ShellApp {
+            key: "scratch"
+            name: "SCRATCH PAD"
+            icon: "data_object"
+            words: "base64 url encode decode json pretty minify"
+            about: "Base64, URL encoding and JSON, either way"
+            lamp: Colours.peach
+            on: Config.tools.enabled
+            command: "scratch"
+            detail: "Scratch pad: base64, URL encoding, JSON"
+        },
+        ShellApp {
+            key: "regex"
+            name: "REGEX"
+            icon: "regular_expression"
+            words: "regular expression pattern match grep"
+            about: "Try a regular expression on a text"
+            lamp: Colours.sky
+            on: Config.tools.enabled
+            command: "regex"
+            detail: "Regex: try a pattern on a text"
+        },
+        ShellApp {
+            key: "converter"
+            name: "CONVERTER"
+            icon: "swap_horiz"
+            words: "measure metric imperial temperature time zones clock"
+            about: "Units, and a time across time zones"
+            lamp: Colours.uranium
+            on: Config.tools.enabled
+            command: "convert"
+            detail: "Converter: units, and a time across time zones"
+        },
+        ShellApp {
             key: "osk"
             name: "KEYBOARD"
             icon: "keyboard_alt"
@@ -650,50 +694,6 @@ Singleton {
             on: Osk.enabled
             opens: () => Osk.open()
             plate: true
-        },
-        ShellApp {
-            key: "hash"
-            name: "CHECKSUM"
-            icon: "fingerprint"
-            words: ""
-            lamp: Colours.hazard
-            on: Config.tools.enabled
-            rack: false
-            command: "hash"
-            detail: "Checksum: MD5 and SHA sums of a text or file"
-        },
-        ShellApp {
-            key: "scratch"
-            name: "SCRATCH PAD"
-            icon: "data_object"
-            words: ""
-            lamp: Colours.hazard
-            on: Config.tools.enabled
-            rack: false
-            command: "scratch"
-            detail: "Scratch pad: base64, URL encoding, JSON"
-        },
-        ShellApp {
-            key: "regex"
-            name: "REGEX"
-            icon: "regular_expression"
-            words: ""
-            lamp: Colours.hazard
-            on: Config.tools.enabled
-            rack: false
-            command: "regex"
-            detail: "Regex: try a pattern on a text"
-        },
-        ShellApp {
-            key: "converter"
-            name: "CONVERTER"
-            icon: "swap_horiz"
-            words: ""
-            lamp: Colours.hazard
-            on: Config.tools.enabled
-            rack: false
-            command: "convert"
-            detail: "Converter: units, and a time across time zones"
         }
     ]
 
