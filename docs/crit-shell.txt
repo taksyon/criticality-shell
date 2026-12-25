@@ -314,6 +314,11 @@ COMMANDS
                                 directory ("" as it was)
     hardware toggle|open|close  the penetrations: each port and adapter
                                 of the machine and what it can do
+    gitconsole toggle|close     configuration control, the git console:
+                                status, staging, commits, branches and
+                                history of one repository
+    gitconsole open <path>      open it on a repository (a folder in it;
+                                "" the one it had)
     journal toggle|open|close   the sequence of events: the journal,
                                 live
     processes toggle|open|close the processes window: search, sort by
