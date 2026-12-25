@@ -445,6 +445,14 @@ def check_new_short_panes_scroll(rig):
         pages = "root.find(%s, 'objectName', 'pdfPages')" % pdf
         rig.wait_for(lambda: rig.probe("%s.height > 0" % pages) is True, 5, what="the pages laid out")
         _ends_inside(rig, pdf, pages, "the pages")
+        # (at the least width the search field lay over FIT WIDTH and hid
+        # FIT PAGE: it goes under the page keys there)
+        got = rig.probe("((n, s, p) => { const a = n.mapToItem(p, 0, 0), b = s.mapToItem(p, 0, 0);"
+                        " return [a.x, a.y, n.width, n.height, b.x, b.y, s.width, s.height]; })"
+                        "(root.find(%s, 'objectName', 'pdfNav'), root.find(%s, 'objectName', 'pdfSearchRow'), %s)" % (pdf, pdf, pdf))
+        nx, ny, nw, nh, sx, sy, sw, sh = got
+        assert sx >= nx + nw or sy >= ny + nh, "the PDF search lies over the page keys: %r" % (got,)
+        assert sx >= 0 and sy + sh <= rig.probe("%s.mapToItem(%s, 0, 0).y" % (pages, pdf)), "the PDF search runs out of its bar: %r" % (got,)
         _unmake(rig, "shortPdf")
 
         jour._feed(rig, [jour._entry(n) for n in range(40)])

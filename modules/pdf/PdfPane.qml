@@ -254,15 +254,20 @@ Item {
         x: Tokens.t(20)
         anchors.top: header.bottom
         anchors.topMargin: Tokens.t(14)
+        // (in a narrow window the search goes under the page keys: side by
+        // side its field lay over FIT WIDTH)
+        readonly property bool stacked: width < nav.width + Tokens.t(330)
+
         width: parent.width - Tokens.t(40)
-        height: Tokens.t(32)
+        height: stacked ? Tokens.t(72) : Tokens.t(32)
         enabled: PdfReader.phase === "ready"
         opacity: enabled ? 1 : 0.45
 
         Row {
             id: nav
 
-            height: parent.height
+            objectName: "pdfNav"
+            height: Tokens.t(32)
             spacing: Tokens.t(6)
 
             Txt {
@@ -351,8 +356,10 @@ Item {
             }
         }
         Row {
+            objectName: "pdfSearchRow"
             anchors.right: parent.right
-            height: parent.height
+            anchors.bottom: parent.bottom
+            height: Tokens.t(32)
             spacing: Tokens.t(6)
 
             Txt {
@@ -367,7 +374,7 @@ Item {
 
                 anchors.verticalCenter: parent.verticalCenter
                 // (as wide as the row leaves it, within reason)
-                width: Math.max(Tokens.t(120), Math.min(Tokens.t(260), bar.width - nav.width - Tokens.t(200)))
+                width: Math.max(Tokens.t(120), Math.min(Tokens.t(260), bar.width - (bar.stacked ? 0 : nav.width) - Tokens.t(200)))
                 scratch: true
                 hint: "search"
                 onTextChanged: searchLater.restart()
