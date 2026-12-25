@@ -12,9 +12,9 @@ import qs.components
 // read out whole (where it is mounted, its device and filesystem, a bar,
 // what is used and free of how much), then each mounted filesystem with
 // how full it is and what is free, the fullest first, the one the pane
-// the keys are in is on outlined. A click opens the spent fuel pool window on it (what
-// fills it). The mounts are Storage's (df), read as it shows, every half
-// a minute while it does and as a file job ends.
+// the keys are in is on outlined. A click opens the spent fuel pool
+// window on it (what fills it). The mounts are Storage's (df), read as it
+// shows, every half a minute while it does and as a file job ends.
 Rectangle {
     id: root
 
@@ -206,7 +206,9 @@ Rectangle {
 
             objectName: "storageDisk"
             width: ListView.view.width
-            height: Tokens.t(50)
+            // (room under the last line: the outline of the one the folder
+            // is on must not run along the foot of its letters)
+            height: Tokens.t(54)
 
             Rectangle {
                 anchors.fill: parent
