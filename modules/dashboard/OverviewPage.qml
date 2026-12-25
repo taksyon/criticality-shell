@@ -137,7 +137,10 @@ Item {
             Panel {
                 id: cal
 
-                readonly property date today: Time.now
+                // (the rig finds it by this)
+                objectName: "dashCal"
+                // (by the day: Time.now would redo the grid every second)
+                readonly property date today: Agenda.today
                 readonly property date first: new Date(today.getFullYear(), today.getMonth(), 1)
                 // Monday-first grid
                 readonly property int lead: (first.getDay() + 6) % 7

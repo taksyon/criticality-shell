@@ -6,9 +6,12 @@ reminder; it opens at calendar.size of the screen and then at the size
 you gave it; Escape backs out of its form and its subscribed calendars
 and never shuts it; an entry made in it is saved; turned off, it does
 not open. Its toggle and its Escape are in check_windows.py beside the
-other windows', and how it follows you in check_desktop.py."""
+other windows', and how it follows you in check_desktop.py. The
+dashboard's month and the clock panel's are redone only by the day."""
 
+import json
 import re
+import time
 
 from rig import RigError
 
@@ -378,3 +381,43 @@ def check_turned_off_it_does_not_open(rig):
         rig.write_config({"calendar": {"enabled": True}})
         _shut(rig)
     _errors(rig, mark)
+
+
+# counts a month's changes of day (the first item of that objectName and
+# the signals of it given); `n` read back through root.made
+def _count_changes(rig, name, item, signals):
+    qml = "import QtQuick\nQtObject {\n objectName: %s\n property int n: 0\n property var c: Connections {\n  target: root.find(null, 'objectName', %s)\n%s }\n}" % (
+        json.dumps(name), json.dumps(item), "".join("  function %s() { n++; }\n" % s for s in signals))
+    rig.probe("(function(){ root.make(%s); return true; })()" % json.dumps(qml))
+    return "root.made.find(o => o.objectName === %s).n" % json.dumps(name)
+
+
+def _month_still(rig, name, item, signals):
+    """The month shown stands still between midnights: its day and the
+    dates made from it change not once in a few seconds (it was redone
+    every second off Time.now)."""
+    rig.wait_probe("root.find(null, 'objectName', %s) !== null" % json.dumps(item), True, 10)
+    n = _count_changes(rig, name, item, signals)
+    time.sleep(3.5)
+    got = rig.probe(n)
+    assert got == 0, ("the month was redone %d times in 3.5 s" % got)
+
+
+def check_dashboard_month_redone_only_by_the_day(rig):
+    rig.ipc("dashboard", "open", "dashboard")
+    try:
+        rig.wait_plate("dashboard", True, 5)
+        _month_still(rig, "dashCalCount", "dashCal", ["onTodayChanged", "onFirstChanged", "onDaysChanged"])
+    finally:
+        rig.ipc("dashboard", "close")
+        rig.wait_plate("dashboard", False, 5)
+
+
+def check_clock_month_redone_only_by_the_day(rig):
+    rig.ipc("bar", "open", "clock")
+    try:
+        rig.wait_plate("clock", True, 5)
+        _month_still(rig, "clockCalCount", "clockCal", ["onTodayChanged", "onShownChanged", "onMarksChanged"])
+    finally:
+        rig.ipc("bar", "close")
+        rig.wait_for(lambda: rig.plates()["current"] == "", 10, what="the bar's panel to close")

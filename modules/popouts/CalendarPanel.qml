@@ -16,9 +16,12 @@ import qs.modules.chrono
 Panel {
     id: root
 
+    // (the rig finds it by this)
+    objectName: "clockCal"
     property int monthOffset: 0
     onMonthOffsetChanged: Sounds.play("tick")
-    readonly property date today: Time.now
+    // (by the day: Time.now would redo the month and its marks every second)
+    readonly property date today: Agenda.today
     readonly property date shown: new Date(today.getFullYear(), today.getMonth() + monthOffset, 1)
     // Monday-first grid
     readonly property int lead: (shown.getDay() + 6) % 7
