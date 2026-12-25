@@ -99,7 +99,7 @@ Item {
         // pointed into them goes, and the view goes back where it was
         // (kept at the end if it was there, as a reply grows meanwhile).
         if (!shown) {
-            view.kept = view.stick ? -1 : view.contentY;
+            view.kept = view.stick ? -1 : view.last;
             chosenEdit = null;
             chosenRow = -1;
             choosing = false;
@@ -1825,20 +1825,35 @@ Item {
             property bool moving_: false
             // where it was read as the pane hid (-1: at the end)
             property real kept: -1
+            // where it is read, while there are rows to read: the rows go
+            // as the pane hides and the view falls to the top with them,
+            // in no set order with the pane's own word that it hid
+            property real last: 0
 
+            // Put the view where it was read as the pane hid. Called as
+            // the pane shows, and again when its last row is made: which
+            // comes first is not set, and there is nowhere to go back to
+            // until the rows are there.
             function back(): void {
+                if (kept < 0 || root.talk.log.count === 0) {
+                    kept = -1;
+                    stick = true;
+                    return;
+                }
+                // (not at the end: it must not follow the rows down as
+                // they are made)
+                stick = false;
+                if (!root.shown || talkRows.count === 0 || !talkRows.itemAt(talkRows.count - 1))
+                    return;
                 const y = kept;
                 kept = -1;
-                stick = y < 0;
-                // (a pane not at the end keeps its contentY while hidden;
-                // with the rows made already they are laid out now, so
-                // the view is where it was before the first frame)
-                if (stick || talkRows.count === 0)
-                    return;
+                // (laid out now, so the view is where it was before the
+                // first frame)
                 rows.forceLayout();
                 moving_ = true;
                 contentY = Math.max(0, Math.min(y, contentHeight - height));
                 moving_ = false;
+                last = contentY;
             }
 
             function toEnd(): void {
@@ -1853,8 +1868,14 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: width
             contentHeight: rows.height
-            onContentYChanged: if (!moving_)
-                stick = contentY >= contentHeight - height - Tokens.s(8)
+            onContentYChanged: {
+                // (with no rows there is nothing read: the place and the
+                // hold on the end are those of the rows that were)
+                if (moving_ || !root.shown || talkRows.count === 0 || kept >= 0)
+                    return;
+                stick = contentY >= contentHeight - height - Tokens.s(8);
+                last = contentY;
+            }
             onContentHeightChanged: if (stick)
                 toEnd()
             onHeightChanged: if (stick)
@@ -1904,6 +1925,10 @@ Item {
                     // and laid out again at every flush of a reply no one
                     // sees. They are made as it shows, at the end.
                     model: root.talk.replaying || !root.shown ? null : root.talk.log
+                    onItemAdded: index => {
+                        if (view.kept >= 0 && index === count - 1)
+                            view.back();
+                    }
 
                     Item {
                         id: row

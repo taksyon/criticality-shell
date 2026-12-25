@@ -36,6 +36,41 @@ def check_shut_plate_makes_no_rows(rig):
         rig.settle(0.5)
         y, h, vh = rig.probe("(function(v) { return [v.contentY, v.contentHeight, v.height]; })(%s.parent.parent)" % COLUMN)
         assert h <= vh or abs(y - (h - vh)) < 2, "the plate opened at %s of %s (view %s), not at the end" % (y, h, vh)
+        # read from the middle, shut and opened again: where it was read,
+        # and not following the end (the rows go as it hides, and the
+        # view with them: its place is kept and put back)
+        view = "(%s.parent.parent)" % COLUMN
+        assert h > vh * 2, "the conversation is too short to read from its middle (%s over %s)" % (h, vh)
+        rig.probe("(function(v) { v.contentY = Math.round(v.contentHeight / 3); })(%s)" % view)
+        rig.settle(0.3)
+        mid = rig.probe("%s.contentY" % view)
+        assert rig.probe("%s.stick" % view) is False
+        for _ in range(2):
+            rig.ipc("assistant", "close")
+            rig.wait_plate("assistant", False)
+            rig.wait_for(lambda: rig.probe(ROWS) == 0 or None, 10, what="the rows let go")
+            rig.ipc("assistant", "chat")
+            rig.wait_plate("assistant", True)
+            rig.wait_for(lambda: rig.probe(ROWS) == 30 or None, 10, what="the rows made again")
+            rig.settle(0.5)
+            y, stick = rig.probe("(function(v) { return [v.contentY, v.stick]; })(%s)" % view)
+            assert abs(y - mid) < 2 and stick is False, "read from %s, opened again at %s (following the end: %s)" % (mid, y, stick)
+        # a reply that comes while it is read from the middle does not pull it down
+        rig.probe("Assistant.chat.add('claude', 'one more\\n\\nat the end')")
+        rig.settle(0.5)
+        assert abs(rig.probe("%s.contentY" % view) - mid) < 2
+        # back at the end, shut and opened: at the end again, and following it
+        rig.probe("%s.toEnd()" % view)
+        rig.probe("(function(v) { v.stick = true; })(%s)" % view)
+        rig.ipc("assistant", "close")
+        rig.wait_plate("assistant", False)
+        rig.probe("Assistant.chat.add('claude', 'said while shut')")
+        rig.ipc("assistant", "chat")
+        rig.wait_plate("assistant", True)
+        rig.wait_for(lambda: rig.probe(ROWS) == 32 or None, 10, what="the rows made again")
+        rig.settle(0.5)
+        y, h, vh = rig.probe("(function(v) { return [v.contentY, v.contentHeight, v.height]; })(%s)" % view)
+        assert abs(y - (h - vh)) < 2, "opened at %s of %s (view %s), not at the end" % (y, h, vh)
     finally:
         rig.probe("Assistant.chat.clear()")
         rig.ipc("assistant", "close")
