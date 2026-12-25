@@ -1593,9 +1593,12 @@ Item {
                         Txt {
                             id: who
 
+                            objectName: "who"
                             visible: row.role === "you" || row.role === "claude"
                             x: Tokens.s(10)
-                            text: row.role === "you" ? "YOU" : "CLAUDE"
+                            // (an update: the word on how a turn is
+                            // going that the CLI marks as one)
+                            text: row.role === "you" ? "YOU" : row.tag === "update" ? "CLAUDE · UPDATE" : "CLAUDE"
                             label: true
                             color: row.role === "you" ? Colours.coolant : Colours.peach
                             font.pixelSize: Tokens.font.tiny

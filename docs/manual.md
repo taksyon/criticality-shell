@@ -2240,7 +2240,11 @@ commands. A row shows two lines of a command at the most: the key at its
 right end lays the whole of it out, line for line, and folds it back
 (the conversation stays where it is as the row grows). A tool with a
 long name, as a connector's are, has what it was called with under the
-name and not squeezed in beside it. What is said can be selected with the mouse, a
+name and not squeezed in beside it. A short word on how the work is
+going, which Claude sends between one tool and the next in a long turn,
+is a message where it was said, headed CLAUDE · UPDATE; the rest of
+what Claude says, the reply that ends the turn among it, is headed
+CLAUDE. What is said can be selected with the mouse, a
 paragraph or a block of code at a time, and copied with Ctrl+C. So can
 the rest of what is read on the plate, a line at a time: a message's
 time, a tool's row (as much of the command as the row shows), the

@@ -13,6 +13,11 @@ What it answers depends on how the prompt starts:
     fail ...   the turn ends in an error
     steps ...  a turn of six steps, half a second each: a tool, its
                result, a line of the reply; "steps 12 ..." makes twelve
+    meanwhile ... two tools with word on how it goes between them and
+               after them (the same words), sent as the CLI sends it (a
+               thinking block that carries the words, in a message that
+               marks it), thinking with no words before, and thinking
+               with words and no mark after
     agents ... an agent is sent to the background and the turn ends; three
                seconds on ("agents 8 ..." eight) the agent is done and its
                report is a turn of the CLI's own (its stdin has to be open
@@ -86,6 +91,24 @@ def say(words):
     out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": words}}})
     out({"type": "stream_event", "event": {"type": "content_block_stop"}})
     out({"type": "assistant", "message": {"content": [{"type": "text", "text": words}]}})
+
+
+def update(words):
+    """What the CLI sends when Claude tells you how a turn is going: a
+    thinking block that carries the words (streamed as thinking), in a
+    message that says which of its blocks is one."""
+    out({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "thinking", "thinking": ""}}})
+    out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": words}}})
+    out({"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": words + "\n\n", "signature": "x"}]}, "narration_block_indexes": [0]})
+    out({"type": "stream_event", "event": {"type": "content_block_stop"}})
+
+
+def thought(words=""):
+    """The CLI's thinking proper: a thinking block with no words, or (a
+    CLI set to show what it thought) with them, and not marked."""
+    out({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "thinking", "thinking": ""}}})
+    out({"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": words, "signature": "x"}]}})
+    out({"type": "stream_event", "event": {"type": "content_block_stop"}})
 
 
 def tool(ref, command, why=None, name="Bash", said=None):
@@ -327,6 +350,22 @@ def main():
         time.sleep(0.3)
         tool_done("why-3")
         say("Explained: " + text)
+        result()
+    elif text.startswith("meanwhile"):
+        # word along the way, as the CLI sends it: between two tools, a
+        # thinking block that carries words, marked; its thinking proper
+        # has none, or has them and no mark
+        thought()
+        tool("mean-1", "first")
+        time.sleep(0.3)
+        tool_done("mean-1")
+        update("Half way: the first is done and the second is going.")
+        tool("mean-2", "second")
+        time.sleep(0.3)
+        tool_done("mean-2")
+        thought("Weighing what to say of the two.")
+        update("Half way: the first is done and the second is going.")
+        say("Both done: " + text)
         result()
     elif text.startswith("agents"):
         tool("agent-1", "look into it")

@@ -547,6 +547,35 @@ def check_tool_row_says_what_it_is_for(rig):
         rig.move(600, 400)
 
 
+# who each of the conversation's rows of words says it is from
+WHO = """(function(p) {
+    const out = [];
+    for (const d of root.find(p, 'objectName', 'talkColumn').children) {
+        const who = d.role === 'you' || d.role === 'claude' ? root.find(d, 'objectName', 'who') : null;
+        if (who)
+            out.push(who.text);
+    }
+    return out;
+})(%s)""" % (PANE % "plate")
+
+
+def check_word_along_the_way_is_shown(rig):
+    """Word on how a turn is going (the CLI sends it as a thinking block that carries the words, in a message that marks it) is a row of the conversation where it was said, between the tools, marked as an update, and said again it is a row again; thinking proper is no row, with words or without. It is kept with the conversation."""
+    half = "Half way: the first is done and the second is going."
+    with scene(rig):
+        open_plate(rig, "code")
+        assert rig.probe("Assistant.code.send('meanwhile go')") is True
+        rig.wait_probe("Assistant.code.log.count > 0 && !Assistant.code.busy && Assistant.code.log.get(Assistant.code.log.count - 1).body", "Both done: meanwhile go", 15)
+        rig.settle(0.4)
+        said = rig.probe("(function(l) { const out = []; for (let i = 0; i < l.count; i++) out.push([l.get(i).role, l.get(i).role === 'tool' ? '' : l.get(i).tag, l.get(i).role === 'tool' ? '' : l.get(i).body]); return out; })(Assistant.code.log)")
+        assert said == [["you", "", "meanwhile go"], ["tool", "", ""], ["claude", "update", half], ["tool", "", ""], ["claude", "update", half],
+                        ["claude", "", "Both done: meanwhile go"]], said
+        assert rig.probe(WHO) == ["YOU", "CLAUDE · UPDATE", "CLAUDE · UPDATE", "CLAUDE"], rig.probe(WHO)
+        # kept with the conversation, marked as it was
+        kept = [[r["role"], r.get("tag", "")] for r in rig.probe("Assistant.code.dump().log") if r["role"] == "claude"]
+        assert kept == [["claude", "update"], ["claude", "update"], ["claude", ""]], kept
+
+
 def check_message_queued_behind_a_slow_turn(rig):
     """A message sent while a turn runs waits for it, then gets its own reply."""
     with scene(rig):

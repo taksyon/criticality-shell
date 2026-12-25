@@ -2428,9 +2428,12 @@ Singleton {
                     stream(m.event ?? {});
                 break;
             case "assistant":
-                if (!m.parent_tool_use_id)
-                    for (const b of m.message?.content ?? [])
-                        block(b);
+                if (!m.parent_tool_use_id) {
+                    // (which of its blocks are word to you on how the
+                    // turn is going, as the CLI marks them)
+                    const told = Array.isArray(m.narration_block_indexes) ? m.narration_block_indexes : [];
+                    (m.message?.content ?? []).forEach((b, i) => block(b, told.includes(i)));
+                }
                 break;
             case "user":
                 if (m.isReplay) {
@@ -2513,8 +2516,8 @@ Singleton {
         }
 
         // a finished block: the whole of a text (what was streamed, made
-        // sure of), or a tool going to work
-        function block(b: var): void {
+        // sure of), an update said along the way, or a tool going to work
+        function block(b: var, told = false): void {
             if (b.type === "text") {
                 const text = String(b.text ?? "");
                 if (live >= 0) {
@@ -2523,6 +2526,16 @@ Singleton {
                 } else if (text.trim() !== "" && !written.includes(text)) {
                     add("claude", text);
                     written = written.concat([text]);
+                }
+            } else if (b.type === "thinking" && told) {
+                // word on how the turn is going: the CLI sends it as a
+                // thinking block that carries the words, and says which
+                // (narration_block_indexes; thinking proper is not shown,
+                // words or none). A row of its own, marked as an update.
+                const text = String(b.thinking ?? "").trim();
+                if (text !== "") {
+                    endLive();
+                    add("claude", text, "update");
                 }
             } else if (b.type === "tool_use") {
                 endLive();
