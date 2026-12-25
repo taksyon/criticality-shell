@@ -3,9 +3,11 @@
 pointer resting on a file's or a folder's name too long for its row (the
 list) or its cell (the grid) brings up a tip with the whole name after the
 usual wait; a name shown whole brings none. The tip goes as the pointer
-leaves, at a press (and the click still picks the row), with the menu up,
-over the rename field and as the list scrolls."""
+leaves, while a button is held on it or a drag is out (and the click
+still picks the row), with the menu up, over the rename field and as the
+list scrolls. Escape with the tip up is still the pane's."""
 
+import json
 import os
 import time
 
@@ -83,8 +85,9 @@ def _open(rig):
 
 def check_list_tip_shows_a_cut_name_whole(rig):
     """The list: the long name's tip, none on the short one, gone on
-    leaving, at a press (the click still picks the row), with the menu up,
-    over the rename field and while the list scrolls."""
+    leaving, while a button is held and while a drag is out, at a press
+    (the click still picks the row), Escape with it up still the pane's,
+    with the menu up, over the rename field and while the list scrolls."""
     mark = rig.mark()
     d = _open(rig)
     try:
@@ -100,12 +103,39 @@ def check_list_tip_shows_a_cut_name_whole(rig):
         rig.move(*_name_at(rig, SHORT))
         _shows_none(rig, "on a name shown whole")
 
-        # a press takes it down, and the click is the row's
+        # a button held on the name: gone, and not back while it is down
+        # (longer than the wait); pulled on into a drag, still none
         _hover_for_tip(rig, LONG_FILE)
+        at = rig.pointer.pos
+        rig.pointer.press()
+        try:
+            rig.wait_for(lambda: _tip(rig) is None, 1, what="the tip gone at the press")
+            _shows_none(rig, "with the button held on the name")
+            # (along the name: the pointer stays on it, past the threshold)
+            rig.pointer.glide(at[0] + 30, at[1], steps=10)
+            rig.wait_probe(HERE + ".dragOn", True, 2)
+            _shows_none(rig, "with a drag out")
+        finally:
+            # (let go on its own pane: no drop)
+            rig.pointer.release()
+        rig.wait_probe(HERE + ".dragOn", False, 2)
+        rig.wait_for(lambda: _tip(rig) == LONG_FILE, 4, what="the tip back after the drag")
+        rig.move(*at)
+
+        # a press takes it down, and the click is the row's
+        rig.wait_for(lambda: _tip(rig) == LONG_FILE, 4, what="the tip before the click")
         rig.click()
         rig.wait_probe(HERE + ".currentPath", os.path.join(d, LONG_FILE), 3)
         # (it may come back while the pointer rests there, after its wait)
         rig.wait_for(lambda: _tip(rig) == LONG_FILE, 4, what="the tip back after the click")
+
+        # Escape with the tip up is the pane's: it ends the pick, and the
+        # tip, which it is not for, stays
+        rig.probe("%s.setChosen({%s: true, %s: true})" % (HERE, json.dumps(os.path.join(d, LONG_FILE)), json.dumps(os.path.join(d, SHORT))))
+        rig.wait_probe(HERE + ".nChosen", 2, 2)
+        assert _tip(rig) == LONG_FILE, "the tip went with the pick"
+        rig.key_until("Escape", lambda: rig.probe(HERE + ".nChosen") == 0, what="Escape ending the pick with the tip up")
+        assert _tip(rig) == LONG_FILE, "Escape took the tip down"
 
         # over the rename field: none
         # (the field taken out and put away through the pane: this is about

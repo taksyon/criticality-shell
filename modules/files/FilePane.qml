@@ -1740,6 +1740,10 @@ Item {
             property Txt over: null
 
             objectName: "filesNameTip"
+            // not on Escape: that is the pane's, to back out one thing at
+            // a time (a tip has no focus, so it does not see the key today:
+            // this keeps it so)
+            closePolicy: T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
             want: over !== null && over.truncated && !mouseTap.pressed && !pane.dragOn && pane.editing !== "rename" && !(pane.win?.menu?.visible ?? false) && !scrollQuiet.running
             text: over?.text ?? ""
         }
