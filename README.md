@@ -136,7 +136,8 @@ flicker of bad signal before they lock on.
 - **Auxiliary console**, run down from the top on a servo rail that locks
   home: overview, a tape deck with
   reels and VU meters, a performance board, weather, the operator's record
-  and the simulator; a second click on a page's key raises it.
+  and the simulator; a second click on the lit page key puts the console
+  away.
   ([manual](docs/manual.md#dashboard))
 - **Terminal tray**: a real terminal that ejects from under the console and
   keeps its session. ([manual](docs/manual.md#terminal-tray))

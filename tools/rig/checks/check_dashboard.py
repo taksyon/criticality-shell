@@ -602,10 +602,7 @@ def check_second_click_on_a_tab_closes(rig):
         rig.wait_probe("ShellState.dashboardTab", 3, 5)
         time.sleep(0.5)
         assert rig.probe("ShellState.dashboardOpen") is True, "opening on a page over IPC put the dashboard away"
-        rig.click(*_tab_key(rig, "operator"))
-        rig.wait_probe("ShellState.dashboardTab", 4, 5)
-        assert rig.probe("ShellState.dashboardOpen") is True
-        rig.click(*_tab_key(rig, "operator"))
+        rig.click(*_tab_key(rig, "weather"))
         rig.wait_probe("ShellState.dashboardOpen", False, 5)
         rig.wait_plate("dashboard", False, 5)
 
