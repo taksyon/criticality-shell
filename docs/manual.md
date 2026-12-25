@@ -5153,7 +5153,11 @@ show drawn a few pixels to one side, a thin line of colour along the cut)
 and once more as it locks; nothing on it fades or dims. Type to search: every word
 has to match, a match at the start of the name or of a word in it ranks
 first, and the apps you launch most come first among equals. With nothing
-typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
+typed, the list is in order of use. The search and the list are kept in
+C++ (`AppCatalogue`, `LauncherModel`): a keystroke over a catalogue of
+1,500 apps takes about a millisecond, the rows it keeps stay where they
+are drawn, and a package switch that brings in a thousand apps at once is
+taken in with one sort, not one per app. The arrows, Tab or Ctrl+J/K pick, Enter
 launches, Esc or a click elsewhere puts it away, and so does the wheel (or
 two fingers on the touchpad) turned anywhere beside the plates on the
 launcher's own screen, over a window, say (on another screen only a click
@@ -6614,6 +6618,8 @@ awkward at:
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
 | `FolderTrust` | The folders the editor's servers and formatters may run in, by real path, set from `services/EditorTrust`; the language pool, the language client and the formatter start nothing outside them. |
 | `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |
+| `AppCatalogue` | The launcher's search over the desktop entries: what each is searched by (name, generic name, keywords, id, comment), read once and again only when the entry changes, ranked word by word with the launches counted; a scan that brings many entries in is put in order once. |
+| `LauncherModel` | The launcher's rows: the sums and conversions QML works out, the apps from the catalogue, then windows, files and the web, changed in place a keystroke at a time (rows moved, put in, taken out) so the list keeps its delegates. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 

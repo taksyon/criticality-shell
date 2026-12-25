@@ -11,7 +11,7 @@ right: fix the line in the same change.
 - QML draws, C++ computes: parsing, sorting, diffing, file and process I/O, and anything over a few hundred items go in `plugin/src`, exposed as properties, signals and models. JS in QML is glue only.
 - Nothing ticks unseen: a Timer, FrameAnimation or polling Process runs only while something visible consumes it. Plugin pollers follow this with a gate property (`ProcessMonitor.running`, `AudioMeter.active`).
 - Anything that changes faster than about 1 Hz goes in a small overlay surface (`components/Lift.qml`, `components/AmbientWindow.qml`), not the frame window.
-- Lists over about 50 rows: `ListView` over a model; streamed or large: a C++ `QAbstractListModel` updated row by row (`plugin/src/dirmodel.h` is the existing example).
+- Lists over about 50 rows: `ListView` over a model; streamed or large: a C++ `QAbstractListModel` updated row by row (`plugin/src/dirmodel.h`; `plugin/src/launchermodel.h` diffs the new rows against the old by a key, moving, putting in and taking out). Trap: a binding over `DesktopEntries.applications.values` runs once for every entry a scan brings in (1,500 entries froze the shell for 40 s when two such bindings sorted all of them each time): read `Apps.entries`, which `AppCatalogue` puts in order once a scan.
 - Nothing heavy on the GUI thread (writes or JSON over a few KB, process-output parsing).
 - State goes through `services/StateFile.qml`, one writer per file. Layer surfaces stay in the core process.
 - Keep files under about 800 lines; inline components move to their own file. A change that could cost CPU comes with a measurement.

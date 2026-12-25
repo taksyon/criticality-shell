@@ -90,3 +90,4 @@ right: fix the line in the same change.
 - An interrupted flash leaves its values: clear before restarting (components/RailLock.qml `clear()`).
 - A long-lived child process is started under `setpriv --pdeathsig TERM` so it dies with the shell (Sounds.qml notes the shell wrapper must take its child with it).
 - `Lift`'s face must hold nothing that takes input: its small window passes the pointer through.
+- In an inline delegate component, an id of the file (the launcher's header `title`) is found before the delegate's own role of that name: write `row.title`, not `title` (modules/launcher/Launcher.qml `Row_`; the warning is "Unable to assign Txt to QString").
