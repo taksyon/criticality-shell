@@ -224,6 +224,27 @@ Singleton {
         commitDiff = "";
     }
 
+    // what was done is said for a few seconds, then the header goes back to
+    // the branch and the counts (an error stays until the next action or
+    // REFRESH: it may need reading)
+    onNoticeChanged: {
+        if (notice !== "")
+            noticeFade.restart();
+    }
+    Timer {
+        id: noticeFade
+
+        interval: 6000
+        onTriggered: root.notice = ""
+    }
+
+    // REFRESH or F5: read again, and let go of what the last action said
+    function reread(): void {
+        error = "";
+        notice = "";
+        refresh();
+    }
+
     // ---- reading ------------------------------------------------------------
     function refresh(): void {
         if (!repo)
@@ -267,15 +288,35 @@ Singleton {
                     const path = parts.slice(skip).join(" ");
                     const orig = s[0] === "2" ? t[++i] : "";
                     if (s[0] === "u") {
-                        fs.push({ path: path, orig: "", code: "U", area: "unstaged" });
+                        fs.push({
+                            path: path,
+                            orig: "",
+                            code: "U",
+                            area: "unstaged"
+                        });
                         continue;
                     }
                     if (xy[0] !== ".")
-                        fs.push({ path: path, orig: orig, code: xy[0], area: "staged" });
+                        fs.push({
+                            path: path,
+                            orig: orig,
+                            code: xy[0],
+                            area: "staged"
+                        });
                     if (xy[1] !== ".")
-                        fs.push({ path: path, orig: "", code: xy[1], area: "unstaged" });
+                        fs.push({
+                            path: path,
+                            orig: "",
+                            code: xy[1],
+                            area: "unstaged"
+                        });
                 } else if (s[0] === "?") {
-                    fs.push({ path: s.slice(2), orig: "", code: "?", area: "untracked" });
+                    fs.push({
+                        path: s.slice(2),
+                        orig: "",
+                        code: "?",
+                        area: "untracked"
+                    });
                 }
             }
             root.files = fs;
@@ -373,7 +414,10 @@ Singleton {
             const fs = [];
             for (let i = 0; i + 1 < t.length; i += 2) {
                 if (t[i] !== "")
-                    fs.push({ code: t[i], path: t[i + 1] });
+                    fs.push({
+                        code: t[i],
+                        path: t[i + 1]
+                    });
             }
             root.commitFiles = fs;
         });

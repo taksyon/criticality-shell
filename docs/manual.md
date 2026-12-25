@@ -1631,7 +1631,9 @@ under control.
 - **HISTORY**: the last 300 commits, newest first. Pick one for its files
   and its diff.
 - REFRESH (or F5) reads it all again. The header says the branch, its
-  upstream with how far ahead and behind, and what git said went wrong.
+  upstream with how far ahead and behind, and the counts. After an action
+  it says what was done for a few seconds, or what git said went wrong
+  until the next action or REFRESH.
 
 It is safe by construction. Every git call is a list of arguments run
 straight (no shell, nothing put together as a string), paths come after

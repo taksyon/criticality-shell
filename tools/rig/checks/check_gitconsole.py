@@ -173,6 +173,14 @@ def check_git_console_on_a_repository_of_its_own(rig):
         _settled(rig)
         assert "main" in _git(top, "branch", "--format=%(refname:short)").split()
 
+        # REFRESH lets go of what the last action said, so the header shows
+        # the branch again
+        assert rig.probe("GitConsole.createBranch('-x')") is False
+        rig.wait_for(lambda: rig.spot("text", "NOT A BRANCH NAME: -x", top=PANE), 10, what="the error in the header")
+        _click(rig, "REFRESH")
+        rig.wait_probe("GitConsole.error === '' && GitConsole.notice === ''", True, 10)
+        rig.wait_for(lambda: rig.spot("text", "  ·  ".join(["ON main", "NO UPSTREAM", "0 STAGED", "0 CHANGED", "0 UNTRACKED"]), top=PANE), 10, what="the branch in the header")
+
         # a discard held: the file goes back
         with open(os.path.join(top, "core.txt"), "w") as f:
             f.write("scram\n")

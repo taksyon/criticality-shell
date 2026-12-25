@@ -144,7 +144,7 @@ Item {
         focus: true
         Keys.onPressed: e => {
             if (e.key === Qt.Key_F5) {
-                GitConsole.refresh();
+                GitConsole.reread();
                 e.accepted = true;
             }
         }
@@ -227,7 +227,7 @@ Item {
                 enabled: GitConsole.repo !== ""
                 onClicked: {
                     Sounds.play("tab");
-                    GitConsole.refresh();
+                    GitConsole.reread();
                 }
             }
         }
@@ -386,7 +386,9 @@ Item {
                                 const fs = GitConsole.files.filter(f => f.area === area);
                                 if (fs.length === 0)
                                     continue;
-                                rows.push({ head: title + "  " + fs.length });
+                                rows.push({
+                                    head: title + "  " + fs.length
+                                });
                                 for (const f of fs)
                                     rows.push(f);
                             }
