@@ -179,7 +179,7 @@ def check_every_way_between_two_cells(rig):
         rig.write_config({"bar": {"width": 52, "workspaces": STOCK}})
 
 
-def check_pulse_keeps_its_length(rig):
+def check_spark_keeps_its_length(rig):
     """What is drawn of the line, held at places along a long way: one side
     long at each, whatever legs it lies over."""
     _bar(rig, True)
