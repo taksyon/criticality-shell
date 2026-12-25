@@ -208,7 +208,7 @@ Column {
             font.family: root.face
             font.pixelSize: root.px
             font.weight: Font.Medium
-            renderType: TextEdit.NativeRendering
+            renderType: Zoom.renderType(prose)
             readOnly: true
             selectByMouse: true
             selectionColor: root.selection
@@ -272,7 +272,7 @@ Column {
                 color: Colours.displayText
                 font.family: root.codeFace
                 font.pixelSize: root.codePx
-                renderType: TextEdit.NativeRendering
+                renderType: Zoom.renderType(codeText)
                 readOnly: true
                 selectByMouse: true
                 selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)

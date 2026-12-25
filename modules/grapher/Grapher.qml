@@ -394,7 +394,7 @@ AppWindow {
             verticalAlignment: TextInput.AlignVCenter
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.tiny
-            renderType: Text.NativeRendering
+            renderType: Zoom.renderType(box)
             clip: true
             onEditingFinished: field.given(text.trim())
             onAccepted: field.entered(text.trim())

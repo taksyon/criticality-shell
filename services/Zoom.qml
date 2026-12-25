@@ -30,6 +30,19 @@ Singleton {
     readonly property real most: 3
     readonly property list<real> stops: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 
+    // How text is drawn where `item` is: for the screen's pixels, or from
+    // outlines in a zoomed app window, where type for the pixels would be
+    // magnified soft. Every text item an app window can hold takes its
+    // renderType from here (`renderType: Zoom.renderType(id)`), so that a
+    // selection drawn over text (the assistant's) matches the text it
+    // covers. `any` first: while no window is zoomed, no item looks up its
+    // window. An app window is known by its `appZoom`: other windows have
+    // a `zoom` of their own (the lens's, the map's, the cheat sheet's).
+    function renderType(item: Item): int {
+        if (!any || !item)
+            return Text.NativeRendering;
+        return (item.QsWindow.window?.appZoom ?? 1) !== 1 ? Text.CurveRendering : Text.NativeRendering;
+    }
     function factor(key: string): real {
         return factors[key] ?? 1;
     }

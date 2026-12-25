@@ -122,11 +122,11 @@ AppWindow {
 
                     // the height the panel leaves its content (the panel takes
                     // its height from what it holds, so not parent.height)
-                    readonly property real room: win.height - Tokens.s(20) - panel.headerHeight - panel.padding * 2
+                    readonly property real room: win.stageHeight - Tokens.s(20) - panel.headerHeight - panel.padding * 2
 
                     // (from the window, not the body: the panel's implicit
                     // width is the body's, which would come round again)
-                    width: win.width - Tokens.s(20) - panel.padding * 2
+                    width: win.stageWidth - Tokens.s(20) - panel.padding * 2
                     spacing: Tokens.s(10)
 
                     Row {

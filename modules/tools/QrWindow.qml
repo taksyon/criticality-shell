@@ -52,7 +52,7 @@ AppWindow {
                 Rectangle {
                     visible: win.making
                     anchors.horizontalCenter: parent.horizontalCenter
-                    readonly property real side: Math.min(parent.width, win.height - Tokens.s(260))
+                    readonly property real side: Math.min(parent.width, win.stageHeight - Tokens.s(260))
                     width: side
                     height: side
                     color: "white"

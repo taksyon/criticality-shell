@@ -353,7 +353,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
                     SetCombo {
                         objectName: "archiveFolder"
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(Tokens.s(200), win.width - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 5 - Tokens.s(110) * 3 - Tokens.s(150))
+                        width: Math.max(Tokens.s(200), win.stageWidth - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 5 - Tokens.s(110) * 3 - Tokens.s(150))
                         options: [
                             {
                                 v: "",
@@ -367,7 +367,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
 
                 Item {
                     width: parent.width
-                    height: win.height - Tokens.s(10) * 2 - Tokens.s(34) - Tokens.s(14) * 2 - Tokens.s(40) * 2 - Tokens.s(34) - Tokens.s(10) * 3 - Tokens.s(16)
+                    height: win.stageHeight - Tokens.s(10) * 2 - Tokens.s(34) - Tokens.s(14) * 2 - Tokens.s(40) * 2 - Tokens.s(34) - Tokens.s(10) * 3 - Tokens.s(16)
 
                     GridView {
                         id: grid
@@ -584,7 +584,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
 
                     Txt {
                         objectName: "archiveConfirm"
-                        width: win.width - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 5 - Tokens.s(110) * 5
+                        width: win.stageWidth - Tokens.s(10) * 2 - Tokens.s(14) * 2 - Tokens.s(8) * 5 - Tokens.s(110) * 5
                         height: Tokens.s(40)
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideMiddle

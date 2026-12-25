@@ -283,7 +283,7 @@ Item {
                 selectedTextColor: Colours.displayText
                 font.family: Tokens.font.mono
                 font.pixelSize: Tokens.font.body
-                renderType: TextEdit.NativeRendering
+                renderType: Zoom.renderType(box)
                 selectByMouse: true
                 persistentSelection: true
                 // The box holds the draft while it is on show: filled as

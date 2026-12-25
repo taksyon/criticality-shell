@@ -854,7 +854,7 @@ Item {
                     tabStopDistance: Math.max(1, doc.tabWidth) * buffer.charWidth
                     persistentSelection: true
                     selectByMouse: true
-                    renderType: Text.NativeRendering
+                    renderType: Zoom.renderType(edit)
 
                     Keys.onPressed: event => {
                         if (buffer.keys(event) || buffer.pane.commonKeys(event))

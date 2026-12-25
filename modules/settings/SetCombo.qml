@@ -100,6 +100,8 @@ T.ComboBox {
     }
 
     contentItem: T.TextField {
+        id: shown
+
         leftPadding: 0
         rightPadding: 0
         text: root.editable ? root.editText : root.displayText
@@ -117,7 +119,7 @@ T.ComboBox {
         verticalAlignment: TextInput.AlignVCenter
         font.family: Tokens.font.mono
         font.pixelSize: Tokens.font.small
-        renderType: Text.NativeRendering
+        renderType: Zoom.renderType(shown)
         clip: true
     }
 

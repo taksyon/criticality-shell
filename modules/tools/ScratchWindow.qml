@@ -62,7 +62,7 @@ AppWindow {
             Column {
                 id: col
 
-                readonly property real boxHeight: Math.max(Tokens.s(80), (win.height - Tokens.s(280) - ops.height) / 2)
+                readonly property real boxHeight: Math.max(Tokens.s(80), (win.stageHeight - Tokens.s(280) - ops.height) / 2)
 
                 width: parent.width
                 spacing: Tokens.s(8)

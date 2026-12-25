@@ -74,7 +74,7 @@ T.SpinBox {
             horizontalAlignment: TextInput.AlignRight
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.small
-            renderType: Text.NativeRendering
+            renderType: Zoom.renderType(input)
             clip: true
         }
         Txt {

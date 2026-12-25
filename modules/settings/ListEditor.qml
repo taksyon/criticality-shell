@@ -170,7 +170,7 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     font.family: Tokens.font.mono
                     font.pixelSize: Tokens.font.small
-                    renderType: Text.NativeRendering
+                    renderType: Zoom.renderType(word)
                     clip: true
                     onActiveFocusChanged: if (activeFocus)
                         list.currentIndex = row.index

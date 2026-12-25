@@ -82,11 +82,18 @@ FloatingWindow {
 
     // The zoom: what the content is laid out at and drawn by (1: as
     // designed). Kept by app, or by title for a window with no app.
+    // (Not `zoom`: Zoom.renderType knows an app window by this name, and
+    // other windows have a zoom of their own, the lens's, the map's.)
     readonly property string zoomKey: app || title
-    readonly property real zoom: Zoom.factor(zoomKey)
+    readonly property real appZoom: Zoom.factor(zoomKey)
     // the stage the content is on, and the pinch over it: for the rig,
     // which drives the pinch's handler as a touchpad would
     readonly property Item zoomStage: stage
+    // The size the content is laid out at: the window's over the zoom.
+    // What sizes itself by the window reads these, not the window's own
+    // width and height, which are the zoom times larger than its room.
+    readonly property real stageWidth: stage.width
+    readonly property real stageHeight: stage.height
     readonly property PinchHandler pinch: pincher
     // the readout is on show
     readonly property bool zoomShown: readout.shown
@@ -101,7 +108,7 @@ FloatingWindow {
 
         window: frame
         plate: frame.shapePlate
-        zoom: frame.zoom
+        zoom: frame.appZoom
     }
     // (blur too stays behind the plate, not the clear room round it)
     Region {
@@ -123,12 +130,12 @@ FloatingWindow {
         visible: shaper.active
         x: shaper.at.x
         y: shaper.at.y
-        width: (frame.shapePlate?.width ?? 0) * frame.zoom
-        height: (frame.shapePlate?.height ?? 0) * frame.zoom
-        tl: (frame.shapePlate?.tl ?? 0) * frame.zoom
-        tr: (frame.shapePlate?.tr ?? 0) * frame.zoom
-        br: (frame.shapePlate?.br ?? 0) * frame.zoom
-        bl: (frame.shapePlate?.bl ?? 0) * frame.zoom
+        width: (frame.shapePlate?.width ?? 0) * frame.appZoom
+        height: (frame.shapePlate?.height ?? 0) * frame.appZoom
+        tl: (frame.shapePlate?.tl ?? 0) * frame.appZoom
+        tr: (frame.shapePlate?.tr ?? 0) * frame.appZoom
+        br: (frame.shapePlate?.br ?? 0) * frame.appZoom
+        bl: (frame.shapePlate?.bl ?? 0) * frame.appZoom
         color: Colours.base
         borderWidth: 0
     }
@@ -140,9 +147,9 @@ FloatingWindow {
     FocusScope {
         id: stage
 
-        width: frame.width / frame.zoom
-        height: frame.height / frame.zoom
-        scale: frame.zoom
+        width: frame.width / frame.appZoom
+        height: frame.height / frame.appZoom
+        scale: frame.appZoom
         transformOrigin: Item.TopLeft
         focus: true
 
@@ -156,9 +163,9 @@ FloatingWindow {
 
             target: null
             onActiveChanged: if (active)
-                from = frame.zoom
+                from = frame.appZoom
             onScaleChanged: delta => {
-                from = (active ? from : frame.zoom) * delta;
+                from = (active ? from : frame.appZoom) * delta;
                 Zoom.set(frame.zoomKey, from);
                 readout.show();
             }
@@ -187,7 +194,7 @@ FloatingWindow {
     ZoomReadout {
         id: readout
 
-        zoom: frame.zoom
+        zoom: frame.appZoom
         held: pincher.active
     }
 

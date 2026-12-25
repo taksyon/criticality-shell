@@ -1114,7 +1114,7 @@ Item {
         wrapMode: pick.of?.wrapMode ?? TextEdit.NoWrap
         horizontalAlignment: pick.of?.horizontalAlignment ?? TextEdit.AlignLeft
         verticalAlignment: pick.of?.verticalAlignment ?? TextEdit.AlignTop
-        renderType: TextEdit.NativeRendering
+        renderType: pick.of?.renderType ?? TextEdit.NativeRendering
         color: "transparent"
         selectedTextColor: "transparent"
         selectionColor: Colours.alpha(pick.glass ? Colours.displayCoolant : Colours.coolant, 0.35)
@@ -2524,7 +2524,7 @@ Item {
                         font.family: root.messageFace
                         font.pixelSize: root.messagePx
                         font.weight: Font.Medium
-                        renderType: TextEdit.NativeRendering
+                        renderType: Zoom.renderType(said)
                         readOnly: true
                         selectByMouse: true
                         selectionColor: Colours.alpha(Colours.coolant, 0.35)
@@ -3812,7 +3812,7 @@ Item {
                                 font.family: Tokens.font.mono
                                 font.pixelSize: Tokens.font.tiny
                                 font.weight: Font.Medium
-                                renderType: TextInput.NativeRendering
+                                renderType: Zoom.renderType(nameEdit)
                                 selectByMouse: true
                                 maximumLength: 120
                                 onAccepted: chipName.done(true, true)

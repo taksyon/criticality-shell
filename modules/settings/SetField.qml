@@ -52,7 +52,7 @@ T.TextField {
     verticalAlignment: TextInput.AlignVCenter
     font.family: Tokens.font.mono
     font.pixelSize: Tokens.font.small
-    renderType: Text.NativeRendering
+    renderType: Zoom.renderType(root)
     clip: true
 
     Txt {
