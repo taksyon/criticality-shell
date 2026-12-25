@@ -1,0 +1,353 @@
+# tools/rig/checks/check_shiftlog_sync.py
+"""The shift log's SYNC (ShiftLog.sync, services/shiftlog-sync.sh): work
+orders carried between two machines through a file in scratch clones of
+a scratch bare remote, merged both ways, the newer edit winning, a scrap
+carried over, a git-crypt locked file refused, a checkout with other
+changes not pulled, and a refused push rebased and pushed again."""
+
+import json
+import os
+import subprocess
+
+from rig import RigError
+
+RIG = {"group": "shiftlog-sync", "timeout": 240}
+
+PANE = "ShiftLog.pane"
+FILE = "private/shiftlog.json"
+LOCKED = b"\0GITCRYPT\0" + bytes(range(1, 40))
+
+
+def _env(rig):
+    # (none of the machine's git config: no signing, no hooks of the user's)
+    env = dict(os.environ)
+    env.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "HOME": rig.home,
+                "GIT_TERMINAL_PROMPT": "0"})
+    return env
+
+
+def _git(rig, cwd, *args):
+    r = subprocess.run(["git", *args], cwd=cwd, env=_env(rig), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise AssertionError("git %s in %s: %s" % (" ".join(args), cwd, r.stderr.strip()))
+    return r.stdout
+
+
+def _world(rig, tag):
+    """A scratch bare remote and two clones of it, A and B, each with an
+    identity of its own (the shell's scratch HOME has none)."""
+    top = os.path.join(rig.home, "sync-" + tag)
+    os.makedirs(top)
+    bare = os.path.join(top, "remote.git")
+    _git(rig, top, "init", "-q", "--bare", "-b", "main", bare)
+    w = {"bare": bare}
+    for name in ("a", "b"):
+        d = os.path.join(top, name)
+        _git(rig, top, "clone", "-q", bare, d)
+        _git(rig, d, "config", "user.name", "machine " + name)
+        _git(rig, d, "config", "user.email", name + "@rig.invalid")
+        _git(rig, d, "checkout", "-q", "-B", "main")
+        w[name] = d
+    with open(os.path.join(w["a"], "README"), "w") as f:
+        f.write("dotfiles\n")
+    _git(rig, w["a"], "add", "README")
+    _git(rig, w["a"], "commit", "-q", "-m", "start")
+    _git(rig, w["a"], "push", "-q", "-u", "origin", "main")
+    _git(rig, w["b"], "pull", "-q", "origin", "main")
+    _git(rig, w["b"], "branch", "-q", "-u", "origin/main")
+    for name in ("a", "b"):
+        os.makedirs(os.path.join(w[name], "private"), exist_ok=True)
+    return w
+
+
+def _order(oid, title, at, **more):
+    o = {"id": oid, "title": title, "description": "", "priority": "normal", "estimate": "", "open": True,
+         "created": at, "closed": 0, "changed": at, "summary": "", "shots": []}
+    o.update(more)
+    return o
+
+
+SEEN = "[ShiftLog.orders.map(o => o.id + '|' + o.title).sort(), ShiftLog.scrapped.map(g => g.id).sort()]"
+
+
+def _seen(state):
+    return [sorted(o["id"] + "|" + o["title"] for o in state.get("orders", [])),
+            sorted(g["id"] for g in state.get("scrapped", []))]
+
+
+def _load(rig, state):
+    """The shell as one machine: its state file (the log and orders it
+    holds) as given, read."""
+    rig.wait_probe("ShiftLog.loaded", True)
+    if rig.read_state("shiftlog.json") is None:
+        # (the shell watches the file once there is one: its own first
+        # write makes it)
+        rig.ipc("shiftlog", "add", "the first note")
+        rig.wait_for(lambda: rig.read_state("shiftlog.json") is not None, what="the log's file")
+    state = dict({"log": {}, "orders": [], "scrapped": []}, **state)
+
+    def taken():
+        rig.write_state("shiftlog.json", state)
+        try:
+            rig.wait_probe(SEEN, _seen(state), 1.5)
+        except RigError:
+            return False
+        return True
+
+    rig.wait_for(taken, 20, what="the shell to read the log's file")
+
+
+def _saved(rig):
+    """The shell's state file once it holds what the shell does: the
+    machine's state, to load again later."""
+    want = rig.probe(SEEN)
+
+    def ok():
+        s = rig.read_state("shiftlog.json")
+        return s if s is not None and _seen(s) == want else None
+
+    return rig.wait_for(ok, 10, what="the state file to be written")
+
+
+def _machine(rig, clone, state):
+    path = os.path.join(clone, FILE)
+    rig.write_config({"shiftlog": {"sync": path}})
+    rig.wait_probe("ShiftLog.syncFile", path)
+    _load(rig, state)
+
+
+def _sync(rig):
+    """A sync, to its end: what `shiftlog synced` then says."""
+    said = rig.ipc("shiftlog", "sync")
+    assert said.startswith("syncing with "), said
+    rig.wait_probe("ShiftLog.syncing", False, 60)
+    return rig.ipc("shiftlog", "synced")
+
+
+def _remote(rig, w):
+    return json.loads(_git(rig, w["bare"], "show", "main:" + FILE))
+
+
+def _ids(state):
+    return sorted(o["id"] for o in state["orders"])
+
+
+def check_sync_is_off_without_the_setting(rig):
+    rig.write_config({"shiftlog": {"sync": ""}})
+    rig.wait_probe("ShiftLog.syncFile", "")
+    assert rig.ipc("shiftlog", "sync") == "no file to sync with: set shiftlog.sync"
+    said = rig.ipc("shiftlog", "synced")
+    assert said == "NOT SYNCED: no file to sync with: set shiftlog.sync", said
+    rig.ipc("shiftlog", "open")
+    key = "root.find(%s, 'objectName', 'shiftSync').visible" % PANE
+    # (the probe finds only what is shown)
+    rig.wait_probe(key.replace(".visible", " === null"), True)
+    rig.wait_probe("%s !== null" % PANE, True)
+    rig.write_config({"shiftlog": {"sync": "~/notes/shiftlog.json"}})
+    rig.wait_probe("ShiftLog.syncFile", rig.home + "/notes/shiftlog.json")
+    rig.wait_probe(key, True)
+    # (a directory that is not a git checkout)
+    os.makedirs(os.path.join(rig.home, "notes"), exist_ok=True)
+    said = _sync(rig)
+    assert said == "NOT SYNCED: %s/notes is not in a git checkout" % rig.home, said
+    rig.wait_probe("root.find(%s, 'objectName', 'shiftSyncWhy').visible" % PANE, True)
+    rig.ipc("shiftlog", "close")
+    rig.write_config({"shiftlog": {"sync": ""}})
+
+
+def check_sync_merges_two_machines_both_ways(rig):
+    w = _world(rig, "both")
+    a = {"orders": [_order("a1", "replace the fan", 1797900000000, shots=["shot-20261221-183000-4242.png"]),
+                    _order("a2", "panels: the clock drifts", 1797900001000)]}
+    b = {"orders": [_order("b1", "oil the hinge", 1797900002000)]}
+    mark = rig.mark()
+
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert said == "SYNCED: pushed", said
+    a = _saved(rig)
+    there = _remote(rig, w)
+    assert _ids(there) == ["a1", "a2"], there
+    assert there["scrapped"] == []
+    # the repo's file: the state file's format, keys in a fixed order
+    text = _git(rig, w["bare"], "show", "main:" + FILE)
+    assert text.endswith("}\n") and text == json.dumps(there, indent=1, ensure_ascii=False) + "\n", text
+    assert list(there["orders"][0]) == ["id", "title", "description", "priority", "estimate", "open", "created",
+                                        "closed", "changed", "summary", "shots"], there["orders"][0]
+    subject = _git(rig, w["bare"], "log", "-1", "--format=%s", "main").strip()
+    assert subject.startswith("shift log: sync from "), subject
+    touched = _git(rig, w["bare"], "show", "--format=", "--name-only", "main").split()
+    assert touched == [FILE], touched
+
+    _machine(rig, w["b"], b)
+    said = _sync(rig)
+    assert said == "SYNCED: pushed", said
+    b = _saved(rig)
+    assert _ids(b) == ["a1", "a2", "b1"], b
+    # (the picture's name travels; the file stays on the machine it is on)
+    assert [o["shots"] for o in b["orders"] if o["id"] == "a1"] == [["shot-20261221-183000-4242.png"]]
+    assert _ids(_remote(rig, w)) == ["a1", "a2", "b1"]
+
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert said == "SYNCED", said
+    assert _ids(_saved(rig)) == ["a1", "a2", "b1"]
+    said = _sync(rig)
+    assert said == "UP TO DATE", said
+    assert not rig.log_errors(since=mark)
+
+
+def check_sync_takes_the_newer_edit(rig):
+    w = _world(rig, "edit")
+    _machine(rig, w["a"], {"orders": [_order("e1", "the fan", 1797900000000), _order("e2", "the pump", 1797900000000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    a = _saved(rig)
+    _machine(rig, w["b"], {})
+    # (nothing of its own to push: it only takes A's)
+    assert _sync(rig) == "SYNCED"
+    b = _saved(rig)
+
+    # A changes e1 first, B after it: B's is newer, and wins on A
+    _machine(rig, w["a"], a)
+    rig.ipc("shiftlog", "retitle", "e1", "the fan, as A has it")
+    a = _saved(rig)
+    _machine(rig, w["b"], b)
+    rig.ipc("shiftlog", "retitle", "e1", "the fan, as B has it")
+    assert _sync(rig) == "SYNCED: pushed"
+    b = _saved(rig)
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert said.startswith("SYNCED"), said
+    a = _saved(rig)
+    assert [o["title"] for o in a["orders"] if o["id"] == "e1"] == ["the fan, as B has it"], a
+
+    # and one changed here after the remote's version: this one wins there
+    rig.ipc("shiftlog", "retitle", "e2", "the pump, newer here")
+    assert _sync(rig) == "SYNCED: pushed"
+    there = _remote(rig, w)
+    assert [o["title"] for o in there["orders"] if o["id"] == "e2"] == ["the pump, newer here"], there
+    _machine(rig, w["b"], b)
+    _sync(rig)
+    b = _saved(rig)
+    assert {o["id"]: o["title"] for o in b["orders"]} == {"e1": "the fan, as B has it", "e2": "the pump, newer here"}, b
+
+
+def check_sync_carries_a_scrap(rig):
+    w = _world(rig, "scrap")
+    _machine(rig, w["a"], {"orders": [_order("s1", "hung by mistake", 1797900000000),
+                                      _order("s2", "keep this one", 1797900000000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    _machine(rig, w["b"], {})
+    # (nothing of its own to push: it only takes A's)
+    assert _sync(rig) == "SYNCED"
+    b = _saved(rig)
+    assert _ids(b) == ["s1", "s2"]
+
+    _machine(rig, w["a"], _remote(rig, w))
+    assert rig.ipc("shiftlog", "scrap", "s1").startswith("scrapped")
+    assert _sync(rig) == "SYNCED: pushed"
+    there = _remote(rig, w)
+    assert _ids(there) == ["s2"] and [g["id"] for g in there["scrapped"]] == ["s1"], there
+
+    # B still has it hanging: the scrap is newer, so it goes here too and
+    # is not brought back to the remote
+    _machine(rig, w["b"], b)
+    said = _sync(rig)
+    assert said == "SYNCED", said
+    b = _saved(rig)
+    assert _ids(b) == ["s2"] and [g["id"] for g in b["scrapped"]] == ["s1"], b
+    assert _ids(_remote(rig, w)) == ["s2"]
+
+
+def check_sync_refuses_a_locked_file(rig):
+    w = _world(rig, "locked")
+    path = os.path.join(w["a"], FILE)
+    with open(path, "wb") as f:
+        f.write(LOCKED)
+    _git(rig, w["a"], "add", FILE)
+    _git(rig, w["a"], "commit", "-q", "-m", "the encrypted file")
+    _git(rig, w["a"], "push", "-q")
+    head = _git(rig, w["bare"], "rev-parse", "main")
+    mine = {"orders": [_order("l1", "stays here", 1797900000000)]}
+    _machine(rig, w["a"], mine)
+    said = _sync(rig)
+    assert said == "NOT SYNCED: %s is locked (git-crypt): unlock the checkout first" % path, said
+    assert rig.probe("ShiftLog.syncState") == "refused"
+    with open(path, "rb") as f:
+        assert f.read() == LOCKED
+    assert _git(rig, w["bare"], "rev-parse", "main") == head
+    assert _ids(_saved(rig)) == ["l1"]
+
+
+def check_sync_leaves_a_dirty_checkout_unpulled(rig):
+    w = _world(rig, "dirty")
+    _machine(rig, w["a"], {"orders": [_order("d1", "first", 1797900000000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    a = _saved(rig)
+    _machine(rig, w["b"], {"orders": [_order("d2", "from B", 1797900001000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    remote_head = _git(rig, w["bare"], "rev-parse", "main")
+
+    # A has a change of the user's to README, and another file staged
+    with open(os.path.join(w["a"], "README"), "a") as f:
+        f.write("half-written line\n")
+    with open(os.path.join(w["a"], "notes.txt"), "w") as f:
+        f.write("staged, not committed\n")
+    _git(rig, w["a"], "add", "notes.txt")
+    a["orders"].append(_order("d3", "new on A", 1797900002000))
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert said.startswith("NOT SYNCED: the push was refused, and the checkout has other changes"), said
+    assert "not pulled" in said, said
+    # not pulled: B's order is not here, and nothing of the user's moved
+    assert _ids(_saved(rig)) == ["d1", "d3"]
+    with open(os.path.join(w["a"], "README")) as f:
+        assert f.read() == "dotfiles\nhalf-written line\n"
+    status = _git(rig, w["a"], "status", "--porcelain").splitlines()
+    assert status == [" M README", "A  notes.txt"], status
+    assert _git(rig, w["a"], "show", "--format=", "--name-only", "HEAD").split() == [FILE]
+    assert _git(rig, w["bare"], "rev-parse", "main") == remote_head
+
+    # the user tidies up: the next sync takes B's order in, rebases its
+    # commits on B's and pushes
+    _git(rig, w["a"], "checkout", "-q", "--", "README")
+    _git(rig, w["a"], "rm", "-q", "--cached", "notes.txt")
+    said = _sync(rig)
+    assert said.startswith("SYNCED"), said
+    assert _ids(_saved(rig)) == ["d1", "d2", "d3"]
+    assert _ids(_remote(rig, w)) == ["d1", "d2", "d3"]
+    assert os.path.exists(os.path.join(w["a"], "notes.txt"))
+
+
+def check_sync_retries_a_refused_push(rig):
+    w = _world(rig, "race")
+    _machine(rig, w["a"], {"orders": [_order("r1", "first", 1797900000000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    a = _saved(rig)
+    _git(rig, w["b"], "pull", "-q")
+    # B's machine commits its own version of the file, and pushes it just
+    # as A pushes: A's first push is refused (a hook in A's clone stands
+    # in for the race)
+    there = json.loads(open(os.path.join(w["b"], FILE)).read())
+    there["orders"].append(_order("r2", "raced in from B", 1797900001000))
+    with open(os.path.join(w["b"], FILE), "w") as f:
+        f.write(json.dumps(there, indent=1) + "\n")
+    _git(rig, w["b"], "commit", "-q", "-am", "B's sync")
+    raced = os.path.join(rig.home, "sync-race", "raced")
+    hook = os.path.join(w["a"], ".git", "hooks", "pre-push")
+    with open(hook, "w") as f:
+        f.write("#!/bin/sh\n[ -e '%s' ] && exit 0\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE\n"
+                "git -C '%s' push -q origin main && touch '%s'\nexit 1\n" % (raced, w["b"], raced))
+    os.chmod(hook, 0o755)
+
+    a["orders"].append(_order("r3", "new on A", 1797900002000))
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert os.path.exists(raced), "the hook did not run"
+    assert said == "SYNCED: pushed", said
+    mine = _saved(rig)
+    assert _ids(mine) == ["r1", "r2", "r3"], (mine, rig.ipc("shiftlog", "synced"))
+    assert _ids(_remote(rig, w)) == ["r1", "r2", "r3"], _remote(rig, w)
+    subjects = _git(rig, w["bare"], "log", "--format=%s", "main").splitlines()
+    assert subjects[0].startswith("shift log: sync from ") and "B's sync" in subjects, subjects
+    rig.write_config({"shiftlog": {"sync": ""}})

@@ -59,6 +59,10 @@ import qs.modules.settings
 // or a new order, takes it. A
 // click on a picture opens it; its corner mark, held, takes it off.
 //
+// With shiftlog.sync set, the header's SYNC key carries the work orders
+// to and from that file in a git checkout (ShiftLog.sync), its legend
+// how the last sync went and why not under the title.
+//
 // The whole of it is one page that scrolls: the header, the tabs (a box
 // of one height, the log with a scroll of its own for a long day) and
 // every card.
@@ -396,6 +400,18 @@ Item {
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.tiny
                 }
+                // why the last sync did not go, until the next one
+                Txt {
+                    objectName: "shiftSyncWhy"
+                    visible: ShiftLog.syncFile !== "" && (ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed")
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    text: "SYNC: " + ShiftLog.syncSaid
+                    color: Colours.accent
+                    font.pixelSize: Tokens.font.tiny
+                }
             }
             Row {
                 id: nav
@@ -430,6 +446,24 @@ Item {
                     visible: Config.calendar.enabled
                     tone: Colours.hazard
                     onClicked: Agenda.show(ShiftLog.page)
+                }
+                // the orders carried to and from shiftlog.sync's file; the
+                // key's legend is how the last sync went
+                SetButton {
+                    objectName: "shiftSync"
+                    visible: ShiftLog.syncFile !== ""
+                    enabled: !ShiftLog.syncing
+                    glyph: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? "sync_problem" : "sync"
+                    text: ({
+                            syncing: "SYNCING",
+                            synced: "SYNCED",
+                            current: "UP TO DATE",
+                            refused: "NOT SYNCED",
+                            failed: "NOT SYNCED"
+                        })[ShiftLog.syncState] ?? "SYNC"
+                    tone: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? Colours.accent : ShiftLog.syncState === "syncing" ? Colours.hazard : Colours.coolant
+                    tip: ShiftLog.syncAt > 0 && !ShiftLog.syncing ? `${ShiftLog.syncLine()} (${Qt.formatDateTime(new Date(ShiftLog.syncAt), "hh:mm")}): sync again with ${ShiftLog.syncFile}` : "Merge the work orders with " + ShiftLog.syncFile + ", then commit and push it"
+                    onClicked: ShiftLog.sync()
                 }
             }
         }
@@ -1905,6 +1939,8 @@ Item {
                                 border.color: opener.containsMouse ? Colours.edgeStrong : Colours.edge
                             }
                             Image {
+                                id: thumb
+
                                 anchors.fill: parent
                                 anchors.margins: 1
                                 clip: true
@@ -1915,10 +1951,21 @@ Item {
                                 sourceSize.height: 224
                                 source: "file://" + encodeURI(ShiftLog.shotPath(shot.modelData))
                             }
+                            // (a picture taken on another machine: only its
+                            // name was synced here)
+                            Txt {
+                                visible: thumb.status === Image.Error
+                                anchors.centerIn: parent
+                                text: "MISSING"
+                                label: true
+                                color: Colours.engraving
+                                font.pixelSize: Tokens.font.tiny
+                            }
                             MouseArea {
                                 id: opener
 
                                 anchors.fill: parent
+                                enabled: thumb.status !== Image.Error
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {

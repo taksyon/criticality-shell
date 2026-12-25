@@ -666,7 +666,8 @@ QtObject {
                                 ls("shiftlog.groups", "Overview groups", "The groups of the shift log's OVERVIEW, by what a work order's title starts with before its first colon (panels for \"panels: …\"), in this order. Empty: one for every start the titles have.", {
                                     ordered: true,
                                     hint: "title prefix"
-                                })
+                                }),
+                                tx("shiftlog.sync", "Sync file", "A file in a git checkout the work orders are carried between machines through: the SYNC key merges them both ways, then commits and pushes that file alone. Empty: off.", "~/notes/shiftlog.json")
                             ]
                         }
                     ]

@@ -360,7 +360,8 @@
         "refresh": 30
     },
     "shiftlog": {
-        "groups": []
+        "groups": [],
+        "sync": ""
     },
     "clock": {
         "zones": []

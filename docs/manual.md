@@ -1888,7 +1888,7 @@ ringing.
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
   today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
   search <words> | clear <which> | done <which> <summary> | summary
-  <which> <text> | report <which>`, `:log <text>` and `:wo <text>` in the
+  <which> <text> | report <which> | sync | synced`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
@@ -2079,6 +2079,50 @@ ringing.
   (SHIFT LOG), and a click on one opens the log on that day. Kept in
   `$XDG_STATE_HOME/criticality/shiftlog.json`, which the log follows: change
   the file (an editor, a script) and the window shows it within a moment.
+
+  <a id="shift-log-sync"></a>**Carrying the work orders between machines
+  (SYNC):** set `shiftlog.sync` (Settings, Panels, Dashboard: Sync file,
+  under Shift log) to a file in a git checkout you keep on each machine,
+  `~/notes/shiftlog.json` say, and a **SYNC** key shows at the end of
+  the window's header (`shiftlog sync` from a terminal, `shiftlog
+  synced` for how it went). It:
+  - refuses when the setting is empty, the file's directory is not in a
+    git checkout, or the file is locked by git-crypt (it starts with
+    `\0GITCRYPT`: run `git-crypt unlock` there first);
+  - pulls the checkout, fetch and fast-forward only, and only when
+    nothing in it but that file has changed (files git does not track
+    do not count). With other changes there it is not pulled, and the
+    file is read as it is: nothing of yours is touched, stashed or
+    rebased;
+  - merges the orders by ID: each order keeps when it was last changed
+    (every edit, clearing or hanging again sets it; an older log's
+    orders are given their latest time), and the newer version wins.
+    A scrapped order leaves its ID and when in the file's `scrapped`,
+    so a scrap made on one machine takes the order away on the others
+    instead of the order coming back from them (an edit made after the
+    scrap wins over it);
+  - writes the merged set into the log here, and into the file there,
+    in the log's own format with its keys in a fixed order, so a diff
+    shows only what changed (whatever else that file holds, a dated log
+    copied in by hand, is kept as it was; the dated log and the notes
+    page are not synced);
+  - commits that file alone, `shift log: sync from <hostname>` (what
+    else was staged stays staged), and pushes it. A push refused
+    because the remote moved on is fetched and rebased once (only when
+    the commits not pushed are the sync's own and nothing else has
+    changed) and pushed again; when the other machine had changed the
+    file meanwhile, the shell's merge is kept over git's and theirs is
+    merged in and pushed too.
+
+  The key then says how it went: **SYNCED**, **UP TO DATE** (nothing to
+  carry either way) or **NOT SYNCED**, with why under the title (its tip
+  says when). git runs off the window's thread with no prompt for a
+  password or passphrase (`GIT_TERMINAL_PROMPT=0`, ssh in batch mode),
+  so the remote must be reachable by a key or a credential helper; after
+  two minutes it is given up. Pictures stay on the machine they were
+  taken on: their names travel, and a card elsewhere shows **MISSING**
+  in their place. A git-crypt checkout works as any other once
+  unlocked: git encrypts the file as it is committed.
 - **Fuel handling** (`crit-shell ipc call files toggle | open [dir] |
   close`): the shell's own file manager, two panes side by side with a
   right-click menu, the trash, and copies that ask before they replace

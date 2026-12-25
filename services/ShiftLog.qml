@@ -19,8 +19,24 @@ import qs.config
 //                   "priority": "high", "estimate": "2 h",
 //                   "open": true,
 //                   "created": 1797600000000, "closed": 0,
+//                   "changed": 1797600000000,
 //                   "summary": "",
-//                   "shots": [ "shot-20261221-183000-4242.png" ] } ] }
+//                   "shots": [ "shot-20261221-183000-4242.png" ] } ],
+//     "scrapped": [ { "id": "…", "at": 1797700000000 } ] }
+//
+// An order's "changed" is when it was last changed (an older file's
+// orders are given their latest time); "scrapped" keeps the orders gone
+// for good, by id and when, so that SYNC carries a scrap to the other
+// machines instead of bringing the order back from them.
+//
+// SYNC (the window's header, and the IPC call) carries the work orders
+// between machines through a file in a git checkout, shiftlog.sync:
+// services/shiftlog-sync.sh pulls it (fast-forward only, and only when
+// nothing else in the checkout has changed), the orders here and there
+// are merged by id (the newer version of each wins, a scrap newer than
+// the order wins over it), and the set is written here and there, that
+// file alone committed and pushed. Pictures stay where they were taken:
+// their names travel, a missing one shows as missing.
 //
 // An order's pictures (screenshots, mostly) are files of their own in
 // $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
@@ -97,6 +113,8 @@ import qs.config
 //                                              (one hung by mistake)
 //   crit-shell ipc call shiftlog notes         the window, on the notes page
 //   crit-shell ipc call shiftlog day <day>     the page for 2026-12-18
+//   crit-shell ipc call shiftlog sync          merge with shiftlog.sync's file
+//   crit-shell ipc call shiftlog synced        how the last sync went
 Singleton {
     id: root
 
@@ -118,8 +136,11 @@ Singleton {
     // { "2026-12-18": [ { id, at, text } ] }
     property var log: ({})
     // [ { id, title, description, priority, estimate, open, created, closed,
-    //     shots } ]
+    //     changed, summary, shots } ]
     property var orders: []
+    // the orders scrapped for good: [ { id, at } ], kept so a sync does not
+    // bring one back from a machine that still has it
+    property var scrapped: []
     property bool loaded: false
     // notes and orders made before the file was read, put in after it is
     property var pending: []
@@ -314,6 +335,7 @@ Singleton {
             open: true,
             created: Date.now(),
             closed: 0,
+            changed: Date.now(),
             summary: "",
             shots: []
         };
@@ -333,7 +355,11 @@ Singleton {
     function changeOrder(id: string, changes: var): void {
         if (!changeable())
             return;
-        orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes));
+        // (later than the version it changes even if this machine's clock
+        // is behind the one that made it: an edit wins over what it edited)
+        orders = orders.map(o => o.id !== id ? o : Object.assign({}, o, changes, {
+                changed: Math.max(Date.now(), (o.changed || 0) + 1)
+            }));
         save();
     }
     // the longest estimate kept ("2 h", "half a day")
@@ -500,6 +526,13 @@ Singleton {
             return;
         const gone = orders.find(o => o.id === id);
         orders = orders.filter(o => o.id !== id);
+        if (gone)
+            scrapped = [...scrapped.filter(g => g.id !== id),
+                {
+                    id: id,
+                    at: Math.max(Date.now(), (gone.changed || 0) + 1)
+                }
+            ];
         save();
         for (const name of gone?.shots ?? [])
             dropFile(name);
@@ -734,7 +767,8 @@ Singleton {
             return;
         store.save({
             log: log,
-            orders: orders
+            orders: orders,
+            scrapped: scrapped
         });
     }
 
@@ -753,17 +787,34 @@ Singleton {
                     out[k] = list;
             }
         log = out;
-        orders = Array.isArray(raw?.orders) ? raw.orders.filter(o => o && typeof o.title === "string").map(o => ({
-                    id: String(o.id || newId()),
-                    title: o.title,
-                    description: typeof o.description === "string" ? o.description : "",
-                    priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
-                    estimate: typeof o.estimate === "string" ? o.estimate.slice(0, estimateLength) : "",
-                    open: o.open !== false,
-                    created: Number(o.created) || 0,
-                    closed: Number(o.closed) || 0,
-                    summary: typeof o.summary === "string" ? o.summary : "",
-                    shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : []
+        orders = cleanOrders(raw?.orders);
+        scrapped = cleanScrapped(raw?.scrapped);
+    }
+    // a file's orders as they are kept, the keys always in this order (so
+    // that the synced file's diffs stay small)
+    function cleanOrders(list: var): var {
+        return Array.isArray(list) ? list.filter(o => o && typeof o.title === "string").map(o => {
+            const created = Number(o.created) || 0, closed = Number(o.closed) || 0;
+            return {
+                id: String(o.id || newId()),
+                title: o.title,
+                description: typeof o.description === "string" ? o.description : "",
+                priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
+                estimate: typeof o.estimate === "string" ? o.estimate.slice(0, estimateLength) : "",
+                open: o.open !== false,
+                created: created,
+                closed: closed,
+                // (an order from before changes were timed: its latest time)
+                changed: Number(o.changed) || Math.max(created, closed),
+                summary: typeof o.summary === "string" ? o.summary : "",
+                shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : []
+            };
+        }) : [];
+    }
+    function cleanScrapped(list: var): var {
+        return Array.isArray(list) ? list.filter(g => g && typeof g.id === "string" && g.id !== "").map(g => ({
+                    id: g.id,
+                    at: Number(g.at) || 0
                 })) : [];
     }
 
@@ -801,6 +852,246 @@ Singleton {
                 root.settle();
         }
     }
+    // ---- carried between machines ----------------------------------------
+    // shiftlog.sync with a leading ~ for the home: "" while it is off
+    readonly property string syncFile: {
+        const p = String(Config.shiftlog.sync ?? "").trim();
+        return p === "~" || p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
+    }
+    readonly property string syncScript: Quickshell.shellDir + "/services/shiftlog-sync.sh"
+    // how the last sync went: "" (none yet), "syncing", "synced",
+    // "current" (nothing to carry either way), "refused", "failed"; what
+    // it said (why not, or what was carried); when it ended
+    property string syncState: ""
+    property string syncSaid: ""
+    property real syncAt: 0
+    readonly property bool syncing: syncState === "syncing"
+    // (a second round when the push met the other machine's version of
+    // the file: theirs is then read in and merged too)
+    property int syncRound: 0
+    property bool syncMoved: false
+
+    // Start a sync: "" when it started, else why not (it is then the result
+    // too). The result comes later (syncState, syncSaid).
+    function sync(): string {
+        if (syncing)
+            return "already syncing";
+        if (syncFile === "")
+            return syncEnd("refused", "no file to sync with: set shiftlog.sync");
+        if (!syncFile.startsWith("/"))
+            return syncEnd("refused", "shiftlog.sync is not a full path: " + syncFile);
+        const no = unread() || refused();
+        if (no)
+            return syncEnd("refused", no);
+        syncRound = 1;
+        syncMoved = false;
+        syncState = "syncing";
+        syncSaid = "";
+        syncRead();
+        return "";
+    }
+    function syncRead(): void {
+        syncReader.command = ["sh", syncScript, "read", syncFile];
+        syncReader.running = true;
+        syncGuard.restart();
+    }
+    function syncEnd(state: string, said: string): string {
+        syncGuard.stop();
+        syncState = state;
+        syncSaid = said;
+        syncAt = Date.now();
+        if (state === "refused" || state === "failed")
+            Logger.warn("shiftlog", "sync: " + said);
+        return said;
+    }
+    // what the last sync came to, as the IPC call says it
+    function syncLine(): string {
+        const name = {
+            "": "NOT SYNCED YET",
+            syncing: "SYNCING",
+            synced: "SYNCED",
+            current: "UP TO DATE",
+            refused: "NOT SYNCED",
+            failed: "NOT SYNCED"
+        }[syncState] ?? syncState.toUpperCase();
+        return syncSaid !== "" ? name + ": " + syncSaid : name;
+    }
+
+    // The newer version of each order of two sets ({ orders, scrapped },
+    // as kept), and every scrap: a scrap as new as an order or newer takes
+    // it away. Two versions of one time go by their text, so that every
+    // machine picks the same one.
+    function mergeOrders(a: var, b: var): var {
+        const gone = {};
+        for (const g of [...a.scrapped, ...b.scrapped])
+            gone[g.id] = Math.max(gone[g.id] ?? 0, g.at);
+        const best = {};
+        for (const o of [...a.orders, ...b.orders]) {
+            const was = best[o.id];
+            if (!was || o.changed > was.changed || o.changed === was.changed && JSON.stringify(o) > JSON.stringify(was))
+                best[o.id] = o;
+        }
+        return {
+            orders: sortForFile(Object.values(best).filter(o => !(gone[o.id] >= o.changed))),
+            scrapped: Object.keys(gone).sort().map(id => ({
+                        id: id,
+                        at: gone[id]
+                    }))
+        };
+    }
+    // (the newest first, as they are hung: a file that does not shuffle)
+    function sortForFile(list: var): var {
+        return list.slice().sort((x, y) => y.created - x.created || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    }
+    function sameSet(a: var, b: var): bool {
+        return JSON.stringify(sortForFile(a.orders)) === JSON.stringify(sortForFile(b.orders)) && JSON.stringify(a.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1)) === JSON.stringify(b.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1));
+    }
+
+    // What the script read: the file (and the upstream's version, when it
+    // has another) merged with the orders here, the set written here, and
+    // handed back to be written there and pushed.
+    function syncTake(text: string): void {
+        // (given up on meanwhile)
+        if (!syncing)
+            return;
+        const head = text.split("\n", 1)[0];
+        if (head.startsWith("E "))
+            return void syncEnd("refused", head.slice(2));
+        if (!head.startsWith("P "))
+            return void syncEnd("failed", "the sync script said nothing it should: " + (head || "no answer"));
+        const how = head.slice(2);
+        const fileAt = text.indexOf("\n--- file\n");
+        const upAt = text.indexOf("\n--- upstream\n");
+        const parse = t => {
+            try {
+                const v = JSON.parse(t);
+                return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+            } catch (e) {
+                return null;
+            }
+        };
+        let there = {};
+        if (fileAt >= 0) {
+            const raw = text.slice(fileAt + 10);
+            there = raw.trim() === "" ? {} : parse(raw);
+            if (!there)
+                return void syncEnd("refused", syncFile + " is not a shift log (not JSON): left as it is");
+        } else if (text.indexOf("\n--- none") < 0) {
+            return void syncEnd("failed", "the sync script's answer was cut short");
+        }
+        const sets = [
+            {
+                orders: cleanOrders(there.orders),
+                scrapped: cleanScrapped(there.scrapped)
+            }
+        ];
+        if (upAt >= 0) {
+            const up = parse(text.slice(upAt + 14, fileAt >= 0 ? fileAt : text.indexOf("\n--- none")));
+            if (up)
+                sets.push({
+                    orders: cleanOrders(up.orders),
+                    scrapped: cleanScrapped(up.scrapped)
+                });
+        }
+        // (looked at now: an outside change to the file here is taken first)
+        if (!changeable())
+            return void syncEnd("refused", store.refusal || "the log can't be changed now");
+        const here = {
+            orders: orders,
+            scrapped: scrapped
+        };
+        let merged = here;
+        for (const set of sets)
+            merged = mergeOrders(merged, set);
+        if (!sameSet(merged, here)) {
+            const kept = new Set(merged.orders.map(o => o.id));
+            const dropped = orders.filter(o => !kept.has(o.id));
+            orders = merged.orders;
+            scrapped = merged.scrapped;
+            save();
+            // (a scrap carried here takes the order's pictures with it)
+            for (const o of dropped)
+                for (const name of o.shots ?? [])
+                    dropFile(name);
+            syncMoved = true;
+        }
+        // the file there keeps what else it holds (a log copied in by hand)
+        const out = {};
+        for (const k of Object.keys(there))
+            if (k !== "orders" && k !== "scrapped")
+                out[k] = there[k];
+        out.orders = merged.orders;
+        out.scrapped = merged.scrapped;
+        syncWriter.text = JSON.stringify(out, null, 1) + "\n";
+        syncWriter.pulled = how;
+        syncWriter.command = ["sh", syncScript, "write", syncFile];
+        syncWriter.stdinEnabled = true;
+        syncWriter.running = true;
+        syncGuard.restart();
+    }
+    function syncDone(text: string, pulled: string): void {
+        if (!syncing)
+            return;
+        const line = text.split("\n", 1)[0];
+        const why = {
+            dirty: "the checkout has other changes, so it was not pulled",
+            detached: "the checkout is on no branch, so it was not pulled",
+            "no-upstream": "the branch has no upstream"
+        }[pulled] ?? (pulled.startsWith("offline") ? "the remote could not be reached" + (pulled.length > 8 ? " (" + pulled.slice(8) + ")" : "") : "");
+        if (line.startsWith("E "))
+            return void syncEnd("failed", line.slice(2) + (why !== "" ? "; " + why : ""));
+        if (line === "S again" && syncRound < 2) {
+            // (pushed, but the other machine's version had moved on: it
+            // is merged in, and written and pushed again)
+            syncRound = 2;
+            const at = text.indexOf("\n--- file\n");
+            return syncTake("P " + pulled + (at >= 0 ? text.slice(at) : "\n--- none"));
+        }
+        if (line !== "S pushed" && line !== "S nothing" && line !== "S again")
+            return void syncEnd("failed", "the sync script said nothing it should: " + (line || "no answer"));
+        const carried = line !== "S nothing" || syncMoved || pulled === "pulled";
+        syncEnd(carried ? "synced" : "current", [line === "S nothing" ? "" : "pushed", why].filter(w => w !== "").join("; "));
+    }
+    Process {
+        id: syncReader
+
+        environment: ({
+                GIT_TERMINAL_PROMPT: "0"
+            })
+        stdout: StdioCollector {
+            onStreamFinished: root.syncTake(text)
+        }
+    }
+    Process {
+        id: syncWriter
+
+        property string text: ""
+        property string pulled: ""
+
+        environment: ({
+                GIT_TERMINAL_PROMPT: "0"
+            })
+        stdinEnabled: true
+        onStarted: {
+            write(text);
+            stdinEnabled = false;
+        }
+        stdout: StdioCollector {
+            onStreamFinished: root.syncDone(text, syncWriter.pulled)
+        }
+    }
+    // (git waiting on something no one will answer: given up)
+    Timer {
+        id: syncGuard
+
+        interval: 120000
+        onTriggered: {
+            root.syncEnd("failed", "git took over two minutes: is it asking for something?");
+            syncReader.running = false;
+            syncWriter.running = false;
+        }
+    }
+
     // ---- the notes page ---------------------------------------------------
     // Free-form text, a file of its own. What is typed is written a moment
     // after the typing stops (and at once when the window goes); a change
@@ -1059,6 +1350,18 @@ Singleton {
                 return "not a picture (png, jpg, webp, gif): " + file;
             root.attachFile(found.order.id, file);
             return "attaching to: " + found.order.title;
+        }
+        // merge the work orders with the ones in the file shiftlog.sync
+        // names, in a git checkout (pulled when nothing else there has
+        // changed), and commit and push that file alone; the result comes
+        // after, from shiftlog synced
+        function sync(): string {
+            return root.sync() || "syncing with " + root.syncFile;
+        }
+        // how the last sync went: SYNCED, UP TO DATE, SYNCING, or NOT
+        // SYNCED and why not
+        function synced(): string {
+            return root.syncLine();
         }
         // an order's pictures, a path to a line
         function shots(which: string): string {
