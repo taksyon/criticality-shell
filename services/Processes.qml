@@ -105,26 +105,13 @@ Singleton {
         return b >= gib ? (b / gib).toFixed(b >= 10 * gib ? 0 : 1) + "G" : b >= 1024 * 1024 ? Math.round(b / (1024 * 1024)) + "M" : Math.round(b / 1024) + "K";
     }
 
-    // a sample from the monitor: its cpu is in cores, shown here in per cent
+    // a sample from the monitor, already in the shape the pane draws
     function take(rows: var): void {
-        const out = [];
         const map = {};
-        for (const r of rows) {
-            const p = {
-                pid: r.pid,
-                ppid: r.ppid,
-                name: r.name,
-                state: r.state,
-                cpu: r.cpu * 100,
-                mem: r.mem,
-                uid: r.uid,
-                own: r.own
-            };
-            out.push(p);
+        for (const p of rows)
             map[p.pid] = p;
-        }
         byPid = map;
-        list = out;
+        list = rows;
 
         if (picked > 0) {
             const p = map[picked];

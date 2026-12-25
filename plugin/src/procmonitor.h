@@ -20,7 +20,7 @@
 //   total     how many processes there are
 //   everything  true for every process, unsorted, as the processes window
 //             (services/Processes.qml) takes them: { pid, ppid, name, state,
-//             cpu, mem, uid, own }, with the kernel's comm for the name and
+//             cpu, mem, uid, own }, `cpu` in per cent of a core, the kernel's comm for the name and
 //             no command line read. `limit` and `sortBy` are then not used.
 //
 // A process's CPU is the change in its utime + stime between two samples,

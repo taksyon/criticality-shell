@@ -217,7 +217,7 @@ void ProcessMonitor::refresh()
             m.insert(kPpid, r.stat.ppid);
             m.insert(kName, r.stat.name);
             m.insert(kState, QString(QChar::fromLatin1(r.stat.state)));
-            m.insert(kCpu, r.cpu);
+            m.insert(kCpu, r.cpu * 100);
             m.insert(kMem, double(r.stat.rssPages) * page);
             m.insert(kUid, r.uid == uid_t(-1) ? -1 : qint64(r.uid));
             m.insert(kOwn, r.uid == me && r.pid != self);
