@@ -372,6 +372,59 @@ def check_order_scrap_held(rig):
         _shut(rig)
 
 
+def check_order_summary(rig):
+    """A cleared order's summary: written as it is cleared (`done`), changed
+    on a cleared order (`summary`), read with the time it took (`report`);
+    on the card its REPORT key opens a report with the time from hung to
+    cleared and the summary, whose pencil writes it (Ctrl+Enter keeps it,
+    Escape leaves it and the window)."""
+    hung = 1797900000000
+    _fresh(rig, [{"title": "Replace the fan", "created": hung}, {"title": "Oil the door"}])
+    mark = rig.mark()
+    try:
+        assert rig.ipc("shiftlog", "done", "o0", "new bearing, fan quiet") == "tag cleared: Replace the fan"
+        rig.wait_probe("ShiftLog.orders.find(o => o.id === 'o0').open", False)
+        assert rig.probe("ShiftLog.orders.find(o => o.id === 'o0').summary") == "new bearing, fan quiet"
+        # (the time it took is the order's own: closed set to 2 h 10 min on)
+        rig.probe("ShiftLog.changeOrder('o0', {closed: %d})" % (hung + (2 * 60 + 10) * 60000))
+        out = rig.ipc("shiftlog", "report", "o0")
+        assert "took    2 h 10 min" in out and out.endswith("new bearing, fan quiet"), out
+        # cleared: no clearing again, but its summary can be written
+        assert "no open work order" in rig.ipc("shiftlog", "done", "o0", "again")
+        assert rig.ipc("shiftlog", "summary", "fan", "bearing replaced") == "summary written: Replace the fan"
+        rig.wait_for(lambda: [o.get("summary") for o in (rig.read_state("shiftlog.json") or {}).get("orders", []) if o["id"] == "o0"] == ["bearing replaced"], 5, what="the summary in the file")
+        assert "no summary" in rig.ipc("shiftlog", "report", "o1")
+        win = _open(rig)
+        card = "root.find(%s, 'objectName', 'card-o0')" % PANE
+        assert rig.probe("root.find(%s, 'objectName', 'cardReportBox')" % card) is None
+        rig.click(*_at(rig, win, "cardReport", top=card))
+        rig.wait_probe(PANE + ".reading", "o0")
+        rig.wait_probe("root.find(%s, 'objectName', 'cardTook').text" % card, "TOOK 2 H 10 MIN")
+        assert rig.probe("root.find(%s, 'objectName', 'cardSummary').text" % card) == "bearing replaced"
+        rig.click(*_at(rig, win, "cardSummaryEdit", top=card))
+        rig.wait_probe(PANE + ".summing", "o0")
+        rig.settle(0.3)
+        rig.key("ctrl+a")
+        rig.type("bearing and belt replaced")
+        rig.wait_probe(PANE + ".draftSummary", "bearing and belt replaced")
+        rig.key("ctrl+Return")
+        rig.wait_probe(PANE + ".summing", "")
+        rig.wait_probe("ShiftLog.orders.find(o => o.id === 'o0').summary", "bearing and belt replaced")
+        # Escape: as it was, and the window stays
+        rig.click(*_at(rig, win, "cardSummaryEdit", top="root.find(%s, 'objectName', 'card-o0')" % PANE))
+        rig.wait_probe(PANE + ".summing", "o0")
+        rig.settle(0.3)
+        rig.type("zzz")
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".summing", "")
+        assert rig.probe("ShiftLog.orders.find(o => o.id === 'o0').summary") == "bearing and belt replaced"
+        assert rig.probe("ShiftLog.windowOpen") is True
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe(PANE + " && (%s.reading = '')" % PANE)
+        _shut(rig)
+
+
 def check_note_time_and_edit(rig):
     """A time at the front of the line is marked while it is one; the note is stamped with it; a click on a note changes it."""
     _fresh(rig)

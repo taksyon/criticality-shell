@@ -1567,7 +1567,8 @@ ringing.
 
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
   today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
-  search <words> | clear <which>`, `:log <text>` and `:wo <text>` in the
+  search <words> | clear <which> | done <which> <summary> | summary
+  <which> <text> | report <which>`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
@@ -1581,6 +1582,18 @@ ringing.
   the title's last word, or the description's). `orders` lists the open
   ones with their ids, and `clear` clears the tag of the one you name, by
   its id, its title, or words that only one open title holds.
+
+  A cleared order can carry a **summary** of what was done: `done
+  <which> <summary>` clears it with one (how a Claude session that
+  finished an order says what it fixed or built), and `summary <which>
+  <text>` writes or changes it afterwards, on a cleared order too (`""`
+  takes it off). `report <which>` prints its line, when it was hung and
+  cleared, the time it took and the summary. On a cleared card the
+  **REPORT** key (lit cyan once a summary is written) opens a
+  COMPLETION REPORT under its keys: the time it took from hung to
+  cleared (TOOK 3 D 4 H), worked out from the order's own times, and
+  the summary. Its pencil opens the summary to write: Ctrl+Enter or
+  SAVE keeps it, Escape or CANCEL leaves it as it was.
 
   The first time in a login session the window floats (it opens
   floating), it is a clipboard's shape: standing up, 9 by 12.5, most of

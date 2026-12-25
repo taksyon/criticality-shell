@@ -38,7 +38,8 @@ import qs.modules.settings
 //     there is a title), with the description box under it
 //     (Ctrl+Enter there hangs it too; Tab goes between them). CLEAR TAG closes one and stamps
 //     when; a cleared card can be hung again, or held to scrap it for
-//     good. A hanging card has a small SCRAP of its own, held too, for
+//     good, and its REPORT key opens what was done and how long it took
+//     (from hung to cleared), with a pencil to write that summary. A hanging card has a small SCRAP of its own, held too, for
 //     one hung by mistake.
 // From the launcher, `:log fixed the dongle` writes a note on today's
 // page and `:wo replace the fan` hangs a card (`:wo --urgent replace the
@@ -176,6 +177,31 @@ Item {
             order.forceActiveFocus();
         else
             page.forceActiveFocus();
+    }
+    // A cleared card's report, opened by its REPORT key (one at a time):
+    // what was done and how long it took. `summing`: the card whose
+    // summary is being written, kept here as `changing` is.
+    property string reading: ""
+    property string summing: ""
+    property string draftSummary: ""
+    function readReport(id: string): void {
+        if (summing !== "")
+            endSummary(false);
+        reading = reading === id ? "" : id;
+        Sounds.play("tick");
+    }
+    function beginSummary(o: var): void {
+        reading = o.id;
+        draftSummary = o.summary ?? "";
+        summing = o.id;
+        Sounds.play("tick");
+    }
+    function endSummary(save: bool): void {
+        const id = summing;
+        summing = "";
+        if (save && id !== "" && ShiftLog.setSummary(id, draftSummary))
+            Sounds.play("key-up");
+        page.forceActiveFocus();
     }
     // the shot bar (a shot in hand) into view: it is part of the page
     function showShotBar(): void {
@@ -1720,6 +1746,17 @@ Item {
                         ShiftLog.removeOrder(card.modelData.id);
                     }
                 }
+                // a cleared one's report: what was done and the time it
+                // took (lit when a summary is written)
+                SetButton {
+                    objectName: "cardReport"
+                    visible: !card.modelData.open
+                    text: "REPORT"
+                    glyph: win.reading === card.modelData.id ? "expand_less" : "assignment_turned_in"
+                    tone: (card.modelData.summary ?? "") !== "" ? Colours.coolant : Colours.label
+                    tip: "What was done, and how long it took"
+                    onClicked: win.readReport(card.modelData.id)
+                }
                 // scrapping a cleared one is held, so a slip doesn't lose it
                 HoldButton {
                     objectName: "cardScrap"
@@ -1731,6 +1768,166 @@ Item {
                     accent: Colours.accent
                     holdMs: 700
                     onActivated: ShiftLog.removeOrder(card.modelData.id)
+                }
+            }
+            // ---- the report, under the keys: a readout on the glass, the
+            // time from hung to cleared and the summary, which its pencil
+            // opens to write
+            Display {
+                id: report
+
+                objectName: "cardReportBox"
+                visible: !card.modelData.open && win.reading === card.modelData.id
+                width: parent.width
+                height: visible ? implicitHeight : 0
+                padX: Tokens.t(10)
+                padY: Tokens.t(8)
+                cut: Tokens.t(6)
+
+                readonly property bool writing: win.summing === card.modelData.id
+
+                Column {
+                    width: report.width - report.padX * 2
+                    spacing: Tokens.t(6)
+
+                    // COMPLETION REPORT ........ TOOK 3 D 4 H  [pencil]
+                    Item {
+                        width: parent.width
+                        height: Math.max(reportName.implicitHeight, reportPen.height)
+
+                        Rectangle {
+                            width: Tokens.t(3)
+                            height: parent.height
+                            color: Colours.displayCoolant
+                        }
+                        Txt {
+                            id: reportName
+
+                            x: Tokens.t(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "COMPLETION REPORT"
+                            label: true
+                            color: Colours.displayCoolant
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.tracking
+                        }
+                        Txt {
+                            objectName: "cardTook"
+                            anchors.right: reportPen.left
+                            anchors.rightMargin: Tokens.t(8)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(16))
+                            elide: Text.ElideRight
+                            text: "TOOK " + (ShiftLog.took(card.modelData) || "-")
+                            label: true
+                            color: Colours.displayHazard
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        SetButton {
+                            id: reportPen
+
+                            objectName: "cardSummaryEdit"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !report.writing
+                            width: Tokens.t(30)
+                            glyph: "edit"
+                            tip: "Write what was done"
+                            onClicked: win.beginSummary(card.modelData)
+                        }
+                    }
+                    Txt {
+                        objectName: "cardSummary"
+                        visible: !report.writing
+                        width: parent.width
+                        text: (card.modelData.summary ?? "") !== "" ? card.modelData.summary : "NO SUMMARY WRITTEN"
+                        wrapMode: Text.Wrap
+                        color: (card.modelData.summary ?? "") !== "" ? Colours.displayText : Colours.displayLabel
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.small
+                    }
+                    // writing it: Ctrl+Enter or SAVE keeps it, Escape
+                    // leaves it as it was
+                    Rectangle {
+                        visible: report.writing
+                        width: parent.width
+                        height: Math.max(Tokens.t(64), summaryIn.implicitHeight)
+                        color: Colours.crust
+                        border.width: 1
+                        border.color: summaryIn.activeFocus ? Colours.displayCoolant : Colours.displayEdge
+
+                        TextEdit {
+                            id: summaryIn
+
+                            objectName: "cardSummaryIn"
+                            anchors.fill: parent
+                            padding: Tokens.t(8)
+                            wrapMode: TextEdit.Wrap
+                            textFormat: TextEdit.PlainText
+                            color: Colours.displayText
+                            selectionColor: Colours.displayCoolant
+                            selectedTextColor: Colours.crust
+                            selectByMouse: true
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.small
+                            Component.onCompleted: if (report.writing) {
+                                text = win.draftSummary;
+                                forceActiveFocus();
+                            }
+                            onTextChanged: if (report.writing)
+                                win.draftSummary = text
+                            Keys.onEscapePressed: win.endSummary(false)
+                            Keys.onPressed: event => {
+                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
+                                    win.endSummary(true);
+                                    event.accepted = true;
+                                }
+                            }
+
+                            Connections {
+                                target: report
+
+                                function onWritingChanged(): void {
+                                    if (!report.writing)
+                                        return;
+                                    summaryIn.text = win.draftSummary;
+                                    summaryIn.forceActiveFocus();
+                                    summaryIn.cursorPosition = summaryIn.length;
+                                }
+                            }
+                        }
+                        Txt {
+                            x: summaryIn.padding
+                            y: summaryIn.padding
+                            width: parent.width - x * 2
+                            visible: summaryIn.text === "" && summaryIn.preeditText === ""
+                            text: "What was fixed or built (Ctrl+Enter saves)"
+                            elide: Text.ElideRight
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.small
+                            font.italic: true
+                        }
+                    }
+                    Row {
+                        visible: report.writing
+                        spacing: Tokens.t(6)
+
+                        SetButton {
+                            objectName: "cardSummarySave"
+                            text: "SAVE"
+                            glyph: "check"
+                            tone: Colours.coolant
+                            onClicked: win.endSummary(true)
+                        }
+                        SetButton {
+                            objectName: "cardSummaryCancel"
+                            text: "CANCEL"
+                            glyph: "close"
+                            tone: Colours.label
+                            onClicked: win.endSummary(false)
+                        }
+                    }
                 }
             }
             // ---- when it was hung (and cleared), how long it should take,

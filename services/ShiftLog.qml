@@ -19,6 +19,7 @@ import qs.config
 //                   "priority": "high", "estimate": "2 h",
 //                   "open": true,
 //                   "created": 1797600000000, "closed": 0,
+//                   "summary": "",
 //                   "shots": [ "shot-20261221-183000-4242.png" ] } ] }
 //
 // An order's pictures (screenshots, mostly) are files of their own in
@@ -34,7 +35,10 @@ import qs.config
 // An order has a title and, if it needs one, a description under it, and
 // may say how long it should take to do (its estimate, free text such as
 // "2 h" or "half a day"); all of them and its priority can be changed while
-// it hangs (the card's EDIT key).
+// it hangs (the card's EDIT key). A cleared order can carry a summary,
+// what was done (written as it is cleared over IPC, or on the card's
+// REPORT afterwards): the report shows it with the time the order took,
+// from hung to cleared.
 //
 // Beside the dated log there is a page of free-form notes, kept as plain
 // text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
@@ -61,6 +65,14 @@ import qs.config
 //                                              four characters or more),
 //                                              its title, or words only one
 //                                              open title holds
+//   crit-shell ipc call shiftlog done <which> <summary>
+//                                              clear it with a summary of
+//                                              what was done
+//   crit-shell ipc call shiftlog summary <which> <text>
+//                                              an order's summary, cleared
+//                                              ones too ("" for none)
+//   crit-shell ipc call shiftlog report <which> its title, times, time
+//                                              taken and summary
 //   crit-shell ipc call shiftlog attach <which> <file>
 //                                              a picture file onto an open
 //                                              order (named as for clear)
@@ -284,6 +296,7 @@ Singleton {
             open: true,
             created: Date.now(),
             closed: 0,
+            summary: "",
             shots: []
         };
         if (!loaded) {
@@ -378,13 +391,20 @@ Singleton {
     // more), else by words that only one open title holds. Gives
     // { order, error }: one of the two is empty.
     function findOpen(which: string): var {
+        return findAmong(which, orders.filter(o => o.open), "open ");
+    }
+    // The same, among every order, cleared ones too (a summary is
+    // written on one after it is cleared)
+    function findAny(which: string): var {
+        return findAmong(which, orders, "");
+    }
+    function findAmong(which: string, open: var, kind: string): var {
         const w = (which ?? "").trim().toLowerCase();
         if (w === "")
             return {
                 order: null,
                 error: "which work order? give its id or its title"
             };
-        const open = orders.filter(o => o.open);
         let hits = open.filter(o => o.id.toLowerCase() === w);
         if (hits.length === 0)
             hits = open.filter(o => o.title.toLowerCase() === w);
@@ -393,7 +413,7 @@ Singleton {
         if (hits.length > 1)
             return {
                 order: null,
-                error: `${hits.length} open work orders match: their ids start the same, give more of the id`
+                error: `${hits.length} ${kind}work orders match: their ids start the same, give more of the id`
             };
         if (hits.length === 0)
             hits = open.filter(o => o.title.toLowerCase().includes(w));
@@ -404,7 +424,7 @@ Singleton {
             };
         return {
             order: null,
-            error: hits.length === 0 ? "no open work order matches" : `${hits.length} open work orders match: give more of the title, or the id (shiftlog orders)`
+            error: hits.length === 0 ? `no ${kind}work order matches` : `${hits.length} ${kind}work orders match: give more of the title, or the id (shiftlog orders)`
         };
     }
     // hang the tag again, or clear it (closing the order)
@@ -413,6 +433,44 @@ Singleton {
             open: open,
             closed: open ? 0 : Date.now()
         });
+    }
+    // clear it, saying what was done (a summary of none keeps the one it
+    // had, from an earlier clearing)
+    function finish(id: string, summary: string): void {
+        const changes = {
+            open: false,
+            closed: Date.now()
+        };
+        const said = String(summary ?? "").trim();
+        if (said !== "")
+            changes.summary = said;
+        changeOrder(id, changes);
+    }
+    // what was done, written on the order ("" takes it off); false when
+    // there is no such order or it said that already
+    function setSummary(id: string, text: string): bool {
+        const o = orders.find(x => x.id === id);
+        const said = String(text ?? "").trim();
+        if (!o || !changeable() || said === (o.summary ?? ""))
+            return false;
+        changeOrder(id, {
+            summary: said
+        });
+        return true;
+    }
+    // How long a cleared order took, from hung to cleared, as a plant's
+    // log would put it ("3 D 4 H", "2 H 10 MIN", "40 MIN"); "" for an
+    // open one or one with no times.
+    function took(o: var): string {
+        if (!o || o.open || !(o.created > 0) || !(o.closed >= o.created))
+            return "";
+        const min = Math.floor((o.closed - o.created) / 60000);
+        const d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+        if (d > 0)
+            return d + " D" + (h > 0 ? " " + h + " H" : "");
+        if (h > 0)
+            return h + " H" + (m > 0 ? " " + m + " MIN" : "");
+        return min < 1 ? "UNDER 1 MIN" : m + " MIN";
     }
     function removeOrder(id: string): void {
         if (!changeable())
@@ -629,6 +687,7 @@ Singleton {
                     open: o.open !== false,
                     created: Number(o.created) || 0,
                     closed: Number(o.closed) || 0,
+                    summary: typeof o.summary === "string" ? o.summary : "",
                     shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : []
                 })) : [];
     }
@@ -799,6 +858,48 @@ Singleton {
                 return found.error;
             root.setOpen(found.order.id, false);
             return "tag cleared: " + found.order.title;
+        }
+        // clear an open order's tag (named as for clear) with a summary of
+        // what was done, shown on its cleared card's report
+        function done(which: string, summary: string): string {
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
+            const found = root.findOpen(which);
+            if (!found.order)
+                return found.error;
+            root.finish(found.order.id, summary);
+            return "tag cleared: " + found.order.title;
+        }
+        // an order's summary of what was done, a cleared one's too (named
+        // by its id or the id's start, its title or words only one title
+        // holds); "" takes it off
+        function summary(which: string, text: string): string {
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            root.setSummary(found.order.id, text);
+            return ((text ?? "").trim() === "" ? "summary taken off: " : "summary written: ") + found.order.title;
+        }
+        // an order's report: its line, when it was hung and cleared, the
+        // time it took and its summary (a cleared one is named as for
+        // summary)
+        function report(which: string): string {
+            if (root.unread())
+                return root.unread();
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            const o = found.order;
+            const at = ms => ms > 0 ? Qt.formatDateTime(new Date(ms), "yyyy-MM-dd hh:mm") : "-";
+            const lines = [root.orderLine(o), "hung    " + at(o.created)];
+            if (!o.open)
+                lines.push("cleared " + at(o.closed), "took    " + (root.took(o).toLowerCase() || "-"));
+            lines.push("", o.summary || "no summary");
+            return lines.join("\n");
         }
         // give an open order a new title
         function retitle(which: string, title: string): string {

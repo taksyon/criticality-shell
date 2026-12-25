@@ -353,6 +353,19 @@ COMMANDS
                                 id (or the id's first four characters or
                                 more), its title, or words only one
                                 title holds
+    shiftlog done <which> <summary>
+                                clear an open order's tag (named as for
+                                clear) with a summary of what was done,
+                                shown on its cleared card's report
+    shiftlog summary <which> <text>
+                                an order's summary of what was done, a
+                                cleared one's too (named by its id or
+                                the id's start, its title or words only
+                                one title holds); "" takes it off
+    shiftlog report <which>     an order's report: its line, when it was
+                                hung and cleared, the time it took and
+                                its summary (a cleared one is named as
+                                for summary)
     shiftlog retitle <which> <title>
                                 give an open order a new title
     shiftlog describe <which> <text>
