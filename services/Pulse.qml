@@ -37,9 +37,11 @@ Singleton {
     readonly property bool running: fps > 0 && Tokens.anim.speed > 0
     // what steps on the tick now, counted up and down by each reader
     // (a CoreView while it turns on the tick, a BatteryRod while it
-    // sweeps); with none, or nothing on screen to see it, it stops
+    // sweeps); with none, or the screens off, it stops. (Not stopped
+    // under the lock: measured, that doubled the GUI thread's wakeups
+    // there, the lock's own core running on every frame)
     property int users: 0
-    readonly property bool ticking: running && users > 0 && !Idle.screensOff && !ShellState.sessionLocked
+    readonly property bool ticking: running && users > 0 && !Idle.screensOff
 
     readonly property double start: Date.now()
 
