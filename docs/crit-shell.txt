@@ -404,6 +404,14 @@ COMMANDS
                                 back (the window, with assistant.enabled
                                 off)
     editor unsaved              paths with unsaved edits, one per line
+    diff toggle                 the channel check: two files, or a file
+                                and a git revision of it, side by side
+                                with what changed lit
+    diff open <a> <b>           compare a with b ("" for a against git
+                                HEAD)
+    diff revision <file> <rev>  compare a file with what it was at a git
+                                revision
+    diff close                  close the window
     reader toggle|open|close    the Markdown reader's window
     reader file <path>          open it on a Markdown file (a path, from
                                 home unless it starts with /, or a
