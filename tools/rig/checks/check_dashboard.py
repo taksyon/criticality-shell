@@ -459,7 +459,9 @@ def check_core_back_in_frame_when_covered_small(rig):
         for plate, target in (("controls", "controls"), ("log", "notifs")):
             rig.ipc(target, "open")
             rig.wait_plate(plate, True, 5)
-            assert rig.probe(CROSSES % (plate, plate)), "the %s does not lie across the core here" % plate
+            # (once it has slid that far: asked the moment the plate is
+            # said to be out, a quick machine finds it short of the core)
+            rig.wait_for(lambda: rig.probe(CROSSES % (plate, plate)), 3, what="the %s to lie across the core here" % plate)
             rig.wait_for(lambda: _core(rig)["covered"], 5, what="the core seen as covered by the " + plate)
             _still(rig, "under the " + plate)
             assert rig.probe("ShellState.dashboardOpen") is True, "the %s put the dashboard away" % plate
