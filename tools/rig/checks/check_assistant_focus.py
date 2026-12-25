@@ -1,6 +1,6 @@
 # tools/rig/checks/check_assistant_focus.py
-"""The assistant's focus mode (assistant.focus, the FOCUS key on a code
-tab's header): each stretch of tool rows is one summary row made from the
+"""The assistant's focus mode (assistant.focus, the FOCUS MODE key on a
+code tab's header menu, behind the more key): each stretch of tool rows is one summary row made from the
 calls ("Read 2 files, ran 1 command, edited 1 file"), opened on a click to
 the calls themselves; failed calls and Claude's words always show, and
 turning it off draws every row again from a log that never changed."""
@@ -32,6 +32,13 @@ def seen(rig, name):
     return rig.probe(SEEN % name)
 
 
+def focus_key(rig):
+    """The header's more key pressed: the FOCUS MODE key on its plate."""
+    rig.click(*rig.spot("objectName", "headMoreKey"))
+    rig.wait_for(lambda: seen(rig, "headMenu") or None, 5, what="the header's menu down")
+    return seen(rig, "focusKey")
+
+
 def log_rows(rig):
     return rig.probe("(function(l) { const o = []; for (let i = 0; i < l.count; i++) { const r = l.get(i); o.push([r.role, r.body, r.tag, r.outcome]); } return o; })(Assistant.code.log)")
 
@@ -50,9 +57,12 @@ def check_focus_folds_a_stretch_and_gives_it_back(rig):
         rig.wait_for(lambda: len(seen(rig, "toolRow")) == 7, 10, what="every tool row, focus off")
         assert seen(rig, "toolFold") == [], "a summary row with focus off"
         # the key, on a code tab: lit, and kept in shell.json
-        assert seen(rig, "focusKey") == [""], "no FOCUS key on the code tab"
+        assert seen(rig, "focusKey") == [], "a FOCUS key on show with the header's menu up"
+        assert focus_key(rig) == ["FOCUS MODE"], "no FOCUS key on the code tab's header menu"
         rig.click(*rig.spot("objectName", "focusKey"))
         rig.wait_probe("Config.assistant.focus", True)
+        # (pressed, it puts its menu up)
+        rig.wait_for(lambda: seen(rig, "headMenu") == [], 5, what="the header's menu up again")
         rig.wait_for(lambda: rig.read_config().get("assistant", {}).get("focus") is True, 10, what="assistant.focus in shell.json")
         said = rig.wait_for(lambda: seen(rig, "toolFoldSaid") or None, 10, what="the summary rows")
         assert said == ["Read 2 files, ran 1 command, edited 1 file", "Ran 2 commands"], said
@@ -65,6 +75,7 @@ def check_focus_folds_a_stretch_and_gives_it_back(rig):
         rig.probe(PANE + ".toggleStretch(1)")
         rig.wait_for(lambda: len(seen(rig, "toolRow")) == 1, 10, what="the stretch folded again")
         # off: every row again, the log as it was
+        focus_key(rig)
         rig.click(*rig.spot("objectName", "focusKey"))
         rig.wait_probe("Config.assistant.focus", False)
         rig.wait_for(lambda: len(seen(rig, "toolRow")) == 7, 10, what="every tool row again")
@@ -72,8 +83,11 @@ def check_focus_folds_a_stretch_and_gives_it_back(rig):
         assert log_rows(rig) == before, "the log changed"
         # the chat tab runs no tools: no key there
         rig.probe(PANE + ".tab = 'chat'")
-        rig.wait_for(lambda: seen(rig, "focusKey") == [], 10, what="no FOCUS key on chat")
+        rig.wait_probe(PANE + ".tab", "chat")
+        assert focus_key(rig) == [], "a FOCUS key on chat"
+        assert seen(rig, "popKey") == ["INTO A WINDOW"], seen(rig, "popKey")
     finally:
+        rig.probe(PANE + " && (" + PANE + ".headOpen = false)")
         rig.probe("Config.assistant.focus = false")
         rig.probe("Assistant.code.clear()")
         rig.ipc("assistant", "close")

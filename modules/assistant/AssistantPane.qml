@@ -303,8 +303,8 @@ Item {
     // the Claude Code tab last on show here: the second key of the tab
     // row names it, and goes to it from the chat tab
     property string codeTab: "code"
-    // a list in the conversation's place: "" | history | commands | agents
-    // | model | files | tabs
+    // a list in the conversation's place: "" | history | files | tabs |
+    // folder | pass
     property string sheet: ""
     // the history on show: Claude Code's own past conversations are
     // looked for again, each time and only then (Assistant.lookOutside)
@@ -314,12 +314,20 @@ Item {
     // a menu rising from its key in the bank, over the conversation:
     // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`)
     property string menu: ""
+    // the header's more key's plate is down (headMenu: focus mode, the
+    // other place)
+    property bool headOpen: false
+    // the agents' plate over the conversation, risen from the AGENTS key
+    // (agentPop): the conversation stays on show under it
+    property bool agentsOut: false
     // a picture of the conversation held up over the pane, or null:
     // {path, name} (openShot; Escape or a click puts it down)
     property var lightbox: null
     onTabChanged: {
         sheet = "";
         menu = "";
+        headOpen = false;
+        agentsOut = false;
         lightbox = null;
         confirming = "";
         // (`talk` may not have followed `tab` yet)
@@ -705,6 +713,8 @@ Item {
     }
     function toggleSheet(name: string): void {
         sheet = sheet === name ? "" : name;
+        headOpen = false;
+        agentsOut = false;
         if (sheet === "files")
             browse(browseDir || root.talk.directory);
         now = Date.now();
@@ -712,6 +722,8 @@ Item {
     }
     function toggleMenu(name: string): void {
         menu = menu === name ? "" : name;
+        headOpen = false;
+        agentsOut = false;
         if (menu !== "")
             sheet = "";
         if (menu === "model" && talk.tools)
@@ -719,9 +731,47 @@ Item {
         engage();
     }
 
+    // The header's more key: its plate down, or back up. One plate at a
+    // time: the bank's menu and the agents' go.
+    function toggleHead(): void {
+        headOpen = !headOpen;
+        menu = "";
+        agentsOut = false;
+        engage();
+    }
+    // The AGENTS key: the agents' plate up over the conversation, or
+    // down again. The conversation is what it stands over: a list in its
+    // place goes.
+    function toggleAgents(): void {
+        agentsOut = !agentsOut;
+        menu = "";
+        headOpen = false;
+        if (agentsOut)
+            sheet = "";
+        now = Date.now();
+        engage();
+    }
+    // an agent's key on that plate: the conversation goes to the call
+    // that set it going, and the plate down to show it
+    function openAgent(ref: string): bool {
+        const l = talk.log;
+        for (let i = l.count - 1; i >= 0; i--) {
+            const r = l.get(i);
+            if (r.role === "tool" && r.ref === ref) {
+                agentsOut = false;
+                view.stick = false;
+                bringIn(i);
+                engage();
+                return true;
+            }
+        }
+        Sounds.play("lockout");
+        return false;
+    }
+
     // (and for the workflows' lines in the foot, while the pane is up)
     Timer {
-        running: root.talk.agentsRunning > 0 && (root.sheet === "agents" || (root.shown && root.workflows.length > 0))
+        running: root.talk.agentsRunning > 0 && ((root.agentsOut && root.shown) || (root.shown && root.workflows.length > 0))
         interval: 1000
         repeat: true
         onTriggered: root.now = Date.now()
@@ -847,7 +897,10 @@ Item {
             since: a.status === "run" ? a.started : 0,
             note: said.filter(t => t.trim() !== "").join(" · "),
             icon: a.kind === "workflow" ? "account_tree" : a.background ? "schedule" : "smart_toy",
-            lit: a.status === "run"
+            lit: a.status === "run",
+            ref: a.ref,
+            act: a.ref !== "" ? "visibility" : "",
+            actTip: "Where it was set going, in the conversation"
         };
     }
 
@@ -933,6 +986,69 @@ Item {
             entry.clear();
             view.stick = true;
         }
+    }
+
+    // The last turn, for the keys under it (talkEnd): the row of your
+    // last message and whether Claude has said anything since. Read once
+    // the turn is over (nothing while a reply comes in, row by row), and
+    // again as a row comes or goes.
+    readonly property var lastTurn: {
+        const l = talk.log;
+        const n = l.count;
+        if (talk.busy || n === 0)
+            return null;
+        for (let i = n - 1; i >= 0; i--) {
+            const r = l.get(i);
+            if (r.role === "claude" && r.tag !== "update") {
+                for (let j = i - 1; j >= 0; j--)
+                    if (l.get(j).role === "you")
+                        return {
+                            you: j,
+                            reply: i
+                        };
+                return {
+                    you: -1,
+                    reply: i
+                };
+            }
+            if (r.role === "you")
+                return null;
+        }
+        return null;
+    }
+    // what Claude said in reply to your last message, every word of it
+    // (not its updates on how the work went), as one
+    function lastReply(): string {
+        const t = lastTurn;
+        if (t === null)
+            return "";
+        const said = [];
+        for (let i = t.you + 1; i < talk.log.count; i++) {
+            const r = talk.log.get(i);
+            if (r.role === "claude" && r.tag !== "update" && r.body.trim() !== "")
+                said.push(r.body.trim());
+        }
+        return said.join("\n\n");
+    }
+    // your last message's words, without the line naming what went with
+    // it (its attachments are not sent again: their bytes are gone)
+    function lastAsked(): string {
+        const t = lastTurn;
+        if (t === null || t.you < 0)
+            return "";
+        return talk.log.get(t.you).body.replace(/(^|\n)⎘ [^\n]*$/, "").trim();
+    }
+    // the RETRY key: your last message sent again, for another reply
+    // (after the one there is: the CLI keeps no way to take one back)
+    function retry(): bool {
+        const said = lastAsked();
+        if (said === "" || !ready)
+            return false;
+        if (!talk.receive(said))
+            return false;
+        view.stick = true;
+        engage();
+        return true;
     }
 
     // A press on words that can be selected gives them the keyboard (for
@@ -1023,6 +1139,12 @@ Item {
         // a row comes or goes, which puts the field away.
         property string namingKey: ""
         property var shown: []
+        // on a plate of its own (the agents'): its close key says
+        // `closed`, and no list in the conversation's place goes
+        property bool own: false
+        // how tall it would be with every row in sight
+        readonly property real fullHeight: sheetView.y + (items.length > 0 ? sheetRows.height : Tokens.s(60))
+        signal closed
         signal picked(int index)
         signal removed(int index)
         signal acted(int index)
@@ -1075,7 +1197,10 @@ Item {
             icon: "close"
             iconSize: 16
             onClicked: {
-                root.sheet = "";
+                if (sheetRoot.own)
+                    sheetRoot.closed();
+                else
+                    root.sheet = "";
                 root.engage();
             }
         }
@@ -1369,7 +1494,7 @@ Item {
         }
 
         Txt {
-            anchors.centerIn: parent
+            anchors.centerIn: sheetView
             visible: sheetRoot.items.length === 0 && sheetRoot.empty !== ""
             text: sheetRoot.empty
             label: true
@@ -1442,7 +1567,8 @@ Item {
         }
     }
 
-    // ASSISTANT ................ 5H · 7D [past] [new] [pop] [lock]
+    // [lock] ASSISTANT ............ 5H · 7D [past] [new] [more]
+    // (the rest of the header's keys are behind the more key: headMenu)
     Item {
         id: header
 
@@ -1455,8 +1581,37 @@ Item {
             height: parent.height
             color: Colours.peach
         }
+        // the lock: a latching key that keeps the plate out (the
+        // window is a window: it stays where it is put)
+        Key {
+            id: lockKey
+
+            objectName: "lockKey"
+            visible: !root.windowed
+            x: Tokens.s(10)
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -1
+            width: Tokens.s(26)
+            height: Tokens.s(26)
+            cut: Tokens.s(4)
+            strong: true
+            latch: true
+            lit: root.locked
+            icon: root.locked ? "lock" : "lock_open"
+            iconSize: 15
+            onClicked: {
+                root.locked = !root.locked;
+                root.engage();
+            }
+
+            SetTip {
+                want: lockKey.hovered && !lockKey.pressed
+                text: root.locked ? "Locked out: a click elsewhere only takes the keyboard away" : "Lock the plate out"
+            }
+        }
         Txt {
-            x: Tokens.s(12)
+            objectName: "headTitle"
+            x: lockKey.visible ? lockKey.x + lockKey.width + Tokens.s(10) : Tokens.s(12)
             width: Math.max(0, usage.x - x - Tokens.s(8))
             elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
@@ -1600,38 +1755,6 @@ Item {
             anchors.verticalCenterOffset: -1
             spacing: Tokens.s(6)
 
-            // focus mode (assistant.focus): a stretch of tool calls as
-            // one summary row; a code tab's key only, as only a code
-            // tab runs tools. Kept in shell.json, as the setting is.
-            Key {
-                id: focusKey
-
-                objectName: "focusKey"
-                visible: root.talk.tools
-                width: Tokens.s(30)
-                height: Tokens.s(26)
-                cut: Tokens.s(4)
-                strong: true
-                icon: "summarize"
-                iconSize: 16
-                latch: true
-                lit: Config.assistant.focus
-                lamp: Colours.uranium
-                onClicked: {
-                    const on = !Config.assistant.focus;
-                    // (at once; the file's change follows and says the same)
-                    Config.assistant.focus = on;
-                    const why = ShellJson.put("assistant.focus", on);
-                    if (why)
-                        Toasts.show("Focus mode not saved", why, "error", "error", -1);
-                    root.engage();
-                }
-
-                SetTip {
-                    want: focusKey.hovered && !focusKey.pressed
-                    text: Config.assistant.focus ? "Focus mode: every tool call again" : "Focus mode: a summary row for each stretch of tool calls"
-                }
-            }
             // this tab's past conversations
             Key {
                 objectName: "historyKey"
@@ -1663,42 +1786,26 @@ Item {
                     root.engage();
                 }
             }
-            // to its other place: off the plate into a window of its
-            // own, or out of the window back onto the plate
+            // the rest of the header's keys, on a small plate under it
+            // (headMenu; Ctrl+O from the box)
             Key {
-                id: popKey
+                id: moreKey
 
-                objectName: "popKey"
-                width: Tokens.s(30)
-                height: Tokens.s(26)
-                cut: Tokens.s(4)
-                strong: true
-                // (the plate's side of the screen: the left with the bar on the right)
-                icon: !root.windowed ? "open_in_new" : Config.bar.side === "right" ? "dock_to_left" : "dock_to_right"
-                iconSize: 16
-                onClicked: root.popRequested()
-
-                SetTip {
-                    want: popKey.hovered && !popKey.pressed
-                    text: root.windowed ? "Back onto the plate out of the frame" : "Out into a window of its own"
-                }
-            }
-            // the lock: a latching key that keeps the plate out (the
-            // window is a window: it stays where it is put)
-            Key {
-                objectName: "lockKey"
-                visible: !root.windowed
+                objectName: "headMoreKey"
                 width: Tokens.s(26)
                 height: Tokens.s(26)
                 cut: Tokens.s(4)
                 strong: true
+                icon: "arrow_drop_down"
+                iconSize: 20
                 latch: true
-                lit: root.locked
-                icon: root.locked ? "lock" : "lock_open"
-                iconSize: 15
-                onClicked: {
-                    root.locked = !root.locked;
-                    root.engage();
+                lit: root.headOpen
+                lamp: Colours.peach
+                onClicked: root.toggleHead()
+
+                SetTip {
+                    want: moreKey.hovered && !moreKey.pressed && !root.headOpen
+                    text: (root.talk.tools ? "Focus mode, " : "") + (root.windowed ? "back onto the plate" : "out into a window") + " (Ctrl+O)"
                 }
             }
         }
@@ -2700,7 +2807,79 @@ Item {
                 visible: view.count > 0
                 x: view.columnX
                 width: view.columnWidth
-                height: endTag.height + Tokens.s(10)
+                height: endTag.y + endTag.height + Tokens.s(6)
+
+                // Under the last reply, once it is in: a little room, then
+                // a row of small keys for it. COPY copies all Claude said
+                // in reply to your last message; RETRY sends that
+                // message again. (No thumbs: the CLI has no way to rate a
+                // reply from here.)
+                Row {
+                    id: replyActs
+
+                    objectName: "replyActs"
+                    visible: root.lastTurn !== null
+                    x: Tokens.s(10)
+                    y: Tokens.s(12)
+                    spacing: Tokens.s(6)
+
+                    Key {
+                        id: replyCopy
+
+                        objectName: "replyCopyKey"
+                        height: Tokens.s(26)
+                        cut: Tokens.s(4)
+                        strong: true
+                        icon: replyCopied.running ? "check" : "content_copy"
+                        iconSize: 14
+                        text: replyCopied.running ? "COPIED" : "COPY"
+                        fontSize: Tokens.font.tiny
+                        onClicked: {
+                            const said = root.lastReply();
+                            if (said === "")
+                                return;
+                            Sounds.play("copy");
+                            Quickshell.execDetached(["wl-copy", "--", said]);
+                            replyCopied.restart();
+                            root.engage();
+                        }
+
+                        Timer {
+                            id: replyCopied
+
+                            interval: 1200
+                        }
+                        SetTip {
+                            want: replyCopy.hovered && !replyCopy.pressed
+                            text: "Copy the reply: all Claude said to your last message"
+                        }
+                    }
+                    Key {
+                        id: replyRetry
+
+                        objectName: "replyRetryKey"
+                        visible: (root.lastTurn?.you ?? -1) >= 0
+                        enabled: root.ready && root.talk.reading.length === 0
+                        height: Tokens.s(26)
+                        cut: Tokens.s(4)
+                        strong: true
+                        icon: "refresh"
+                        iconSize: 14
+                        text: "RETRY"
+                        fontSize: Tokens.font.tiny
+                        onClicked: {
+                            if (root.retry())
+                                Sounds.play("tick");
+                            else
+                                Sounds.play("lockout");
+                        }
+
+                        SetTip {
+                            want: replyRetry.hovered && !replyRetry.pressed
+                            text: "Ask again: your last message sent once more, for another reply (what was attached to it is not)"
+                        }
+                    }
+                }
 
                 // the rule either side of the tag, lit toward it
                 Rectangle {
@@ -2745,7 +2924,7 @@ Item {
                     id: endTag
 
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: Tokens.s(4)
+                    y: replyActs.visible ? replyActs.y + replyActs.height + Tokens.s(10) : Tokens.s(4)
                     width: endWord.implicitWidth + Tokens.s(18)
                     height: endWord.implicitHeight + Tokens.s(6)
                     tl: Tokens.s(4)
@@ -3070,18 +3249,6 @@ Item {
             title: "PASS " + (root.passing?.part ? "WHAT IS SELECTED" : "THE REPLY") + " ON TO" + (root.passSaid !== "" ? " · " + root.passSaid : "")
             items: root.passRows
             onPicked: index => root.passTo(index)
-        }
-        // the agents Claude has set going: those at work first
-        Sheet {
-            id: agentSheet
-
-            readonly property var choices: root.agentRows(root.talk.agents)
-
-            visible: root.sheet === "agents"
-            title: "AGENTS · THIS CONVERSATION"
-            empty: "NO AGENTS SET GOING YET"
-            pickable: false
-            items: agentSheet.choices
         }
         Sheet {
             id: fileSheet
@@ -3774,9 +3941,9 @@ Item {
                 latch: true
                 led: root.talk.tools
                 ledLit: root.talk.agentsRunning > 0
-                lit: root.sheet === "agents"
-                lamp: root.sheet === "agents" ? Colours.peach : Colours.hazard
-                onClicked: root.toggleSheet("agents")
+                lit: root.agentsOut
+                lamp: root.agentsOut ? Colours.peach : Colours.hazard
+                onClicked: root.toggleAgents()
 
                 SetTip {
                     objectName: "agentTip"
@@ -3899,7 +4066,7 @@ Item {
 
                             // a question, a sheet or a permission asked:
                             // Escape answers it, the first time
-                            passEscape: root.menu !== "" || root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null
+                            passEscape: root.menu !== "" || root.headOpen || root.agentsOut || root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null
                         }
 
                         width: entryView.width
@@ -3940,7 +4107,7 @@ Item {
                             const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
                             const asking = root.talk.ask !== null;
                             // an open menu has the arrows, Enter and Escape
-                            if (bankMenu.keyPressed(event)) {
+                            if (bankMenu.keyPressed(event) || headMenu.keyPressed(event)) {
                                 event.accepted = true;
                                 return;
                             }
@@ -3950,6 +4117,8 @@ Item {
                                     root.closeShot();
                                 else if (root.confirming !== "")
                                     root.confirmed(false);
+                                else if (root.agentsOut)
+                                    root.agentsOut = false;
                                 else if (root.sheet !== "")
                                     root.sheet = root.sheet === "folder" ? "tabs" : "";
                                 else if (asking)
@@ -3971,6 +4140,8 @@ Item {
                                 root.talk.pasteClip();
                             } else if (ctrl && event.key === Qt.Key_H) {
                                 root.toggleSheet("history");
+                            } else if (ctrl && event.key === Qt.Key_O) {
+                                root.toggleHead();
                             } else if (ctrl && event.key === Qt.Key_D) {
                                 Assistant.dictate();
                             } else if (ctrl && event.key === Qt.Key_N) {
@@ -4213,6 +4384,263 @@ Item {
             }
             root.menu = "";
             root.engage();
+        }
+    }
+
+    // The header's more key's plate: the header's other keys (focus mode,
+    // on a code tab, and the key to the assistant's other place), a small
+    // plate of keys dropped from it, as the reply menu is a plate of keys
+    // by the words. From the box, Up and Down (Tab) go from key to key,
+    // Enter or Space presses the one ringed, and Escape, the more key
+    // again or a press anywhere else put it up: never the plate or the
+    // window.
+    Item {
+        id: headMenu
+
+        // the keys on show, top to bottom, and the one the keyboard is on
+        readonly property var keys: [focusKey, popKey].filter(k => k.visible)
+        property int current: 0
+
+        function keyPressed(event: var): bool {
+            if (!visible || (event.modifiers & Qt.ControlModifier))
+                return false;
+            const n = keys.length;
+            switch (event.key) {
+            case Qt.Key_Up:
+            case Qt.Key_Backtab:
+                current = (current + n - 1) % n;
+                break;
+            case Qt.Key_Down:
+            case Qt.Key_Tab:
+                current = (current + 1) % n;
+                break;
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                if (keys[current])
+                    keys[current].clicked();
+                break;
+            case Qt.Key_Escape:
+                root.headOpen = false;
+                break;
+            default:
+                return false;
+            }
+            return true;
+        }
+
+        anchors.fill: parent
+        visible: root.headOpen && root.shown
+        z: 20
+        onVisibleChanged: current = 0
+        onKeysChanged: current = Math.min(current, Math.max(0, keys.length - 1))
+
+        // a press anywhere but on the plate puts it up
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: {
+                root.headOpen = false;
+                root.engage();
+            }
+            onWheel: wheel => wheel.accepted = true
+        }
+        Plate {
+            id: headPlate
+
+            objectName: "headMenu"
+            x: Math.max(0, parent.width - width)
+            y: header.height + Tokens.s(6)
+            width: headCol.width + Tokens.s(12)
+            height: headCol.height + Tokens.s(14)
+            color: Colours.plateRaised
+            accent: Colours.peach
+            cut: Tokens.s(4)
+
+            // (its own presses stop here)
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
+            // the key the keyboard is on
+            Rectangle {
+                readonly property Item on: headMenu.keys[headMenu.current] ?? null
+
+                objectName: "headMenuRing"
+                visible: on !== null
+                x: headCol.x - Tokens.s(3)
+                y: headCol.y + (on?.y ?? 0) - Tokens.s(3)
+                width: headCol.width + Tokens.s(6)
+                height: (on?.height ?? 0) + Tokens.s(6)
+                color: "transparent"
+                border.width: 1
+                border.color: Colours.alpha(Colours.peach, 0.7)
+            }
+            Column {
+                id: headCol
+
+                readonly property real wide: Math.max(focusKey.visible ? focusKey.implicitWidth : 0, popKey.implicitWidth)
+
+                x: Tokens.s(6)
+                y: Tokens.s(8)
+                width: wide
+                spacing: Tokens.s(6)
+
+                // focus mode (assistant.focus): a stretch of tool calls
+                // as one summary row; a code tab's key only, as only a
+                // code tab runs tools. Kept in shell.json, as the
+                // setting is.
+                Key {
+                    id: focusKey
+
+                    objectName: "focusKey"
+                    visible: root.talk.tools
+                    width: headCol.wide
+                    height: Tokens.s(30)
+                    cut: Tokens.s(4)
+                    strong: true
+                    icon: "summarize"
+                    iconSize: 15
+                    text: "FOCUS MODE"
+                    fontSize: Tokens.font.tiny
+                    latch: true
+                    lit: Config.assistant.focus
+                    lamp: Colours.uranium
+                    onHoveredChanged: if (hovered)
+                        headMenu.current = headMenu.keys.indexOf(focusKey)
+                    onClicked: {
+                        const on = !Config.assistant.focus;
+                        // (at once; the file's change follows and says the same)
+                        Config.assistant.focus = on;
+                        const why = ShellJson.put("assistant.focus", on);
+                        if (why)
+                            Toasts.show("Focus mode not saved", why, "error", "error", -1);
+                        root.headOpen = false;
+                        root.engage();
+                    }
+
+                    SetTip {
+                        want: focusKey.hovered && !focusKey.pressed
+                        text: Config.assistant.focus ? "Focus mode: every tool call again" : "Focus mode: a summary row for each stretch of tool calls"
+                    }
+                }
+                // to its other place: off the plate into a window of its
+                // own, or out of the window back onto the plate
+                Key {
+                    id: popKey
+
+                    objectName: "popKey"
+                    width: headCol.wide
+                    height: Tokens.s(30)
+                    cut: Tokens.s(4)
+                    strong: true
+                    // (the plate's side of the screen: the left with the bar on the right)
+                    icon: !root.windowed ? "open_in_new" : Config.bar.side === "right" ? "dock_to_left" : "dock_to_right"
+                    iconSize: 15
+                    text: root.windowed ? "ONTO THE PLATE" : "INTO A WINDOW"
+                    fontSize: Tokens.font.tiny
+                    onHoveredChanged: if (hovered)
+                        headMenu.current = headMenu.keys.indexOf(popKey)
+                    onClicked: {
+                        root.headOpen = false;
+                        root.popRequested();
+                    }
+
+                    SetTip {
+                        want: popKey.hovered && !popKey.pressed
+                        text: root.windowed ? "Back onto the plate out of the frame" : "Out into a window of its own"
+                    }
+                }
+            }
+        }
+    }
+
+    // The agents' plate: the agents Claude has set going in this
+    // conversation, those at work first, each with what it is doing and
+    // how long it has taken, risen from the AGENTS key over the
+    // conversation, which stays on show under it. A row's eye key goes
+    // to the call that set the agent going. The key again, Escape or a
+    // press anywhere else puts it down.
+    Item {
+        id: agentPop
+
+        objectName: "agentPop"
+        // where the key is, in the plate's space (read again as it
+        // opens, or as the pane changes size)
+        readonly property point at: {
+            visible;
+            width;
+            height;
+            return agentKey.mapToItem(agentPop, 0, 0);
+        }
+        readonly property real gap: Tokens.s(6)
+
+        anchors.fill: parent
+        visible: root.agentsOut && root.shown
+        z: 20
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: {
+                root.agentsOut = false;
+                root.engage();
+            }
+            onWheel: wheel => wheel.accepted = true
+        }
+        Item {
+            id: agentPlate
+
+            objectName: "agentPlate"
+            readonly property real pad: Tokens.s(8)
+
+            width: Math.min(parent.width - Tokens.s(8), Tokens.s(460))
+            height: Math.max(Tokens.s(100), Math.min(agentPop.at.y - agentPop.gap - listBox.y, agentList.fullHeight + pad * 2 + Tokens.s(4)))
+            x: Math.max(Tokens.s(4), Math.min(parent.width - width - Tokens.s(4), agentPop.at.x))
+            y: Math.max(Tokens.s(4), agentPop.at.y - agentPop.gap - height)
+
+            // (its own presses stop here)
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+            }
+            CutBox {
+                anchors.fill: parent
+                tl: Tokens.s(8)
+                br: Tokens.s(8)
+                color: Colours.plateRaised
+                borderColor: Colours.alpha(Colours.peach, 0.55)
+            }
+            // the lit strip along the top, and a tick at the foot over
+            // the key it rose from
+            Rectangle {
+                x: Tokens.s(10)
+                y: 1
+                width: parent.width - Tokens.s(20)
+                height: Tokens.s(2)
+                color: Colours.peach
+            }
+            Rectangle {
+                x: Math.max(Tokens.s(4), Math.min(parent.width - width - Tokens.s(10), agentPop.at.x - agentPlate.x + agentKey.width / 2 - width / 2))
+                y: parent.height - height - 1
+                width: Tokens.s(18)
+                height: Tokens.s(2)
+                color: Colours.alpha(Colours.peach, 0.7)
+            }
+            Sheet {
+                id: agentList
+
+                anchors.margins: agentPlate.pad
+                anchors.topMargin: agentPlate.pad + Tokens.s(4)
+                own: true
+                title: "AGENTS · THIS CONVERSATION"
+                empty: "NO AGENTS SET GOING YET"
+                pickable: false
+                // (made only while it is up)
+                items: agentPop.visible ? root.agentRows(root.talk.agents) : []
+                onClosed: root.agentsOut = false
+                onActed: index => root.openAgent(String(agentList.shown[index]?.ref ?? ""))
+            }
         }
     }
 

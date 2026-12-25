@@ -930,6 +930,7 @@ def check_pop_out_and_dock(rig):
     with scene(rig):
         open_plate(rig, "code")
         typed(rig, "plate", "carried words")
+        click_item(rig, "plate", "objectName", "headMoreKey")
         click_item(rig, "plate", "objectName", "popKey")
         rig.wait_probe("Assistant.windowOpen", True, 10)
         win = rig.wait_for(lambda: sway_window(rig), 15, what="the assistant's window")
@@ -945,6 +946,7 @@ def check_pop_out_and_dock(rig):
         # more typed in the window, then docked
         keyboard_to(rig, "window")
         typed(rig, "window", " and more")
+        click_item(rig, "window", "objectName", "headMoreKey")
         click_item(rig, "window", "objectName", "popKey")
         back = wait_pane(rig, "plate", tab="code", draft="carried words and more")
         assert back["draft"] == "carried words and more", back

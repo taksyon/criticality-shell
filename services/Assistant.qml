@@ -2618,9 +2618,10 @@ Singleton {
             return true;
         }
 
-        // words passed on from another tab (root.passTo): sent as a
-        // message typed here would be, leaving what is attached here for
-        // the message it was attached to
+        // words passed on from another tab (root.passTo), or your last
+        // message asked again (the pane's RETRY): sent as a message typed
+        // here would be, leaving what is attached here for the message it
+        // was attached to
         function receive(text: string): bool {
             const said = text.trim();
             if (said === "" || folderGone())

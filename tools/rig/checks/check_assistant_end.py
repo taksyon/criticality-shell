@@ -50,9 +50,10 @@ FILL = """(function(c) {
     }
 })(Assistant.%s)"""
 # the keys of the panel, by objectName, and the least each is tall at
-# ui 1 (Tokens.s of it)
+# ui 1 (Tokens.s of it). (The header menu's, FOCUS MODE and the other
+# place's, are check_assistant_header's: they are on show only with it down.)
 KEYS = {
-    "historyKey": 26, "newKey": 26, "popKey": 26, "lockKey": 26, "focusKey": 26,
+    "historyKey": 26, "newKey": 26, "headMoreKey": 26, "lockKey": 26,
     "chatKey": 38, "codeKey": 38,
     "attachKey": 34, "commandKey": 34, "agentKey": 34, "modelKey": 34, "effortKey": 34, "modeKey": 34, "dictateKey": 34,
     "sendKey": 44,
@@ -365,8 +366,7 @@ def check_keys_are_big_enough_to_hit(rig):
         for what, tab, (boxes, pw, least, looks) in seen:
             for name, want in KEYS.items():
                 b = boxes[name]
-                # (the focus key is a code tab's)
-                assert b is not None or name in OPTIONAL or (tab == "chat" and name == "focusKey"), "%s: no key %s on show" % (what, name)
+                assert b is not None or name in OPTIONAL, "%s: no key %s on show" % (what, name)
                 if b and b["shown"]:
                     assert b["h"] >= least[name] - 0.5, "%s: %s is %r tall, under %r" % (what, name, b["h"], least[name])
                     assert b["w"] >= least[name] - 0.5, "%s: %s is %r wide, under %r" % (what, name, b["w"], least[name])
