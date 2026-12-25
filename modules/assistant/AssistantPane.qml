@@ -1874,8 +1874,22 @@ Item {
                 readonly property real room: view.width - gutter - far
                 readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : view.width
 
+                // device pixels to a logical one (1.6 at a scale of 1.6)
+                readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
+
                 objectName: "talkColumn"
                 x: gutter + Math.round((room - width) / 2)
+                // The view coasts by fractions of a pixel (Coast), and
+                // text drawn natively is set to whole device pixels: moved
+                // by a fraction it shimmers against the rest of the plate
+                // as it goes. The column takes back the fraction, so the
+                // words are always on the pixel grid wherever the view is
+                // (the plate's own place in its window counted: it can be
+                // off the grid too). Read again at each step of a scroll.
+                y: {
+                    const top = view.mapToItem(null, 0, 0).y - view.contentY;
+                    return Math.round(top * dpr) / dpr - top;
+                }
                 width: Math.max(Tokens.s(120), Math.min(room, most))
                 spacing: Tokens.s(12)
 
