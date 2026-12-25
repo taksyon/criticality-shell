@@ -5821,7 +5821,8 @@ or the network.
 ### Adding an app
 
 The shell's own apps are listed once, in `services/ShellApps.qml`, in the
-order they stand on the apparatus rack. An entry puts an app on the rack
+order they stand on the apparatus rack. A new one goes after the last, so
+that no key moves from the place it had in RACK ORDER. An entry puts an app on the rack
 and gives it a window, a launcher command and an IPC target, as far as
 it names them:
 

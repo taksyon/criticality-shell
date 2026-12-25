@@ -641,6 +641,19 @@ Singleton {
             detail: "Magnifier: a lens on the screen"
         },
         ShellApp {
+            key: "osk"
+            name: "KEYBOARD"
+            icon: "keyboard_alt"
+            words: "on-screen osk touch typing"
+            about: "An on-screen keyboard for touch"
+            lamp: Colours.sky
+            on: Osk.enabled
+            opens: () => Osk.open()
+            plate: true
+        },
+        // Keys new to the rack stand after the last before them, so that
+        // none moves from the place it had in RACK ORDER.
+        ShellApp {
             key: "hash"
             name: "CHECKSUM"
             icon: "fingerprint"
@@ -683,17 +696,6 @@ Singleton {
             on: Config.tools.enabled
             command: "convert"
             detail: "Converter: units, and a time across time zones"
-        },
-        ShellApp {
-            key: "osk"
-            name: "KEYBOARD"
-            icon: "keyboard_alt"
-            words: "on-screen osk touch typing"
-            about: "An on-screen keyboard for touch"
-            lamp: Colours.sky
-            on: Osk.enabled
-            opens: () => Osk.open()
-            plate: true
         }
     ]
 

@@ -34,7 +34,7 @@ right: fix the line in the same change.
 
 ## 4. App window on the apparatus rack
 
-- `services/ShellApps.qml`: a `ShellApp { key; name; icon; words; about; lamp; window: "qs.modules.<dir>.<Type>"; title }` at its place in rack order (all fields: `services/ShellApp.qml`). `command:` with `detail:` gives the launcher's `:command`, `ipc:` a toggle/open/close target, `on:` ties it to its enabling setting.
+- `services/ShellApps.qml`: a `ShellApp { key; name; icon; words; about; lamp; window: "qs.modules.<dir>.<Type>"; title }` after the last entry, so that no key moves in RACK ORDER (all fields: `services/ShellApp.qml`). `command:` with `detail:` gives the launcher's `:command`, `ipc:` a toggle/open/close target, `on:` ties it to its enabling setting.
 - `modules/<dir>/<Type>.qml`: root `AppWindow { app: "<key>"; minimumSize: ... }` around a Pane. No `title`, colour, `implicitWidth`/`implicitHeight` (use `firstWidth`/`firstHeight`) or `onClosed`.
 - `shell.qml`: `import qs.modules.<dir>`. Windows are created by name from `ShellApps.windowed`; without the import the module does not exist.
 - More than toggle: a service holding the flag (`holder:`, `flag:`, `opens:`), whose `show()` and `IpcHandler` call `Windows.summon(key, toggle)`.

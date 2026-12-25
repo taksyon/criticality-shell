@@ -51,8 +51,9 @@ def check_every_app_meant_for_the_rack_is_on_it():
     apps = _registry()
     assert len(apps) > 40, "only %d apps read from services/ShellApps.qml" % len(apps)
     keys = [a["key"].strip('"') for a in apps]
-    off = [k for k, a in zip(keys, apps) if a.get("rack") == "false"]
-    assert sorted(off) == sorted(OFF_RACK), "off the apparatus rack and not in OFF_RACK (or the other way): %s" % off
+    # off, or there only at times: anything but no rack or "rack: true"
+    off = [k for k, a in zip(keys, apps) if a.get("rack", "true") != "true"]
+    assert sorted(off) == sorted(OFF_RACK), "off the apparatus rack (or by a binding) and not in OFF_RACK (or the other way): %s" % off
     for key, a in zip(keys, apps):
         if key in OFF_RACK:
             continue
@@ -69,14 +70,14 @@ def check_every_app_meant_for_the_rack_is_on_it():
 
 def check_every_app_stands_in_the_shell(rig):
     """In the shell, the rack holds every app of the registry but those
-    OFF_RACK names, the new tools at the end of the instruments (after
-    MAGNIFIER, before KEYBOARD), each found by its name and by what it
-    does, and one started puts the rack away and opens its window."""
+    OFF_RACK names, the new tools at its end (after KEYBOARD, the last
+    key before them, so that no key moved in RACK ORDER), each found by
+    its name and by what it does, and one started puts the rack away and
+    opens its window."""
     every = rig.probe("ShellApps.all.map(a => a.key)")
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert keys == [k for k in every if k not in OFF_RACK], (keys, every)
-    at = keys.index("magnifier") + 1
-    assert keys[at:at + len(NEW_KEYS) + 1] == NEW_KEYS + ["osk"], keys
+    assert keys[-len(NEW_KEYS) - 2:] == ["magnifier", "osk"] + NEW_KEYS, keys
     was = _rack_state(rig)
     _open(rig)
     try:
@@ -129,6 +130,7 @@ def check_an_older_apps_json(rig):
     finally:
         rig.ipc("instruments", "close")
         rig.ipc("apps", "close")
+        rig.wait_probe("Instruments.regexOpen", False)
         _put_back(rig, was)
 
 
