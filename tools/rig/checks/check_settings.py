@@ -737,6 +737,25 @@ def check_pointer_speed_reaches_hyprland(rig):
         put_back(rig, text)
 
 
+def check_pointer_speed_is_sent_as_the_shell_starts(rig):
+    """A shell that starts with pointer.setSpeed on sends the speed: a login
+    starts Hyprland at its config's own. (Hyprland.usingLua is not known
+    yet as services/Hypr.qml is made, which held the first one back.)"""
+    text = file_text(rig)
+    want = "hl.config({ input = { sensitivity = 0.250 } })"
+
+    def sent():
+        return json.loads(rig.ctl("evals")).count(want)
+
+    try:
+        rig.write_config({"pointer": {"setSpeed": True, "speed": 0.25}})
+        rig.wait_for(lambda: sent() == 1, 10, what="the speed to be sent as it is set")
+        rig.restart_shell()
+        rig.wait_for(lambda: sent() >= 2, 15, what="the speed to be sent again as the shell starts")
+    finally:
+        put_back(rig, text)
+
+
 # ---- state files -------------------------------------------------------------
 
 

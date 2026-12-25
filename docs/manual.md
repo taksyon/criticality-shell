@@ -1383,8 +1383,8 @@ drag code listens to every touch, held back or not.
 Settings, SCREENS, POINTER. Turn on **Set the pointer speed** and the
 slider sets Hyprland's own `input.sensitivity` as you let it go: -1 is
 the slowest, 0 libinput's own speed, 1 the fastest. It is sent over
-`hyprctl eval` and sent again after every config reload, so it holds
-through one. Off (the default), the shell sends nothing and your Hyprland
+`hyprctl eval`, as the shell starts and again after every config reload,
+so it holds through a login and a reload. Off (the default), the shell sends nothing and your Hyprland
 config's speed stands; turning it off reloads the config to put that
 back. The one speed is for every mouse and touchpad: Hyprland has no
 touchpad-wide speed, only rules per device by name, so a touchpad of its
@@ -4216,8 +4216,8 @@ is told (`crit-shell ipc call launcher launched <command or desktop id>`):
 the dotfiles' Hyprland app keys (terminal, browser, editor, files, audio,
 the star key) do so on the side as they start it. Without being told,
 the shell also counts an app whose first window Hyprland opens, matched
-to its desktop entry by the window's class (`StartupWMClass`, else the
-entry's id or name), so anything started by any key or from a terminal
+to its desktop entry by the window's class (the entry's id, else its
+`StartupWMClass`, whatever the case), so anything started by any key or from a terminal
 counts once. A window of a launch already counted (from the launcher, or
 told within the minute before) is that same launch, as is being told
 within three seconds after its window was counted (a quick app's window

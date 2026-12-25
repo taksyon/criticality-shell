@@ -300,6 +300,19 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "eval", pointerLua]);
     }
 
+    // Hyprland.usingLua is not known yet in Component.onCompleted and does
+    // not say when it is, so the speed held back there (a login starts
+    // Hyprland at its config's speed) goes out once Hyprland has answered
+    // Reserved's own question: Quickshell's, asked first, is answered by
+    // then. Sent twice, it does no harm
+    Connections {
+        target: Reserved
+
+        function onDecidedChanged(): void {
+            root.applyPointer();
+        }
+    }
+
     // close a window (`selector` as the dispatchers take it, e.g.
     // "address:0x..."): through the SCRAM when the plugin is loaded
     function closeWindow(selector: string): void {
