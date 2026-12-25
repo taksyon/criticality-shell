@@ -2,13 +2,14 @@
 """The channel check, the diff window: two files side by side with the
 changed words marked, the unified view, change to change, a file against
 git HEAD or another revision, faults said plainly, a large file compared
-without holding up the shell, and neither file ever written."""
+without holding up the shell, more rows than the cap refused, crafted
+names and lines kept in step, and neither file ever written."""
 
 import os
 import subprocess
 import time
 
-RIG = {"group": "diff", "timeout": 180}
+RIG = {"group": "diff", "timeout": 420}
 
 TITLE = "Channel check"
 M = "ChannelCheck.model"
@@ -150,3 +151,165 @@ def check_large_files_do_not_hold_the_shell(rig):
     rig.ipc("diff", "close")
     rig.wait_probe("%s.rows" % M, 0)
     return "the shell answered within %.2f s while comparing" % slowest
+
+
+# RowCap in plugin/src/diffmodel.cpp
+ROW_CAP = 1000000
+
+
+def _stalls(rig, start, done, timeout=120):
+    """Start something and time probe round trips until done() is true:
+    the slowest, less the quickest (what the round trip costs anyway)."""
+    trips = []
+    start()
+    t0 = time.monotonic()
+    while True:
+        t = time.monotonic()
+        rig.probe("1+1")
+        trips.append(time.monotonic() - t)
+        if done():
+            break
+        assert time.monotonic() - t0 < timeout, "not done in %d s" % timeout
+    # a few more after: what lands as the result is drawn
+    for _ in range(5):
+        t = time.monotonic()
+        rig.probe("1+1")
+        trips.append(time.monotonic() - t)
+    return max(trips) - min(trips), min(trips)
+
+
+def check_rows_are_capped(rig):
+    """More rows than the cap is refused in words, never held: a file of
+    newlines compared with itself (no difference: the file is read), a
+    difference git prints within the cap but that makes more rows than it
+    (the parser counts), and one far over it (git is stopped as it
+    prints). The rows of a refused comparison are none."""
+    mark = rig.mark()
+    d = os.path.join(rig.home, "cap")
+    os.makedirs(d, exist_ok=True)
+    nl = os.path.join(d, "newlines.txt")
+    with open(nl, "w") as f:
+        f.write("\n" * (ROW_CAP + 1))
+    assert _compare(rig, "open", nl, nl) == "error", rig.probe("%s.status" % M)
+    assert rig.probe("%s.error" % M).startswith("Too large to compare"), rig.probe("%s.error" % M)
+    assert rig.probe("%s.rows" % M) == 0
+    # exactly at the cap is shown
+    at = os.path.join(d, "at.txt")
+    with open(at, "w") as f:
+        f.write("\n" * ROW_CAP)
+    assert _compare(rig, "open", at, at) == "same"
+    assert rig.probe("%s.rows" % M) == ROW_CAP
+    # git's output within its slack, the rows over the cap
+    a = os.path.join(d, "a.txt")
+    b = os.path.join(d, "b.txt")
+    with open(a, "w") as f:
+        f.write("\n" * (ROW_CAP + 100))
+    with open(b, "w") as f:
+        f.write("x\n" + "\n" * (ROW_CAP + 99))
+    assert _compare(rig, "open", a, b) == "error"
+    assert rig.probe("%s.error" % M).startswith("Too large to compare")
+    assert rig.probe("%s.rows" % M) == 0
+    # far over: git is stopped
+    with open(b, "w") as f:
+        f.write("x\n" * (4 * ROW_CAP))
+    assert _compare(rig, "open", a, b) == "error"
+    assert rig.probe("%s.error" % M).startswith("Too large to compare")
+    rig.ipc("diff", "close")
+    rig.wait_probe("%s.rows" % M, 0)
+    assert not rig.log_errors(since=mark)
+
+
+def check_a_result_at_the_cap_does_not_hold_the_shell(rig):
+    """A result of nearly the cap's rows, a change on every other line:
+    the shell keeps answering as it lands, as the layout is swapped and
+    as the window shuts and the rows are let go."""
+    d = os.path.join(rig.home, "near")
+    a = os.path.join(d, "a.txt")
+    b = os.path.join(d, "b.txt")
+    n = ROW_CAP - 10000
+    _write(a, "".join("row %d\n" % i for i in range(n)))
+    _write(b, "".join(("row %d\n" if i % 2 else "ROW %d\n") % i for i in range(n)))
+    # the window open first: what is timed is the result, not the window
+    small = os.path.join(d, "small.txt")
+    _write(small, "one\n")
+    assert _compare(rig, "open", small, small) == "same"
+    rig.settle(0.5)
+    reads = rig.probe("%s.reads" % M)
+    land, trip = _stalls(rig, lambda: rig.ipc("diff", "open", a, b), lambda: rig.probe("%s.reads" % M) > reads)
+    assert rig.probe("%s.status" % M) == "ready", rig.probe("%s.error" % M)
+    assert rig.probe("%s.rows" % M) == n
+    assert rig.probe("%s.changeCount" % M) == n // 2
+    assert len(rig.probe("%s.overview" % M)) <= 400
+    swap, _ = _stalls(rig, lambda: rig.probe("ChannelCheck.unified = true"), lambda: rig.probe("%s.rows" % M) == n + n // 2)
+    # the first line is changed: its removed half over its added one
+    first = [rig.probe("%s.rowAt(%d)" % (M, i)) for i in range(3)]
+    assert [(r["kind"], r["leftNo"], r["rightNo"], r["leftText"], r["rightText"]) for r in first] == [
+        ("del", 1, 0, "row 0", ""), ("add", 0, 1, "", "ROW 0"), ("same", 2, 2, "row 1", "row 1")], first
+    rig.probe("ChannelCheck.unified = false")
+    shut, _ = _stalls(rig, lambda: rig.ipc("diff", "close"), lambda: rig.probe("%s.rows" % M) == 0)
+    report = "held %.0f ms as it landed, %.0f ms on the swap, %.0f ms as it shut (a round trip is %.0f ms)" % (
+        land * 1000, swap * 1000, shut * 1000, trip * 1000)
+    assert max(land, swap, shut) < 0.1, report
+    return report
+
+
+def check_crafted_names_and_lines_keep_the_parser_in_step(rig):
+    """Two folders whose files have a quote, a space and a newline in their
+    names, CRLF ends, no newline at the end, lines that look like a hunk
+    header, a diff header and a file header, and a binary file: each file
+    gets its own title with its real name and its lines in place."""
+    mark = rig.mark()
+    left = os.path.join(rig.home, "craft", "L")
+    right = os.path.join(rig.home, "craft", "R")
+    for side in (left, right):
+        os.makedirs(side, exist_ok=True)
+    with open(os.path.join(left, "bin.dat"), "wb") as f:
+        f.write(b"\x00\x01\x02 one")
+    with open(os.path.join(right, "bin.dat"), "wb") as f:
+        f.write(b"\x00\x01\x02 two")
+    _write(os.path.join(left, "line\nbreak.txt"), "a\n@@ -1,2 +1,2 @@\ndiff --git a b\n--- x\n+++ y\n")
+    _write(os.path.join(right, "line\nbreak.txt"), "a\n@@ -9 +9 @@\ndiff --git a b\n--- x\n+++ y\nz")
+    with open(os.path.join(left, 'we"ird name.txt'), "wb") as f:
+        f.write(b"same\r\nold\r\n")
+    with open(os.path.join(right, 'we"ird name.txt'), "wb") as f:
+        f.write(b"same\r\nnew\r\n")
+    assert _compare(rig, "open", left, right) == "ready", rig.probe("%s.error" % M)
+    rows = _rows(rig)
+    got = [(r["kind"], r["leftNo"], r["rightNo"], r["leftText"], r["rightText"]) for r in rows]
+    br = os.path.join(left, "line\nbreak.txt"), os.path.join(right, "line\nbreak.txt")
+    wl = os.path.join(left, 'we"ird name.txt'), os.path.join(right, 'we"ird name.txt')
+    assert got[0][0] == "file" and got[1][0] == "note" and got[1][3].startswith("Binary files"), got[:2]
+    assert got[2:] == [
+        ("file", 0, 0) + br,
+        ("same", 1, 1, "a", "a"),
+        ("change", 2, 2, "@@ -1,2 +1,2 @@", "@@ -9 +9 @@"),
+        ("same", 3, 3, "diff --git a b", "diff --git a b"),
+        ("same", 4, 4, "--- x", "--- x"),
+        ("same", 5, 5, "+++ y", "+++ y"),
+        ("add", 0, 6, "", "z"),
+        ("file", 0, 0) + wl,
+        ("same", 1, 1, "same", "same"),
+        ("change", 2, 2, "old", "new"),
+    ], got
+    assert list(rows[-1]["leftMarks"]) == [0, 3] and list(rows[-1]["rightMarks"]) == [0, 3], rows[-1]
+    assert (rig.probe("%s.added" % M), rig.probe("%s.removed" % M)) == (3, 2)
+    rig.probe("ChannelCheck.unified = true")
+    rig.wait_probe("%s.rows" % M, len(rows) + 2)
+    kinds = [r["kind"] for r in _rows(rig)]
+    assert kinds == ["file", "note", "file", "same", "del", "add", "same", "same", "same", "add", "file", "same", "del", "add"], kinds
+    rig.probe("ChannelCheck.unified = false")
+    # a line of 1.5 million characters is cut, and a pair that differs only
+    # past the cut has its two ends marked; the shell is not held as it is
+    # drawn
+    _write(os.path.join(left, "long.txt"), ", ".join(str(i) for i in range(200000)) + "\n")
+    _write(os.path.join(right, "long.txt"), ", ".join(str(i) for i in range(200001)) + "\n")
+    held, _ = _stalls(rig, lambda: rig.ipc("diff", "open", os.path.join(left, "long.txt"), os.path.join(right, "long.txt")),
+                      lambda: rig.probe("%s.reads > 0 && %s.rows === 1 && %s.status === 'ready'" % (M, M, M)))
+    ch = rig.probe("%s.rowAt(0)" % M)
+    assert ch["kind"] == "change", ch["kind"]
+    assert len(ch["rightText"]) == 5001 and ch["rightText"].endswith("\u2026"), len(ch["rightText"])
+    assert list(ch["leftMarks"]) == [5000, 1] and list(ch["rightMarks"]) == [5000, 1], (ch["leftMarks"], ch["rightMarks"])
+    assert held < 1.0, "a long line held the shell %.1f s" % held
+    rig.ipc("diff", "close")
+    rig.wait_probe("%s.rows" % M, 0)
+    assert not rig.log_errors(since=mark)

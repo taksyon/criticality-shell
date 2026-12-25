@@ -5,6 +5,7 @@
 #include "childprocess.h"
 #include "fileutil.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QPointer>
@@ -23,6 +24,25 @@ using Cancel = std::shared_ptr<std::atomic_bool>;
 // what one git run may print before it is stopped: past this the
 // comparison is refused rather than held in memory
 constexpr qint64 OutputCap = 96 * 1024 * 1024;
+// Memory goes by rows more than by bytes: a Row is 112 bytes before its
+// text (an empty line has none), and a short line's text is about another
+// 100, so a million rows is about 210 MB, with the vector's growth and the
+// raw output beside it at most a few hundred MB more. A line of git's
+// output makes at most one row and two make at least one (a removed line
+// and the added one paired with it), and a line of the file is one row
+// when there is no difference: lines are counted as they come, and the
+// comparison refused past this. (Unbounded, 16 MB of newlines compared
+// with itself measured 3.5 GB.)
+constexpr qsizetype RowCap = 1000000;
+// git's own lines (diff, index, ---, +++, @@ of each file) let through on
+// top of the cap as it reads; parse() counts rows exactly
+constexpr qsizetype HeaderSlack = 4096;
+// what is kept of git's error output: only its first line is shown
+constexpr qsizetype ErrCap = 64 * 1024;
+// a line is cut at this many characters (after its tabs are expanded):
+// laying out a line of 1.5 million characters held the shell for 22 s,
+// and the word marks of a pair cost eight bytes a character in tokens
+constexpr qsizetype LineChars = 5000;
 // the word marks of a pair are worked out only while the two lines'
 // differing middles are this small (tokens times tokens); past it the
 // whole of each line is marked
@@ -49,34 +69,66 @@ Run git(const QStringList &args, const Cancel &cancel)
         return r;
     }
     p.closeWriteChannel();
+    QByteArray err;
+    qsizetype lines = 0;
+    // read as it comes, so the caps are tested on what is held, a pipe's
+    // worth at a time, never on the whole
+    auto take = [&] {
+        const QByteArray chunk = p.readAllStandardOutput();
+        lines += chunk.count('\n');
+        r.out += chunk;
+        const QByteArray e = p.readAllStandardError();
+        if (err.size() < ErrCap)
+            err += e.left(ErrCap - err.size());
+        // (a removed line and the added one paired with it make one row)
+        return r.out.size() <= OutputCap && lines <= 2 * RowCap + HeaderSlack;
+    };
     while (p.state() != QProcess::NotRunning) {
         p.waitForReadyRead(100);
-        r.out += p.readAllStandardOutput();
-        if (*cancel || r.out.size() > OutputCap) {
+        const bool fits = take();
+        if (*cancel || !fits) {
             r.tooBig = !*cancel;
             criticality::killGroup(p, SIGKILL);
             p.waitForFinished(1000);
             return r;
         }
     }
-    r.out += p.readAllStandardOutput();
-    r.err = QString::fromUtf8(p.readAllStandardError()).trimmed();
+    if (!take()) {
+        r.tooBig = true;
+        return r;
+    }
+    r.err = QString::fromUtf8(err).trimmed();
     r.code = p.exitStatus() == QProcess::NormalExit ? p.exitCode() : -1;
     return r;
 }
 
-// tabs to four-column stops, and no carriage return
-QString expand(QStringView s)
+// tabs to four-column stops, and no carriage return; cut at LineChars
+QString expand(QByteArrayView bytes, bool *cut = nullptr)
 {
+    // (four bytes of UTF-8 make at least one character)
+    const qsizetype taken = std::min<qsizetype>(bytes.size(), LineChars * 4 + 4);
+    const QString s = QString::fromUtf8(bytes.first(taken));
     QString out;
-    out.reserve(s.size());
+    out.reserve(std::min<qsizetype>(s.size(), LineChars + 4));
     for (QChar c : s) {
+        if (out.size() >= LineChars && !c.isLowSurrogate()) {
+            out.append(QChar(0x2026));
+            if (cut)
+                *cut = true;
+            return out;
+        }
         if (c == u'\t') {
             const int n = 4 - int(out.size() % 4);
             out.append(QString(n, u' '));
         } else if (c != u'\r') {
             out.append(c);
         }
+    }
+    // (only when what was dropped, carriage returns, made it short)
+    if (taken < bytes.size()) {
+        out.append(QChar(0x2026));
+        if (cut)
+            *cut = true;
     }
     return out;
 }
@@ -168,47 +220,83 @@ bool isChange(DiffModel::Kind k)
     return k == DiffModel::Change || k == DiffModel::Del || k == DiffModel::Add;
 }
 
-std::vector<int> startsOf(const std::vector<Row> &rows)
+DiffModel::Kind kindIn(const std::vector<Row> &split, quint32 e)
+{
+    const DiffModel::Kind k = split[e >> 1].kind;
+    if (!isChange(k))
+        return k;
+    return (e & 1) ? DiffModel::Add : DiffModel::Del;
+}
+
+template<typename KindAt>
+std::vector<int> startsOf(size_t count, KindAt kindAt)
 {
     std::vector<int> s;
-    for (size_t i = 0; i < rows.size(); i++)
-        if (isChange(rows[i].kind) && (i == 0 || !isChange(rows[i - 1].kind)))
+    bool before = false;
+    for (size_t i = 0; i < count; i++) {
+        const bool now = isChange(kindAt(i));
+        if (now && !before)
             s.push_back(int(i));
+        before = now;
+    }
     return s;
 }
 
-// one column: a block's removed lines, then its added ones
-std::vector<Row> unify(const std::vector<Row> &split)
+// the strip beside the view: one span a change block, and one a bucket
+// when there are more blocks than the strip has room for
+template<typename KindAt>
+std::vector<DiffModel::Span> spansOf(size_t count, const std::vector<int> &starts, KindAt kindAt)
 {
-    std::vector<Row> out;
+    std::vector<DiffModel::Span> out;
+    if (count == 0)
+        return out;
+    const double total = double(count);
+    int lastBucket = -1;
+    for (int start : starts) {
+        size_t end = size_t(start);
+        bool del = false, add = false;
+        while (end < count && isChange(kindAt(end))) {
+            const DiffModel::Kind k = kindAt(end);
+            del |= k != DiffModel::Add;
+            add |= k != DiffModel::Del;
+            end++;
+        }
+        const int bucket = int(start / total * OverviewSpans);
+        const DiffModel::Kind kind = del && add ? DiffModel::Change : del ? DiffModel::Del : DiffModel::Add;
+        if (bucket == lastBucket && !out.empty()) {
+            DiffModel::Span &m = out.back();
+            m.len = end / total - m.at;
+            if (m.kind != kind)
+                m.kind = DiffModel::Change;
+            continue;
+        }
+        lastBucket = bucket;
+        out.push_back({start / total, (end - start) / total, kind});
+    }
+    return out;
+}
+
+// one column: a block's removed lines, then its added ones, as indexes
+// into the side-by-side rows (no row is copied)
+std::vector<quint32> unify(const std::vector<Row> &split)
+{
+    std::vector<quint32> out;
     out.reserve(split.size() + split.size() / 4);
     size_t i = 0;
     while (i < split.size()) {
         if (!isChange(split[i].kind)) {
-            out.push_back(split[i++]);
+            out.push_back(quint32(i++) << 1);
             continue;
         }
         size_t end = i;
         while (end < split.size() && isChange(split[end].kind))
             end++;
         for (size_t k = i; k < end; k++)
-            if (split[k].lno > 0) {
-                Row r;
-                r.kind = DiffModel::Del;
-                r.lno = split[k].lno;
-                r.l = split[k].l;
-                r.lm = split[k].lm;
-                out.push_back(std::move(r));
-            }
+            if (split[k].lno > 0)
+                out.push_back(quint32(k) << 1);
         for (size_t k = i; k < end; k++)
-            if (split[k].rno > 0) {
-                Row r;
-                r.kind = DiffModel::Add;
-                r.rno = split[k].rno;
-                r.r = split[k].r;
-                r.rm = split[k].rm;
-                out.push_back(std::move(r));
-            }
+            if (split[k].rno > 0)
+                out.push_back((quint32(k) << 1) | 1);
         i = end;
     }
     return out;
@@ -222,26 +310,62 @@ struct Section
     std::vector<Row> rows;
 };
 
-QString unquote(QString s)
+// a name from a "--- " or "+++ " line. git puts a name with a control
+// character, a quote or a backslash in double quotes with C escapes (a
+// newline as \n, a byte as \ooo); a plain name may have a tab after it.
+QString unquote(QByteArrayView line)
 {
-    s = s.trimmed();
-    const int tab = int(s.indexOf(u'\t'));
-    if (tab >= 0)
-        s.truncate(tab);
-    if (s.startsWith(u'"') && s.endsWith(u'"') && s.size() >= 2)
-        s = s.mid(1, s.size() - 2);
-    return s;
+    if (!line.startsWith('"')) {
+        const qsizetype tab = line.indexOf('\t');
+        return QString::fromUtf8(tab >= 0 ? line.first(tab) : line).trimmed();
+    }
+    QByteArray out;
+    for (qsizetype i = 1; i < line.size(); i++) {
+        const char c = line.at(i);
+        if (c == '"')
+            break;
+        if (c != '\\' || i + 1 >= line.size()) {
+            out += c;
+            continue;
+        }
+        const char e = line.at(++i);
+        if (e >= '0' && e <= '7') {
+            int v = 0;
+            int n = 0;
+            while (n < 3 && i < line.size() && line.at(i) >= '0' && line.at(i) <= '7') {
+                v = v * 8 + (line.at(i) - '0');
+                i++;
+                n++;
+            }
+            i--;
+            out += char(v & 0xff);
+            continue;
+        }
+        switch (e) {
+        case 'n': out += '\n'; break;
+        case 't': out += '\t'; break;
+        case 'r': out += '\r'; break;
+        case 'a': out += '\a'; break;
+        case 'b': out += '\b'; break;
+        case 'f': out += '\f'; break;
+        case 'v': out += '\v'; break;
+        default: out += e;
+        }
+    }
+    return QString::fromUtf8(out);
 }
 
 // git's unified diff, with the whole file as context, into side-by-side
 // rows: each removed line paired with an added one in order, the rest
-// left on one side
-void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
+// left on one side. False when there would be more than RowCap rows.
+bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
 {
     std::vector<Section> secs;
     std::vector<Row> dels, adds;
     int lno = 0, rno = 0;
     bool inHunk = false;
+    // rows made so far, the waiting pairs counted as the larger side
+    qsizetype made = 0;
     auto flush = [&] {
         if (secs.empty())
             return;
@@ -255,7 +379,16 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
                 r.l = dels[k].l;
                 r.rno = adds[k].rno;
                 r.r = adds[k].r;
+                r.lcut = dels[k].lcut;
+                r.rcut = adds[k].rcut;
                 wordMarks(r);
+                // the two differ past where they were cut
+                if (r.lm.isEmpty() && r.rm.isEmpty() && (r.lcut || r.rcut)) {
+                    if (r.lcut)
+                        addMark(r.lm, int(r.l.size()) - 1, 1);
+                    if (r.rcut)
+                        addMark(r.rm, int(r.r.size()) - 1, 1);
+                }
             } else if (k < dels.size()) {
                 r = std::move(dels[k]);
             } else {
@@ -263,8 +396,12 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
             }
             rows.push_back(std::move(r));
         }
+        made += qsizetype(n);
         dels.clear();
         adds.clear();
+    };
+    auto tooMany = [&] {
+        return made + qsizetype(std::max(dels.size(), adds.size())) + qsizetype(secs.size()) > RowCap;
     };
     qsizetype pos = 0;
     const qsizetype size = text.size();
@@ -276,7 +413,9 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
         const QByteArrayView line(text.constData() + pos, nl - pos);
         pos = nl + 1;
         if ((++lines & 0xffff) == 0 && *cancel)
-            return;
+            return true;
+        if (tooMany())
+            return false;
         if (line.startsWith("diff ")) {
             flush();
             secs.emplace_back();
@@ -304,25 +443,29 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
                 gap.kind = DiffModel::Note;
                 gap.l = QStringLiteral("···");
                 sec.rows.push_back(gap);
+                made++;
             }
             inHunk = true;
             continue;
         }
         if (!inHunk) {
             if (line.startsWith("--- "))
-                sec.from = unquote(QString::fromUtf8(line.mid(4)));
+                sec.from = unquote(line.mid(4));
             else if (line.startsWith("+++ "))
-                sec.to = unquote(QString::fromUtf8(line.mid(4)));
+                sec.to = unquote(line.mid(4));
             else if (line.startsWith("Binary files") || line.startsWith("new file") || line.startsWith("deleted file")
                      || line.startsWith("old mode") || line.startsWith("new mode") || line.startsWith("rename ")
-                     || line.startsWith("similarity"))
-                sec.notes << QString::fromUtf8(line);
+                     || line.startsWith("similarity")) {
+                sec.notes << expand(line);
+                made++;
+            }
             continue;
         }
         if (line.isEmpty())
             continue;
         const char c = line.at(0);
-        const QString body = expand(QString::fromUtf8(line.mid(1)));
+        bool cut = false;
+        const QString body = expand(line.mid(1), &cut);
         if (c == ' ') {
             flush();
             Row r;
@@ -331,7 +474,9 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
             r.rno = rno++;
             r.l = body;
             r.r = body;
+            r.lcut = r.rcut = cut;
             sec.rows.push_back(std::move(r));
+            made++;
         } else if (c == '-') {
             if (!adds.empty())
                 flush();
@@ -339,6 +484,7 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
             r.kind = DiffModel::Del;
             r.lno = lno++;
             r.l = body;
+            r.lcut = cut;
             dels.push_back(std::move(r));
             out.removed++;
         } else if (c == '+') {
@@ -346,13 +492,20 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
             r.kind = DiffModel::Add;
             r.rno = rno++;
             r.r = body;
+            r.rcut = cut;
             adds.push_back(std::move(r));
             out.added++;
         }
         // "\ No newline at end of file" and the like: nothing to show
     }
     flush();
+    if (tooMany())
+        return false;
     const bool titled = secs.size() > 1;
+    size_t all = 0;
+    for (const Section &sec : secs)
+        all += sec.rows.size() + size_t(sec.notes.size()) + (titled ? 1 : 0);
+    out.split.reserve(all);
     for (Section &s : secs) {
         if (titled) {
             Row t;
@@ -369,30 +522,40 @@ void parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
         }
         for (Row &r : s.rows)
             out.split.push_back(std::move(r));
+        // (each file's rows are let go as they are moved, not all at the end)
+        std::vector<Row>().swap(s.rows);
     }
+    return true;
 }
 
-// a file with no difference: all of it, the same on both sides
-bool readSame(const QString &path, DiffModel::Result &out)
+// a file with no difference: all of it, the same on both sides. The file
+// is read no further than the caps: it may have grown since git read it.
+enum class Read { Ok, Failed, TooBig };
+Read readSame(const QString &path, DiffModel::Result &out)
 {
     QFile f(path);
     if (!QFileInfo(path).isFile())
-        return true;
-    if (f.size() > OutputCap || !f.open(QIODevice::ReadOnly))
-        return false;
-    const QByteArray all = f.readAll();
+        return Read::Ok;
+    if (!f.open(QIODevice::ReadOnly))
+        return Read::Failed;
+    const QByteArray all = f.read(OutputCap + 1);
+    if (all.size() > OutputCap || all.count('\n') > RowCap)
+        return Read::TooBig;
+    qsizetype pos = 0;
     int n = 1;
-    for (const QByteArray &line : all.split('\n')) {
+    // (the line after a last newline is not a line)
+    while (pos < all.size()) {
+        qsizetype nl = all.indexOf('\n', pos);
+        if (nl < 0)
+            nl = all.size();
         Row r;
         r.kind = DiffModel::Same;
         r.lno = r.rno = n++;
-        r.l = r.r = expand(QString::fromUtf8(line));
+        r.l = r.r = expand(QByteArrayView(all.constData() + pos, nl - pos));
         out.split.push_back(std::move(r));
+        pos = nl + 1;
     }
-    // (the line after a last newline is not a line)
-    if (all.endsWith('\n') && !out.split.empty())
-        out.split.pop_back();
-    return true;
+    return Read::Ok;
 }
 
 void work(const QString &left, const QString &right, const QString &revision, const Cancel &cancel, DiffModel::Result &out)
@@ -450,19 +613,34 @@ void work(const QString &left, const QString &right, const QString &revision, co
     }
     if (*cancel)
         return;
+    const QString tooBig = QStringLiteral("Too large to compare: more than %1 lines or %2 MB").arg(RowCap).arg(OutputCap / (1024 * 1024));
     if (r.tooBig || r.code != 0) {
         out.status = QStringLiteral("error");
-        out.error = r.tooBig ? QStringLiteral("Too large to compare") : (r.err.isEmpty() ? QStringLiteral("git could not compare them") : r.err.section(u'\n', 0, 0));
+        out.error = r.tooBig ? tooBig : (r.err.isEmpty() ? QStringLiteral("git could not compare them") : r.err.section(u'\n', 0, 0));
         return;
     }
     if (r.out.isEmpty()) {
         out.status = QStringLiteral("same");
-        if (!readSame(left, out)) {
+        const Read got = readSame(left, out);
+        if (got != Read::Ok) {
             out.status = QStringLiteral("error");
-            out.error = QStringLiteral("Could not read ") + left;
+            out.error = got == Read::TooBig ? tooBig : QStringLiteral("Could not read ") + left;
+            out.split.clear();
+            return;
         }
     } else {
-        parse(r.out, out, cancel);
+        const bool fits = parse(r.out, out, cancel);
+        // the text is no longer needed: free it before the layouts are made
+        r.out = QByteArray();
+        if (*cancel)
+            return;
+        if (!fits) {
+            out.split = {};
+            out.added = out.removed = 0;
+            out.status = QStringLiteral("error");
+            out.error = tooBig;
+            return;
+        }
         out.status = QStringLiteral("ready");
         // git --no-index prints an absolute path without its first slash
         if (!right.isEmpty())
@@ -473,8 +651,25 @@ void work(const QString &left, const QString &right, const QString &revision, co
                             p->prepend(u'/');
     }
     out.one = unify(out.split);
-    out.splitStarts = startsOf(out.split);
-    out.oneStarts = startsOf(out.one);
+    const auto &split = out.split;
+    const auto &one = out.one;
+    auto splitKind = [&](size_t i) { return split[i].kind; };
+    auto oneKind = [&](size_t i) { return kindIn(split, one[i]); };
+    out.splitStarts = startsOf(split.size(), splitKind);
+    out.oneStarts = startsOf(one.size(), oneKind);
+    out.splitSpans = spansOf(split.size(), out.splitStarts, splitKind);
+    out.oneSpans = spansOf(one.size(), out.oneStarts, oneKind);
+}
+
+// rows freed off the GUI thread: a million of them take tens of
+// milliseconds to free, and the shell would stop answering for as long
+void freeElsewhere(std::vector<Row> &&rows)
+{
+    // (at exit the pool may be gone: the rows go here, with the process)
+    if (rows.empty() || !qApp || QCoreApplication::closingDown())
+        return;
+    auto held = std::make_shared<std::vector<Row>>(std::move(rows));
+    fileutil::pool()->start([held]() mutable { held.reset(); });
 }
 
 } // namespace
@@ -492,36 +687,54 @@ DiffModel::~DiffModel()
 {
     if (m_cancel)
         *m_cancel = true;
+    freeElsewhere(std::move(m_split));
+}
+
+void DiffModel::letGo()
+{
+    freeElsewhere(std::move(m_split));
+    m_split = {};
+    m_one = {};
+    m_splitStarts = {};
+    m_oneStarts = {};
+    m_splitSpans = {};
+    m_oneSpans = {};
 }
 
 int DiffModel::rowCount(const QModelIndex &parent) const
 {
-    return parent.isValid() ? 0 : int(shown().size());
+    return parent.isValid() ? 0 : shownCount();
 }
 
 QVariant DiffModel::data(const QModelIndex &index, int role) const
 {
-    const auto &rows = shown();
-    if (!index.isValid() || index.row() < 0 || size_t(index.row()) >= rows.size())
+    if (!index.isValid() || index.row() < 0 || index.row() >= shownCount())
         return {};
-    const Row &r = rows[size_t(index.row())];
+    const size_t at = size_t(index.row());
+    // in the unified layout a change row shows one half of its pair
+    const quint32 e = m_unified ? m_one[at] : quint32(at) << 1;
+    const Row &r = m_split[e >> 1];
+    const Kind kind = m_unified ? kindIn(m_split, e) : r.kind;
+    const bool half = m_unified && isChange(r.kind);
+    const bool leftHalf = !half || kind == Del;
+    const bool rightHalf = !half || kind == Add;
     switch (role) {
     case KindRole: {
         static const char *names[] = {"same", "change", "del", "add", "file", "note"};
-        return QString::fromLatin1(names[r.kind]);
+        return QString::fromLatin1(names[kind]);
     }
     case LeftNoRole:
-        return r.lno;
+        return leftHalf ? r.lno : 0;
     case RightNoRole:
-        return r.rno;
+        return rightHalf ? r.rno : 0;
     case LeftTextRole:
-        return r.l;
+        return leftHalf ? r.l : QString();
     case RightTextRole:
-        return r.r;
+        return rightHalf ? r.r : QString();
     case LeftMarksRole:
-        return QVariant::fromValue(r.lm);
+        return QVariant::fromValue(leftHalf ? r.lm : QList<int>());
     case RightMarksRole:
-        return QVariant::fromValue(r.rm);
+        return QVariant::fromValue(rightHalf ? r.rm : QList<int>());
     }
     return {};
 }
@@ -601,10 +814,7 @@ void DiffModel::clear()
     m_cancel.reset();
     m_gen++;
     beginResetModel();
-    m_split.clear();
-    m_one.clear();
-    m_splitStarts.clear();
-    m_oneStarts.clear();
+    letGo();
     endResetModel();
     m_status = QStringLiteral("idle");
     m_error.clear();
@@ -649,10 +859,13 @@ void DiffModel::apply(Result &&r)
         return;
     m_cancel.reset();
     beginResetModel();
+    letGo();
     m_split = std::move(r.split);
     m_one = std::move(r.one);
     m_splitStarts = std::move(r.splitStarts);
     m_oneStarts = std::move(r.oneStarts);
+    m_splitSpans = std::move(r.splitSpans);
+    m_oneSpans = std::move(r.oneSpans);
     endResetModel();
     m_status = r.status;
     m_error = r.error;
@@ -686,36 +899,10 @@ int DiffModel::changeAt(int row) const
 
 QVariantList DiffModel::overview() const
 {
-    const auto &rows = shown();
-    const auto &s = shownStarts();
+    static const char *names[] = {"same", "change", "del", "add", "file", "note"};
     QVariantList out;
-    if (rows.empty())
-        return out;
-    const double total = double(rows.size());
-    int lastBucket = -1;
-    for (int start : s) {
-        int end = start;
-        bool del = false, add = false;
-        while (size_t(end) < rows.size() && isChange(rows[size_t(end)].kind)) {
-            const Kind k = rows[size_t(end)].kind;
-            del |= k != Add;
-            add |= k != Del;
-            end++;
-        }
-        const int bucket = int(start / total * OverviewSpans);
-        const QString kind = del && add ? QStringLiteral("change") : del ? QStringLiteral("del") : QStringLiteral("add");
-        // more blocks than the strip has room for: one span a bucket
-        if (bucket == lastBucket && !out.isEmpty()) {
-            QVariantMap m = out.last().toMap();
-            m[QStringLiteral("len")] = (end / total) - m[QStringLiteral("at")].toDouble();
-            if (m[QStringLiteral("kind")].toString() != kind)
-                m[QStringLiteral("kind")] = QStringLiteral("change");
-            out.last() = m;
-            continue;
-        }
-        lastBucket = bucket;
-        out << QVariantMap{{QStringLiteral("at"), start / total}, {QStringLiteral("len"), (end - start) / total}, {QStringLiteral("kind"), kind}};
-    }
+    for (const Span &m : m_unified ? m_oneSpans : m_splitSpans)
+        out << QVariantMap{{QStringLiteral("at"), m.at}, {QStringLiteral("len"), m.len}, {QStringLiteral("kind"), QString::fromLatin1(names[m.kind])}};
     return out;
 }
 

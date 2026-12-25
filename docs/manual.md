@@ -1598,7 +1598,8 @@ escapes and control characters are taken out and markup shows as the
 characters it is.
 
 Narrow it by text (in the message or the unit's name), by a unit from
-those seen (or click a row's unit; again to let it go), and by priority:
+those of the lines held (or click a row's unit; again to let it go), and
+by priority:
 click a cell of the gauge to show that priority and the more urgent ones.
 HOLD (or Space) keeps the rows still while new lines wait, counted in the
 header; FOLLOW lets them in. Scrolled up, the list stays put while lines
@@ -1609,7 +1610,10 @@ It runs `journalctl --follow --output=json` only while the window is open
 and seen: hidden, or on a workspace out of sight, the follow is stopped,
 and seen again it goes on from the last line read, so nothing is missed or
 doubled. It holds the newest 5,000 lines and drops the oldest; shut, they
-are let go. journalctl shows your own journal, and the system's if you are
+are let go. A unit leaves the unit list once none of its lines are held,
+and the list keeps at most 500 units, those with the most lines (and the
+one shown), so a program that names itself anew on every line cannot make
+it grow without end. A message is cut at 4,000 characters. journalctl shows your own journal, and the system's if you are
 in the `systemd-journal`, `adm` or `wheel` group. Check: `check_journal.py`
 (the rig's `journalctl` is a stand-in its check feeds), and the window's
 lines in `check_windows.py`.
@@ -1642,7 +1646,9 @@ It never writes either file. git does the comparing (`git diff
 context), and the plugin's `DiffModel` reads its output, pairs the lines
 and finds the changed words off the shell's main thread, so a file of a
 hundred thousand lines does not hold the shell up. Comparisons of more than
-about 96 MB of git output are refused. A mark is placed by its column in
+a million rows, or about 96 MB of git output, are refused as too large to
+compare; a line longer than 5,000 characters is shown cut, with an
+ellipsis (marked when the two sides differ only past the cut). A mark is placed by its column in
 the fixed font: a line of wide characters (CJK, some emoji) has its marks a
 little off. Nothing runs while the window is shut.
 
@@ -3886,7 +3892,9 @@ The rest, with no number keys:
   lamp when summer time is on there, and the day when it is another one.
   The rules come from the system's zone data through Qt (`ZoneClock`), so
   each zone is read with its rules on that day; a time that is skipped as
-  summer time starts says so and is read as the time it comes to. Add a
+  summer time starts says so and is read as the time it comes to. The
+  time is read on the clock of the zone it is in, whatever the machine's
+  own zone. Add a
   zone below the list, take one off with its minus key.
   `crit-shell ipc call instruments unitconvert 3 mi km` converts from the
   command line, by the units' short names.
