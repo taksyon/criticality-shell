@@ -8,9 +8,11 @@ import qs.services
 import qs.components
 
 // The disks, under the places while the terminal is docked (the room
-// beside it is otherwise bare): each mounted filesystem with how full it
-// is and what is free, the fullest first, the one the pane the keys are in
-// is on outlined. A click opens the spent fuel pool window on it (what
+// beside it is otherwise bare): first the disk the folder shown is on,
+// read out whole (where it is mounted, its device and filesystem, a bar,
+// what is used and free of how much), then each mounted filesystem with
+// how full it is and what is free, the fullest first, the one the pane
+// the keys are in is on outlined. A click opens the spent fuel pool window on it (what
 // fills it). The mounts are Storage's (df), read as it shows, every half
 // a minute while it does and as a file job ends.
 Rectangle {
@@ -23,6 +25,12 @@ Rectangle {
     // a file job is running (one ending may have changed what is free)
     property bool busy: false
     readonly property string hereMount: Storage.mountOf(here)
+    readonly property var hereDisk: Storage.mounts.find(m => m.target === hereMount) ?? null
+    readonly property color hereTone: hereDisk && hereDisk.pcent >= Config.alarms.diskPercent ? Colours.hazard : Colours.coolant
+
+    function fmt(kib: real): string {
+        return pane ? pane.size(kib * 1024) : "";
+    }
 
     color: Colours.display
     border.color: Colours.displayEdge
@@ -50,6 +58,112 @@ Rectangle {
         text: "STORAGE"
     }
 
+    // ---- the disk the folder shown is on ---------------------------------
+    Item {
+        id: hereBox
+
+        objectName: "storageHere"
+        x: Tokens.t(10)
+        y: head.y + head.implicitHeight + Tokens.t(8)
+        width: parent.width - Tokens.t(20)
+        height: root.hereDisk ? hereFree.y + hereFree.implicitHeight + Tokens.t(10) : 0
+        visible: root.hereDisk !== null
+
+        Txt {
+            id: hereMountText
+
+            width: parent.width - hereType.implicitWidth - Tokens.t(8)
+            elide: Text.ElideMiddle
+            font.pixelSize: Tokens.font.small
+            color: Colours.coolant
+            text: root.hereDisk ? root.hereDisk.target : ""
+        }
+        Txt {
+            id: hereType
+
+            objectName: "storageHereType"
+            anchors.right: parent.right
+            anchors.baseline: hereMountText.baseline
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: Colours.displayLabel
+            text: root.hereDisk ? root.hereDisk.fstype.toUpperCase() : ""
+        }
+        Txt {
+            id: hereDev
+
+            y: hereMountText.implicitHeight + Tokens.t(2)
+            width: parent.width - hereTotal.implicitWidth - Tokens.t(8)
+            elide: Text.ElideMiddle
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.tiny
+            color: Colours.displayLabel
+            text: root.hereDisk ? root.hereDisk.source : ""
+        }
+        Txt {
+            id: hereTotal
+
+            anchors.right: parent.right
+            anchors.baseline: hereDev.baseline
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: Colours.displayText
+            text: root.hereDisk ? root.fmt(root.hereDisk.size) : ""
+        }
+        // how full, in ten cells as a fuel rod's gauge
+        Row {
+            id: hereGauge
+
+            y: hereDev.y + hereDev.implicitHeight + Tokens.t(6)
+            spacing: Tokens.t(2)
+
+            Repeater {
+                model: 10
+
+                Rectangle {
+                    required property int index
+
+                    width: (hereBox.width - Tokens.t(2) * 9) / 10
+                    height: Tokens.t(6)
+                    color: root.hereDisk && (index + 0.5) * 10 <= root.hereDisk.pcent ? root.hereTone : Colours.alpha(root.hereTone, 0.18)
+                }
+            }
+        }
+        Txt {
+            id: hereFoot
+
+            objectName: "storageHereUse"
+            y: hereGauge.y + hereGauge.height + Tokens.t(4)
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: Colours.displayText
+            text: root.hereDisk ? "USED " + root.fmt(root.hereDisk.used) : ""
+        }
+        Txt {
+            anchors.right: parent.right
+            anchors.baseline: hereFoot.baseline
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: root.hereTone
+            text: root.hereDisk ? root.hereDisk.pcent + "%" : ""
+        }
+        Txt {
+            id: hereFree
+
+            y: hereFoot.y + hereFoot.implicitHeight + Tokens.t(2)
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            color: root.hereTone
+            text: root.hereDisk ? "FREE " + root.fmt(root.hereDisk.avail) : ""
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 1
+            color: Colours.displayEdge
+        }
+    }
+
     ListView {
         id: list
 
@@ -58,7 +172,7 @@ Rectangle {
         }
 
         x: 1
-        y: head.y + head.implicitHeight + Tokens.t(6)
+        y: (hereBox.visible ? hereBox.y + hereBox.height : head.y + head.implicitHeight) + Tokens.t(6)
         width: parent.width - 2
         height: parent.height - y - 1
         clip: true

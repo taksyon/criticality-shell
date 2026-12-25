@@ -1917,7 +1917,10 @@ opens it in the [trimmer](#trimmer). Moving the cursor off the file stops it; th
 is away on any other file, in the trash, and while the places are icons.
 
 **Storage.** While the terminal is docked (F4, Ctrl+`), the room under the
-places beside it lists the disks: every mounted filesystem, the fullest
+places beside it reads out the disk the folder shown is on: where it is
+mounted, its device and filesystem (ext4, btrfs...), its size, a bar of ten
+cells, and what is used (with the percentage) and free. Under it, the disks:
+every mounted filesystem, the fullest
 first, with how full it is (the bar amber from `alarms.diskPercent`) and
 what is free, as the pane's foot counts it. The one the pane the keys are
 in is on is outlined. A click opens the

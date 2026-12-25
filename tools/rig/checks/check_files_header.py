@@ -5,7 +5,8 @@ HELP), a menu dropping down from it, its rows doing what the file
 manager's keys do, and the keys back in the pane once it goes (or with
 the field a row opens). Escape takes a menu down and leaves the window
 up. In a narrow window the title gives way to the bar.
-With the terminal docked, the disks show in the room under the places."""
+With the terminal docked, the disks show in the room under the places,
+the one the folder shown is on read out first."""
 
 RIG = {"group": "files-header", "timeout": 120}
 
@@ -167,7 +168,8 @@ def check_narrow_window_makes_room(rig):
 
 
 def check_disks_beside_the_docked_terminal(rig):
-    """Docking the terminal brings up STORAGE under the places: a row per
+    """Docking the terminal brings up STORAGE under the places: the disk
+    the folder shown is on read out (filesystem, used and free), a row per
     disk (from df) with how full it is, and reading them starts no du
     (the spent fuel pool window stays shut and idle). A click on a disk
     opens that window on it; the dock away, the panel goes."""
@@ -180,6 +182,12 @@ def check_disks_beside_the_docked_terminal(rig):
         rig.wait_probe(panel + " !== null", True, 5)
         rig.wait_probe("Storage.mounts.length > 0", True, 5)
         rig.wait_for(lambda: rig.spot("objectName", "storageDisk", top=PANE), 5, what="a disk row")
+        # the folder's own disk first: its filesystem and what is used
+        disk = rig.probe("(m => Storage.mounts.find(d => d.target === m) ?? null)(Storage.mountOf(%s.here.path))" % PANE)
+        assert disk and disk["fstype"], disk
+        here = "root.find(%s, 'objectName', '%%s')" % PANE
+        rig.wait_probe(here % "storageHereType" + "?.text", disk["fstype"].upper(), 5)
+        assert rig.probe(here % "storageHereUse" + "?.text").startswith("USED ")
         rig.settle(0.5)
         assert rig.probe("Storage.open") is False and rig.probe("Storage.scanning") is False, "reading the disks started a scan"
         target = rig.probe("Storage.mounts[0].target")

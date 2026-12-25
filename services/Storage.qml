@@ -148,24 +148,25 @@ Singleton {
         id: df
 
         // as the alarm's probe reads it, less what can't fill up
-        command: ["df", "-k", "--output=source,size,used,avail,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
+        command: ["df", "-k", "--output=source,fstype,size,used,avail,pcent,target", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs", "-x", "iso9660", "-x", "ramfs"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const seen = new Set();
                 const out = [];
                 for (const line of text.split("\n").slice(1)) {
-                    const m = line.trim().match(/^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/);
+                    const m = line.trim().match(/^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/);
                     // one line per device: a btrfs subvolume or a bind mount once
                     if (!m || seen.has(m[1]))
                         continue;
                     seen.add(m[1]);
                     out.push({
                         source: m[1],
-                        size: Number(m[2]),
-                        used: Number(m[3]),
-                        avail: Number(m[4]),
-                        pcent: Number(m[5]),
-                        target: m[6]
+                        fstype: m[2],
+                        size: Number(m[3]),
+                        used: Number(m[4]),
+                        avail: Number(m[5]),
+                        pcent: Number(m[6]),
+                        target: m[7]
                     });
                 }
                 out.sort((a, b) => b.pcent - a.pcent);
