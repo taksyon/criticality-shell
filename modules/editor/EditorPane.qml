@@ -226,6 +226,7 @@ FocusScope {
     function open(path: string, line: int, column: int): void {
         const info = CodeFiles.probe(path);
         if (info.dir) {
+            side = "tree";
             treeShown = true;
             if (Procedures.seat)
                 Qt.callLater(tree.focusView);
@@ -345,7 +346,7 @@ FocusScope {
         else if (terms.length > 0)
             showTerm(terms[terms.length - 1]);
         else if (Procedures.seat)
-            Qt.callLater(tree.focusView);
+            Qt.callLater(focusSide);
     }
     // where the keys go when the pane comes up, or a prompt goes
     function focusEditor(): void {
@@ -356,7 +357,20 @@ FocusScope {
         else if (buffer)
             buffer.focusText();
         else
+            focusSide();
+    }
+    // the keys to the left column, whichever it shows
+    function focusSide(): void {
+        if (side === "search")
+            searchPanel.focusField();
+        else
             tree.focusView();
+    }
+    // the tree out with the keys, in place of the search if that was there
+    function showTree(): void {
+        side = "tree";
+        treeShown = true;
+        tree.focusView();
     }
     function focusedBuffer(b: var): void {
         if (b !== buffer) {
@@ -457,7 +471,7 @@ FocusScope {
             else if (buffers.length > 0)
                 select(buffers.length - 1);
             else if (Procedures.seat)
-                Qt.callLater(tree.focusView);
+                Qt.callLater(focusSide);
         } else
             termShown = terms.indexOf(shown);
         t.destroy();
@@ -592,9 +606,7 @@ FocusScope {
         } else if (what === "definition")
             b.assist.definition(s);
         else if (what === "hover")
-            // (after the menu has gone: its going puts the keys back, which
-            // would close a keyed card at once)
-            Qt.callLater(() => pane.hoverAt(b, s, true));
+            pane.hoverAt(b, s, true);
     }
     Menu {
         id: textMenu
@@ -604,6 +616,8 @@ FocusScope {
         readonly property bool writable: !!b && !b.edit.readOnly
 
         objectName: "editorTextMenu"
+        // (room for "Search the folder for it" beside its key)
+        implicitWidth: Tokens.t(330)
 
         Act {
             text: "Cut"
@@ -637,20 +651,20 @@ FocusScope {
             text: textMenu.picked ? "Find it in the file" : "Find in the file"
             keys: "Ctrl+F"
             glyph: "search"
-            onTriggered: pane.find("find")
+            onTriggered: pane.menuThen = () => pane.find("find")
         }
         Act {
             text: "Replace"
             keys: "Ctrl+H"
             glyph: "find_replace"
             enabled: textMenu.writable
-            onTriggered: pane.find("replace")
+            onTriggered: pane.menuThen = () => pane.find("replace")
         }
         Act {
             text: textMenu.picked ? "Search the folder for it" : "Search the folder"
             keys: "Ctrl+Shift+F"
             glyph: "manage_search"
-            onTriggered: pane.searchFolder()
+            onTriggered: pane.menuThen = () => pane.searchFolder()
         }
         SetMenuSeparator {}
         Act {
@@ -693,7 +707,10 @@ FocusScope {
             text: "What is this"
             keys: "Ctrl+I"
             glyph: "info"
-            onTriggered: pane.textDo(textMenu.b, "hover")
+            onTriggered: pane.menuThen = () => {
+                pane.focusEditor();
+                pane.textDo(textMenu.b, "hover");
+            }
         }
     }
 
@@ -1269,8 +1286,7 @@ FocusScope {
             toggleTree();
             return "";
         case "focusTree":
-            treeShown = true;
-            tree.focusView();
+            showTree();
             return "";
         case "focusTerm":
             dock.open = true;
@@ -1339,10 +1355,8 @@ FocusScope {
     function toggleTree(): void {
         treeShown = !treeShown;
         Sounds.play("tick");
-        if (treeShown && side === "search")
-            searchPanel.focusField();
-        else if (treeShown)
-            tree.focusView();
+        if (treeShown)
+            focusSide();
         else if (buffer)
             buffer.focusText();
     }
@@ -1379,10 +1393,9 @@ FocusScope {
                     save(buffer);
             } else if (k === Qt.Key_N)
                 ask(shift ? "mkdir" : "newfile", [tree.here]);
-            else if (k === Qt.Key_O && !shift) {
-                treeShown = true;
-                tree.focusView();
-            } else if (k === Qt.Key_W && !shift)
+            else if (k === Qt.Key_O && !shift)
+                showTree();
+            else if (k === Qt.Key_W && !shift)
                 closeTab(tabShown);
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
                 cycle(shift || k === Qt.Key_Backtab ? -1 : 1);
@@ -1438,11 +1451,7 @@ FocusScope {
     Shortcut {
         sequence: "Ctrl+Shift+E"
         enabled: pane.keysOn && pane.visible
-        onActivated: {
-            pane.side = "tree";
-            pane.treeShown = true;
-            tree.focusView();
-        }
+        onActivated: pane.showTree()
     }
     Shortcut {
         sequence: "Ctrl+Shift+F"
@@ -1595,12 +1604,22 @@ FocusScope {
         glyphs: true
         implicitWidth: Tokens.t(290)
         // the keys back to the text (or wherever they were) as it goes,
-        // unless what was taken sent them somewhere of its own
+        // unless what was taken sends them somewhere of its own (menuThen)
         onClosed: Qt.callLater(() => {
-            if (!pane.menuOpen())
+            if (pane.menuOpen())
+                return;
+            const then = pane.menuThen;
+            pane.menuThen = null;
+            if (then)
+                then();
+            else
                 pane.focusEditor();
         })
     }
+    // What a row that sends the keys somewhere (find, the search, the
+    // tree) does, kept until its menu has gone: done as the row is taken,
+    // the menu's going would put the keys back in the text after it.
+    property var menuThen: null
     function menuOpen(): bool {
         for (let i = 0; i < menuBar.count; i++)
             if (menuBar.menuAt(i)?.visible)
@@ -1713,8 +1732,7 @@ FocusScope {
                         glyph: "folder_open"
                         onTriggered: {
                             pane.menuTaken();
-                            pane.treeShown = true;
-                            tree.focusView();
+                            pane.menuThen = () => pane.showTree();
                         }
                     }
                     SetMenuSeparator {}
@@ -1761,7 +1779,7 @@ FocusScope {
                         enabled: !!pane.buffer
                         onTriggered: {
                             pane.menuTaken();
-                            pane.find("find");
+                            pane.menuThen = () => pane.find("find");
                         }
                     }
                     Act {
@@ -1771,7 +1789,7 @@ FocusScope {
                         enabled: !!pane.buffer
                         onTriggered: {
                             pane.menuTaken();
-                            pane.find("replace");
+                            pane.menuThen = () => pane.find("replace");
                         }
                     }
                     Act {
@@ -1780,7 +1798,7 @@ FocusScope {
                         glyph: "manage_search"
                         onTriggered: {
                             pane.menuTaken();
-                            pane.searchFolder();
+                            pane.menuThen = () => pane.searchFolder();
                         }
                     }
                     Act {
@@ -1790,7 +1808,7 @@ FocusScope {
                         enabled: !!pane.buffer
                         onTriggered: {
                             pane.menuTaken();
-                            pane.find("line");
+                            pane.menuThen = () => pane.find("line");
                         }
                     }
                     SetMenuSeparator {}
