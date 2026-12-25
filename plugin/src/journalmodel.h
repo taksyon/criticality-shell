@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include <deque>
@@ -20,6 +21,10 @@
 // Journal text is untrusted: a message is made plain here (terminal
 // escapes and control characters out, a length cap) and is never rich
 // text in QML.
+// The unit list holds only units with a line held (in the buffer or
+// waiting), at most UnitCap of them: past that the ones with the most
+// lines held, so that a program writing a new identifier on every line
+// cannot make the list, or the work done per line, grow without end.
 class JournalModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -38,12 +43,13 @@ class JournalModel : public QAbstractListModel
     Q_PROPERTY(int total READ total NOTIFY countChanged)
     Q_PROPERTY(int held READ held NOTIFY countChanged)
     // lines read since the last clear (taken in, dropped or not)
-    Q_PROPERTY(int received READ received NOTIFY countChanged)
+    Q_PROPERTY(qint64 received READ received NOTIFY countChanged)
     // lines dropped from the front of the buffer since the last clear
-    Q_PROPERTY(int dropped READ dropped NOTIFY countChanged)
+    Q_PROPERTY(qint64 dropped READ dropped NOTIFY countChanged)
     // lines that were not a journal entry
     Q_PROPERTY(int unreadable READ unreadable NOTIFY countChanged)
-    // every unit seen since the last clear, sorted
+    // the units of the lines held (the unit shown always among them),
+    // sorted; at most UnitCap, the ones with the most lines
     Q_PROPERTY(QStringList units READ units NOTIFY unitsChanged)
     // the journal cursor of the last line read: where to go on from
     Q_PROPERTY(QString cursor READ cursor NOTIFY countChanged)
@@ -60,6 +66,9 @@ public:
         SeqRole,
     };
     Q_ENUM(Roles)
+
+    // the most units listed
+    static constexpr int UnitCap = 500;
 
     explicit JournalModel(QObject *parent = nullptr);
 
@@ -80,10 +89,10 @@ public:
     int count() const { return int(m_rows.size()); }
     int total() const { return int(m_all.size()); }
     int held() const { return int(m_held.size()); }
-    int received() const { return m_received; }
-    int dropped() const { return m_dropped; }
+    qint64 received() const { return m_received; }
+    qint64 dropped() const { return m_dropped; }
     int unreadable() const { return m_unreadable; }
-    QStringList units() const { return m_unitList; }
+    QStringList units() const;
     QString cursor() const { return m_cursor; }
 
     // one line of `journalctl -o json`
@@ -116,6 +125,10 @@ private:
     void take(Entry &&e);
     void trim();
     void rebuild();
+    // a line of this unit held, or let go
+    void count(const QString &unit, int by);
+    void dropFront();
+    void dropHeld();
     const Entry &bySeq(quint64 seq) const { return m_all[seq - m_all.front().seq]; }
 
     int m_capacity = 5000;
@@ -128,10 +141,16 @@ private:
     // the seq of each row shown
     std::deque<quint64> m_rows;
     quint64 m_next = 0;
-    int m_received = 0;
-    int m_dropped = 0;
+    // (64 bits: a follow left open for weeks passes 2^31 lines)
+    qint64 m_received = 0;
+    qint64 m_dropped = 0;
     int m_unreadable = 0;
-    QHash<QString, int> m_unitSeen;
-    QStringList m_unitList;
+    // lines held (buffer and waiting) of each unit; a unit at none is gone
+    QHash<QString, int> m_unitLines;
+    // the list, made again when asked for after a change
+    mutable QStringList m_unitList;
+    mutable bool m_unitsStale = false;
+    // unitsChanged once for a batch of lines, not once a line
+    QTimer m_unitsSoon;
     QString m_cursor;
 };

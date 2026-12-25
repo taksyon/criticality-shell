@@ -2,7 +2,8 @@
 """The sequence of events, the journal window: journalctl's follow runs
 only while the window is open and seen and goes on from its last line when
 seen again, its lines are held in a bounded buffer, filtered by unit,
-priority and text, held still on HOLD, and shown as plain text only. The
+priority and text, held still on HOLD, and shown as plain text only; the
+unit list and hostile lines stay bounded. The
 rig's journalctl (tools/rig/fake_journalctl.py) is fed by the check."""
 
 import json
@@ -205,3 +206,112 @@ def check_journal_text_is_plain(rig):
         rig.ipc("journal", "close")
     rig.wait_probe("Journal.open", False)
     assert not rig.log_errors(since=mark)
+
+
+def _burst(rig, start, n, unit_js):
+    """n lines fed in one go, the unit of line i what unit_js says; the
+    seconds it took, with what the shell did after (a combo made again)."""
+    t = time.monotonic()
+    rig.probe("(() => { for (let i = %d; i < %d; i++) Journal.lines.feed(JSON.stringify({ MESSAGE: 'u ' + i, PRIORITY: '6', SYSLOG_IDENTIFIER: %s })); return 0; })()"
+              % (start, start + n, unit_js))
+    rig.probe("1+1")
+    return time.monotonic() - t
+
+
+def check_unit_list_is_bounded(rig):
+    """A program writing a new identifier on every line (logger -t) cannot
+    grow the unit list without end: 6,000 lines of distinct units in
+    batches of 2,000 hold it to the cap, each batch stays quick, a unit
+    whose lines have all gone leaves the list, the unit with the most lines
+    stays in it, the unit shown is always listed, and a unit with lines
+    waiting on hold is listed."""
+    open(os.path.join(rig.dir, "journal.jsonl"), "w").close()
+    mark = rig.mark()
+    rig.ipc("journal", "open")
+    try:
+        rig.wait_probe("Journal.following", True)
+        rig.wait_probe(PANE + " !== null", True)
+        cap = rig.probe("Journal.lines.capacity")
+        times = []
+        for b in range(3):
+            # every hundredth line is one busy unit, the rest each their own
+            times.append(_burst(rig, b * 2000, 2000, "i % 100 === 0 ? 'busy' : 'tag-' + i"))
+        units = rig.probe("Journal.lines.units")
+        assert len(units) == 500, len(units)
+        assert units == sorted(units), units[:5]
+        assert "busy" in units, "the unit with the most lines is not listed"
+        assert "tag-1" not in units, "a unit with no line held is listed"
+        assert rig.probe("Journal.lines.total") == cap
+        slowest = max(times)
+        assert slowest < 1.0, "a batch of 2,000 lines took %s s" % ["%.2f" % x for x in times]
+        # the unit shown stays listed when its lines are not among the most
+        rig.probe("Journal.lines.unit = 'tag-5999'")
+        _burst(rig, 6000, 2000, "'tag-' + i")
+        assert "tag-5999" in rig.probe("Journal.lines.units")
+        rig.probe("Journal.lines.unit = ''")
+        # held lines count: their unit is listed while they wait
+        rig.probe(PANE + ".hold(true)")
+        rig.probe("(() => { for (let i = 0; i < 3; i++) Journal.lines.feed(JSON.stringify({ MESSAGE: 'w', SYSLOG_IDENTIFIER: 'waiting' })); return 0; })()")
+        assert rig.probe("Journal.lines.held") == 3
+        assert "waiting" in rig.probe("Journal.lines.units")
+        rig.probe(PANE + ".hold(false)")
+        assert "waiting" in rig.probe("Journal.lines.units")
+        # a few units: every one listed, the old ones gone once trimmed out
+        _burst(rig, 0, cap, "'only-' + (i % 3)")
+        assert rig.probe("Journal.lines.units") == ["only-0", "only-1", "only-2"], rig.probe("Journal.lines.units")
+    finally:
+        rig.ipc("journal", "close")
+    rig.wait_probe("Journal.open", False)
+    assert rig.probe("Journal.lines.units") == []
+    assert not rig.log_errors(since=mark)
+    return "batches of 2,000 distinct units took %s s" % ", ".join("%.2f" % x for x in times)
+
+
+def check_hostile_lines_stay_bounded(rig):
+    """A message of 10 MB in one line, 100,000 lines in one feed, a message
+    that is not UTF-8, NUL bytes, every reordering mark and terminal
+    escapes: each taken in quickly, held cut to length, and plain text."""
+    open(os.path.join(rig.dir, "journal.jsonl"), "w").close()
+    mark = rig.mark()
+    rig.ipc("journal", "open")
+    try:
+        rig.wait_probe("Journal.following", True)
+        t = time.monotonic()
+        rig.probe("Journal.lines.feed(JSON.stringify({ MESSAGE: '\\x1b[1m' + 'x'.repeat(10000000), SYSLOG_IDENTIFIER: 'huge' })) || 0")
+        huge = time.monotonic() - t
+        n = rig.probe("Journal.lines.count")
+        got = rig.probe("Journal.lines.lineAt(%d)" % (n - 1)).split(": ", 1)[1]
+        assert got == "x" * 4000 + "\u2026", (len(got), got[:20])
+        assert huge < 2.0, "a 10 MB line took %.2f s" % huge
+        # one character cut between its halves is never left half
+        rig.probe("Journal.lines.feed(JSON.stringify({ MESSAGE: 'a'.repeat(3999) + '\\u{1F600}' + 'b', SYSLOG_IDENTIFIER: 'pair' })) || 0")
+        got = rig.probe("Journal.lines.lineAt(Journal.lines.count - 1)").split(": ", 1)[1]
+        assert got == "a" * 3999 + "\U0001F600\u2026", repr(got[-4:])
+        _feed(rig, [
+            dict(_entry(300), MESSAGE=list(b"bad \xff\xfe bytes")),
+            _entry(301, message="nul\u0000here"),
+            _entry(302, message="\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061cmarks"),
+            _entry(303, message="\x1b[2J\x1b[H\x1bPq#0\x1b\\\x9b31mcsi\x1b]0;title\x1b\\ end"),
+            _entry(304, unit="\u202eevil\x1b[31m.service"),
+        ])
+        rig.wait_probe("Journal.lines.total", n + 6)
+        got = _messages(rig)[-5:]
+        assert got[0] == "bad \ufffd\ufffd bytes", repr(got[0])
+        assert got[1] == "nulhere", repr(got[1])
+        assert got[2] == "marks", repr(got[2])
+        assert "\x1b" not in got[3] and "\x9b" not in got[3] and got[3].endswith(" end"), repr(got[3])
+        assert " evil.service[" in rig.probe("Journal.lines.lineAt(Journal.lines.count - 1)")
+        # 100,000 lines in one go: the cap holds, in bounded time
+        t = time.monotonic()
+        rig.probe("(() => { for (let i = 0; i < 100000; i++) Journal.lines.feed(JSON.stringify({ MESSAGE: 'flood ' + i, SYSLOG_IDENTIFIER: 'flood' })); return 0; })()")
+        rig.probe("1+1")
+        flood = time.monotonic() - t
+        cap = rig.probe("Journal.lines.capacity")
+        assert rig.probe("Journal.lines.total") == cap
+        assert rig.probe("Journal.lines.lineAt(Journal.lines.count - 1).endsWith('flood 99999')") is True
+        assert flood < 15.0, "100,000 lines took %.1f s" % flood
+    finally:
+        rig.ipc("journal", "close")
+    rig.wait_probe("Journal.open", False)
+    assert not rig.log_errors(since=mark)
+    return "10 MB line %.2f s, 100,000 lines %.1f s" % (huge, flood)

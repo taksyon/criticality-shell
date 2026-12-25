@@ -37,6 +37,74 @@ QString field(const QJsonObject &o, const char *key)
 JournalModel::JournalModel(QObject *parent)
     : QAbstractListModel(parent)
 {
+    m_unitsSoon.setSingleShot(true);
+    m_unitsSoon.setInterval(0);
+    connect(&m_unitsSoon, &QTimer::timeout, this, &JournalModel::unitsChanged);
+}
+
+void JournalModel::count(const QString &unit, int by)
+{
+    auto it = m_unitLines.find(unit);
+    if (it == m_unitLines.end()) {
+        if (by <= 0)
+            return;
+        m_unitLines.insert(unit, by);
+    } else {
+        *it += by;
+        // a line more or less of a unit already there changes nothing
+        // listed, unless there are more units than room, when the ones
+        // with the most lines may now be others
+        if (*it > 0 && m_unitLines.size() <= UnitCap)
+            return;
+        if (*it <= 0)
+            m_unitLines.erase(it);
+    }
+    m_unitsStale = true;
+    m_unitsSoon.start();
+}
+
+QStringList JournalModel::units() const
+{
+    if (!m_unitsStale)
+        return m_unitList;
+    m_unitsStale = false;
+    std::vector<std::pair<int, QString>> all;
+    all.reserve(size_t(m_unitLines.size()));
+    for (auto it = m_unitLines.cbegin(); it != m_unitLines.cend(); ++it)
+        if (it.key() != m_unit)
+            all.emplace_back(it.value(), it.key());
+    const size_t room = size_t(UnitCap - (m_unit.isEmpty() ? 0 : 1));
+    if (all.size() > room) {
+        // the most lines first, and by name among the same count, so the
+        // list does not change between two asks with the same lines
+        std::nth_element(all.begin(), all.begin() + qsizetype(room), all.end(),
+                         [](const auto &a, const auto &b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+        all.resize(room);
+    }
+    m_unitList.clear();
+    m_unitList.reserve(qsizetype(all.size()) + 1);
+    for (auto &u : all)
+        m_unitList.append(std::move(u.second));
+    if (!m_unit.isEmpty())
+        m_unitList.append(m_unit);
+    std::sort(m_unitList.begin(), m_unitList.end());
+    return m_unitList;
+}
+
+// the oldest line of the buffer goes
+void JournalModel::dropFront()
+{
+    count(m_all.front().unit, -1);
+    m_all.pop_front();
+    ++m_dropped;
+}
+
+// the oldest waiting line goes
+void JournalModel::dropHeld()
+{
+    count(m_held.front().unit, -1);
+    m_held.pop_front();
+    ++m_dropped;
 }
 
 int JournalModel::rowCount(const QModelIndex &parent) const
@@ -92,10 +160,8 @@ void JournalModel::setCapacity(int n)
         return;
     m_capacity = n;
     trim();
-    while (int(m_held.size()) > m_capacity) {
-        m_held.pop_front();
-        ++m_dropped;
-    }
+    while (int(m_held.size()) > m_capacity)
+        dropHeld();
     Q_EMIT capacityChanged();
     Q_EMIT countChanged();
 }
@@ -105,6 +171,9 @@ void JournalModel::setUnit(const QString &u)
     if (u == m_unit)
         return;
     m_unit = u;
+    // the unit shown is always listed
+    m_unitsStale = true;
+    m_unitsSoon.start();
     rebuild();
     Q_EMIT filterChanged();
 }
@@ -143,10 +212,8 @@ void JournalModel::setPaused(bool p)
             m_all.push_back(std::move(e));
         }
         m_held.clear();
-        while (int(m_all.size()) > m_capacity) {
-            m_all.pop_front();
-            ++m_dropped;
-        }
+        while (int(m_all.size()) > m_capacity)
+            dropFront();
         m_rows.clear();
         for (const Entry &e : m_all)
             if (passes(e))
@@ -185,29 +252,21 @@ void JournalModel::trim()
         if (!m_rows.empty() && m_rows.front() == m_all.front().seq) {
             beginRemoveRows(QModelIndex(), 0, 0);
             m_rows.pop_front();
-            m_all.pop_front();
+            dropFront();
             endRemoveRows();
         } else {
-            m_all.pop_front();
+            dropFront();
         }
-        ++m_dropped;
     }
 }
 
 void JournalModel::take(Entry &&e)
 {
-    if (!m_unitSeen.contains(e.unit)) {
-        m_unitSeen.insert(e.unit, 1);
-        auto at = std::lower_bound(m_unitList.begin(), m_unitList.end(), e.unit);
-        m_unitList.insert(at, e.unit);
-        Q_EMIT unitsChanged();
-    }
+    count(e.unit, 1);
     if (m_paused) {
         m_held.push_back(std::move(e));
-        while (int(m_held.size()) > m_capacity) {
-            m_held.pop_front();
-            ++m_dropped;
-        }
+        while (int(m_held.size()) > m_capacity)
+            dropHeld();
         return;
     }
     const bool shown = passes(e);
@@ -276,8 +335,10 @@ void JournalModel::clear()
     m_dropped = 0;
     m_unreadable = 0;
     m_cursor.clear();
-    m_unitSeen.clear();
+    m_unitLines.clear();
     m_unitList.clear();
+    m_unitsStale = false;
+    m_unitsSoon.stop();
     Q_EMIT unitsChanged();
     Q_EMIT countChanged();
 }
@@ -295,7 +356,9 @@ QString JournalModel::plain(const QString &s)
 {
     // terminal escapes: CSI and OSC sequences, then any other ESC pair
     static const QRegularExpression escapes(QStringLiteral("\\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)?|.)?"));
-    QString t = s;
+    // a message of megabytes: only its start can be shown, so only that
+    // much is looked at (with room for escapes and controls taken out)
+    QString t = s.left(MostChars * 16);
     t.remove(escapes);
     QString out;
     out.reserve(std::min<qsizetype>(t.size(), MostChars + 1));
@@ -311,10 +374,12 @@ QString JournalModel::plain(const QString &s)
         }
         // other controls (C0, DEL, C1), and the marks that reorder text
         // as it is drawn
-        if (u < 0x20 || (u >= 0x7f && u <= 0x9f) || (u >= 0x202a && u <= 0x202e) || (u >= 0x2066 && u <= 0x2069) || u == 0x200e || u == 0x200f)
+        if (u < 0x20 || (u >= 0x7f && u <= 0x9f) || (u >= 0x202a && u <= 0x202e) || (u >= 0x2066 && u <= 0x2069) || u == 0x200e || u == 0x200f
+            || u == 0x061c)
             continue;
         out.append(c);
-        if (out.size() >= MostChars) {
+        // (never cut between the two halves of a character)
+        if (out.size() >= MostChars && !c.isHighSurrogate()) {
             out.append(QChar(0x2026));
             break;
         }
