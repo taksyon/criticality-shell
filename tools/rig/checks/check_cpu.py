@@ -1300,6 +1300,12 @@ RESIZES_A_SECOND = 10
 STREAM_SECONDS = 40
 STREAM_EARLY = 4.0
 STREAM_LATE = 20.0
+# the long conversation scrolled: so many exchanges (a question, and a
+# reply of paragraphs and a block of code: 200 rows), and so many wheel
+# notches a second, turning back every so many
+SCROLL_EXCHANGES = 100
+WHEELS_A_SECOND = 12
+WHEELS_EACH_WAY = 30
 
 
 @contextlib.contextmanager
@@ -1477,6 +1483,48 @@ def streaming(rig):
 
 
 @contextlib.contextmanager
+def scrolling(rig):
+    rig.probe("Assistant.chat.clear()")
+    # (in one go: a probe a row would be the shell's work while it is set)
+    rig.probe("""(function() {
+        for (let i = 0; i < %d; i++) {
+            Assistant.chat.add('you', 'Question ' + i + ': how does the loop in part ' + i + ' end, and what does it hand back?');
+            Assistant.chat.add('claude', '## Part ' + i + '\\n\\nThe loop runs until **the queue is empty**, then hands back what it gathered. '
+                + 'Each pass takes one item, looks at `item.state`, and either keeps it or drops it.\\n\\n'
+                + '```python\\ndef drain(queue):\\n    out = []\\n    while queue:\\n        item = queue.pop()\\n        if item.state == \\'ok\\':\\n            out.append(item)\\n    return out\\n```\\n\\n'
+                + '- it never blocks\\n- it keeps the order it was given\\n\\nThat is all there is to part ' + i + '.');
+        }
+        return Assistant.chat.log.count;
+    })()""" % SCROLL_EXCHANGES)
+    rig.ipc("assistant", "chat")
+    rig.wait_plate("assistant", True)
+    try:
+        view = "root.find(null, 'objectName', 'talkColumn').parent.parent"
+        rig.wait_for(lambda: (rig.probe("%s.contentHeight" % view) or 0) > 20 * (rig.probe("%s.height" % view) or 1e9) or None, 20,
+                     what="the long conversation laid out")
+        x, y = rig.probe("root.spot(%s)" % view)
+        rig.move(round(x), round(y))
+        yield
+    finally:
+        rig.probe("Assistant.chat.clear()")
+        rig.ipc("assistant", "close")
+        rig.wait_plate("assistant", False)
+
+
+def scroller(rig, stop, tally):
+    """Turn the wheel over the conversation so many notches a second, by
+    the clock, up and down by turns, so the view is always coasting.
+    Through the rig's pointer, so the shell is asked nothing meanwhile."""
+    began = time.monotonic()
+    i = 0
+    while not stop.is_set():
+        rig.wheel(-1 if (i // WHEELS_EACH_WAY) % 2 else 1)
+        tally["count"] += 1
+        i += 1
+        stop.wait(max(0.0, began + i / WHEELS_A_SECOND - time.monotonic()))
+
+
+@contextlib.contextmanager
 def screens_off(rig):
     # the shell's own flag (what its idle timeout sets), and the output
     # really off: no frame callbacks, as under DPMS on a real machine
@@ -1579,6 +1627,8 @@ STATES += [_window_state(k) for k in WINDOWS]
 STATES += [
     State("window_resized", "A window (settings) resized %d times a second." % RESIZES_A_SECOND, resized, settle=1.0, during=resizer,
           rate=RESIZES_A_SECOND),
+    State("assistant_scrolling", "A long conversation (%d rows with code) on the assistant's plate, scrolled by the wheel %d notches a second."
+          % (2 * SCROLL_EXCHANGES, WHEELS_A_SECOND), scrolling, settle=1.0, during=scroller, rate=WHEELS_A_SECOND),
     State("assistant_streaming", "The assistant writing a long reply (the fake claude's `stream`), read %g seconds into it." % STREAM_LATE, streaming,
           windows=3, early=STREAM_EARLY, late=STREAM_LATE, once=True),
     # (the GUI thread takes a few seconds to wind down after the screens go)
