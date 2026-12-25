@@ -2,8 +2,9 @@
 """Vim's basic keys in the shell's text fields (windows.vimFields,
 components/VimField.qml and VimEdit.js): the key logic case by case in a
 one-line TextInput and a TextEdit made for it, then typed for real into
-the shift log's two kinds of box (a SetField and a TextEdit), and nothing
-taken with the setting off."""
+the shift log's two kinds of box (a SetField and a TextEdit), an Escape
+the assistant's box needs at once left to it, and nothing taken with the
+setting off."""
 
 import json
 import os
@@ -12,6 +13,7 @@ import sys
 # (the shift log's own helpers: its window opened, a box found)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_shiftlog as log  # noqa: E402
+import check_assistant as chat  # noqa: E402
 
 RIG = {"group": "vimfields", "timeout": 180, "config": {"windows": {"vimFields": True}}}
 
@@ -157,6 +159,33 @@ def check_vim_keys_typed_into_the_shift_log(rig):
         rig.wait_probe(_text("orderDescription"), "cond line")
     finally:
         log._shut(rig)
+
+
+def check_vim_leaves_the_assistant_its_urgent_escape(rig):
+    """The assistant's box with the keys on: an Escape that puts a sheet
+    away is the box's own the first time, with the box still in insert
+    mode; with nothing to answer, Escape goes to normal mode and what was
+    typed stays (the box's own Escape would have cleared it)."""
+    plate = chat.PANE % "plate"
+    draft = lambda: chat.pane(rig, "plate")["draft"]
+    with chat.scene(rig):
+        rig.ipc("assistant", "open")
+        chat.wait_pane(rig, "plate")
+        rig.settle(0.6)
+        chat.keyboard_to(rig, "plate")
+        chat.typed(rig, "plate", "abc")
+        rig.key("ctrl+h")
+        rig.wait_probe(plate + ".sheet", "history")
+        rig.key("Escape")
+        rig.wait_probe(plate + ".sheet", "")
+        # still insert mode: a letter is typed, not taken as a Vim key
+        chat.typed(rig, "plate", "x")
+        rig.key("Escape")
+        rig.settle(0.3)
+        assert draft() == "abcx", "Escape cleared the box: %r" % draft()
+        # normal mode: x takes the letter under the cursor
+        rig.type("x")
+        rig.wait_for(lambda: draft() == "abc", 5, what="x, in normal mode, to take a letter")
 
 
 def check_vim_keys_off_take_nothing(rig):

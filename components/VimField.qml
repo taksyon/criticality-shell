@@ -23,6 +23,9 @@ Item {
     property var px: n => Tokens.s(n)
 
     readonly property bool on: Config.windows.vimFields
+    // The field's own Escape is wanted at once (it answers a question,
+    // puts a sheet away): insert mode lets it by, and stays insert
+    property bool passEscape: false
     // "insert", "normal", "visual" or "vline", and the keys typed so far
     property string mode: "insert"
     property string pending: ""
@@ -102,6 +105,10 @@ Item {
             return;
         }
         const name = VimEdit.keyName(Qt, event);
+        if (root.passEscape && root.mode === "insert" && event.key === Qt.Key_Escape) {
+            event.accepted = false;
+            return;
+        }
         event.accepted = name !== "" && root.feed(name);
     }
 

@@ -3040,6 +3040,10 @@ Item {
 
                         VimField {
                             id: entryVim
+
+                            // a question, a sheet or a permission asked:
+                            // Escape answers it, the first time
+                            passEscape: root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null
                         }
 
                         width: entryView.width
