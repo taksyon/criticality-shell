@@ -111,6 +111,12 @@ def check_safety_settings(rig):
     assert conf["hosts"][host] == {"idle": {}, "polkit": {}, "battery": {}, "osd": {}, "toasts": {"timeout": 4567}}, conf["hosts"][host]
     rig.wait_probe("Config.toasts.timeout", 4567)
     assert rig.probe("[Config.idle.enabled, Config.polkit.enabled, Config.battery.criticalAction, Config.osd.brightness]") == [False, False, "", False]
+    # a null in an entry takes a key out (back to its default): not a
+    # safety key, nor a whole section of them
+    conf = rig.write_config({"hosts": {host: {"idle": None, "polkit": {"enabled": None}, "osd": None, "toasts": {"timeout": 4568}}}})
+    assert conf["hosts"][host] == {"polkit": {}, "battery": {}, "toasts": {"timeout": 4568}}, conf["hosts"][host]
+    rig.wait_probe("Config.toasts.timeout", 4568)
+    assert rig.probe("[Config.idle.enabled, Config.polkit.enabled, Config.battery.criticalAction, Config.osd.brightness]") == [False, False, "", False]
     # (written whole, as write_config would keep the entry)
     del conf["hosts"]
     with open(rig.config_path + ".tmp", "w") as f:

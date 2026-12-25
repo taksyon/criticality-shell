@@ -1237,15 +1237,23 @@ see it.
 
 - **It is merged key by key.** An object (a section, or a map such as
   `sounds.own`) takes the entry's keys and keeps its other ones, so an
-  entry can add to a map or change one of its keys, never take a key out.
-  A list, a number or a string replaces the shared one whole.
+  entry can add to a map or change one of its keys. A list, a number or a
+  string replaces the shared one whole.
+- **A null takes a key out.** A key set to `null` in an entry is taken out
+  of what that machine runs with: a key of a shared map is dropped there
+  (`"sounds": { "own": { "power-on": null } }`), and a setting goes back
+  to its default. The settings window writes such a null itself when a
+  key of a map is taken out on a machine whose entry holds the map.
 - **Edits apply live**, as anywhere in the file: an entry changed or taken
   out is followed at once, and a key it no longer has goes back to the
   shared value (or the default).
 - **Changes stay where they belong.** A key this machine has in its entry
   is written there when the settings window changes it, and so is the bar
   dragged to another edge and any other change the shell writes itself;
-  every other key is written to the shared part. The settings window marks
+  every other key is written to the shared part. The bar's sizes
+  (`bar.sideSizes`, and `bar.width` or `bar.height` put back as it moves)
+  go where `bar.side` is, so a bar moved on one machine leaves the others'
+  sizes alone. The settings window marks
   such a key with a HOST tag, and its right-click menu (and the details
   pane) gives a key a value of this machine's own or takes it back to the
   shared one.
@@ -1257,7 +1265,7 @@ see it.
 <!-- keys hosts -->
 | Key | Default | What it does |
 |---|---|---|
-| `hosts` | `{}` | Settings a machine has of its own, for one shell.json shared by several: a host name (as in `/etc/hostname`) to a part of this file, laid over the rest when the shell runs on that machine, as in `{ "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": { "side": "left" } } }`. Objects are merged key by key (a host can add to a map, not take a key out of it); a list or a value replaces the shared one. A change to a key the machine has here (the settings window, the bar dragged to another edge) is written here, and to the shared key otherwise. `plant.hosts` and `idle.hosts` still work, and win over this. |
+| `hosts` | `{}` | Settings a machine has of its own, for one shell.json shared by several: a host name (as in `/etc/hostname`) to a part of this file, laid over the rest when the shell runs on that machine, as in `{ "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": { "side": "left" } } }`. Objects are merged key by key, and a key set to null here is taken out (a host can drop a key of a shared map); a list or a value replaces the shared one. A change to a key the machine has here (the settings window, the bar dragged to another edge) is written here, and to the shared key otherwise. `plant.hosts` and `idle.hosts` still work, and win over this. |
 
 <!-- /keys -->
 

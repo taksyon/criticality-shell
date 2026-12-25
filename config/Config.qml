@@ -172,13 +172,39 @@ Singleton {
     }
 
     // `over` laid on `base`: objects merged key by key, anything else
-    // (a list, a number) replaced whole. A new value; neither is changed
+    // (a list, a number) replaced whole, and a null taking the key out
+    // (undefined for a null `over`), so an entry of `hosts` can drop a
+    // key of a shared map. A new value; neither is changed
     function laid(base: var, over: var): var {
-        if (!plain(base) || !plain(over))
-            return over === undefined ? undefined : JSON.parse(JSON.stringify(over));
-        const out = JSON.parse(JSON.stringify(base));
-        for (const key of Object.keys(over))
-            out[key] = laid(base[key], over[key]);
+        if (over === undefined || over === null)
+            return undefined;
+        if (!plain(over))
+            return JSON.parse(JSON.stringify(over));
+        const out = plain(base) ? JSON.parse(JSON.stringify(base)) : {};
+        for (const key of Object.keys(over)) {
+            const v = laid(out[key], over[key]);
+            if (v === undefined)
+                delete out[key];
+            else
+                out[key] = v;
+        }
+        return out;
+    }
+
+    // what an entry of `hosts` holds for a key so that, laid over the
+    // shared `base`, it comes to `value`: `value`, with a null for every
+    // key of a shared map that `value` no longer has (a key taken out of
+    // a map on one machine only)
+    function entryValue(base: var, value: var): var {
+        if (!plain(base) || !plain(value))
+            return value;
+        const out = {};
+        for (const key of Object.keys(value))
+            out[key] = entryValue(base[key], value[key]);
+        for (const key of Object.keys(base)) {
+            if (!(key in value))
+                out[key] = null;
+        }
         return out;
     }
 
@@ -190,8 +216,13 @@ Singleton {
             return doc;
         const out = JSON.parse(JSON.stringify(doc));
         for (const key of Object.keys(own)) {
-            if (key !== "hosts")
-                out[key] = laid(out[key], own[key]);
+            if (key === "hosts")
+                continue;
+            const v = laid(out[key], own[key]);
+            if (v === undefined)
+                delete out[key];
+            else
+                out[key] = v;
         }
         return out;
     }
@@ -2231,9 +2262,9 @@ Singleton {
             // several: a host name (as in `/etc/hostname`) to a part of this
             // file, laid over the rest when the shell runs on that machine, as
             // in `{ "yoga9i": { "appearance": { "fontScale": 1.2 }, "bar": {
-            // "side": "left" } } }`. Objects are merged key by key (a host can
-            // add to a map, not take a key out of it); a list or a value
-            // replaces the shared one. A change to a key the machine has here
+            // "side": "left" } } }`. Objects are merged key by key, and a key
+            // set to null here is taken out (a host can drop a key of a shared
+            // map); a list or a value replaces the shared one. A change to a key the machine has here
             // (the settings window, the bar dragged to another edge) is
             // written here, and to the shared key otherwise. `plant.hosts` and
             // `idle.hosts` still work, and win over this.

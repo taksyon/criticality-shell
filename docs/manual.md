@@ -452,13 +452,16 @@ is; on that machine the shell runs with it laid over the rest:
 ```
 
 On `yoga9i` the bar stands on the left with larger text; everywhere else it
-is on top. Objects are merged key by key (an entry can add to a map, not
-take a key out of it), a list or a value replaces the shared one whole, and
-an edit to an entry applies live like any other. A change the shell writes
+is on top. Objects are merged key by key, a list or a value replaces the
+shared one whole, and a key set to `null` in an entry is taken out there
+(a key of a shared map dropped on one machine, or a setting at its
+default); an edit to an entry applies live like any other. A change the shell writes
 (the [settings window](#settings), the bar dragged to another edge, a
 calendar subscribed to) goes into this machine's entry when the entry
 already has that key, and to the shared part otherwise, so the other
-machines keep theirs. `$CRITICALITY_HOST` names the machine in place of
+machines keep theirs. The bar's sizes follow `bar.side`, and a key taken
+out of a map in the settings window on a machine whose entry holds the
+map is written there as a null. `$CRITICALITY_HOST` names the machine in place of
 `/etc/hostname`. The older `plant.hosts` and `idle.hosts` still work, and
 win over `hosts` for the keys they give. What the shell runs with, the
 entry laid over the file, is written to

@@ -103,10 +103,17 @@ Item {
         writer.restart();
     }
 
+    // what is written for the key to come to `v` here: `v` itself, or in
+    // this machine's entry a null for each key of the shared map that `v`
+    // has lost (written as the map alone, the merge would put it back)
+    function written(key: string, v: var): var {
+        return hosted(key) ? Config.entryValue(Config.valueIn(doc, key.split(".")), v) : v;
+    }
+
     function set(key: string, v: var): void {
         if (readOnly || broken || same(value(key), v))
             return;
-        step(key, where(key), v, true);
+        step(key, where(key), written(key, v), true);
     }
 
     // `v` written at `path` as a step of its own, or (joining: a drag, or
@@ -167,7 +174,7 @@ Item {
                 key: key,
                 path: path,
                 before: Config.valueIn(doc, path),
-                after: schema.byKey[key].d
+                after: written(key, schema.byKey[key].d)
             });
         }
         if (batch.length === 0)

@@ -1,13 +1,14 @@
 # tools/rig/checks/check_hosts.py
 """A machine's own settings (the `hosts` key of shell.json, config/Config.qml):
 its entry is laid over the rest on that machine only, followed live, never
-moving a key it does not touch, and a change of a key it holds (ShellJson,
-the settings window's Store) is written into it while the rest stay shared."""
+moving a key it does not touch, a null in it taking a key out, and a change
+of a key it holds (ShellJson, the settings window's Store, the bar's sizes
+with its side) is written into it while the rest stay shared."""
 
 import json
 import os
 
-from rig import SAFETY
+from rig import SAFETY, on_rig
 
 # A rig of its own, which is told it runs on a machine named "rigbox"
 # ($CRITICALITY_HOST, Config.hostName). The checks rewrite shell.json and
@@ -30,6 +31,7 @@ def _write(rig, doc):
         for key, value in keys.items():
             assert doc.get(section, {}).get(key) == value, "refusing to write %s.%s" % (section, key)
             for name, entry in (doc.get("hosts") or {}).items():
+                assert section not in entry or isinstance(entry[section], dict), "refusing to write hosts.%s.%s" % (name, section)
                 assert key not in (entry.get(section) or {}), "refusing to write hosts.%s.%s.%s" % (name, section, key)
     tmp = rig.config_path + ".hosts"
     with open(tmp, "w") as f:
@@ -243,3 +245,123 @@ def check_settings_window_writes_land_in_the_entry(rig):
     finally:
         rig.probe("(() => { const o = %s; if (o) o.destroy(); return true; })()" % BOOK)
         _put_back(rig, text)
+
+
+# the settings window's Sounds page and a Store of its own, made for the
+# check
+PAGE = """import QtQuick
+import qs.modules.settings
+Item {
+    objectName: "rigHostPage"
+    property alias book: book
+    property alias sounds: sounds
+    Store {
+        id: book
+        schema: Schema {}
+    }
+    SoundMapEditor {
+        id: sounds
+        store: book
+    }
+}"""
+PAGED = "root.made.find(o => o && o.objectName === 'rigHostPage')"
+
+
+def check_null_in_the_entry_takes_a_key_out(rig):
+    """A null in this machine's entry takes the key out of what it runs
+    with: a key of a shared map is dropped, a setting goes to its default.
+    A key taken out of a map in the settings window (Your sounds' DEFAULT),
+    where the entry holds that map, is written to it as a null, and the
+    shared map stays whole; undone, the key is back."""
+    text = _text(rig)
+    base = json.loads(text)
+    default = rig.probe("Config.defaultOf('toasts.timeout')")
+
+    def own():
+        return json.loads(_text(rig))["hosts"].get(HOST, {}).get("sounds", {}).get("own")
+
+    try:
+        doc = _with_hosts(base, {HOST: {"sounds": {"own": {"rig-a": None, "rig-c": "/three.wav"}}, "toasts": {"timeout": None}}},
+                          sounds__own={"rig-a": "/one.wav", "rig-b": "/two.wav"}, toasts__timeout=4860)
+        _write(rig, doc)
+        rig.wait_probe("Config.sounds.own", {"rig-b": "/two.wav", "rig-c": "/three.wav"}, 10)
+        assert rig.probe("Config.toasts.timeout") == default, "a null in the entry did not take toasts.timeout back to its default: %r" % rig.probe("Config.toasts.timeout")
+
+        rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(PAGE))
+        rig.wait_probe(PAGED + ".book.value('sounds.own')", {"rig-b": "/two.wav", "rig-c": "/three.wav"}, 10)
+        assert rig.probe(PAGED + ".book.value('toasts.timeout')") == default
+        # the Sounds page takes rig-b's file away, as its DEFAULT does
+        rig.probe(PAGED + ".sounds.setFile('rig-b', '')")
+        rig.wait_for(lambda: own() == {"rig-a": None, "rig-b": None, "rig-c": "/three.wav"}, 10,
+                     what="the entry's map to hold rig-b as a null")
+        assert json.loads(_text(rig))["sounds"]["own"] == {"rig-a": "/one.wav", "rig-b": "/two.wav"}, "the shared map was changed"
+        rig.wait_probe("Config.sounds.own", {"rig-c": "/three.wav"}, 10)
+        assert rig.probe(PAGED + ".book.value('sounds.own')") == {"rig-c": "/three.wav"}
+        # undone: the shared file again; redone: gone again
+        rig.probe(PAGED + ".book.undo()")
+        rig.wait_probe("Config.sounds.own", {"rig-b": "/two.wav", "rig-c": "/three.wav"}, 10)
+        assert own() == {"rig-a": None, "rig-c": "/three.wav"}, own()
+        rig.probe(PAGED + ".book.redo()")
+        rig.wait_probe("Config.sounds.own", {"rig-c": "/three.wav"}, 10)
+        # given a file again on this machine: the null gives way
+        rig.probe(PAGED + ".sounds.setFile('rig-b', '/four.wav')")
+        rig.wait_probe("Config.sounds.own", {"rig-b": "/four.wav", "rig-c": "/three.wav"}, 10)
+        assert own() == {"rig-a": None, "rig-b": "/four.wav", "rig-c": "/three.wav"}, own()
+    finally:
+        rig.probe("(() => { const o = %s; if (o) o.destroy(); return true; })()" % PAGED)
+        _put_back(rig, text)
+
+
+def check_bar_sizes_go_with_the_side(rig):
+    """The bar moved on a machine whose entry holds bar.side: the size it
+    stood at on the edge it left (bar.sideSizes) and the one put back on
+    the edge it comes to are written into the entry too, so the shared
+    sizes, and so another machine's bar, stay as they were."""
+    text = _text(rig)
+    base = json.loads(text)
+    try:
+        doc = _with_hosts(base, {HOST: {"bar": {"side": "left"}}}, bar__side="left", bar__width=52, bar__height=44,
+                          bar__sideSizes={"left": 0, "right": 0, "top": 50, "bottom": 0})
+        _write(rig, doc)
+        rig.wait_probe("[Config.bar.side, Config.bar.width, Config.bar.height, Config.bar.sideSizes.top]", ["left", 52, 44, 50], 10)
+        shared = json.loads(_text(rig))["bar"]
+        assert rig.probe("ShellJson.put('bar.side', 'top')") == ""
+        rig.wait_probe("[Config.bar.side, Config.bar.height]", ["top", 50], 10)
+
+        def entry():
+            return json.loads(_text(rig))["hosts"][HOST]["bar"]
+        rig.wait_for(lambda: entry().get("sideSizes", {}).get("left") == 52, 10,
+                     what="the left edge's width to be kept in the entry (it has %r)" % (entry(),))
+        after = json.loads(_text(rig))
+        assert entry() == {"side": "top", "sideSizes": {"left": 52}, "height": 50}, "the entry is %r" % entry()
+        assert after["bar"] == shared, "the bar's move on this machine changed the shared bar: %r" % {k: v for k, v in after["bar"].items() if shared.get(k) != v}
+        # and back, so putting the file back moves nothing
+        assert rig.probe("ShellJson.put('bar.side', 'left')") == ""
+        rig.wait_probe("[Config.bar.side, Config.bar.width, Config.bar.sideSizes.top]", ["left", 52, 50], 10)
+        assert entry()["side"] == "left" and json.loads(_text(rig))["bar"] == shared, "the bar's move back changed the shared bar"
+    finally:
+        _put_back(rig, text)
+
+
+# shell.json as the rig writes it before the shell starts, with an entry
+# for this machine: the bar on another edge than the shared one (left), a
+# value and a null
+FIRST = {"hosts": {HOST: {"bar": {"side": "top"}, "toasts": {"timeout": 4871}, "notifications": {"timeout": None}}},
+         "notifications": {"timeout": 4870}}
+
+
+@on_rig(config=FIRST)
+def check_entry_applies_from_the_start(rig):
+    """An entry already in shell.json when the shell starts is in force from
+    its first frame: the bar comes up on the entry's edge, never standing
+    on the shared one first (ShellJson would then have kept that edge's
+    size, writing to the file), and the entry's keys hold."""
+    assert rig.probe("[Config.bar.side, Config.toasts.timeout, Config.notifications.timeout]") == \
+        ["top", 4871, rig.probe("Config.defaultOf('notifications.timeout')")], \
+        rig.probe("[Config.bar.side, Config.toasts.timeout, Config.notifications.timeout]")
+    assert rig.probe("Tokens.bar.horizontal") is True, "the bar is not along the top"
+    doc = json.loads(_text(rig))
+    assert doc["hosts"][HOST] == FIRST["hosts"][HOST], "the shell wrote to this machine's entry as it came up: %r" % doc["hosts"][HOST]
+    assert set(doc["bar"]["sideSizes"].values()) == {0}, "the bar stood on the shared edge first: its size there was kept (%r)" % doc["bar"]["sideSizes"]
+    errors = rig.log_errors()
+    assert not errors, errors

@@ -20,7 +20,8 @@ import qs.config
 // width (up a side) or height (along the top or bottom) it had last on the
 // edge it comes to is put back, unless that was changed along with the
 // side. An edge it has never stood on keeps bar.width or bar.height as
-// they are.
+// they are. The sizes are written where bar.side is: into this machine's
+// entry of `hosts` when that holds the side.
 Singleton {
     id: root
 
@@ -65,7 +66,10 @@ Singleton {
         snapshot();
         if (Config.bar.sideSizes[from] === changes["bar.sideSizes." + from] && !changes["bar." + dim])
             return;
-        const why = putAll(changes);
+        // the sizes go where the side is kept: a machine whose entry of
+        // `hosts` has the side keeps them too, and the others' bars keep
+        // their size
+        const why = putAll(changes, "bar.side");
         if (why)
             Logger.warn("config", "bar sizes not kept: " + why);
     }
@@ -97,8 +101,10 @@ Singleton {
         return putAll(one);
     }
 
-    // several at once, { "dotted.path": value }, in one write
-    function putAll(changes: var): string {
+    // several at once, { "dotted.path": value }, in one write. With
+    // `along` (a dotted key; may be left out), all of them go where that
+    // key is: this machine's entry of `hosts` when it holds the key
+    function putAll(changes: var, along: var): string {
         cfg.reload();
         let doc;
         try {
@@ -117,8 +123,11 @@ Singleton {
             return "shell.json isn't a JSON object";
         // a key this machine has its own value of (hosts.<name>) is
         // written there, and stays this machine's; any other is shared
-        for (const key of Object.keys(changes))
-            Config.putIn(doc, Config.writtenAt(doc, key), changes[key]);
+        const own = typeof along === "string" && along !== "" && Config.hosted(doc, along);
+        for (const key of Object.keys(changes)) {
+            const path = own ? ["hosts", Config.hostName].concat(key.split(".")) : Config.writtenAt(doc, key);
+            Config.putIn(doc, path, changes[key]);
+        }
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }

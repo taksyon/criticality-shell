@@ -1438,9 +1438,13 @@ class Rig:
         conf = deep_merge(deep_merge(base, overrides), SAFETY)
         conf["idle"]["hosts"] = {}
         # a machine's own entry of hosts is laid over the rest by the shell:
-        # it may not set a safety key either
+        # it may not set a safety key either, nor take one out with a null
+        # (a section that is null, or not an object, goes too: a null
+        # section would put every key of it back to its default)
         for entry in (conf.get("hosts") or {}).values():
             for section, keys in SAFETY.items():
+                if isinstance(entry, dict) and section in entry and not isinstance(entry[section], dict):
+                    del entry[section]
                 if isinstance(entry, dict) and isinstance(entry.get(section), dict):
                     for key in keys:
                         entry[section].pop(key, None)
