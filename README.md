@@ -236,7 +236,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#sequence-of-events-the-journal))
 - **Configuration control**: a git console for one repository: status,
   staging, diffs, commits, branches and history, with nothing that pushes
-  and every destructive step held to confirm.
+  and every destructive step held to confirm; a repository that names
+  programs of its own (filters, hooks) is held until you trust it.
   ([manual](docs/manual.md#configuration-control-the-git-console))
 - **Effluent monitor**: every connection on the network, with marks on what
   looks wrong, and Suricata's alerts if you run it.

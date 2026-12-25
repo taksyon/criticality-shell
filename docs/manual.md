@@ -1657,6 +1657,15 @@ process) are turned off for every git run, so a file inside a downloaded
 repository is safe to compare against HEAD; a file whose filter changes it
 on the way in is compared as it is on disk.
 
+A file read against git is held first if its repository names programs
+of its own (the same test as the git console's, below): git would run
+its filters or fsmonitor to compare. The pane then says REPOSITORY HELD,
+nothing of git's has run, and OPEN IN CONFIGURATION CONTROL takes you to
+the placard there; once trusted, the comparison runs by itself. Two files
+compared with `--no-index` need no trust: git is run from `/` with whole
+paths, so no repository's config or attributes are read (not even the
+one the shell was started in).
+
 From the command line:
 
 ```
@@ -1705,8 +1714,29 @@ only status, diff, show, log, add, reset (of a path, to unstage), restore,
 commit, switch and branch: nothing pushes, fetches, pulls, resets hard,
 cleans or rebases. Diffs are read with no external diff program or text
 conversion and with `core.fsmonitor` off, so a repository's own config
-cannot make a read run a program (a commit still runs the repository's
-hooks, as git does). Git runs only while the window is open: when it
+cannot make a read run a program, and git is kept out of submodules.
+
+**A repository that runs programs of its own is held.** A folder that was
+unpacked, copied or synced (not cloned) can carry a `.git/config` that
+names a filter, an fsmonitor, a hooks folder and more, and git runs them
+on a plain status, a diff, STAGE, DISCARD, COMMIT or SWITCH. Turning them
+off is no answer: git-crypt and git-lfs are filters, and with them off
+STAGE would put the plaintext of a secret into the index. So before any
+of that the console reads, with commands that run nothing, what the
+repository itself sets (its local and worktree config only: your own
+global settings are never counted), the executable hooks in its hooks
+folder, and its submodules (git would run each under its own config). A
+setting is fine only if it is on a short list of keys that name no
+program and do not move the work tree (`core.filemode`, `remote.*.url`,
+`branch.*.merge`, `user.name` and the like); anything else, every hook
+and every submodule is listed. A repository with none opens at once. One
+with any shows a placard, REPOSITORY HELD, with the list, and nothing more
+runs until you hold TRUST (or BACK OUT). Trust is kept in `gittrust.json`
+in the state folder, by the repository's folder and the exact list shown
+(a hook by its contents): one more setting or hook, or a changed one,
+holds it again, which is looked at on REFRESH and before every action.
+The same holds on `gitconsole open PATH` and when the last repository is
+taken up as the window opens. Git runs only while the window is open: when it
 opens, after its own actions and on REFRESH, never on a timer. The list of
 recent repositories is kept in `gitconsole.json` in the state folder.
 Checks: `check_gitconsole.py` (on a throwaway repository under the rig's
