@@ -153,9 +153,13 @@ Item {
     // a menu rising from its key in the bank, over the conversation:
     // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`)
     property string menu: ""
+    // a picture of the conversation held up over the pane, or null:
+    // {path, name} (openShot; Escape or a click puts it down)
+    property var lightbox: null
     onTabChanged: {
         sheet = "";
         menu = "";
+        lightbox = null;
         confirming = "";
         // (`talk` may not have followed `tab` yet)
         if (Assistant.channel(tab).tools)
@@ -718,6 +722,26 @@ Item {
         function onHandoverChanged(): void {
             root.takeOver();
         }
+    }
+
+    // a local file as a URL an Image reads: each part of the path escaped,
+    // so a name with # or ? in it is still the file's
+    function fileUrl(path: string): string {
+        return path === "" ? "" : "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+    function openShot(shot: var): void {
+        menu = "";
+        lightbox = {
+            path: String(shot.path),
+            name: String(shot.name ?? String(shot.path).split("/").pop())
+        };
+        lightboxView.forceActiveFocus();
+    }
+    function closeShot(): void {
+        if (lightbox === null)
+            return;
+        lightbox = null;
+        engage();
     }
 
     function engage(): void {
@@ -1660,6 +1684,18 @@ Item {
                         required property string outcome
                         required property real at
                         required property string why
+                        required property string pics
+                        // the pictures it was sent with: [{path, name}]
+                        readonly property var shots: {
+                            if (role !== "you" || pics === "")
+                                return [];
+                            try {
+                                const p = JSON.parse(pics);
+                                return Array.isArray(p) ? p.filter(s => typeof s?.path === "string" && s.path.startsWith("/")) : [];
+                            } catch (err) {
+                                return [];
+                            }
+                        }
                         readonly property bool writing: root.talk.busy && root.talk.live === index
 
                         width: rows.width
@@ -1769,6 +1805,128 @@ Item {
                                 interval: 1200
                             }
                         }
+                        // The pictures a message was sent with, over its
+                        // words: a row of thumbnails in cut-corner frames,
+                        // each opened larger over the pane by a click
+                        // (root.lightbox). Read from the file at its path
+                        // (a picture pasted in is kept in the cache for
+                        // it): one that has gone since is a GONE tile.
+                        Flow {
+                            id: shotRow
+
+                            objectName: "shotRow"
+                            visible: row.shots.length > 0
+                            x: Tokens.s(10)
+                            y: who.height + Tokens.s(6)
+                            width: parent.width - x
+                            height: visible ? implicitHeight : 0
+                            spacing: Tokens.s(6)
+
+                            Repeater {
+                                model: row.shots
+
+                                Item {
+                                    id: shot
+
+                                    required property var modelData
+                                    // (read by checks/check_assistant_shots.py)
+                                    readonly property int status: thumb.status
+                                    readonly property bool gone: thumb.status === Image.Error || thumb.status === Image.Null
+                                    readonly property bool hot: shotArea.containsMouse && !gone
+
+                                    objectName: "shotTile"
+                                    width: Tokens.s(104)
+                                    height: Tokens.s(72)
+
+                                    // (inset past the cut, so the picture's own
+                                    // square corners stay inside the frame)
+                                    Image {
+                                        id: thumb
+
+                                        objectName: "shotThumb"
+                                        anchors.fill: parent
+                                        anchors.margins: Tokens.s(5)
+                                        visible: status === Image.Ready
+                                        source: root.fileUrl(shot.modelData.path)
+                                        sourceSize.width: Tokens.s(208)
+                                        sourceSize.height: Tokens.s(144)
+                                        asynchronous: true
+                                        cache: false
+                                        fillMode: Image.PreserveAspectCrop
+                                        smooth: true
+                                    }
+                                    // (scan lines over the picture: a feed on
+                                    // a monitor of the board)
+                                    Column {
+                                        anchors.fill: thumb
+                                        visible: thumb.visible
+                                        clip: true
+
+                                        Repeater {
+                                            model: Math.ceil(thumb.height / Tokens.s(3))
+
+                                            Item {
+                                                width: thumb.width
+                                                height: Tokens.s(3)
+
+                                                Rectangle {
+                                                    width: parent.width
+                                                    height: 1
+                                                    color: Colours.alpha(Colours.base, 0.18)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // gone (or not a picture after all)
+                                    Column {
+                                        visible: shot.gone
+                                        anchors.centerIn: parent
+                                        spacing: Tokens.s(2)
+
+                                        Icon {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: "hide_image"
+                                            size: 16
+                                            color: Colours.engraving
+                                        }
+                                        Txt {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            text: "GONE"
+                                            label: true
+                                            color: Colours.engraving
+                                            font.pixelSize: Tokens.font.tiny
+                                        }
+                                    }
+                                    CutBox {
+                                        anchors.fill: parent
+                                        tl: Tokens.s(8)
+                                        br: Tokens.s(8)
+                                        tr: 0
+                                        bl: 0
+                                        color: shot.gone ? Colours.alpha(Colours.engraving, 0.08) : "transparent"
+                                        borderColor: shot.gone ? Colours.edgeStrong : shot.hot ? Colours.coolant : Colours.alpha(Colours.coolant, 0.55)
+                                        borderWidth: shot.hot ? 2 : 1
+                                    }
+                                    MouseArea {
+                                        id: shotArea
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: shot.gone ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (shot.gone)
+                                                return;
+                                            Sounds.play("tick");
+                                            root.openShot(shot.modelData);
+                                        }
+                                    }
+                                    SetTip {
+                                        want: shotArea.containsMouse
+                                        text: shot.gone ? shot.modelData.name + ": the file has gone" : shot.modelData.name
+                                    }
+                                }
+                            }
+                        }
                         // your own words, as typed (a TextEdit that can't be
                         // typed in, here and for Claude's below: the
                         // mouse selects in it and Ctrl+C copies)
@@ -1777,7 +1935,7 @@ Item {
 
                             visible: row.role === "you"
                             x: Tokens.s(10)
-                            y: who.height + Tokens.s(4)
+                            y: who.height + Tokens.s(4) + (shotRow.visible ? shotRow.height + Tokens.s(8) : 0)
                             width: parent.width - x
                             textFormat: TextEdit.PlainText
                             text: row.role === "you" ? row.body : ""
@@ -3042,7 +3200,9 @@ Item {
                             }
                             if (event.key === Qt.Key_Escape) {
                                 // (locked, the last Escape only lets go of the keyboard)
-                                if (root.confirming !== "")
+                                if (root.lightbox !== null)
+                                    root.closeShot();
+                                else if (root.confirming !== "")
                                     root.confirmed(false);
                                 else if (root.sheet !== "")
                                     root.sheet = root.sheet === "folder" ? "tabs" : "";
@@ -3305,6 +3465,130 @@ Item {
             }
             root.menu = "";
             root.engage();
+        }
+    }
+
+    // A picture of the conversation held up larger over the whole pane:
+    // a monitor of the board brought up on one feed, its frame the shape
+    // of the plates, its name and path under it. Escape (it has the keys
+    // while it is up) or a click anywhere puts it down, and nothing else:
+    // the window or the plate stays as it was.
+    Item {
+        id: lightboxView
+
+        objectName: "lightbox"
+        anchors.fill: parent
+        visible: root.lightbox !== null
+        z: 50
+        Keys.onEscapePressed: root.closeShot()
+
+        readonly property real pad: Tokens.s(16)
+        readonly property real roomW: width - pad * 2 - Tokens.s(12)
+        readonly property real roomH: height - pad * 2 - Tokens.s(12) - caption.height - title.height - Tokens.s(16)
+        // the picture's own size, or what fits of it
+        readonly property real fit: big.implicitWidth > 0 && big.implicitHeight > 0 ? Math.min(1, roomW / big.implicitWidth, roomH / big.implicitHeight) : 1
+
+        Rectangle {
+            anchors.fill: parent
+            color: Colours.alpha(Colours.base, 0.94)
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: lightboxView.visible
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onClicked: {
+                Sounds.play("tick");
+                root.closeShot();
+            }
+            onWheel: wheel => wheel.accepted = true
+        }
+        Column {
+            anchors.centerIn: parent
+            spacing: Tokens.s(8)
+
+            Item {
+                id: title
+
+                width: frame.width
+                height: titleWord.implicitHeight
+
+                Txt {
+                    id: titleWord
+
+                    text: "FEED · " + String(root.lightbox?.name ?? "").toUpperCase()
+                    width: Math.min(implicitWidth, parent.width - closeWord.width - Tokens.s(12))
+                    elide: Text.ElideMiddle
+                    label: true
+                    color: Colours.coolant
+                    font.pixelSize: Tokens.font.tiny
+                }
+                Txt {
+                    id: closeWord
+
+                    anchors.right: parent.right
+                    text: "ESC · CLOSE"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
+                }
+            }
+            Item {
+                id: frame
+
+                width: Math.max(Tokens.s(160), Math.round(big.implicitWidth * lightboxView.fit) + Tokens.s(12))
+                height: Math.max(Tokens.s(100), Math.round(big.implicitHeight * lightboxView.fit) + Tokens.s(12))
+
+                Image {
+                    id: big
+
+                    objectName: "lightboxImage"
+                    anchors.centerIn: parent
+                    width: Math.round(implicitWidth * lightboxView.fit)
+                    height: Math.round(implicitHeight * lightboxView.fit)
+                    source: lightboxView.visible ? root.fileUrl(String(root.lightbox?.path ?? "")) : ""
+                    // (decoded at no more than the pane can show: a
+                    // photograph's full size is many times that)
+                    sourceSize.width: Math.max(1, Math.round(lightboxView.roomW))
+                    sourceSize.height: Math.max(1, Math.round(lightboxView.roomH))
+                    asynchronous: true
+                    cache: false
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    mipmap: true
+                }
+                Txt {
+                    visible: big.status === Image.Error
+                    anchors.centerIn: parent
+                    text: "GONE"
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.small
+                }
+                CutBox {
+                    anchors.fill: parent
+                    tl: Tokens.s(12)
+                    br: Tokens.s(12)
+                    color: "transparent"
+                    borderColor: Colours.coolant
+                    borderWidth: 1
+                }
+                CornerTicks {
+                    atTop: true
+                    inset: -Tokens.s(6)
+                    color: Colours.alpha(Colours.coolant, 0.6)
+                }
+            }
+            Txt {
+                id: caption
+
+                width: frame.width
+                text: Assistant.tilde(String(root.lightbox?.path ?? ""))
+                elide: Text.ElideMiddle
+                color: Colours.engraving
+                font.family: Tokens.font.mono
+                font.pixelSize: Tokens.font.tiny
+            }
         }
     }
 }

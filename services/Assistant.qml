@@ -34,6 +34,9 @@ import qs.config
 // A message can carry pictures, PDFs and text files (attach, pasteClip):
 // they go to Claude as content blocks beside the words. On the code tab a
 // file that is none of those is named by its path, for Claude Code to read.
+// A picture sent is kept on the log by its path (a row's `pics`), never its
+// bytes, for the plate to show over the message; one pasted in stays in the
+// cache for that (pruneClips).
 // Each tab has its own model and effort (pickModel, effort), the code tab
 // a permission mode (mode), and each keeps its past conversations
 // (archive, resume). dictate() records the microphone and has a speech
@@ -1962,7 +1965,10 @@ Singleton {
         // `at`: when it was said, epoch ms (0: not known, a conversation
         // kept from before messages were timed)
         // (`why`: what a tool's call is for, root.purpose)
-        function add(role: string, body: string, tag = "", outcome = "", ref = "", at = -1, why = ""): int {
+        // (`pics`: the pictures a message of yours was sent with, as JSON:
+        // [{path, name}], shown over its words; their paths only, never
+        // their bytes, so the state file stays small)
+        function add(role: string, body: string, tag = "", outcome = "", ref = "", at = -1, why = "", pics = ""): int {
             log.append({
                 role: role,
                 body: body,
@@ -1970,7 +1976,8 @@ Singleton {
                 outcome: outcome,
                 ref: ref,
                 at: at >= 0 ? at : now(),
-                why: why
+                why: why,
+                pics: pics
             });
             return log.count - 1;
         }
@@ -1980,6 +1987,7 @@ Singleton {
         function make(said: string, sent: var): var {
             const content = [];
             const paths = [];
+            const pics = [];
             for (const a of sent) {
                 // (a picture or a PDF goes as its bytes: the name you gave
                 // it goes before it, in words)
@@ -2013,7 +2021,16 @@ Singleton {
                     });
                 else
                     paths.push(a.path + (a.named ? " (called \"" + a.name + "\")" : ""));
-                if (a.temp)
+                // A picture is shown on the conversation by its path: one
+                // pasted in is kept where it was saved (the cache, pruned
+                // by age: pruneClips) for that, and any other temporary
+                // file goes now.
+                if (a.kind === "image")
+                    pics.push({
+                        path: a.path,
+                        name: a.name
+                    });
+                else if (a.temp)
                     Quickshell.execDetached(["rm", "-f", "--", a.path]);
             }
             const words = said + (paths.length > 0 ? (said === "" ? "" : "\n\n") + "Attached files:\n" + paths.map(f => "- " + f).join("\n") : "");
@@ -2026,6 +2043,7 @@ Singleton {
             return {
                 id: id,
                 said: said,
+                pics: pics.length > 0 ? JSON.stringify(pics) : "",
                 shown: said + (sent.length > 0 ? (said === "" ? "" : "\n") + "⎘ " + sent.map(a => a.name).join(", ") : ""),
                 line: JSON.stringify({
                     type: "user",
@@ -2050,7 +2068,7 @@ Singleton {
         // a CLI started on the first of these; the rest wait on its stdin
         function launch(entries: var): void {
             const base = log.count;
-            add("you", entries[0].shown);
+            add("you", entries[0].shown, "", "", "", -1, "", entries[0].pics ?? "");
             begin("STARTING");
             if (session !== "" && sessionDir !== directory)
                 session = "";
@@ -2088,7 +2106,8 @@ Singleton {
                 sent: entries.slice(1).map(e => ({
                             id: e.id,
                             shown: e.shown,
-                            said: e.said
+                            said: e.said,
+                            pics: e.pics ?? ""
                         })),
                 results: 0,
                 seen: 0
@@ -2299,6 +2318,7 @@ Singleton {
                         id: id,
                         shown: String(kept?.shown ?? words),
                         said: String(kept?.said ?? words),
+                        pics: String(kept?.pics ?? ""),
                         line: text
                     }]);
                 if (!busy)
@@ -2426,7 +2446,8 @@ Singleton {
                     job.sent = job.sent.concat([{
                             id: e.id,
                             shown: e.shown,
-                            said: e.said
+                            said: e.said,
+                            pics: e.pics ?? ""
                         }]);
                 put(e.line);
                 // after the turn, it begins one
@@ -2443,7 +2464,7 @@ Singleton {
                 return;
             queue = queue.filter(q => q !== e);
             endLive();
-            add("you", e.shown);
+            add("you", e.shown, "", "", "", -1, "", String(e.pics ?? ""));
             // (for a shell that comes back and finds the job lost: it was
             // sent, and is on the log)
             const kept = (job?.sent ?? []).find(k => k.id === id);
@@ -2872,7 +2893,8 @@ Singleton {
                     tag: r.tag,
                     outcome: r.outcome === "run" ? "err" : r.outcome,
                     at: r.at,
-                    why: r.why
+                    why: r.why,
+                    pics: r.pics || undefined
                 });
             }
             return {
@@ -2927,7 +2949,7 @@ Singleton {
             sessionDir = String(j.dir ?? "");
             origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
-                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""));
+                add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""), String(r.pics ?? ""));
         }
 
         // the reply is put on the panel ten times a second, not at every
@@ -3143,6 +3165,7 @@ Singleton {
     // conversations are back. It is there also when the state file is not:
     // the first message ever is a job before any conversation was kept.
     function comeBack(): void {
+        pruneClips();
         let live = {};
         try {
             live = JSON.parse(liveStore.text());
@@ -3162,6 +3185,13 @@ Singleton {
             if (c.unseen && !c.job)
                 c.noticeSoon(true);
         }
+    }
+
+    // Pictures pasted in are kept in the cache after they are sent, for
+    // the conversation to show them (Channel.make); those over a month old
+    // go at each start, and their messages show a GONE tile in their place.
+    function pruneClips(): void {
+        Quickshell.execDetached(["find", cacheDir, "-maxdepth", "1", "-type", "f", "-name", "clipboard-*", "-mtime", "+30", "-delete"]);
     }
 
     FileView {

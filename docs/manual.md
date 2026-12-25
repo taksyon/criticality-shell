@@ -2774,6 +2774,17 @@ Under the conversation is a row of keys:
   it, Escape doesn't. Claude is told the new name with the file, which
   is how to tell two pasted screenshots apart ("before", "after"); the
   file on the disk keeps its own.
+- **Pictures sent** show on the conversation over the words of the
+  message they went with: a row of thumbnails in cut-corner frames.
+  **Click one** to hold it up larger over the pane, with its name and
+  path; **Escape** or a click anywhere puts it down (the plate or window
+  stays). They are read from their files each time, by path: the state
+  file keeps the path and never the picture, so a conversation still
+  shows them after a restart, or taken back out of the past ones. A
+  picture pasted with Ctrl+V is kept for this in
+  `~/.cache/criticality/assistant` (it was removed at send before);
+  pasted pictures over 30 days old are removed at each start. A file that
+  has gone (moved, deleted, pruned) shows a **GONE** tile in its place.
 - **/**, **model**, **effort** and **mode** open menus that rise from
   their key over the conversation, drawn as a plate: the row under the
   pointer or the keys is lit, the one chosen now has a lit lamp. Up and
