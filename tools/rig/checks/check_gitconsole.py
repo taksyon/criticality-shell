@@ -396,6 +396,70 @@ def check_git_console_holds_a_repository_that_runs_programs(rig):
     assert not rig.log_errors(since=mark0)
 
 
+def check_git_trust_lets_no_section_through_whole(rig):
+    """The list of plain settings names keys, never a whole section: gc.*
+    let gc.recentObjectsHook through, a command `git gc` runs (and a commit
+    runs `git gc --auto`). A repository that sets it is held and lists it;
+    the keys every repository has stay plain."""
+    mark0 = rig.mark()
+    for key in ("core.filemode", "core.quotepath", "core.repositoryformatversion", "gc.auto",
+                "color.ui", "color.diff.meta", "remote.origin.url", "branch.main.merge"):
+        assert rig.probe("GitTrust.plain(%s)" % _js(key)) is True, key
+    for key in ("gc.recentobjectshook", "gc.repackfilterto", "pack.packsizelimit", "feature.x",
+                "color.hook", "remote.origin.uploadpack", "remote.origin.proxy", "core.hookspath",
+                "core.worktree", "include.path", "submodule.x.update"):
+        assert rig.probe("GitTrust.plain(%s)" % _js(key)) is False, key
+    top = _make_repo(rig, "collector")
+    prog, mark = _marker_program(rig, "collector-gc")
+    _git(top, "config", "gc.recentObjectsHook", prog)
+    rig.ipc("gitconsole", "open", top)
+    try:
+        rig.wait_probe(PANE + " !== null", True)
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.heldItems") == ["gc.recentobjectshook = " + prog]
+        assert not os.path.exists(mark)
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark0)
+
+
+def check_git_trust_reads_the_repository_git_will_use(rig):
+    """A git folder can name another repository's work tree as its own
+    (core.worktree). Opened by that folder, the console works in the work
+    tree, where git finds the other repository: it is that one's hooks and
+    settings that are read, so its hook holds it and COMMIT runs nothing."""
+    mark0 = rig.mark()
+    other = _make_repo(rig, "other")
+    hook, hmark = _marker_program(rig, "other-pre-commit")
+    os.makedirs(os.path.join(other, ".git", "hooks"), exist_ok=True)
+    os.symlink(hook, os.path.join(other, ".git", "hooks", "pre-commit"))
+    with open(os.path.join(other, "core.txt"), "w") as f:
+        f.write("rods out\n")
+    _git(other, "add", "--", "core.txt")
+    door = os.path.join(rig.dir, "repos", "door")
+    os.makedirs(door)
+    _git(door, "init", "-q", "--bare")
+    _git(door, "config", "core.bare", "false")
+    _git(door, "config", "core.worktree", other)
+    rig.ipc("gitconsole", "open", door)
+    try:
+        rig.wait_probe(PANE + " !== null", True)
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.repo") == other
+        assert rig.probe("GitConsole.heldItems") == ["hook pre-commit"]
+        rig.probe("GitConsole.commit('scram')")
+        _settled(rig)
+        assert _git(other, "log", "--format=%s").split() == ["first", "light"], "it committed"
+        assert not os.path.exists(hmark), "a hook that was never read ran"
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark0)
+
+
 def check_git_console_holds_a_repository_with_a_submodule(rig):
     """A clean repository with a submodule whose own config (under the
     outer .git/modules) names a filter: git status, add and switch would

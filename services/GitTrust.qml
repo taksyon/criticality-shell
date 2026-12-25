@@ -37,13 +37,22 @@ Singleton {
     readonly property bool busy: job !== null || jobs.length > 0
 
     // keys known to name no program and not to move the work tree
-    readonly property var plainKeys: ["core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates", "core.ignorecase", "core.precomposeunicode", "core.symlinks", "core.autocrlf", "core.eol", "core.safecrlf", "core.checkstat", "core.trustctime", "core.untrackedcache", "core.splitindex", "core.sparsecheckout", "core.sparsecheckoutcone", "core.commitgraph", "core.multipackindex", "core.abbrev", "core.compression", "core.loosecompression", "core.whitespace", "core.quotepath", "core.warnambiguousrefs", "user.name", "user.email", "pull.rebase", "pull.ff", "push.default", "push.autosetupremote", "fetch.prune", "init.defaultbranch", "index.version", "index.threads", "index.skiphash", "extensions.objectformat", "extensions.compatobjectformat", "extensions.refstorage", "extensions.worktreeconfig", "extensions.preciousobjects", "lfs.repositoryformatversion", "rerere.enabled", "rerere.autoupdate", "advice.detachedhead", "status.showuntrackedfiles", "status.branch", "status.short", "merge.conflictstyle", "merge.ff", "diff.renames", "diff.algorithm", "diff.colormoved", "commit.verbose", "commit.cleanup"]
+    readonly property var plainKeys: ["core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates", "core.ignorecase", "core.precomposeunicode", "core.symlinks", "core.autocrlf", "core.eol", "core.safecrlf", "core.checkstat", "core.trustctime", "core.untrackedcache", "core.splitindex", "core.sparsecheckout", "core.sparsecheckoutcone", "core.commitgraph", "core.multipackindex", "core.abbrev", "core.compression", "core.loosecompression", "core.whitespace", "core.quotepath", "core.warnambiguousrefs", "user.name", "user.email", "pull.rebase", "pull.ff", "push.default", "push.autosetupremote", "fetch.prune", "init.defaultbranch", "index.version", "index.threads", "index.skiphash", "extensions.objectformat", "extensions.compatobjectformat", "extensions.refstorage", "extensions.worktreeconfig", "extensions.preciousobjects", "lfs.repositoryformatversion", "gc.auto", "gc.autodetach", "gc.autopacklimit", "gc.writecommitgraph", "pack.window", "pack.depth", "pack.threads", "pack.compression", "feature.manyfiles", "feature.experimental", "color.pager", "rerere.enabled", "rerere.autoupdate", "advice.detachedhead", "status.showuntrackedfiles", "status.branch", "status.short", "merge.conflictstyle", "merge.ff", "diff.renames", "diff.algorithm", "diff.colormoved", "commit.verbose", "commit.cleanup"]
     // section.subsection.key forms of the same kind (the subsection is a
     // remote's, a branch's or a submodule's name)
-    readonly property var plainPatterns: [/^remote\.[^\n]+\.(url|fetch|pushurl|push|tagopt|prune|mirror)$/, /^branch\.[^\n]+\.(remote|merge|rebase|pushremote|description)$/, /^submodule\.[^\n]+\.(url|active|branch)$/, /^(gc|pack|feature|color)\.[a-z0-9-]+$/, /^color\.[a-z0-9-]+\.[a-z0-9.-]+$/]
+    readonly property var plainPatterns: [/^remote\.[^\n]+\.(url|fetch|pushurl|push|tagopt|prune|mirror)$/, /^branch\.[^\n]+\.(remote|merge|rebase|pushremote|description)$/, /^submodule\.[^\n]+\.(url|active|branch)$/, /^color\.[a-z0-9-]+$/, /^color\.[a-z0-9-]+\.[a-z0-9.-]+$/]
+
+    // (A whole section is never let through by its name: gc.* held
+    // gc.recentObjectsHook, a command `git gc` runs, and a commit runs
+    // `git gc --auto`; and gc.repackFilterTo, a folder git writes to. A
+    // key that by its name runs or places something is never plain,
+    // whatever the lists say.)
+    readonly property var never: /(hook|command|cmd|program|driver|helper|editor|pager|askpass|proxy|exec|filterto|path|file|dir)$/
 
     function plain(key: string): bool {
-        return plainKeys.includes(key) || plainPatterns.some(p => p.test(key));
+        // (a key in the list was read through by name; one let in by a
+        // pattern is held to the names test too)
+        return plainKeys.includes(key) || (!never.test(key) && plainPatterns.some(p => p.test(key)));
     }
 
     // ---- the runner: one call at a time ---------------------------------
@@ -109,88 +118,103 @@ Singleton {
     // lines to show, `print` what trust is kept against
     function ask(path: string, done: var): void {
         const git = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false"];
-        run(git.concat(["-C", path, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-path", "hooks"]), (code, out) => {
-            const at = out.split("\n");
-            if (code !== 0 || at.length < 3 || !at[0].startsWith("/")) {
+        const parse = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--git-path", "hooks"];
+        // (asked twice. Every later command runs from the top folder, so
+        // what is read here must be what git finds from there: a git folder
+        // can name another repository's work tree as its own
+        // (core.worktree), and its hooks and settings are not the ones
+        // git then runs.)
+        run(git.concat(["-C", path], parse), (code, first) => {
+            const from = first.split("\n")[0];
+            if (code !== 0 || !from.startsWith("/")) {
                 done({
                     error: "NOT A REPOSITORY: " + path
                 });
                 return;
             }
-            const top = at[0], common = at[1];
-            const items = [], print = [];
-            // (the hooks folder git really runs from, and files a listed
-            // value names: their contents are kept with the trust, so a
-            // script changed in the work tree asks again)
-            let hooksDir = common + "/hooks";
-            const named = [];
-            run(git.concat(["-C", top, "config", "--list", "--show-scope", "-z", "--includes"]), (code, out) => {
-                // (settings that cannot be read are not settings that are
-                // fine: the repository is held)
-                if (code !== 0) {
-                    items.push("its settings could not be read");
-                    print.push("config unread");
+            run(git.concat(["-C", from], parse), (code, out) => {
+                const at = out.split("\n");
+                if (code !== 0 || at.length < 3 || at[0] !== from) {
+                    done({
+                        error: "NOT A REPOSITORY: " + path
+                    });
+                    return;
                 }
-                // (each entry is "scope\0key\nvalue\0": scope and entry
-                // alternate in the split)
-                const t = out.split("\0");
-                for (let i = 0; i + 1 < t.length; i += 2) {
-                    const scope = t[i], kv = t[i + 1];
-                    if (scope !== "local" && scope !== "worktree")
-                        continue;
-                    const nl = kv.indexOf("\n");
-                    const key = nl < 0 ? kv : kv.slice(0, nl);
-                    if (root.plain(key))
-                        continue;
-                    const value = nl < 0 ? "" : kv.slice(nl + 1);
-                    // (git takes core.hooksPath from the closest scope: one
-                    // set here is the one it uses)
-                    if (key === "core.hookspath")
-                        hooksDir = at[2];
-                    for (const w of value.split(/[\s'"=;|&()<>]+/))
-                        if (w.includes("/") || w === value.split(/\s+/)[0])
-                            if (w !== "" && !w.startsWith("~") && !w.startsWith("-"))
-                                named.push(w.startsWith("/") ? w : top + "/" + w);
-                    const line = nl < 0 ? key : key + " = " + value;
-                    items.push(line.replace(/[\n\r\t]/g, " "));
-                    print.push("config " + line);
-                }
-                run(["find", "-L", hooksDir, "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-executable", "!", "-name", "*.sample", "-exec", "sha256sum", "-z", "--", "{}", "+"], (code, out) => {
-                    const hooks = out.split("\0").filter(s => s !== "").map(s => {
-                        const sp = s.indexOf("  ");
-                        return {
-                            sum: s.slice(0, sp),
-                            name: s.slice(sp + 2).split("/").pop()
-                        };
-                    }).sort((a, b) => a.name < b.name ? -1 : 1);
-                    for (const h of hooks) {
-                        items.push("hook " + h.name.replace(/[\n\r\t]/g, " "));
-                        print.push("hook " + h.name + " " + h.sum);
+                const top = at[0], common = at[1];
+                const items = [], print = [];
+                // (the hooks folder git really runs from, and files a listed
+                // value names: their contents are kept with the trust, so a
+                // script changed in the work tree asks again)
+                let hooksDir = common + "/hooks";
+                const named = [];
+                run(git.concat(["-C", top, "config", "--list", "--show-scope", "-z", "--includes"]), (code, out) => {
+                    // (settings that cannot be read are not settings that are
+                    // fine: the repository is held)
+                    if (code !== 0) {
+                        items.push("its settings could not be read");
+                        print.push("config unread");
                     }
-                    // (a path that is no file is left out: find only reads)
-                    run(["find", "-L"].concat(named.length ? [...new Set(named)].sort() : ["/dev/null/none"], ["-maxdepth", "0", "-type", "f", "-exec", "sha256sum", "-z", "--", "{}", "+"]), (code, out) => {
-                        for (const s of out.split("\0").filter(s => s !== "")) {
+                    // (each entry is "scope\0key\nvalue\0": scope and entry
+                    // alternate in the split)
+                    const t = out.split("\0");
+                    for (let i = 0; i + 1 < t.length; i += 2) {
+                        const scope = t[i], kv = t[i + 1];
+                        if (scope !== "local" && scope !== "worktree")
+                            continue;
+                        const nl = kv.indexOf("\n");
+                        const key = nl < 0 ? kv : kv.slice(0, nl);
+                        if (root.plain(key))
+                            continue;
+                        const value = nl < 0 ? "" : kv.slice(nl + 1);
+                        // (git takes core.hooksPath from the closest scope: one
+                        // set here is the one it uses)
+                        if (key === "core.hookspath")
+                            hooksDir = at[2];
+                        for (const w of value.split(/[\s'"=;|&()<>]+/))
+                            if (w.includes("/") || w === value.split(/\s+/)[0])
+                                if (w !== "" && !w.startsWith("~") && !w.startsWith("-"))
+                                    named.push(w.startsWith("/") ? w : top + "/" + w);
+                        const line = nl < 0 ? key : key + " = " + value;
+                        items.push(line.replace(/[\n\r\t]/g, " "));
+                        print.push("config " + line);
+                    }
+                    run(["find", "-L", hooksDir, "-mindepth", "1", "-maxdepth", "1", "-type", "f", "-executable", "!", "-name", "*.sample", "-exec", "sha256sum", "-z", "--", "{}", "+"], (code, out) => {
+                        const hooks = out.split("\0").filter(s => s !== "").map(s => {
                             const sp = s.indexOf("  ");
-                            print.push("file " + s.slice(sp + 2) + " " + s.slice(0, sp));
+                            return {
+                                sum: s.slice(0, sp),
+                                name: s.slice(sp + 2).split("/").pop()
+                            };
+                        }).sort((a, b) => a.name < b.name ? -1 : 1);
+                        for (const h of hooks) {
+                            items.push("hook " + h.name.replace(/[\n\r\t]/g, " "));
+                            print.push("hook " + h.name + " " + h.sum);
                         }
-                        run(git.concat(["-C", top, "ls-files", "--stage", "-z"]), (code, out) => {
-                            if (code !== 0) {
-                                items.push("its index could not be read");
-                                print.push("index unread");
+                        // (a path that is no file is left out: find only reads)
+                        run(["find", "-L"].concat(named.length ? [...new Set(named)].sort() : ["/dev/null/none"], ["-maxdepth", "0", "-type", "f", "-exec", "sha256sum", "-z", "--", "{}", "+"]), (code, out) => {
+                            for (const s of out.split("\0").filter(s => s !== "")) {
+                                const sp = s.indexOf("  ");
+                                print.push("file " + s.slice(sp + 2) + " " + s.slice(0, sp));
                             }
-                            for (const s of out.split("\0")) {
-                                if (s.startsWith("160000 ")) {
-                                    const name = s.slice(s.indexOf("\t") + 1);
-                                    items.push("submodule " + name.replace(/[\n\r\t]/g, " "));
-                                    print.push("submodule " + name);
+                            run(git.concat(["-C", top, "ls-files", "--stage", "-z"]), (code, out) => {
+                                if (code !== 0) {
+                                    items.push("its index could not be read");
+                                    print.push("index unread");
                                 }
-                            }
-                            const p = print.join("\n");
-                            done({
-                                top: top,
-                                items: items,
-                                print: p,
-                                trusted: items.length === 0 || root.trusted[top] === p
+                                for (const s of out.split("\0")) {
+                                    if (s.startsWith("160000 ")) {
+                                        const name = s.slice(s.indexOf("\t") + 1);
+                                        items.push("submodule " + name.replace(/[\n\r\t]/g, " "));
+                                        print.push("submodule " + name);
+                                    }
+                                }
+                                const p = print.join("\n");
+                                done({
+                                    top: top,
+                                    items: items,
+                                    print: p,
+                                    trusted: items.length === 0 || root.trusted[top] === p
+                                });
                             });
                         });
                     });

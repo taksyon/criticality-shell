@@ -1729,8 +1729,11 @@ global settings are never counted), the executable hooks in its hooks
 folder, and its submodules (git would run each under its own config). A
 setting is fine only if it is on a short list of keys that name no
 program and do not move the work tree (`core.filemode`, `remote.*.url`,
-`branch.*.merge`, `user.name` and the like); anything else, every hook
-and every submodule is listed. A repository with none opens at once. One
+`branch.*.merge`, `user.name` and the like, each by its own name: no
+whole section is let through); anything else, every hook and every
+submodule is listed. What is read is the repository git finds from the
+top folder, the one every later command runs in, whichever folder you
+gave. A repository with none opens at once. One
 with any shows a placard, REPOSITORY HELD, with the list, and nothing more
 runs until you hold TRUST (or BACK OUT). Trust is kept in `gittrust.json`
 in the state folder, by the repository's folder and the exact list shown
