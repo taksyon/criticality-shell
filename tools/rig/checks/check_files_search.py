@@ -8,6 +8,12 @@ ripgrep) without closing the window."""
 
 import json
 import os
+import shutil
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from rig import in_rig  # noqa: E402
 
 RIG = {"group": "files-search", "timeout": 120}
 
@@ -99,3 +105,87 @@ def check_search_inside_files(rig):
     finally:
         rig.ipc("editor", "close")
         rig.ipc("files", "close")
+
+
+def _rss(rig):
+    """The rig's shell's resident memory, in kB."""
+    with open("/proc/%d/status" % rig.shell_pid()) as f:
+        return int([line for line in f if line.startswith("VmRSS:")][0].split()[1])
+
+
+def _searchers(rig, d):
+    """The rig's processes working in folder d (the search's shell, its
+    tool, cut and head), by pid: only processes of this rig."""
+    found = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        try:
+            if os.readlink("/proc/%d/cwd" % pid) == d and in_rig(pid, rig.run_dir):
+                found.append(pid)
+        except OSError:
+            pass
+    return found
+
+
+def check_search_grep_bounded_and_hostile_names(rig):
+    """The grep branch (ripgrep set aside) on a file of one 50 MB line: the
+    shell keeps answering and the hit shows, cut. A name holding a
+    newline and "..", or a colon and a tab, is its own file: no hit for a
+    file outside the folder. A search under way when the window shuts
+    leaves no process behind."""
+    mark = rig.mark()
+    home = rig.probe('Quickshell.env("HOME")')
+    top = os.path.join(home, "Documents", "hostile-top")
+    d = os.path.join(top, "tree")
+    os.makedirs(os.path.join(d, "a\n.."), exist_ok=True)
+    with open(os.path.join(top, "x"), "w") as f:
+        f.write("needle outside the folder\n")
+    with open(os.path.join(d, "a\n..", "x"), "w") as f:
+        f.write("needle in a\n../x\n")
+    with open(os.path.join(d, "c:3:\tz.txt"), "w") as f:
+        f.write("needle colon\n")
+    big = os.path.join(d, "big.txt")
+    with open(big, "w") as f:
+        f.write("needle" + "\u00e9" * 25000000 + "\n")
+    # (five such lines, 250 MB, which the old grep branch read whole)
+    for i in range(4):
+        os.link(big, os.path.join(d, "big%d.txt" % i))
+    try:
+        rig.ipc("files", "open", d)
+        rig.wait_probe(PANE + " !== null && Files.windowOpen", True, 8)
+        rig.wait_probe(HERE + ".path", d, 5)
+        rig.probe(ENGINE + ".ripgrep = false")
+        rig.probe(HERE + ".startInside()")
+        rig.wait_probe(HITS + ".visible", True, 3)
+        rss = _rss(rig)
+        rig.probe("%s.search = 'needle'" % HERE)
+        worst = 0.0
+        start = time.time()
+        while time.time() - start < 30:
+            t = time.time()
+            assert rig.probe("1 + 1") == 2
+            worst = max(worst, time.time() - t)
+            if rig.probe(ENGINE + ".busy") is False and rig.probe(ENGINE + ".hitCount") > 0:
+                break
+            time.sleep(0.05)
+        rss = _rss(rig) - rss
+        assert worst < 1.0 and rss < 150000, "the shell stopped answering for %.2f s and grew by %d kB" % (worst, rss)
+        text = rig.probe("(%s.results.find(f => f.rel === 'big.txt')?.hits[0].text ?? '')" % ENGINE)
+        assert text.startswith("needle\u00e9") and len(text) <= 300, len(text)
+        rels = rig.probe("%s.results.map(f => f.rel)" % ENGINE)
+        paths = rig.probe("%s.results.map(f => f.path)" % ENGINE)
+        assert sorted(rels) == sorted(["a\n../x", "big.txt", "c:3:\tz.txt"] + ["big%d.txt" % i for i in range(4)]), rels
+        assert all(p.startswith(d + "/") for p in paths), paths
+
+        # a long search (the five big files), then the window shut
+        rig.probe("%s.search = 'nowhere-to-be-found'" % HERE)
+        rig.wait_for(lambda: _searchers(rig, d), 5, interval=0.05, what="the search under way")
+        rig.ipc("files", "close")
+        rig.wait_probe("Files.windowOpen", False, 5)
+        rig.wait_for(lambda: not _searchers(rig, d), 5, what="no search left behind: %r" % _searchers(rig, d))
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")
+        shutil.rmtree(top, ignore_errors=True)
