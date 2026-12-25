@@ -10,7 +10,7 @@ import os
 import re
 from fractions import Fraction
 
-from rig import static
+from rig import on_rig, static
 
 RIG = {"group": "converter", "timeout": 150}
 
@@ -168,3 +168,22 @@ def check_converter_window_units_and_zones(rig):
         rig.ipc("instruments", "close")
     rig.wait_probe("Instruments.converterOpen", False)
     assert not rig.log_errors(since=mark)
+
+
+@on_rig(env={"TZ": "Europe/London"})
+def check_zones_do_not_follow_the_machines_own_zone(rig):
+    """A typed time is a wall clock in the "from" zone, never in the
+    machine's: with the shell in London, 01:30 on the morning London
+    skips that hour is still 01:30 in Tokyo, and London itself says the
+    time moved."""
+    assert rig.probe("root.make('import QtQuick; import Criticality; QtObject { function l() { return ZoneClock.local; } }').l()") == "Europe/London"
+    z = rig.probe(ZONES + ".c('2026-03-29 01:30', 'Asia/Tokyo', ['UTC'])")
+    assert (z[0]["time"], z[0]["moved"], z[1]["time"], z[1]["date"]) == ("01:30", False, "16:30", "2026-03-28"), z
+    z = rig.probe(ZONES + ".c('2026-03-29 01:30', 'Europe/London', ['UTC'])")
+    assert (z[0]["time"], z[0]["moved"], z[1]["time"]) == ("02:30", True, "01:30"), z
+    # the repeated hour as summer time ends: the first of the two
+    z = rig.probe(ZONES + ".c('2026-10-25 01:30', 'Europe/London', ['UTC'])")
+    assert (z[0]["time"], z[0]["moved"], z[1]["time"]) == ("01:30", False, "00:30"), z
+    # what is not a date and a time is refused, not half read
+    for bad in ("2026-03-29", "2026-02-30 10:00", "2026-03-29 25:00", "2026-03-29 01:30 x"):
+        assert rig.probe(ZONES + ".c(%r, 'UTC', ['UTC']).length" % bad) == 0, bad

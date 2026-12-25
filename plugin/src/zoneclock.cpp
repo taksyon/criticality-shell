@@ -75,14 +75,21 @@ QVariantList ZoneClock::convert(const QString &when, const QString &from, const 
     if (when.trimmed().isEmpty()) {
         at = QDateTime::currentDateTime().toTimeZone(tz);
     } else {
-        const QDateTime asked = QDateTime::fromString(when.trimmed(), QStringLiteral("yyyy-MM-dd HH:mm"));
-        if (!asked.isValid())
+        // the date and the time are read apart: QDateTime::fromString
+        // would read them as a wall time in the machine's own zone and
+        // move one in that zone's summer gap before `from` is applied
+        const QStringList parts = when.simplified().split(u' ');
+        if (parts.size() != 2)
+            return out;
+        const QDate day = QDate::fromString(parts[0], QStringLiteral("yyyy-MM-dd"));
+        const QTime clock = QTime::fromString(parts[1], QStringLiteral("HH:mm"));
+        if (!day.isValid() || !clock.isValid())
             return out;
         // a wall time in the gap as summer time starts comes forward to
         // the time it becomes; in the hour that repeats as it ends, the
         // first of the two
-        at = QDateTime(asked.date(), asked.time(), tz, QDateTime::TransitionResolution::RelativeToBefore);
-        moved = at.isValid() && at.time() != asked.time();
+        at = QDateTime(day, clock, tz, QDateTime::TransitionResolution::RelativeToBefore);
+        moved = at.isValid() && at.time() != clock;
     }
     const QDate home = at.date();
     QVariantMap first = face(at, from, home);
