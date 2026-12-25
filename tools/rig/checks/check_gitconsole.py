@@ -34,8 +34,8 @@ def _git(repo, *args):
                           capture_output=True, text=True).stdout
 
 
-def _make_repo(rig):
-    top = os.path.join(rig.dir, "repos", "reactor")
+def _make_repo(rig, name="reactor"):
+    top = os.path.join(rig.dir, "repos", name)
     os.makedirs(os.path.join(top, "sub"))
     _git(top, "init", "-q", "-b", "main")
     with open(os.path.join(top, "core.txt"), "w") as f:
@@ -233,3 +233,222 @@ def check_git_calls_are_lists_of_allowed_kinds():
                  '"sh"', '"bash"'):
         assert word not in src, word
     assert 'command = ["git", "-C"' in src
+
+
+# ---- the trust gate (services/GitTrust) ---------------------------------
+
+def _marker_program(rig, name):
+    """A program that leaves a file when it is run (and passes its input
+    through, as a filter must): returns (program, marker)."""
+    d = os.path.join(rig.dir, "programs")
+    os.makedirs(d, exist_ok=True)
+    mark = os.path.join(rig.dir, "fired-" + name)
+    prog = os.path.join(d, name)
+    with open(prog, "w") as f:
+        f.write("#!/bin/sh\ntouch '%s'\ncat\n" % mark)
+    os.chmod(prog, 0o755)
+    return prog, mark
+
+
+def _hostile_repo(rig, name="unpacked"):
+    """A repository as one unpacked from an archive could be: its own
+    .git/config names a clean filter for every file, and a file is changed,
+    so status, diff, add and restore would all run it."""
+    top = os.path.join(rig.dir, "repos", name)
+    os.makedirs(top)
+    _git(top, "init", "-q", "-b", "main")
+    with open(os.path.join(top, "core.txt"), "w") as f:
+        f.write("rods in\n")
+    _git(top, "add", "--", ".")
+    _git(top, "commit", "-q", "-m", "first light")
+    prog, mark = _marker_program(rig, name + "-clean")
+    with open(os.path.join(top, ".gitattributes"), "w") as f:
+        f.write("* filter=mark\n")
+    with open(os.path.join(top, ".git", "config"), "a") as f:
+        f.write("[filter \"mark\"]\n\tclean = %s\n" % prog)
+    with open(os.path.join(top, "core.txt"), "w") as f:
+        f.write("rods out\n")
+    return top, prog, mark
+
+
+def _hold(rig, text, seconds):
+    """Press and hold the HoldButton labelled `text` in the pane."""
+    at = rig.wait_for(lambda: rig.spot("text", text, top=PANE), 10, what=text)
+    rect = _rect(rig)
+    rig.pointer.move(round(rect[0] + at[0]), round(rect[1] + at[1]))
+    rig.pointer.press()
+    time.sleep(seconds)
+    rig.pointer.release()
+
+
+def check_git_console_holds_a_repository_that_runs_programs(rig):
+    """A repository whose own config names a filter is held, through the
+    IPC, through the pane's folder field and when it is taken up again as
+    the last one: no git command that could run it runs, and the placard
+    lists the filter. TRUST held lets it open (and the filter, now trusted,
+    runs); one more program in its config, or a hook, asks again on
+    REFRESH and before an action. A clean repository opens with no
+    placard."""
+    mark0 = rig.mark()
+    top, prog, mark = _hostile_repo(rig)
+    reads = rig.probe("GitConsole.reads")
+    rig.ipc("gitconsole", "open", top)
+    try:
+        rig.wait_probe(PANE + " !== null", True)
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.repo") == top
+        assert rig.probe("GitConsole.reads") == reads, "status ran in a held repository"
+        assert rig.probe("GitConsole.files.length") == 0
+        assert rig.probe("GitConsole.heldItems") == ["filter.mark.clean = " + prog]
+        rig.wait_for(lambda: rig.spot("text", "REPOSITORY HELD", top=PANE), 10, what="the placard")
+        rig.wait_for(lambda: rig.spot("text", "filter.mark.clean = " + prog, top=PANE), 10, what="the filter listed")
+        # REFRESH, F5, and every action run nothing while held
+        _click(rig, "REFRESH")
+        rig.key("F5")
+        rig.probe("GitConsole.stage('core.txt')")
+        rig.probe("GitConsole.discard('core.txt')")
+        rig.probe("GitConsole.choose('core.txt', 'unstaged')")
+        _settled(rig)
+        assert not os.path.exists(mark), "the repository's filter ran before it was trusted"
+
+        # BACK OUT lets go of it; picked again from the pane's last few, it
+        # is held again
+        _click(rig, "BACK OUT")
+        rig.wait_probe("GitConsole.held === false && GitConsole.repo === ''", True)
+        _click(rig, "unpacked")
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert not os.path.exists(mark)
+
+        # shut and opened again with no folder: the last one, held again
+        rig.ipc("gitconsole", "close")
+        rig.wait_probe("GitConsole.open", False)
+        rig.ipc("gitconsole", "open", "")
+        rig.wait_probe("GitConsole.held && GitConsole.repo === %s" % _js(top), True, 20)
+        _settled(rig)
+        assert not os.path.exists(mark)
+        assert rig.probe("GitConsole.reads") == reads
+
+        # TRUST wants a hold: a click is not enough
+        _click(rig, "TRUST")
+        rig.settle(1.0)
+        assert rig.probe("GitConsole.held") is True, "a click trusted it"
+        hold = rig.probe("Config.session.holdMs") / 1000.0
+        _hold(rig, "TRUST", hold + 0.8)
+        rig.wait_probe("GitConsole.held", False, 10)
+        rig.wait_probe("GitConsole.reads > %d" % reads, True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.unstaged.map(f => f.path)") == ["core.txt"]
+        # (STAGE runs the clean filter every time: status only when the
+        # file's size and time do not tell)
+        rig.probe("GitConsole.stage('core.txt')")
+        rig.wait_probe("GitConsole.staged.length", 1, 10)
+        _settled(rig)
+        assert os.path.exists(mark), "trusted, its filter is git's to run"
+
+        # one more program in its config: REFRESH asks again
+        prog2, mark2 = _marker_program(rig, "unpacked-smudge")
+        with open(os.path.join(top, ".git", "config"), "a") as f:
+            f.write("[filter \"mark\"]\n\tsmudge = %s\n" % prog2)
+        n = rig.probe("GitConsole.reads")
+        _click(rig, "REFRESH")
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.reads") == n
+        assert "filter.mark.smudge = " + prog2 in rig.probe("GitConsole.heldItems")
+        _hold(rig, "TRUST", hold + 0.8)
+        rig.wait_probe("GitConsole.held", False, 10)
+        _settled(rig)
+
+        # a hook put in since the last read: held before COMMIT runs it
+        hook, hmark = _marker_program(rig, "pre-commit")
+        os.makedirs(os.path.join(top, ".git", "hooks"), exist_ok=True)
+        os.symlink(hook, os.path.join(top, ".git", "hooks", "pre-commit"))
+        assert rig.probe("GitConsole.commit('scram')") is True
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert "hook pre-commit" in rig.probe("GitConsole.heldItems")
+        assert _git(top, "log", "--format=%s").split() == ["first", "light"], "it committed"
+        assert not os.path.exists(hmark)
+        # and a changed command asks again too
+        _hold(rig, "TRUST", hold + 0.8)
+        rig.wait_probe("GitConsole.held", False, 10)
+        _settled(rig)
+        with open(hook, "a") as f:
+            f.write("# changed\n")
+        _click(rig, "REFRESH")
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert not os.path.exists(hmark)
+        rig.shot("held-placard")
+
+        # a clean repository opens at once, with no placard
+        clean = _make_repo(rig, "clean")
+        rig.ipc("gitconsole", "open", clean)
+        rig.wait_probe("GitConsole.repo === %s && GitConsole.reads > %d" % (_js(clean), n), True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.held") is False
+        assert not rig.spot("text", "REPOSITORY HELD", top=PANE)
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark0)
+
+
+def check_git_console_holds_a_repository_with_a_submodule(rig):
+    """A clean repository with a submodule whose own config (under the
+    outer .git/modules) names a filter: git status, add and switch would
+    walk in and run it there. The outer repository is held with the
+    submodule listed, and nothing runs; trusted, its reads still do not
+    walk into the submodule."""
+    mark0 = rig.mark()
+    src = os.path.join(rig.dir, "repos", "subsrc")
+    os.makedirs(src)
+    _git(src, "init", "-q", "-b", "main")
+    with open(os.path.join(src, "x.txt"), "w") as f:
+        f.write("x\n")
+    with open(os.path.join(src, ".gitattributes"), "w") as f:
+        f.write("* filter=mark\n")
+    _git(src, "add", "--", ".")
+    _git(src, "commit", "-q", "-m", "s")
+    top = _make_repo(rig, "outer")
+    _git(top, "-c", "protocol.file.allow=always", "submodule", "-q", "add", src, "inner")
+    _git(top, "commit", "-q", "-m", "a submodule")
+    prog, mark = _marker_program(rig, "sub-clean")
+    with open(os.path.join(top, ".git", "modules", "inner", "config"), "a") as f:
+        f.write("[filter \"mark\"]\n\tclean = %s\n" % prog)
+    with open(os.path.join(top, "inner", "x.txt"), "a") as f:
+        f.write("more\n")
+    reads = rig.probe("GitConsole.reads")
+    rig.ipc("gitconsole", "open", top)
+    try:
+        rig.wait_probe("GitConsole.held", True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.heldItems") == ["submodule inner"]
+        assert rig.probe("GitConsole.reads") == reads
+        assert not os.path.exists(mark), "the submodule's filter ran"
+        print_ = rig.probe("GitConsole.heldPrint")
+        rig.probe("GitTrust.trust(%s, %s)" % (_js(top), _js(print_)))
+        rig.probe("GitConsole.reread()")
+        rig.wait_probe("GitConsole.reads > %d" % reads, True, 20)
+        _settled(rig)
+        assert rig.probe("GitConsole.held") is False
+        assert not os.path.exists(mark), "status walked into the submodule"
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark0)
+
+
+@static
+def check_git_console_reads_are_kept_out_of_submodules():
+    """The defence behind the gate: every call has no fsmonitor, no pager,
+    no optional locks and no submodule walk, and status and the diffs
+    ignore submodules."""
+    src = open(SERVICE).read()
+    for word in ('"--no-optional-locks"', '"core.fsmonitor=false"', '"core.pager=cat"', '"submodule.recurse=false"',
+                 '"diff.ignoreSubmodules=all"'):
+        assert word in src, word
+    assert src.count('"--ignore-submodules=all"') >= 2
+    assert "GitTrust.ask(" in src

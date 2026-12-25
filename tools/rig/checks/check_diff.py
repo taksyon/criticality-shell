@@ -379,3 +379,102 @@ def check_a_repository_runs_none_of_its_programs(rig):
     rig.ipc("diff", "close")
     rig.wait_probe("%s.rows" % M, 0)
     assert not rig.log_errors(since=mark)
+
+
+# ---- the trust gate (services/GitTrust) ---------------------------------
+
+def _marker(rig, name):
+    """A program that leaves a file when run and passes its input through."""
+    d = os.path.join(rig.dir, "programs")
+    os.makedirs(d, exist_ok=True)
+    mark = os.path.join(rig.dir, "fired-" + name)
+    prog = os.path.join(d, name)
+    with open(prog, "w") as f:
+        f.write("#!/bin/sh\ntouch '%s'\ncat\n" % mark)
+    os.chmod(prog, 0o755)
+    return prog, mark
+
+
+def _hostile(rig, repo, tag):
+    """A repository whose own config names a clean filter, a textconv and an
+    fsmonitor, each a program leaving a marker; returns the markers."""
+    clean, m1 = _marker(rig, tag + "-clean")
+    conv, m2 = _marker(rig, tag + "-textconv")
+    fsmon, m3 = _marker(rig, tag + "-fsmonitor")
+    with open(os.path.join(repo, ".gitattributes"), "w") as f:
+        f.write("* filter=mark diff=mark\n")
+    with open(os.path.join(repo, ".git", "config"), "a") as f:
+        f.write("[filter \"mark\"]\n\tclean = %s\n[diff \"mark\"]\n\ttextconv = %s\n[core]\n\tfsmonitor = %s\n"
+                % (clean, conv, fsmon))
+    return {"clean": m1, "textconv": m2, "fsmonitor": m3}
+
+
+def _fired(marks):
+    return sorted(k for k, m in marks.items() if os.path.exists(m))
+
+
+def check_against_git_holds_an_untrusted_repository(rig):
+    """A file in a repository whose own config names programs is held: no
+    git of the model's runs, nothing fires, and the pane says so and points
+    to CONFIGURATION CONTROL. Trusted there, it is compared (its filter is
+    then git's to run, but never its fsmonitor or textconv)."""
+    mark = rig.mark()
+    repo = os.path.join(rig.home, "unpacked")
+    f = os.path.join(repo, "notes.txt")
+    _write(f, "one\ntwo\n")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "notes.txt")
+    _git(repo, "commit", "-qm", "first")
+    marks = _hostile(rig, repo, "rev")
+    _write(f, "one\n2\n")
+    reads = rig.probe("%s.reads" % M)
+    rig.ipc("diff", "revision", f, "HEAD")
+    rig.wait_probe("ChannelCheck.held", repo, 20)
+    rig.wait_probe("GitTrust.busy", False, 10)
+    rig.settle(1.0)
+    assert _fired(marks) == [], _fired(marks)
+    assert rig.probe("%s.reads" % M) == reads, "the model ran git in a held repository"
+    assert rig.probe("%s.rows" % M) == 0
+    assert rig.probe("%s.status" % M) == "idle"
+    # F5 and the IPC's open run nothing either
+    rig.probe("ChannelCheck.reload()")
+    rig.ipc("diff", "open", f, "")
+    rig.wait_probe("GitTrust.busy", False, 10)
+    rig.settle(0.5)
+    assert _fired(marks) == [] and rig.probe("%s.reads" % M) == reads
+
+    # trusted in the console: the diff window compares by itself
+    rig.ipc("gitconsole", "open", repo)
+    try:
+        rig.wait_probe("GitConsole.held", True, 20)
+        rig.probe("GitConsole.trustHeld()")
+        rig.wait_probe("ChannelCheck.held", "", 20)
+        rig.wait_probe("%s.reads > %d" % (M, reads), True, 30)
+        assert rig.probe("%s.status" % M) == "ready"
+        assert "fsmonitor" not in _fired(marks) and "textconv" not in _fired(marks), _fired(marks)
+    finally:
+        rig.ipc("gitconsole", "close")
+    rig.wait_probe("GitConsole.open", False)
+    assert not rig.log_errors(since=mark)
+
+
+def check_two_files_read_no_repository_settings(rig):
+    """Two files compared with git --no-index read no repository's config
+    or attributes, not the one the shell was started in, not the one the
+    files are in."""
+    mark = rig.mark()
+    work = rig.work_dir
+    os.makedirs(work, exist_ok=True)
+    _git(work, "init", "-q")
+    marks = _hostile(rig, work, "cwd")
+    inside = os.path.join(rig.home, "inrepo")
+    _write(os.path.join(inside, "a.txt"), "a\n")
+    _git(inside, "init", "-q")
+    marks.update({"in-" + k: v for k, v in _hostile(rig, inside, "in").items()})
+    a = os.path.join(inside, "a.txt")
+    b = os.path.join(work, "b.txt")
+    _write(b, "b\n")
+    assert _compare(rig, "open", a, b) == "ready"
+    assert _fired(marks) == [], _fired(marks)
+    assert rig.probe("ChannelCheck.held") == ""
+    assert not rig.log_errors(since=mark)
