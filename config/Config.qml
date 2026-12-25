@@ -1462,6 +1462,13 @@ Singleton {
                 // account, with no tools. `""` keeps the first message as the
                 // name.
                 property string nameModel: "haiku"
+                // How many of the conversations Claude Code keeps itself (a
+                // transcript each in `~/.claude/projects`: one had in a
+                // terminal, or on another machine whose `~/.claude` is synced
+                // here) the history lists beside those the panel put away,
+                // the newest first. Looked for only while the history is on
+                // show, and never written to. `0`: only the panel's own.
+                property int outsideSessions: 40
                 // Where CLAUDE CODE works: files in it are read without asking,
                 // anything outside it is asked about. `~` is the home
                 // directory. A code tab given a folder of its own on the

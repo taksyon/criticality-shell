@@ -289,6 +289,7 @@
         "model": "",
         "codeModel": "",
         "nameModel": "haiku",
+        "outsideSessions": 40,
         "directory": "~",
         "notify": true,
         "focus": false,

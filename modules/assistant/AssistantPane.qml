@@ -306,6 +306,11 @@ Item {
     // a list in the conversation's place: "" | history | commands | agents
     // | model | files | tabs
     property string sheet: ""
+    // the history on show: Claude Code's own past conversations are
+    // looked for again, each time and only then (Assistant.lookOutside)
+    readonly property bool historyShown: shown && sheet === "history"
+    onHistoryShownChanged: if (historyShown)
+        talk.lookOutside()
     // a menu rising from its key in the bank, over the conversation:
     // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`)
     property string menu: ""
@@ -692,6 +697,12 @@ Item {
     property string browseDir: ""
     property var browseList: []
 
+    // where a conversation Claude Code keeps was had, by the entrypoint
+    // its transcript names (the panel's own, here or on another machine,
+    // is a program's: elsewhere)
+    function whereHad(entry: string): string {
+        return entry === "cli" ? "IN A TERMINAL" : String(entry).indexOf("vscode") >= 0 ? "IN VS CODE" : "ELSEWHERE";
+    }
     function toggleSheet(name: string): void {
         sheet = sheet === name ? "" : name;
         if (sheet === "files")
@@ -2964,11 +2975,13 @@ Item {
             title: (root.talk.tools ? "CLAUDE CODE" : "CLAUDE") + " · PAST CONVERSATIONS"
             empty: "NONE PUT AWAY YET"
             removable: true
+            // (one Claude Code keeps, not put away here, says where it was
+            // had; its bin only leaves it out of the list from then on)
             items: root.talk.history.map(a => ({
                         label: a.title,
                         detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
-                        note: root.talk.tools ? Assistant.channel(a.tab || "code").title + (a.dir ? " · " + Assistant.tilde(a.dir) : "") : "",
-                        icon: "chat_bubble"
+                        note: a.outside ? root.whereHad(a.where) + (root.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "") : root.talk.tools ? Assistant.channel(a.tab || "code").title + (a.dir ? " · " + Assistant.tilde(a.dir) : "") : "",
+                        icon: a.outside ? "terminal" : "chat_bubble"
                     }))
             onPicked: index => {
                 root.talk.resume(index);

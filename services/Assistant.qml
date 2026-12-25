@@ -538,7 +538,7 @@ Singleton {
         const dir = c.directory;
         // (claude names it from its working directory, links resolved; one
         // over 200 characters it shortens with a hash, not found here)
-        const file = (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects/" + c.realDirectory.replace(/[^A-Za-z0-9]/g, "-") + "/" + sid + ".jsonl";
+        const file = projectsDir + "/" + c.realDirectory.replace(/[^A-Za-z0-9]/g, "-") + "/" + sid + ".jsonl";
         if (CodeFiles.probe(file).exists !== true)
             return "no session " + sid + " made in " + tilde(dir) + " (no " + tilde(file) + "): give the tab the folder it was made in first";
         if (!c.shelve())
@@ -1410,7 +1410,17 @@ Singleton {
         // put theirs (shelf), and which `history` is on each.
         property var archive: []
         readonly property var shelf: tools && key !== "code" ? root.code : ch
-        readonly property var history: shelf.archive
+        // the history these tabs' key lists: the archive, and the
+        // conversations Claude Code keeps that it does not have (each
+        // `outside`, with its `file`: root.lookOutside), by the shelf's
+        // key ("chat", "code")
+        readonly property var history: root.withOutside(shelf.archive, shelf.key)
+
+        // the history on show on a pane: what Claude Code keeps is looked
+        // for again (only then: nothing is read while no pane shows it)
+        function lookOutside(): void {
+            root.lookOutside(shelf.key);
+        }
 
         function setMode(m: string): void {
             if (!(m in root.modes))
@@ -2078,8 +2088,8 @@ Singleton {
         // the file was looked at (an outside change taken there may have
         // moved it): its place now, or -1 when it is gone (or refused)
         function placeOf(i: int): int {
-            const want = shelf.archive[i];
-            if (!want || !root.archiveStore.canChange())
+            const want = history[i];
+            if (!want || want.outside || !root.archiveStore.canChange())
                 return -1;
             return shelf.archive.findIndex(a => a.at === want.at && a.title === want.title && a.session === want.session);
         }
@@ -2089,6 +2099,11 @@ Singleton {
         function resume(i: int): void {
             if (busy)
                 return;
+            // (one Claude Code keeps: read first, taken up once it is)
+            if (history[i]?.outside) {
+                root.readOutside(ch, history[i]);
+                return;
+            }
             const at = placeOf(i);
             if (at < 0)
                 return;
@@ -2098,10 +2113,38 @@ Singleton {
             root.saveArchive();
             clear();
             restore(old);
-            // A code tab goes back to the folder the conversation was had
-            // in, where alone its session can go on (launch): the setting's
-            // when that is the one, if that folder is still there.
-            const made = String(old.dir ?? "");
+            goBack(String(old.dir ?? ""));
+            root.save();
+        }
+
+        // A conversation Claude Code keeps, read (root.readOutside): what
+        // is on the plate is put away as for a new one, and this one put
+        // on the plate with its session, to go on from the next message
+        // (claude --resume, in the folder it was had in). Not with the tab
+        // at work meanwhile, nor a session another tab has taken up since.
+        function takeOutside(entry: var, j: var): void {
+            const sid = String(j.session ?? "");
+            if (busy || sid === "" || root.channels.some(c => c.opened && c.session === sid))
+                return;
+            if (!shelve())
+                return;
+            clear();
+            restore({
+                session: sid,
+                // (chat's are only those of its own folder: root.lookOutside)
+                dir: tools ? String(j.dir ?? entry.dir ?? "") : directory,
+                first: j.first,
+                log: j.log
+            });
+            add("note", "from Claude Code's own record of it (" + root.tilde(String(entry.file)) + "): the next message goes on with its session");
+            goBack(sessionDir);
+            root.save();
+        }
+
+        // A code tab goes back to the folder the conversation was had in,
+        // where alone its session can go on (launch): the setting's when
+        // that is the one, if that folder is still there.
+        function goBack(made: string): void {
             if (tools && session !== "" && made !== "" && made !== directory) {
                 if (root.isFolder(made)) {
                     folder = made === root.expand(String(Config.assistant.directory || "~")) ? "" : made;
@@ -2110,13 +2153,24 @@ Singleton {
                     add("note", root.tilde(made) + ", where this conversation was had, is not there: the next message starts a new session in " + root.tilde(directory));
                 }
             }
-            root.save();
         }
 
+        // The bin on a row: one put away is forgotten, and its session
+        // (and one Claude Code keeps, which is never written to) is left
+        // out of what is found there from then on (root.hiddenSessions).
         function forget(i: int): void {
+            const want = history[i];
+            if (want?.outside) {
+                if (root.archiveStore.canChange()) {
+                    root.hide(String(want.session));
+                    root.saveArchive();
+                }
+                return;
+            }
             const at = placeOf(i);
             if (at < 0)
                 return;
+            root.hide(String(shelf.archive[at].session ?? ""));
             shelf.archive = shelf.archive.filter((_, n) => n !== at);
             root.saveArchive();
         }
@@ -3385,6 +3439,160 @@ Singleton {
         Quickshell.execDetached(["find", cacheDir, "-maxdepth", "1", "-type", "f", "-name", "clipboard-*", "-mtime", "+30", "-delete"]);
     }
 
+    // ---- Claude Code's own past conversations ----
+
+    // The conversations the CLI keeps a transcript of, a file each in
+    // <config dir>/projects/<project>/<session>.jsonl, wherever they were
+    // had: on this panel, in a terminal, on another machine whose
+    // ~/.claude is synced here. A tab's history lists them beside its own
+    // (Channel.history: one the archive has is shown as the archive has
+    // it). Looked for only while a pane shows the history (lookOutside),
+    // read only when one is picked (Channel.openOutside), never written
+    // to. services/assistant-sessions.py does the reading, off the
+    // shell's thread: the list goes by file names and times and reads
+    // only the head of a file, for its title and folder.
+    readonly property string projectsDir: (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects"
+    readonly property var sessionsHelper: [Quickshell.env("CRITICALITY_PYTHON") || "python3", Quickshell.shellDir + "/services/assistant-sessions.py"]
+    // what was found, by the history it is in ("chat", "code"): newest
+    // first, {session, title, at, dir, file, where}
+    property var outside: ({
+            chat: [],
+            code: []
+        })
+    // how many listings and readings were made (the rig counts them)
+    property int outsideLists: 0
+    property int outsideReads: 0
+
+    // the project folder claude keeps a folder's sessions in: its path
+    // as it resolves, each character not a letter or digit a dash (one
+    // over 200 characters it shortens with a hash, not found here)
+    function projectOf(path: string): string {
+        return (CodeFiles.probe(path).real || path).replace(/[^A-Za-z0-9]/g, "-");
+    }
+
+    // List the conversations of one history ("chat": the chat tab's own
+    // folder alone; "code": every other, but the namer's), at most
+    // assistant.outsideSessions, leaving out the sessions its archive has.
+    function lookOutside(scope: string): void {
+        if (lister.running) {
+            lister.next = scope;
+            return;
+        }
+        const cap = Math.max(0, Math.floor(Number(Config.assistant.outsideSessions) || 0));
+        if (cap === 0) {
+            outside = Object.assign({}, outside, {
+                [scope]: []
+            });
+            return;
+        }
+        const own = projectOf(chat.directory);
+        let args = ["list", projectsDir, "--cap", String(cap), "--keep", projectOf(home)];
+        args = args.concat(scope === "chat" ? ["--only", own] : ["--except", own, "--except", projectOf(cacheDir + "/namer")]);
+        for (const sid of (scope === "chat" ? chat : code).archive.map(a => String(a.session ?? "")).concat(hiddenSessions))
+            if (sid !== "")
+                args = args.concat(["--not", sid]);
+        lister.scope = scope;
+        lister.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, args);
+        lister.running = true;
+    }
+
+    // the sessions binned in a history: not listed from Claude Code's
+    // own again (kept in the archive file, `hidden`, the newest last)
+    property var hiddenSessions: []
+    function hide(sid: string): void {
+        if (sid !== "" && !hiddenSessions.includes(sid))
+            hiddenSessions = hiddenSessions.concat([sid]).slice(-500);
+    }
+
+    // The history `archive` is with what was found beside it, each once:
+    // in time order, the archive's own order kept; none an open tab has,
+    // none binned.
+    function withOutside(archive: var, scope: string): var {
+        const kept = new Set(archive.map(a => String(a.session ?? "")).concat(channels.filter(c => c.opened).map(c => c.session), hiddenSessions));
+        const found = (outside[scope] ?? []).filter(o => !kept.has(o.session));
+        if (found.length === 0)
+            return archive;
+        const out = [];
+        let i = 0;
+        for (const a of archive) {
+            while (i < found.length && found[i].at > (Number(a.at) || 0))
+                out.push(Object.assign({
+                    outside: true
+                }, found[i++]));
+            out.push(a);
+        }
+        while (i < found.length)
+            out.push(Object.assign({
+                outside: true
+            }, found[i++]));
+        return out;
+    }
+
+    Process {
+        id: lister
+
+        property string scope: ""
+        // asked for while one ran: made once it is done
+        property string next: ""
+
+        onRunningChanged: {
+            if (!running && next !== "") {
+                const n = next;
+                next = "";
+                root.lookOutside(n);
+            }
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let got = null;
+                try {
+                    got = JSON.parse(text);
+                } catch (e) {}
+                if (Array.isArray(got))
+                    root.outside = Object.assign({}, root.outside, {
+                        [lister.scope]: got
+                    });
+                else
+                    Logger.warn("assistant", `Claude Code's past conversations in ${root.projectsDir} could not be listed`);
+                root.outsideLists++;
+            }
+        }
+    }
+
+    // A conversation found there, picked on `c`'s history: its transcript
+    // read (one at a time), then taken up on the tab (Channel.takeOutside).
+    function readOutside(c: var, entry: var): void {
+        if (reader.running)
+            return;
+        opening = {
+            channel: c,
+            entry: entry
+        };
+        reader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, String(entry.file)]);
+        reader.running = true;
+    }
+    // the one being read: {channel, entry}
+    property var opening: null
+    Process {
+        id: reader
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const r = root.opening;
+                root.opening = null;
+                root.outsideReads++;
+                let got = null;
+                try {
+                    got = JSON.parse(text);
+                } catch (e) {}
+                if (r && got && Array.isArray(got.log))
+                    r.channel.takeOutside(r.entry, got);
+                else if (r)
+                    Logger.warn("assistant", `${r.entry.file} could not be read`);
+            }
+        }
+    }
+
     // ---- the conversations put away ----
 
     // the archive file holds them: read, or written by the shell, neither
@@ -3400,12 +3608,15 @@ Singleton {
     property bool archiveWaiting: false
 
     // each tab's `archive` by its key (the code tabs' on "code", where
-    // they share theirs), only those that have any
+    // they share theirs), only those that have any, and the sessions
+    // binned (`hidden`, hiddenSessions)
     function archives(): var {
         const out = {};
         for (const c of channels)
             if (c.archive.length > 0)
                 out[c.key] = c.archive;
+        if (hiddenSessions.length > 0)
+            out.hidden = hiddenSessions;
         return out;
     }
 
@@ -3439,6 +3650,7 @@ Singleton {
         }
         for (const c of channels)
             c.archive = Array.isArray(value[c.key]) ? value[c.key] : [];
+        hiddenSessions = Array.isArray(value.hidden) ? value.hidden.map(String) : [];
     }
 
     // (Channel's way to it, and a check's)
