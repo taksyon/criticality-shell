@@ -8,7 +8,6 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.settings
-import "Highlight.js" as Highlight
 
 // The assistant's pane: Claude (services/Assistant.qml, through the Claude
 // Code CLI and its sign-in), as the plate out of the frame shows it
@@ -731,13 +730,6 @@ Item {
         }
     }
 
-    // What Claude wrote, made safe to lay out as Markdown: outside code,
-    // a `<` is spelt out so no HTML is taken as HTML, and a picture
-    // becomes its link, so nothing is fetched from wherever a reply says.
-    function safe(md: string): string {
-        return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
-    }
-
     // A press on words that can be selected gives them the keyboard (for
     // Ctrl+C), and the plate under them never sees it. A click that
     // selected nothing was a click on the pane: the keys go back to the
@@ -1242,53 +1234,6 @@ Item {
                 duration: 450
             }
         }
-    }
-
-    // A reply, cut where it is laid out apart: each paragraph (Text gives
-    // Markdown's no room between them), and each fenced block of code,
-    // which goes on glass as written, in the colours of the language its
-    // fence names (Highlight.js). [{code, text, lang}]
-    // the code's colours, on the display glass (dark in every scheme, so
-    // the light schemes' darker inks give way to brighter ones there)
-    readonly property var ink: ({
-            text: String(Colours.displayText),
-            keyword: String(Colours.isLight ? "#c99bff" : Colours.mauve),
-            string: String(Colours.displayUranium),
-            number: String(Colours.isLight ? "#ffa66b" : Colours.peach),
-            comment: String(Colours.displayLabel),
-            fn: String(Colours.isLight ? "#7cb4ff" : Colours.blue),
-            type: String(Colours.displayHazard),
-            key: String(Colours.displayCoolant),
-            add: String(Colours.displayUranium),
-            del: String(Colours.displayAccent),
-            meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
-        })
-
-    function parts(md: string): var {
-        const out = [];
-        const prose = t => {
-            for (const p of t.split(/\n[ \t]*\n/))
-                if (p.trim() !== "")
-                    out.push({
-                        code: false,
-                        text: p.replace(/^\n+|\s+$/g, "")
-                    });
-        };
-        // a fence at the start of a line, to its end or the reply's so far
-        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
-        let at = 0;
-        let m;
-        while ((m = fence.exec(md)) !== null) {
-            prose(md.slice(at, m.index));
-            out.push({
-                code: true,
-                text: m[3],
-                lang: m[2].trim()
-            });
-            at = fence.lastIndex;
-        }
-        prose(md.slice(at));
-        return out;
     }
 
     // ASSISTANT ................ 5H · 7D [past] [new] [pop] [lock]
@@ -1838,120 +1783,21 @@ Item {
                             }
                         }
                         // Claude's, a paragraph or a block of code at a time
-                        Column {
+                        Markdown {
                             id: reply
 
                             visible: row.role === "claude"
                             x: Tokens.s(10)
                             y: who.height + Tokens.s(4)
                             width: parent.width - x
-                            spacing: Tokens.s(8)
-
-                            Repeater {
-                                model: row.role === "claude" ? root.parts(row.body + (row.writing ? " ▍" : "")) : []
-
-                                Item {
-                                    id: part
-
-                                    required property var modelData
-
-                                    width: reply.width
-                                    height: modelData.code ? glass.height : prose.height
-
-                                    TextEdit {
-                                        id: prose
-
-                                        objectName: "replyProse"
-                                        visible: !part.modelData.code
-                                        width: parent.width
-                                        textFormat: TextEdit.MarkdownText
-                                        text: part.modelData.code ? "" : root.safe(part.modelData.text)
-                                        wrapMode: TextEdit.Wrap
-                                        color: Colours.text
-                                        palette.link: Colours.coolant
-                                        font.family: root.messageFace
-                                        font.pixelSize: root.messagePx
-                                        font.weight: Font.Medium
-                                        renderType: TextEdit.NativeRendering
-                                        readOnly: true
-                                        selectByMouse: true
-                                        selectionColor: Colours.alpha(Colours.coolant, 0.35)
-                                        selectedTextColor: Colours.text
-                                        onLinkActivated: link => {
-                                            if (/^https?:\/\//i.test(link))
-                                                Qt.openUrlExternally(link);
-                                        }
-                                        onSelectedTextChanged: root.chose(prose, row.index)
-
-                                        TapHandler {
-                                            onTapped: root.tapped(prose)
-                                        }
-                                        HoverHandler {
-                                            enabled: prose.hoveredLink !== ""
-                                            cursorShape: Qt.PointingHandCursor
-                                        }
-                                    }
-                                    // code, on glass, with a key to copy it
-                                    Display {
-                                        id: glass
-
-                                        visible: part.modelData.code
-                                        width: parent.width
-                                        implicitHeight: codeText.height + padY * 2
-                                        padX: Tokens.s(10)
-                                        padY: Tokens.s(8)
-
-                                        TextEdit {
-                                            id: codeText
-
-                                            objectName: "replyCode"
-                                            width: parent.width - Tokens.s(18)
-                                            textFormat: TextEdit.RichText
-                                            text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.ink) : ""
-                                            wrapMode: TextEdit.WrapAnywhere
-                                            color: Colours.displayText
-                                            font.family: root.codeFace
-                                            font.pixelSize: root.codePx
-                                            renderType: TextEdit.NativeRendering
-                                            readOnly: true
-                                            selectByMouse: true
-                                            selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
-                                            selectedTextColor: Colours.displayText
-                                            onSelectedTextChanged: root.chose(codeText, row.index)
-
-                                            TapHandler {
-                                                onTapped: root.tapped(parent)
-                                            }
-                                        }
-                                        Icon {
-                                            anchors.right: parent.right
-                                            text: codeCopied.running ? "check" : "content_copy"
-                                            size: 12
-                                            color: codeCopy.containsMouse ? Colours.displayText : Colours.displayLabel
-
-                                            MouseArea {
-                                                id: codeCopy
-
-                                                anchors.fill: parent
-                                                anchors.margins: -Tokens.s(5)
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    Sounds.play("copy");
-                                                    Quickshell.execDetached(["wl-copy", "--", part.modelData.text]);
-                                                    codeCopied.restart();
-                                                    root.engage();
-                                                }
-                                            }
-                                            Timer {
-                                                id: codeCopied
-
-                                                interval: 1200
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            text: row.role === "claude" ? row.body + (row.writing ? " ▍" : "") : ""
+                            face: root.messageFace
+                            px: root.messagePx
+                            codeFace: root.codeFace
+                            codePx: root.codePx
+                            onTapped: words => root.tapped(words)
+                            onChosen: words => root.chose(words, row.index)
+                            onCopied: root.engage()
                         }
 
                         // ---- a tool at work ----

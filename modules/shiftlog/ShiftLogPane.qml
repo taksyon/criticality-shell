@@ -8,6 +8,7 @@ import qs.config
 import qs.services
 import qs.components
 import qs.modules.settings
+import qs.modules.assistant
 
 // THE SHIFT LOG: the operator's logbook and the work orders
 // (services/ShiftLog).
@@ -20,7 +21,9 @@ import qs.modules.settings
 //     takes it out. A time typed at the front of a line shows in cyan
 //     while it is one the note will be stamped with.
 //   - NOTES, the other leaf of the left side: one page of free-form text,
-//     not dated, written to its file as you type.
+//     not dated, shown rendered as Markdown; the EDIT key in its title
+//     bar makes it the text to type in (written to its file as you type)
+//     until it is pressed again, or Escape.
 //   - The WORK ORDERS: what hangs a new one on the right of the log (under
 //     it in a window standing up, as the window first floats: a
 //     clipboard's shape, or one too narrow for the two side by side), and
@@ -112,6 +115,17 @@ Item {
     // the priority a new work order gets
     property string priority: "normal"
     readonly property bool notesUp: ShiftLog.leaf === "notes"
+    // the notes page taking typing (its EDIT key); otherwise it shows
+    // them rendered as Markdown
+    property bool notesEditing: false
+    function editNotes(on: bool): void {
+        notesEditing = on;
+        Sounds.play("tick");
+        if (on)
+            padText.forceActiveFocus();
+        else
+            page.forceActiveFocus();
+    }
     // The log over the work orders, each the window's whole width: in a
     // window standing up (its first, a clipboard's), or one too narrow
     // for a row of a card's keys in the orders' column beside the log.
@@ -287,8 +301,10 @@ Item {
     }
 
     Component.onCompleted: {
-        if (notesUp)
+        if (notesUp && notesEditing)
             padText.forceActiveFocus();
+        else if (notesUp)
+            page.forceActiveFocus();
         else
             entry.forceActiveFocus();
         ShiftLog.pane = win;
@@ -440,8 +456,10 @@ Item {
                             win.editing = "";
                             ShiftLog.leaf = modelData.key;
                             Sounds.play("tab");
-                            if (modelData.key === "notes")
+                            if (modelData.key === "notes" && win.notesEditing)
                                 padText.forceActiveFocus();
+                            else if (modelData.key === "notes")
+                                page.forceActiveFocus();
                             else
                                 entry.forceActiveFocus();
                         }
@@ -457,7 +475,59 @@ Item {
                 border.color: padText.activeFocus && win.notesUp ? Colours.coolant : Colours.displayEdge
                 border.width: 1
 
-                // ---- the notes page: free-form, not dated
+                // ---- the notes page: free-form, not dated. Its title bar
+                // holds EDIT, which turns the rendered page into the text
+                // to type in until it is pressed again (DONE)
+                Item {
+                    id: padBar
+
+                    objectName: "notesBar"
+                    visible: win.notesUp
+                    x: 1
+                    y: 1
+                    width: parent.width - 2
+                    height: Tokens.t(34)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.alpha(Colours.hazard, 0.08)
+                    }
+                    Rectangle {
+                        width: Tokens.t(3)
+                        height: parent.height
+                        color: Colours.hazard
+                    }
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 1
+                        color: Colours.displayEdge
+                    }
+                    Txt {
+                        x: Tokens.t(12)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: padEdit.x - x - Tokens.t(8)
+                        elide: Text.ElideRight
+                        text: win.notesEditing ? "NOTES · EDITING" : "NOTES · MARKDOWN"
+                        label: true
+                        color: win.notesEditing ? Colours.displayCoolant : Colours.displayHazard
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: Tokens.font.tracking
+                    }
+                    SetButton {
+                        id: padEdit
+
+                        objectName: "notesEdit"
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tokens.t(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        enabled: !ShiftLog.notesRefused
+                        text: win.notesEditing ? "DONE" : "EDIT"
+                        glyph: win.notesEditing ? "check" : "edit"
+                        tone: win.notesEditing ? Colours.coolant : Colours.hazard
+                        onClicked: win.editNotes(!win.notesEditing)
+                    }
+                }
                 Flickable {
                     id: pad
 
@@ -468,8 +538,9 @@ Item {
                     visible: win.notesUp
                     anchors.fill: parent
                     anchors.margins: 1
+                    anchors.topMargin: padBar.height + 1
                     clip: true
-                    contentHeight: padText.height
+                    contentHeight: win.notesEditing ? padText.height : padView.height + Tokens.t(24)
                     boundsBehavior: Flickable.StopAtBounds
                     T.ScrollBar.vertical: T.ScrollBar {
                         width: Tokens.t(6)
@@ -478,10 +549,25 @@ Item {
                         }
                     }
 
+                    // read: the notes rendered
+                    Markdown {
+                        id: padView
+
+                        objectName: "notesView"
+                        visible: !win.notesEditing
+                        x: Tokens.t(12)
+                        y: Tokens.t(12)
+                        width: pad.width - Tokens.t(28)
+                        form: true
+                        text: ShiftLog.notes
+                        ink: Colours.displayText
+                        px: Tokens.font.body
+                    }
                     TextEdit {
                         id: padText
 
                         objectName: "notesPad"
+                        visible: win.notesEditing
                         width: pad.width
                         height: Math.max(pad.height, implicitHeight)
                         padding: Tokens.t(12)
@@ -499,6 +585,7 @@ Item {
 
                         Component.onCompleted: text = ShiftLog.notes
                         onTextChanged: ShiftLog.setNotes(text)
+                        Keys.onEscapePressed: win.editNotes(false)
                         // the cursor kept on the page as it moves
                         onCursorRectangleChanged: {
                             const r = cursorRectangle;
@@ -521,8 +608,9 @@ Item {
                 }
                 Txt {
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: padBar.height / 2
                     visible: win.notesUp && padText.text === ""
-                    text: "A PAGE FOR ANYTHING · TYPE HERE"
+                    text: win.notesEditing ? "A PAGE FOR ANYTHING · TYPE HERE" : "A PAGE FOR ANYTHING · EDIT TO WRITE"
                     label: true
                     color: Colours.engraving
                     font.pixelSize: Tokens.font.small

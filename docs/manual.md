@@ -1647,8 +1647,12 @@ ringing.
   the cross takes it out.
 
   **NOTES**, beside LOG over the log's side, turns it to one page of
-  free-form text that belongs to no day: type anything, it is written as
-  you go. It is plain text in
+  free-form text that belongs to no day. It shows rendered as
+  Markdown (headings, lists, bold, links, and fenced code on glass with
+  a key to copy it, laid out as the assistant lays out Claude's
+  replies). The **EDIT** key in its title bar makes it the text to type
+  in, written as you go, until you press it again (DONE) or Escape. It
+  is plain text in
   `$XDG_STATE_HOME/criticality/shiftlog-notes.txt`, and a change made to
   that file elsewhere shows on the page. `shiftlog notes` opens the
   window on it.

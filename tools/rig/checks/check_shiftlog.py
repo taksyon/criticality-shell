@@ -499,7 +499,9 @@ def check_note_time_and_edit(rig):
 
 
 def check_notes_page(rig):
-    """The notes leaf: what is typed reaches its file, and the file changed from outside reaches the page."""
+    """The notes leaf: rendered Markdown until its title bar's EDIT; what is
+    typed then reaches its file, and the file changed from outside reaches
+    the page; DONE or Escape renders it again."""
     _fresh(rig)
     rig.probe("ShiftLog.setNotes('')")
     mark = rig.mark()
@@ -507,6 +509,10 @@ def check_notes_page(rig):
         rig.ipc("shiftlog", "notes")
         win = _open(rig)
         assert rig.probe("ShiftLog.leaf") == "notes"
+        # read, not typed in, until EDIT
+        assert rig.spot("objectName", "notesPad", top=PANE) is None
+        rig.click(*_at(rig, win, "notesEdit"))
+        rig.wait_probe(PANE + ".notesEditing", True)
         rig.click(*_at(rig, win, "notesPad"))
         rig.type("spare fuses are in the grey cabinet")
         rig.wait_for(lambda: rig.read_state("shiftlog-notes.txt") == "spare fuses are in the grey cabinet", what="the notes file")
@@ -514,12 +520,31 @@ def check_notes_page(rig):
         time.sleep(3.2)
         rig.write_state("shiftlog-notes.txt", "written elsewhere\n")
         rig.wait_probe("root.find(%s, 'objectName', 'notesPad').text" % PANE, "written elsewhere\n")
+        # DONE: rendered as Markdown, a paragraph at a time and code on glass
+        rig.click(*_at(rig, win, "notesEdit"))
+        rig.wait_probe(PANE + ".notesEditing", False)
+        time.sleep(3.2)
+        rig.write_state("shiftlog-notes.txt", "# Fuses\n\nin the **grey** cabinet\n\n```sh\nls /fuses\n```\n")
+        view = "root.find(%s, 'objectName', 'notesView')" % PANE
+        rig.wait_probe("root.find(%s, 'objectName', 'replyCode') !== null" % view, True)
+        prose = "root.find(%s, 'objectName', 'replyProse')" % view
+        assert rig.probe(prose + ".textFormat") == rig.probe("TextEdit.MarkdownText")
+        assert rig.probe(prose + ".getText(0, 100)") == "Fuses", rig.probe(prose + ".getText(0, 100)")
+        assert rig.spot("objectName", "notesPad", top=PANE) is None
+        # Escape while editing ends the editing, and the window stays
+        rig.click(*_at(rig, win, "notesEdit"))
+        rig.wait_probe(PANE + ".notesEditing", True)
+        rig.click(*_at(rig, win, "notesPad"))
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".notesEditing", False)
+        assert rig.probe("ShiftLog.windowOpen") is True
         # and back to the log
         rig.click(*_at(rig, win, "leaf-log"))
         rig.wait_probe("ShiftLog.leaf", "log")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("ShiftLog.leaf = 'log'")
+        rig.probe(PANE + " && (%s.notesEditing = false)" % PANE)
         _shut(rig)
 
 

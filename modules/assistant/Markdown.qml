@@ -1,0 +1,196 @@
+// modules/assistant/Markdown.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+import "Highlight.js" as Highlight
+
+// Markdown laid out to read, as the assistant shows Claude's replies: a
+// paragraph at a time (Text gives Markdown's no room between them), each
+// fenced block of code on glass as written, in the colours of the
+// language its fence names (Highlight.js), with a key to copy it. Made
+// safe first: outside code a `<` is spelt out, so no HTML is taken as
+// HTML, and a picture becomes its link, so nothing is fetched. Shared by
+// the assistant's replies and the shift log's notes page.
+Column {
+    id: root
+
+    property string text: ""
+    property string face: Tokens.font.mono
+    property int px: Tokens.font.body
+    property string codeFace: Tokens.font.mono
+    property int codePx: Tokens.font.small
+    property color ink: Colours.text
+    // sizes as a form window's (Tokens.t, the text size) or the frame's
+    // (Tokens.s)
+    property bool form: false
+
+    // a press on words (tapped), their selection changing (chosen), a
+    // block's code copied
+    signal tapped(TextEdit words)
+    signal chosen(TextEdit words)
+    signal copied
+
+    function u(n: real): real {
+        return form ? Tokens.t(n) : Tokens.s(n);
+    }
+
+    function safe(md: string): string {
+        return md.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "[")).join("");
+    }
+
+    // the text cut where it is laid out apart [{code, text, lang}]
+    function parts(md: string): var {
+        const out = [];
+        const prose = t => {
+            for (const p of t.split(/\n[ \t]*\n/))
+                if (p.trim() !== "")
+                    out.push({
+                        code: false,
+                        text: p.replace(/^\n+|\s+$/g, "")
+                    });
+        };
+        // a fence at the start of a line, to its end or the text's so far
+        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
+        let at = 0;
+        let m;
+        while ((m = fence.exec(md)) !== null) {
+            prose(md.slice(at, m.index));
+            out.push({
+                code: true,
+                text: m[3],
+                lang: m[2].trim()
+            });
+            at = fence.lastIndex;
+        }
+        prose(md.slice(at));
+        return out;
+    }
+
+    // the code's colours, on the display glass (dark in every scheme, so
+    // the light schemes' darker inks give way to brighter ones there)
+    readonly property var codeInk: ({
+            text: String(Colours.displayText),
+            keyword: String(Colours.isLight ? "#c99bff" : Colours.mauve),
+            string: String(Colours.displayUranium),
+            number: String(Colours.isLight ? "#ffa66b" : Colours.peach),
+            comment: String(Colours.displayLabel),
+            fn: String(Colours.isLight ? "#7cb4ff" : Colours.blue),
+            type: String(Colours.displayHazard),
+            key: String(Colours.displayCoolant),
+            add: String(Colours.displayUranium),
+            del: String(Colours.displayAccent),
+            meta: String(Colours.isLight ? "#ff8fc7" : Colours.pink)
+        })
+
+    spacing: u(8)
+
+    Repeater {
+        model: root.parts(root.text)
+
+        Item {
+            id: part
+
+            required property var modelData
+
+            width: root.width
+            height: modelData.code ? glass.height : prose.height
+
+            TextEdit {
+                id: prose
+
+                objectName: "replyProse"
+                visible: !part.modelData.code
+                width: parent.width
+                textFormat: TextEdit.MarkdownText
+                text: part.modelData.code ? "" : root.safe(part.modelData.text)
+                wrapMode: TextEdit.Wrap
+                color: root.ink
+                palette.link: Colours.coolant
+                font.family: root.face
+                font.pixelSize: root.px
+                font.weight: Font.Medium
+                renderType: TextEdit.NativeRendering
+                readOnly: true
+                selectByMouse: true
+                selectionColor: Colours.alpha(Colours.coolant, 0.35)
+                selectedTextColor: root.ink
+                onLinkActivated: link => {
+                    if (/^https?:\/\//i.test(link))
+                        Qt.openUrlExternally(link);
+                }
+                onSelectedTextChanged: root.chosen(prose)
+
+                TapHandler {
+                    onTapped: root.tapped(prose)
+                }
+                HoverHandler {
+                    enabled: prose.hoveredLink !== ""
+                    cursorShape: Qt.PointingHandCursor
+                }
+            }
+            // code, on glass, with a key to copy it
+            Display {
+                id: glass
+
+                visible: part.modelData.code
+                width: parent.width
+                implicitHeight: codeText.height + padY * 2
+                padX: root.u(10)
+                padY: root.u(8)
+
+                TextEdit {
+                    id: codeText
+
+                    objectName: "replyCode"
+                    width: parent.width - root.u(18)
+                    textFormat: TextEdit.RichText
+                    text: part.modelData.code ? Highlight.html(part.modelData.text, part.modelData.lang, root.codeInk) : ""
+                    wrapMode: TextEdit.WrapAnywhere
+                    color: Colours.displayText
+                    font.family: root.codeFace
+                    font.pixelSize: root.codePx
+                    renderType: TextEdit.NativeRendering
+                    readOnly: true
+                    selectByMouse: true
+                    selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
+                    selectedTextColor: Colours.displayText
+                    onSelectedTextChanged: root.chosen(codeText)
+
+                    TapHandler {
+                        onTapped: root.tapped(codeText)
+                    }
+                }
+                Icon {
+                    anchors.right: parent.right
+                    text: codeCopied.running ? "check" : "content_copy"
+                    size: 12
+                    color: codeCopy.containsMouse ? Colours.displayText : Colours.displayLabel
+
+                    MouseArea {
+                        id: codeCopy
+
+                        anchors.fill: parent
+                        anchors.margins: -root.u(5)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.play("copy");
+                            Quickshell.execDetached(["wl-copy", "--", part.modelData.text]);
+                            codeCopied.restart();
+                            root.copied();
+                        }
+                    }
+                    Timer {
+                        id: codeCopied
+
+                        interval: 1200
+                    }
+                }
+            }
+        }
+    }
+}
