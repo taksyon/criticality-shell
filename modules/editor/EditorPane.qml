@@ -545,6 +545,146 @@ FocusScope {
         findBar.open(mode, sel.indexOf("\n") < 0 && sel.indexOf("\u2029") < 0 ? sel : "");
     }
 
+    // ---- the text's own menu: a right click in the text, or the Menu key ----
+    // A click on the selection keeps it, so the rows act on what was
+    // picked; a click anywhere else puts the cursor there first, as most
+    // editors do, so a paste lands where the pointer was.
+    property var menuBuffer: null
+    // (for the rig: a popup is not under the pane, so root.find misses it)
+    property alias textMenu: textMenu
+    function textMenuAt(b: var, at: point, keyed: bool): void {
+        const e = b.edit;
+        if (!keyed) {
+            const pos = e.positionAt(at.x, at.y);
+            if (e.selectionStart === e.selectionEnd || pos < e.selectionStart || pos > e.selectionEnd)
+                e.cursorPosition = pos;
+        }
+        closeHover();
+        menuBuffer = b;
+        textMenu.popup(e, at.x, at.y);
+    }
+    // what a row of the text's menu does: what the key written on it does
+    function textDo(b: var, what: string): void {
+        if (!b)
+            return;
+        const e = b.edit;
+        const s = e.selectionStart, end = e.selectionEnd;
+        if (what === "cut" || what === "copy") {
+            pane.copyText(e.selectedText);
+            if (what === "cut" && !e.readOnly)
+                e.remove(s, end);
+        } else if (what === "paste")
+            pasteInto(b);
+        else if (what === "all")
+            e.selectAll();
+        else if (what === "comment" || what === "indent" || what === "outdent") {
+            const r = what === "comment" ? b.doc.toggleComment(s, end) : b.doc.indent(s, end, what === "outdent");
+            if (s !== end)
+                e.select(r.start, r.end);
+            else
+                e.cursorPosition = r.end;
+        } else if (what === "definition")
+            b.assist.definition(s);
+        else if (what === "hover")
+            // (after the menu has gone: its going puts the keys back, which
+            // would close a keyed card at once)
+            Qt.callLater(() => pane.hoverAt(b, s, true));
+    }
+    Menu {
+        id: textMenu
+
+        readonly property var b: pane.menuBuffer
+        readonly property bool picked: !!b && b.edit.selectionStart !== b.edit.selectionEnd
+        readonly property bool writable: !!b && !b.edit.readOnly
+
+        objectName: "editorTextMenu"
+
+        Act {
+            text: "Cut"
+            keys: "Ctrl+X"
+            glyph: "content_cut"
+            enabled: textMenu.picked && textMenu.writable
+            onTriggered: pane.textDo(textMenu.b, "cut")
+        }
+        Act {
+            text: "Copy"
+            keys: "Ctrl+C"
+            glyph: "content_copy"
+            enabled: textMenu.picked
+            onTriggered: pane.textDo(textMenu.b, "copy")
+        }
+        Act {
+            text: "Paste"
+            keys: "Ctrl+V"
+            glyph: "content_paste"
+            enabled: textMenu.writable
+            onTriggered: pane.textDo(textMenu.b, "paste")
+        }
+        Act {
+            text: "Select all"
+            keys: "Ctrl+A"
+            glyph: "select_all"
+            onTriggered: pane.textDo(textMenu.b, "all")
+        }
+        SetMenuSeparator {}
+        Act {
+            text: textMenu.picked ? "Find it in the file" : "Find in the file"
+            keys: "Ctrl+F"
+            glyph: "search"
+            onTriggered: pane.find("find")
+        }
+        Act {
+            text: "Replace"
+            keys: "Ctrl+H"
+            glyph: "find_replace"
+            enabled: textMenu.writable
+            onTriggered: pane.find("replace")
+        }
+        SetMenuSeparator {}
+        Act {
+            text: "Comment the lines"
+            keys: "Ctrl+/"
+            glyph: "code"
+            enabled: textMenu.writable
+            onTriggered: pane.textDo(textMenu.b, "comment")
+        }
+        Act {
+            text: "Indent"
+            keys: "Tab"
+            glyph: "format_indent_increase"
+            enabled: textMenu.writable
+            onTriggered: pane.textDo(textMenu.b, "indent")
+        }
+        Act {
+            text: "Outdent"
+            keys: "Shift+Tab"
+            glyph: "format_indent_decrease"
+            enabled: textMenu.writable
+            onTriggered: pane.textDo(textMenu.b, "outdent")
+        }
+        Act {
+            text: "Format"
+            keys: "Ctrl+Shift+I"
+            glyph: "format_align_left"
+            enabled: !!textMenu.b && textMenu.writable && textMenu.b.assist.canFormat && !textMenu.b.assist.formatting
+            onTriggered: pane.format(textMenu.b)
+        }
+        SetMenuSeparator {}
+        Act {
+            text: "Go to the definition"
+            keys: "F12"
+            glyph: "north_east"
+            enabled: !!textMenu.b && textMenu.b.assist.connected
+            onTriggered: pane.textDo(textMenu.b, "definition")
+        }
+        Act {
+            text: "What is this"
+            keys: "Ctrl+I"
+            glyph: "info"
+            onTriggered: pane.textDo(textMenu.b, "hover")
+        }
+    }
+
     // ---- faults ------------------------------------------------------------
     function nextFault(back: bool): void {
         if (!buffer)

@@ -26,7 +26,8 @@ import "VimKeys.js" as VimKeys
 // leading spaces goes back a whole stop, Ctrl+/ comments lines,
 // Ctrl+Space completes, Ctrl+I shows what is under the cursor, F12 or
 // Ctrl+click goes to the definition, Ctrl+C/X/V copy, cut and paste
-// through the Wayland clipboard (wl-copy, wl-paste).
+// through the Wayland clipboard (wl-copy, wl-paste). A right click, the
+// Menu key or Shift+F10 opens the text's menu (EditorPane's textMenu).
 //
 // With editor.vim the keys go through Vim's modes first (VimKeys.js, `vim`
 // here): normal mode takes every key, insert mode hands back what Vim
@@ -419,6 +420,12 @@ Item {
         const selStart = edit.selectionStart, selEnd = edit.selectionEnd;
         const picked = selStart !== selEnd;
 
+        // the text's menu at the cursor (ahead of Vim, which takes every key)
+        if (k === Qt.Key_Menu || shift && !ctrl && !alt && k === Qt.Key_F10) {
+            const r = edit.cursorRectangle;
+            pane.textMenuAt(buffer, Qt.point(r.x, r.y + r.height), true);
+            return true;
+        }
         if (vim && vimKeys(e))
             return true;
         if (pane.completing === buffer && pane.completionKeys(e))
@@ -849,6 +856,11 @@ Item {
                         color: edit.activeFocus ? Colours.alpha(Colours.displayCoolant, 0.55) : "transparent"
                         border.width: edit.activeFocus ? 0 : 1
                         border.color: Colours.displayCoolant
+                    }
+                    // a right click: the text's menu (EditorPane.textMenuAt)
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: (point, button) => buffer.pane.textMenuAt(buffer, point.position, false)
                     }
                     // Ctrl+click: to the definition
                     TapHandler {

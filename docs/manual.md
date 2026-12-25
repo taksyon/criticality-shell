@@ -3014,6 +3014,19 @@ few below that work from anywhere.
 | Ctrl+Shift+M | The fault list |
 | F8 / Shift+F8 | The next / previous fault, with its card |
 | Escape | Puts away the completion, the card, find or the question, in that order |
+| Right click, Menu, Shift+F10 | The text's menu (below) |
+
+**The text's menu.** A right click in the text opens a menu of what can
+be done there: cut, copy, paste, select all, find (the selection fills
+the find field) and replace, comment the lines, indent, outdent, format,
+go to the definition and what is this (the card). A right click on the
+selection keeps it, so the rows act on what you picked; a right click
+anywhere else puts the cursor there first, so a paste lands where you
+clicked. The Menu key or Shift+F10 opens it at the cursor, Vim's normal
+mode too. Each row is written with the key that does the same; rows
+that cannot act (cut with nothing picked, anything that edits a read only
+file, the definition with no language server) are dimmed. It is for the
+built-in editor: an `editor.engine` tab (nvim, vim) has its own.
 
 From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
 down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys
