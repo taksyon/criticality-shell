@@ -106,6 +106,18 @@ def check_safety_settings(rig):
     assert rig.probe("Quickshell.env('HYPRLAND_INSTANCE_SIGNATURE')") == "fake"
 
 
+def check_gc_runs_whole(rig):
+    """The JavaScript garbage collector runs each cycle whole (shell.qml's
+    DefaultEnv QV4_GC_TIMELIMIT=0). Sliced (Qt's default), an object made
+    between a cycle's marking and its sweep could lose its QML functions
+    and properties for good: rarely, on a busy machine, the frame's
+    "Property 'refresh' of object QObject_QML_n is not a function" at
+    radios.refresh() (Controls.qml) and "Qt.callLater: first argument not
+    a function" at the bar's settle (ContentWindow.qml). The object was
+    not being deleted: its destroy() and objectName still answered."""
+    assert rig.probe("Quickshell.env('QV4_GC_TIMELIMIT')") == "0", rig.probe("Quickshell.env('QV4_GC_TIMELIMIT')")
+
+
 def check_ipc_targets(rig):
     """Every IPC target of the source and of docs/crit-shell.txt is in the
     shell's own listing (`ipc show`), and the listing has no stranger."""

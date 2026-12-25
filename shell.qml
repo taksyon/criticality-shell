@@ -7,6 +7,13 @@
 // Criticality shell: a Quickshell status bar in the Criticality palette,
 // after Caelestia's bar and the Criticality boot sequence.
 
+// The JavaScript garbage collector runs each cycle whole, not in slices
+// between events (Qt's default since 6.8). In Qt 6.12 an object made while
+// a sliced cycle is between its marking and its sweep loses the wrapper
+// that keeps its QML functions and properties alive; a later cycle frees
+// them, and every call into it then says "is not a function"
+//@ pragma DefaultEnv QV4_GC_TIMELIMIT=0
+
 import QtQuick
 import Quickshell
 import qs.services
