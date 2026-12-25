@@ -294,3 +294,21 @@ def check_every_app_window_opens_and_closes(rig):
     titles = [w["title"] for w in rig.windows()]
     assert not titles, "windows left open: %s" % titles
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+# Windows whose content scrolls or flexes down to a short window: their
+# least height is held low, so at text scale 1.2 they still fit a short
+# screen or a half tile. Measured: each draws whole at Tokens.t(380).
+SHORT_WINDOWS = ["modules/units/UnitsWindow.qml", "modules/displays/DisplaysWindow.qml",
+                 "modules/storage/StorageWindow.qml", "modules/netmon/NetMonWindow.qml"]
+
+
+@static
+def check_short_windows_stay_short():
+    """These windows' least height is at most Tokens.t(380): their lists
+    scroll, so they never demand the height of their content."""
+    for rel in SHORT_WINDOWS:
+        with open(os.path.join(REPO, rel)) as f:
+            m = re.search(r"minimumSize: Qt\.size\(Tokens\.t\((\d+)\), Tokens\.t\((\d+)\)\)", f.read())
+        assert m, rel
+        assert int(m.group(2)) <= 380, (rel, m.group(2))

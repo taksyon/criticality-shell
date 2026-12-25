@@ -11,7 +11,7 @@ AppWindow {
     id: win
 
     app: "netmon"
-    minimumSize: Qt.size(Tokens.t(900), Tokens.t(560))
+    minimumSize: Qt.size(Tokens.t(900), Tokens.t(380))
 
     NetMonPane {
         anchors.fill: parent

@@ -10,7 +10,7 @@ AppWindow {
     id: win
 
     app: "storage"
-    minimumSize: Qt.size(Tokens.t(860), Tokens.t(540))
+    minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
     StoragePane {
         anchors.fill: parent
