@@ -93,38 +93,158 @@ Scope {
 
     // in the tray's groups, in order
     readonly property var groups: [
-        { title: "PICK", tools: [
-            { name: "select", icon: "arrow_selector_tool", key: "V", tip: "Select" },
-            { name: "crop", icon: "crop", key: "X", tip: "Crop" },
-            { name: "picker", label: "pick colour", icon: "colorize", key: "I", tip: "Colour picker" }
-        ] },
-        { title: "DRAW", tools: [
-            { name: "pen", icon: "draw", key: "P", tip: "Pen" },
-            { name: "highlight", icon: "format_ink_highlighter", key: "H", tip: "Highlighter" },
-            { name: "line", icon: "horizontal_rule", key: "L", tip: "Line" },
-            { name: "dashed", icon: "line_style", key: "K", tip: "Dashed line" },
-            { name: "dotted", icon: "more_horiz", key: "J", tip: "Dotted line" },
-            { name: "arrow", icon: "north_east", key: "A", tip: "Arrow" }
-        ] },
-        { title: "SHAPE", tools: [
-            { name: "rect", icon: "crop_square", key: "R", tip: "Rectangle" },
-            { name: "ellipse", icon: "circle", key: "O", tip: "Ellipse" },
-            { name: "triangle", icon: "change_history", key: "Y", tip: "Triangle" },
-            { name: "pentagon", icon: "pentagon", key: "U", tip: "Pentagon" },
-            { name: "hexagon", icon: "hexagon", key: "Q", tip: "Hexagon" }
-        ] },
-        { title: "TEXT", tools: [
-            { name: "text", icon: "title", key: "T", tip: "Text" },
-            { name: "marker", label: "number", icon: "counter_1", key: "N", tip: "Number" }
-        ] },
-        { title: "COVER", tools: [
-            { name: "blur", icon: "blur_on", key: "B", tip: "Blur" },
-            { name: "pixelate", icon: "grid_on", key: "M", tip: "Pixelate" },
-            { name: "spotlight", icon: "flashlight_on", key: "D", tip: "Spotlight" }
-        ] },
-        { title: "ERASE", tools: [
-            { name: "eraser", icon: "ink_eraser", key: "W", tip: "Eraser: wipe marks off" }
-        ] }
+        {
+            title: "PICK",
+            tools: [
+                {
+                    name: "select",
+                    icon: "arrow_selector_tool",
+                    key: "V",
+                    tip: "Select"
+                },
+                {
+                    name: "crop",
+                    icon: "crop",
+                    key: "X",
+                    tip: "Crop"
+                },
+                {
+                    name: "picker",
+                    label: "pick colour",
+                    icon: "colorize",
+                    key: "I",
+                    tip: "Colour picker"
+                }
+            ]
+        },
+        {
+            title: "DRAW",
+            tools: [
+                {
+                    name: "pen",
+                    icon: "draw",
+                    key: "P",
+                    tip: "Pen"
+                },
+                {
+                    name: "highlight",
+                    icon: "format_ink_highlighter",
+                    key: "H",
+                    tip: "Highlighter"
+                },
+                {
+                    name: "line",
+                    icon: "horizontal_rule",
+                    key: "L",
+                    tip: "Line"
+                },
+                {
+                    name: "dashed",
+                    icon: "line_style",
+                    key: "K",
+                    tip: "Dashed line"
+                },
+                {
+                    name: "dotted",
+                    icon: "more_horiz",
+                    key: "J",
+                    tip: "Dotted line"
+                },
+                {
+                    name: "arrow",
+                    icon: "north_east",
+                    key: "A",
+                    tip: "Arrow"
+                }
+            ]
+        },
+        {
+            title: "SHAPE",
+            tools: [
+                {
+                    name: "rect",
+                    icon: "crop_square",
+                    key: "R",
+                    tip: "Rectangle"
+                },
+                {
+                    name: "ellipse",
+                    icon: "circle",
+                    key: "O",
+                    tip: "Ellipse"
+                },
+                {
+                    name: "triangle",
+                    icon: "change_history",
+                    key: "Y",
+                    tip: "Triangle"
+                },
+                {
+                    name: "pentagon",
+                    icon: "pentagon",
+                    key: "U",
+                    tip: "Pentagon"
+                },
+                {
+                    name: "hexagon",
+                    icon: "hexagon",
+                    key: "Q",
+                    tip: "Hexagon"
+                }
+            ]
+        },
+        {
+            title: "TEXT",
+            tools: [
+                {
+                    name: "text",
+                    icon: "title",
+                    key: "T",
+                    tip: "Text"
+                },
+                {
+                    name: "marker",
+                    label: "number",
+                    icon: "counter_1",
+                    key: "N",
+                    tip: "Number"
+                }
+            ]
+        },
+        {
+            title: "COVER",
+            tools: [
+                {
+                    name: "blur",
+                    icon: "blur_on",
+                    key: "B",
+                    tip: "Blur"
+                },
+                {
+                    name: "pixelate",
+                    icon: "grid_on",
+                    key: "M",
+                    tip: "Pixelate"
+                },
+                {
+                    name: "spotlight",
+                    icon: "flashlight_on",
+                    key: "D",
+                    tip: "Spotlight"
+                }
+            ]
+        },
+        {
+            title: "ERASE",
+            tools: [
+                {
+                    name: "eraser",
+                    icon: "ink_eraser",
+                    key: "W",
+                    tip: "Eraser: wipe marks off"
+                }
+            ]
+        }
     ]
     readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), [])
     // every key the preview takes, for the KEYS chip's card: the desk's
@@ -133,35 +253,113 @@ Scope {
                 key: t.key,
                 does: (t.label ?? t.name).toUpperCase()
             })).concat([
-        { key: "G", does: "RULER" },
-        { key: "F", does: "FILL" },
-        { key: "[ ]", does: "WEIGHT" },
-        { key: "1–0", does: "COLOUR" },
-        { key: "SHIFT", does: "STRAIGHT / SQUARE" },
-        { key: "DEL", does: "REMOVES" },
-        { key: "CTRL+D", does: "DUPLICATES" },
-        { key: "CTRL+⇧C", does: "COPIES THE MARK" },
-        { key: "CTRL+V", does: "PASTES IT" },
-        { key: "RIGHT CLICK", does: "MARK MENU" },
-        { key: "↵", does: "EDITS TEXT" },
-        { key: "+ −", does: "ZOOM" },
-        { key: "CTRL+0", does: "FIT" },
-        { key: "CTRL+1", does: "ACTUAL SIZE" },
-        { key: "WHEEL", does: "PAN · CTRL ZOOMS" },
-        { key: "CTRL+Z", does: "UNDO" },
-        { key: "CTRL+Y", does: "REDO" },
-        { key: "E", does: "DONE" }
+        {
+            key: "G",
+            does: "RULER"
+        },
+        {
+            key: "F",
+            does: "FILL"
+        },
+        {
+            key: "[ ]",
+            does: "WEIGHT"
+        },
+        {
+            key: "1–0",
+            does: "COLOUR"
+        },
+        {
+            key: "SHIFT",
+            does: "STRAIGHT / SQUARE"
+        },
+        {
+            key: "DEL",
+            does: "REMOVES"
+        },
+        {
+            key: "CTRL+D",
+            does: "DUPLICATES"
+        },
+        {
+            key: "CTRL+⇧C",
+            does: "COPIES THE MARK"
+        },
+        {
+            key: "CTRL+V",
+            does: "PASTES IT"
+        },
+        {
+            key: "RIGHT CLICK",
+            does: "MARK MENU"
+        },
+        {
+            key: "↵",
+            does: "EDITS TEXT"
+        },
+        {
+            key: "+ −",
+            does: "ZOOM"
+        },
+        {
+            key: "CTRL+0",
+            does: "FIT"
+        },
+        {
+            key: "CTRL+1",
+            does: "ACTUAL SIZE"
+        },
+        {
+            key: "WHEEL",
+            does: "PAN · CTRL ZOOMS"
+        },
+        {
+            key: "CTRL+Z",
+            does: "UNDO"
+        },
+        {
+            key: "CTRL+Y",
+            does: "REDO"
+        },
+        {
+            key: "E",
+            does: "DONE"
+        }
     ]) : [
-        { key: "C", does: "COPY" },
-        { key: "S", does: "SAVE" },
-        { key: "⇧S", does: "SAVE AS" },
-        { key: "E", does: "EDIT" }
+        {
+            key: "C",
+            does: "COPY"
+        },
+        {
+            key: "S",
+            does: "SAVE"
+        },
+        {
+            key: "⇧S",
+            does: "SAVE AS"
+        },
+        {
+            key: "E",
+            does: "EDIT"
+        }
     ].concat(canHandOff ? [
-        { key: "⇧E", does: editorName }
+        {
+            key: "⇧E",
+            does: editorName
+        }
     ] : [], [
-        { key: "⇧W", does: "WORK ORDER" },
-        { key: "↵", does: "COPY AND CLOSE" },
-        { key: "ESC", does: "CLOSE" }
+        {
+            key: "⇧W",
+            does: "WORK ORDER"
+        },
+        {
+            key: "↵",
+            does: "COPY AND CLOSE"
+        },
+        {
+            key: "ESC",
+            does: "CLOSE"
+        }
     ])
     // the scheme's colours, then paper and ink; keys 1 to 9 and 0
     readonly property var palette: [Colours.red, Colours.peach, Colours.yellow, Colours.green, Colours.teal, Colours.blue, Colours.mauve, Colours.pink, "#ffffff", "#000000"]
@@ -974,13 +1172,34 @@ Scope {
                                         centerY: wheel.r
                                         angle: 0
 
-                                        GradientStop { position: 0; color: "#ff0000" }
-                                        GradientStop { position: 1 / 6; color: "#ffff00" }
-                                        GradientStop { position: 2 / 6; color: "#00ff00" }
-                                        GradientStop { position: 3 / 6; color: "#00ffff" }
-                                        GradientStop { position: 4 / 6; color: "#0000ff" }
-                                        GradientStop { position: 5 / 6; color: "#ff00ff" }
-                                        GradientStop { position: 1; color: "#ff0000" }
+                                        GradientStop {
+                                            position: 0
+                                            color: "#ff0000"
+                                        }
+                                        GradientStop {
+                                            position: 1 / 6
+                                            color: "#ffff00"
+                                        }
+                                        GradientStop {
+                                            position: 2 / 6
+                                            color: "#00ff00"
+                                        }
+                                        GradientStop {
+                                            position: 3 / 6
+                                            color: "#00ffff"
+                                        }
+                                        GradientStop {
+                                            position: 4 / 6
+                                            color: "#0000ff"
+                                        }
+                                        GradientStop {
+                                            position: 5 / 6
+                                            color: "#ff00ff"
+                                        }
+                                        GradientStop {
+                                            position: 1
+                                            color: "#ff0000"
+                                        }
                                     }
 
                                     PathAngleArc {
@@ -1002,8 +1221,14 @@ Scope {
                                         centerRadius: wheel.r
                                         focalRadius: 0
 
-                                        GradientStop { position: 0; color: "#ffffffff" }
-                                        GradientStop { position: 1; color: "#00ffffff" }
+                                        GradientStop {
+                                            position: 0
+                                            color: "#ffffffff"
+                                        }
+                                        GradientStop {
+                                            position: 1
+                                            color: "#00ffffff"
+                                        }
                                     }
 
                                     PathAngleArc {
@@ -1086,8 +1311,14 @@ Scope {
                                 gradient: Gradient {
                                     orientation: Gradient.Horizontal
 
-                                    GradientStop { position: 0; color: "black" }
-                                    GradientStop { position: 1; color: Qt.hsva(root.hue, root.sat, 1, 1) }
+                                    GradientStop {
+                                        position: 0
+                                        color: "black"
+                                    }
+                                    GradientStop {
+                                        position: 1
+                                        color: Qt.hsva(root.hue, root.sat, 1, 1)
+                                    }
                                 }
                             }
                             Rectangle {

@@ -130,7 +130,8 @@ Singleton {
                 temp: c.temperature_2m,
                 feels: c.apparent_temperature,
                 humidity: c.relative_humidity_2m,
-                pressure: c.pressure_msl, // sea level, as barometers read
+                pressure: c.pressure_msl // sea level, as barometers read
+                ,
                 wind: c.wind_speed_10m,
                 windDir: c.wind_direction_10m,
                 code: code,

@@ -178,7 +178,9 @@ PanelWindow {
     // once, and so is this)
     Behavior on panelOver {
         enabled: popouts.reveal > 0.99
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
 
     // The space reserved for the frame and bar stays put through fullscreen.
@@ -347,7 +349,9 @@ PanelWindow {
     }
 
     Behavior on barReveal {
-        Anim { duration: Tokens.anim.spatial }
+        Anim {
+            duration: Tokens.anim.spatial
+        }
     }
     // nothing stays open over a fullscreen window (each plate as its
     // entry's `fullscreenAway` says; the dashboard goes by its `available`)

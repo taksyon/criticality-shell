@@ -191,16 +191,20 @@ Item {
         if (view === "pass")
             return Vault.query(arg);
         if (view === "log")
-            return rawArg ? [{
+            return rawArg ? [
+                {
                     name: "log " + rawArg,
                     icon: "edit_note",
                     detail: "Write to today's page, stamped " + ShiftLog.stamp(new Date())
-                }] : [{
+                }
+            ] : [
+                {
                     name: "log",
                     icon: "menu_book",
                     detail: "Open the shift log",
                     open: true
-                }];
+                }
+            ];
         if (view === "wo" && woSearch !== null) {
             // :wo --search <words>: the open orders that hold them (a
             // cleared one too, named by its id), and never a new one
@@ -211,23 +215,27 @@ Item {
                         icon: o.open ? "label" : "task_alt",
                         detail: (o.open ? "" : "CLEARED · ") + (ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE") + (o.description ? "  ·  " + o.description.replace(/\s+/g, " ") : ""),
                         order: o.id
-                    })) : [{
+                    })) : [
+                {
                     name: "NO OPEN WORK ORDER HOLDS THAT",
                     bare: true,
                     icon: "search_off",
                     detail: "Enter does nothing here: nothing is hung from a search",
                     order: ""
-                }];
+                }
+            ];
         }
         if (view === "wo") {
             // the card as it will hang: its title, and the priority read
             // from a --flag (or a leading !) in what is typed
             const order = ShiftLog.parseOrder(rawArg);
-            return order.title ? [{
+            return order.title ? [
+                {
                     name: "wo " + order.title,
                     icon: "label",
                     detail: "Hang this work order: " + (ShiftLog.priorities.find(p => p.key === order.priority)?.name ?? "ROUTINE") + (order.description ? " · " + order.description : "")
-                }] : [];
+                }
+            ] : [];
         }
         // (an app's only while its part of the shell is on)
         return commands.filter(c => c.name.startsWith(word) && (!c.app || c.app.on));
@@ -553,7 +561,9 @@ Item {
                     opacity: status === Image.Ready ? 1 : 0
 
                     Behavior on opacity {
-                        NumberAnimation { duration: 160 }
+                        NumberAnimation {
+                            duration: 160
+                        }
                     }
                 }
 

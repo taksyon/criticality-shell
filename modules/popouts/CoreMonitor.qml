@@ -451,7 +451,9 @@ Item {
         implicitHeight: Tokens.s(128)
 
         Behavior on shown {
-            Anim { duration: 900 }
+            Anim {
+                duration: 900
+            }
         }
 
         ArcGauge {

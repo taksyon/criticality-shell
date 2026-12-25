@@ -287,11 +287,15 @@ Item {
 
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
     Behavior on bodyHeight {
         enabled: root.reveal > 0.99
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
 
     readonly property real bodyY: {
@@ -303,7 +307,9 @@ Item {
 
     Behavior on animatedY {
         enabled: root.reveal > 0.99
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
     // A horizontal bar's: along it, centred on the item, or from its left
     // edge when the item asks (`popoutAlign: "start"`, the window legend;
@@ -347,7 +353,9 @@ Item {
 
     Behavior on animatedX {
         enabled: root.reveal > 0.99
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
     // what a side tray reaches past the plate, on its side
     readonly property real trayExtra: !overhangBox.out ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
@@ -541,7 +549,9 @@ Item {
 
                     Behavior on opacity {
                         enabled: !strike.running
-                        NumberAnimation { duration: Tokens.anim.fast }
+                        NumberAnimation {
+                            duration: Tokens.anim.fast
+                        }
                     }
                 }
             }

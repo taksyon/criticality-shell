@@ -17,7 +17,11 @@ Text {
     color: Colours.text
     font.family: Tokens.font.icon
     font.pixelSize: px
-    font.variableAxes: ({ "FILL": fill, "wght": 500, "opsz": px })
+    font.variableAxes: ({
+            "FILL": fill,
+            "wght": 500,
+            "opsz": px
+        })
     renderType: Text.NativeRendering
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter

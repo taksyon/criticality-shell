@@ -943,14 +943,18 @@ Item {
 
             readonly property var parts: {
                 if (pane.inTrash)
-                    return [{
+                    return [
+                        {
                             name: "Spent fuel (the trash)",
                             path: "trash:"
-                        }];
-                const out = [{
+                        }
+                    ];
+                const out = [
+                    {
                         name: "/",
                         path: "/"
-                    }];
+                    }
+                ];
                 let at = "";
                 for (const s of pane.path.split("/").filter(x => x !== "")) {
                     at += "/" + s;
@@ -1154,36 +1158,6 @@ Item {
         width: parent.width - Tokens.t(2)
         height: pane.grid ? 0 : Tokens.t(22)
         visible: !pane.grid
-
-        component Head: Item {
-            id: head
-
-            required property string key
-            required property string label
-            property int align: Text.AlignLeft
-
-            height: parent.height
-            Txt {
-                anchors.fill: parent
-                anchors.leftMargin: Tokens.t(8)
-                anchors.rightMargin: Tokens.t(8)
-                horizontalAlignment: head.align
-                verticalAlignment: Text.AlignVCenter
-                label: true
-                font.pixelSize: Tokens.font.tiny
-                elide: Text.ElideRight
-                text: head.label + (head.key !== "" && pane.sortBy === head.key ? (pane.reversed ? " ▼" : " ▲") : "")
-                color: head.key !== "" && pane.sortBy === head.key ? Colours.coolant : hm.containsMouse ? Colours.bright : Colours.displayLabel
-            }
-            MouseArea {
-                id: hm
-
-                anchors.fill: parent
-                enabled: head.key !== "" && !pane.finding
-                hoverEnabled: true
-                onClicked: pane.sortTo(head.key)
-            }
-        }
         Head {
             key: "name"
             label: "Name"
@@ -1215,6 +1189,36 @@ Item {
             width: parent.width
             height: 1
             color: Colours.displayEdge
+        }
+    }
+
+    component Head: Item {
+        id: head
+
+        required property string key
+        required property string label
+        property int align: Text.AlignLeft
+
+        height: parent.height
+        Txt {
+            anchors.fill: parent
+            anchors.leftMargin: Tokens.t(8)
+            anchors.rightMargin: Tokens.t(8)
+            horizontalAlignment: head.align
+            verticalAlignment: Text.AlignVCenter
+            label: true
+            font.pixelSize: Tokens.font.tiny
+            elide: Text.ElideRight
+            text: head.label + (head.key !== "" && pane.sortBy === head.key ? (pane.reversed ? " ▼" : " ▲") : "")
+            color: head.key !== "" && pane.sortBy === head.key ? Colours.coolant : hm.containsMouse ? Colours.bright : Colours.displayLabel
+        }
+        MouseArea {
+            id: hm
+
+            anchors.fill: parent
+            enabled: head.key !== "" && !pane.finding
+            hoverEnabled: true
+            onClicked: pane.sortTo(head.key)
         }
     }
 

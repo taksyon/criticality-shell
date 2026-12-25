@@ -125,10 +125,22 @@ Singleton {
     property var pending: []
 
     readonly property var priorities: [
-        { key: "low", name: "LOW" },
-        { key: "normal", name: "ROUTINE" },
-        { key: "high", name: "PRIORITY" },
-        { key: "urgent", name: "URGENT" }
+        {
+            key: "low",
+            name: "LOW"
+        },
+        {
+            key: "normal",
+            name: "ROUTINE"
+        },
+        {
+            key: "high",
+            name: "PRIORITY"
+        },
+        {
+            key: "urgent",
+            name: "URGENT"
+        }
     ]
     readonly property int openCount: orders.filter(o => o.open).length
 
@@ -185,7 +197,13 @@ Singleton {
         };
         const d = k || key(now);
         if (!loaded) {
-            pending = [...pending, { kind: "note", day: d, entry: e }];
+            pending = [...pending,
+                {
+                    kind: "note",
+                    day: d,
+                    entry: e
+                }
+            ];
             return true;
         }
         put(d, [...entries(d), e]);
@@ -198,10 +216,10 @@ Singleton {
         if (t === "")
             return remove(k, id);
         put(k, entries(k).map(e => e.id !== id ? e : {
-            id: e.id,
-            at: /^\d\d:\d\d$/.test(at ?? "") ? at : e.at,
-            text: t
-        }));
+                id: e.id,
+                at: /^\d\d:\d\d$/.test(at ?? "") ? at : e.at,
+                text: t
+            }));
     }
     function remove(k: string, id: string): void {
         if (!changeable())
@@ -300,7 +318,12 @@ Singleton {
             shots: []
         };
         if (!loaded) {
-            pending = [...pending, { kind: "order", order: o }];
+            pending = [...pending,
+                {
+                    kind: "order",
+                    order: o
+                }
+            ];
             return true;
         }
         orders = [o, ...orders];
@@ -569,17 +592,21 @@ Singleton {
     // the script, one at a time (a second asked meanwhile waits its turn)
     property var shotJobs: []
     function pasteShot(id: string): void {
-        shotJobs = [...shotJobs, {
+        shotJobs = [...shotJobs,
+            {
                 id: id,
                 command: ["sh", shotScript, "clip", shotDir]
-            }];
+            }
+        ];
         nextShot();
     }
     function attachFile(id: string, file: string): void {
-        shotJobs = [...shotJobs, {
+        shotJobs = [...shotJobs,
+            {
                 id: id,
                 command: ["sh", shotScript, "copy", file, shotDir]
-            }];
+            }
+        ];
         nextShot();
     }
     function nextShot(): void {

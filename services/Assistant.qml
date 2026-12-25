@@ -215,20 +215,35 @@ Singleton {
                 continue;
             times.push(Number(w[k].resetsAt ?? 0));
             if (k !== "seven_day" && (!own || Number(w[k].utilization) > own.used))
-                own = { used: Number(w[k].utilization), resets: Number(w[k].resetsAt ?? 0), name: "" };
+                own = {
+                    used: Number(w[k].utilization),
+                    resets: Number(w[k].resetsAt ?? 0),
+                    name: ""
+                };
         }
         const scopes = info.usageScopes ?? {};
         // (a scope this request counted toward is its model's)
         const m = /^claude-([a-z]+)/.exec(String(model));
         if (scopes.claimed?.usage_scope && m && scopeNames[scopes.claimed.usage_scope] !== m[1].toUpperCase())
-            scopeNames = Object.assign({}, scopeNames, { [scopes.claimed.usage_scope]: m[1].toUpperCase() });
-        const listed = Object.entries(scopes.others ?? {}).map(([id, sc]) => Object.assign({ usage_scope: id }, sc));
+            scopeNames = Object.assign({}, scopeNames, {
+                [scopes.claimed.usage_scope]: m[1].toUpperCase()
+            });
+        const listed = Object.entries(scopes.others ?? {}).map(([id, sc]) => Object.assign({
+                usage_scope: id
+            }, sc));
         for (const scope of [scopes.claimed].concat(listed)) {
             const when = Number(scope?.resets_at ?? 0);
             if (scope?.utilization !== undefined && when > 0 && times.includes(when) && (!own || Number(scope.utilization) > own.used))
-                own = { used: Number(scope.utilization), resets: when, name: scopeNames[scope.usage_scope] ?? "" };
+                own = {
+                    used: Number(scope.utilization),
+                    resets: when,
+                    name: scopeNames[scope.usage_scope] ?? ""
+                };
         }
-        const week = w.seven_day?.utilization !== undefined ? { used: Number(w.seven_day.utilization), resets: Number(w.seven_day.resetsAt ?? 0) } : own;
+        const week = w.seven_day?.utilization !== undefined ? {
+            used: Number(w.seven_day.utilization),
+            resets: Number(w.seven_day.resetsAt ?? 0)
+        } : own;
         if (week) {
             since7d = began(week.used, week.resets, used7d, resets7d, since7d, now);
             used7d = week.used;
@@ -1847,10 +1862,12 @@ Singleton {
         function attach(path: string, temp = false): void {
             if (path === "" || attachments.some(a => a.path === path) || reading.some(r => r.path === path))
                 return;
-            reading = reading.concat([{
+            reading = reading.concat([
+                {
                     path: path,
                     temp: temp && ours(path)
-                }]);
+                }
+            ]);
             readNext();
         }
 
@@ -1899,29 +1916,35 @@ Singleton {
                 const data = nl < 0 ? "" : out.slice(nl + 1);
                 const name = job.path.split("/").pop();
                 if (head[0] === "B")
-                    ch.attachments = ch.attachments.concat([{
+                    ch.attachments = ch.attachments.concat([
+                        {
                             name: name,
                             path: job.path,
                             kind: head[1] === "application/pdf" ? "pdf" : "image",
                             media: head[1],
                             data: data.trim(),
                             temp: job.temp
-                        }]);
+                        }
+                    ]);
                 else if (head[0] === "T")
-                    ch.attachments = ch.attachments.concat([{
+                    ch.attachments = ch.attachments.concat([
+                        {
                             name: name,
                             path: job.path,
                             kind: "text",
                             data: data,
                             temp: job.temp
-                        }]);
+                        }
+                    ]);
                 else if (head[0] === "P")
-                    ch.attachments = ch.attachments.concat([{
+                    ch.attachments = ch.attachments.concat([
+                        {
                             name: name,
                             path: job.path,
                             kind: "path",
                             temp: false
-                        }]);
+                        }
+                    ]);
                 else
                     ch.add("note", name + ": " + (head.slice(1).join(" ") || "could not be read"));
                 ch.readNext();
@@ -1965,7 +1988,8 @@ Singleton {
             if (title === "")
                 return;
             const at = Date.now();
-            shelf.archive = [{
+            shelf.archive = [
+                {
                     title: title,
                     at: at,
                     session: session,
@@ -1973,7 +1997,8 @@ Singleton {
                     log: dump().log,
                     named: false,
                     tab: key
-                }].concat(shelf.archive).slice(0, 40);
+                }
+            ].concat(shelf.archive).slice(0, 40);
             nameLater(at);
         }
 
@@ -2402,13 +2427,15 @@ Singleton {
                     return;
                 const kept = (Array.isArray(job?.sent) ? job.sent : []).find(e => e.id === id);
                 const words = (Array.isArray(m.message?.content) ? m.message.content : []).filter(c => c.type === "text").map(c => String(c.text ?? "")).join("\n");
-                queue = queue.concat([{
+                queue = queue.concat([
+                    {
                         id: id,
                         shown: String(kept?.shown ?? words),
                         said: String(kept?.said ?? words),
                         pics: String(kept?.pics ?? ""),
                         line: text
-                    }]);
+                    }
+                ]);
                 if (!busy)
                     begin("STARTING", true);
             } else if (m.type === "control_response") {
@@ -2531,12 +2558,14 @@ Singleton {
             } else {
                 queue = queue.concat([e]);
                 if (job)
-                    job.sent = job.sent.concat([{
+                    job.sent = job.sent.concat([
+                        {
                             id: e.id,
                             shown: e.shown,
                             said: e.said,
                             pics: e.pics ?? ""
-                        }]);
+                        }
+                    ]);
                 put(e.line);
                 // after the turn, it begins one
                 if (!busy)

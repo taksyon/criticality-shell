@@ -63,7 +63,9 @@ Item {
             Behavior on color {
                 // only while shown: hidden, it would still redraw the window
                 enabled: root.visible && root.animate
-                CAnim { duration: Tokens.anim.fast }
+                CAnim {
+                    duration: Tokens.anim.fast
+                }
             }
         }
     }

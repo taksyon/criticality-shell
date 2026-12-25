@@ -66,8 +66,14 @@ Item {
             height: parent.height
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Colours.alpha(Colours.shadow, 0.6) }
-                GradientStop { position: 1; color: "transparent" }
+                GradientStop {
+                    position: 0
+                    color: Colours.alpha(Colours.shadow, 0.6)
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
             }
         }
 
@@ -547,7 +553,9 @@ Item {
                 opacity: ch.muted ? 0.3 : 0.9
 
                 Behavior on width {
-                    NumberAnimation { duration: 60 }
+                    NumberAnimation {
+                        duration: 60
+                    }
                 }
             }
         }

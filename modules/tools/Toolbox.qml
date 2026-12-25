@@ -785,8 +785,8 @@ Item {
                         font.weight: Font.Bold
                     }
                     TextInput {
-                        TextScroll {}
                         id: search
+                        TextScroll {}
 
                         anchors.left: prompt.right
                         anchors.leftMargin: Tokens.s(10)
@@ -969,7 +969,9 @@ Item {
             y: tk.travel
 
             Behavior on y {
-                Anim { duration: Tokens.anim.fast }
+                Anim {
+                    duration: Tokens.anim.fast
+                }
             }
 
             CutBox {

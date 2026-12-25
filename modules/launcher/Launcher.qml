@@ -559,7 +559,12 @@ Item {
     function vimEdit(text: string, pos: int): void {
         if (text === search.text)
             return;
-        vimUndo = vimUndo.concat([{ text: search.text, pos: search.cursorPosition }]).slice(-50);
+        vimUndo = vimUndo.concat([
+            {
+                text: search.text,
+                pos: search.cursorPosition
+            }
+        ]).slice(-50);
         search.text = text;
         search.cursorPosition = vimNormal ? vimClamp(pos) : Math.max(0, Math.min(text.length, pos));
     }
@@ -780,13 +785,14 @@ Item {
             break;
         case "w":
         case "b":
-        case "e": {
-            let q = p;
-            for (let i = 0; i < count; i++)
-                q = vimClamp(wordMotion(t, q));
-            search.cursorPosition = q;
-            break;
-        }
+        case "e":
+            {
+                let q = p;
+                for (let i = 0; i < count; i++)
+                    q = vimClamp(wordMotion(t, q));
+                search.cursorPosition = q;
+                break;
+            }
         case "x":
             if (n)
                 vimEdit(s.slice(0, p) + s.slice(p + count), p);
@@ -937,7 +943,7 @@ Item {
 
         // the slot machined into the frame, and the strip lit in it
         Rectangle {
-                        anchors.centerIn: parent
+            anchors.centerIn: parent
             width: parent.width - Tokens.s(40)
             height: Math.min(Tokens.s(4), parent.height - 2)
             color: Colours.surface0
@@ -1000,7 +1006,9 @@ Item {
         readonly property real glow: on ? level : 0
 
         Behavior on level {
-            NumberAnimation { duration: 160 }
+            NumberAnimation {
+                duration: 160
+            }
         }
 
         x: root.centreX - width / 2
@@ -1361,8 +1369,8 @@ Item {
                     }
 
                     TextInput {
-                        TextScroll {}
                         id: search
+                        TextScroll {}
 
                         anchors.left: prompt.right
                         anchors.leftMargin: Tokens.s(10)
@@ -1436,10 +1444,10 @@ Item {
                             else if (root.commanding && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
                                 root.keyed = true;
                                 deck.move(event.key === Qt.Key_Tab ? 1 : -1, 0);
-                            }
+                            } else
                             // across the keys: Tab, and the arrows off the
                             // ends of the line
-                            else if (root.racking && (event.key === Qt.Key_Tab || (event.key === Qt.Key_Right && search.cursorPosition === search.text.length) || (ctrl && event.key === Qt.Key_L)))
+                            if (root.racking && (event.key === Qt.Key_Tab || (event.key === Qt.Key_Right && search.cursorPosition === search.text.length) || (ctrl && event.key === Qt.Key_L)))
                                 keys.move(1, 0);
                             else if (root.racking && (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Left && search.cursorPosition === 0) || (ctrl && event.key === Qt.Key_H)))
                                 keys.move(-1, 0);

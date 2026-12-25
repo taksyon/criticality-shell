@@ -489,14 +489,38 @@ Item {
                             ctx.lineTo(q[0], q[1]);
                         };
                         switch (code) {
-                        case 1: case 14: seg(left, top); break;
-                        case 2: case 13: seg(top, right); break;
-                        case 3: case 12: seg(left, right); break;
-                        case 4: case 11: seg(right, bottom); break;
-                        case 6: case 9: seg(top, bottom); break;
-                        case 7: case 8: seg(left, bottom); break;
-                        case 5: seg(left, top); seg(right, bottom); break;
-                        case 10: seg(top, right); seg(left, bottom); break;
+                        case 1:
+                        case 14:
+                            seg(left, top);
+                            break;
+                        case 2:
+                        case 13:
+                            seg(top, right);
+                            break;
+                        case 3:
+                        case 12:
+                            seg(left, right);
+                            break;
+                        case 4:
+                        case 11:
+                            seg(right, bottom);
+                            break;
+                        case 6:
+                        case 9:
+                            seg(top, bottom);
+                            break;
+                        case 7:
+                        case 8:
+                            seg(left, bottom);
+                            break;
+                        case 5:
+                            seg(left, top);
+                            seg(right, bottom);
+                            break;
+                        case 10:
+                            seg(top, right);
+                            seg(left, bottom);
+                            break;
                         }
                     }
                 }
@@ -582,7 +606,11 @@ Item {
                         if (l.kind === "curve") {
                             curve(ctx, i, l, look);
                         } else if (l.kind === "def" && l.params.length === 1 && l.params[0] === "x") {
-                            curve(ctx, i, { axis: "y", rel: "=", fn: l.fn }, look);
+                            curve(ctx, i, {
+                                axis: "y",
+                                rel: "=",
+                                fn: l.fn
+                            }, look);
                         } else if (l.kind === "implicit") {
                             implicit(ctx, i, l, look);
                         } else if (l.kind === "parametric") {
@@ -689,7 +717,13 @@ Item {
                         const d = Math.abs(root.fromY(v) - my);
                         if (typeof v === "number" && isFinite(v) && d < least) {
                             least = d;
-                            best = { px: mx, py: root.fromY(v), x: e.x, y: v, colour: root.looks[i]?.colour ?? Colours.displayText };
+                            best = {
+                                px: mx,
+                                py: root.fromY(v),
+                                x: e.x,
+                                y: v,
+                                colour: root.looks[i]?.colour ?? Colours.displayText
+                            };
                         }
                     }
                 }

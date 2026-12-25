@@ -619,7 +619,9 @@ Item {
                         clip: true
 
                         Behavior on height {
-                            Anim { duration: Tokens.anim.fast }
+                            Anim {
+                                duration: Tokens.anim.fast
+                            }
                         }
 
                         CutBox {
@@ -669,7 +671,9 @@ Item {
                                 rotation: awake.expanded ? 180 : 0
 
                                 Behavior on rotation {
-                                    Anim { duration: Tokens.anim.fast }
+                                    Anim {
+                                        duration: Tokens.anim.fast
+                                    }
                                 }
                             }
                         }
@@ -733,7 +737,9 @@ Item {
                         clip: true
 
                         Behavior on height {
-                            Anim { duration: Tokens.anim.fast }
+                            Anim {
+                                duration: Tokens.anim.fast
+                            }
                         }
 
                         CutBox {
@@ -784,7 +790,9 @@ Item {
                                 rotation: night.expanded ? 180 : 0
 
                                 Behavior on rotation {
-                                    Anim { duration: Tokens.anim.fast }
+                                    Anim {
+                                        duration: Tokens.anim.fast
+                                    }
                                 }
                             }
                         }

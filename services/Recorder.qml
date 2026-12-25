@@ -141,8 +141,7 @@ echo "SAVED $file"
             if (code === 0 && root.lastFile) {
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-i", "video-x-generic", "Recording saved", root.lastFile]);
                 root.saved(root.lastFile);
-            }
-            else if (code === 5)
+            } else if (code === 5)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "Couldn't mix the sound and the microphone (pactl)"]);
             else if (code !== 3)
                 Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", "wf-recorder couldn't record (exit " + code + ")"]);

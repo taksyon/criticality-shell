@@ -64,7 +64,9 @@ Item {
         visible: opacity > 0
 
         Behavior on opacity {
-            NumberAnimation { duration: Tokens.anim.normal }
+            NumberAnimation {
+                duration: Tokens.anim.normal
+            }
         }
     }
 
@@ -89,7 +91,9 @@ Item {
             visible: opacity > 0
 
             Behavior on opacity {
-                NumberAnimation { duration: Tokens.anim.normal }
+                NumberAnimation {
+                    duration: Tokens.anim.normal
+                }
             }
             Behavior on scale {
                 NumberAnimation {

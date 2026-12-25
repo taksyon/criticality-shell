@@ -51,7 +51,9 @@ Item {
             border.width: 1
 
             Behavior on border.color {
-                CAnim { duration: Tokens.anim.fast }
+                CAnim {
+                    duration: Tokens.anim.fast
+                }
             }
         }
         Rectangle {
@@ -60,7 +62,9 @@ Item {
             color: root.lip
 
             Behavior on color {
-                CAnim { duration: Tokens.anim.fast }
+                CAnim {
+                    duration: Tokens.anim.fast
+                }
             }
         }
 
@@ -144,8 +148,14 @@ Item {
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
                     running: parent.visible
-                    NumberAnimation { to: 0.15; duration: 500 }
-                    NumberAnimation { to: 1; duration: 500 }
+                    NumberAnimation {
+                        to: 0.15
+                        duration: 500
+                    }
+                    NumberAnimation {
+                        to: 1
+                        duration: 500
+                    }
                 }
             }
         }
@@ -158,8 +168,16 @@ Item {
             SequentialAnimation on value {
                 loops: Animation.Infinite
                 running: root.auth.phase === "checking"
-                NumberAnimation { to: 0.35; duration: 380; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1; duration: 380; easing.type: Easing.InOutSine }
+                NumberAnimation {
+                    to: 0.35
+                    duration: 380
+                    easing.type: Easing.InOutSine
+                }
+                NumberAnimation {
+                    to: 1
+                    duration: 380
+                    easing.type: Easing.InOutSine
+                }
             }
         }
 
@@ -196,10 +214,35 @@ Item {
     SequentialAnimation {
         id: shakeAnim
 
-        NumberAnimation { target: body; property: "x"; to: -14 * root.u; duration: 50 }
-        NumberAnimation { target: body; property: "x"; to: 12 * root.u; duration: 60 }
-        NumberAnimation { target: body; property: "x"; to: -8 * root.u; duration: 60 }
-        NumberAnimation { target: body; property: "x"; to: 5 * root.u; duration: 60 }
-        NumberAnimation { target: body; property: "x"; to: 0; duration: 60 }
+        NumberAnimation {
+            target: body
+            property: "x"
+            to: -14 * root.u
+            duration: 50
+        }
+        NumberAnimation {
+            target: body
+            property: "x"
+            to: 12 * root.u
+            duration: 60
+        }
+        NumberAnimation {
+            target: body
+            property: "x"
+            to: -8 * root.u
+            duration: 60
+        }
+        NumberAnimation {
+            target: body
+            property: "x"
+            to: 5 * root.u
+            duration: 60
+        }
+        NumberAnimation {
+            target: body
+            property: "x"
+            to: 0
+            duration: 60
+        }
     }
 }

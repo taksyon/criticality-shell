@@ -134,7 +134,9 @@ Item {
         scale: press.pressed ? 0.92 : 1
 
         Behavior on scale {
-            Anim { duration: Tokens.anim.fast }
+            Anim {
+                duration: Tokens.anim.fast
+            }
         }
 
         // armed: a pulsing ring, while the guard is up. It never stops
@@ -160,8 +162,14 @@ Item {
                         // only while the guard is actually on screen
                         running: root.open && root.progress === 0 && (glow.QsWindow.window?.visible ?? false)
 
-                        NumberAnimation { to: 0.15; duration: 400 }
-                        NumberAnimation { to: 0.85; duration: 400 }
+                        NumberAnimation {
+                            to: 0.15
+                            duration: 400
+                        }
+                        NumberAnimation {
+                            to: 0.85
+                            duration: 400
+                        }
                     }
                 }
             }
@@ -171,9 +179,18 @@ Item {
             anchors.fill: parent
             radius: width / 2
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.lighter(Colours.accent, 1.45) }
-                GradientStop { position: 0.35; color: Colours.accent }
-                GradientStop { position: 1.0; color: Qt.darker(Colours.accent, 3.2) }
+                GradientStop {
+                    position: 0.0
+                    color: Qt.lighter(Colours.accent, 1.45)
+                }
+                GradientStop {
+                    position: 0.35
+                    color: Colours.accent
+                }
+                GradientStop {
+                    position: 1.0
+                    color: Qt.darker(Colours.accent, 3.2)
+                }
             }
             border.color: Qt.darker(Colours.accent, 4)
             border.width: Math.max(1, Math.round(root.w * 0.02))
@@ -279,7 +296,11 @@ Item {
         transform: Rotation {
             origin.x: guard.width / 2
             origin.y: 0
-            axis { x: 1; y: 0; z: 0 }
+            axis {
+                x: 1
+                y: 0
+                z: 0
+            }
             angle: root.open ? 106 : 0
 
             Behavior on angle {

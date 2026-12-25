@@ -380,8 +380,8 @@ AppWindow {
         border.color: box.activeFocus ? Colours.coolant : Colours.edge
 
         TextInput {
-            TextScroll {}
             id: box
+            TextScroll {}
 
             anchors.fill: parent
             anchors.leftMargin: Tokens.t(5)

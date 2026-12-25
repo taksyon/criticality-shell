@@ -61,7 +61,9 @@ Item {
         y: root.travel
 
         Behavior on y {
-            Anim { duration: Tokens.anim.fast }
+            Anim {
+                duration: Tokens.anim.fast
+            }
         }
 
         CutBox {
@@ -81,7 +83,9 @@ Item {
             color: root.lit || root.ledLit ? root.lamp : Colours.surface1
 
             Behavior on color {
-                CAnim { duration: Tokens.anim.fast }
+                CAnim {
+                    duration: Tokens.anim.fast
+                }
             }
         }
 

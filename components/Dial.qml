@@ -30,7 +30,9 @@ Item {
         // only while shown: an animation runs (and redraws the whole
         // window, every frame) even for an item nobody can see
         enabled: root.visible
-        Anim { duration: 700 * Tokens.anim.speed }
+        Anim {
+            duration: 700 * Tokens.anim.speed
+        }
     }
 
     ArcGauge {

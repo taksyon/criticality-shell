@@ -165,16 +165,17 @@ Item {
         case Qt.Key_Backtab:
             Editor.tab(st, true);
             break;
-        case Qt.Key_Backspace: {
-            const got = Editor.backspace(st);
-            if (got === "empty") {
-                event.accepted = true;
-                root.emptied();
-                return;
+        case Qt.Key_Backspace:
+            {
+                const got = Editor.backspace(st);
+                if (got === "empty") {
+                    event.accepted = true;
+                    root.emptied();
+                    return;
+                }
+                changed = got === true;
+                break;
             }
-            changed = got === true;
-            break;
-        }
         case Qt.Key_Delete:
             changed = Editor.del(st);
             break;

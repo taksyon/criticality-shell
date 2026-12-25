@@ -95,8 +95,9 @@ Singleton {
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "configreloaded")
                 root.probe();
+            else
             // one of the shell's own windows: its factor can be asked now
-            else if (event.name === "openwindow" && !root.windowKnown && event.data.split(",")[2] === "org.quickshell")
+            if (event.name === "openwindow" && !root.windowKnown && event.data.split(",")[2] === "org.quickshell")
                 root.probeWindow();
         }
     }

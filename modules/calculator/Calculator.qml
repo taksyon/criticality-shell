@@ -66,7 +66,9 @@ Item {
     readonly property real bodyWidth: keyWidth * 4 + keyGap * 3 + gap * 2 + bankWidth * bankOut
 
     Behavior on bankOut {
-        Anim { duration: Tokens.anim.normal }
+        Anim {
+            duration: Tokens.anim.normal
+        }
     }
 
     // angles in degrees (sin, cos, tan take them, atan gives them)
@@ -564,7 +566,7 @@ Item {
                                 }
                             }
                         }
-                }
+                    }
                 }
             }
         }

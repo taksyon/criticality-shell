@@ -234,7 +234,9 @@ Singleton {
 
     // ---- the best run, kept --------------------------------------------
     function save(): void {
-        store.save({ best: root.best });
+        store.save({
+            best: root.best
+        });
     }
 
     StateFile {

@@ -381,8 +381,8 @@ Item {
                     }
 
                     TextInput {
-                        TextScroll {}
                         id: search
+                        TextScroll {}
 
                         Keys.forwardTo: [searchVim]
 
@@ -546,7 +546,9 @@ Item {
                                 scale: on ? 1 : 0.8
 
                                 Behavior on scale {
-                                    Anim { duration: Tokens.anim.fast }
+                                    Anim {
+                                        duration: Tokens.anim.fast
+                                    }
                                 }
 
                                 MouseArea {

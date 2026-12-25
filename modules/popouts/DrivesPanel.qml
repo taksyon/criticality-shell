@@ -252,8 +252,8 @@ Panel {
                                     height: Tokens.s(30)
 
                                     TextInput {
-                                        TextScroll {}
                                         id: phrase
+                                        TextScroll {}
 
                                         anchors.left: parent.left
                                         anchors.right: parent.right

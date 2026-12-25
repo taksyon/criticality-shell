@@ -95,12 +95,14 @@ Item {
             last.after = v;
             last.at = Date.now();
         } else {
-            undone = [...undone, {
+            undone = [...undone,
+                {
                     key: key,
                     before: before,
                     after: v,
                     at: Date.now()
-                }].slice(-200);
+                }
+            ].slice(-200);
         }
         redone = [];
         put(key, v);
@@ -129,9 +131,11 @@ Item {
             return 0;
         for (const step of batch)
             put(step.key, step.after);
-        undone = [...undone, {
+        undone = [...undone,
+            {
                 batch: batch
-            }];
+            }
+        ];
         redone = [];
         commit();
         return batch.length;

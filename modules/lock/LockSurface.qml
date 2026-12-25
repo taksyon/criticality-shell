@@ -128,7 +128,9 @@ WlSessionLockSurface {
 
         Behavior on opacity {
             enabled: surface.lockScreen.unsealing || surface.shut >= 1
-            Anim { duration: Tokens.anim.fast }
+            Anim {
+                duration: Tokens.anim.fast
+            }
         }
 
         // header strip, as along the top of the greeter
@@ -168,8 +170,16 @@ WlSessionLockSurface {
                     SequentialAnimation on opacity {
                         loops: Animation.Infinite
                         running: !surface.auth.busy
-                        NumberAnimation { to: 0.25; duration: 900; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
+                        NumberAnimation {
+                            to: 0.25
+                            duration: 900
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            to: 1
+                            duration: 900
+                            easing.type: Easing.InOutSine
+                        }
                     }
                 }
                 Txt {

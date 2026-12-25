@@ -263,7 +263,10 @@ Singleton {
     // terminal's height and the last folders visited, kept in
     // $XDG_STATE_HOME/criticality/files.json. For all folders, not each.
     property var view: ({
-            panes: [{}, {}],
+            panes: [
+                {},
+                {}
+            ],
             recent: []
         })
     function remember(side: int, what: var): void {

@@ -271,8 +271,8 @@ PanelWindow {
                         font.letterSpacing: 1.5
                     }
                     TextInput {
-                        TextScroll {}
                         id: search
+                        TextScroll {}
 
                         Keys.forwardTo: [searchVim]
 

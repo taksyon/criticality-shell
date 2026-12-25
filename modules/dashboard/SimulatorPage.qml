@@ -24,18 +24,7 @@ Item {
     readonly property bool running: Simulator.phase === "run"
 
     // the windows: [legend, lit, colour]
-    readonly property var windows: [
-        ["PUMP TRIP", Simulator.has("PUMP TRIP"), Colours.accent],
-        ["ROD STUCK", Simulator.has("ROD STUCK"), Colours.hazard],
-        ["FEEDWATER LOSS", Simulator.has("FEEDWATER LOSS"), Colours.hazard],
-        ["SENSOR DRIFT", Simulator.has("SENSOR DRIFT"), Colours.hazard],
-        ["HIGH CORE TEMP", Simulator.highTemp, Colours.accent],
-        ["HIGH FLUX", Simulator.highFlux, Colours.accent],
-        ["SHORT PERIOD", Simulator.shortPeriod, Colours.hazard],
-        ["LOW FLOW", Simulator.lowFlow, Colours.hazard],
-        ["IN BAND", Simulator.inBand && root.running, Colours.coolant],
-        ["REACTOR TRIP", Simulator.phase === "tripped", Colours.accent]
-    ]
+    readonly property var windows: [["PUMP TRIP", Simulator.has("PUMP TRIP"), Colours.accent], ["ROD STUCK", Simulator.has("ROD STUCK"), Colours.hazard], ["FEEDWATER LOSS", Simulator.has("FEEDWATER LOSS"), Colours.hazard], ["SENSOR DRIFT", Simulator.has("SENSOR DRIFT"), Colours.hazard], ["HIGH CORE TEMP", Simulator.highTemp, Colours.accent], ["HIGH FLUX", Simulator.highFlux, Colours.accent], ["SHORT PERIOD", Simulator.shortPeriod, Colours.hazard], ["LOW FLOW", Simulator.lowFlow, Colours.hazard], ["IN BAND", Simulator.inBand && root.running, Colours.coolant], ["REACTOR TRIP", Simulator.phase === "tripped", Colours.accent]]
     // (re-read as the faults change: `has` alone isn't a binding on them)
     readonly property var faults: Simulator.faults
 

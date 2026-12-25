@@ -55,11 +55,15 @@ Item {
                     // phase would turn a 2 Hz blink into ~20 full-window redraws a second
                     Behavior on color {
                         enabled: root.visible && !root.flashing
-                        CAnim { duration: Tokens.anim.fast }
+                        CAnim {
+                            duration: Tokens.anim.fast
+                        }
                     }
                     Behavior on border.color {
                         enabled: root.visible && !root.flashing
-                        CAnim { duration: Tokens.anim.fast }
+                        CAnim {
+                            duration: Tokens.anim.fast
+                        }
                     }
                 }
 

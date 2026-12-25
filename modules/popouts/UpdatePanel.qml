@@ -185,24 +185,43 @@ Item {
 
                 readonly property int rows: 6
                 readonly property var lines: {
-                    const out = Updates.reasons.map(r => ({ text: "▸ " + r, why: true }));
+                    const out = Updates.reasons.map(r => ({
+                                text: "▸ " + r,
+                                why: true
+                            }));
                     let listed = 0;
                     for (const f of Updates.changedFiles) {
                         listed++;
                         const c = Updates.commitsOf(f);
                         if (!c) {
-                            out.push({ text: f });
+                            out.push({
+                                text: f
+                            });
                             continue;
                         }
-                        out.push({ text: c.repo + " · " + c.count + (c.count === 1 ? " COMMIT" : " COMMITS"), head: true });
+                        out.push({
+                            text: c.repo + " · " + c.count + (c.count === 1 ? " COMMIT" : " COMMITS"),
+                            head: true
+                        });
                         for (const t of c.titles)
-                            out.push({ text: t.text, commit: true, merge: t.merge });
+                            out.push({
+                                text: t.text,
+                                commit: true,
+                                merge: t.merge
+                            });
                         if (c.count > c.titles.length)
-                            out.push({ text: "+ " + (c.count - c.titles.length) + " EARLIER", commit: true, more: true });
+                            out.push({
+                                text: "+ " + (c.count - c.titles.length) + " EARLIER",
+                                commit: true,
+                                more: true
+                            });
                     }
                     // (the last line says how many more files there are)
                     if (Updates.changed > listed)
-                        out.push({ text: "+ " + (Updates.changed - listed) + " MORE", more: true });
+                        out.push({
+                            text: "+ " + (Updates.changed - listed) + " MORE",
+                            more: true
+                        });
                     return out;
                 }
 

@@ -54,10 +54,12 @@ QtObject {
 
     // an nmcli command (its arguments); `then` after it has gone
     function run(args: var, what: string): void {
-        queue = queue.concat([{
+        queue = queue.concat([
+            {
                 args: args,
                 what: what
-            }]);
+            }
+        ]);
         next();
     }
     function next(): void {

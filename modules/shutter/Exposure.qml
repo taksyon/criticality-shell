@@ -369,7 +369,10 @@ PanelWindow {
                     font.letterSpacing: Tokens.font.trackingWide
                 }
                 Txt {
-                    text: ({ clip: "→ CLIPBOARD", text: "→ TEXT (OCR)" })[win.shutter.purpose] ?? "→ PREVIEW"
+                    text: ({
+                            clip: "→ CLIPBOARD",
+                            text: "→ TEXT (OCR)"
+                        })[win.shutter.purpose] ?? "→ PREVIEW"
                     label: true
                     color: Colours.coolant
                     font.pixelSize: Tokens.font.tiny

@@ -128,9 +128,18 @@ Item {
             border.color: "#0a0605"
             border.width: 1
             gradient: Gradient {
-                GradientStop { position: 0; color: "#33241b" }
-                GradientStop { position: 0.5; color: "#211710" }
-                GradientStop { position: 1; color: "#120c08" }
+                GradientStop {
+                    position: 0
+                    color: "#33241b"
+                }
+                GradientStop {
+                    position: 0.5
+                    color: "#211710"
+                }
+                GradientStop {
+                    position: 1
+                    color: "#120c08"
+                }
             }
 
             // a highlight along the top edge
@@ -162,10 +171,22 @@ Item {
                     y1: nut.cy - nut.r
                     x2: nut.cx + nut.r
                     y2: nut.cy + nut.r
-                    GradientStop { position: 0; color: "#f4f6f8" }
-                    GradientStop { position: 0.35; color: "#a9aeb5" }
-                    GradientStop { position: 0.55; color: "#e1e4e8" }
-                    GradientStop { position: 1; color: "#5b6068" }
+                    GradientStop {
+                        position: 0
+                        color: "#f4f6f8"
+                    }
+                    GradientStop {
+                        position: 0.35
+                        color: "#a9aeb5"
+                    }
+                    GradientStop {
+                        position: 0.55
+                        color: "#e1e4e8"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: "#5b6068"
+                    }
                 }
 
                 PathPolyline {
@@ -190,9 +211,18 @@ Item {
             border.color: "#3b3f45"
             border.width: 1
             gradient: Gradient {
-                GradientStop { position: 0; color: "#cfd3d8" }
-                GradientStop { position: 0.5; color: "#80868e" }
-                GradientStop { position: 1; color: "#d6dade" }
+                GradientStop {
+                    position: 0
+                    color: "#cfd3d8"
+                }
+                GradientStop {
+                    position: 0.5
+                    color: "#80868e"
+                }
+                GradientStop {
+                    position: 1
+                    color: "#d6dade"
+                }
             }
 
             Repeater {
@@ -392,19 +422,43 @@ Item {
             y1: 0
             x2: arm.cx + arm.foot
             y2: 0
-            GradientStop { position: 0; color: "#4f545b" }
-            GradientStop { position: 0.3; color: "#f7f8fa" }
-            GradientStop { position: 0.55; color: "#b4b9bf" }
-            GradientStop { position: 1; color: "#43474d" }
+            GradientStop {
+                position: 0
+                color: "#4f545b"
+            }
+            GradientStop {
+                position: 0.3
+                color: "#f7f8fa"
+            }
+            GradientStop {
+                position: 0.55
+                color: "#b4b9bf"
+            }
+            GradientStop {
+                position: 1
+                color: "#43474d"
+            }
         }
         Gradient {
             id: batChrome
 
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#565b62" }
-            GradientStop { position: 0.32; color: "#ffffff" }
-            GradientStop { position: 0.6; color: "#b9bec4" }
-            GradientStop { position: 1; color: "#3f4349" }
+            GradientStop {
+                position: 0
+                color: "#565b62"
+            }
+            GradientStop {
+                position: 0.32
+                color: "#ffffff"
+            }
+            GradientStop {
+                position: 0.6
+                color: "#b9bec4"
+            }
+            GradientStop {
+                position: 1
+                color: "#3f4349"
+            }
         }
     }
 }

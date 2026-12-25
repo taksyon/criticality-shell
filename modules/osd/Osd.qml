@@ -145,7 +145,9 @@ Item {
 
         Behavior on color {
             enabled: root.thickness > 2
-            CAnim { duration: Tokens.anim.fast }
+            CAnim {
+                duration: Tokens.anim.fast
+            }
         }
     }
 

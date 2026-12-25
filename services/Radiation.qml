@@ -95,7 +95,7 @@ Singleton {
         do {
             k++;
             p *= Math.random();
-        } while (p > l);
+        } while (p > l)
         return k - 1;
     }
 

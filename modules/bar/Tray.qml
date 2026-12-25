@@ -104,8 +104,14 @@ Item {
                             // never clear the status, and an endless pulse
                             // redraws the whole frame window every frame
                             loops: 6
-                            NumberAnimation { to: 0.35; duration: 500 }
-                            NumberAnimation { to: 1; duration: 500 }
+                            NumberAnimation {
+                                to: 0.35
+                                duration: 500
+                            }
+                            NumberAnimation {
+                                to: 1
+                                duration: 500
+                            }
                         }
                     }
                 }

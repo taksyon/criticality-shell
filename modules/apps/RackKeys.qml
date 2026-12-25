@@ -171,7 +171,9 @@ Item {
                         y: mouse.pressed ? tile.skirt : 0
 
                         Behavior on y {
-                            Anim { duration: Tokens.anim.fast }
+                            Anim {
+                                duration: Tokens.anim.fast
+                            }
                         }
 
                         CutBox {

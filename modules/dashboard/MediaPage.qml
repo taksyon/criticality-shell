@@ -238,7 +238,9 @@ Item {
                             height: r * 2
 
                             Behavior on y {
-                                Anim { duration: Tokens.anim.normal }
+                                Anim {
+                                    duration: Tokens.anim.normal
+                                }
                             }
                             FrameAnimation {
                                 running: transport.turning
@@ -314,7 +316,9 @@ Item {
                             color: Players.playing ? Colours.accent : Colours.surface1
 
                             Behavior on color {
-                                CAnim { duration: Tokens.anim.fast }
+                                CAnim {
+                                    duration: Tokens.anim.fast
+                                }
                             }
                         }
                         Txt {

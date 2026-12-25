@@ -73,18 +73,48 @@ Singleton {
     }
 
     readonly property var repeats: [
-        { key: "none", name: "Once" },
-        { key: "daily", name: "Daily" },
-        { key: "weekly", name: "Weekly" },
-        { key: "monthly", name: "Monthly" },
-        { key: "yearly", name: "Yearly" }
+        {
+            key: "none",
+            name: "Once"
+        },
+        {
+            key: "daily",
+            name: "Daily"
+        },
+        {
+            key: "weekly",
+            name: "Weekly"
+        },
+        {
+            key: "monthly",
+            name: "Monthly"
+        },
+        {
+            key: "yearly",
+            name: "Yearly"
+        }
     ]
     readonly property var leads: [
-        { minutes: -1, name: "Off" },
-        { minutes: 0, name: "On time" },
-        { minutes: 10, name: "10 min" },
-        { minutes: 60, name: "1 hour" },
-        { minutes: 1440, name: "1 day" }
+        {
+            minutes: -1,
+            name: "Off"
+        },
+        {
+            minutes: 0,
+            name: "On time"
+        },
+        {
+            minutes: 10,
+            name: "10 min"
+        },
+        {
+            minutes: 60,
+            name: "1 hour"
+        },
+        {
+            minutes: 1440,
+            name: "1 day"
+        }
     ]
     // when an all-day entry is taken to start, for its reminder
     readonly property int allDayAt: 9 * 60

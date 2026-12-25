@@ -497,9 +497,9 @@ printf '%s' "$out"`
     // one turn of the pad: { text, error }, one of the two empty
     function convert(op: string, text: string): var {
         const fail = why => ({
-                text: "",
-                error: why
-            });
+                    text: "",
+                    error: why
+                });
         try {
             switch (op) {
             case "b64enc":

@@ -151,8 +151,8 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
                 TextInput {
-                    TextScroll {}
                     id: word
+                    TextScroll {}
 
                     anchors.left: number.right
                     anchors.leftMargin: Tokens.t(10)

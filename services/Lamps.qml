@@ -90,8 +90,8 @@ Singleton {
         onTaken: (value, outside) => {
             if (Array.isArray(value))
                 root.lamps = value.filter(x => x && x.key).map(x => Object.assign({}, x, {
-                    icon: root.isGlyph(x.icon ?? "") ? x.icon : "lightbulb"
-                }));
+                        icon: root.isGlyph(x.icon ?? "") ? x.icon : "lightbulb"
+                    }));
             else if (outside)
                 root.lamps = [];
         }

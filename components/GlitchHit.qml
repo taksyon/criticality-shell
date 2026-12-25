@@ -119,15 +119,31 @@ Item {
                     root.kick.x = root.n3 < 0.5 ? -1 : 1;
             }
         }
-        PropertyAction { target: root; property: "flicker"; value: 1 - 0.15 * root.intensity }
-        PauseAnimation { duration: 30 }
+        PropertyAction {
+            target: root
+            property: "flicker"
+            value: 1 - 0.15 * root.intensity
+        }
+        PauseAnimation {
+            duration: 30
+        }
         ScriptAction {
             script: if (root.kick)
                 root.kick.x = 0
         }
-        PropertyAction { target: root; property: "flicker"; value: 1 - 0.05 * root.intensity }
-        PauseAnimation { duration: 25 }
-        PropertyAction { target: root; property: "flicker"; value: 1 }
+        PropertyAction {
+            target: root
+            property: "flicker"
+            value: 1 - 0.05 * root.intensity
+        }
+        PauseAnimation {
+            duration: 25
+        }
+        PropertyAction {
+            target: root
+            property: "flicker"
+            value: 1
+        }
     }
 
     // a displaced echo of the leading edge, a grid step off

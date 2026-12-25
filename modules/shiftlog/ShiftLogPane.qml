@@ -142,7 +142,17 @@ Item {
     readonly property int rackColumns: grouped ? Math.max(1, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
     // the rack's groups { key, name, cards }, the most pressing first
     // (standing up: one group with no name, every card, one to a row)
-    readonly property var racks: grouped ? ShiftLog.priorities.slice().reverse().map(p => ({ key: p.key, name: p.name, cards: cards.filter(o => o.priority === p.key) })) : [{ key: "", name: "", cards: cards }]
+    readonly property var racks: grouped ? ShiftLog.priorities.slice().reverse().map(p => ({
+                key: p.key,
+                name: p.name,
+                cards: cards.filter(o => o.priority === p.key)
+            })) : [
+        {
+            key: "",
+            name: "",
+            cards: cards
+        }
+    ]
     // a card's item, by its order's id (null: not on the rack)
     function cardItem(id: string): Item {
         const name = "card-" + id;
@@ -444,9 +454,18 @@ Item {
 
                 Repeater {
                     model: [
-                        { key: "orders", name: "WORK ORDERS" },
-                        { key: "log", name: "LOG" },
-                        { key: "notes", name: "NOTES" }
+                        {
+                            key: "orders",
+                            name: "WORK ORDERS"
+                        },
+                        {
+                            key: "log",
+                            name: "LOG"
+                        },
+                        {
+                            key: "notes",
+                            name: "NOTES"
+                        }
                     ]
 
                     SetButton {

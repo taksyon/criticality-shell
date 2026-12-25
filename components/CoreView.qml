@@ -134,7 +134,6 @@ Item {
         sourceSize: Qt.size(304, 304)
         smooth: true
         mipmap: true
-
     }
 
     Image {
@@ -149,7 +148,6 @@ Item {
         smooth: true
         mipmap: true
         opacity: root.scram ? 0.6 : 1
-
     }
 
     // The core's frames, all forty held loaded and one shown. A single
@@ -163,7 +161,9 @@ Item {
         opacity: root.scram ? 0.25 : 1
 
         Behavior on opacity {
-            Anim { duration: Tokens.anim.slow }
+            Anim {
+                duration: Tokens.anim.slow
+            }
         }
 
         Repeater {

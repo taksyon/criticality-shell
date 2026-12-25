@@ -24,7 +24,9 @@ Item {
         border.width: 1
 
         Behavior on color {
-            CAnim { duration: Tokens.anim.fast }
+            CAnim {
+                duration: Tokens.anim.fast
+            }
         }
     }
     // the "pip" that moves to the active side
@@ -36,7 +38,9 @@ Item {
         color: root.checked ? root.colour : Colours.overlay0
 
         Behavior on x {
-            Anim { duration: Tokens.anim.fast }
+            Anim {
+                duration: Tokens.anim.fast
+            }
         }
     }
     Txt {

@@ -62,9 +62,10 @@ Singleton {
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name === "bell")
                 root.play("bell");
+            else
             // a special workspace shown or put away: a detent, as for the
             // numbered ones below
-            else if (event.name === "activespecial")
+            if (event.name === "activespecial")
                 root.play("tick", 0.8);
             else if (event.name === "configreloaded" && !root.system)
                 root.applyBell();

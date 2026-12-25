@@ -85,7 +85,9 @@ Item {
         border.width: root.activeFocus ? 2 : 1
 
         Behavior on border.color {
-            CAnim { duration: Tokens.anim.fast }
+            CAnim {
+                duration: Tokens.anim.fast
+            }
         }
     }
     Rectangle {

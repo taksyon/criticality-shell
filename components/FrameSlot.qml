@@ -100,7 +100,9 @@ Item {
         }
 
         Behavior on opacity {
-            NumberAnimation { duration: 160 }
+            NumberAnimation {
+                duration: 160
+            }
         }
     }
 
@@ -137,7 +139,9 @@ Item {
             }
 
             Behavior on opacity {
-                NumberAnimation { duration: 160 }
+                NumberAnimation {
+                    duration: 160
+                }
             }
         }
     }

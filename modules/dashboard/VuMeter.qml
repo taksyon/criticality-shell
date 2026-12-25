@@ -55,8 +55,14 @@ Item {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 1; color: Colours.alpha(Colours.hazard, root.value > 0.05 ? 0.10 : 0.04) }
+                GradientStop {
+                    position: 0
+                    color: "transparent"
+                }
+                GradientStop {
+                    position: 1
+                    color: Colours.alpha(Colours.hazard, root.value > 0.05 ? 0.10 : 0.04)
+                }
             }
         }
 
@@ -131,9 +137,18 @@ Item {
             transformOrigin: Item.Bottom
             rotation: root.angleFor(root.value)
             gradient: Gradient {
-                GradientStop { position: 0; color: Colours.bright }
-                GradientStop { position: 0.45; color: Colours.alpha(Colours.bright, 0.9) }
-                GradientStop { position: 0.7; color: "transparent" }
+                GradientStop {
+                    position: 0
+                    color: Colours.bright
+                }
+                GradientStop {
+                    position: 0.45
+                    color: Colours.alpha(Colours.bright, 0.9)
+                }
+                GradientStop {
+                    position: 0.7
+                    color: "transparent"
+                }
             }
         }
 

@@ -28,7 +28,7 @@ Item {
     property bool inline: false
     property real across: Tokens.s(24)
 
-    signal clicked()
+    signal clicked
 
     // the sweep up the rod while charging, on the shared ambient tick
     readonly property real chargeSweep: charging && Pulse.running ? (Pulse.time % 1.8) / 1.8 : 0

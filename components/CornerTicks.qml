@@ -42,8 +42,24 @@ Item {
         }
     }
 
-    Tick { visible: root.atBottom; down: true; onRight: false }
-    Tick { visible: root.atBottom; down: true; onRight: true }
-    Tick { visible: root.atTop; down: false; onRight: false }
-    Tick { visible: root.atTop; down: false; onRight: true }
+    Tick {
+        visible: root.atBottom
+        down: true
+        onRight: false
+    }
+    Tick {
+        visible: root.atBottom
+        down: true
+        onRight: true
+    }
+    Tick {
+        visible: root.atTop
+        down: false
+        onRight: false
+    }
+    Tick {
+        visible: root.atTop
+        down: false
+        onRight: true
+    }
 }

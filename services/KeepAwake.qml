@@ -112,11 +112,11 @@ Singleton {
         id: expiry
 
         onTriggered: if (root.minutes <= 0)
-            return;
+            return
         else if (Date.now() >= root.until - 500)
-            root.set(0);
+            root.set(0)
         else
-            root.arm();
+            root.arm()
     }
 
     StateFile {

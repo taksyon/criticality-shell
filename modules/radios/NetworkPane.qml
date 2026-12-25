@@ -768,7 +768,20 @@ Item {
                                 text: "Metered"
                                 SetCombo {
                                     width: Tokens.t(200)
-                                    options: [{ v: "unknown", l: "Guess" }, { v: "yes", l: "Yes" }, { v: "no", l: "No" }]
+                                    options: [
+                                        {
+                                            v: "unknown",
+                                            l: "Guess"
+                                        },
+                                        {
+                                            v: "yes",
+                                            l: "Yes"
+                                        },
+                                        {
+                                            v: "no",
+                                            l: "No"
+                                        }
+                                    ]
                                     value: win.val("connection.metered")
                                     onPicked: v => win.edit("connection.metered", v)
                                 }
@@ -786,7 +799,24 @@ Item {
                                 text: "MAC address"
                                 SetCombo {
                                     width: Tokens.t(200)
-                                    options: [{ v: "", l: "Default" }, { v: "permanent", l: "The card's own" }, { v: "stable", l: "Stable, per network" }, { v: "random", l: "Random, each time" }]
+                                    options: [
+                                        {
+                                            v: "",
+                                            l: "Default"
+                                        },
+                                        {
+                                            v: "permanent",
+                                            l: "The card's own"
+                                        },
+                                        {
+                                            v: "stable",
+                                            l: "Stable, per network"
+                                        },
+                                        {
+                                            v: "random",
+                                            l: "Random, each time"
+                                        }
+                                    ]
                                     value: win.val("802-11-wireless.cloned-mac-address")
                                     onPicked: v => win.edit("802-11-wireless.cloned-mac-address", v)
                                 }
@@ -815,7 +845,53 @@ Item {
                                     text: "Addressing"
                                     SetCombo {
                                         width: Tokens.t(200)
-                                        options: ip.p === "ipv4" ? [{ v: "auto", l: "Automatic (DHCP)" }, { v: "manual", l: "Fixed" }, { v: "link-local", l: "Link-local only" }, { v: "shared", l: "Shared to others" }, { v: "disabled", l: "Off" }] : [{ v: "auto", l: "Automatic" }, { v: "dhcp", l: "DHCP only" }, { v: "manual", l: "Fixed" }, { v: "link-local", l: "Link-local only" }, { v: "ignore", l: "Ignore" }, { v: "disabled", l: "Off" }]
+                                        options: ip.p === "ipv4" ? [
+                                            {
+                                                v: "auto",
+                                                l: "Automatic (DHCP)"
+                                            },
+                                            {
+                                                v: "manual",
+                                                l: "Fixed"
+                                            },
+                                            {
+                                                v: "link-local",
+                                                l: "Link-local only"
+                                            },
+                                            {
+                                                v: "shared",
+                                                l: "Shared to others"
+                                            },
+                                            {
+                                                v: "disabled",
+                                                l: "Off"
+                                            }
+                                        ] : [
+                                            {
+                                                v: "auto",
+                                                l: "Automatic"
+                                            },
+                                            {
+                                                v: "dhcp",
+                                                l: "DHCP only"
+                                            },
+                                            {
+                                                v: "manual",
+                                                l: "Fixed"
+                                            },
+                                            {
+                                                v: "link-local",
+                                                l: "Link-local only"
+                                            },
+                                            {
+                                                v: "ignore",
+                                                l: "Ignore"
+                                            },
+                                            {
+                                                v: "disabled",
+                                                l: "Off"
+                                            }
+                                        ]
                                         value: win.val(ip.p + ".method")
                                         onPicked: v => win.edit(ip.p + ".method", v)
                                     }

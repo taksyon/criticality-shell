@@ -24,7 +24,9 @@ Item {
     property real reveal: slot.on && slot.hovered && !suppressed ? 1 : 0
 
     Behavior on reveal {
-        Anim { duration: Tokens.anim.fast }
+        Anim {
+            duration: Tokens.anim.fast
+        }
     }
 
     readonly property bool down: slot.across

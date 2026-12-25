@@ -30,12 +30,30 @@ Item {
     // where the pages start, down the board
     readonly property real pagesY: viewport.y
     readonly property var pages: [
-        { name: "Dashboard", icon: "dashboard" },
-        { name: "Media", icon: "queue_music" },
-        { name: "Performance", icon: "speed" },
-        { name: "Weather", icon: "cloud" },
-        { name: "Operator", icon: "badge" },
-        { name: "Sim", icon: "science" }
+        {
+            name: "Dashboard",
+            icon: "dashboard"
+        },
+        {
+            name: "Media",
+            icon: "queue_music"
+        },
+        {
+            name: "Performance",
+            icon: "speed"
+        },
+        {
+            name: "Weather",
+            icon: "cloud"
+        },
+        {
+            name: "Operator",
+            icon: "badge"
+        },
+        {
+            name: "Sim",
+            icon: "science"
+        }
     ]
     readonly property int pageWidth: Tokens.s(900)
     readonly property int keyGap: Tokens.s(8)

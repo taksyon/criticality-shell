@@ -221,11 +221,13 @@ MouseArea {
         }
         vx = 0;
         vy = 0;
-        samples = samples.filter(s => now - s.t <= 100).concat([{
-                    t: now,
-                    x: dx,
-                    y: dy
-                }]);
+        samples = samples.filter(s => now - s.t <= 100).concat([
+            {
+                t: now,
+                x: dx,
+                y: dy
+            }
+        ]);
         moveBy(active, dx, dy);
     }
 

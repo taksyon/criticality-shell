@@ -413,16 +413,16 @@ FocusScope {
 
                 focus: true
                 width: Math.min(Tokens.t(460), parent.width)
-            items: Array.isArray(root.value) ? root.value : []
-            options: root.fd.opts ?? []
-            ordered: root.fd.ordered ?? true
-            numeric: root.fd.kind === "ints"
-            min: root.fd.min ?? 0
-            max: root.fd.max ?? 100
-            hint: root.fd.hint ?? ""
-            locked: root.locked
-            onPicked: items => root.set(items)
-        }
+                items: Array.isArray(root.value) ? root.value : []
+                options: root.fd.opts ?? []
+                ordered: root.fd.ordered ?? true
+                numeric: root.fd.kind === "ints"
+                min: root.fd.min ?? 0
+                max: root.fd.max ?? 100
+                hint: root.fd.hint ?? ""
+                locked: root.locked
+                onPicked: items => root.set(items)
+            }
         }
     }
     Component {
@@ -436,13 +436,13 @@ FocusScope {
 
                 focus: true
                 width: Math.min(Tokens.t(460), parent.width)
-            map: root.value !== null && typeof root.value === "object" ? root.value : ({})
-            keyLabel: root.fd.keyLabel
-            valueLabel: root.fd.valueLabel
-            json: !!root.fd.json
-            locked: root.locked
-            onPicked: map => root.set(map)
-        }
+                map: root.value !== null && typeof root.value === "object" ? root.value : ({})
+                keyLabel: root.fd.keyLabel
+                valueLabel: root.fd.valueLabel
+                json: !!root.fd.json
+                locked: root.locked
+                onPicked: map => root.set(map)
+            }
         }
     }
     // a list of objects, a row of fields to each (calendar.subscriptions)

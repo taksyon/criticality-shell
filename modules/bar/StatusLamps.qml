@@ -80,7 +80,19 @@ Item {
     readonly property bool shown: alarmsOn || capsOn || numOn || layerOn || kbOn || audioOn || micOn || netOn || vpnOn || btOn || batteryOn || notifsOn || updatesOn || drivesOn || lampsOn
 
     function anchorFor(name: string): Item {
-        return ({ alarms: alarmLamp, notifs: notifLamp, audio: audioLamp, network: netLamp, vpn: netLamp, bluetooth: btLamp, battery: battery, kblayout: kbLamp, updates: updLamp, drives: drivesLamp, lamps: scriptLamps.itemAt(0) })[name] ?? null;
+        return ({
+                alarms: alarmLamp,
+                notifs: notifLamp,
+                audio: audioLamp,
+                network: netLamp,
+                vpn: netLamp,
+                bluetooth: btLamp,
+                battery: battery,
+                kblayout: kbLamp,
+                updates: updLamp,
+                drives: drivesLamp,
+                lamps: scriptLamps.itemAt(0)
+            })[name] ?? null;
     }
 
     // A wide bar (bar.width, `wide` from the bar) holds the lamps two
@@ -143,11 +155,15 @@ Item {
 
     Behavior on implicitHeight {
         enabled: !root.horizontal
-        Anim { duration: Tokens.anim.fast }
+        Anim {
+            duration: Tokens.anim.fast
+        }
     }
     Behavior on implicitWidth {
         enabled: root.horizontal
-        Anim { duration: Tokens.anim.fast }
+        Anim {
+            duration: Tokens.anim.fast
+        }
     }
 
     LockKeys {

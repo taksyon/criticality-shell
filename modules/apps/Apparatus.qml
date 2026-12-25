@@ -225,7 +225,6 @@ Item {
             root.close()
     }
 
-
     // ---- where it lives: a corner, unmarked ----
     CornerTrigger {
         id: corner
@@ -385,8 +384,8 @@ Item {
                         }
 
                         TextInput {
-                            TextScroll {}
                             id: search
+                            TextScroll {}
 
                             anchors.left: prompt.right
                             anchors.leftMargin: Tokens.s(8)
@@ -411,8 +410,7 @@ Item {
                                         root.sortOpen = false;
                                     else
                                         root.close();
-                                }
-                                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                     const a = root.shown[root.current];
                                     if (a)
                                         root.launch(a.key);

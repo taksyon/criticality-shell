@@ -113,19 +113,7 @@ Item {
     Process {
         id: hardware
 
-        command: ["sh", "-c", [
-            "d=/sys/devices/virtual/dmi/id",
-            "for f in sys_vendor product_name product_version; do echo \"$f=$(cat $d/$f 2>/dev/null)\"; done",
-            "echo \"cpu=$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -n1)\"",
-            "echo \"threads=$(nproc 2>/dev/null)\"",
-            "echo \"khz=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)\"",
-            "lspci -mm 2>/dev/null | sed 's/^/pci=/'",
-            "df -B1 --output=source,size,used / /home 2>/dev/null | tail -n +2 | sed 's/^/disk=/'",
-            "for b in /sys/class/power_supply/BAT*; do [ -d \"$b\" ] || continue",
-            "  r() { cat \"$b/$1\" 2>/dev/null; }",
-            "  echo \"bat=$(r manufacturer)|$(r model_name)|$(r energy_full)$(r charge_full)|$(r energy_full_design)$(r charge_full_design)|$(r cycle_count)\"",
-            "done"
-        ].join("\n")]
+        command: ["sh", "-c", ["d=/sys/devices/virtual/dmi/id", "for f in sys_vendor product_name product_version; do echo \"$f=$(cat $d/$f 2>/dev/null)\"; done", "echo \"cpu=$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -n1)\"", "echo \"threads=$(nproc 2>/dev/null)\"", "echo \"khz=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)\"", "lspci -mm 2>/dev/null | sed 's/^/pci=/'", "df -B1 --output=source,size,used / /home 2>/dev/null | tail -n +2 | sed 's/^/disk=/'", "for b in /sys/class/power_supply/BAT*; do [ -d \"$b\" ] || continue", "  r() { cat \"$b/$1\" 2>/dev/null; }", "  echo \"bat=$(r manufacturer)|$(r model_name)|$(r energy_full)$(r charge_full)|$(r energy_full_design)$(r charge_full_design)|$(r cycle_count)\"", "done"].join("\n")]
         stdout: StdioCollector {
             onStreamFinished: root.hw = root.parseHardware(text)
         }
@@ -242,11 +230,40 @@ Item {
     // Font, as the bundled one is). Plant reads os-release.
     readonly property var os: Plant.os
     readonly property var osLogos: ({
-            nixos: 0xf313, arch: 0xf303, debian: 0xf306, ubuntu: 0xf31b, fedora: 0xf30a, opensuse: 0xf314, gentoo: 0xf30d,
-            alpine: 0xf300, void: 0xf32e, manjaro: 0xf312, linuxmint: 0xf30e, pop: 0xf32a, endeavouros: 0xf322, artix: 0xf31f,
-            kali: 0xf327, raspbian: 0xf315, rhel: 0xf316, centos: 0xf304, rocky: 0xf32b, almalinux: 0xf31d, garuda: 0xf337,
-            nobara: 0xf380, zorin: 0xf32f, elementary: 0xf309, slackware: 0xf318, freebsd: 0xf30c, openbsd: 0xf328,
-            guix: 0xf325, vanilla: 0xf366, solus: 0xf32d, mx: 0xf33f, devuan: 0xf307, qubes: 0xf342, tails: 0xf343
+            nixos: 0xf313,
+            arch: 0xf303,
+            debian: 0xf306,
+            ubuntu: 0xf31b,
+            fedora: 0xf30a,
+            opensuse: 0xf314,
+            gentoo: 0xf30d,
+            alpine: 0xf300,
+            void: 0xf32e,
+            manjaro: 0xf312,
+            linuxmint: 0xf30e,
+            pop: 0xf32a,
+            endeavouros: 0xf322,
+            artix: 0xf31f,
+            kali: 0xf327,
+            raspbian: 0xf315,
+            rhel: 0xf316,
+            centos: 0xf304,
+            rocky: 0xf32b,
+            almalinux: 0xf31d,
+            garuda: 0xf337,
+            nobara: 0xf380,
+            zorin: 0xf32f,
+            elementary: 0xf309,
+            slackware: 0xf318,
+            freebsd: 0xf30c,
+            openbsd: 0xf328,
+            guix: 0xf325,
+            vanilla: 0xf366,
+            solus: 0xf32d,
+            mx: 0xf33f,
+            devuan: 0xf307,
+            qubes: 0xf342,
+            tails: 0xf343
         })
     // the system's own logo, else the one of what it's built on, else Tux
     readonly property string osLogo: {
@@ -257,14 +274,46 @@ Item {
 
     // keycard zones: one per group, lit if the operator is in it
     readonly property var zones: [
-        { group: "wheel", name: "CONTAINMENT", icon: "shield" },
-        { group: "input", name: "CONTROL DESK", icon: "keyboard" },
-        { group: "networkmanager", name: "SWITCHYARD", icon: "bolt" },
-        { group: "docker", name: "HOT CELL", icon: "science" },
-        { group: "video", name: "CCTV", icon: "videocam" },
-        { group: "audio", name: "PA SYSTEM", icon: "campaign" },
-        { group: "vboxusers", name: "SIMULATOR", icon: "school" },
-        { group: "lpadmin", name: "RECORDS", icon: "folder" }
+        {
+            group: "wheel",
+            name: "CONTAINMENT",
+            icon: "shield"
+        },
+        {
+            group: "input",
+            name: "CONTROL DESK",
+            icon: "keyboard"
+        },
+        {
+            group: "networkmanager",
+            name: "SWITCHYARD",
+            icon: "bolt"
+        },
+        {
+            group: "docker",
+            name: "HOT CELL",
+            icon: "science"
+        },
+        {
+            group: "video",
+            name: "CCTV",
+            icon: "videocam"
+        },
+        {
+            group: "audio",
+            name: "PA SYSTEM",
+            icon: "campaign"
+        },
+        {
+            group: "vboxusers",
+            name: "SIMULATOR",
+            icon: "school"
+        },
+        {
+            group: "lpadmin",
+            name: "RECORDS",
+            icon: "folder"
+        }
     ]
     readonly property bool supervisor: groups.includes("wheel")
 
