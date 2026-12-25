@@ -44,18 +44,44 @@ Singleton {
 
     onBlurWantedChanged: applyBlur()
     Component.onCompleted: {
+        applyHeld();
+        applyLayout();
+    }
+
+    // Whether Hyprland reads a Lua config. Hyprland.usingLua is not known
+    // yet in Component.onCompleted (Quickshell asks Hyprland, and the
+    // answer comes a moment later without a signal), and Reserved asks it
+    // by an eval of its own: either one saying yes is enough
+    function takesLua(): bool {
+        return Hyprland.usingLua || Reserved.compositor;
+    }
+
+    // Everything here that waits for takesLua(): sent as the shell starts
+    // (which sends nothing yet, see above), again once Hyprland has
+    // answered Reserved's question (Quickshell's, asked first, is answered
+    // by then), and after every config reload. Without the second a login
+    // left Hyprland at its config's own blur, borders, plugin options and
+    // pointer speed until a setting changed or the config was read again
+    function applyHeld(): void {
         applyBlur();
         applyBorders();
         applyScram();
         applyFocus();
         applyPalm();
         applyShape();
-        applyLayout();
         applyPointer();
     }
 
+    Connections {
+        target: Reserved
+
+        function onDecidedChanged(): void {
+            root.applyHeld();
+        }
+    }
+
     function applyBlur(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available || !takesLua())
             return;
         Quickshell.execDetached(["hyprctl", "eval", blurWanted
             ? "_G.criticalityBlur = _G.criticalityBlur or hl.layer_rule({ name = \"criticality-blur\", "
@@ -95,7 +121,7 @@ Singleton {
     }
 
     function applyBorders(): void {
-        if (!bordersWanted || !available || !Hyprland.usingLua)
+        if (!bordersWanted || !available || !takesLua())
             return;
         bordersSet = true;
         Quickshell.execDetached(["hyprctl", "eval", bordersLua]);
@@ -130,7 +156,7 @@ Singleton {
     onScramLuaChanged: applyScram()
 
     function applyScram(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available || !takesLua())
             return;
         scramProbe.running = false;
         scramProbe.running = true;
@@ -155,7 +181,7 @@ Singleton {
     onFocusLuaChanged: applyFocus()
 
     function applyFocus(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available || !takesLua())
             return;
         Quickshell.execDetached(["hyprctl", "eval", focusLua]);
     }
@@ -183,7 +209,7 @@ Singleton {
     onShapeLuaChanged: applyShape()
 
     function applyShape(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available || !takesLua())
             return;
         Quickshell.execDetached(["hyprctl", "eval", shapeLua]);
     }
@@ -208,7 +234,7 @@ Singleton {
     onPalmLuaChanged: applyPalm()
 
     function applyPalm(): void {
-        if (!available || !Hyprland.usingLua)
+        if (!available || !takesLua())
             return;
         Quickshell.execDetached(["hyprctl", "eval", palmLua]);
     }
@@ -240,12 +266,10 @@ Singleton {
     }
 
     // Not held back until Hyprland is known to take Lua, as the others
-    // are: Quickshell learns that only a moment after the shell starts
-    // (Hyprland.usingLua is false in Component.onCompleted), and nothing
-    // here changes afterwards to send it then, so the rule would not be
-    // made until the setting changed or the config was read again, and
-    // the windows would float with the setting saying they tile. With
-    // hyprland.conf the eval fails at once and does nothing.
+    // are (applyHeld): Quickshell learns that only a moment after the
+    // shell starts, and the rule should be there before the shell's first
+    // windows open, not a moment after. With hyprland.conf the eval fails
+    // at once and does nothing.
     function applyLayout(): void {
         if (!available)
             return;
@@ -294,23 +318,10 @@ Singleton {
     }
 
     function applyPointer(): void {
-        if (!pointerWanted || !available || !Hyprland.usingLua)
+        if (!pointerWanted || !available || !takesLua())
             return;
         pointerSet = true;
         Quickshell.execDetached(["hyprctl", "eval", pointerLua]);
-    }
-
-    // Hyprland.usingLua is not known yet in Component.onCompleted and does
-    // not say when it is, so the speed held back there (a login starts
-    // Hyprland at its config's speed) goes out once Hyprland has answered
-    // Reserved's own question: Quickshell's, asked first, is answered by
-    // then. Sent twice, it does no harm
-    Connections {
-        target: Reserved
-
-        function onDecidedChanged(): void {
-            root.applyPointer();
-        }
     }
 
     // close a window (`selector` as the dispatchers take it, e.g.
@@ -828,14 +839,8 @@ Singleton {
             } else if (n === "configreloaded") {
                 devices.running = true;
                 animationsQuery.running = true;
-                root.applyBlur();
-                root.applyBorders();
-                root.applyScram();
-                root.applyFocus();
-                root.applyPalm();
-                root.applyShape();
+                root.applyHeld();
                 root.applyLayout();
-                root.applyPointer();
             }
         }
     }

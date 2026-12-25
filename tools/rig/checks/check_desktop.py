@@ -430,6 +430,24 @@ def check_summon_plan(rig):
     assert old == "dispatch setfloating %s; %s" % (a, old_front), old
 
 
+def check_settings_held_for_lua_are_sent_at_start(rig):
+    """What services/Hypr.qml sends over `hyprctl eval` only to a Hyprland
+    that reads Lua (the blur rule, the plugin's focus, palm and shape
+    options, the SCRAM's) goes out as the shell starts, with no setting
+    changed and no config read again. Hyprland.usingLua is not yet true as
+    Hypr.qml is made, so these waited for a first reload and a login kept
+    Hyprland's own."""
+    marks = ("criticalityBlur", "crit_focus", "crit_palm", "crit_shape", "crit_scram")
+
+    def missing(since):
+        said = json.loads(rig.ctl("evals"))[since:]
+        return [m for m in marks if not any(m in x for x in said)]
+
+    since = len(json.loads(rig.ctl("evals")))
+    rig.restart_shell()
+    rig.wait_for(lambda: not missing(since), 15, what="the evals held for Lua, sent as the shell starts")
+
+
 def check_shell_windows_tile(rig):
     """windows.tile: the shell's windows take a tile by default, and float
     with it off. Hyprland is told by rules made over `hyprctl eval` (the
