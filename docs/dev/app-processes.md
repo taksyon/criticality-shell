@@ -35,8 +35,9 @@ differ. Stage 2 starts from here.
   app roots at the top beside `shell.qml` (no links; the QML scanner
   scans the same tree once).
 - **Start time.** The grapher in the core: window up 0.14 s after the
-  IPC call. As its own process: window 0.41 to 0.59 s after the spawn,
-  IPC answering about 30 ms after that. A bare Quickshell root with one
+  IPC call. As its own process, from the spawn: window 0.39 to 0.40 s,
+  IPC answered by 0.36 to 0.38 s (one call takes 0.03 to 0.04 s), so
+  IPC is up a little before the window, not after it. A bare Quickshell root with one
   window takes 0.21 s; one with `Config`, `Colours` and a `Txt`, 0.31 s.
 - **Memory.** Opening the grapher grows the core by about 105 MB RSS,
   90 MB PSS (given back on close). The app process: 333 MB RSS, 170 to

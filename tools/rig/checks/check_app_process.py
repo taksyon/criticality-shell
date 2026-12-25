@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import time
 
-from rig import REPO, KnownBug, Rig, RigError, known_bug, netns_prefix, tool
+from rig import REPO, KnownBug, Rig, RigError, known_bug, netns_prefix, static, tool
 
 RIG = {"group": "app_process"}
 
@@ -24,10 +24,10 @@ RIG = {"group": "app_process"}
 # through them too)
 LINKS = ("config", "services", "components", "modules", "assets", "tools")
 TITLE = "Graphing calculator"
-# IPC targets only the core should have: ShellState's, whose global
-# shortcuts come with them
 # the Criticality plugin, seen from the app (the probe does not import it)
 PLUGIN = "root.make('import QtQml\\nimport Criticality\\nQtObject { readonly property bool ok: typeof Logger.warn === \\'function\\' }').ok"
+# IPC targets only the core should have: ShellState's, whose global
+# shortcuts come with them
 CORE_ONLY = ("launcher", "bar", "dashboard", "panels", "osd", "switcher", "settings")
 
 
@@ -60,14 +60,35 @@ def _start(rig, links=True, wait=True):
     log = os.path.join(rig.dir, "grapher.log")
     if os.path.exists(log):
         os.remove(log)
-    proc = rig._spawn("grapher", netns_prefix() + [wrapper], rig.env(), "grapher.log")
     app = Rig(attach=rig.dir)
     app.wrapper = wrapper
     app.shell_log = log
+    app.spawned = time.monotonic()
+    proc = rig._spawn("grapher", netns_prefix() + [wrapper], rig.env(), "grapher.log")
     if wait:
-        rig.wait_for(lambda: _window(rig, proc.pid), 30, what="the app's window", proc=proc)
-        rig.wait_for(lambda: app._ipc_raw(["show"], check=False).returncode == 0, 20, what="the app to answer IPC", proc=proc)
+        _wait_up(rig, proc, app)
     return proc, app
+
+
+def _wait_up(rig, proc, app, timeout=30, interval=0.1):
+    """Waits for the app's window and for its IPC, each looked for on every
+    round until it is seen, so neither waits on the other. Returns (window,
+    ipc): seconds from the spawn to the first round that saw the window,
+    and to the end of the first IPC call that was answered."""
+    seen = {}
+
+    def up():
+        if "window" not in seen and _window(rig, proc.pid):
+            seen["window"] = time.monotonic() - app.spawned
+        if "ipc" not in seen and app._ipc_raw(["show"], check=False, timeout=5).returncode == 0:
+            seen["ipc"] = time.monotonic() - app.spawned
+        return len(seen) == 2
+
+    try:
+        rig.wait_for(up, timeout, interval, what="the app's window and its IPC", proc=proc)
+    except RigError as e:
+        raise RigError("%s (seen: %s)" % (e, ", ".join(sorted(seen)) or "neither"))
+    return seen["window"], seen["ipc"]
 
 
 def _window(rig, pid):
@@ -106,6 +127,43 @@ def _bus_names(rig):
 
     names = [n for n in call("org.freedesktop.DBus.ListNames") if n not in ("array", "[", "]") and not n.startswith(":")]
     return {n: int(call("org.freedesktop.DBus.GetConnectionUnixProcessID", "string:" + n)[-1]) for n in names if n != "org.freedesktop.DBus"}
+
+
+@static
+def check_start_times_are_each_from_the_spawn():
+    """_wait_up on a made-up clock: IPC answering in the first round and
+    the window seen in the third come out as 0.1 s and 0.3 s from the
+    spawn, neither held back by waiting for the other first."""
+    clock = [5.0]
+
+    class Fake:
+        spawned = 5.0
+
+        def wait_for(self, predicate, timeout, interval, what=None, proc=None):
+            for _ in range(10):
+                clock[0] += 0.1
+                if predicate():
+                    return True
+            raise RigError("never")
+
+        def windows(self):
+            return [{"pid": 7}] if clock[0] >= 5.29 else []
+
+        def _ipc_raw(self, args, check=True, timeout=30):
+            return subprocess.CompletedProcess(args, 0 if clock[0] >= 5.09 else 1)
+
+    class Proc:
+        pid = 7
+
+    global time
+    real = time
+    time = type("Clock", (), {"monotonic": staticmethod(lambda: clock[0])})
+    try:
+        fake = Fake()
+        window, ipc = _wait_up(fake, Proc(), fake)
+    finally:
+        time = real
+    assert (round(window, 2), round(ipc, 2)) == (0.3, 0.1), (window, ipc)
 
 
 def check_app_root_needs_the_tree_beside_it(rig):
@@ -202,9 +260,10 @@ def check_app_holds_no_core_targets(rig):
 
 
 def check_app_memory_and_start(rig):
-    """Measures, for the docs: the grapher in the core (time to its window,
-    what the core grows by) against the grapher as its own process (time
-    to its window, its RSS and PSS). Fails only when either never comes."""
+    """Measures, for the docs: the grapher in the core (time from the IPC
+    call to its window, what the core grows by) against the grapher as its
+    own process (time from the spawn to its window and, apart, to its first
+    IPC answer; its RSS and PSS). Fails only when either never comes."""
     core = rig.shell_pid()
     time.sleep(2)
     idle = _memory(core)
@@ -217,10 +276,13 @@ def check_app_memory_and_start(rig):
     rig.ipc("grapher", "close")
     rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 20, what="the core's grapher shut")
     time.sleep(2)
-    t0 = time.monotonic()
-    proc, app = _start(rig)
+    proc, app = _start(rig, wait=False)
     try:
-        app_open = time.monotonic() - t0
+        app_open, app_ipc = _wait_up(rig, proc, app, interval=0.02)
+        # what one answered call costs, so the IPC figure can be read
+        t0 = time.monotonic()
+        app._ipc_raw(["show"])
+        ipc_call = time.monotonic() - t0
         time.sleep(3)
         mine, beside = _memory(proc.pid), _memory(core)
         targets = len(app.ipc_show())
@@ -228,7 +290,8 @@ def check_app_memory_and_start(rig):
             shortcuts = f.read().count("GlobalShortcut will not work")
     finally:
         _stop(proc)
-    return ("in the core: window %.2f s, core +%d MB RSS +%d MB PSS; own process: window %.2f s, RSS %d MB, PSS %d MB "
+    return ("in the core: window %.2f s, core +%d MB RSS +%d MB PSS; own process from its spawn: window %.2f s, "
+            "IPC answered %.2f s (one call takes %.2f s), RSS %d MB, PSS %d MB "
             "(core PSS beside it %d MB, so +%d MB PSS together); app makes %d IPC targets, %d global shortcuts"
-            % (core_open, with_grapher[0] - idle[0], with_grapher[1] - idle[1], app_open, mine[0], mine[1], beside[1],
-               mine[1] + beside[1] - idle[1], targets, shortcuts))
+            % (core_open, with_grapher[0] - idle[0], with_grapher[1] - idle[1], app_open, app_ipc, ipc_call, mine[0], mine[1],
+               beside[1], mine[1] + beside[1] - idle[1], targets, shortcuts))
