@@ -92,7 +92,8 @@ Each area links to its section of the [manual](docs/manual.md).
 - **Live reactor core logo** that spins up with CPU load, and SCRAMs when
   the machine runs hot.
 - **Workspaces as fuel assemblies**: hex cells that glow, count windows and
-  flash when something wants you; the rail runs round the hexes' sides to the new one.
+  flash when something wants you; the rail, one hex side long, runs round
+  the hexes' sides to the new one.
 - **Active window legend**, with a panel to float, pin or close it.
 - **Seven-segment shift clock**, with world clocks and wake alarms.
 - **Annunciator lamps**, dark while all is normal.

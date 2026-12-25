@@ -384,12 +384,15 @@ Item {
 
         // every hex on the plate, root's coordinates: the numbered cells
         // and, with the drawer out, the special ones where they come to rest
+        // (out at all: a route that leaves a special workspace starts among
+        // them while the drawer has yet to shut, and with no hexes round it
+        // would find no way and cut straight across the plate)
         function hexes(): var {
             const cs = root.cellSize;
             const out = [];
             for (let i = 0; i < root.ids.length; i++)
                 out.push(Qt.point(column.x + root.cellX(i, root.ids.length) + cs / 2, column.y + root.cellY(i) + cs / 2));
-            if (root.drawerWanted)
+            if (root.drawerWanted || root.drawer > 0)
                 for (let i = 0; i < root.specials.length; i++)
                     out.push(Qt.point(column.x + root.cellX(i, root.specials.length) + cs / 2, drawerBox.y + Tokens.s(11) + root.cellY(i) + cs / 2));
             return out;
@@ -489,8 +492,24 @@ Item {
             // the route keeps to the hexes' lines and takes one only where
             // nothing else crosses (the gap down to the special cells). A
             // bridge on the slant of no side is run as two legs that are:
-            // one up or down, one on a side's slant.
+            // one up or down, one on a side's slant. Neither leg may set off
+            // along its own cell's track: the line would come up that side
+            // and go back down it (or down the rail that stands there).
             const n = nodes.length;
+            const along = (c, M) => {
+                const C = nodes[c];
+                const bx = M.x - C.x, by = M.y - C.y;
+                const lb = Math.hypot(bx, by);
+                if (lb < 0.5)
+                    return false;
+                for (const o of [1, 5]) {
+                    const N = nodes[first[owner[c]] + (c - first[owner[c]] + o) % 6];
+                    const ax = N.x - C.x, ay = N.y - C.y;
+                    if ((ax * bx + ay * by) / (Math.hypot(ax, ay) * lb) > 0.99)
+                        return true;
+                }
+                return false;
+            };
             for (let i = 4; i < n; i++) {
                 for (let j = i + 1; j < n; j++) {
                     if (owner[i] === owner[j])
@@ -511,7 +530,7 @@ Item {
                     const h = Math.abs(dx) / Math.cos(Math.PI / 6) / 2;
                     const bends = [Qt.point(B.x, A.y + h), Qt.point(B.x, A.y - h), Qt.point(A.x, B.y - h), Qt.point(A.x, B.y + h)];
                     for (const M of bends) {
-                        if (!parallel(A, M) || !parallel(M, B) || blocked(A, M, -1) || blocked(M, B, -1))
+                        if (!parallel(A, M) || !parallel(M, B) || along(i, M) || along(j, M) || blocked(A, M, -1) || blocked(M, B, -1))
                             continue;
                         const m = add(M);
                         owner.push(-2);
@@ -556,7 +575,19 @@ Item {
                 p.unshift(p[0] === nodes[0] ? nodes[1] : nodes[0]);
                 p.push(reached === 2 ? nodes[3] : nodes[2]);
             } else {
-                p = [oldEnds[0], oldEnds[1], newEnds[0], newEnds[1]];
+                // No way round (cells on the move, a rail off the plate):
+                // straight there, but still on the sides' lines. On out of
+                // the old rail's far end, up or down past the new rail, and
+                // one slant across into its end; down one column, straight on.
+                const down = newEnds[0].y >= oldEnds[0].y;
+                const from = oldEnds[down ? 1 : 0];
+                const to = newEnds[down ? 1 : 0];
+                const rise = Math.abs(to.x - from.x) * Math.tan(Math.PI / 6);
+                p = [oldEnds[down ? 0 : 1], from];
+                if (rise < 0.5)
+                    p.push(newEnds[down ? 0 : 1], to);
+                else
+                    p.push(Qt.point(from.x, to.y + (down ? rise : -rise)), to, newEnds[down ? 0 : 1]);
             }
 
             const l = [];
@@ -578,8 +609,8 @@ Item {
             lastLen = l[l.length - 1];
             headP = 0;
             // a longer way round takes a little longer, within reason.
-            // Brisk: to the next cell it has landed in about four tenths of
-            // a second, across the plate in about seven tenths.
+            // Brisk: to the next cell it has landed in about a third of a
+            // second, across the plate in about six tenths.
             headRun.duration = Tokens.anim.normal * 1.3 * Math.max(1, Math.min(1.8, t / (cs * 2.5)));
             // (into a drawer still coming out: no sooner than the drawer
             // is there, or the line would land on a cell on the move)
