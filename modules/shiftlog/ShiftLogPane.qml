@@ -27,7 +27,8 @@ import qs.modules.settings
 //     under both, across the window, the to-dos hung as tag-out cards. In
 //     a window standing up they are one to a row, the most pressing first
 //     and, among equals, the newest; in one lying down they hang in groups
-//     by urgency, side by side, a group's cleared cards at its foot. A
+//     by urgency, one group under another, each a heading across the page
+//     and its cards in rows under it, its cleared cards last. A
 //     card has a
 //     title and, under it, a description if it was given one; its pencil
 //     key (or a click on the title) opens it to change the two and its
@@ -113,29 +114,20 @@ Item {
     // the log's side, from its leaves to its entry line: one height
     // whatever the window's, the page under it being the cards'
     readonly property real logHeight: Tokens.t(248)
-    // The cards in groups by urgency, side by side: in a window lying
-    // down. As many columns as have room for a row of a card's keys, four
-    // at the most (a group each); with fewer, the groups share them in
-    // their order, one under another.
+    // The cards in groups by urgency, one group under another: in a
+    // window lying down. A group is a heading the page's width and its
+    // cards in rows under it, as many to a row as have room for a row of
+    // a card's keys, the cards of a row one height.
     readonly property bool grouped: width > height
     readonly property real rackGap: Tokens.t(16)
-    readonly property int rackColumns: grouped ? Math.max(1, Math.min(ShiftLog.priorities.length, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap)))) : 1
-    // the rack: its columns, each a list of groups { key, name, cards }
-    // (standing up: one column, one group with no name, every card)
-    readonly property var racks: {
-        if (!grouped)
-            return [[{ key: "", name: "", cards: cards }]];
-        const groups = ShiftLog.priorities.slice().reverse().map(p => ({ key: p.key, name: p.name, cards: cards.filter(o => o.priority === p.key) }));
-        const cols = [];
-        for (let i = 0; i < rackColumns; i++)
-            cols.push([]);
-        groups.forEach((g, i) => cols[Math.floor(i * rackColumns / groups.length)].push(g));
-        return cols;
-    }
+    readonly property int rackColumns: grouped ? Math.max(1, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
+    // the rack's groups { key, name, cards }, the most pressing first
+    // (standing up: one group with no name, every card, one to a row)
+    readonly property var racks: grouped ? ShiftLog.priorities.slice().reverse().map(p => ({ key: p.key, name: p.name, cards: cards.filter(o => o.priority === p.key) })) : [{ key: "", name: "", cards: cards }]
     // a card's item, by its order's id (null: not on the rack)
     function cardItem(id: string): Item {
         const name = "card-" + id;
-        // (the rack's row, a column, a group, its cards)
+        // (the rack's list, a group, its rows, a card)
         const walk = (it, depth) => {
             if (it.objectName === name)
                 return it;
@@ -147,7 +139,7 @@ Item {
                 }
             return null;
         };
-        return walk(rackRow, 0);
+        return walk(rackList, 0);
     }
     // the work order being changed, by id, and what its card's fields
     // hold: kept here, since every card is made again when any order
@@ -1002,47 +994,72 @@ Item {
             x: left.x
             y: Math.max(left.y + left.height, right.y + right.height) + Tokens.t(16)
             width: page.width - Tokens.t(40)
-            height: Math.max(rackRow.height, Tokens.t(60))
+            // a card's width: the cards of a row share the rack's
+            readonly property real cardWidth: Math.floor((width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
 
-            Row {
-                id: rackRow
+            height: Math.max(rackList.height, Tokens.t(60))
 
-                spacing: win.rackGap
+            Column {
+                id: rackList
+
+                width: rack.width
+                spacing: Tokens.t(20)
 
                 Repeater {
                     model: win.racks
 
                     Column {
-                        id: rackCol
+                        id: group
 
                         required property var modelData
 
-                        width: Math.floor((rack.width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
-                        spacing: win.rackGap
+                        objectName: "group-" + modelData.key
+                        width: rack.width
+                        spacing: Tokens.t(8)
 
-                        Repeater {
-                            model: rackCol.modelData
+                        GroupHead {
+                            visible: group.modelData.key !== ""
+                            width: parent.width
+                            name: group.modelData.name
+                            tone: win.prioColour(group.modelData.key)
+                            cards: group.modelData.cards
+                        }
+                        Flow {
+                            id: groupRows
 
-                            Column {
-                                id: group
+                            // the height of the row a card is in: its
+                            // tallest card's own
+                            function rowHeight(i: int): real {
+                                const from = i - i % win.rackColumns;
+                                // (asked again as the cards are made)
+                                let most = made * 0;
+                                for (let k = from; k < from + win.rackColumns && k < groupCards.count; k++)
+                                    most = Math.max(most, groupCards.itemAt(k)?.own ?? 0);
+                                return most;
+                            }
 
-                                required property var modelData
+                            // how many times a card was made or went
+                            property int made: 0
 
-                                objectName: "group-" + modelData.key
-                                width: rackCol.width
-                                spacing: Tokens.t(8)
+                            visible: group.modelData.cards.length > 0
+                            width: parent.width
+                            // (standing up the cards are as close as
+                            // they were: there is nothing beside them)
+                            spacing: win.grouped ? win.rackGap : Tokens.t(8)
 
-                                GroupHead {
-                                    visible: group.modelData.key !== ""
-                                    width: parent.width
-                                    name: group.modelData.name
-                                    tone: win.prioColour(group.modelData.key)
-                                    cards: group.modelData.cards
-                                }
-                                Repeater {
-                                    model: group.modelData.cards
+                            Repeater {
+                                id: groupCards
 
-                                    Card {}
+                                model: group.modelData.cards
+                                onItemAdded: groupRows.made++
+                                onItemRemoved: groupRows.made++
+
+                                Card {
+                                    required property int index
+
+                                    width: rack.cardWidth
+                                    // (one to a row: its own, and nothing asked of the others)
+                                    height: win.rackColumns > 1 ? Math.max(own, groupRows.rowHeight(index)) : own
                                 }
                             }
                         }
@@ -1063,7 +1080,7 @@ Item {
     }
 
     // A group's heading on the rack lying down: a mark and the urgency's
-    // name in its colour, a rule to the column's end, and in a chip how
+    // name in its colour, a rule to the page's far side, and in a chip how
     // many hang there (how many were found, while a search has words).
     // With none it is dim, and says so under the rule.
     component GroupHead: Item {
@@ -1328,8 +1345,12 @@ Item {
         readonly property bool lit: ShiftLog.sought === modelData.id
         readonly property color tone: modelData.open ? win.prioColour(changing ? win.draftPriority : modelData.priority) : Colours.label
 
+        // the height its own writing asks for (on the rack it is its
+        // row's: the tallest card's of those beside it)
+        readonly property real own: Math.max(Tokens.t(76), body.implicitHeight + Tokens.t(20))
+
         width: parent?.width ?? 0
-        height: Math.max(Tokens.t(76), body.implicitHeight + Tokens.t(20))
+        height: own
         opacity: modelData.open ? 1 : 0.6
 
         // (made again while it was being changed: the keys back in it)

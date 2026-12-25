@@ -1015,6 +1015,13 @@ def _lit_all_over(rig, win, card, key):
     got = _boxes(rig, [key], card)[key]
     assert got, (card, key)
     rect = _rect(rig)
+    # (a key down the page, or one the page has gone past: into view first)
+    by = _bottom(got) + 12 - rect[3] if _bottom(got) + 12 > rect[3] else min(0, got[1] - 12)
+    if by:
+        page = "root.find(%s, 'objectName', 'shiftPage')" % PANE
+        rig.probe("(function(p) { p.contentY = Math.max(0, Math.min(p.contentHeight - p.height, p.contentY + (%d))); })(%s)" % (by, page))
+        got = _still(rig, lambda: _boxes(rig, [key], card)[key], "the key in view")
+        assert got[1] >= 0 and _bottom(got) <= rect[3], (card, key, got, rect)
     x0, y0 = rect[0] + got[0], rect[1] + got[1]
     w, h = got[2], got[3]
     lit = LIT_JS % (PANE, json.dumps(card), json.dumps(key))
@@ -1090,31 +1097,38 @@ def _inside(inner, outer):
 
 
 def _groups_lie(rig, win, what):
-    """Lying down: the groups side by side in as many columns as have
-    room, most pressing at the left, sharing a column in their order;
-    each card in its own group, newest first, a cleared one at the foot."""
+    """Lying down: the groups one under another, the most pressing at
+    the top, each the rack's whole width; a group's cards in rows under
+    its heading, as many to a row as have room, left to right, newest
+    first and a cleared one last, the cards of a row one height."""
     w = win["rect"][2]
     t40, t16, t350 = rig.probe("[Tokens.t(40), Tokens.t(16), Tokens.t(350)]")
-    cols = max(1, min(4, (w - t40 + t16) // (t350 + t16)))
+    cols = max(1, (w - t40 + t16) // (t350 + t16))
     assert rig.probe(PANE + ".grouped") is True, what
     assert rig.probe(PANE + ".rackColumns") == cols, (what, cols)
     got = _rack(rig)
+    rack = got["orderRack"]
     boxes = [got["group-" + g] for g in GROUPS]
     assert all(boxes), (what, got)
-    col = [i * cols // 4 for i in range(4)]
+    for g, b in zip(GROUPS, boxes):
+        assert b[0] == rack[0] and b[2] == rack[2], "%s: %s is not the rack's width: %s in %s" % (what, g, b, rack)
     for i in range(1, 4):
         a, b = boxes[i - 1], boxes[i]
-        if col[i] == col[i - 1]:
-            assert b[0] == a[0] and b[1] >= _bottom(a), "%s: %s is not under %s: %s %s" % (what, GROUPS[i], GROUPS[i - 1], a, b)
-        else:
-            assert b[0] >= a[0] + a[2] and b[1] == boxes[0][1], "%s: %s is not beside %s at the top: %s %s" % (what, GROUPS[i], GROUPS[i - 1], a, b)
+        assert b[1] >= _bottom(a), "%s: %s is not under %s: %s %s" % (what, GROUPS[i], GROUPS[i - 1], a, b)
+    wide = (rack[2] - t16 * (cols - 1)) // cols
     for g, ids in IN_GROUP.items():
         cards = [got["card-o%d" % i] for i in ids]
         assert all(cards), (what, g, got)
         for c in cards:
             assert _inside(c, got["group-" + g]), "%s: a card of %s is outside its group: %s %s" % (what, g, c, got["group-" + g])
-        tops = [c[1] for c in cards]
-        assert tops == sorted(tops) and len(set(tops)) == len(tops), "%s: the cards of %s are out of order: %s" % (what, g, tops)
+            assert c[2] == wide, "%s: a card of %s is %s wide, not %s" % (what, g, c[2], wide)
+        # in rows, left to right: the nth is in column n of row n over cols
+        rows = [cards[i:i + cols] for i in range(0, len(cards), cols)]
+        for n, row in enumerate(rows):
+            assert len({c[1] for c in row}) == 1 and len({c[3] for c in row}) == 1, "%s: a row of %s is not level, or not one height: %s" % (what, g, row)
+            assert [c[0] for c in row] == [rack[0] + k * (wide + t16) for k in range(len(row))], "%s: a row of %s is not left to right: %s" % (what, g, row)
+            if n:
+                assert row[0][1] >= _bottom(rows[n - 1][0]), "%s: a row of %s is not under the one before: %s" % (what, g, rows)
     return cols, got
 
 
@@ -1123,17 +1137,18 @@ def check_one_page_and_groups_by_urgency(rig):
     """The whole pane is one page: the header, the log and the cards go
     up together under a mouse wheel, and a card that is sought comes
     into view. The log's side keeps one height whatever the window's. In
-    a window lying down the cards hang in groups by urgency, side by side
-    under the log (four columns with room, the groups sharing fewer),
-    each heading with how many hang there, a cleared card at its group's
-    foot and not counted; standing up they are one to a row with no
-    headings. A card's description is in the labels' grey, a shade under
+    a window lying down the cards hang in groups by urgency, one group
+    under another, each a heading the page's width and its cards in rows
+    under it (as many to a row as there is room for, a row's cards one
+    height), each heading with how many hang there, a cleared card last
+    in its group and not counted; standing up they are one to a row with
+    no headings. A card's description is in the labels' grey, a shade under
     its title's."""
     mark = rig.mark()
     _fresh(rig, RACK)
     try:
         log_height = rig.probe("Tokens.t(248)")
-        # ---- lying down, wide: a column a group
+        # ---- lying down, wide: four cards to a row
         win = _sized_open(rig, (1700, 760))
         cols, got = _groups_lie(rig, win, "1700 x 760")
         assert cols == 4, cols
@@ -1145,7 +1160,7 @@ def check_one_page_and_groups_by_urgency(rig):
         says = "root.find(%s, 'objectName', 'cardSays').color" % PANE
         assert rig.probe("Qt.colorEqual(%s, Colours.label) && !Qt.colorEqual(%s, Colours.text)" % (says, says)) is True
         _shut(rig)
-        # ---- lying down, narrower: fewer columns, the groups sharing them
+        # ---- lying down, narrower: fewer cards to a row
         win = _sized_open(rig, (1130, 640))
         cols, got = _groups_lie(rig, win, "1130 x 640")
         assert 1 < cols < 4, cols
@@ -1188,8 +1203,9 @@ def check_one_page_and_groups_by_urgency(rig):
         cards = [got["card-" + i] for i in order]
         assert all(cards), got
         assert len({c[0] for c in cards}) == 1 and all(c[2] == got["orderRack"][2] for c in cards), cards
+        gap = rig.probe("Tokens.t(8)")
         for a, b in zip(cards, cards[1:]):
-            assert b[1] >= _bottom(a), "the cards are not one under another: %s" % cards
+            assert b[1] == _bottom(a) + gap, "the cards are not one under another, %s apart: %s" % (gap, cards)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("ShiftLog.sought = ''")
