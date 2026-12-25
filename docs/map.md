@@ -529,7 +529,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `ScratchWindow.qml`: The scratch pad: a text turned to or from base64 and URL encoding, or a piece of JSON laid out or packed (Instruments.convert)
 - `SoundTrimDeck.qml`: The sound trimmer's deck (SoundTrimWindow.qml): a sound file's waveform with a handle at each end
 - `SoundTrimPlayer.qml`: The sound trimmer's player (SoundTrimDeck.qml)
-- `SoundTrimWindow.qml`: THE SOUND TRIMMER: a sound file with its two ends cut off
+- `SoundTrimWindow.qml`: THE SOUND TRIMMER: a sound file with its two ends cut off, and spans cut out of the middle if wanted
 - `Toolbox.qml`: The tool rack: a plate that floats up in the middle of the screen with the desk's small instruments on it, a key each: 1 SCREENSHOT the frozen ...
 - `TrimDeck.qml`: The trimmer's deck (TrimWindow.qml): the video, a strip of its frames with a handle at each end, and the keys
 - `TrimWindow.qml`: TRIM VIDEO, the video trimmer: a video with its two ends cut off

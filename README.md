@@ -275,7 +275,8 @@ flicker of bad signal before they lock on.
   ruler, magnifier, a picture viewer for ~/Pictures, checksums, a regex
   tester, a unit and time zone converter, TRIM VIDEO and TRIM SOUND
   (cut the ends off a video or a sound file; TRIM SOUND can LOOP what is
-  kept while you set the handles) and more.
+  kept while you set the handles, and cut spans dragged out of the middle,
+  which PLAY then skips) and more.
   ([manual](docs/manual.md#tool-rack))
 - **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
   ([manual](docs/manual.md#screenshots))

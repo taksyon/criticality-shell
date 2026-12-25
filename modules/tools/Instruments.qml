@@ -237,18 +237,23 @@ printf '%s' "$out"`
     // cut off may be lost that way, so it takes only a file that holds
     // the one sound and no more than cover pictures beside it (which it
     // keeps): a video would lose its picture, a second track would go.
-    // The deck asks first.
-    function cutSound(file: string, start: real, length: real, fade: bool, mode: string): void {
+    // The deck asks first. `pieces`, when there are cuts inside what is
+    // kept, are the [from, to] seconds (from `start`) that stay: they are
+    // joined end to end with no crossfade, so the copy is exactly as long
+    // as they are, and each side of a join fades over 5 ms so that it
+    // does not click ([] keeps all of `length`).
+    function cutSound(file: string, start: real, length: real, fade: bool, mode: string, pieces: var): void {
         if (soundCutter.running || !file || length <= 0)
             return;
         soundCutSource = file;
-        soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask"];
+        const kept = (pieces ?? []).filter(p => p[1] > p[0]).map(p => p[0].toFixed(3) + ":" + p[1].toFixed(3)).join(" ");
+        soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask", kept];
         soundCutter.running = true;
     }
 
     readonly property string soundCutScript: `
 command -v ffmpeg >/dev/null || exit 127
-src=$1 start=$2 len=$3 fade=$4 mode=$5
+src=$1 start=$2 len=$3 fade=$4 mode=$5 pieces=$6
 [ -f "$src" ] || exit 2
 shown=$src
 [ "$mode" = self ] && src=$(readlink -f -- "$src")
@@ -328,7 +333,34 @@ pid=
 trap 'rm -f -- "$tmp"' EXIT
 # stopped, it stops ffmpeg first, then takes the half-made file away
 trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid"; exit 1' TERM INT HUP
-ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 $pics -map_metadata 0 $enc $af "$tmp" &
+if [ -n "$pieces" ]; then
+    # the pieces that stay, each trimmed from its own copy of the sound
+    # (atrim is exact to the sample), faded 5 ms at the joins, then end
+    # to end, and FADE over the whole
+    graph=$(awk -v p="$pieces" -v fade="$fade" 'BEGIN {
+        n = split(p, s, " "); j = 0.005; total = 0
+        g = "[0:a:0]asplit=" n
+        for (i = 1; i <= n; i++) g = g "[s" i "]"
+        for (i = 1; i <= n; i++) {
+            split(s[i], e, ":"); d = e[2] - e[1]; total += d
+            g = g sprintf(";[s%d]atrim=start=%.3f:end=%.3f,asetpts=PTS-STARTPTS", i, e[1], e[2])
+            if (i > 1 && d > 2 * j) g = g sprintf(",afade=t=in:d=%.3f", j)
+            if (i < n && d > 2 * j) g = g sprintf(",afade=t=out:st=%.3f:d=%.3f", d - j, j)
+            g = g "[p" i "]"
+        }
+        g = g ";"
+        for (i = 1; i <= n; i++) g = g "[p" i "]"
+        g = g "concat=n=" n ":v=0:a=1"
+        if (fade == 1) {
+            f = total / 4; if (f > 0.5) f = 0.5
+            g = g sprintf(",afade=t=in:d=%.3f,afade=t=out:st=%.3f:d=%.3f", f, total - f, f)
+        }
+        print g "[out]"
+    }')
+    ffmpeg -v error -nostdin -y -ss "$start" -t "$len" -i "$src" -filter_complex "$graph" -map "[out]" $pics -map_metadata 0 $enc "$tmp" &
+else
+    ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:a:0 $pics -map_metadata 0 $enc $af "$tmp" &
+fi
 pid=$!
 wait "$pid" || exit 4
 pid=

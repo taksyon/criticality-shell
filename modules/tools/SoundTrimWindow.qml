@@ -7,7 +7,8 @@ import qs.config
 import qs.services
 import qs.components
 
-// THE SOUND TRIMMER: a sound file with its two ends cut off. With no file
+// THE SOUND TRIMMER: a sound file with its two ends cut off, and spans
+// cut out of the middle if wanted. With no file
 // it lists the sound files on disk (MediaPicker.qml: the XDG music
 // directory, the recordings, your own sounds and the downloads, newest
 // first) and takes a path typed or pasted in; with one it is the deck

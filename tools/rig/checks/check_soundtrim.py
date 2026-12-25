@@ -2,7 +2,8 @@
 """The sound trimmer (modules/tools/SoundTrimWindow.qml and its deck): the
 tool rack's key opens it, its list finds a sound file, the waveform is
 read, the handles move by keys, SAVE writes a copy of the right length
-and leaves the file alone, a name in the way is asked about, Escape
+and leaves the file alone, spans dragged between the handles are cut
+out of it and skipped in play, a name in the way is asked about, Escape
 leaves the window open, and IPC opens it on a file. Then what a review
 found: a read left stops its ffmpeg, a cut or a fault of one file is not
 said of another, the recordings' sound, a name with no ending, a folder
@@ -11,7 +12,8 @@ it can't write in, and a relative path.
 The test sound is a tone made with ffmpeg in the rig's home: six seconds,
 loud but for a quiet second from 2 s to 3 s. The rig has no sound, so
 playing is checked by its state alone (the player runs, its position
-goes on, it stops at the end handle, or goes round with LOOP lit)."""
+goes on, it stops at the end handle, or goes round with LOOP lit, and
+skips the spans cut out between the handles)."""
 
 import hashlib
 import json
@@ -19,6 +21,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 
 from rig import RigError, Skip
@@ -702,6 +705,148 @@ def check_loop_goes_round_and_follows_the_handles(rig):
         try:
             rig.probe("(d => { if (d) { d.loop = false; d.fade = false; } })(%s)" % DECK)
             rig.probe("(l => { if (l) l.active = true; })(%s)" % PLAYER)
+        except RigError:
+            pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def _strip_point(rig, ms):
+    """Where on the screen the waveform is at `ms` into the file."""
+    expr = "(s => { const p = s.mapToItem(null, s.at(%d), s.height / 2); return [p.x, p.y]; })(root.find(%s, 'objectName', 'soundTrimStrip'))" % (ms, PANE)
+    at = rig.probe(expr)
+    x, y = _rect(rig)[:2]
+    return round(x + at[0]), round(y + at[1])
+
+
+def _drag_strip(rig, a, b, shift=False):
+    """A drag along the waveform from `a` to `b` milliseconds, with Shift
+    held through it when asked (a wtype run of its own holds it)."""
+    start, end = _strip_point(rig, a), _strip_point(rig, b)
+    if not shift:
+        rig.drag(start, end)
+        return
+    held = threading.Thread(target=rig._wtype, args=(["-M", "shift", "-s", "1600", "-m", "shift"],))
+    held.start()
+    try:
+        time.sleep(0.5)
+        rig.drag(start, end)
+    finally:
+        held.join(10)
+
+
+def _near(spans, want, by=60):
+    """`spans` are `want`, each end within `by` milliseconds."""
+    return spans is not None and len(spans) == len(want) and all(abs(a - c) <= by and abs(b - d) <= by for (a, b), (c, d) in zip(spans, want))
+
+
+def check_spans_are_cut_out_on_save(rig):
+    """A drag between the handles marks a span to cut out (struck through
+    on the waveform), another drag puts one in its place, a Shift-drag
+    adds one, C clears them and a click on one takes it back. SAVE joins
+    what is left: the copy is as long as what is kept less the spans, and
+    the quiet second, cut out, is not in it."""
+    path = _tone(rig)
+    _clear(path)
+    out = os.path.splitext(path)[0] + "-trim.wav"
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.setOut(5500)" % DECK)
+        _click_in(rig, win)
+        spans = "d.spans"
+        _drag_strip(rig, 4000, 4500)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[4000, 4500]]), 5, what="a span from 4 s to 4.5 s")
+        assert rig.spot("text", "CUT OUT", top=PANE), "no CUT OUT reading"
+        # a plain drag puts its span in place of the others
+        _drag_strip(rig, 1900, 3100)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100]]), 5, what="the span in place of the first")
+        # with Shift, it adds one
+        _drag_strip(rig, 4000, 4500, shift=True)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100], [4000, 4500]]), 5, what="a second span added with Shift")
+        # a drag from inside what is kept stops at the handles
+        _drag_strip(rig, 5000, 5900, shift=True)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100], [4000, 4500], [5000, 5500]]), 5, what="a third span, up to the end handle")
+        # a click on a span takes it back out of the cut
+        x, y = _strip_point(rig, 5250)
+        rig.click(x, y)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100], [4000, 4500]]), 5, what="the third span taken back")
+        assert _deck(rig, "[d.inAt, d.outAt]") == [1000, 5500], "a drag or click on a span moved a handle"
+        # C clears them all
+        _click_in(rig, win)
+        rig.key_until("c", lambda: _deck(rig, spans) == [], what="C to clear the spans")
+        _drag_strip(rig, 1900, 3100)
+        rig.wait_for(lambda: len(_deck(rig, spans)) == 1, 5, what="a span again")
+        _drag_strip(rig, 4000, 4500, shift=True)
+        rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100], [4000, 4500]]), 5, what="the two spans again")
+        got = _deck(rig, spans)
+        kept = 4500 - sum(b - a for a, b in got)
+        assert _deck(rig, "d.keptLength") == kept, _deck(rig, "d.keptLength")
+        _click_in(rig, win)
+        rig.key_until("ctrl+s", lambda: os.path.exists(out), timeout=10, what="the copy written")
+        rig.wait_for(lambda: _deck(rig, "d.saved") == out, 10, what="the deck to say it is saved")
+        length = _length(rig, out)
+        assert abs(length - kept / 1000) < 0.01, "the copy is %.3f s, not %.3f s (4.5 s kept less the spans %r)" % (length, kept / 1000, got)
+        # (the quiet second, from 2 s to 3 s, lay inside the first span)
+        loud = _peak(rig, out, 0, length)
+        quietest = min(_peak(rig, out, t / 10, 0.1) for t in range(int(length * 10)))
+        assert quietest > loud - 6, "a stretch of the copy is %.1f dB under the rest: the quiet second is still in it" % (loud - quietest)
+    finally:
+        try:
+            rig.probe("(d => { if (d) d.cuts = []; })(%s)" % DECK)
+        except RigError:
+            pass
+        _shut(rig)
+        _clear(path)
+    _errors(rig, mark)
+
+
+def check_play_skips_the_spans(rig):
+    """PLAY goes over a span cut out, and on to the end handle; a span up
+    to the end handle ends it there, and one from the start handle is
+    where it begins. With LOOP lit it goes round and still skips them."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        if not _deck(rig, "d.canPlay"):
+            raise Skip("no Qt Multimedia in the package: PLAY is not there")
+        rig.probe("%s.setIn(1000)" % DECK)
+        rig.probe("%s.setOut(3500)" % DECK)
+        _deck(rig, "d.cuts = [[1500, 2500]]")
+        _click_in(rig, win)
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing")
+        seen = _positions(rig, 2.5)
+        heard = [at for p, at in seen if p]
+        assert not [at for at in heard if 1650 <= at <= 2400], "it played the span cut out: %r" % seen
+        assert any(at < 1500 for at in heard) and any(at > 2500 for at in heard), "it did not play both sides of the span: %r" % seen
+        assert seen[-1][0] is False, "it did not stop: %r" % seen
+        assert 3400 <= _deck(rig, "d.at") <= 4000, "it stopped at %d, not at the end handle" % _deck(rig, "d.at")
+        # a span up to the end handle ends it there; one from the start
+        # handle is where it begins
+        _deck(rig, "d.cuts = [[1000, 1600], [2800, 3500]]")
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing again")
+        seen = _positions(rig, 2)
+        heard = [at for p, at in seen if p]
+        assert heard and min(heard) >= 1550, "it played the span from the start handle: %r" % seen
+        assert seen[-1][0] is False and max(heard) <= 3150, "it played on into the span to the end handle: %r" % seen
+        # LOOP goes round, and skips the span every round
+        _deck(rig, "d.cuts = [[1500, 2500]]")
+        _press(rig, "LOOP", lambda: _deck(rig, "d.loop") is True, "LOOP lit")
+        _click_in(rig, win)
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it looping")
+        # (1.5 s a round)
+        seen = _positions(rig, 5)
+        assert all(p for p, _ in seen), "the loop stopped: %r" % seen
+        assert not [at for _, at in seen if 1650 <= at <= 2400], "the loop played the span cut out: %r" % seen
+        assert _wraps(seen) >= 2, "it went round %d times in 5 s: %r" % (_wraps(seen), seen)
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is False, what="Space to stop the loop")
+    finally:
+        try:
+            rig.probe("(d => { if (d) { d.loop = false; d.cuts = []; } })(%s)" % DECK)
         except RigError:
             pass
         _shut(rig)

@@ -11,10 +11,12 @@ import qs.components
 // The sound trimmer's deck (SoundTrimWindow.qml): a sound file's waveform
 // with a handle at each end. What lies between the handles is kept; the
 // rest is dimmed and goes. Drag a handle, click to bring the nearer one
-// there, or move the one that is lit with the arrows. PLAY plays what is
-// kept, from the start handle; with LOOP lit it goes round and round, and
-// follows the handles as they move, until stopped or unlit. SAVE writes
-// <name>-trim beside the file and asks before it replaces one
+// there, or move the one that is lit with the arrows. A drag between the
+// handles marks a span to cut out of what is kept (with Shift, one more);
+// the pieces either side are joined on save. PLAY plays what is kept,
+// from the start handle, over the spans; with LOOP lit it goes round and
+// round, and follows the handles as they move, until stopped or unlit.
+// SAVE writes <name>-trim beside the file and asks before it replaces one
 // (Instruments.cutSound). SAVE OVER cuts the file itself, once it has
 // asked, and then shows what is left of it. FADE fades the two ends in
 // and out.
@@ -24,8 +26,8 @@ import qs.components
 // file never holds the shell up. The player is loaded by name
 // (SoundTrimPlayer.qml): without Qt Multimedia only PLAY is missing.
 //   Space play, stop · Tab the other handle · ←/→ move it a tenth of a
-//   second (Shift: a second) · R reset · F fade · L loop · Ctrl+S save ·
-//   Escape stops playing, or the question
+//   second (Shift: a second) · C clear the spans · R reset · F fade ·
+//   L loop · Ctrl+S save · Escape stops playing, or the question
 Item {
     id: root
 
@@ -49,6 +51,34 @@ Item {
     // end handle until its seek takes are the old round's, not a new one
     property bool rounding: false
     readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
+    // the spans marked to be cut out, [from, to] in milliseconds, as they
+    // were drawn (in any order, over each other, past the handles)
+    property var cuts: []
+    // what of them is cut: inside the handles, in order, none touching
+    readonly property var spans: {
+        const s = cuts.map(c => [Math.max(inAt, Math.min(c[0], c[1])), Math.min(outAt, Math.max(c[0], c[1]))]).filter(c => c[1] - c[0] >= 1).sort((a, b) => a[0] - b[0]);
+        const out = [];
+        for (const c of s) {
+            const last = out[out.length - 1];
+            if (last && c[0] <= last[1])
+                last[1] = Math.max(last[1], c[1]);
+            else
+                out.push(c);
+        }
+        return out;
+    }
+    readonly property real cutLength: spans.reduce((n, c) => n + c[1] - c[0], 0)
+    // what the copy will be, in milliseconds
+    readonly property real keptLength: outAt - inAt - cutLength
+    // where playing ends: the end handle, or the start of a span up to it
+    readonly property real playEnd: spans.length && spans[spans.length - 1][1] >= outAt ? spans[spans.length - 1][0] : outAt
+    // something to save: the ends cut, a span cut out, or a fade, and
+    // enough left
+    readonly property bool changed: (trimmed || fade || spans.length > 0) && keptLength >= least
+    // the end of the last span skipped in this round of play: a seek that
+    // lands short of it, as one in a compressed file may, plays on rather
+    // than seeking again
+    property real passed: -1
     // the least that can be kept
     readonly property real least: Math.min(100, total)
     // a file in the way of the save, while it asks what to do
@@ -70,12 +100,16 @@ Item {
     // why it can't play this file ("" while it can)
     readonly property string fault: canPlay ? player.item?.fault ?? "" : ""
     // the fade, in milliseconds, as the cut makes it
-    readonly property real fadeLength: Math.min(500, (outAt - inAt) / 4)
+    readonly property real fadeLength: Math.min(500, keptLength / 4)
 
     signal picking
 
     // (the question was about the cut as it then was)
     onFadeChanged: asking = false
+    onCutsChanged: {
+        clash = "";
+        asking = false;
+    }
     // a start handle moved past the playhead takes a loop along. Only a
     // move does: a seek that lands a little short of the handle, as one
     // in a compressed file may, plays on from there
@@ -104,6 +138,7 @@ Item {
     function reset(): void {
         inAt = 0;
         outAt = total;
+        cuts = [];
         clash = "";
         asking = false;
     }
@@ -123,11 +158,55 @@ Item {
         begin();
     }
 
-    // play from the start handle (a loop's every round starts here)
+    // play from the start handle (a loop's every round starts here), or
+    // from the end of a span cut from there
     function begin(): void {
+        const from = spans.length && spans[0][0] <= inAt ? spans[0][1] : inAt;
+        if (from >= playEnd)
+            return;
+        passed = from;
         // (faded in, it begins silent)
         player.item.volume = fade && fadeLength > 0 ? 0 : 1;
-        player.item.play(inAt);
+        player.item.play(from);
+    }
+
+    // over a span, to where the sound goes on
+    function skip(): void {
+        if (playing)
+            player.item.play(passed);
+    }
+
+    // how far into the copy `ms` of the file is
+    function heard(ms: real): real {
+        return spans.reduce((t, c) => t - Math.max(0, Math.min(ms, c[1]) - c[0]), ms - inAt);
+    }
+
+    // the stretches that stay, in seconds from the start handle, for the
+    // cut ([] with no span cut out)
+    function pieces(): var {
+        if (!spans.length)
+            return [];
+        const out = [];
+        let from = inAt;
+        for (const c of spans) {
+            if (c[0] > from)
+                out.push([(from - inAt) / 1000, (c[0] - inAt) / 1000]);
+            from = c[1];
+        }
+        if (outAt > from)
+            out.push([(from - inAt) / 1000, (outAt - inAt) / 1000]);
+        return out;
+    }
+
+    // a span drawn by a drag, added to the others (`more`) or in place of
+    // them
+    function mark(a: real, b: real, more: bool, base: var): void {
+        cuts = (more ? base : []).concat([[Math.round(Math.min(a, b)), Math.round(Math.max(a, b))]]);
+    }
+
+    // the span at `ms` taken back out of the cut
+    function unmark(ms: real): void {
+        cuts = spans.filter(c => ms < c[0] || ms > c[1]);
     }
 
     // a loop's next round, if it still loops
@@ -139,13 +218,13 @@ Item {
     // `mode` as Instruments.cutSound takes it: "ask", "over", "next" or
     // "self" (the file itself, which SAVE OVER asks about first)
     function save(mode: string): void {
-        if (!ready || !(trimmed || fade) || Instruments.soundTrimBusy || (mode === "self" && !own))
+        if (!ready || !changed || Instruments.soundTrimBusy || (mode === "self" && !own))
             return;
         stop();
         clash = "";
         asking = false;
         saved = "";
-        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode);
+        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode, pieces());
     }
 
     // the file itself was cut: what is left of it is read and played, the
@@ -156,6 +235,7 @@ Item {
         total = 0;
         peaks = [];
         note = "";
+        cuts = [];
         inAt = 0;
         outAt = 0;
         if (canPlay)
@@ -178,6 +258,8 @@ Item {
             nudge(shift ? 1000 : 100);
         else if (k === Qt.Key_R && ready)
             reset();
+        else if (k === Qt.Key_C && !(event.modifiers & Qt.ControlModifier) && cuts.length)
+            cuts = [];
         else if (k === Qt.Key_F)
             fade = !fade;
         else if (k === Qt.Key_L && canPlay)
@@ -247,6 +329,7 @@ Item {
         asking = false;
         saved = "";
         held = "in";
+        cuts = [];
         inAt = 0;
         outAt = 0;
         look();
@@ -269,8 +352,8 @@ Item {
         }
     }
 
-    // stops at the end handle, or goes round to the start one, and fades
-    // as the cut will
+    // stops at the end handle, or goes round to the start one, skips the
+    // spans cut out, and fades as the cut will
     Connections {
         target: root.canPlay ? player.item : null
 
@@ -279,7 +362,7 @@ Item {
                 return;
             // (only the end handle sends a loop round, once each time it
             // gets there: where a seek lands is never a reason to seek)
-            if (root.at >= root.outAt) {
+            if (root.at >= root.playEnd) {
                 if (!root.loop)
                     root.stop();
                 else if (!root.rounding) {
@@ -291,8 +374,16 @@ Item {
                 return;
             }
             root.rounding = false;
-            const f = root.fadeLength;
-            player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, (root.at - root.inAt) / f, (root.outAt - root.at) / f)) : 1;
+            // (each span once a round, so that a seek landing short of
+            // its end is not a reason to seek again)
+            const over = root.spans.find(c => root.at >= c[0] && root.at < c[1] && c[1] > root.passed);
+            if (over) {
+                root.passed = over[1];
+                Qt.callLater(root.skip);
+                return;
+            }
+            const f = root.fadeLength, t = root.heard(root.at);
+            player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, t / f, (root.keptLength - t) / f)) : 1;
         }
         // the end of the file, with the end handle there: round again
         function onEnded(): void {
@@ -449,6 +540,32 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 border.color: Colours.coolant
                 border.width: 2
             }
+            // the spans cut out: dimmed as what goes, and struck through
+            Repeater {
+                model: root.ready ? root.spans : []
+
+                Rectangle {
+                    required property var modelData
+
+                    x: strip.at(modelData[0])
+                    width: Math.max(1, strip.at(modelData[1]) - x)
+                    height: parent.height
+                    color: Colours.alpha(Colours.crust, 0.7)
+                    border.color: Colours.hazard
+                    border.width: 1
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.alpha(Colours.hazard, 0.18)
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 2
+                        color: Colours.hazard
+                    }
+                }
+            }
             // the handles: the one the arrows move is lit
             Repeater {
                 model: ["in", "out"]
@@ -488,6 +605,15 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 enabled: root.ready && !Instruments.soundTrimBusy
                 cursorShape: Qt.PointingHandCursor
 
+                // what the press does: "handle" (the nearer one comes to
+                // it, and follows), "" (between the handles, until it is a
+                // click or a drag), "span" (a drag marking a span)
+                property string doing: ""
+                property real pressX: 0
+                property bool more: false
+                // the spans there were before a drag that adds one
+                property var before: []
+
                 function ms(mx: real): real {
                     return Math.max(0, Math.min(1, (mx + anchors.margins) / strip.width)) * root.total;
                 }
@@ -498,17 +624,57 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                         root.setOut(ms(mx));
                 }
                 // the nearer handle takes the press, and comes to it
-                onPressed: mouse => {
-                    Sounds.play("tick");
-                    const x = mouse.x + anchors.margins;
+                function grab(mx: real): void {
+                    doing = "handle";
+                    const x = mx + anchors.margins;
                     const dIn = Math.abs(x - strip.at(root.inAt)), dOut = Math.abs(x - strip.at(root.outAt));
                     root.held = dIn < dOut || (dIn === dOut && x < strip.at(root.inAt)) ? "in" : "out";
                     // (a loop plays on, and follows the handle)
                     if (!root.loop)
                         root.stop();
-                    drag(mouse.x);
+                    drag(mx);
                 }
-                onPositionChanged: mouse => drag(mouse.x)
+                function clamp(ms: real): real {
+                    return Math.max(root.inAt, Math.min(root.outAt, ms));
+                }
+                // on a handle's grip, or outside what is kept, a press is
+                // the handle's; between the handles it waits to see
+                onPressed: mouse => {
+                    Sounds.play("tick");
+                    const x = mouse.x + anchors.margins;
+                    if (x <= strip.at(root.inAt) + strip.grip / 2 || x >= strip.at(root.outAt) - strip.grip / 2) {
+                        grab(mouse.x);
+                        return;
+                    }
+                    doing = "";
+                    pressX = mouse.x;
+                    more = !!(mouse.modifiers & Qt.ShiftModifier);
+                    before = root.cuts;
+                }
+                onPositionChanged: mouse => {
+                    if (doing === "handle")
+                        drag(mouse.x);
+                    else if (doing === "span" || Math.abs(mouse.x - pressX) >= Tokens.s(4)) {
+                        doing = "span";
+                        root.mark(clamp(ms(pressX)), clamp(ms(mouse.x)), more, before);
+                    }
+                }
+                // a click between the handles takes a span there back
+                // out of the cut, or else brings the nearer handle there
+                onReleased: mouse => {
+                    if (doing === "span")
+                        root.cuts = root.spans;
+                    if (doing !== "") {
+                        doing = "";
+                        return;
+                    }
+                    const at = ms(mouse.x);
+                    if (root.spans.some(c => at >= c[0] && at <= c[1]))
+                        root.unmark(at);
+                    else
+                        grab(mouse.x);
+                    doing = "";
+                }
             }
         }
 
@@ -524,7 +690,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 spacing: Tokens.s(18)
 
                 Repeater {
-                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["KEPT", root.outAt - root.inAt, ""], ["OF", root.total, ""], ["AT", root.at, "playing"]]
+                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["CUT OUT", root.cutLength, "spans"], ["KEPT", root.keptLength, ""], ["OF", root.total, ""], ["AT", root.at, "playing"]]
 
                     Row {
                         id: reading
@@ -532,7 +698,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                         required property var modelData
                         readonly property string handle: modelData[2]
 
-                        visible: handle !== "playing" || root.playing
+                        visible: (handle !== "playing" || root.playing) && (handle !== "spans" || root.spans.length > 0)
                         spacing: Tokens.s(6)
 
                         Txt {
@@ -590,19 +756,24 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.fade = !root.fade
                 }
                 Key {
-                    enabled: root.trimmed
+                    enabled: root.trimmed || root.cuts.length > 0
                     text: "RESET"
                     onClicked: root.reset()
                 }
                 Key {
-                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy && !root.clash && !root.asking
+                    visible: root.spans.length > 0
+                    text: "CLEAR SPANS"
+                    onClicked: root.cuts = []
+                }
+                Key {
+                    enabled: root.ready && root.changed && !Instruments.soundTrimBusy && !root.clash && !root.asking
                     lamp: Colours.coolant
                     text: Instruments.soundTrimBusy ? "SAVING" : "SAVE"
                     onClicked: root.save("ask")
                 }
                 Key {
                     visible: root.own && !root.clash && !root.asking
-                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy
+                    enabled: root.ready && root.changed && !Instruments.soundTrimBusy
                     lamp: Colours.hazard
                     text: "SAVE OVER"
                     onClicked: {
@@ -612,7 +783,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 }
                 Key {
                     visible: root.asking
-                    enabled: root.ready && (root.trimmed || root.fade) && !Instruments.soundTrimBusy
+                    enabled: root.ready && root.changed && !Instruments.soundTrimBusy
                     lamp: Colours.hazard
                     text: "SAVE OVER IT"
                     onClicked: root.save("self")
@@ -648,7 +819,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 wrapMode: Text.WordWrap
                 label: true
                 color: root.clash || root.asking ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
+                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · DRAG BETWEEN THE HANDLES CUTS A SPAN OUT (SHIFT: ONE MORE) · C CLEARS · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
             }
         }
     }

@@ -4387,7 +4387,7 @@ so and the rest of the shell is as it was.
 ### Sound trimmer
 
 The twin of [TRIM VIDEO](#trim-video) for sound: a window that cuts the two ends off a sound
-file and nothing more. It opens from TRIM SOUND on the tool rack or the
+file, and spans out of its middle if you want, and nothing more. It opens from TRIM SOUND on the tool rack or the
 [apparatus rack](#apparatus-rack), as
 `:soundtrim` in the launcher, or on any file:
 
@@ -4409,12 +4409,25 @@ or a second click opens one; so does Enter on a path typed or pasted into
 the field above the list, and a file dropped on the window.
 
 The file shows as its waveform, with a handle at each end. What lies
-between the handles is kept; the rest is dimmed. Drag a handle, or click
-and the nearer one comes there. The handle that is lit is the one the
-arrow keys move; Tab, or a click on START or END, lights the other. The
-readings give both ends, what is kept and the whole length. PLAY plays
-what is kept, from the start handle, with a playhead, and stops at the
-end handle. With LOOP lit it goes round instead: back to the start handle
+between the handles is kept; the rest is dimmed. Drag a handle (press on
+it, or outside the handles), or click and the nearer one comes there. The
+handle that is lit is the one the arrow keys move; Tab, or a click on
+START or END, lights the other. The readings give both ends, what is
+kept and the whole length. PLAY plays what is kept, from the start
+handle, with a playhead, and stops at the end handle.
+
+To take something out of the middle as well, drag across it between the
+handles: the span is dimmed and struck through in amber, and is cut out
+when you save. A plain drag marks a span in place of the ones there
+were; hold Shift as you drag to add one more. A click on a span takes it
+back, C or CLEAR SPANS takes them all back, and R (RESET) takes them back
+with the handles. CUT OUT reads how much the spans take, and KEPT what
+is left. PLAY goes over the spans, as the copy will, and LOOP skips them
+every round. On save the pieces either side of each span are joined end
+to end, with no crossfade, so the copy is exactly as long as KEPT says;
+each side of a join fades over 5 ms, too short to hear as a gap, so that
+the join does not click. There is no undo for the spans: a click on one
+takes back just that one. With LOOP lit it goes round instead: back to the start handle
 each time it reaches the end one, until you stop it. Move a handle while
 it loops (drag it, or the arrows) and the loop follows; drag the start
 handle past the playhead and it starts again from there. Put LOOP out
@@ -4427,7 +4440,8 @@ while it plays and it plays on to the end handle and stops.
 | ← → | move the lit handle a tenth of a second (with Shift, a second) |
 | L | LOOP on or off |
 | F | FADE on or off |
-| R | both handles back to the ends |
+| C | take back every span marked to cut out |
+| R | both handles back to the ends, and no spans |
 | Ctrl+S | SAVE |
 | Escape | stop playing, or put the question away |
 
@@ -4441,13 +4455,14 @@ in, so a WAV or FLAC stays lossless and exact to the sample, and an MP3,
 Ogg, Opus or AAC file is encoded again at its own bit rate (its length
 can come out a few milliseconds over, as those codecs work in frames). FADE fades the two ends in and out over
 half a second (or a quarter of what is kept, when that is shorter), and
-PLAY lets you hear it.
+PLAY lets you hear it. With spans cut out, the ends it fades are those of
+the joined copy.
 
 SAVE OVER cuts the file itself, with no copy: what lies outside the
-handles is gone for good, so it asks first (SAVE OVER IT, or CANCEL). The
-window then shows what is left, ready for another cut. Move a handle or
-change FADE while it asks and the question goes away: it was about the
-cut as it then was. A link stays a link, and the file it points at is
+handles, and in the spans, is gone for good, so it asks first (SAVE OVER IT, or CANCEL). The
+window then shows what is left, ready for another cut. Move a handle,
+change FADE or the spans while it asks and the question goes away: it
+was about the cut as it then was. A link stays a link, and the file it points at is
 the one cut; a cover picture in the file is kept. Nothing but what you
 cut off may be lost this way, so the key is there for sound files only,
 and a file that is a video under a sound file's name, or that holds a
