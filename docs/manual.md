@@ -2087,8 +2087,10 @@ ringing.
   the window's header (`shiftlog sync` from a terminal, `shiftlog
   synced` for how it went). It:
   - refuses when the setting is empty, the file's directory is not in a
-    git checkout, or the file is locked by git-crypt (it starts with
-    `\0GITCRYPT`: run `git-crypt unlock` there first);
+    git checkout, the file is locked by git-crypt (it starts with
+    `\0GITCRYPT`: run `git-crypt unlock` there first), or the checkout is
+    in the middle of a rebase or a merge or has git busy in it
+    (`.git/index.lock`): finish or abort that there first;
   - pulls the checkout, fetch and fast-forward only, and only when
     nothing in it but that file has changed (files git does not track
     do not count). With other changes there it is not pulled, and the
@@ -2100,14 +2102,25 @@ ringing.
     A scrapped order leaves its ID and when in the file's `scrapped`,
     so a scrap made on one machine takes the order away on the others
     instead of the order coming back from them (an edit made after the
-    scrap wins over it);
+    scrap wins over it). The newer version replaces the older whole, its
+    pictures too: a picture attached to an order on one machine is lost
+    from it when the order is then changed on another machine that had
+    not synced the picture yet (the picture's file stays where it was
+    taken; attach it again). Sync before working on the same order
+    elsewhere. An order written into the file by hand without an ID is
+    given one made of its title and when it was hung, the same on every
+    machine, so it is not hung twice;
   - writes the merged set into the log here, and into the file there,
     in the log's own format with its keys in a fixed order, so a diff
     shows only what changed (whatever else that file holds, a dated log
     copied in by hand, is kept as it was; the dated log and the notes
     page are not synced);
   - commits that file alone, `shift log: sync from <hostname>` (what
-    else was staged stays staged), and pushes it. A push refused
+    else was staged stays staged), and pushes it. It pushes only its own
+    commits: with a commit of yours not pushed yet on that branch it
+    commits the file there and pushes nothing (**NOT SYNCED: local
+    commits not pushed**): push them yourself, or sync again once they
+    are pushed. A push refused
     because the remote moved on is fetched and rebased once (only when
     the commits not pushed are the sync's own and nothing else has
     changed) and pushed again; when the other machine had changed the
@@ -2119,7 +2132,8 @@ ringing.
   says when). git runs off the window's thread with no prompt for a
   password or passphrase (`GIT_TERMINAL_PROMPT=0`, ssh in batch mode),
   so the remote must be reachable by a key or a credential helper; after
-  two minutes it is given up. Pictures stay on the machine they were
+  two minutes it is given up, and the git it started is stopped with
+  it. Pictures stay on the machine they were
   taken on: their names travel, and a card elsewhere shows **MISSING**
   in their place. A git-crypt checkout works as any other once
   unlocked: git encrypts the file as it is committed.

@@ -16,10 +16,16 @@
 #   write FILE   FILE's new text on stdin: written, committed alone and
 #                pushed (a refused push is fetched, rebased and tried once
 #                more); prints "S nothing", "S pushed", or "S again" when
-#                the rebase found the upstream's FILE changed meanwhile:
-#                ours was kept and pushed, and theirs follows, after
-#                "--- file", for the shell to merge in and write again
-# Either prints "E <why not>" instead when it cannot.
+#                after the rebase the upstream's FILE was not ours: ours
+#                was kept and pushed, and theirs follows, after "--- file",
+#                for the shell to merge in and write again. Only the sync's
+#                own commits are pushed: with one of the user's not pushed
+#                yet, the file is committed here and nothing is pushed.
+# Either prints "E <why not>" instead when it cannot. A checkout in the
+# middle of a rebase or a merge, or with git busy in it, is left alone.
+#
+# The shell runs this under timeout(1), in a process group of its own, so
+# that giving up on it stops the git it started too.
 
 # (no prompt for a password or a passphrase: there is no one to answer)
 GIT_TERMINAL_PROMPT=0
@@ -42,10 +48,17 @@ dir=$(dirname -- "$f")
 top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)
 [ -n "$top" ] || die "$dir is not in a git checkout"
 rel=$(git -C "$dir" rev-parse --show-prefix 2>/dev/null)$(basename -- "$f")
+err=
+up=
+mine=
+new=
+# (on any way out, a signal too: the file being written next to FILE
+# included)
+trap 'rm -f -- ${err:+"$err"} ${up:+"$up"} ${mine:+"$mine"} ${new:+"$new"}' EXIT
+trap 'exit 1' HUP INT TERM
 err=$(mktemp) || die "can't make a temporary file"
 up=$(mktemp) || die "can't make a temporary file"
 mine=$(mktemp) || die "can't make a temporary file"
-trap 'rm -f -- "$err" "$up" "$mine"' EXIT
 
 g() {
     git -C "$top" -c core.quotepath=off -c color.ui=never -c advice.detachedHead=false "$@"
@@ -65,6 +78,21 @@ others() {
 }
 
 locked "$f" && die "$f is locked (git-crypt): unlock the checkout first"
+
+gitpath() {
+    g rev-parse --path-format=absolute --git-path "$1"
+}
+rebasing() {
+    [ -d "$(gitpath rebase-merge)" ] || [ -d "$(gitpath rebase-apply)" ]
+}
+# (one left half done, by the user or by a sync given up on: not ours to
+# finish or undo)
+rebasing && die "the checkout is in the middle of a rebase: finish it or abort it there first"
+for h in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+    [ -f "$(gitpath $h)" ] && die "the checkout is in the middle of a merge: finish it or abort it there first"
+done
+[ -f "$(gitpath index.lock)" ] &&
+    die "git is busy in the checkout (index.lock): try again, or if no git is running there remove $(gitpath index.lock)"
 
 branch=$(g symbolic-ref --quiet --short HEAD 2>/dev/null)
 remote=
@@ -123,15 +151,13 @@ read_file() {
     fi
 }
 
-# every commit not yet pushed changes the file alone: the rebase moves
-# nothing of the user's
+# every commit not yet pushed is a sync's own: no merge, the sync's
+# message, the file alone changed. A push publishes nothing of the
+# user's, and the rebase moves nothing of it.
 only_ours() {
-    ! g log --format= --name-only '@{u}..HEAD' | grep -v '^$' | grep -qvxF -- "$rel"
-}
-
-rebasing() {
-    [ -d "$(g rev-parse --path-format=absolute --git-path rebase-merge)" ] ||
-        [ -d "$(g rev-parse --path-format=absolute --git-path rebase-apply)" ]
+    [ -z "$(g rev-list --merges '@{u}..HEAD')" ] &&
+        ! g log --format=%s '@{u}..HEAD' | grep -qv '^shift log: sync from ' &&
+        ! g log --format= --name-only '@{u}..HEAD' | grep -v '^$' | grep -qvxF -- "$rel"
 }
 
 # fetch, and put the commits not pushed (the sync's own) on the
@@ -140,7 +166,7 @@ rebasing() {
 rebase() {
     g fetch --quiet "$remote" 2>"$err" || die "the push was refused, and fetching failed: $(said)"
     [ -z "$(others)" ] || die "the push was refused, and the checkout has other changes, so it was not rebased: committed here only"
-    only_ours || die "the push was refused, and there are other commits not pushed here, so it was not rebased: committed here only"
+    only_ours || die "the push was refused, and there are other commits not pushed here, so it was not rebased: local commits not pushed: push them yourself or sync later"
     # (theirs, kept for the shell: the rebase keeps ours on a clash)
     if g cat-file -e "@{u}:$rel" 2>/dev/null; then
         g cat-file --filters "@{u}:$rel" >"$up" 2>/dev/null || : >"$up"
@@ -189,19 +215,13 @@ rebase() {
 write_file() {
     new=$(mktemp -- "$dir/.shiftlog-sync.XXXXXX") || die "can't write in $dir"
     cat >"$new"
-    if [ ! -s "$new" ]; then
-        rm -f -- "$new"
-        die "nothing to write"
-    fi
-    if cmp -s -- "$new" "$f"; then
-        rm -f -- "$new"
-    else
+    [ -s "$new" ] || die "nothing to write"
+    if ! cmp -s -- "$new" "$f"; then
         [ -f "$f" ] && chmod --reference="$f" -- "$new"
-        mv -f -- "$new" "$f" || {
-            rm -f -- "$new"
-            die "can't write $f"
-        }
+        mv -f -- "$new" "$f" || die "can't write $f"
     fi
+    rm -f -- "$new"
+    new=
     g add -- ":(top,literal)$rel" 2>"$err" || die "git add: $(said)"
     committed=
     if ! g diff --cached --quiet -- ":(top,literal)$rel"; then
@@ -219,6 +239,7 @@ write_file() {
         echo "S nothing"
         return
     fi
+    only_ours || die "local commits not pushed: push them yourself or sync later (this sync is committed here only)"
     again=
     if ! g push --quiet "$remote" "HEAD:$merge" >/dev/null 2>"$err"; then
         cp -- "$f" "$mine"

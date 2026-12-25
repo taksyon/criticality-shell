@@ -33,10 +33,12 @@ import qs.config
 // between machines through a file in a git checkout, shiftlog.sync:
 // services/shiftlog-sync.sh pulls it (fast-forward only, and only when
 // nothing else in the checkout has changed), the orders here and there
-// are merged by id (the newer version of each wins, a scrap newer than
-// the order wins over it), and the set is written here and there, that
-// file alone committed and pushed. Pictures stay where they were taken:
-// their names travel, a missing one shows as missing.
+// are merged by id (the newer version of each wins whole, its list of
+// pictures too: a union would bring back a picture removed on one
+// machine; a scrap newer than the order wins over it), and the set is
+// written here and there, that file alone committed and pushed (only
+// when every commit not pushed is a sync's own). Pictures stay where
+// they were taken: their names travel, a missing one shows as missing.
 //
 // An order's pictures (screenshots, mostly) are files of their own in
 // $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
@@ -796,7 +798,10 @@ Singleton {
         return Array.isArray(list) ? list.filter(o => o && typeof o.title === "string").map(o => {
             const created = Number(o.created) || 0, closed = Number(o.closed) || 0;
             return {
-                id: String(o.id || newId()),
+                // (one without an id, hand-written: one made of what it
+                // says, the same on every read and every machine, so that
+                // each sync does not hang it again under a new one)
+                id: String(o.id || "h" + Qt.md5(o.title + "\n" + (Number(o.created) || 0)).slice(0, 12)),
                 title: o.title,
                 description: typeof o.description === "string" ? o.description : "",
                 priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
@@ -870,6 +875,11 @@ Singleton {
     // the file: theirs is then read in and merged too)
     property int syncRound: 0
     property bool syncMoved: false
+    // (a round pushed: the sync pushed, whatever a later round says)
+    property bool syncPushed: false
+    // how long git may take before it is given up on (and stopped, with
+    // whatever it started: the script runs in a process group of its own)
+    property int syncPatience: 120000
 
     // Start a sync: "" when it started, else why not (it is then the result
     // too). The result comes later (syncState, syncSaid).
@@ -885,15 +895,22 @@ Singleton {
             return syncEnd("refused", no);
         syncRound = 1;
         syncMoved = false;
+        syncPushed = false;
         syncState = "syncing";
         syncSaid = "";
         syncRead();
         return "";
     }
     function syncRead(): void {
-        syncReader.command = ["sh", syncScript, "read", syncFile];
+        syncReader.command = syncCommand("read");
         syncReader.running = true;
         syncGuard.restart();
+    }
+    // (timeout(1) puts the script in a group of its own, and a signal it
+    // gets, or its own limit a little after the shell's, goes to the whole
+    // group: no git left running on, mid-rebase or holding index.lock)
+    function syncCommand(mode: string): var {
+        return ["timeout", "-k", "5", String(Math.ceil(syncPatience / 1000) + 5), "sh", syncScript, mode, syncFile];
     }
     function syncEnd(state: string, said: string): string {
         syncGuard.stop();
@@ -1024,7 +1041,7 @@ Singleton {
         out.scrapped = merged.scrapped;
         syncWriter.text = JSON.stringify(out, null, 1) + "\n";
         syncWriter.pulled = how;
-        syncWriter.command = ["sh", syncScript, "write", syncFile];
+        syncWriter.command = syncCommand("write");
         syncWriter.stdinEnabled = true;
         syncWriter.running = true;
         syncGuard.restart();
@@ -1040,17 +1057,41 @@ Singleton {
         }[pulled] ?? (pulled.startsWith("offline") ? "the remote could not be reached" + (pulled.length > 8 ? " (" + pulled.slice(8) + ")" : "") : "");
         if (line.startsWith("E "))
             return void syncEnd("failed", line.slice(2) + (why !== "" ? "; " + why : ""));
-        if (line === "S again" && syncRound < 2) {
+        if (line !== "S pushed" && line !== "S nothing" && line !== "S again")
+            return void syncEnd("failed", "the sync script said nothing it should: " + (line || "no answer"));
+        if (line !== "S nothing")
+            syncPushed = true;
+        const at = text.indexOf("\n--- file\n");
+        if (line === "S again" && syncRound < 2 && at >= 0 && syncAdds(text.slice(at + 10))) {
             // (pushed, but the other machine's version had moved on: it
             // is merged in, and written and pushed again)
             syncRound = 2;
-            const at = text.indexOf("\n--- file\n");
-            return syncTake("P " + pulled + (at >= 0 ? text.slice(at) : "\n--- none"));
+            return syncTake("P " + pulled + text.slice(at));
         }
-        if (line !== "S pushed" && line !== "S nothing" && line !== "S again")
-            return void syncEnd("failed", "the sync script said nothing it should: " + (line || "no answer"));
-        const carried = line !== "S nothing" || syncMoved || pulled === "pulled";
-        syncEnd(carried ? "synced" : "current", [line === "S nothing" ? "" : "pushed", why].filter(w => w !== "").join("; "));
+        const carried = syncPushed || syncMoved || pulled === "pulled";
+        syncEnd(carried ? "synced" : "current", [syncPushed ? "pushed" : "", why].filter(w => w !== "").join("; "));
+    }
+    // whether the upstream's version (the text of a file) has anything the
+    // orders here lack: a version that is only older (the remote moved
+    // another file) needs no second round
+    function syncAdds(raw: string): bool {
+        let v = null;
+        try {
+            v = JSON.parse(raw);
+        } catch (e) {
+            // (not JSON: the second round says so)
+            return true;
+        }
+        if (!v || typeof v !== "object" || Array.isArray(v))
+            return true;
+        const here = {
+            orders: orders,
+            scrapped: scrapped
+        };
+        return !sameSet(mergeOrders(here, {
+            orders: cleanOrders(v.orders),
+            scrapped: cleanScrapped(v.scrapped)
+        }), here);
     }
     Process {
         id: syncReader
@@ -1084,11 +1125,13 @@ Singleton {
     Timer {
         id: syncGuard
 
-        interval: 120000
+        interval: root.syncPatience
         onTriggered: {
-            root.syncEnd("failed", "git took over two minutes: is it asking for something?");
-            syncReader.running = false;
-            syncWriter.running = false;
+            root.syncEnd("failed", "git took over " + (root.syncPatience === 120000 ? "two minutes" : Math.round(root.syncPatience / 1000) + " s") + ": is it asking for something?");
+            // (to timeout(1), which hands it on to the script's group)
+            for (const p of [syncReader, syncWriter])
+                if (p.running)
+                    p.signal(15);
         }
     }
 

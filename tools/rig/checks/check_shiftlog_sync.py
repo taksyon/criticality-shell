@@ -3,19 +3,24 @@
 orders carried between two machines through a file in scratch clones of
 a scratch bare remote, merged both ways, the newer edit winning, a scrap
 carried over, a git-crypt locked file refused, a checkout with other
-changes not pulled, and a refused push rebased and pushed again."""
+changes not pulled, the user's own commits never pushed, a refused push
+rebased and pushed again, a stuck git stopped whole, and an order written
+by hand without an id kept under one."""
 
+import glob
 import json
 import os
+import signal
 import subprocess
 
 from rig import RigError
 
-RIG = {"group": "shiftlog-sync", "timeout": 240}
+RIG = {"group": "shiftlog-sync", "timeout": 300}
 
 PANE = "ShiftLog.pane"
 FILE = "private/shiftlog.json"
 LOCKED = b"\0GITCRYPT\0" + bytes(range(1, 40))
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "services", "shiftlog-sync.sh")
 
 
 def _env(rig):
@@ -350,4 +355,132 @@ def check_sync_retries_a_refused_push(rig):
     assert _ids(_remote(rig, w)) == ["r1", "r2", "r3"], _remote(rig, w)
     subjects = _git(rig, w["bare"], "log", "--format=%s", "main").splitlines()
     assert subjects[0].startswith("shift log: sync from ") and "B's sync" in subjects, subjects
+
+    # and a race with a remote that moved only another file: the
+    # upstream's version of the file is only older than ours, so there is
+    # no second round, and the push is still said
+    _git(rig, w["b"], "pull", "-q")
+    with open(os.path.join(w["b"], "README"), "a") as f:
+        f.write("a line from B\n")
+    _git(rig, w["b"], "commit", "-q", "-am", "B's README")
+    os.remove(raced)
+    mine["orders"].append(_order("r4", "newer on A", 1797900003000))
+    _machine(rig, w["a"], mine)
+    said = _sync(rig)
+    assert os.path.exists(raced), "the hook did not run"
+    assert said == "SYNCED: pushed", said
+    assert _ids(_remote(rig, w)) == ["r1", "r2", "r3", "r4"], _remote(rig, w)
+    subjects = _git(rig, w["bare"], "log", "--format=%s", "main").splitlines()
+    assert subjects[0].startswith("shift log: sync from ") and subjects[1] == "B's README", subjects
+    rig.write_config({"shiftlog": {"sync": ""}})
+
+
+def check_sync_pushes_none_of_the_users_commits(rig):
+    w = _world(rig, "own")
+    _machine(rig, w["a"], {"orders": [_order("o1", "first", 1797900000000)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    a = _saved(rig)
+    remote_head = _git(rig, w["bare"], "rev-parse", "main")
+    # a commit of the user's, not pushed, and the tree clean
+    with open(os.path.join(w["a"], "README"), "a") as f:
+        f.write("private WIP\n")
+    _git(rig, w["a"], "commit", "-q", "-am", "private WIP")
+    assert _git(rig, w["a"], "status", "--porcelain") == ""
+    a["orders"].append(_order("o2", "new on A", 1797900001000))
+    _machine(rig, w["a"], a)
+    said = _sync(rig)
+    assert said.startswith("NOT SYNCED: local commits not pushed: push them yourself or sync later"), said
+    assert _git(rig, w["bare"], "rev-parse", "main") == remote_head
+    assert "private WIP" not in _git(rig, w["bare"], "log", "--all", "--format=%s")
+    # the sync's own is committed here, on top of the user's
+    subjects = _git(rig, w["a"], "log", "-2", "--format=%s").splitlines()
+    assert subjects[0].startswith("shift log: sync from ") and subjects[1] == "private WIP", subjects
+    assert _ids(_saved(rig)) == ["o1", "o2"]
+
+    # once the user has pushed it, the sync's commit goes too
+    _git(rig, w["a"], "push", "-q", "origin", "HEAD~1:main")
+    said = _sync(rig)
+    assert said == "SYNCED: pushed", said
+    assert _ids(_remote(rig, w)) == ["o1", "o2"]
+
+
+def _gone(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().rsplit(")", 1)[1].split()[0] in ("Z", "X")
+    except OSError:
+        return True
+
+
+def check_sync_stops_a_stuck_git_whole(rig):
+    w = _world(rig, "stuck")
+    pidfile = os.path.join(rig.home, "sync-stuck", "hook.pid")
+    hook = os.path.join(w["a"], ".git", "hooks", "pre-push")
+    with open(hook, "w") as f:
+        f.write("#!/bin/sh\necho $$ > '%s'\nexec sleep 600\n" % pidfile)
+    os.chmod(hook, 0o755)
+    _machine(rig, w["a"], {"orders": [_order("t1", "stuck", 1797900000000)]})
+    rig.probe("ShiftLog.syncPatience = 4000")
+    try:
+        said = _sync(rig)
+    finally:
+        rig.probe("ShiftLog.syncPatience = 120000")
+    assert said == "NOT SYNCED: git took over 4 s: is it asking for something?", said
+    pid = int(open(pidfile).read())
+    try:
+        # (the git the script started, and what git started, stopped with it)
+        rig.wait_for(lambda: _gone(pid), 10, what="the stuck hook to be stopped")
+    finally:
+        if not _gone(pid):
+            os.kill(pid, signal.SIGKILL)
+    os.remove(hook)
+
+    # a checkout left mid-rebase, or with git busy in it, is not touched
+    git_dir = os.path.join(w["a"], ".git")
+    open(os.path.join(git_dir, "index.lock"), "w").close()
+    said = _sync(rig)
+    assert said.startswith("NOT SYNCED: git is busy in the checkout (index.lock)"), said
+    os.remove(os.path.join(git_dir, "index.lock"))
+    os.makedirs(os.path.join(git_dir, "rebase-merge"))
+    head = _git(rig, w["a"], "rev-parse", "HEAD")
+    said = _sync(rig)
+    assert said == "NOT SYNCED: the checkout is in the middle of a rebase: finish it or abort it there first", said
+    assert _git(rig, w["a"], "rev-parse", "HEAD") == head
+    os.rmdir(os.path.join(git_dir, "rebase-merge"))
+
+    # the script stopped while it writes: the file it was writing goes too
+    p = subprocess.Popen(["sh", SCRIPT, "write", os.path.join(w["a"], FILE)], stdin=subprocess.PIPE,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=_env(rig),
+                         start_new_session=True)
+    try:
+        p.stdin.write(b"{")
+        p.stdin.flush()
+        temp = os.path.join(w["a"], "private", ".shiftlog-sync.*")
+        rig.wait_for(lambda: glob.glob(temp), 10, what="the script to start writing")
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(10)
+    finally:
+        p.stdin.close()
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+    assert glob.glob(temp) == [], glob.glob(temp)
+    rig.write_config({"shiftlog": {"sync": ""}})
+
+
+def check_sync_keeps_one_id_for_an_order_without_one(rig):
+    w = _world(rig, "noid")
+    _machine(rig, w["a"], {"orders": [_order("n0", "placeholder", 1797900000000)]})
+    by_hand = {"title": "written by hand", "created": 1797900001000}
+    rig.write_state("shiftlog.json", {"log": {}, "orders": [by_hand]})
+    rig.wait_probe("ShiftLog.orders.map(o => o.title)", ["written by hand"])
+    first = rig.probe("ShiftLog.orders[0].id")
+    assert _sync(rig) == "SYNCED: pushed"
+    # read again (as after a restart): the same id, so not hung twice
+    note = {"2026-12-25": [{"id": "x1", "at": 1797900002000, "text": "read again"}]}
+    rig.write_state("shiftlog.json", {"log": note, "orders": [by_hand]})
+    rig.wait_probe("Object.keys(ShiftLog.log).length", 1)
+    assert rig.probe("ShiftLog.orders.map(o => o.id)") == [first]
+    _sync(rig)
+    assert _ids(_remote(rig, w)) == [first], _remote(rig, w)
+    assert rig.probe("ShiftLog.orders.length") == 1
     rig.write_config({"shiftlog": {"sync": ""}})
