@@ -3250,7 +3250,10 @@ absolute path, a `~/` one, or (on a Claude Code tab) one relative to the
 tab's folder, with a line or without (`src/foo.cpp:42`). A click opens the
 file with `xdg-open` (in the shell's editor instead with `editor.openText`),
 and a text file given a line in the shell's editor at that line, on the
-bench if the editor is there. A path that is not there stays words. Inline
+bench if the editor is there; a folder opens in the file manager (the
+shell's own with `files.inShell`). A path that is not there stays words,
+and is looked for again a few seconds later while it is on screen: a file
+Claude makes after naming it becomes a link. Inline
 code that is a path is a link, and so is a block of code that is nothing
 but one; a path among other code is not. A link Claude wrote to a path
 (`[foo](src/foo.cpp#L3)`) opens the same way. The pointer on any link shows

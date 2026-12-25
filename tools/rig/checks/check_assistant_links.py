@@ -10,7 +10,9 @@ there are none. The same reply again asks the
 file system nothing more (what was found is kept). A click on a path runs
 xdg-open on it (the rig's stand-in records it), on a path:line opens the
 shell's editor on the file at that line, and the pointer on a link brings
-up a tip with the whole path."""
+up a tip with the whole path. A path named before it is there links once
+made (asked again when the miss runs out), and a folder opens in the file
+manager (the shell's own with files.inShell)."""
 
 import json
 import os
@@ -178,4 +180,58 @@ def check_a_click_on_a_path_opens_it(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("editor", "close")
+        _shut(rig)
+
+
+def check_a_path_made_later_becomes_a_link(rig):
+    """A path named before it is there (Claude names a file, then writes
+    it) is looked for again once the miss runs out, while a reply still
+    waits on it: named again in the next reply, it becomes a link in both."""
+    top = _files(rig)
+    made = os.path.join(top, "src", "made.cpp")
+    if os.path.exists(made):
+        os.remove(made)
+    mark = rig.mark()
+    rig.probe("Assistant.code.clear()")
+    _open(rig)
+    try:
+        asked = rig.probe(ASKED)
+        _say(rig, "I will write src/made.cpp next.")
+        rig.wait_for(lambda: rig.probe(ASKED) > asked, 10, what="src/made.cpp asked after")
+        rig.settle(0.5)
+        assert _href(rig, "src/made.cpp next") == "", "a missing path is a link: %r" % _href(rig, "src/made.cpp next")
+        with open(made, "w") as f:
+            f.write("int made = 1;\n")
+        _say(rig, "Done: src/made.cpp written.")
+        rig.wait_for(lambda: _href(rig, "src/made.cpp written") == "file://" + made, 15,
+                     what="the path made later linked (%r)" % _href(rig, "src/made.cpp written"))
+        rig.wait_for(lambda: _href(rig, "src/made.cpp next") == "file://" + made, 5, what="the first reply's path linked too")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_a_folder_opens_in_the_file_manager(rig):
+    """A folder in a reply opens in the file manager: the shell's own with
+    files.inShell (Files.openFolder), never xdg-open then."""
+    top = _files(rig)
+    src = os.path.join(top, "src")
+    mark = rig.mark()
+    rig.probe("Assistant.code.clear()")
+    rig.probe("Config.files.inShell = true")
+    _say(rig, "The sources are in ~/proj/src as before.")
+    _open(rig)
+    try:
+        rig.wait_for(lambda: _href(rig, "~/proj/src") not in ("", None), 10, what="the folder made a link")
+        x, y = rig.probe(WORDS % json.dumps("~/proj/src"))
+        before = len(rig.stub_calls("xdg-open"))
+        rig.click(round(x), round(y))
+        rig.wait_probe("ShellApps.find('files').isOpen", True, 10)
+        rig.wait_probe("(Files.pane?.here?.path ?? '').replace(/\\/$/, '')", src, 10)
+        rig.settle(0.5)
+        assert len(rig.stub_calls("xdg-open")) == before, "a folder went to xdg-open with files.inShell: %r" % rig.stub_calls("xdg-open")[before:]
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("ShellApps.find('files').close()")
+        rig.probe("Config.files.inShell = false")
         _shut(rig)

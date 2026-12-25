@@ -10,10 +10,13 @@
 #include <QFileInfo>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QStringList>
 #include <QThreadPool>
 #include <QUrl>
 
+#include <algorithm>
 #include <atomic>
+#include <utility>
 
 namespace {
 
@@ -24,6 +27,8 @@ constexpr qint64 kKeepMissing = 10 * 1000;
 // at most this many asked at once, and kept: past it, the oldest go
 constexpr int kMaxAsking = 128;
 constexpr int kMaxKept = 4096;
+// an ask refused (kMaxAsking at once) is tried again this much later
+constexpr qint64 kRefusedAgain = 1000;
 // nothing longer is a path anyone wrote in a reply
 constexpr int kMaxPath = 1024;
 
@@ -185,7 +190,68 @@ PathProbe *PathProbe::instance()
     return one;
 }
 
+PathProbe::PathProbe(QObject *parent) : QObject(parent)
+{
+    m_timer.setSingleShot(true);
+    connect(&m_timer, &QTimer::timeout, this, &PathProbe::again);
+}
+
 PathProbe::State PathProbe::state(const QString &path)
+{
+    const State s = look(path);
+    // not there (or not known yet): asked again when that runs out, if
+    // anyone still waits on it then
+    if (!there(s) && !s_quitting && !m_again.contains(path)) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        qint64 at = -1;
+        if (!m_asking.contains(path)) {
+            const auto it = m_known.constFind(path);
+            // a miss still fresh runs out when it does; an ask refused
+            // (kMaxAsking at once) is tried again soon
+            if (it != m_known.cend() && it->state == Missing && now - it->at < kKeepMissing)
+                at = it->at + kKeepMissing;
+            else
+                at = now + kRefusedAgain;
+            arm(at, now);
+        }
+        m_again.insert(path, at);
+    }
+    return s;
+}
+
+void PathProbe::arm(qint64 at, qint64 now)
+{
+    const qint64 in = std::max<qint64>(0, at - now) + 50;
+    if (!m_timer.isActive() || in < m_timer.remainingTime())
+        m_timer.start(int(in));
+}
+
+// The misses that have run out: each said again (known), so whoever still
+// waits on one asks for it (state), which asks the file system again and
+// puts it back here while it is still not there. Nobody waiting: nothing
+// asked, and the timer is not armed again.
+void PathProbe::again()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QStringList ripe;
+    qint64 next = -1;
+    for (auto it = m_again.begin(); it != m_again.end();) {
+        if (it.value() >= 0 && it.value() <= now) {
+            ripe.append(it.key());
+            it = m_again.erase(it);
+            continue;
+        }
+        if (it.value() >= 0 && (next < 0 || it.value() < next))
+            next = it.value();
+        ++it;
+    }
+    if (next >= 0)
+        arm(next, now);
+    for (const QString &path : std::as_const(ripe))
+        emit known(path);
+}
+
+PathProbe::State PathProbe::look(const QString &path)
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const auto it = m_known.constFind(path);
@@ -224,7 +290,14 @@ PathProbe::State PathProbe::state(const QString &path)
             if (self->m_known.size() >= kMaxKept)
                 self->m_known.clear();
             const State before = self->m_known.value(path).state;
-            self->m_known.insert(path, Entry{s, QDateTime::currentMSecsSinceEpoch()});
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            self->m_known.insert(path, Entry{s, now});
+            if (there(s))
+                self->m_again.remove(path);
+            else if (self->m_again.contains(path)) {
+                self->m_again.insert(path, now + kKeepMissing);
+                self->arm(now + kKeepMissing, now);
+            }
             if (s != before)
                 emit self->known(path);
         }, Qt::QueuedConnection);

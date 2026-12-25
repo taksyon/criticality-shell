@@ -63,9 +63,11 @@ Column {
 
     spacing: u(8)
 
-    // A link clicked: a web page in the browser; a path the desktop's app
-    // for it (or the editor's, with editor.openText: Files.open), and a
-    // text file given a line the shell's own editor at that line.
+    // A link clicked: a web page in the browser; a folder the file manager
+    // (the shell's, with files.inShell: Files.openFolder); a path the
+    // desktop's app for it (or the editor's, with editor.openText:
+    // Files.open), and a text file given a line the shell's own editor at
+    // that line.
     function follow(link: string): void {
         linkTip.words = null;
         if (/^https?:\/\//i.test(link)) {
@@ -75,7 +77,9 @@ Column {
         const to = PathLinks.target(link);
         if (!to.path)
             return;
-        if (to.line > 0 && to.text && Config.editor.enabled)
+        if (to.dir)
+            Files.openFolder(to.path);
+        else if (to.line > 0 && to.text && Config.editor.enabled)
             Procedures.reveal(to.path, to.line);
         else
             Files.open(to.path);

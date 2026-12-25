@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -56,18 +57,26 @@ public:
 
     static PathProbe *instance();
     // what is known of an absolute path now; asks (once) when it is not
-    // known, or was known too long ago (the old answer stands meanwhile)
+    // known, or was known too long ago (the old answer stands meanwhile).
+    // One not there is told again (known) once that answer runs out, so
+    // whoever still waits on it asks again: a file made later is found
     State state(const QString &path);
     static bool there(State s) { return s == File || s == Text || s == Dir; }
     // how many paths were asked of the file system so far (for the rig)
     int asked() const { return m_asked; }
 
 signals:
-    // what is at `path` is known, or known again
+    // what is at `path` is known, or known again; or the miss told of it
+    // (or the ask refused) has run out, and whoever still waits on it asks
+    // again
     void known(const QString &path);
 
 private:
-    explicit PathProbe(QObject *parent = nullptr) : QObject(parent) {}
+    explicit PathProbe(QObject *parent = nullptr);
+    State look(const QString &path);
+    void arm(qint64 at, qint64 now);
+    void again();
+
     struct Entry
     {
         State state = Unknown;
@@ -75,6 +84,12 @@ private:
     };
     QHash<QString, Entry> m_known;
     QSet<QString> m_asking;
+    // the paths someone was told are not there (or not yet), and when each
+    // is worth asking again (-1: its answer is still to come, and arms it):
+    // a file made after it was first named is found when the miss runs
+    // out. The timer is one shot, armed only while this holds a path
+    QHash<QString, qint64> m_again;
+    QTimer m_timer;
     int m_asked = 0;
 };
 
