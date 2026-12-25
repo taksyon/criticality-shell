@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QPointer>
 #include <QProcess>
 #include <QThreadPool>
@@ -112,12 +113,23 @@ struct Run
     bool tooBig = false;
 };
 
-Run git(const QStringList &args, const Cancel &cancel)
+// envs, where given, holds the environment made for each folder in this
+// request: its config cannot change between the runs of one request, so
+// the git config run that lists its filters is made once, not per run
+Run git(const QStringList &args, const Cancel &cancel, QHash<QString, QProcessEnvironment> *envs = nullptr)
 {
     Run r;
     QProcess p;
     const qsizetype at = args.indexOf(QStringLiteral("-C"));
-    p.setProcessEnvironment(gitEnvironment(at >= 0 && at + 1 < args.size() ? args.at(at + 1) : QString()));
+    const QString dir = at >= 0 && at + 1 < args.size() ? args.at(at + 1) : QString();
+    if (!envs) {
+        p.setProcessEnvironment(gitEnvironment(dir));
+    } else {
+        auto e = envs->constFind(dir);
+        if (e == envs->constEnd())
+            e = envs->insert(dir, gitEnvironment(dir));
+        p.setProcessEnvironment(*e);
+    }
     criticality::dieWithParent(p);
     p.start(QStringLiteral("git"), args, QIODevice::ReadOnly);
     if (!p.waitForStarted(5000)) {
@@ -680,17 +692,18 @@ void work(const QString &left, const QString &right, const QString &revision, co
         out.leftTitle = rev + QStringLiteral(":") + li.fileName();
         out.rightTitle = li.fileName() + QStringLiteral(" (working)");
         const QStringList at{QStringLiteral("-C"), dir};
-        Run inside = git(common + at + QStringList{QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), rev + QStringLiteral("^{commit}")}, cancel);
+        QHash<QString, QProcessEnvironment> envs;
+        Run inside = git(common + at + QStringList{QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), rev + QStringLiteral("^{commit}")}, cancel, &envs);
         if (*cancel)
             return;
         if (inside.code != 0) {
-            Run tree = git(common + at + QStringList{QStringLiteral("rev-parse"), QStringLiteral("--is-inside-work-tree")}, cancel);
+            Run tree = git(common + at + QStringList{QStringLiteral("rev-parse"), QStringLiteral("--is-inside-work-tree")}, cancel, &envs);
             out.status = QStringLiteral("error");
             out.error = tree.code != 0 ? QStringLiteral("Not in a git repository: ") + li.absoluteFilePath() : QStringLiteral("No such revision: ") + rev;
             return;
         }
         if (li.isFile()) {
-            Run there = git(common + at + QStringList{QStringLiteral("cat-file"), QStringLiteral("-e"), rev + QStringLiteral(":./") + name}, cancel);
+            Run there = git(common + at + QStringList{QStringLiteral("cat-file"), QStringLiteral("-e"), rev + QStringLiteral(":./") + name}, cancel, &envs);
             if (*cancel)
                 return;
             if (there.code != 0) {
@@ -699,7 +712,7 @@ void work(const QString &left, const QString &right, const QString &revision, co
                 return;
             }
         }
-        r = git(common + at + opts + QStringList{rev, QStringLiteral("--"), name}, cancel);
+        r = git(common + at + opts + QStringList{rev, QStringLiteral("--"), name}, cancel, &envs);
     }
     if (*cancel)
         return;
