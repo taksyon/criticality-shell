@@ -18,7 +18,9 @@ import qs.modules.settings
 // editors; grep (which the package brings) does it otherwise, leaving out
 // .git and node_modules. Either one's lines are cut down here to LIMIT,
 // each to WIDE characters: a search of a large tree must not swamp the
-// window it is drawn in.
+// window it is drawn in. A search stopped for the next one (the query
+// typed on) takes its tool with it, and nothing is searched while the
+// panel is away: the search is made when it is next shown.
 Item {
     id: panel
 
@@ -29,7 +31,9 @@ Item {
     property bool regex: false
     property bool word: false
 
-    // [{path, rel, hits: [{line, text}]}], in the order the tool gave them
+    // [{path, rel, hits: [{line, text}]}], in the order the tool gave them;
+    // text is the line as it is in the file (its tabs too: the column of
+    // the match is counted in it)
     property var results: []
     // the paths of the files folded away
     property var folded: ({})
@@ -59,8 +63,15 @@ Item {
     // a search asked for while one runs: that one is stopped and this one
     // follows it
     property bool again: false
+    // the folder or a switch changed while the panel was away
+    property bool stale: false
     function run(): void {
         typing.stop();
+        if (!visible) {
+            stale = true;
+            return;
+        }
+        stale = false;
         if (search.running) {
             again = true;
             search.running = false;
@@ -78,8 +89,11 @@ Item {
         search.running = true;
     }
     // rg when it is there, grep when not; each prints path NUL line:text.
-    // (grep's -P is closest to ripgrep's and JavaScript's patterns)
-    readonly property string script: 'q=$1 c=$2 r=$3 w=$4 n=$5\n' + 'if command -v rg >/dev/null 2>&1; then\n' + '  a=(--line-number --no-heading --color=never --null --max-columns=' + wide + ' --max-columns-preview)\n' + '  [ "$c" = 1 ] && a+=(-s) || a+=(-i); [ "$r" = 1 ] || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  rg "${a[@]}" -e "$q" . | head -n "$n"\n' + 'else\n' + '  a=(-rnHI --null --color=never --exclude-dir=.git --exclude-dir=node_modules)\n' + '  [ "$c" = 1 ] || a+=(-i); [ "$r" = 1 ] && a+=(-P) || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  grep "${a[@]}" -e "$q" . | head -n "$n"\n' + 'fi\n'
+    // (grep's -P is closest to ripgrep's and JavaScript's patterns.) The
+    // tool runs behind the shell, which waits for `head`: stopped (TERM),
+    // or once head has its lines, the shell ends the tool, which would
+    // otherwise read the rest of the tree with nobody listening.
+    readonly property string script: 'q=$1 c=$2 r=$3 w=$4 n=$5\n' + 'trap \'kill $(jobs -pr) 2>/dev/null\' TERM\n' + 'if command -v rg >/dev/null 2>&1; then\n' + '  a=(--line-number --no-heading --color=never --null --max-columns=' + wide + ' --max-columns-preview)\n' + '  [ "$c" = 1 ] && a+=(-s) || a+=(-i); [ "$r" = 1 ] || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  rg "${a[@]}" -e "$q" . | head -n "$n" &\n' + 'else\n' + '  a=(-rnHI --null --color=never --exclude-dir=.git --exclude-dir=node_modules)\n' + '  [ "$c" = 1 ] || a+=(-i); [ "$r" = 1 ] && a+=(-P) || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  grep "${a[@]}" -e "$q" . | head -n "$n" &\n' + 'fi\n' + 'wait $!\n' + 'kill $(jobs -pr) 2>/dev/null\n' + 'exit 0\n'
 
     function took(out: string, err: string): void {
         const files = [];
@@ -113,7 +127,7 @@ Item {
             }
             f.hits.push({
                 line: line,
-                text: rest.slice(colon + 1, colon + 1 + wide).replace(/\t/g, "    ")
+                text: rest.slice(colon + 1, colon + 1 + wide)
             });
             hits++;
         }
@@ -122,10 +136,26 @@ Item {
         hitCount = hits;
         results = files;
         // a bad pattern says so on stderr and finds nothing
-        error = hits === 0 ? err.trim().split("\n")[0] ?? "" : "";
+        error = hits === 0 ? fault(err) : "";
         // (a new model makes the ListView pick its first row: nothing is
         // picked until the arrows pick it)
         list.currentIndex = -1;
+    }
+
+    // what the tool said was wrong, in a few words: the last line of
+    // ripgrep's four on a bad pattern ("error: unclosed group"), else the
+    // first line, without the tool's name. A file that could not be read
+    // is no fault of the query's: such lines are left out.
+    function fault(said: string): string {
+        const lines = said.split("\n").filter(l => l.trim() !== "" && l.indexOf("Permission denied") < 0 && !/\(os error \d+\)\s*$/.test(l));
+        if (lines.length === 0)
+            return "";
+        const line = lines[0].indexOf("regex parse error") >= 0 ? lines[lines.length - 1] : lines[0];
+        return line.trim().replace(/^(rg|grep|error): */, "");
+    }
+    // a line as it is drawn: a tab as four spaces
+    function drawn(text: string): string {
+        return text.replace(/\t/g, "    ");
     }
 
     Process {
@@ -155,6 +185,8 @@ Item {
     onRegexChanged: run()
     onWordChanged: run()
     onRootChanged: run()
+    onVisibleChanged: if (visible && stale)
+        run()
 
     // where the query is in a line, for its light: [start, end] or null
     readonly property var finder: {
@@ -194,12 +226,24 @@ Item {
         return r;
     }
     function fold(path: string): void {
+        // (the rows are a new model, which sends the view back to its top
+        // and picks its first row: the file's row stays where it was on
+        // the panel, and picked)
+        const i = rows.findIndex(r => r.file && r.path === path);
+        const item = list.itemAtIndex(i);
+        const down = item ? item.y - list.contentY : 0;
         const f = Object.assign({}, folded);
         if (f[path])
             delete f[path];
         else
             f[path] = true;
         folded = f;
+        if (i < 0)
+            return;
+        list.currentIndex = i;
+        list.positionViewAtIndex(i, ListView.Beginning);
+        list.contentY -= down;
+        list.returnToBounds();
     }
     function take(i: int): void {
         const row = rows[i];
@@ -363,6 +407,15 @@ Item {
                 font.pixelSize: Tokens.font.tiny
                 color: panel.error !== "" ? Colours.accent : panel.truncated ? Colours.hazard : Colours.label
                 text: panel.busy ? "SEARCHING" : panel.error !== "" ? panel.error : panel.query === "" ? "" : panel.hitCount === 0 ? "NO MATCHES" : panel.hitCount + (panel.truncated ? "+" : "") + " IN " + panel.results.length + (panel.results.length === 1 ? " FILE" : " FILES")
+
+                // (what is wrong can be longer than the room here)
+                HoverHandler {
+                    id: countHover
+                }
+                SetTip {
+                    want: panel.error !== "" && countHover.hovered
+                    text: panel.error
+                }
             }
         }
     }
@@ -430,7 +483,10 @@ Item {
                     id: fileName
 
                     anchors.verticalCenter: parent.verticalCenter
+                    // (a long name gives way: the count stays on the panel)
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - x - badge.width - parent.spacing))
                     text: (row.modelData.rel ?? "").split("/").pop()
+                    elide: Text.ElideMiddle
                     color: Colours.displayText
                     font.weight: Font.Bold
                     font.pixelSize: Tokens.font.small
@@ -485,7 +541,7 @@ Item {
                 }
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (parent.from > 0 ? "…" : "") + (row.span ? parent.text.slice(parent.from, row.span[0]) : parent.text.slice(parent.from)).replace(/^\s+/, "")
+                    text: (parent.from > 0 ? "…" : "") + panel.drawn((row.span ? parent.text.slice(parent.from, row.span[0]) : parent.text.slice(parent.from)).replace(/^\s+/, ""))
                     color: Colours.displayText
                     font.family: Procedures.face
                     font.pixelSize: Tokens.font.small
@@ -493,7 +549,7 @@ Item {
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!row.span
-                    text: row.span ? parent.text.slice(row.span[0], row.span[1]) : ""
+                    text: row.span ? panel.drawn(parent.text.slice(row.span[0], row.span[1])) : ""
                     color: Colours.bright
                     font.family: Procedures.face
                     font.pixelSize: Tokens.font.small
@@ -508,7 +564,7 @@ Item {
                 Txt {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!row.span
-                    text: row.span ? parent.text.slice(row.span[1]) : ""
+                    text: row.span ? panel.drawn(parent.text.slice(row.span[1])) : ""
                     color: Colours.displayText
                     font.family: Procedures.face
                     font.pixelSize: Tokens.font.small

@@ -3041,8 +3041,10 @@ opens it (or searches again when none is picked); Escape gives the keys
 back to the text. ripgrep does the search when it is installed, leaving
 out what `.gitignore` names and hidden files; otherwise grep does it,
 leaving out `.git` and `node_modules`. At most 2,000 lines are shown (the
-count then ends in +). Ctrl+Shift+E brings the tree back; Ctrl+B puts the column away and
-brings it out again as it was.
+count then ends in +), and a regular expression that cannot be read says
+what is wrong with it where the count is. Ctrl+Shift+E or Ctrl+O brings
+the tree back; Ctrl+B puts the column away and brings it out again as it
+was.
 
 From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
 down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys

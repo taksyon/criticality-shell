@@ -2,7 +2,9 @@
 """The editor's search across the project folder's files (Ctrl+Shift+F):
 the left column turns to the search panel, a typed query finds the lines
 under the files they are in, Aa and \\b narrow them, and a click on a line
-opens its file with the cursor on that line."""
+opens its file with the cursor on the match (behind tabs too). Down and
+Enter in the query open a line, Escape gives the keys to the text, a
+folded file stays the row picked, and Ctrl+O brings the tree back."""
 
 import os
 
@@ -11,11 +13,14 @@ RIG = {"group": "editor-search", "timeout": 120}
 PANE = "Procedures.pane"
 SEARCH = PANE + ".searchPanel"
 BUF = PANE + ".buffer"
+LIST = "root.find(%s, 'objectName', 'editorSearchList')" % SEARCH
 FILES = {
     "a.txt": "first line\nthe needle here\n",
     "sub/b.txt": "one\ntwo\nNeedle again\n",
     "c.txt": "needles plural\n",
     "d.txt": "nothing to see\n",
+    # (behind two tabs: the cursor's column is counted in the file's text)
+    "t.go": "package t\n\n\t\tvar needle = 1\n",
 }
 
 
@@ -25,6 +30,20 @@ def _rect(rig):
         return found[0] if found else None
 
     return rig.wait_for(read, 5, what="the editor's window")
+
+
+def _row(rig, rect, test):
+    """The screen point of the first row that `test` (JavaScript over a
+    row r) holds for, scrolled to."""
+
+    def read():
+        at = rig.probe(
+            "(function() { const l = %s; const i = %s.rows.findIndex(r => %s); if (i < 0) return null; l.positionViewAtIndex(i, 0); const it = l.itemAtIndex(i); return it ? root.spot(it) : null; })()"
+            % (LIST, SEARCH, test)
+        )
+        return (rect[0] + round(at[0]), rect[1] + round(at[1])) if at else None
+
+    return rig.wait_for(read, 3, what="the row where " + test)
 
 
 def _files(rig):
@@ -38,6 +57,12 @@ def check_search_the_folder(rig):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(text)
+    # a file that cannot be read: the tool says so, which is no fault of
+    # the query's
+    locked = os.path.join(proj, "locked.txt")
+    with open(locked, "w") as f:
+        f.write("needle behind a lock\n")
+    os.chmod(locked, 0)
     mark = rig.mark()
     try:
         rig.ipc("editor", "open", proj)
@@ -48,38 +73,79 @@ def check_search_the_folder(rig):
         # (sway gives the window the clicks after the first)
         rig.click(rect[0] + rect[2] * 2 // 3, rect[1] + rect[3] // 2)
         rig.settle(0.3)
-        rig.key("ctrl+shift+f")
-        rig.wait_probe(PANE + ".side", "search", 3)
+        rig.key_until("ctrl+shift+f", lambda: rig.probe(PANE + ".side") == "search", 3, what="the search out")
         rig.wait_probe(SEARCH + ".visible", True, 3)
         rig.settle(0.3)
         rig.type("needle")
-        rig.wait_for(lambda: _files(rig) == "a.txt,c.txt,sub/b.txt", 8, what="three files found")
-        assert rig.probe(SEARCH + ".hitCount") == 3
+        rig.wait_for(lambda: _files(rig) == "a.txt,c.txt,sub/b.txt,t.go", 8, what="four files found")
+        assert rig.probe(SEARCH + ".hitCount") == 4
         rig.probe(SEARCH + ".word = true")
-        rig.wait_for(lambda: _files(rig) == "a.txt,sub/b.txt", 8, what="whole words: two files")
+        rig.wait_for(lambda: _files(rig) == "a.txt,sub/b.txt,t.go", 8, what="whole words: three files")
         rig.probe(SEARCH + ".caseSensitive = true")
-        rig.wait_for(lambda: _files(rig) == "a.txt", 8, what="case: one file")
+        rig.wait_for(lambda: _files(rig) == "a.txt,t.go", 8, what="case: two files")
         rig.probe(SEARCH + ".caseSensitive = false")
-        rig.wait_for(lambda: _files(rig) == "a.txt,sub/b.txt", 8, what="two files again")
+        rig.wait_for(lambda: _files(rig) == "a.txt,sub/b.txt,t.go", 8, what="three files again")
 
         # a click on b.txt's line opens it there
-        i = rig.probe("%s.rows.findIndex(r => !r.file && r.path.endsWith('sub/b.txt'))" % SEARCH)
-        assert i >= 0
-        at = rig.wait_for(
-            lambda: rig.probe(
-                "(function() { const l = root.find(%s, 'objectName', 'editorSearchList'); l.positionViewAtIndex(%d, 0); const it = l.itemAtIndex(%d); return it ? root.spot(it) : null; })()"
-                % (SEARCH, i, i)
-            ),
-            3,
-            what="the line's row",
-        )
-        rig.click(rect[0] + round(at[0]), rect[1] + round(at[1]))
+        rig.click(*_row(rig, rect, "!r.file && r.path.endsWith('sub/b.txt')"))
         rig.wait_probe("(%s?.path ?? '').endsWith('sub/b.txt')" % BUF, True, 5)
         rig.wait_probe("%s.doc.lineColumn(%s.edit.cursorPosition).line" % (BUF, BUF), 2, 5)
 
+        # and on t.go's, with the cursor on the match behind its two tabs
+        rig.click(*_row(rig, rect, "!r.file && r.path.endsWith('t.go')"))
+        rig.wait_probe("(%s?.path ?? '').endsWith('t.go')" % BUF, True, 5)
+        rig.wait_probe("%s.doc.lineColumn(%s.edit.cursorPosition).line" % (BUF, BUF), 2, 5)
+        rig.wait_probe("%s.doc.lineColumn(%s.edit.cursorPosition).column" % (BUF, BUF), 6, 5)
+
+        # a click on a file folds it: its row is the one picked, not the first
+        i = rig.probe("%s.rows.findIndex(r => r.file && r.path.endsWith('t.go'))" % SEARCH)
+        assert i > 0, "t.go should not be the first file: %r" % i
+        n = rig.probe(SEARCH + ".rows.length")
+        rig.click(*_row(rig, rect, "r.file && r.path.endsWith('t.go')"))
+        rig.wait_probe(SEARCH + ".rows.length", n - 1, 3)
+        rig.wait_probe(LIST + ".currentIndex", i, 3)
+        rig.click(*_row(rig, rect, "r.file && r.path.endsWith('t.go')"))
+        rig.wait_probe(SEARCH + ".rows.length", n, 3)
+
+        # the query's keys: Down twice is the first file's first line, Enter
+        # opens it, Escape gives the keys to the text
+        rig.key_until("ctrl+shift+f", lambda: rig.probe(SEARCH + ".busy") is False and rig.probe(LIST + ".currentIndex") == -1, 3, what="the search again")
+        rig.settle(0.3)
+        first = rig.probe(SEARCH + ".rows[1].path")
+        rig.key("Down")
+        rig.key("Down")
+        rig.wait_probe(LIST + ".currentIndex", 1, 3)
+        rig.key("Return")
+        rig.wait_probe(BUF + ".path", first, 5)
+        rig.key_until("ctrl+shift+f", lambda: rig.probe(SEARCH + ".busy") is False and rig.probe(LIST + ".currentIndex") == -1, 3, what="the search once more")
+        rig.settle(0.3)
+        rig.key("Escape")
+        rig.settle(0.3)
+        rig.type("zq")
+        rig.wait_probe("%s.edit.text.indexOf('zq') >= 0" % BUF, True, 3)
+        assert rig.probe("Procedures.windowOpen"), "Escape closed the editor"
+        assert rig.probe(PANE + ".side") == "search", "Escape put the search away"
+        assert rig.probe(SEARCH + ".query") == "needle", rig.probe(SEARCH + ".query")
+
+        # nothing found, beside a file that cannot be read: NO MATCHES, not
+        # the tool's complaint about the file
+        # (a row picked by hand: the search, made again, picks none)
+        rig.probe(LIST + ".currentIndex = 0")
+        rig.key_until("ctrl+shift+f", lambda: rig.probe(SEARCH + ".busy") is False and rig.probe(LIST + ".currentIndex") == -1, 3, what="the search a last time")
+        rig.settle(0.3)
+        rig.type("nowhere-at-all")
+        rig.wait_for(lambda: rig.probe(SEARCH + ".query") == "nowhere-at-all" and _files(rig) == "" and rig.probe(SEARCH + ".busy") is False, 8, what="nothing found")
+        assert rig.probe(SEARCH + ".error") == "", rig.probe(SEARCH + ".error")
+
+        # Ctrl+O is the tree with the keys: it comes in place of the search
+        rig.key_until("ctrl+o", lambda: rig.probe(PANE + ".side") == "tree", 3, what="the tree at Ctrl+O")
+        rig.wait_probe(PANE + ".fileTree.visible", True, 3)
+
         # Ctrl+Shift+E: the tree back
-        rig.key("ctrl+shift+e")
-        rig.wait_probe(PANE + ".side", "tree", 3)
+        rig.key_until("ctrl+shift+f", lambda: rig.probe(PANE + ".side") == "search", 3, what="the search out again")
+        rig.key_until("ctrl+shift+e", lambda: rig.probe(PANE + ".side") == "tree", 3, what="the tree back")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        # (zq was typed into the file shown: saved, the editor closes unasked)
+        rig.probe("Procedures.pane?.buffer?.doc.save()")
         rig.ipc("editor", "close")
