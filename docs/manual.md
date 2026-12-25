@@ -2233,7 +2233,9 @@ a video a poster frame from three seconds in (the first frame of a shorter
 one), made by ffmpeg away from the panel and kept in
 `~/.cache/criticality/files-preview`, named for the video's path, size and
 time, so a changed video gets a new one; posters not looked at in a month
-are thrown away. A click on its head (**PREVIEW**, or **POSTER**) folds it
+are thrown away. ffmpeg reads only the video file itself: a file named as a
+video that is really a playlist, a concat list or a stream description
+gets no poster rather than one made from what it names. A click on its head (**PREVIEW**, or **POSTER**) folds it
 to that head, and again opens it; the choice is kept (`files.preview`).
 Folded, while the window is away, or on any other file, it reads nothing
 and runs no ffmpeg. PDFs are not previewed: the package has no program
@@ -3475,7 +3477,8 @@ with the cursor there. In the query, Up and Down pick a row and Enter
 opens it (or searches again when none is picked); Escape gives the keys
 back to the text. ripgrep does the search when it is installed, leaving
 out what `.gitignore` names and hidden files; otherwise grep does it,
-leaving out `.git` and `node_modules`. At most 2,000 lines are shown (the
+leaving out `.git` and `node_modules`. Either way a long line is cut
+to its first few hundred characters before it reaches the window. At most 2,000 lines are shown (the
 count then ends in +), and a regular expression that cannot be read says
 what is wrong with it where the count is. Ctrl+Shift+E or Ctrl+O brings
 the tree back; Ctrl+B puts the column away and brings it out again as it
@@ -3843,7 +3846,10 @@ The rest, with no number keys:
   large on the light table: PREV and NEXT (Left, Right), FIT and 1:1
   (Z toggles), BACK (Escape; the window stays). OPEN hands the file to
   its app (Enter), DARKROOM takes a picture to the screenshot preview to
-  mark up, COPY PATH, DELETE to the trash (pressed twice); TRIM takes a
+  mark up, COPY PATH, DELETE to the trash (pressed twice: the line
+  names the whole path first; with no `gio`, it deletes for good). A
+  picture reached through a link under the pictures folder is shown but
+  never deleted from here: the line says so. TRIM takes a
   recording to the trimmer. The list is read when the window opens and
   on RELOAD (at most 6,000 files, newest kept).
 - **Checksum**: the MD5, SHA-1, SHA-256 and SHA-512 sums of a text you
