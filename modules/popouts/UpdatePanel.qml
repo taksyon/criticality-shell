@@ -175,24 +175,35 @@ Item {
                     }
                 }
             }
-            // why, and the newest of the changed files: a readout of a set
-            // number of lines, so the panel keeps its size (and everything
-            // on it its place) when a check comes back with something else
+            // why, and what changed: the files, the newest first, and under
+            // a submodule its commits since the switch by their titles. A
+            // readout of a set number of lines, so the panel keeps its
+            // size (and everything on it its place) when a check comes
+            // back with something else: more than that scrolls.
             Display {
                 id: why
 
                 readonly property int rows: 6
                 readonly property var lines: {
                     const out = Updates.reasons.map(r => ({ text: "▸ " + r, why: true }));
-                    const files = Updates.changedFiles;
-                    // (the last line says how many more there are)
-                    const room = rows - out.length;
-                    const shown = Updates.changed > room ? room - 1 : Math.min(files.length, room);
-                    for (const f of files.slice(0, Math.max(0, shown)))
-                        out.push({ text: f, why: false });
-                    if (Updates.changed > shown && Updates.changed > 0)
-                        out.push({ text: "+ " + (Updates.changed - Math.max(0, shown)) + " MORE", more: true });
-                    return out.slice(0, rows);
+                    let listed = 0;
+                    for (const f of Updates.changedFiles) {
+                        listed++;
+                        const c = Updates.commitsOf(f);
+                        if (!c) {
+                            out.push({ text: f });
+                            continue;
+                        }
+                        out.push({ text: c.repo + " · " + c.count + (c.count === 1 ? " COMMIT" : " COMMITS"), head: true });
+                        for (const t of c.titles)
+                            out.push({ text: t.text, commit: true, merge: t.merge });
+                        if (c.count > c.titles.length)
+                            out.push({ text: "+ " + (c.count - c.titles.length) + " EARLIER", commit: true, more: true });
+                    }
+                    // (the last line says how many more files there are)
+                    if (Updates.changed > listed)
+                        out.push({ text: "+ " + (Updates.changed - listed) + " MORE", more: true });
+                    return out;
                 }
 
                 Layout.fillWidth: true
@@ -218,22 +229,56 @@ Item {
                         color: Colours.displayLabel
                         font.pixelSize: Tokens.font.tiny
                     }
-                    Column {
-                        width: parent.width
+                    Flickable {
+                        id: whyView
 
-                        Repeater {
-                            model: why.lines
+                        objectName: "updateWhy"
+                        anchors.fill: parent
+                        contentHeight: whyList.height
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                            Txt {
-                                required property var modelData
+                        Column {
+                            id: whyList
 
-                                width: parent.width
-                                text: modelData.text
-                                color: modelData.why ? Colours.lit(main.tone) : modelData.more ? Colours.displayLabel : Colours.displayText
-                                font.pixelSize: Tokens.font.tiny
-                                elide: modelData.why || modelData.more ? Text.ElideRight : Text.ElideLeft
+                            // (room for the mark at the far edge)
+                            width: whyView.width - Tokens.s(6)
+
+                            Repeater {
+                                model: why.lines
+
+                                Txt {
+                                    required property var modelData
+
+                                    width: parent.width
+                                    // a commit's title sits in under its repository
+                                    leftPadding: modelData.commit ? Tokens.s(10) : 0
+                                    text: modelData.text
+                                    textFormat: Text.PlainText
+                                    color: modelData.why ? Colours.lit(main.tone) : modelData.more ? Colours.displayLabel : modelData.merge ? Colours.displayCoolant : Colours.displayText
+                                    font.pixelSize: Tokens.font.tiny
+                                    font.weight: modelData.head ? Font.Bold : Font.Normal
+                                    // (a path keeps its end, a title its start, a
+                                    // repository's line both: its path and how many)
+                                    elide: modelData.head ? Text.ElideMiddle : modelData.why || modelData.more || modelData.commit ? Text.ElideRight : Text.ElideLeft
+                                }
                             }
                         }
+
+                        Coast {
+                            target: whyView
+                        }
+                    }
+                    // how far down the list the readout is, while there is
+                    // more of it than shows
+                    Rectangle {
+                        visible: whyView.contentHeight > whyView.height + 1
+                        x: parent.width - width
+                        y: (whyView.height - height) * whyView.contentY / Math.max(1, whyView.contentHeight - whyView.height)
+                        width: Tokens.s(2)
+                        height: Math.max(Tokens.s(8), whyView.height * whyView.height / Math.max(1, whyView.contentHeight))
+                        color: Colours.displayLabel
+                        opacity: 0.7
                     }
                 }
             }

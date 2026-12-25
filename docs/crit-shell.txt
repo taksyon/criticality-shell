@@ -246,8 +246,10 @@ COMMANDS
     nightlight warmth <kelvin>  the night's colour temperature, in
                                 kelvin (from 1500 up to the day's, in
                                 steps of 50)
-    updates status              NixOS: whether a rebuild is pending, and
-                                the flake's inputs' ages
+    updates status              NixOS: whether a rebuild is pending (the
+                                files changed, a submodule's new commits
+                                by their titles), and the flake's
+                                inputs' ages
     updates check|rebuild|update
                                 check again, or open a terminal on the
                                 rebuild or the flake update

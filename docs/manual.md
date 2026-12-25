@@ -1956,10 +1956,21 @@ running system is behind its flake. Hover it for the panel:
   running generation, when it was switched to, and the NixOS version. A
   rebuild is pending when a file the build reads has changed since the switch
   (tracked under the flake's directory, less docs and live-linked configs;
-  a submodule counts once it has a new commit) (the
-  newest few are listed), or when `flake.lock` pins a different nixpkgs
-  from the one the system was built with. A restart is pending when the
-  running kernel, initrd or modules aren't the switched-to system's.
+  a submodule counts once it has a new commit), or when `flake.lock` pins
+  a different nixpkgs from the one the system was built with. A restart
+  is pending when the running kernel, initrd or modules aren't the
+  switched-to system's.
+- **What changed**, on the dark readout under the verdict: the reasons,
+  then the changed files, the newest first. A submodule is listed by
+  the commits it has come to since the switch: how many, and the titles
+  of the newest forty, the newest first, with a merge of a branch in
+  teal. Where it stood at the switch is read from its reflog, so a
+  branch fast-forwarded to or pulled since counts whole, however old
+  its commits; a clone newer than the switch goes by the commits' own
+  times, and a submodule that is not checked out is left out. The
+  readout is six lines tall and scrolls when there is more (the wheel,
+  or a drag); a mark at its edge says how far down it is. `crit-shell
+  ipc call updates status` prints the same list.
 - **The flake's inputs**, oldest first, with their revision, where they come
   from and how long ago they were updated: amber past half of
   `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).

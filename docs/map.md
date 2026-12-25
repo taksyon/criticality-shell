@@ -678,6 +678,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_statefile.py`: The shell's state files ($XDG_STATE_HOME/criticality/*.json and the shift log's notes page): every service reads the file as it is on disk and leaves ...
 - `check_static.py`: Checks of the tree itself: no rig, no shell
 - `check_terminal.py`: The terminal's face: the panel font when it is monospaced, the system's monospace when it is not (a sans panel font pulled the grid apart)
+- `check_updates.py`: The update status: a submodule of the flake with commits since the switch is listed by their titles, on the panel's readout and over IPC
 - `check_variants.py`: A rig with other options: a HiDPI screen, a classic-syntax Hyprland, and the shell as a normal session runs it, without CRITICALITY_RIG
 - `check_windows.py`: Every window, panel and plate the shell has: asked for over IPC it really comes up, once, with no error in the log, and goes away again
 

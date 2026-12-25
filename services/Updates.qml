@@ -15,7 +15,8 @@ import qs.config
 // (*.md, licences, git's own files) and the live-linked configs (anything
 // a link under ~/.config, ~/.local/share or ~/.claude resolves to: in use
 // without a rebuild), or a submodule with a commit since (the build takes
-// its committed tree, so an uncommitted edit there doesn't count). It has
+// its committed tree, so an uncommitted edit there doesn't count: the
+// commits it has come to since are listed by their titles, `commits`). It has
 // changed since the running
 // system was last switched to (the system profile's link was last set: a
 // rebuild that changes nothing makes no new generation), or when the
@@ -59,6 +60,15 @@ Singleton {
     property int changed: 0
     property var changedFiles: []
     property real newest: 0
+    // the submodules with commits since the switch, a repository apiece:
+    // [{repo, count, titles: [{text, merge}]}], the newest commit first
+    // (the newest 40 of them; `merge` marks a merge of a branch)
+    property var commits: []
+    // the commits of a changed file's line, when it is a submodule's
+    function commitsOf(file: string): var {
+        const m = file.match(/^(.*) \(new commits\)$/);
+        return m ? commits.find(c => c.repo === m[1]) ?? null : null;
+    }
     // the flake's inputs: [{name, rev, at (ms), source}], oldest first
     property var inputs: []
     readonly property var nixpkgs: inputs.find(i => i.name === "nixpkgs") ?? null
@@ -224,20 +234,52 @@ live=$(find "$HOME/.config" "$HOME/.local/share" "$HOME/.claude" -maxdepth 4 -ty
     case "$t" in "$top"/*) echo "$t" ;; esac
   done | sort -u)
 # the submodules: the flake builds each from its committed tree, so only
-# a commit there (not an edit) needs a rebuild
-subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
+# a commit there (not an edit) needs a rebuild. One not checked out is
+# none of this (git there would answer for the flake's own repository).
+allsubs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
+subs=$(git submodule status 2>/dev/null | awk '$1 !~ /^-/ { print $2 }')
+# A submodule since the switch. Where it stood then is in its reflog, and
+# what HEAD has come to since is new, whenever it was written (a branch
+# fast-forwarded to, a pull); with a reflog that does not go back so far
+# (a fresh clone) it is the commits made since. For each: its line among
+# the changed files, how many commits, and the titles of the newest 40,
+# with a 1 before a merge's (it has two parents).
+when=$(date -d "@$at" '+%Y-%m-%d %H:%M:%S')
+sublines=
+for m in $subs; do
+  head=$(git -C "$m" rev-parse -q --verify HEAD 2>/dev/null) || continue
+  c=$(git -C "$m" log -1 --format=%ct 2>/dev/null) || continue
+  first=$(git -C "$m" log -g --date=unix --format=%gd HEAD 2>/dev/null | tail -n 1 | tr -dc 0-9)
+  if [ -n "$first" ] && [ "$first" -le "$at" ] && base=$(git -C "$m" rev-parse -q --verify "HEAD@{$when}" 2>/dev/null); then
+    [ "$base" = "$head" ] && continue
+    range="$base..HEAD"
+    [ "$c" -gt "$at" ] || c=$((at + 1))
+  else
+    [ "$c" -gt "$at" ] || continue
+    range="--max-age=$((at + 1)) HEAD"
+  fi
+  n=$(git -C "$m" rev-list --count $range 2>/dev/null)
+  if [ "\${n:-0}" -gt 0 ]; then
+    echo "commits=$m\t$n"
+    git -C "$m" log -n 40 --format='%P%x09%s' $range 2>/dev/null |
+      awk -F'\t' -v m="$m" '{ t = $0; sub(/^[^\t]*\t/, "", t); print "commit=" m "\t" (index($1, " ") ? 1 : 0) "\t" t }'
+    sublines="$sublines$c $m (new commits)
+"
+  else
+    # (gone back to a commit it had before)
+    sublines="$sublines$c $m (at another commit)
+"
+  fi
+done
 {
-  for m in $subs; do
-    c=$(git -C "$m" log -1 --format=%ct 2>/dev/null) || continue
-    echo "$c $m (new commits)"
-  done
+  printf '%s' "$sublines"
   git ls-files -z 2>/dev/null | xargs -0 -r stat -c '%Y %n' 2>/dev/null |
     while read -r t f; do
       # what the build never reads: docs, notes, git's own files
       case "$f" in
         *.md | *.MD | LICENSE* | COPYING* | .git* | */.git* | .editorconfig | */TODO* | TODO*) continue ;;
       esac
-      for m in $subs; do [ "$f" = "$m" ] && continue 2; done
+      for m in $allsubs; do [ "$f" = "$m" ] && continue 2; done
       abs="$PWD/$f"
       if [ -n "$live" ]; then
         while read -r L; do
@@ -246,21 +288,43 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
       fi
       echo "$t $f"
     done
-} | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 5) print "file=" $0 } END { print "changed=" n+0 }'
+} | awk -v at="$at" '$1 > at' | sort -rn | awk '{ n++; if (n <= 30) print "file=" $0 } END { print "changed=" n+0 }'
 `, "crit-updates", root.flake]
         stdout: StdioCollector {
             onStreamFinished: {
                 const kv = {};
                 const files = [];
+                const repos = [];
+                const repo = name => {
+                    let r = repos.find(c => c.repo === name);
+                    if (!r)
+                        repos.push(r = {
+                            repo: name,
+                            count: 0,
+                            titles: []
+                        });
+                    return r;
+                };
                 for (const line of text.split("\n")) {
                     const i = line.indexOf("=");
                     if (i <= 0)
                         continue;
                     const k = line.slice(0, i), v = line.slice(i + 1);
-                    if (k === "file")
+                    if (k === "file") {
                         files.push(v);
-                    else
+                    } else if (k === "commit") {
+                        const p = v.split("\t");
+                        repo(p[0]).titles.push({
+                            // (a tab in a title: a space)
+                            text: p.slice(2).join(" "),
+                            merge: p[1] === "1"
+                        });
+                    } else if (k === "commits") {
+                        const p = v.split("\t");
+                        repo(p[0]).count = Number(p[1] ?? 0);
+                    } else {
                         kv[k] = v;
+                    }
                 }
                 root.nixos = kv.nixos === "1";
                 root.generation = kv.generation ?? "";
@@ -276,6 +340,7 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
                 root.changed = Number(kv.changed ?? 0);
                 root.newest = files.length > 0 ? Number(files[0].split(" ")[0]) * 1000 : 0;
                 root.changedFiles = files.map(f => f.slice(f.indexOf(" ") + 1));
+                root.commits = repos;
                 root.checked = true;
                 root.checking = false;
             }
@@ -335,7 +400,8 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
     IpcHandler {
         target: "updates"
 
-        // NixOS: whether a rebuild is pending, and the flake's inputs' ages
+        // NixOS: whether a rebuild is pending (the files changed, a
+        // submodule's new commits by their titles), and the flake's inputs' ages
         function status(): string {
             if (!root.available)
                 return root.enabled ? "not a NixOS system built from a flake (updates.flake: " + root.flake + ")" : "off (updates.enabled)";
@@ -343,8 +409,12 @@ subs=$(git submodule status 2>/dev/null | awk '{ print $2 }')
             const lines = [`${head} · generation ${root.generation}, switched ${root.age(root.switched)} ago · ${root.flake}`];
             for (const r of root.reasons)
                 lines.push("  " + r);
-            for (const f of root.changedFiles)
-                lines.push("    " + f);
+            for (const f of root.changedFiles) {
+                const c = root.commitsOf(f);
+                lines.push("    " + (c ? `${c.repo} (${c.count} new ${c.count === 1 ? "commit" : "commits"})` : f));
+                for (const t of c?.titles ?? [])
+                    lines.push("      " + t.text);
+            }
             for (const i of root.inputs)
                 lines.push(`  ${i.name.padEnd(24)} ${i.rev}  ${root.age(i.at)}`);
             return lines.join("\n");
