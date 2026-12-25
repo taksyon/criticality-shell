@@ -258,7 +258,7 @@ Scope {
         askFolders = files.folders(askDir);
     }
     // the shot as it is on show to the folder on show under `name` (".png"
-    // added if it has no ending); a name with a / in it is a path, from the
+    // added unless it ends with it); a name with a / in it is a path, from the
     // folder on show or, from / or ~, from there. false, and said on the
     // card, if it is not written
     function saveTo(name: string): bool {
@@ -269,7 +269,8 @@ Scope {
         }
         const home = Quickshell.env("HOME");
         let to = name.startsWith("/") ? name : name === "~" || name.startsWith("~/") ? home + name.slice(1) : askDir.replace(/\/$/, "") + "/" + name;
-        if (!/\.[A-Za-z0-9]{1,5}$/.test(to.split("/").pop()))
+        // (a PNG is what is written, whatever ending is typed)
+        if (!/\.png$/i.test(to))
             to += ".png";
         if (files.exists(to)) {
             askSaid = "THERE IS A FILE OF THAT NAME";
@@ -1268,6 +1269,18 @@ Scope {
                     const k = event.key;
                     const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                     const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+                    // SAVE AS is up: the keys are its name's. One that comes
+                    // here all the same (the field did not take it, Ctrl+0
+                    // say) does nothing to the shot behind the card; Esc
+                    // puts the card away, never the preview with it.
+                    if (root.asking) {
+                        if (k === Qt.Key_Escape)
+                            root.asking = false;
+                        else
+                            nameField.forceActiveFocus();
+                        event.accepted = true;
+                        return;
+                    }
                     // a text being typed takes the keys first
                     if (root.desk && root.desk.typing && root.desk.type(k, event.text, event.modifiers)) {
                         event.accepted = true;
@@ -1739,6 +1752,26 @@ Scope {
                 // A card over the shot: the folder on show and the
                 // folders in it to go into (.. up), the name, SAVE HERE.
                 // Enter saves, Esc puts the card away (the preview stays).
+                // The shot is out of reach meanwhile, and dimmed to say so:
+                // a drag beside the card would draw on it, and a right
+                // click bring up the mark menu, which takes the keys.
+                MouseArea {
+                    objectName: "saveAsScrim"
+                    visible: root.asking
+                    x: frame.x
+                    y: frame.y
+                    width: frame.width
+                    height: frame.height
+                    acceptedButtons: Qt.AllButtons
+                    // (and the pointer no tool's cross over it)
+                    hoverEnabled: true
+                    onWheel: wheel => wheel.accepted = true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Colours.alpha(Colours.crust, 0.6)
+                    }
+                }
                 Item {
                     id: askCard
 

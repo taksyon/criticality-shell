@@ -742,7 +742,9 @@ def check_save_as(rig):
     the name typed over the one offered gets .png, and Enter saves the
     shot there (the header then says where); the same name again is
     refused on the card, nothing written over, and Esc puts the card
-    away with the preview still up."""
+    away with the preview still up. A name with another ending still gets
+    .png (a PNG is what is written). With the desk out, the card up holds
+    the keys and the shot behind it is out of reach."""
     path = os.path.join(rig.work_dir, "rig-darkroom-as.png")
     _png(path, SIZE, GROUND)
     mark = rig.mark()
@@ -788,6 +790,37 @@ def check_save_as(rig):
         rig.key("Escape")
         rig.wait_probe(PREVIEW + ".asking", False)
         assert rig.probe(PREVIEW + ".showing") is True
+
+        # another ending typed: a PNG is what is written, and the name says so
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S a third time")
+        rig.key("ctrl+a")
+        rig.type("plain.jpg")
+        rig.key("Return")
+        png = os.path.join(start, "rig-chosen", "plain.jpg.png")
+        rig.wait_for(lambda: os.path.exists(png), 5, what="plain.jpg saved as %s" % png)
+        assert not os.path.exists(png[:-4]), "a PNG was written under the name plain.jpg"
+        rig.wait_probe(PREVIEW + ".asking", False)
+
+        # the desk out and the card up: the keys are the name's (Ctrl+= does
+        # not zoom the shot behind it), the shot is out of reach (a right
+        # click beside the card brings up no mark menu, which would take the
+        # keys), and Esc puts the card away and nothing else
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.settle(0.8)
+        desk = Desk(rig)
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S with the desk out")
+        rig.settle(0.4)
+        card = rig.probe("(function (c) { const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.width, c.height]; })(root.find(%s, 'objectName', 'saveAsCard'))" % TOP)
+        beside = desk.at((6, 200))
+        assert beside[0] < desk.win["rect"][0] + card[0] - 2, "the card covers the whole shot: no shot beside it to click (%r, %r)" % (card, beside)
+        rig.key("ctrl+equal")
+        rig.click(*beside, button="right")
+        rig.settle(0.4)
+        assert rig.probe(MENU_UP_JS) is False, "a right click on the shot beside the SAVE AS card brought up the mark menu"
+        rig.key("Escape")
+        rig.wait_probe(PREVIEW + ".asking", False)
+        got = rig.probe("[%s.showing, %s.editing, %s.zoom, %s.revision]" % (PREVIEW, PREVIEW, DESK, DESK))
+        assert got == [True, True, 1, 0], "with the SAVE AS card up a key or a click got through to the shot (showing, editing, zoom, revision): %r" % (got,)
     finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
