@@ -58,6 +58,8 @@ Item {
     // once the whole block was hidden (every lamp off while services were
     // still starting) it could never show again.
     readonly property bool alarmsOn: Config.bar.status.alarms && Config.alarms.enabled
+    // for the rig: whether the lock lamps are being read
+    readonly property bool lockKeysPolling: locks.running
     readonly property bool capsOn: Config.bar.status.lockKeys && locks.capsLock
     readonly property bool numOn: Config.bar.status.lockKeys && locks.numLock
     readonly property bool layerOn: Config.bar.status.submap && Hypr.submap.length > 0
@@ -150,6 +152,11 @@ Item {
 
     LockKeys {
         id: locks
+
+        // no polling for lamps turned off or on screens that are dark. Not
+        // gated on this item's visibility: `shown`, which the bar shows it
+        // by, is made from the lamps themselves
+        running: Config.bar.status.lockKeys && !Idle.screensOff
     }
 
     Plate {

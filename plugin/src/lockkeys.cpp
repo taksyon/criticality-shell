@@ -67,6 +67,20 @@ LockKeys::LockKeys(QObject *parent)
     m_timer.start(PollMs);
 }
 
+void LockKeys::setRunning(bool running)
+{
+    if (running == m_timer.isActive())
+        return;
+    if (running) {
+        rescan();
+        poll();
+        m_timer.start(PollMs);
+    } else {
+        m_timer.stop();
+    }
+    Q_EMIT runningChanged();
+}
+
 LockKeys::~LockKeys()
 {
     closed(m_capsFds);

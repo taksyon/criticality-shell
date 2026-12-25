@@ -22,6 +22,9 @@ class LockKeys : public QObject
     Q_PROPERTY(bool available READ available NOTIFY changed)
     Q_PROPERTY(bool capsLock READ capsLock NOTIFY changed)
     Q_PROPERTY(bool numLock READ numLock NOTIFY changed)
+    // polled only while true (whoever shows the lamps can see them); on
+    // turning true it reads at once, so a lamp is right the moment it shows
+    Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
     // where to look; only worth changing for tests
     Q_PROPERTY(QString ledsPath READ ledsPath WRITE setLedsPath NOTIFY ledsPathChanged)
 
@@ -34,10 +37,13 @@ public:
     bool numLock() const { return m_numOn; }
     QString ledsPath() const { return m_path; }
     void setLedsPath(const QString &path);
+    bool running() const { return m_timer.isActive(); }
+    void setRunning(bool running);
 
 Q_SIGNALS:
     void changed();
     void ledsPathChanged();
+    void runningChanged();
 
 private:
     void rescan();
