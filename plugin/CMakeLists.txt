@@ -40,6 +40,7 @@
 #   DiffModel     two files, or a file and a git revision, compared as
 #                 side-by-side rows with word marks, off the GUI thread
 #   (fileutil: file names as bytes, and the trash, which those two share)
+#   (plainfile: reading only regular files, capped, never blocking on a pipe)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
 #   clangd's compile database and include folders, qmlls's import paths)
@@ -83,6 +84,7 @@ qt_add_qml_module(criticality
         src/formatter.h src/formatter.cpp
         src/codeassist.h src/codeassist.cpp
         src/fileutil.h src/fileutil.cpp
+        src/plainfile.h src/plainfile.cpp
         src/dirmodel.h src/dirmodel.cpp
         src/fileops.h src/fileops.cpp
         src/markdownink.h src/markdownink.cpp

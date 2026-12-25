@@ -1,6 +1,7 @@
 // plugin/src/codefiles.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "codefiles.h"
+#include "plainfile.h"
 #include "codehighlighter.h"
 
 #include <QDir>
@@ -162,11 +163,15 @@ QVariantMap CodeFiles::probe(const QString &path) const
     if (!exists) {
         reason = QStringLiteral("missing");
     } else if (!info.isDir()) {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly)) {
+        // (a device or a pipe is never opened: a FIFO would block the open)
+        QByteArray head;
+        const criticality::PlainRead r = criticality::readPlainHead(path, SniffBytes, &head);
+        if (r == criticality::PlainRead::Special) {
+            reason = QStringLiteral("special");
+        } else if (r != criticality::PlainRead::Ok) {
             reason = QStringLiteral("unreadable");
         } else {
-            const QString kind = sniff(file.read(SniffBytes), path);
+            const QString kind = sniff(head, path);
             text = kind != QLatin1String("binary");
             if (!text)
                 reason = kind;

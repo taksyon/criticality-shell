@@ -1,6 +1,7 @@
 // plugin/src/serversetup.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "serversetup.h"
+#include "plainfile.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -33,13 +34,13 @@ bool hasArgument(const QStringList &argv, const QString &flag)
     return false;
 }
 
-// the first megabyte of a small text file
+// the first megabyte of a small text file (a project's: a pipe named
+// Cargo.toml must not block the shell on its open)
 QString readHead(const QString &path)
 {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        return QString();
-    return QString::fromUtf8(f.read(1024 * 1024));
+    QByteArray head;
+    criticality::readPlainHead(path, 1024 * 1024, &head);
+    return QString::fromUtf8(head);
 }
 
 void clangdSetup(const QStringList &argv, const QString &root, ServerSetup &out)
@@ -262,8 +263,9 @@ QString writeQuickshellModules(const QString &root, const QString &dir, int *mod
             // a type's file starts with a capital
             if (name.isEmpty() || !name.at(0).isUpper())
                 continue;
-            QFile f(type.absoluteFilePath());
-            const bool single = f.open(QIODevice::ReadOnly) && singleton.match(QString::fromUtf8(f.read(4096))).hasMatch();
+            QByteArray head;
+            const bool single = criticality::readPlainHead(type.absoluteFilePath(), 4096, &head) == criticality::PlainRead::Ok
+                                && singleton.match(QString::fromUtf8(head)).hasMatch();
             // qmldir takes paths from its own folder
             lines += QStringLiteral("%1%2 1.0 %3\n")
                          .arg(single ? QStringLiteral("singleton ") : QString(), name,

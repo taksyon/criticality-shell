@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "formatter.h"
 #include "childprocess.h"
+#include "plainfile.h"
 
 #include <QDir>
 #include <QFile>
@@ -42,9 +43,10 @@ QString rustEdition(const QString &path)
     if (!path.isEmpty()) {
         QDir dir(QFileInfo(path).absolutePath());
         while (true) {
-            QFile manifest(dir.filePath(QStringLiteral("Cargo.toml")));
-            if (manifest.open(QIODevice::ReadOnly)) {
-                const auto m = edition.match(QString::fromUtf8(manifest.read(256 * 1024)));
+            QByteArray head;
+            if (criticality::readPlainHead(dir.filePath(QStringLiteral("Cargo.toml")), 256 * 1024, &head)
+                == criticality::PlainRead::Ok) {
+                const auto m = edition.match(QString::fromUtf8(head));
                 if (m.hasMatch())
                     return m.captured(1);
             }

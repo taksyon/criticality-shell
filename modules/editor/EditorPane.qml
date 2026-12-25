@@ -260,6 +260,7 @@ FocusScope {
                     large: "Bigger than " + Config.editor.maxFileMiB + " MiB (editor.maxFileMiB)",
                     binary: "Not text",
                     unreadable: "It can't be read",
+                    special: "Not a plain file: a device, a pipe or a socket",
                     missing: "It isn't there"
                 }[b.doc.error] ?? b.doc.error;
                 Toasts.show("Can't open " + base(path), why, "block", "warn", -1, Procedures.toastFrom);

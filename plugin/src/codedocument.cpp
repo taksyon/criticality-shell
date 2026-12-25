@@ -3,6 +3,7 @@
 #include "codedocument.h"
 #include "codefiles.h"
 #include "codehighlighter.h"
+#include "plainfile.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -683,13 +684,25 @@ bool CodeDocument::load(const QString &path)
         refuse(QStringLiteral("large"));
         return false;
     }
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    // (only a regular file, and no more than the cap: a device or a pipe
+    // says size 0, and a file can grow after the look above)
+    QByteArray bytes;
+    switch (criticality::readPlainFile(m_path, m_maxBytes, &bytes)) {
+    case criticality::PlainRead::Ok:
+        break;
+    case criticality::PlainRead::Special:
+        refuse(QStringLiteral("special"));
+        return false;
+    case criticality::PlainRead::Large:
+        refuse(QStringLiteral("large"));
+        return false;
+    case criticality::PlainRead::Missing:
+        refuse(QStringLiteral("missing"));
+        return false;
+    case criticality::PlainRead::Unreadable:
         refuse(QStringLiteral("unreadable"));
         return false;
     }
-    const QByteArray bytes = file.readAll();
-    file.close();
     const Decoded d = decode(bytes);
     if (!d.error.isEmpty()) {
         refuse(d.error);
@@ -766,19 +779,23 @@ bool CodeDocument::reload()
         Q_EMIT failed(tr("%1 is gone").arg(name()));
         return false;
     }
-    if (m_maxBytes > 0 && file.size() > m_maxBytes) {
+    if (m_status != QLatin1String("ready"))
+        return load(m_path);
+    QByteArray bytes;
+    const criticality::PlainRead r = criticality::readPlainFile(m_path, m_maxBytes, &bytes);
+    if (r == criticality::PlainRead::Large) {
         Q_EMIT failed(tr("%1 has grown too big to open").arg(name()));
         return false;
     }
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (r == criticality::PlainRead::Special) {
+        Q_EMIT failed(tr("%1 is no longer a plain file").arg(name()));
+        return false;
+    }
+    if (r != criticality::PlainRead::Ok) {
         Q_EMIT failed(tr("%1 can't be read").arg(name()));
         return false;
     }
-    if (m_status != QLatin1String("ready")) {
-        file.close();
-        return load(m_path);
-    }
-    reloadFrom(file.readAll());
+    reloadFrom(bytes);
     watch();
     return true;
 }
@@ -902,9 +919,9 @@ void CodeDocument::keepMine()
         m_stamp.modified = info.lastModified();
         m_stamp.hash.clear();
     } else {
-        QFile file(m_path);
-        if (file.open(QIODevice::ReadOnly))
-            m_stamp = stampOf(file.readAll());
+        QByteArray bytes;
+        if (criticality::readPlainFile(m_path, m_maxBytes, &bytes) == criticality::PlainRead::Ok)
+            m_stamp = stampOf(bytes);
     }
     setChangedOnDisk(false);
 }
@@ -926,9 +943,9 @@ void CodeDocument::discardRecovery()
         m_loading = false;
         return;
     }
-    QFile file(m_path);
-    if (file.open(QIODevice::ReadOnly))
-        reloadFrom(file.readAll());
+    QByteArray bytes;
+    if (criticality::readPlainFile(m_path, m_maxBytes, &bytes) == criticality::PlainRead::Ok)
+        reloadFrom(bytes);
 }
 
 void CodeDocument::keepRecovered()
@@ -974,10 +991,14 @@ void CodeDocument::checkDisk()
         flagTooBig();
         return;
     }
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly))
+    QByteArray bytes;
+    const criticality::PlainRead r = criticality::readPlainFile(m_path, m_maxBytes, &bytes);
+    if (r == criticality::PlainRead::Large) {
+        flagTooBig();
         return;
-    const QByteArray bytes = file.readAll();
+    }
+    if (r != criticality::PlainRead::Ok)
+        return;
     const QByteArray hash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha1);
     if (hash == m_stamp.hash) {
         // touched, or our own save coming back: nothing new
@@ -1013,10 +1034,13 @@ bool CodeDocument::diskDiffers()
         return false;
     if (tooBig(info.size()) || m_stamp.hash.isEmpty())
         return true;
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly))
+    QByteArray bytes;
+    const criticality::PlainRead r = criticality::readPlainFile(m_path, m_maxBytes, &bytes);
+    if (r == criticality::PlainRead::Large)
+        return true;
+    if (r != criticality::PlainRead::Ok)
         return false;
-    if (QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha1) != m_stamp.hash)
+    if (QCryptographicHash::hash(bytes, QCryptographicHash::Sha1) != m_stamp.hash)
         return true;
     // touched only
     m_stamp.modified = info.lastModified();
@@ -1150,14 +1174,17 @@ bool CodeDocument::readBackup(const QDateTime &fileModified, QString *text) cons
     // (a file not made yet has no time: any copy is newer)
     if (!info.exists() || (fileModified.isValid() && info.lastModified() <= fileModified))
         return false;
-    QFile file(at);
-    if (!file.open(QIODevice::ReadOnly))
+    // (the copy is the shell's own, but a link there is still not read
+    // through to a device)
+    QByteArray all;
+    if (criticality::readPlainFile(at, 0, &all) != criticality::PlainRead::Ok)
         return false;
-    const QByteArray head = file.readLine();
+    const qsizetype nl = all.indexOf('\n');
+    const QByteArray head = nl < 0 ? all : all.left(nl + 1);
     const QJsonObject meta = QJsonDocument::fromJson(head).object();
     if (meta.value(QStringLiteral("path")).toString() != m_path)
         return false;
-    *text = QString::fromUtf8(file.readAll());
+    *text = nl < 0 ? QString() : QString::fromUtf8(all.mid(nl + 1));
     return true;
 }
 
