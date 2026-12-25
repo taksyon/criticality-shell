@@ -26,6 +26,7 @@ right: fix the line in the same change.
 - Form controls are not in components/: `modules/settings/Set*.qml` (SetButton, SetField, SetSwitch, SetCombo, SetScrollBar, SetMenu, SetTip ...) are imported by the other modules via `import qs.modules.settings`.
 - Tooltips: `modules/settings/SetTip.qml`. Drive it with `want` (and `source`, anything with `hovered`), not `visible`; SetButton and SetToolButton take a `tip:` string.
 - Windows: `AppWindow` (takes `app`, a key in services/ShellApps.qml; no window closes on Escape).
+- A heavy part of an app window (long wrapped text, a Canvas) that is slow to lay out at each resize step: `ReflowHold` over it, with `host` the AppWindow, `liveWidth` (and `liveHeight`) the size it would have and `target` what shows it; lay the part out at its `laidWidth`. It holds the size till the window rests (`AppWindow.resizing`, `settledSize`, windows.holdTextOnResize) and fades a picture of the old into the new. A window opts in by passing itself on (`host: win`).
 
 ## Motion
 
@@ -89,5 +90,6 @@ right: fix the line in the same change.
 - Coast must sit at z 1 over the content; a scroll at a list's end is swallowed on purpose (passed on, the view threw the list back to the top); wheel markers arrive twice (components/Coast.qml).
 - An interrupted flash leaves its values: clear before restarting (components/RailLock.qml `clear()`).
 - A long-lived child process is started under `setpriv --pdeathsig TERM` so it dies with the shell (Sounds.qml notes the shell wrapper must take its child with it).
+- A window's content item has a resize step's size before the window's `width` and every binding on it are told: a part that follows the size learns that a step is under way by calling `AppWindow.stirred()` where it needs it, not from `resizing` or a binding of its own, which are still the step before (components/ReflowHold.qml).
 - `Lift`'s face must hold nothing that takes input: its small window passes the pointer through.
 - In an inline delegate component, an id of the file (the launcher's header `title`) is found before the delegate's own role of that name: write `row.title`, not `title` (modules/launcher/Launcher.qml `Row_`; the warning is "Unable to assign Txt to QString").

@@ -1020,15 +1020,31 @@ AppWindow {
 
     // ---- the paper -------------------------------------------------------
 
+    // the paper held at its size while the window is resized (it is drawn
+    // afresh at every new size), and the paper as it was fading into it
+    // drawn again
+    ReflowHold {
+        id: plotHold
+
+        objectName: "plotHold"
+        x: plot.x
+        y: plot.y
+        width: plot.width
+        height: plot.height
+        z: 1
+        host: win
+        target: plot
+        liveWidth: Math.max(0, parent.width - side.x - side.width - Tokens.t(10))
+        liveHeight: Math.max(0, parent.height - Tokens.t(20))
+    }
+
     Plot {
         id: plot
 
-        anchors.left: side.right
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.t(10)
-        anchors.leftMargin: 0
+        x: side.x + side.width
+        y: Tokens.t(10)
+        width: plotHold.laidWidth
+        height: plotHold.laidHeight
         sheet: win.sheet
         looks: win.looks
         onMoved: if (win.loaded)

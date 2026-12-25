@@ -148,7 +148,7 @@ QtObject {
                         {
                             title: "Window resizing",
                             fields: [
-                                ck("windows.holdTextOnResize", "Hold text while resizing", "While you drag the editor's edge, its text keeps its width and re-wraps once, a moment after you stop, instead of on every step. The keys and panels still follow the drag; text past the edge is cut until you let go.")
+                                ck("windows.holdTextOnResize", "Hold text while resizing", "While you drag the edge of the editor, the assistant, the shift log or the grapher, its text keeps its width and re-wraps once, a moment after you stop, fading from the old to the new, instead of on every step. The keys and panels still follow the drag; text past the edge is cut until you let go.")
                             ]
                         },
                         {

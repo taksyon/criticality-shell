@@ -84,6 +84,9 @@ Item {
     // where it stands: "plate" (out of the frame) or "window"
     property string place: "plate"
     readonly property bool windowed: place === "window"
+    // the window it is in, whose resize holds the conversation's column
+    // at its width till it rests (AppWindow.resizing; none on the plate)
+    property AppWindow host: null
     // up: the plate is out, the window is open (wherever it is)
     property bool shown: false
     // and where it can be seen, which a window on another workspace is not
@@ -1979,6 +1982,23 @@ Item {
     Item {
         id: listBox
 
+        // the column held while the window is resized, and the words as
+        // they were fading into them laid out again
+        ReflowHold {
+            id: talkHold
+
+            objectName: "talkHold"
+            z: 1
+            x: view.x
+            y: view.y
+            width: view.width
+            height: view.height
+            host: root.host
+            target: view
+            ground: Colours.base
+            liveWidth: view.width
+        }
+
         y: tabs.y + tabs.height + Tokens.s(12)
         width: parent.width
         height: Math.max(0, foot.y - y - Tokens.s(10))
@@ -2012,8 +2032,10 @@ Item {
             // (the far side keeps clear of the mark that says how far down
             // the conversation the view is, whatever the margin)
             readonly property real far: Math.max(gutter, Tokens.s(8))
-            readonly property real room: width - gutter - far
-            readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : width
+            // (the width the column is laid out in: the view's, held
+            // while the window is resized)
+            readonly property real room: talkHold.laidWidth - gutter - far
+            readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : talkHold.laidWidth
             readonly property real columnWidth: Math.max(Tokens.s(120), Math.min(room, most))
             readonly property real columnX: gutter + Math.round((room - columnWidth) / 2)
             // device pixels to a logical one (1.6 at a scale of 1.6)

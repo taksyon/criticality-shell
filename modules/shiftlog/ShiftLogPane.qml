@@ -189,9 +189,14 @@ Item {
     // window lying down. A group is a heading the page's width and its
     // cards in rows under it, as many to a row as have room for a row of
     // a card's keys, the cards of a row one height.
-    readonly property bool grouped: width > height
+    // (both from the size the page is laid out at: held while the window
+    // is resized, see pageHold)
+    readonly property bool grouped: pageHold.laidWidth > pageHold.laidHeight
     readonly property real rackGap: Tokens.t(16)
-    readonly property int rackColumns: grouped ? Math.max(1, Math.floor((width - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
+    readonly property int rackColumns: grouped ? Math.max(1, Math.floor((pageHold.laidWidth - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
+    // the window it is in, whose resize holds the page at its size till
+    // it rests (AppWindow.resizing)
+    property AppWindow host: null
     // the work order being changed, by id, and what its card's fields
     // hold: kept here, since a card is made again when it scrolls out of
     // the list's reach and back, and its fields are made only while it is
@@ -372,7 +377,10 @@ Item {
         }
 
         objectName: "shiftPage"
-        anchors.fill: parent
+        // (held at its width while the window is resized: the cards are
+        // cut into rows and wrapped again only once it rests)
+        width: pageHold.laidWidth
+        height: parent.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         T.ScrollBar.vertical: SetScrollBar {}
@@ -1323,6 +1331,21 @@ Item {
                 }
             }
         }
+    }
+
+    // the page held while the window is resized, and the page as it was
+    // fading into it laid out again
+    ReflowHold {
+        id: pageHold
+
+        objectName: "pageHold"
+        width: page.width
+        height: page.height
+        host: win.host
+        target: page
+        ground: Colours.base
+        liveWidth: win.width
+        liveHeight: win.height
     }
 
     // Where the keys go when no field has them (Escape still reaches

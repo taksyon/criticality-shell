@@ -1399,6 +1399,22 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   The screenshot preview is not one of these windows and keeps its
   Escape: it puts the desk away, then closes the preview. So does the
   fuel map, an overview with nothing to type in.
+- **A heavy one holds its text while you resize it**, with
+  `windows.holdTextOnResize` on (Settings, Window resizing, "Hold text
+  while resizing"; off by default while it is tried out). Laying long
+  text out again at every step Hyprland sends is what makes a window
+  trail the pointer, so while the size keeps changing four windows keep
+  their heavy part at the width it had: the editor's text, the
+  assistant's conversation, the shift log's page (its cards are cut into
+  rows by its width) and the grapher's paper (drawn afresh at every
+  size). The keys, panels and the frame round it still follow the drag;
+  a part shrunk past the new edge is cut there, one that is now too
+  small leaves room, until you let go. A moment after you stop (0.4 s)
+  it is laid out once at the new size, and a picture of it as it was
+  fades into the new (`Tokens.anim.normal`; none with animations off).
+  Nothing of it runs while the window is unseen. In the rig a held step
+  costs the shell's main thread about 2 ms, against 10 ms (the editor,
+  the shift log) to 55 ms (the grapher with a circle drawn) when not held.
 - **Only the assistant's comes back.** Left open when the shell restarts,
   the [assistant's window](#in-a-window-of-its-own) is put up again
   where it was. With a Lua config (Hyprland 0.57+) it comes up straight
@@ -3747,10 +3763,13 @@ text is laid out again at every step Hyprland sends. With
 `windows.holdTextOnResize` on (Settings, Window resizing, "Hold text while
 resizing"; off by default while it is tried out) the text keeps the width
 it had while the size keeps changing, and re-wraps once, a moment after
-you stop (`Tokens.anim.slow`, about 0.4 s). The tree, the tabs, the strips
-and the frame still follow the drag. While you shrink the window, the
-text past the new edge is cut until you let go. Only the editor in its
-window holds its text; on the bench it follows every step.
+you stop (0.4 s), the glass as it was fading into the text laid out again
+(none with animations off). The tree, the tabs, the strips and the frame
+still follow the drag. While you shrink the window, the text past the new
+edge is cut until you let go. The editor holds its text in its window and
+beside the conversation in the assistant's; on the bench it follows every
+step. The assistant's conversation, the shift log's page and the
+grapher's paper hold the same way ([Windows of the apps](#windows-of-the-apps)).
 
 ### The bench
 

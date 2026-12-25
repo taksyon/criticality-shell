@@ -84,25 +84,14 @@ Item {
     // (:set wrap and :set number, with the vim keys, hold for the session)
     readonly property bool wrap: pane.options.wrap ?? Config.editor.wrap
     // The width the text is laid out at: the view's, but kept at its last
-    // while the seat's window is being resized (EditorSeat.holdText), so
-    // the text re-wraps once when the size rests and not at every step.
-    // Only with windows.holdTextOnResize: without it the text has the
-    // view's width directly, as it always had (laidWidth).
-    property real textWidth: 0
-    readonly property bool holds: Config.windows.holdTextOnResize
-    readonly property real laidWidth: holds ? textWidth : flick.width
+    // while the seat's window is being resized (EditorSeat.host, the
+    // ReflowHold over the glass), so the text re-wraps once when the size
+    // rests and not at every step. Without windows.holdTextOnResize, or
+    // on the bench, it is the view's width directly.
+    readonly property real laidWidth: reflow.laidWidth
     // times the text was laid out at a new width (the rig counts the
     // reflows a series of resizes costs)
     property int reflows: 0
-    readonly property bool holdText: Procedures.seat?.holdText ?? false
-    // (a step later: the view's width changes before the window says it
-    // is being resized; a width never taken yet is taken at once)
-    function takeWidth(): void {
-        if (!holdText || textWidth <= 0)
-            textWidth = flick.width;
-    }
-    onHoldTextChanged: takeWidth()
-    onHoldsChanged: takeWidth()
 
     // a second view's file is where the original's is, renamed or saved as
     Binding {
@@ -676,6 +665,8 @@ Item {
         padding: 1
 
         Item {
+            id: face
+
             width: glass.width - 2
             height: glass.height - 2
 
@@ -794,8 +785,6 @@ Item {
                 flickableDirection: buffer.wrap ? Flickable.VerticalFlick : Flickable.AutoFlickDirection
                 boundsBehavior: Flickable.StopAtBounds
                 pixelAligned: true
-                onWidthChanged: if (buffer.holds)
-                    Qt.callLater(buffer.takeWidth)
                 // the card is for a place in the text: it goes as that moves
                 onContentYChanged: buffer.pane.scrolled(buffer)
                 onContentXChanged: buffer.pane.scrolled(buffer)
@@ -965,6 +954,20 @@ Item {
                     }
                 }
             }
+        }
+
+        // the text's width held while the seat's window is resized, and
+        // the glass as it was fading into the text laid out again
+        ReflowHold {
+            id: reflow
+
+            objectName: "codeHold"
+            width: face.width
+            height: face.height
+            host: Procedures.seat?.host ?? null
+            target: face
+            ground: Colours.display
+            liveWidth: flick.width
         }
     }
 }

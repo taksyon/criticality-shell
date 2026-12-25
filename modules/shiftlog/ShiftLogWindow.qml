@@ -27,5 +27,6 @@ AppWindow {
 
     ShiftLogPane {
         anchors.fill: parent
+        host: win
     }
 }

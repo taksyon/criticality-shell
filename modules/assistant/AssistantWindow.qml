@@ -75,6 +75,7 @@ AppWindow {
         width: win.benchOut && win.side ? Math.min(Tokens.t(860), Math.max(Tokens.s(360), (parent.width - win.room * 3) * 0.38)) : Math.min(parent.width - win.room * 2, Tokens.t(860))
         height: win.benchOut && !win.side ? Math.round((parent.height - win.room * 3) * 0.45) : parent.height - win.room * 2
         place: "window"
+        host: win
         shown: win.backingWindowVisible
         inView: shown && Assistant.windowInView
         tab: Assistant.windowTab
@@ -116,7 +117,7 @@ AppWindow {
             wanted: win.benchOut && win.backingWindowVisible
             keys: win.editorEngaged
             margin: 0
-            holdText: win.holdText
+            host: win
         }
 
         // a press anywhere on the editor gives it the keys back (after

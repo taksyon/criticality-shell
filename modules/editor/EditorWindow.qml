@@ -18,6 +18,6 @@ AppWindow {
         anchors.fill: parent
         objectName: "window"
         wanted: true
-        holdText: win.holdText
+        host: win
     }
 }

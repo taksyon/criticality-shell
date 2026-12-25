@@ -48,15 +48,28 @@ FloatingWindow {
     readonly property bool resized: (keeper?.openW ?? 0) > 0 && (keeper?.openH ?? 0) > 0
 
     // The size is changing (a drag on its edge sends a step at a time),
-    // until it has rested a moment: a heavy pane holds its text's width
-    // meanwhile, since laying it out again at every step is what makes
-    // the window lag behind the pointer.
-    // (a flag of its own: settle.running drops for a moment at each
-    // restart, which would let the text go at every step)
-    property bool resizing: false
-    // what a heavy pane is to do: hold its text while resizing, when
-    // windows.holdTextOnResize says so
-    readonly property bool holdText: resizing && Config.windows.holdTextOnResize
+    // until it has rested a moment: a heavy part (components/ReflowHold)
+    // keeps the size it was laid out at meanwhile, since laying it out
+    // again at every step is what makes the window lag behind the pointer.
+    // Only with windows.holdTextOnResize: off, nothing of this runs.
+    // (the size of what it shows against the one it last rested at, read
+    // where it is asked: what it shows is given a step's size before the
+    // window's own width says so, and a part that follows it hears of the
+    // step first)
+    readonly property bool resizing: stirred()
+    // the size it last rested at: as it came up, or a moment after a
+    // resize stopped (and once the held parts took their pictures)
+    property size settledSize: Qt.size(0, 0)
+    // held parts taking their pictures before they are laid out again:
+    // the rest waits for them
+    property int picturing: 0
+    // The size has rested: a held part takes its picture now (counted in
+    // `picturing`), before it is laid out at the new size.
+    signal resting
+
+    function stirred(): bool {
+        return Config.windows.holdTextOnResize && (contentItem.width !== settledSize.width || contentItem.height !== settledSize.height);
+    }
 
     // the cut-corner plate the window is drawn as (a Panel's `plate`),
     // whose outline it takes with the plugin; null: a rectangle
@@ -102,10 +115,10 @@ FloatingWindow {
     Timer {
         id: settle
 
-        // (a rest, not a motion, but a shell at animation speed 0 wants
-        // the text at once too)
-        interval: Tokens.anim.slow
-        onTriggered: frame.resizing = false
+        // (a rest, not a motion: the same at any animation speed, since
+        // at 0 a rest of none would be no hold at all)
+        interval: 400
+        onTriggered: frame.land()
     }
 
     title: entry?.title ?? ""
@@ -129,15 +142,32 @@ FloatingWindow {
     function report(): void {
         Qt.callLater(tell);
     }
-    // (not as it first comes up: that is no resize)
-    // (and only with the setting on: off, no window keeps a timer going
-    // for a flag nothing reads)
+    // (not as it first comes up, nor while unseen: that is no resize;
+    // the size it comes to is the settled one at once)
     function stir(): void {
-        if (backingWindowVisible && Config.windows.holdTextOnResize) {
-            resizing = true;
+        if (!Config.windows.holdTextOnResize)
+            return;
+        if (backingWindowVisible)
             settle.restart();
-        }
+        else
+            rest();
     }
+    // the size has rested: the pictures first, then the held parts go
+    function land(): void {
+        resting();
+        if (picturing === 0)
+            rest();
+    }
+    function rest(): void {
+        settle.stop();
+        picturing = 0;
+        settledSize = Qt.size(contentItem.width, contentItem.height);
+    }
+    // (the last picture in, with no step since)
+    onPicturingChanged: if (picturing === 0 && resizing && !settle.running)
+        rest()
+    readonly property bool holds: Config.windows.holdTextOnResize
+    onHoldsChanged: rest()
     function tell(): void {
         if (backingWindowVisible && !fullscreen && !maximized)
             keeper?.sized(width, height);
@@ -155,7 +185,16 @@ FloatingWindow {
         report();
         stir();
     }
-    onBackingWindowVisibleChanged: report()
-    Component.onCompleted: if (app && !entry)
-        console.warn("AppWindow: no app", app)
+    onBackingWindowVisibleChanged: {
+        report();
+        rest();
+    }
+    Component.onCompleted: {
+        if (app && !entry)
+            console.warn("AppWindow: no app", app);
+        if (keeper)
+            keeper.window = frame;
+    }
+    Component.onDestruction: if (keeper?.window === frame)
+        keeper.window = null
 }

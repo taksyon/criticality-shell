@@ -95,6 +95,10 @@ Scope {
     // just opened, and not yet listed by Hyprland
     property bool fresh: false
 
+    // the window while it is made (components/AppWindow says): how the
+    // rig reaches what a window of its own shows
+    property var window: null
+
     // ---- its size ----
     // the size it opens at (0: the window's own choice). Never changed
     // under an open window.
