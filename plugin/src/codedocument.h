@@ -375,6 +375,9 @@ private:
     // a change is being carried in from the original, or out to it
     bool m_syncing = false;
     bool m_forwarding = false;
+    // inside one of this class's own edit blocks (replaceRange, indent...):
+    // a second view carries such a change to the original as one step
+    bool m_ownEdit = false;
     // a second view's own undo stack is emptied after each change: the
     // history is the original's
     QTimer m_dropUndo;

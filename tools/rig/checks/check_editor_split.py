@@ -7,7 +7,8 @@ and closing a pane's file leaves the other. With editor.vim, :vsplit FILE,
 Ctrl+W l/h/w/o/c and :q work the panes as Vim's windows. One file in both
 panes (Ctrl+\\ with one file open, :vsplit with none): typing in either
 shows in the other, the cursors stay apart, undo walks one history from
-either pane (a typed word one step, as in the file's own pane), Ctrl+S
+either pane (a typed word one step, a Vim x, a Tab or a paste one each, as
+in the file's own pane), Ctrl+S
 writes the file once, closing either pane leaves the other with the file,
 as it showed it, and the session brings the keys back to the pane that had
 them."""
@@ -187,6 +188,35 @@ def _same_text(rig):
     return rig.wait_for(read, 3, what="both panes showing the same text")
 
 
+def _undo_alike(rig, act, undo, what):
+    """`act` done in the second view, then in the file's own pane: `undo`
+    pressed until it is all taken back walks the same texts back to where it
+    began in both, a press a step. (Not undoSteps() itself: in the file's
+    own pane Qt counts the cursor moves an edit block puts on the stack,
+    which no press stops at.)"""
+    clean = _same_text(rig)
+    seen = {}
+    for here in (True, False):
+        if rig.probe(PANE + ".viewHere") != here:
+            rig.key("F6")
+            rig.wait_probe(PANE + ".viewHere", here, 3)
+        where = "the second view" if here else "the file's own pane"
+        steps = rig.probe(BUF + ".doc.undoSteps()")
+        act()
+        rig.wait_for(lambda: _text(rig, TWIN) != clean, 3, what="%s in the other pane" % what)
+        rig.settle(0.3)
+        n = rig.probe(BUF + ".doc.undoSteps()") - steps
+        texts = [_same_text(rig)]
+        while texts[-1] != clean and len(texts) <= 10:
+            rig.key(undo)
+            rig.wait_for(lambda: _text(rig, TWIN) != texts[-1], 3, what="%s: undo %d in %s, after %r" % (what, len(texts), where, texts))
+            rig.settle(0.2)
+            texts.append(_same_text(rig))
+        assert texts[-1] == clean, "%s undone in %s: %r" % (what, where, texts)
+        seen[here] = (texts, n)
+    assert seen[True][0] == seen[False][0], "%s, a text an undo: the file's own pane %r (undoSteps %d), the second view %r (undoSteps %d)" % (what, *seen[False], *seen[True])
+
+
 def check_split_one_file(rig):
     proj = os.path.join(rig.home, "same")
     os.makedirs(proj, exist_ok=True)
@@ -331,6 +361,23 @@ def check_split_one_file(rig):
             rig.settle(0.3)
             assert _same_text(rig) == clean, "one Ctrl+Z %s left %r" % ("in the second view" if here else "in the file's own pane", _text(rig, BUF))
 
+        # what the buffer does through CodeDocument's own edit blocks is a
+        # step each from either pane: Tab (indent) after typing, twice, and
+        # a paste over a selection
+        def tabs():
+            rig.probe(BUF + ".edit.cursorPosition = 0")
+            rig.type("ab")
+            rig.key("Tab")
+            rig.key("Tab")
+
+        _undo_alike(rig, tabs, "ctrl+z", "ab Tab Tab")
+
+        def paste():
+            rig.probe(BUF + ".edit.select(0, 5)")
+            rig.probe("(() => { %s.pasteTo = %s; %s.pasted('pq'); })()" % (PANE, BUF, PANE))
+
+        _undo_alike(rig, paste, "ctrl+z", "a paste over a selection")
+
         # the session keeps which pane had the keys: here the file's own,
         # at the left, which a restore gives back (not the second view)
         assert not rig.probe(PANE + ".viewHere")
@@ -345,6 +392,18 @@ def check_split_one_file(rig):
     finally:
         rig.write_config({"editor": {"vim": True}})
     rig.wait_probe(BUF + ".vim !== null", True, 5)
+
+    # Vim's x twice is two steps from either pane (each x one of
+    # replaceRange's edit blocks), and u takes back one character
+    rig.key_until("ctrl+backslash", lambda: rig.probe(PANE + ".view !== null"), 3, what="the file in both panes, with Vim")
+
+    def xx():
+        rig.type("gg0")
+        rig.type("xx")
+
+    _undo_alike(rig, xx, "u", "Vim's x x")
+    rig.key("ctrl+backslash")
+    rig.wait_probe(PANE + ".view === null && !" + PANE + ".splitShown", True, 3)
 
     errs = rig.log_errors(since=mark)
     assert not errs, errs

@@ -3612,8 +3612,9 @@ keys, where the first was in the file; from then on each pane has its own
 cursor, selection and scroll (and Vim mode), over the one text: what you
 type in one shows in the other as you type it. There is one undo history,
 whichever pane the changes were made in: Ctrl+Z (or `u`) in either takes
-back the last change made in either, a run of typing in the second pane
-being one step, as it is in the first. Ctrl+S in either writes the file
+back the last change made in either, in the same steps from either pane
+(a run of typing one, each Vim edit, indent or paste one of its own).
+Ctrl+S in either writes the file
 once, and the unsaved dot, the file changing on disk and the recovery copy
 are the file's, not a pane's. The file keeps one tab, lit while it fills
 both panes. Closing either pane (Ctrl+W or the tab's cross, `:q` or

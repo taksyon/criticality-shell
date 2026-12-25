@@ -14,6 +14,7 @@
 #include <QJsonObject>
 #include <QMimeDatabase>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <QStringDecoder>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -233,8 +234,8 @@ QString rawRange(QTextDocument *doc, int pos, int length)
 // the last block's end; when what is left of both texts is not the same
 // length, the whole of them is compared instead.
 //
-// typed: the change was typed in a second view and goes onto the original's
-// undo stack. Text in with nothing taken out, or one code point out, is
+// typed: the change was typed in a second view (by its TextEdit, not one of
+// CodeDocument's own edit blocks) and goes onto the original's undo stack. Text in with nothing taken out, or one code point out, is
 // then made as the TextEdit makes a key's (no edit block), so Qt merges a
 // run of typing into one undo step just as it does in the original's own
 // pane; anything else (a replaced selection, a line break, a cut) is one
@@ -485,9 +486,11 @@ void CodeDocument::onContentsChange(int position, int removed, int added)
     if (m_original) {
         // typed here: into the original, onto its undo stack as typing in
         // its own pane would go (the recovery copy is its to keep)
+        // (a change one of this class's own edit blocks made, as every Vim
+        // edit is, stays one step there, as it is in the original's pane)
         if (!m_syncing && m_original->m_doc) {
             m_forwarding = true;
-            carryChange(m_original->m_doc, m_doc, position, removed, added, true);
+            carryChange(m_original->m_doc, m_doc, position, removed, added, !m_ownEdit);
             m_forwarding = false;
         }
         m_dropUndo.start();
@@ -1459,6 +1462,7 @@ QVariantMap CodeDocument::span(int start, int end) const
 
 int CodeDocument::newline(int start, int end)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc)
         return start;
     const int max = m_doc->characterCount() - 1;
@@ -1513,6 +1517,7 @@ int CodeDocument::newline(int start, int end)
 
 QVariantMap CodeDocument::indent(int start, int end, bool out)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc)
         return span(start, end);
     const int max = m_doc->characterCount() - 1;
@@ -1587,6 +1592,7 @@ QVariantMap CodeDocument::indent(int start, int end, bool out)
 
 int CodeDocument::smartBackspace(int pos)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc || m_indentUnit == QLatin1String("\t"))
         return -1;
     const QTextBlock block = m_doc->findBlock(pos);
@@ -1611,6 +1617,7 @@ int CodeDocument::smartBackspace(int pos)
 
 QVariantMap CodeDocument::toggleComment(int start, int end)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     const QString marker = commentMarker();
     if (!m_doc || marker.isEmpty())
         return span(start, end);
@@ -1844,6 +1851,7 @@ QString CodeDocument::expand(const QString &with, const QRegularExpressionMatch 
 
 QVariantMap CodeDocument::replaceOne(int start, int end, const QString &with)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (m_findTimer.isActive())
         recomputeMatches();
     if (!m_doc || m_find.pattern().isEmpty())
@@ -1868,6 +1876,7 @@ QVariantMap CodeDocument::replaceOne(int start, int end, const QString &with)
 
 int CodeDocument::replaceAll(const QString &with)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc || m_find.pattern().isEmpty())
         return 0;
     struct Edit
@@ -1902,6 +1911,7 @@ int CodeDocument::replaceAll(const QString &with)
 
 QVariantMap CodeDocument::applyEdits(const QVariantList &list, int cursor)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc)
         return {{QStringLiteral("cursor"), cursor}};
     struct Edit
@@ -1943,6 +1953,7 @@ QVariantMap CodeDocument::applyEdits(const QVariantList &list, int cursor)
 
 int CodeDocument::replaceRange(int start, int end, const QString &text)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     if (!m_doc)
         return start;
     const int last = m_doc->characterCount() - 1;
@@ -1997,6 +2008,7 @@ int CodeDocument::redo()
 
 void CodeDocument::applyLines(const QString &newText, int cursor, int *newCursor)
 {
+    const QScopedValueRollback<bool> own(m_ownEdit, true);
     const QString oldText = text();
     const QStringList a = splitLines(oldText);
     const QStringList b = splitLines(newText);
