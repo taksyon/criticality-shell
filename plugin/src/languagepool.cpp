@@ -121,14 +121,17 @@ LanguagePool::LanguagePool(QObject *parent) : QObject(parent)
 {
     // trust given starts the servers of the files open in the folder (the
     // bindings on revision ask again); trust taken back stops them
-    connect(FolderTrust::instance(), &FolderTrust::foldersChanged, this, [this] {
-        const auto clients = m_clients.values();
-        for (LanguageClient *c : clients) {
-            if (!FolderTrust::instance()->allows(c->root()))
-                retire(c);
-        }
-        bump();
-    });
+    connect(FolderTrust::instance(), &FolderTrust::foldersChanged, this, &LanguagePool::recheck);
+}
+
+void LanguagePool::recheck()
+{
+    const auto clients = m_clients.values();
+    for (LanguageClient *c : clients) {
+        if (!FolderTrust::instance()->allows(c->root()))
+            retire(c);
+    }
+    bump();
 }
 
 LanguagePool::~LanguagePool()
@@ -412,6 +415,7 @@ LanguageClient *LanguagePool::clientFor(const QString &languageId, const QString
         }
     });
     connect(c, &LanguageClient::progressChanged, this, &LanguagePool::clientsChanged);
+    connect(c, &LanguageClient::untrusted, this, &LanguagePool::recheck);
     connect(c, &LanguageClient::capabilitiesChanged, this, &LanguagePool::clientsChanged);
     connect(c, &LanguageClient::holdsChanged, this, [this, c] {
         Q_EMIT clientsChanged();

@@ -103,9 +103,10 @@ public:
     // whyNot (FolderTrust's, for target), lone (root is the file's own
     // folder and holds no project file)}
     Q_INVOKABLE QVariantMap trustFor(const QString &languageId, const QString &path) const;
-    // the folders on disk may have changed (a file above taken away): every
-    // binding on revision asks again
-    Q_INVOKABLE void recheck() { bump(); }
+    // the folders on disk may have changed (a file above taken away, or
+    // put there): a server whose folder is no longer allowed is stopped,
+    // and every binding on revision asks again
+    Q_INVOKABLE void recheck();
     // stops the language's servers and forgets their failures
     Q_INVOKABLE void restart(const QString &languageId);
     Q_INVOKABLE void stopAll();

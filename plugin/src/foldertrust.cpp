@@ -47,21 +47,37 @@ const QStringList &strayNames()
         QStringLiteral("prettier.config.cjs"), QStringLiteral("prettier.config.mjs"), QStringLiteral("deno.json"),
         QStringLiteral("deno.jsonc"), QStringLiteral("pyproject.toml"), QStringLiteral("setup.cfg"),
         QStringLiteral("flake.nix"), QStringLiteral(".envrc"),
+        // cargo reads every Cargo.toml above a crate for its workspace, and
+        // a workspace's members' build scripts run: what names one is not
+        // always a plain [workspace] line, so any of them holds
+        QStringLiteral("Cargo.toml"),
+        // clangd looks in build/ of every folder above too
+        QStringLiteral("build/compile_commands.json"),
+        // prettier's configs in TypeScript run code as well
+        QStringLiteral(".prettierrc.ts"), QStringLiteral(".prettierrc.mts"), QStringLiteral(".prettierrc.cts"),
+        QStringLiteral("prettier.config.ts"), QStringLiteral("prettier.config.mts"), QStringLiteral("prettier.config.cts"),
     };
     return names;
 }
 
 // root's, also as a user namespace shows it: unmapped owners (root among
-// them) read as the overflow uid there
+// them) read as the overflow uid there. Outside one the overflow uid is a
+// real user's (nobody's, or anyone's on an NFS share that squashes), so
+// it counts only inside one.
 bool rootOwned(const struct stat &st)
 {
     static const uid_t overflow = [] {
+        // (the whole range mapped to itself: no user namespace)
+        QFile map(QStringLiteral("/proc/self/uid_map"));
+        const QStringList m = map.open(QIODevice::ReadOnly) ? QString::fromLatin1(map.readAll()).simplified().split(u' ') : QStringList();
+        if (m == QStringList{QStringLiteral("0"), QStringLiteral("0"), QStringLiteral("4294967295")})
+            return uid_t(0);
         QFile f(QStringLiteral("/proc/sys/kernel/overflowuid"));
         bool ok = false;
         const uint v = f.open(QIODevice::ReadOnly) ? f.readAll().trimmed().toUInt(&ok) : 0;
         return ok ? uid_t(v) : uid_t(65534);
     }();
-    return st.st_uid == 0 || (st.st_uid == overflow && st.st_uid != ::getuid());
+    return st.st_uid == 0 || (overflow != 0 && st.st_uid == overflow && st.st_uid != ::getuid());
 }
 
 QString homeReal()

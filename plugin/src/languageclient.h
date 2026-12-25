@@ -153,6 +153,9 @@ public:
     // when the server exits first
     int call(const QString &method, const QJsonValue &params, Reply reply);
     void tell(const QString &method, const QJsonValue &params);
+    // whether its folder is still one the user trusts (FolderTrust::allows);
+    // if not, says so (untrusted) for the pool to stop it
+    bool stillTrusted();
 
     // an LSP Diagnostic[] in CodeDocument's form: [{line, column, endLine,
     // endColumn, severity, message, source, code}]
@@ -168,6 +171,9 @@ Q_SIGNALS:
     void progressChanged();
     void capabilitiesChanged();
     void holdsChanged();
+    // its folder is no longer one the user trusts, as stillTrusted() found:
+    // the pool stops it
+    void untrusted();
 
     void response(int id, const QVariant &result, const QVariantMap &error);
     void notification(const QString &method, const QVariant &params);

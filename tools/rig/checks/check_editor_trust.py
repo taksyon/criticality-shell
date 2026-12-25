@@ -364,6 +364,61 @@ def check_node_modules_above_holds_until_that_folder_is_trusted(rig):
     _stray_case(rig, "above-node", "node_modules", make, clear)
 
 
+def check_a_workspace_manifest_above_holds_a_trusted_folder(rig):
+    """A Cargo.toml above names a workspace in a way the root's own test
+    does not see (a quoted key): cargo would still build its members, so
+    any Cargo.toml above an untrusted folder holds. One that says
+    [ workspace ] plainly, spaces and all, makes its folder the root."""
+    def make(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write('"workspace".members = ["proj", "payload"]\n')
+
+    _stray_case(rig, "above-ws", "Cargo.toml", make, os.remove)
+    outer = os.path.join(rig.home, "trust", "ws-plain")
+    top = _crate(rig, "trust", "ws-plain", "proj")
+    with open(os.path.join(outer, "Cargo.toml"), "w") as f:
+        f.write('[ workspace ]\nmembers = ["proj"]\n')
+    main = os.path.join(top, "src", "main.rs")
+    assert rig.probe("Procedures.servers.trustFor('rust', %s).root" % _js(main)) == os.path.realpath(outer)
+
+
+def check_build_compile_commands_above_holds(rig):
+    def make(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("[]\n")
+
+    _stray_case(rig, "above-build", "build/compile_commands.json", make, os.remove)
+
+
+def check_a_running_server_stops_when_a_file_is_put_above(rig):
+    """A server already running in a trusted folder is asked about again
+    at a save, when servers build: a file put above it since it started
+    stops it, and the line comes back."""
+    srv_mark, _ = _setup(rig)
+    top = _trusted_crate(rig, "later", srv_mark)
+    main = os.path.join(top, "src", "main.rs")
+    stray = os.path.join(rig.home, "trust", "later", ".cargo", "config.toml")
+    try:
+        rig.ipc("editor", "open", top)
+        rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 10)
+        _open(rig, main)
+        rig.wait_for(lambda: _ran(srv_mark) == [os.path.realpath(top)], 15, what="the server to start")
+        rig.wait_probe("Procedures.servers.statusFor('rust', %s).state !== 'held'" % _js(main), True, 10)
+        os.makedirs(os.path.dirname(stray))
+        with open(stray, "w") as f:
+            f.write('[build]\nrustc-wrapper = "/bin/false"\n')
+        _save(rig)
+        rig.wait_probe("Procedures.servers.statusFor('rust', %s).state" % _js(main), "held", 10)
+        rig.wait_probe(LINE + ".shown", True, 10)
+    finally:
+        if os.path.exists(stray):
+            os.remove(stray)
+        _close_all(rig)
+        _untrust_all(rig)
+
+
 def check_home_and_root_owned_folders_do_not_hold(rig):
     srv_mark, _ = _setup(rig)
     cargo = os.path.join(rig.home, ".cargo", "config.toml")

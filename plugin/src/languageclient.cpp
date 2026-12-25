@@ -526,6 +526,14 @@ int LanguageClient::call(const QString &method, const QJsonValue &params, Reply 
     return id;
 }
 
+bool LanguageClient::stillTrusted()
+{
+    if (FolderTrust::instance()->allows(m_root))
+        return true;
+    Q_EMIT untrusted();
+    return false;
+}
+
 void LanguageClient::tell(const QString &method, const QJsonValue &params)
 {
     if (!m_process && !isAlive())

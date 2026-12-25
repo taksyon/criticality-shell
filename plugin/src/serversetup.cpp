@@ -289,7 +289,10 @@ QString writeQuickshellModules(const QString &root, const QString &dir, int *mod
 
 QString cargoWorkspace(const QString &dir)
 {
-    static const QRegularExpression table(QStringLiteral(R"(^\s*\[workspace(\.[^\]]*)?\])"),
+    // ([workspace], [ workspace.x ], or a workspace key at the top; a
+    // manifest that names one some other way is still held, by
+    // FolderTrust: a Cargo.toml above an untrusted folder holds it)
+    static const QRegularExpression table(QStringLiteral(R"(^\s*\[\s*workspace\s*(\.[^\]]*)?\]|^\s*workspace\s*[.=])"),
                                           QRegularExpression::MultilineOption);
     QString found = dir;
     QDir at(dir);

@@ -341,6 +341,11 @@ void CodeAssist::onSaved()
 {
     if (!m_open || !m_client)
         return;
+    // a save is when servers build (cargo check): the folder is asked about
+    // again first, as a file may have been put above since the server
+    // started, or the folder made again in its place
+    if (!m_client->stillTrusted())
+        return;
     flushChange();
     // only to a server that asked for saves: nil exits on one it didn't
     if (m_open && m_client && m_client->wantsSave())

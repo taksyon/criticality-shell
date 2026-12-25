@@ -75,7 +75,7 @@ Item {
     Timer {
         interval: 2000
         repeat: true
-        running: line.shown
+        running: line.shown && (line.Window.window?.visible ?? false)
         onTriggered: {
             const d = line.doc;
             if (d && JSON.stringify(Procedures.servers.trustFor(d.languageId, d.path)) !== JSON.stringify(line.info))
@@ -162,7 +162,13 @@ Item {
                 detail: "HOLD: LET IT RUN HERE"
                 icon: "verified_user"
                 accent: Colours.hazard
-                onActivated: EditorTrust.trust(line.info.target)
+                // (only the folder the line names: one put in its place, or
+                // a link, while the key was held is not it)
+                onActivated: {
+                    const t = line.info.target;
+                    if (FolderTrust.realPath(t) === t)
+                        EditorTrust.trust(t);
+                }
             }
         }
     }

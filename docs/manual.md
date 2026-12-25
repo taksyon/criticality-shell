@@ -3649,14 +3649,18 @@ says.
 
 Those tools also read files in the folders above their own: cargo's
 `.cargo/config.toml` (which can name a program to wrap the compiler),
-rustup's `rust-toolchain.toml`, `go.work`, `node_modules` and
-`package.json`, `.prettierrc`, `.clangd`, `.luarc.json`, `pyproject.toml`,
-`flake.nix`, `.envrc` and the like. A trusted folder is held too while one
-of them lies in a folder above it that is not trusted itself (your home
-folder, and folders only root can write to such as `/usr` and
-`/nix/store`, do not count): the line names the files. Remove them, or
-trust the folder they are in. This is looked at again before every start
-and every format.
+rustup's `rust-toolchain.toml`, a `Cargo.toml` (cargo looks above a
+crate for the workspace it belongs to, and builds its other members too),
+`go.work`, `node_modules` and `package.json`, `.prettierrc`, `.clangd`,
+`compile_commands.json` (and `build/compile_commands.json`), `.luarc.json`,
+`pyproject.toml`, `flake.nix`, `.envrc` and the like. A trusted folder is
+held too while one of them lies in a folder above it that is not trusted
+itself (your home folder, and folders only root can write to such as
+`/usr` and `/nix/store`, do not count): the line names the files. Remove
+them, or trust the folder they are in. This is looked at again before
+every start, every format and every save: a server already running
+stops at a save once a file has been put above its folder, or the folder
+made again in its place, and the line comes back.
 
 Trust is kept in `editortrust.json` in the state folder, as a list of
 folders by their real paths (links resolved), their inode numbers and
