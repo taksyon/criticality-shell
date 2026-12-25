@@ -343,9 +343,13 @@ Singleton {
                 try {
                     got = JSON.parse(text);
                 } catch (e) {}
-                if (got?.ok)
-                    root.extras = got;
-                else if (!root.extras || !root.isCider)
+                // (only a changed answer is set: the poll mostly reads the
+                // same one, and a new object re-runs every key's lamp)
+                if (got?.ok) {
+                    const was = root.extras;
+                    if (!was || was.favorite !== got.favorite || was.library !== got.library || was.autoplay !== got.autoplay)
+                        root.extras = got;
+                } else if (!root.extras || !root.isCider)
                     root.extras = null;
                 const next = root.extraNext;
                 root.extraNext = "";
@@ -539,7 +543,12 @@ Singleton {
         elapsed = 0;
         elapsedTick = Date.now();
     }
-    onPlayingChanged: elapsedTick = Date.now()
+    // (what played up to the pause is counted: the tick may not have run)
+    onPlayingChanged: {
+        if (!playing)
+            fold();
+        elapsedTick = Date.now();
+    }
 
     // A source can start giving a timecode part-way through a track (Apple
     // Music's site does after a seek), on its session clock. If we saw the
@@ -550,6 +559,8 @@ Singleton {
         if (!startedBlind || rawLength <= 0 || trackStart > 0)
             return;
         startedBlind = false;
+        if (playing)
+            fold();
         const start = rawPosition - elapsed;
         if (start > 3 && rawLength - start >= 20)
             trackStart = start;
@@ -616,19 +627,39 @@ Singleton {
         return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
     }
 
+    // The counters are on the screen: the deck (`watched`, MediaPage) or
+    // the dashboard's first page (`glanced`, OverviewPage). The position is
+    // read again only then; the count is kept by timestamps, so it is
+    // right the moment either comes up.
+    property bool glanced: false
+    readonly property bool seen: watched || glanced
+    onSeenChanged: if (seen)
+        tick()
+
+    // what has played since the count last moved, added to it
+    function fold(): void {
+        const now = Date.now();
+        elapsed += (now - elapsedTick) / 1000 * (active?.rate || 1);
+        elapsedTick = now;
+    }
+    function tick(): void {
+        if (playing)
+            fold();
+        else
+            elapsedTick = Date.now();
+        active?.positionChanged();
+        // the clock went back below the track start (a stale position
+        // was read, or the source reset): it has no offset after all
+        if (trackStart > 0 && rawPosition < trackStart - 1)
+            trackStart = 0;
+    }
+
     Timer {
+        // (the rig counts its runs by it)
+        objectName: "positionTick"
         interval: 500
         repeat: true
-        running: root.playing
-        onTriggered: {
-            const now = Date.now();
-            root.elapsed += (now - root.elapsedTick) / 1000 * (root.active?.rate || 1);
-            root.elapsedTick = now;
-            root.active?.positionChanged();
-            // the clock went back below the track start (a stale position
-            // was read, or the source reset): it has no offset after all
-            if (root.trackStart > 0 && root.rawPosition < root.trackStart - 1)
-                root.trackStart = 0;
-        }
+        running: root.playing && root.seen
+        onTriggered: root.tick()
     }
 }

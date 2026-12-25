@@ -24,6 +24,11 @@ Item {
 
     signal openPage(int tab)
 
+    // the media panel's counter: Players keeps it going only while shown
+    onLiveChanged: Players.glanced = live
+    Component.onCompleted: Players.glanced = live
+    Component.onDestruction: Players.glanced = false
+
     implicitHeight: column.implicitHeight
 
     component Field: Column {
