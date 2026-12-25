@@ -42,6 +42,10 @@
 //              colour, weight or fill is given to it (tint(), weigh()
 //              and refill() give it the one in hand). Each is a change
 //              for undo, and undo and redo leave it picked up
+//              The mark picked up can also be duplicated, copied (to be
+//              pasted on this shot or the next one), and straightened:
+//              a pen stroke made the line, arrow or shape it looks like,
+//              as one held still is
 //   picker     the colour under the pointer, sent out as picked(); it
 //              draws nothing
 //   eraser     takes off every mark the pointer passes over (not a crop,
@@ -149,6 +153,26 @@ public:
     Q_INVOKABLE void reset();
     // the picked-up mark off
     Q_INVOKABLE void remove();
+    // the topmost mark at (x, y), item coordinates, picked up (the select
+    // tool's press, without the drag); false, and none picked up, if there
+    // is none there
+    Q_INVOKABLE bool pickUp(qreal x, qreal y);
+    // a copy of the picked-up mark beside it, picked up instead (a
+    // number gets the next number): one change
+    Q_INVOKABLE void duplicate();
+    // the picked-up mark held for paste(): for this shot and any other
+    // the shell holds up after it
+    Q_INVOKABLE bool copyMark();
+    Q_INVOKABLE bool canPaste() const { return s_holding; }
+    // the mark held put on, picked up: its middle at (x, y) in item
+    // coordinates, or (below 0) a little down and right of where it was
+    // copied from
+    Q_INVOKABLE bool paste(qreal x = -1, qreal y = -1);
+    // the picked-up pen stroke as the line, arrow or shape it looks like
+    // (the recogniser a stroke held still goes through): one change, kept
+    // picked up. false if it is none of them, or not a pen stroke
+    Q_INVOKABLE bool straighten();
+    Q_INVOKABLE bool canStraighten() const;
     // the picked-up mark given the colour, the weight or the fill in hand,
     // as a change of that does by itself (for one chosen again that is in
     // hand already). Nothing for a mark it is no part of: a blur, a
@@ -239,6 +263,16 @@ private:
         QString text;
         int number = 0;
     };
+
+    // a copied mark, for paste(): shared by every desk
+    static Mark s_held;
+    static bool s_holding;
+    // the mark moved by `by` picture pixels
+    static Mark shifted(Mark m, const QPointF &by);
+    // the topmost mark at a point of the picture, with a little room round
+    // it, else the picked-up one by anywhere in its box; -1 for none
+    int markAt(const QPointF &at) const;
+    void place(const Mark &m);
 
     static Kind kindOf(const QString &tool);
     QPointF toImage(qreal x, qreal y) const;

@@ -4689,6 +4689,17 @@ any other mark. **Shift+E** hands the shot, marks and all, to
 already a file, to mark it up the same way; that file is left as it is and a
 save writes a new one.
 
+**The mark menu.** A right click on a mark picks it up (taking up the
+select tool) and opens a menu on it: **Duplicate** (Ctrl+D) puts a copy a
+little down and right, **Copy** (Ctrl+Shift+C) holds it, **Paste** (Ctrl+V)
+puts what is held where you right clicked (at the pointer with the key),
+on this shot or a later one, **Straighten** makes a pen stroke the line,
+arrow, ellipse, rectangle, triangle or star it looks like, as holding the
+pen still at the end of a stroke does (`screenshot.smartShapes`), and
+**Delete** (Del) takes it off. A right click on nothing offers Paste. Each
+is one change for Ctrl+Z, and the new or changed mark is left picked up.
+Ctrl+C still copies the whole shot.
+
 **Zoom.** To work on small things, look closer: `+` and `-` zoom in and out
 about the pointer (about the middle when it is off the shot), Ctrl+wheel
 zooms about the pointer too, Ctrl+1 shows the shot at actual size (one of its

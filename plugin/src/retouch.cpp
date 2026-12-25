@@ -1168,6 +1168,119 @@ void Retouch::eraseAt(const QPointF &at)
     }
 }
 
+Retouch::Mark Retouch::s_held;
+bool Retouch::s_holding = false;
+
+int Retouch::markAt(const QPointF &at) const
+{
+    const qreal room = 5 * m_density;
+    for (int i = int(m_marks.size()) - 1; i >= 0; --i)
+        if (hits(m_marks[i], at, room))
+            return i;
+    if (m_selected >= 0 && m_selected < m_marks.size() && boundsOf(m_marks[m_selected]).adjusted(-room, -room, room, room).contains(at))
+        return m_selected;
+    return -1;
+}
+
+bool Retouch::pickUp(qreal x, qreal y)
+{
+    if (m_flat.isNull())
+        return false;
+    commit();
+    const int hit = markAt(toImage(x, y));
+    select(hit);
+    return hit >= 0;
+}
+
+Retouch::Mark Retouch::shifted(Mark m, const QPointF &by)
+{
+    for (QPointF &p : m.points)
+        p += by;
+    return m;
+}
+
+// a new mark on, picked up, as one change
+void Retouch::place(const Mark &m)
+{
+    Mark it = m;
+    if (it.kind == Marker)
+        it.number = nextNumber();
+    add(it);
+    select(int(m_marks.size()) - 1);
+}
+
+void Retouch::duplicate()
+{
+    if (m_selected < 0 || m_selected >= m_marks.size() || m_marks[m_selected].kind == Crop)
+        return;
+    const qreal step = 16 * m_density;
+    place(shifted(m_marks[m_selected], QPointF(step, step)));
+}
+
+bool Retouch::copyMark()
+{
+    if (m_selected < 0 || m_selected >= m_marks.size() || m_marks[m_selected].kind == Crop)
+        return false;
+    s_held = m_marks[m_selected];
+    s_holding = true;
+    return true;
+}
+
+bool Retouch::paste(qreal x, qreal y)
+{
+    if (!s_holding || m_flat.isNull() || m_crop.isEmpty())
+        return false;
+    commit();
+    QPointF by(16 * m_density, 16 * m_density);
+    if (x >= 0 && y >= 0)
+        by = toImage(x, y) - boundsOf(s_held).center();
+    Mark m = shifted(s_held, by);
+    // (held from a bigger shot, it could land off this one: kept on it)
+    const QRectF b = boundsOf(m), keep(m_crop);
+    QPointF in;
+    if (b.right() > keep.right())
+        in.rx() = keep.right() - b.right();
+    if (b.left() + in.x() < keep.left())
+        in.rx() = keep.left() - b.left();
+    if (b.bottom() > keep.bottom())
+        in.ry() = keep.bottom() - b.bottom();
+    if (b.top() + in.y() < keep.top())
+        in.ry() = keep.top() - b.top();
+    place(shifted(m, in));
+    return true;
+}
+
+bool Retouch::canStraighten() const
+{
+    if (m_selected < 0 || m_selected >= m_marks.size())
+        return false;
+    const Mark &m = m_marks[m_selected];
+    return m.kind == Pen && !m.sharp && m.points.size() >= 6;
+}
+
+bool Retouch::straighten()
+{
+    if (!canStraighten())
+        return false;
+    // the recogniser works on the stroke in hand: lend it this one
+    const Mark live = m_live;
+    const bool snapped = m_snapped;
+    m_live = m_marks[m_selected];
+    m_snapped = false;
+    const bool ok = recognise();
+    const Mark shape = m_live;
+    m_live = live;
+    m_snapped = snapped;
+    if (!ok)
+        return false;
+    const int at = m_selected;
+    checkpoint();
+    m_marks[at] = shape;
+    rebuild();
+    bump();
+    return true;
+}
+
 void Retouch::checkpoint()
 {
     m_past.append(m_marks);
@@ -1487,15 +1600,8 @@ void Retouch::press(qreal x, qreal y, bool constrain)
             m_originBox = coreOf(m_origin);
             return;
         }
-        // then the topmost mark under the pointer, with a little room
-        // round it; failing that, the one picked up by anywhere in its box
-        const qreal room = 5 * m_density;
-        int hit = -1;
-        for (int i = int(m_marks.size()) - 1; i >= 0 && hit < 0; --i)
-            if (hits(m_marks[i], at, room))
-                hit = i;
-        if (hit < 0 && m_selected >= 0 && boundsOf(m_marks[m_selected]).adjusted(-room, -room, room, room).contains(at))
-            hit = m_selected;
+        // then the mark under the pointer
+        const int hit = markAt(at);
         select(hit);
         m_moving = hit >= 0;
         return;

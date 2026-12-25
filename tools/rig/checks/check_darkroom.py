@@ -441,7 +441,7 @@ def check_keys_card(rig):
         win = _window(rig)
         keys = _card(rig, win, 3, "the desk")
         tools = rig.probe(PREVIEW + ".tools.length")
-        assert len(keys) == 2 * (tools + 14) and tools >= 15, (tools, len(keys))
+        assert len(keys) == 2 * (tools + 18) and tools >= 15, (tools, len(keys))
         for pair in (["P", "PEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
             assert any(keys[i:i + 2] == pair for i in range(0, len(keys), 2)), (pair, keys)
         assert rig.probe(PRINTED_JS % json.dumps("SHIFT STRAIGHT")) is False
@@ -692,6 +692,107 @@ def check_save_as(rig):
         rig.wait_probe(PREVIEW + ".asking", False)
         assert rig.probe(PREVIEW + ".showing") is True
     finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+# ---- the mark menu -----------------------------------------------------
+
+
+def _menu_row(rig, win, text):
+    """Click the mark menu's row with this text (the menu must be open)."""
+    spot = rig.wait_for(lambda: rig.spot("text", text, top=TOP), 5, what="the mark menu's %s row" % text)
+    rig.click(round(win["rect"][0] + spot[0]), round(win["rect"][1] + spot[1]))
+
+
+def check_mark_menu(rig):
+    """A right click on a mark opens the mark menu on it (the select tool
+    taken up, the mark picked up): DUPLICATE puts a copy beside it, COPY
+    and then PASTE on a right click elsewhere puts one there, STRAIGHTEN
+    makes a rough loop drawn with the pen an ellipse (offered only for a
+    pen stroke), DELETE takes the mark off; each one change for undo."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-menu.png")
+    _png(path, SIZE, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.settle(0.8)
+        desk = Desk(rig)
+        rig.probe("%s.setInk(%s.palette[0])" % (PREVIEW, PREVIEW))
+        rig.probe(PREVIEW + ".weight = 2")
+        red = _palette(rig)[0]
+        rig.key("r")
+        rig.wait_probe(DESK + ".tool", "rect")
+        box = ((60, 60), (160, 140))
+        rig.drag(desk.at(box[0]), desk.at(box[1]))
+        _wait_colour(desk, box, red, 200, "a red rectangle")
+
+        # a right click on it, the rect tool in hand: the menu, the mark
+        # picked up with the select tool
+        rig.click(*desk.at((60, 100)), button="right")
+        rig.wait_probe(DESK + ".selected", True)
+        assert rig.probe(DESK + ".tool") == "select"
+        revision = rig.probe(DESK + ".revision")
+        _menu_row(rig, win, "Duplicate")
+        copy = ((76, 76), (176, 156))
+        right = ((170, 90), (182, 150))
+        rig.wait_for(lambda: desk.count(right, red, pad=0) >= 60, 5, what="a copy of the rectangle beside it")
+        assert rig.probe(DESK + ".revision") == revision + 1
+
+        # COPY, then PASTE where a right click on nothing was
+        rig.click(*desk.at((76, 116)), button="right")
+        _menu_row(rig, win, "Copy")
+        rig.settle(0.3)
+        rig.click(*desk.at((450, 300)), button="right")
+        assert rig.probe(DESK + ".selected") is False
+        _menu_row(rig, win, "Paste")
+        pasted = ((400, 260), (500, 340))
+        _wait_colour(desk, pasted, red, 200, "the rectangle pasted round the right click")
+        assert rig.probe(DESK + ".selected") is True
+
+        # DELETE: the pasted one off
+        revision = rig.probe(DESK + ".revision")
+        rig.click(*desk.at((400, 300)), button="right")
+        _menu_row(rig, win, "Delete")
+        _wait_gone(desk, pasted, red, "the pasted rectangle deleted")
+        assert rig.probe(DESK + ".revision") == revision + 1
+
+        # a rough loop with the pen (drawn by the desk's own press, drag
+        # and release, so it is the same each time): STRAIGHTEN makes it an
+        # ellipse, and the menu offers it no more
+        import math
+        pts = [(300 + (60 + (5 if i % 3 == 0 else -4)) * math.cos(i * 2 * math.pi / 48), 130 + (40 + (4 if i % 4 == 0 else -3)) * math.sin(i * 2 * math.pi / 48)) for i in range(49)]
+        rig.key("p")
+        rig.wait_probe(DESK + ".tool", "pen")
+        script = "(function (d) { d.press(%f, %f); %s d.release(%f, %f); return true; })(%s)" % (
+            pts[0][0], pts[0][1], " ".join("d.drag(%f, %f);" % p for p in pts[1:]), pts[-1][0], pts[-1][1], DESK)
+        rig.probe(script)
+        rig.settle(0.3)
+        before = rig.image((round(desk.x + 230), round(desk.y + 80), 140, 100))
+        rig.click(*desk.at((360, 130)), button="right")
+        rig.wait_probe(DESK + ".selected", True)
+        assert rig.probe(DESK + ".canStraighten()") is True
+        revision = rig.probe(DESK + ".revision")
+        _menu_row(rig, win, "Straighten")
+        rig.wait_probe(DESK + ".revision", revision + 1)
+        assert rig.probe(DESK + ".canStraighten()") is False, "the loop is still a pen stroke"
+        rig.settle(0.3)
+        after = rig.image((round(desk.x + 230), round(desk.y + 80), 140, 100))
+        assert before.diff(after) > 0, "straightened, the loop looks the same"
+    finally:
+        rig.probe(PREVIEW + ".weight = 1")
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
             os.remove(path)

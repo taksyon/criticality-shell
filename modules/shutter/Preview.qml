@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import QtQuick.Templates as T
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -11,6 +12,7 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // The darkroom: a shot just taken, held up on a plate before anything is
 // done with it. A window like the shell's others (it floats, centred, on
@@ -42,7 +44,9 @@ import qs.components
 // one picked off the shot; six of your own are kept between sessions in
 // $XDG_STATE_HOME/criticality/inks.json. With a mark picked up (the select
 // tool) a colour, a weight or FILL goes to that mark too, one change each
-// for undo (Retouch's tint(), weigh() and refill()).
+// for undo (Retouch's tint(), weigh() and refill()). A right click on a
+// mark opens the house context menu (a SetMenu) on it: duplicate, copy,
+// paste, straighten (a pen stroke as the shape it looks like) and delete.
 Scope {
     id: root
 
@@ -135,6 +139,10 @@ Scope {
         { key: "1–0", does: "COLOUR" },
         { key: "SHIFT", does: "STRAIGHT / SQUARE" },
         { key: "DEL", does: "REMOVES" },
+        { key: "CTRL+D", does: "DUPLICATES" },
+        { key: "CTRL+⇧C", does: "COPIES THE MARK" },
+        { key: "CTRL+V", does: "PASTES IT" },
+        { key: "RIGHT CLICK", does: "MARK MENU" },
         { key: "↵", does: "EDITS TEXT" },
         { key: "+ −", does: "ZOOM" },
         { key: "CTRL+0", does: "FIT" },
@@ -417,6 +425,21 @@ Scope {
         }
         desk.zoomAt(desk.zoom * factor, x, y);
     }
+    // the mark held put on the shot (the select tool taken up, the mark
+    // picked up): at (x, y) on the desk, below 0 at the pointer if it is
+    // on it, else beside where it was copied from
+    function pasteMark(x: real, y: real): void {
+        if (!desk || !desk.canPaste())
+            return;
+        if ((x < 0 || y < 0) && desk.pointerIn) {
+            x = desk.pointerAt.x;
+            y = desk.pointerAt.y;
+        }
+        if (tool !== "select")
+            pick("select");
+        desk.paste(x, y);
+    }
+
     function zoomFit(): void {
         if (desk)
             desk.zoomAt(1, desk.width / 2, desk.height / 2);
@@ -1242,7 +1265,13 @@ Scope {
                         return;
                     }
                     if (ctrl) {
-                        if (k === Qt.Key_Z && root.desk)
+                        if (root.editing && root.desk && k === Qt.Key_D)
+                            root.desk.duplicate();
+                        else if (root.editing && root.desk && k === Qt.Key_C && shift)
+                            root.desk.copyMark();
+                        else if (root.editing && root.desk && k === Qt.Key_V)
+                            root.pasteMark(-1, -1);
+                        else if (k === Qt.Key_Z && root.desk)
                             shift ? root.desk.redo() : root.desk.undo();
                         else if (k === Qt.Key_Y && root.desk)
                             root.desk.redo();
@@ -1495,6 +1524,24 @@ Scope {
                                     retouch.panBy(event.angleDelta.y / 2, 0);
                                 else
                                     retouch.panBy(event.angleDelta.x / 2, event.angleDelta.y / 2);
+                            }
+                        }
+                        // a right click: the mark under it picked up (with
+                        // the select tool), and the mark menu at the pointer
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            enabled: root.editing
+                            onTapped: point => {
+                                const p = point.position;
+                                if (retouch.pickUp(p.x, p.y) && root.tool !== "select") {
+                                    root.pick("select");
+                                    retouch.pickUp(p.x, p.y);
+                                }
+                                markMenu.atX = p.x;
+                                markMenu.atY = p.y;
+                                markMenu.holding = retouch.canPaste();
+                                markMenu.straight = retouch.canStraighten();
+                                markMenu.popup(retouch, p.x, p.y);
                             }
                         }
                         // the middle button drags the shot about, whatever
@@ -1897,6 +1944,67 @@ Scope {
                 }
             }
 
+            // The mark menu, on a right click on the desk: what can be done
+            // with the mark picked up, and PASTE (at the click) with one
+            // held. Its rows say their keys.
+            SetMenu {
+                id: markMenu
+
+                objectName: "markMenu"
+                // where it was opened, on the desk
+                property real atX: 0
+                property real atY: 0
+                // read as it opens (the desk's are calls, not properties)
+                property bool holding: false
+                property bool straight: false
+                readonly property bool marked: !!root.desk && root.desk.selected
+
+                rowHeight: Tokens.t(30)
+                glyphs: true
+                implicitWidth: Tokens.t(260)
+                modal: false
+                focus: true
+                closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                onClosed: plate.forceActiveFocus()
+
+                MarkAct {
+                    text: "Duplicate"
+                    keys: "Ctrl+D"
+                    glyph: "library_add"
+                    enabled: markMenu.marked
+                    onTriggered: root.desk.duplicate()
+                }
+                MarkAct {
+                    text: "Copy"
+                    keys: "Ctrl+Shift+C"
+                    glyph: "content_copy"
+                    enabled: markMenu.marked
+                    onTriggered: root.desk.copyMark()
+                }
+                MarkAct {
+                    text: "Paste"
+                    keys: "Ctrl+V"
+                    glyph: "content_paste"
+                    enabled: markMenu.holding
+                    onTriggered: root.pasteMark(markMenu.atX, markMenu.atY)
+                }
+                MarkAct {
+                    text: "Straighten"
+                    glyph: "auto_fix_high"
+                    enabled: markMenu.straight
+                    onTriggered: root.desk.straighten()
+                }
+                SetMenuSeparator {}
+                MarkAct {
+                    text: "Delete"
+                    keys: "Del"
+                    glyph: "delete"
+                    tone: Colours.hazard
+                    enabled: markMenu.marked
+                    onTriggered: root.desk.remove()
+                }
+            }
+
             // Every key, on a card under the KEYS chip while the pointer
             // is on it: a key in the accent, what it does beside it, in
             // columns (three with the desk out). Over the shot, and over
@@ -1982,6 +2090,14 @@ Scope {
     // window's foot (the plate can outgrow a window that cannot
     // resize while shown) and widens while it arrives, for the
     // glitch's offset bands.
+    // a row of the mark menu: the key it says and its icon (no shortcut,
+    // which would be live while the menu is: the plate takes the keys)
+    component MarkAct: T.Action {
+        property string keys: ""
+        property string glyph: ""
+        property var tone: undefined
+    }
+
     component Twin: Item {
         property Item of
         property bool shown: of?.visible ?? false
