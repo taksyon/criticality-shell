@@ -50,8 +50,8 @@ import qs.modules.settings
 // has got and about how long it has left (`workflows`).
 //
 // Under the last message, a lit rule marks the end (END, or LIVE while a
-// reply is coming); scrolled up away from it, a key at the foot of the
-// conversation goes back down (endKey). The keys are `strong` ones, to be
+// reply is coming); scrolled up away from it, a key in a lane of its own
+// under the conversation goes back down (endKey). The keys are `strong` ones, to be
 // found at a glance; on the narrowest plate the agents and mode keys keep
 // only a glyph (`bank.compact`).
 //
@@ -1883,6 +1883,9 @@ Item {
             }
 
             anchors.fill: parent
+            // (the key back to the end has a lane of its own under the
+            // words while it shows: over them, it would sit on a copy key)
+            anchors.bottomMargin: endKey.visible ? endKey.height + Tokens.s(6) : 0
             visible: root.sheet === ""
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -2068,6 +2071,7 @@ Item {
                         Icon {
                             id: copyKey
 
+                            objectName: "copyKey"
                             visible: who.visible && !row.writing && (rowHover.hovered || copied.running)
                             anchors.right: parent.right
                             anchors.verticalCenter: who.verticalCenter
@@ -2627,17 +2631,19 @@ Item {
         }
         // Scrolled up away from the end: a key back down to it, with the
         // end's word on it (LIVE, its lamp lit, while a reply comes in
-        // below). Gone again at the end, where the end mark says it.
+        // below). Gone again at the end, where the end mark says it. It
+        // sits in the middle of a lane of its own under the conversation,
+        // just over the box, and the view gives that lane up while it
+        // shows, so that it covers nothing (a copy key at the foot of the
+        // view least of all). (Whether it shows is judged against the whole
+        // box, not the view it shortens.)
         Key {
             id: endKey
 
             objectName: "endKey"
-            visible: root.sheet === "" && talkRows.count > 0 && !view.stick && view.contentHeight > view.height
-            anchors.right: parent.right
-            anchors.rightMargin: Tokens.s(14)
+            visible: root.sheet === "" && talkRows.count > 0 && !view.stick && view.contentHeight > listBox.height
+            anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Tokens.s(8)
-            z: 3
             height: Tokens.s(32)
             cut: Tokens.s(4)
             strong: true
@@ -3514,8 +3520,22 @@ Item {
             readonly property real modeFull: Math.ceil(modeWide.implicitWidth) + Tokens.s(16)
             readonly property bool compact: width - small * 3 - agentsFull - modeFull - (roomy ? effortKey.width + spacing : 0) - spacing * 5 < Tokens.s(100)
 
+            // Whether the pointer is over a key of the bank. A key that
+            // can't be pressed hears no hover of its own, and a glyph
+            // still wants its tip to say what it is (and why it is grey).
+            function over(key: Item): bool {
+                if (!bankHover.hovered)
+                    return false;
+                const p = bankHover.point.position;
+                return p.x >= key.x && p.x < key.x + key.width && p.y >= key.y && p.y < key.y + key.height;
+            }
+
             width: parent.width
             spacing: Tokens.s(6)
+
+            HoverHandler {
+                id: bankHover
+            }
 
             Txt {
                 id: agentsWide
@@ -3526,11 +3546,13 @@ Item {
                 font.pixelSize: Tokens.font.small
                 font.weight: Font.Bold
             }
+            // (the widest legend the mode key can show: every mode's name,
+            // and NO TOOLS on the chat tab)
             Txt {
                 id: modeWide
 
                 visible: false
-                text: "MANUAL"
+                text: Object.keys(Assistant.modes).concat(["NO TOOLS"]).join("\n")
                 label: true
                 font.pixelSize: Tokens.font.small
                 font.weight: Font.Bold
@@ -3601,8 +3623,9 @@ Item {
                 onClicked: root.toggleSheet("agents")
 
                 SetTip {
-                    want: bank.compact && agentKey.hovered && !agentKey.pressed
-                    text: "Agents" + (root.talk.agentsRunning > 0 ? `: ${root.talk.agentsRunning} at work` : "")
+                    objectName: "agentTip"
+                    want: bank.compact && (agentKey.enabled ? agentKey.hovered && !agentKey.pressed : bank.over(agentKey))
+                    text: !root.talk.tools ? "No agents on this tab: it has no tools" : "Agents" + (root.talk.agentsRunning > 0 ? `: ${root.talk.agentsRunning} at work` : "")
                 }
             }
             Key {
@@ -3665,8 +3688,9 @@ Item {
                 onClicked: root.toggleMenu("mode")
 
                 SetTip {
-                    want: bank.compact && modeKey.hovered && !modeKey.pressed
-                    text: "Permission mode: " + root.talk.mode
+                    objectName: "modeTip"
+                    want: bank.compact && (modeKey.enabled ? modeKey.hovered && !modeKey.pressed : bank.over(modeKey))
+                    text: root.talk.tools ? "Permission mode: " + root.talk.mode : "No tools on this tab, so no permission mode"
                 }
             }
             Key {

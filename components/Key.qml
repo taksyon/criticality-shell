@@ -71,6 +71,8 @@ Item {
         }
 
         CutBox {
+            // (the names: for the rig, to read what a key looks like)
+            objectName: "keyFace"
             anchors.fill: parent
             tl: root.cut
             br: root.cut
@@ -96,6 +98,7 @@ Item {
         Icon {
             id: glyph
 
+            objectName: "keyGlyph"
             anchors.centerIn: parent
             anchors.verticalCenterOffset: root.led ? 2 : 0
             // with a legend too: the two side by side, centred together
@@ -110,6 +113,7 @@ Item {
         Txt {
             id: legend
 
+            objectName: "keyLegend"
             anchors.centerIn: parent
             anchors.verticalCenterOffset: root.led ? 2 : 0
             anchors.horizontalCenterOffset: (root.both ? (glyph.width + root.glyphGap) / 2 : 0) - root.rightRoom / 2

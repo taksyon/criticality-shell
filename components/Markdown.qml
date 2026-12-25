@@ -277,6 +277,7 @@ Column {
                 }
             }
             Icon {
+                objectName: "codeCopy"
                 anchors.right: parent.right
                 text: codeCopied.running ? "check" : "content_copy"
                 size: 12
