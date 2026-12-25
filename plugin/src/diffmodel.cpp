@@ -49,6 +49,61 @@ constexpr qsizetype LineChars = 5000;
 constexpr qsizetype WordCells = 250000;
 constexpr int OverviewSpans = 400;
 
+// Characters held in all rows' text, both sides (a line the same on both
+// sides is held once) and two for each word mark's int: 100 million are
+// 200 MB as UTF-16. The row cap alone does not bound this: a tab is
+// expanded to as many as four spaces before a line is cut at LineChars,
+// so 85 MB of tabs became 1.2 GB. Past it the comparison is refused.
+constexpr qsizetype CharCap = 100 * 1000 * 1000;
+
+// Settings that make git run a program of the repository's choosing, each
+// turned off through the environment (GIT_CONFIG_COUNT outranks every
+// config file): a file inside a downloaded repository is only read, never
+// a reason to run that repository's code. core.fsmonitor and a hook path
+// are fixed names; filter drivers are named by the repository, so the
+// ones its config (with includes) defines are listed first, by a run of
+// git config that itself runs nothing, and each emptied (git skips an
+// empty filter command). --no-ext-diff and --no-textconv cover the diff
+// drivers. dir is where the run's own git finds its repository ("" for
+// the shell's working folder, as --no-index runs are).
+QProcessEnvironment gitEnvironment(const QString &dir)
+{
+    QProcessEnvironment env = criticality::scrubbedEnvironment();
+    QList<std::pair<QString, QString>> off{{QStringLiteral("core.fsmonitor"), QStringLiteral("false")},
+                                           {QStringLiteral("core.hooksPath"), QStringLiteral("/dev/null")}};
+    QProcess list;
+    list.setProcessEnvironment(env);
+    criticality::dieWithParent(list);
+    QStringList args;
+    if (!dir.isEmpty())
+        args << QStringLiteral("-C") << dir;
+    args << QStringLiteral("config") << QStringLiteral("--includes") << QStringLiteral("-z") << QStringLiteral("--name-only")
+         << QStringLiteral("--get-regexp") << QStringLiteral("^filter\\..*\\.(clean|smudge|process)$");
+    list.start(QStringLiteral("git"), args, QIODevice::ReadOnly);
+    QByteArray names;
+    if (list.waitForStarted(5000)) {
+        list.closeWriteChannel();
+        // (a config of a megabyte of filter names is not read further)
+        while (list.state() != QProcess::NotRunning && names.size() < 1024 * 1024) {
+            list.waitForReadyRead(100);
+            names += list.readAllStandardOutput();
+        }
+        criticality::killGroup(list, SIGKILL);
+        list.waitForFinished(1000);
+        names += list.readAllStandardOutput();
+    }
+    for (const QByteArray &n : names.split('\0'))
+        if (!n.isEmpty())
+            off.append({QString::fromUtf8(n), QString()});
+    for (const auto &k : std::as_const(off)) {
+        const QString i = QString::number(&k - off.constData());
+        env.insert(QStringLiteral("GIT_CONFIG_KEY_") + i, k.first);
+        env.insert(QStringLiteral("GIT_CONFIG_VALUE_") + i, k.second);
+    }
+    env.insert(QStringLiteral("GIT_CONFIG_COUNT"), QString::number(off.size()));
+    return env;
+}
+
 struct Run
 {
     int code = -1;
@@ -61,7 +116,8 @@ Run git(const QStringList &args, const Cancel &cancel)
 {
     Run r;
     QProcess p;
-    p.setProcessEnvironment(criticality::scrubbedEnvironment());
+    const qsizetype at = args.indexOf(QStringLiteral("-C"));
+    p.setProcessEnvironment(gitEnvironment(at >= 0 && at + 1 < args.size() ? args.at(at + 1) : QString()));
     criticality::dieWithParent(p);
     p.start(QStringLiteral("git"), args, QIODevice::ReadOnly);
     if (!p.waitForStarted(5000)) {
@@ -366,6 +422,8 @@ bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
     bool inHunk = false;
     // rows made so far, the waiting pairs counted as the larger side
     qsizetype made = 0;
+    // characters held, as CharCap counts them
+    qsizetype chars = 0;
     auto flush = [&] {
         if (secs.empty())
             return;
@@ -382,6 +440,7 @@ bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
                 r.lcut = dels[k].lcut;
                 r.rcut = adds[k].rcut;
                 wordMarks(r);
+                chars += 2 * (r.lm.size() + r.rm.size());
                 // the two differ past where they were cut
                 if (r.lm.isEmpty() && r.rm.isEmpty() && (r.lcut || r.rcut)) {
                     if (r.lcut)
@@ -401,7 +460,7 @@ bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
         adds.clear();
     };
     auto tooMany = [&] {
-        return made + qsizetype(std::max(dels.size(), adds.size())) + qsizetype(secs.size()) > RowCap;
+        return made + qsizetype(std::max(dels.size(), adds.size())) + qsizetype(secs.size()) > RowCap || chars > CharCap;
     };
     qsizetype pos = 0;
     const qsizetype size = text.size();
@@ -457,6 +516,7 @@ bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
                      || line.startsWith("old mode") || line.startsWith("new mode") || line.startsWith("rename ")
                      || line.startsWith("similarity")) {
                 sec.notes << expand(line);
+                chars += sec.notes.last().size();
                 made++;
             }
             continue;
@@ -466,6 +526,7 @@ bool parse(const QByteArray &text, DiffModel::Result &out, const Cancel &cancel)
         const char c = line.at(0);
         bool cut = false;
         const QString body = expand(line.mid(1), &cut);
+        chars += body.size();
         if (c == ' ') {
             flush();
             Row r;
@@ -543,6 +604,7 @@ Read readSame(const QString &path, DiffModel::Result &out)
         return Read::TooBig;
     qsizetype pos = 0;
     int n = 1;
+    qsizetype chars = 0;
     // (the line after a last newline is not a line)
     while (pos < all.size()) {
         qsizetype nl = all.indexOf('\n', pos);
@@ -552,6 +614,12 @@ Read readSame(const QString &path, DiffModel::Result &out)
         r.kind = DiffModel::Same;
         r.lno = r.rno = n++;
         r.l = r.r = expand(QByteArrayView(all.constData() + pos, nl - pos));
+        // (the two sides share one string)
+        chars += r.l.size();
+        if (chars > CharCap) {
+            out.split.clear();
+            return Read::TooBig;
+        }
         out.split.push_back(std::move(r));
         pos = nl + 1;
     }
@@ -613,7 +681,10 @@ void work(const QString &left, const QString &right, const QString &revision, co
     }
     if (*cancel)
         return;
-    const QString tooBig = QStringLiteral("Too large to compare: more than %1 lines or %2 MB").arg(RowCap).arg(OutputCap / (1024 * 1024));
+    const QString tooBig = QStringLiteral("Too large to compare: more than %1 lines, %2 MB, or %3 million characters once tabs are spread")
+                               .arg(RowCap)
+                               .arg(OutputCap / (1024 * 1024))
+                               .arg(CharCap / 1000000);
     if (r.tooBig || r.code != 0) {
         out.status = QStringLiteral("error");
         out.error = r.tooBig ? tooBig : (r.err.isEmpty() ? QStringLiteral("git could not compare them") : r.err.section(u'\n', 0, 0));

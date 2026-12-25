@@ -23,8 +23,9 @@
 // with added ones and the word marks inside each pair all happen on a
 // worker thread, so a large file costs the GUI thread one model reset
 // (and the rows let go are freed on a worker too). A comparison of more
-// than RowCap rows (diffmodel.cpp) is refused with an error rather than
-// held. Neither file is ever written.
+// than RowCap rows or CharCap characters (diffmodel.cpp) is refused with
+// an error rather than held. Neither file is ever written, and no program
+// the repository names (fsmonitor, hooks, filters) is ever run.
 //
 // Inputs: `left`, `right` (paths; `right` empty means `left` against
 // `revision` in its repository, HEAD when that is empty too), `unified`

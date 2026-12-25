@@ -1646,11 +1646,16 @@ It never writes either file. git does the comparing (`git diff
 context), and the plugin's `DiffModel` reads its output, pairs the lines
 and finds the changed words off the shell's main thread, so a file of a
 hundred thousand lines does not hold the shell up. Comparisons of more than
-a million rows, or about 96 MB of git output, are refused as too large to
-compare; a line longer than 5,000 characters is shown cut, with an
+a million rows, about 96 MB of git output, or 100 million characters of
+text (tabs counted as the spaces they are drawn as), are refused as too
+large to compare; a line longer than 5,000 characters is shown cut, with an
 ellipsis (marked when the two sides differ only past the cut). A mark is placed by its column in
 the fixed font: a line of wide characters (CJK, some emoji) has its marks a
-little off. Nothing runs while the window is shut.
+little off. Nothing runs while the window is shut. A repository's own
+programs never run: its fsmonitor, hooks and filters (clean, smudge,
+process) are turned off for every git run, so a file inside a downloaded
+repository is safe to compare against HEAD; a file whose filter changes it
+on the way in is compared as it is on disk.
 
 From the command line:
 

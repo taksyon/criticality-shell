@@ -313,3 +313,69 @@ def check_crafted_names_and_lines_keep_the_parser_in_step(rig):
     rig.ipc("diff", "close")
     rig.wait_probe("%s.rows" % M, 0)
     assert not rig.log_errors(since=mark)
+
+
+def check_tabs_are_counted_as_spread(rig):
+    """Tabs are spread to four columns before a line is cut, so a file
+    well inside the byte and row caps can still hold gigabytes as rows:
+    what is held is counted in characters, and past the budget the
+    comparison is refused in words, a difference and a file with none
+    alike. (85 MB of tabs grew the shell by 1.2 GB before.)"""
+    mark = rig.mark()
+    d = os.path.join(rig.home, "tabs")
+    line = "\t" * 1249
+    a = os.path.join(d, "a.txt")
+    b = os.path.join(d, "b.txt")
+    _write(a, "".join(line + "a%d\n" % i for i in range(36000)))
+    _write(b, "".join(line + "b%d\n" % i for i in range(36000)))
+    assert _compare(rig, "open", a, b) == "error", rig.probe("%s.status" % M)
+    assert rig.probe("%s.error" % M).startswith("Too large to compare"), rig.probe("%s.error" % M)
+    assert rig.probe("%s.rows" % M) == 0
+    same = os.path.join(d, "same.txt")
+    _write(same, "".join(line + "s%d\n" % i for i in range(25000)))
+    assert _compare(rig, "open", same, same) == "error", rig.probe("%s.status" % M)
+    assert rig.probe("%s.error" % M).startswith("Too large to compare")
+    # well under the budget is shown
+    small = os.path.join(d, "small.txt")
+    _write(small, "".join(line + "s%d\n" % i for i in range(1000)))
+    assert _compare(rig, "open", small, small) == "same"
+    assert rig.probe("%s.rows" % M) == 1000
+    rig.ipc("diff", "close")
+    rig.wait_probe("%s.rows" % M, 0)
+    assert not rig.log_errors(since=mark)
+
+
+def check_a_repository_runs_none_of_its_programs(rig):
+    """A file in a repository that names programs of its own, an fsmonitor,
+    a clean filter in .gitattributes, a process filter in info/attributes
+    and one more clean filter defined in an included config: compared
+    against HEAD, none of them runs, and the comparison is still right."""
+    mark = rig.mark()
+    repo = os.path.join(rig.home, "hostile")
+    f = os.path.join(repo, "f.txt")
+    _write(f, "a\nkeep\n")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-qm", "first")
+    _write(f, "b\nkeep\n")
+    ran = os.path.join(rig.home, "ran")
+    os.makedirs(ran, exist_ok=True)
+    _git(repo, "config", "core.fsmonitor", "touch %s/fsmonitor; false" % ran)
+    _git(repo, "config", "filter.c.clean", "touch %s/clean; cat" % ran)
+    _git(repo, "config", "filter.p.process", "touch %s/process" % ran)
+    _write(os.path.join(repo, "more.cfg"), "[filter \"i.j\"]\n\tclean = touch %s/included; cat\n" % ran)
+    _git(repo, "config", "include.path", os.path.join(repo, "more.cfg"))
+    _write(os.path.join(repo, ".gitattributes"), "f.txt filter=c\n*.txt filter=i.j\n")
+    _write(os.path.join(repo, ".git", "info", "attributes"), "f.txt filter=p\n")
+    for attrs in ("f.txt filter=c\n", "f.txt filter=i.j\n", None):
+        if attrs:
+            _write(os.path.join(repo, ".gitattributes"), attrs)
+        else:
+            os.remove(os.path.join(repo, ".gitattributes"))
+        assert _compare(rig, "open", f, "") == "ready", rig.probe("%s.error" % M)
+        kinds = [r["kind"] for r in _rows(rig)]
+        assert kinds == ["change", "same"], kinds
+    assert os.listdir(ran) == [], "the repository ran %s" % os.listdir(ran)
+    rig.ipc("diff", "close")
+    rig.wait_probe("%s.rows" % M, 0)
+    assert not rig.log_errors(since=mark)
