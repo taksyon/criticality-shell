@@ -288,6 +288,7 @@
         "nameModel": "haiku",
         "directory": "~",
         "notify": true,
+        "focus": false,
         "detached": true,
         "dictation": [
             "whisper-cli",

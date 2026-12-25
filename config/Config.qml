@@ -1244,6 +1244,14 @@ Singleton {
                 // tab, a newer one in the old one's place, taken back once the
                 // reply is seen. `false` for none.
                 property bool notify: true
+                // Focus mode, on the CLAUDE CODE tabs: each stretch of tool calls
+                // in the conversation is one summary row ("Read 4 files, ran 3
+                // commands"), counted from the calls themselves, which opens
+                // on a click to the calls as they are shown without it. What
+                // Claude says, failed and refused calls and its questions
+                // always show. The FOCUS key in the assistant's header turns
+                // it on and off. A view only: nothing kept changes.
+                property bool focus: false
                 // Claude runs apart from the shell (a systemd scope of its own,
                 // `criticality-assistant-<tab>-<id>.scope`, or a daemon where
                 // there is no user manager), so a turn under way, agents in the

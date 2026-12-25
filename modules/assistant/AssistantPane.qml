@@ -144,6 +144,126 @@ Item {
     property string tab: "chat"
     readonly property var talk: Assistant.channel(tab)
     readonly property bool ready: Assistant.installed && Assistant.signedIn
+
+    // ---- focus mode (assistant.focus) ----
+    // A view over the conversation and nothing more: on a code tab each
+    // stretch of tool rows (the rows between two of anything else) is
+    // drawn as one summary row, made here from the rows' own tags and
+    // bodies (no model is asked), and the log itself is never touched,
+    // so turning it off draws every row again as it was.
+    readonly property bool focusing: Config.assistant.focus && root.talk.tools
+    // per row of the log, the index of the first row of its stretch (-1
+    // for a row that is no tool's); per first row, its last and its
+    // summary. Made again as rows come and go (the log's count), and
+    // only while focusing.
+    readonly property var stretches: {
+        const log = root.talk.log;
+        const n = log.count;
+        const of = [], last = ({}), said = ({});
+        if (!root.focusing || root.talk.replaying)
+            return {
+                of: of,
+                last: last,
+                said: said
+            };
+        let start = -1, calls = [];
+        const close = () => {
+            if (start >= 0) {
+                last[start] = start + calls.length - 1;
+                said[start] = root.toolSummary(calls);
+            }
+            start = -1;
+            calls = [];
+        };
+        for (let i = 0; i < n; i++) {
+            const r = log.get(i);
+            if (r.role !== "tool") {
+                close();
+                of.push(-1);
+                continue;
+            }
+            if (start < 0)
+                start = i;
+            calls.push({
+                tag: r.tag,
+                body: r.body
+            });
+            of.push(start);
+        }
+        close();
+        return {
+            of: of,
+            last: last,
+            said: said
+        };
+    }
+    // the stretches opened to their calls, by tab and the first call's id
+    // (a stretch's index moves when old rows are let go of; its id does
+    // not)
+    property var opened: ({})
+
+    function stretchKey(start: int): string {
+        const r = start >= 0 && start < root.talk.log.count ? root.talk.log.get(start) : null;
+        return r ? root.talk.key + ":" + (r.ref !== "" ? r.ref : String(r.at)) : "";
+    }
+    function toggleStretch(start: int): void {
+        const k = root.stretchKey(start);
+        const o = Object.assign({}, root.opened);
+        if (o[k])
+            delete o[k];
+        else
+            o[k] = true;
+        root.opened = o;
+    }
+    // "Read 4 files, ran 3 commands, edited 2 files": what a stretch of
+    // calls did, by the kind of each call, in the order each kind first
+    // came. A file read twice is one file.
+    function toolSummary(calls: var): string {
+        const kinds = [];
+        const by = ({});
+        const count = (kind, one, many, what) => {
+            if (!by[kind]) {
+                by[kind] = {
+                    one: one,
+                    many: many,
+                    seen: [],
+                    n: 0
+                };
+                kinds.push(kind);
+            }
+            const k = by[kind];
+            if (what === undefined || !k.seen.includes(what)) {
+                k.n++;
+                if (what !== undefined)
+                    k.seen.push(what);
+            }
+        };
+        for (const c of calls) {
+            const t = c.tag;
+            if (t === "Read")
+                count("read", "read 1 file", "read %n files", c.body);
+            else if (t === "Edit" || t === "MultiEdit" || t === "NotebookEdit")
+                count("edit", "edited 1 file", "edited %n files", c.body);
+            else if (t === "Write")
+                count("write", "wrote 1 file", "wrote %n files", c.body);
+            else if (t === "Bash" || t === "BashOutput" || t === "KillShell")
+                count("bash", "ran 1 command", "ran %n commands");
+            else if (t === "Grep" || t === "Glob")
+                count("find", "searched once", "searched %n times");
+            else if (t === "WebFetch")
+                count("fetch", "fetched 1 page", "fetched %n pages");
+            else if (t === "WebSearch")
+                count("web", "searched the web once", "searched the web %n times");
+            else if (t === "Agent" || t === "Task")
+                count("agent", "started 1 agent", "started %n agents");
+            else if (t === "TodoWrite")
+                count("todo", "updated the to-do list", "updated the to-do list %n times");
+            else
+                count("other", "used 1 other tool", "used %n other tools");
+        }
+        const s = kinds.map(k => by[k].n === 1 ? by[k].one : by[k].many.replace("%n", by[k].n)).join(", ");
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
     // the Claude Code tab last on show here: the second key of the tab
     // row names it, and goes to it from the chat tab
     property string codeTab: "code"
@@ -1399,6 +1519,37 @@ Item {
             anchors.verticalCenterOffset: -1
             spacing: Tokens.s(6)
 
+            // focus mode (assistant.focus): a stretch of tool calls as
+            // one summary row; a code tab's key only, as only a code
+            // tab runs tools. Kept in shell.json, as the setting is.
+            Key {
+                id: focusKey
+
+                objectName: "focusKey"
+                visible: root.talk.tools
+                width: Tokens.s(26)
+                height: Tokens.s(22)
+                cut: Tokens.s(4)
+                icon: "summarize"
+                iconSize: 13
+                latch: true
+                lit: Config.assistant.focus
+                lamp: Colours.uranium
+                onClicked: {
+                    const on = !Config.assistant.focus;
+                    // (at once; the file's change follows and says the same)
+                    Config.assistant.focus = on;
+                    const why = ShellJson.put("assistant.focus", on);
+                    if (why)
+                        Toasts.show("Focus mode not saved", why, "error", "error", -1);
+                    root.engage();
+                }
+
+                SetTip {
+                    want: focusKey.hovered && !focusKey.pressed
+                    text: Config.assistant.focus ? "Focus mode: every tool call again" : "Focus mode: a summary row for each stretch of tool calls"
+                }
+            }
             // this tab's past conversations
             Key {
                 width: Tokens.s(26)
@@ -1697,9 +1848,23 @@ Item {
                             }
                         }
                         readonly property bool writing: root.talk.busy && root.talk.live === index
+                        // focus mode: the first row of this row's stretch
+                        // of tool calls (-1: shown as it always is), and
+                        // whether this row draws the stretch's summary
+                        readonly property int stretch: root.focusing && role === "tool" ? (root.stretches.of[index] ?? -1) : -1
+                        readonly property bool heads: stretch >= 0 && stretch === index
+                        readonly property bool opened: stretch >= 0 && root.opened[root.stretchKey(stretch)] === true
+                        // a failed or refused call, and Claude's
+                        // questions, show in a folded stretch too
+                        readonly property bool loose: outcome === "err" || outcome === "denied" || tag === "AskUserQuestion" || tag === "ExitPlanMode"
+                        readonly property bool single: role === "tool" && (stretch < 0 || opened || loose)
+                        // (a call folded into the summary takes no room:
+                        // the column passes over an item not visible)
+                        readonly property real foldRoom: heads ? fold.height + (single ? Tokens.s(8) : 0) : 0
 
+                        visible: role !== "tool" || heads || single
                         width: rows.width
-                        height: role === "tool" ? toolRow.height : role === "note" ? noteRow.height : role === "claude" ? reply.y + reply.height : said.y + said.height
+                        height: role === "tool" ? foldRoom + (single ? toolRow.height : 0) : role === "note" ? noteRow.height : role === "claude" ? reply.y + reply.height : said.y + said.height
 
                         // what you said stands out a little from the replies:
                         // a faint wash of its own colour behind it
@@ -1972,6 +2137,99 @@ Item {
                             onCopied: root.engage()
                         }
 
+                        // ---- a stretch of tool calls, in focus mode ----
+                        // One row for the stretch: a lamp, how many calls,
+                        // what they did in a line, and the key that opens
+                        // it to the calls themselves. A click anywhere on
+                        // it opens or folds it.
+                        Item {
+                            id: fold
+
+                            readonly property int last: row.heads ? (root.stretches.last[row.index] ?? row.index) : row.index
+                            readonly property bool live: root.talk.busy && last === root.talk.log.count - 1
+
+                            objectName: "toolFold"
+                            visible: row.heads
+                            width: parent.width
+                            height: visible ? Math.max(foldSaid.implicitHeight, Tokens.s(18)) + Tokens.s(8) : 0
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Colours.alpha(Colours.uranium, foldArea.containsMouse ? 0.1 : 0.05)
+                            }
+                            Rectangle {
+                                width: Tokens.s(2)
+                                height: parent.height
+                                color: Colours.uranium
+                                opacity: 0.7
+                            }
+                            Pip {
+                                id: foldPip
+
+                                x: Tokens.s(10)
+                                anchors.verticalCenter: foldCount.verticalCenter
+                                blink: fold.live
+                                color: fold.live ? Colours.hazard : Colours.uranium
+                            }
+                            Txt {
+                                id: foldCount
+
+                                anchors.left: foldPip.right
+                                anchors.leftMargin: Tokens.s(8)
+                                anchors.baseline: foldSaid.baseline
+                                text: "TOOLS ×" + (fold.last - row.index + 1)
+                                label: true
+                                color: Colours.label
+                                font.family: root.commandFace
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Txt {
+                                id: foldSaid
+
+                                objectName: "toolFoldSaid"
+                                anchors.left: foldCount.right
+                                anchors.leftMargin: Tokens.s(8)
+                                anchors.right: foldKey.left
+                                anchors.rightMargin: Tokens.s(8)
+                                y: Tokens.s(4)
+                                text: row.heads ? (root.stretches.said[row.index] ?? "") : ""
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                                color: Colours.engraving
+                                font.family: root.summaryFace
+                                font.pixelSize: root.summaryPx
+                            }
+                            Icon {
+                                id: foldKey
+
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.s(4)
+                                anchors.verticalCenter: foldCount.verticalCenter
+                                text: row.opened ? "unfold_less" : "unfold_more"
+                                size: 14
+                                color: foldArea.containsMouse ? Colours.bright : Colours.label
+                            }
+                            MouseArea {
+                                id: foldArea
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    Sounds.play("tab");
+                                    // (the view stays where it is as the
+                                    // stretch opens, as a tool row's own
+                                    // key leaves it)
+                                    view.stick = false;
+                                    root.toggleStretch(row.stretch);
+                                    rows.forceLayout();
+                                    view.returnToBounds();
+                                    view.stick = view.contentY >= view.contentHeight - view.height - Tokens.s(8);
+                                }
+                            }
+                        }
+
                         // ---- a tool at work ----
                         // A tool's row: its lamp and name, then what the
                         // call is for where Claude says so with it (a Bash
@@ -1985,6 +2243,7 @@ Item {
                         Column {
                             id: toolRow
 
+                            objectName: "toolRow"
                             property bool whole: false
                             readonly property bool said: row.why !== ""
                             // the command goes under the name, the
@@ -1997,8 +2256,9 @@ Item {
                             // (room for the key, while there is one)
                             readonly property real keyRoom: toolMore.visible ? toolMore.width + Tokens.s(10) : 0
 
-                            visible: row.role === "tool"
+                            visible: row.single
                             x: Tokens.s(10)
+                            y: row.foldRoom
                             width: parent.width - x
                             spacing: Tokens.s(2)
 
@@ -2084,9 +2344,9 @@ Item {
                             id: toolMore
 
                             objectName: "toolMore"
-                            visible: row.role === "tool" && (toolRow.whole || toolRow.cut)
+                            visible: row.single && (toolRow.whole || toolRow.cut)
                             anchors.right: parent.right
-                            y: Tokens.s(1)
+                            y: row.foldRoom + Tokens.s(1)
                             text: toolRow.whole ? "unfold_less" : "unfold_more"
                             size: 14
                             color: toolMoreArea.containsMouse ? Colours.bright : Colours.label

@@ -2591,7 +2591,25 @@ name and not squeezed in beside it. A short word on how the work is
 going, which Claude sends between one tool and the next in a long turn,
 is a message where it was said, headed CLAUDE · UPDATE; the rest of
 what Claude says, the reply that ends the turn among it, is headed
-CLAUDE. What is said can be selected with the mouse, a
+CLAUDE.
+
+**Focus mode** (the FOCUS key, a page icon at the left of the header's
+keys on a Claude Code tab, or `assistant.focus`, off by default) keeps
+the conversation to what Claude says while it works. Each stretch of
+tool calls, the calls between two of anything else, is one summary row
+headed TOOLS with how many calls there were and what they did, counted
+from the calls themselves and not by asking a model: "Read 4 files, ran
+3 commands, edited 2 files" (a file read twice counts once). Its lamp
+blinks while the stretch is still going. A click on the row opens it to
+the calls as they are shown without focus mode, and folds it again. A
+failed or refused call and Claude's questions stand as rows of their
+own under the summary; what Claude says, the panel's notes, leave asked
+for and the final reply always show. It is only a way of drawing the
+conversation: nothing kept changes, and turning it off draws every row
+again. The key turns the setting itself, so it holds on every code tab
+and across restarts.
+
+What is said can be selected with the mouse, a
 paragraph or a block of code at a time, and copied with Ctrl+C. So can
 the rest of what is read on the plate, a line at a time: a message's
 time, a tool's row (as much of the command as the row shows), the
@@ -5511,6 +5529,7 @@ What is checked of the apps' windows, and where:
 | `check_windows.check_window_left_open_keeps_its_size` | the size you gave is written down while the window is open, so a shell that goes with it open has it |
 | `check_windows.check_window_kept_size_is_held_to_the_screen` | a size kept on a larger screen is held to this one; a size in the file that is none is not taken |
 | `check_desktop.check_window_size_is_hyprlands_word` | on Hyprland the size kept is the one it last said the window floats at: not a fullscreen's, not a tile's |
+| `check_assistant_focus.check_focus_folds_a_stretch_and_gives_it_back` | focus mode on a code tab: its FOCUS key (code tabs only) turns `assistant.focus` and writes it to shell.json; each stretch of tool rows is one summary row ("Read 2 files, ran 1 command, edited 1 file"), a failed call stays a row, a stretch opens to its calls and folds again, and off draws every row again from an unchanged log |
 | `check_assistant.check_turned_off_while_open_still_comes_back` | the assistant turned off with its window open comes back with it once it is on again |
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
 | `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |

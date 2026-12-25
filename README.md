@@ -159,7 +159,9 @@ flicker of bad signal before they lock on.
   a quote. Replies are coloured by Markdown element (headings, lists,
   links, code), each colour a setting. Model, effort, mode and commands
   are menus rising from their keys. Pictures you send show over your
-  message, a click holding one up larger. Its turns carry on through a
+  message, a click holding one up larger. A focus mode folds each
+  stretch of tool calls into one summary row that opens to the calls.
+  Its turns carry on through a
   restart of the shell. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))
