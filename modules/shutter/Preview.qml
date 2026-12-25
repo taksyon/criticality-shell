@@ -132,6 +132,10 @@ Scope {
         { key: "SHIFT", does: "STRAIGHT / SQUARE" },
         { key: "DEL", does: "REMOVES" },
         { key: "↵", does: "EDITS TEXT" },
+        { key: "+ −", does: "ZOOM" },
+        { key: "CTRL+0", does: "FIT" },
+        { key: "CTRL+1", does: "ACTUAL SIZE" },
+        { key: "WHEEL", does: "PAN · CTRL ZOOMS" },
         { key: "CTRL+Z", does: "UNDO" },
         { key: "CTRL+Y", does: "REDO" },
         { key: "E", does: "DONE" }
@@ -331,6 +335,27 @@ Scope {
             args.push(file);
         Quickshell.execDetached(args);
         close();
+    }
+
+    // The desk's zoom: by a factor about a point of it (item coordinates;
+    // below 0 the pointer if it is on the desk, else the middle), back to
+    // the whole shot, or to one pixel of it to one of the screen's
+    function zoomBy(factor: real, x: real, y: real): void {
+        if (!desk)
+            return;
+        if (x < 0 || y < 0) {
+            x = desk.pointerIn ? desk.pointerAt.x : desk.width / 2;
+            y = desk.pointerIn ? desk.pointerAt.y : desk.height / 2;
+        }
+        desk.zoomAt(desk.zoom * factor, x, y);
+    }
+    function zoomFit(): void {
+        if (desk)
+            desk.zoomAt(1, desk.width / 2, desk.height / 2);
+    }
+    function zoomActual(): void {
+        if (desk)
+            zoomBy(desk.actualZoom / desk.zoom, -1, -1);
     }
 
     // the screen ruler, over everything (this window included)
@@ -647,6 +672,57 @@ Scope {
                         y: toolTray.gusset + win.trayAlong - win.trayPad - height
                         width: toolColumn.width
                         spacing: Tokens.s(6)
+
+                        // the zoom: out, in, the whole shot, actual size
+                        Row {
+                            readonly property real keyWidth: (toolColumn.width - spacing * 3) / 4
+
+                            spacing: Tokens.s(6)
+
+                            Key {
+                                id: zoomOutKey
+
+                                objectName: "zoomOut"
+                                width: parent.keyWidth
+                                icon: "zoom_out"
+                                iconSize: 16
+                                enabled: !!root.desk && root.desk.zoom > 1.001
+                                onClicked: root.zoomBy(1 / 1.5, -1, -1)
+                                onHoveredChanged: win.hint(zoomOutKey, "Zoom out", "−", -1, hovered)
+                            }
+                            Key {
+                                id: zoomInKey
+
+                                objectName: "zoomIn"
+                                width: parent.keyWidth
+                                icon: "zoom_in"
+                                iconSize: 16
+                                enabled: !!root.desk && root.desk.zoom < root.desk.maxZoom - 0.001
+                                onClicked: root.zoomBy(1.5, -1, -1)
+                                onHoveredChanged: win.hint(zoomInKey, "Zoom in", "+", -1, hovered)
+                            }
+                            Key {
+                                id: zoomFitKey
+
+                                objectName: "zoomFit"
+                                width: parent.keyWidth
+                                icon: "fit_screen"
+                                iconSize: 16
+                                enabled: !!root.desk && root.desk.zoom > 1.001
+                                onClicked: root.zoomFit()
+                                onHoveredChanged: win.hint(zoomFitKey, "The whole shot", "Ctrl+0", -1, hovered)
+                            }
+                            Key {
+                                id: zoomActualKey
+
+                                objectName: "zoomActual"
+                                width: parent.keyWidth
+                                text: "1:1"
+                                fontSize: Tokens.font.tiny
+                                onClicked: root.zoomActual()
+                                onHoveredChanged: win.hint(zoomActualKey, "Actual size: a pixel of the shot to one of the screen", "Ctrl+1", -1, hovered)
+                            }
+                        }
 
                         Row {
                             spacing: Tokens.s(6)
@@ -1088,6 +1164,14 @@ Scope {
                             root.copy();
                         else if (k === Qt.Key_S)
                             root.save();
+                        else if (root.editing && (k === Qt.Key_Plus || k === Qt.Key_Equal))
+                            root.zoomBy(1.5, -1, -1);
+                        else if (root.editing && k === Qt.Key_Minus)
+                            root.zoomBy(1 / 1.5, -1, -1);
+                        else if (root.editing && k === Qt.Key_0)
+                            root.zoomFit();
+                        else if (root.editing && k === Qt.Key_1)
+                            root.zoomActual();
                         else
                             return;
                     } else if (k === Qt.Key_Escape) {
@@ -1122,6 +1206,10 @@ Scope {
                             root.desk.remove();
                         else if (k === Qt.Key_F)
                             root.flipFill();
+                        else if (k === Qt.Key_Plus || k === Qt.Key_Equal)
+                            root.zoomBy(1.5, -1, -1);
+                        else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
+                            root.zoomBy(1 / 1.5, -1, -1);
                         else if (k === Qt.Key_G)
                             root.ruler();
                         else if (k === Qt.Key_BracketLeft)
@@ -1297,6 +1385,47 @@ Scope {
                         onPicked: colour => root.setInk(colour)
                         onPickEnded: root.tool = root.lastTool
 
+                        // where the pointer is on it, for the zoom keys
+                        readonly property bool pointerIn: deskHover.hovered
+                        readonly property point pointerAt: deskHover.point.position
+
+                        HoverHandler {
+                            id: deskHover
+                        }
+                        // Ctrl+wheel zooms about the pointer; the plain
+                        // wheel pans a shot zoomed in (Shift: across)
+                        WheelHandler {
+                            enabled: root.editing
+                            // (any device: a virtual pointer's wheel too)
+                            acceptedDevices: PointerDevice.AllDevices
+                            onWheel: event => {
+                                const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+                                const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+                                if (ctrl)
+                                    root.zoomBy(Math.pow(1.25, event.angleDelta.y / 120), event.x, event.y);
+                                else if (shift)
+                                    retouch.panBy(event.angleDelta.y / 2, 0);
+                                else
+                                    retouch.panBy(event.angleDelta.x / 2, event.angleDelta.y / 2);
+                            }
+                        }
+                        // the middle button drags the shot about, whatever
+                        // the tool
+                        DragHandler {
+                            id: panDrag
+
+                            property point last
+
+                            target: null
+                            enabled: root.editing
+                            acceptedButtons: Qt.MiddleButton
+                            onActiveChanged: last = Qt.point(0, 0)
+                            onTranslationChanged: {
+                                retouch.panBy(translation.x - last.x, translation.y - last.y);
+                                last = Qt.point(translation.x, translation.y);
+                            }
+                        }
+
                         Component.onCompleted: root.desk = retouch
                         // (only if it is still this one: when a new shot
                         // takes an open preview's place, the old window
@@ -1313,6 +1442,34 @@ Scope {
                         color: "transparent"
                         border.width: 1
                         border.color: Colours.edge
+                    }
+                    // the zoom, while there is one: a reading at the
+                    // shot's top right corner, like a scope's
+                    Item {
+                        objectName: "zoomReading"
+                        visible: root.touched && retouch.zoom > 1.001
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Tokens.s(8)
+                        width: zoomText.implicitWidth + Tokens.s(16)
+                        height: Tokens.s(20)
+
+                        CutBox {
+                            anchors.fill: parent
+                            tl: Tokens.s(5)
+                            br: Tokens.s(5)
+                            color: Colours.alpha(Colours.crust, 0.88)
+                            borderColor: Colours.accent
+                        }
+                        Txt {
+                            id: zoomText
+
+                            anchors.centerIn: parent
+                            text: "MAG " + Math.round(retouch.zoom / Math.max(0.01, retouch.actualZoom) * 100) + "%"
+                            label: true
+                            color: Colours.bright
+                            font.pixelSize: Tokens.font.tiny
+                        }
                     }
                     Repeater {
                         model: 4

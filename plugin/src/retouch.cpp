@@ -490,7 +490,10 @@ void Retouch::setSource(const QString &source)
         m_base = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
         m_base.setDevicePixelRatio(1);
     }
+    // a new picture is shown whole (rebuild() does it only for a new size)
+    m_zoom = 1;
     rebuild();
+    Q_EMIT viewChanged();
     Q_EMIT sourceChanged();
     // a new picture starts the count again: nothing has been done to it
     m_revision = 0;
@@ -649,7 +652,75 @@ QPointF Retouch::toImage(qreal x, qreal y) const
 {
     if (width() <= 0 || height() <= 0 || m_crop.isEmpty())
         return {};
-    return QPointF(m_crop.x() + x * m_crop.width() / width(), m_crop.y() + y * m_crop.height() / height());
+    const QRectF v = view();
+    return QPointF(v.x() + x * v.width() / width(), v.y() + y * v.height() / height());
+}
+
+QRectF Retouch::view() const
+{
+    if (m_crop.isEmpty())
+        return {};
+    const QRectF all(m_crop);
+    const qreal w = all.width() / m_zoom, h = all.height() / m_zoom;
+    // (max of min, not std::clamp: at zoom 1 the two ends meet and
+    // rounding can cross them)
+    const qreal cx = std::max(all.left() + w / 2, std::min(all.right() - w / 2, m_centre.x()));
+    const qreal cy = std::max(all.top() + h / 2, std::min(all.bottom() - h / 2, m_centre.y()));
+    return QRectF(cx - w / 2, cy - h / 2, w, h);
+}
+
+qreal Retouch::actualZoom() const
+{
+    const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
+    if (m_crop.isEmpty() || width() <= 0)
+        return 1;
+    return m_crop.width() / (width() * dpr);
+}
+
+void Retouch::zoomAt(qreal zoom, qreal x, qreal y)
+{
+    if (m_crop.isEmpty() || width() <= 0 || height() <= 0)
+        return;
+    const QPointF at = toImage(x, y);
+    m_zoom = std::clamp(zoom, 1.0, maxZoom());
+    const qreal w = m_crop.width() / m_zoom, h = m_crop.height() / m_zoom;
+    m_centre = QPointF(at.x() - x / width() * w + w / 2, at.y() - y / height() * h + h / 2);
+    // held inside the picture now, so a pan back starts from where it shows
+    m_centre = view().center();
+    Q_EMIT viewChanged();
+    update();
+}
+
+void Retouch::panBy(qreal dx, qreal dy)
+{
+    if (m_crop.isEmpty() || width() <= 0 || height() <= 0 || m_zoom <= 1)
+        return;
+    const QRectF v = view();
+    m_centre = v.center() - QPointF(dx * v.width() / width(), dy * v.height() / height());
+    m_centre = view().center();
+    Q_EMIT viewChanged();
+    update();
+}
+
+void Retouch::reframe(const QRect &before)
+{
+    if (m_crop == before)
+        return;
+    m_zoom = 1;
+    m_centre = QRectF(m_crop).center();
+    if (m_crop.size() != before.size())
+        Q_EMIT imageSizeChanged();
+    Q_EMIT viewChanged();
+}
+
+void Retouch::geometryChange(const QRectF &now, const QRectF &before)
+{
+    QQuickPaintedItem::geometryChange(now, before);
+    if (now.size() != before.size()) {
+        // (the zoom is the same, but 1:1 and the most are not)
+        m_zoom = std::min(m_zoom, maxZoom());
+        Q_EMIT viewChanged();
+    }
 }
 
 qreal Retouch::lineWidth() const
@@ -960,7 +1031,8 @@ QPointF Retouch::toItem(const QPointF &p) const
 {
     if (m_crop.isEmpty())
         return {};
-    return QPointF((p.x() - m_crop.x()) * width() / m_crop.width(), (p.y() - m_crop.y()) * height() / m_crop.height());
+    const QRectF v = view();
+    return QPointF((p.x() - v.x()) * width() / v.width(), (p.y() - v.y()) * height() / v.height());
 }
 
 // the handles round a mark, where they are shown: a line has one at each
@@ -1164,26 +1236,24 @@ void Retouch::apply(const Mark &m)
 
 void Retouch::rebuild()
 {
-    const QSize before = m_crop.size();
+    const QRect before = m_crop;
     m_flat = m_base;
     ++m_flatRevision;
     m_lit = {};
     m_crop = m_base.rect();
     for (const Mark &m : std::as_const(m_marks))
         apply(m);
-    if (m_crop.size() != before)
-        Q_EMIT imageSizeChanged();
+    reframe(before);
     update();
 }
 
 void Retouch::add(const Mark &m)
 {
-    const QSize before = m_crop.size();
+    const QRect before = m_crop;
     checkpoint();
     m_marks.append(m);
     apply(m);
-    if (m_crop.size() != before)
-        Q_EMIT imageSizeChanged();
+    reframe(before);
     bump();
 }
 
@@ -1663,10 +1733,25 @@ void Retouch::paint(QPainter *painter)
     // a line is being drawn the picture under it is the same every time.
     const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
     const QSize shown = (QSizeF(width(), height()) * dpr).toSize().expandedTo(QSize(1, 1));
-    if (m_fitRevision != m_flatRevision || m_fitCrop != m_crop || m_fit.size() != shown) {
-        m_fit = m_flat.copy(m_crop).scaled(shown, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QRectF v = view();
+    if (m_fitRevision != m_flatRevision || m_fitView != v || m_fit.size() != shown) {
+        if (v == QRectF(m_crop)) {
+            m_fit = m_flat.copy(m_crop).scaled(shown, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        } else {
+            // zoomed: the whole pixels round the view, scaled as one
+            // (smoothed going down, kept square going up past 1:1 so
+            // each pixel can be seen), placed so the view fills the item
+            const QRect whole = v.toAlignedRect() & m_flat.rect();
+            const qreal k = shown.width() / v.width();
+            const QSize to = (QSizeF(whole.size()) * k).toSize().expandedTo(QSize(1, 1));
+            const QImage part = m_flat.copy(whole).scaled(to, Qt::IgnoreAspectRatio, k < 1.5 ? Qt::SmoothTransformation : Qt::FastTransformation);
+            m_fit = QImage(shown, QImage::Format_ARGB32_Premultiplied);
+            m_fit.fill(Qt::transparent);
+            QPainter fp(&m_fit);
+            fp.drawImage((QPointF(whole.topLeft()) - v.topLeft()) * k, part);
+        }
         m_fitRevision = m_flatRevision;
-        m_fitCrop = m_crop;
+        m_fitView = v;
     }
     painter->drawImage(QRectF(0, 0, width(), height()), m_fit);
     if (m_selected >= 0 && m_selected < m_marks.size()) {
@@ -1693,8 +1778,8 @@ void Retouch::paint(QPainter *painter)
 
     // the mark in hand, in the picture's pixels
     painter->save();
-    painter->scale(width() / m_crop.width(), height() / m_crop.height());
-    painter->translate(-m_crop.topLeft());
+    painter->scale(width() / v.width(), height() / v.height());
+    painter->translate(-v.topLeft());
     if (m_live.kind == Crop) {
         // what would go is dimmed; what would stay is outlined
         const QRectF keep = QRectF(m_live.points.first(), m_live.points.last()).normalized() & QRectF(m_crop);
@@ -1702,7 +1787,7 @@ void Retouch::paint(QPainter *painter)
         gone.addRect(QRectF(m_crop));
         gone.addRect(keep);
         painter->fillPath(gone, QColor(0, 0, 0, 150));
-        const qreal px = m_crop.width() / width();
+        const qreal px = v.width() / width();
         painter->setPen(QPen(m_colour, 1.5 * px, Qt::DashLine));
         painter->setBrush(Qt::NoBrush);
         painter->drawRect(keep);

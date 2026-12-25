@@ -441,13 +441,128 @@ def check_keys_card(rig):
         win = _window(rig)
         keys = _card(rig, win, 3, "the desk")
         tools = rig.probe(PREVIEW + ".tools.length")
-        assert len(keys) == 2 * (tools + 10) and tools >= 15, (tools, len(keys))
-        for pair in (["P", "PEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"]):
+        assert len(keys) == 2 * (tools + 14) and tools >= 15, (tools, len(keys))
+        for pair in (["P", "PEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
             assert any(keys[i:i + 2] == pair for i in range(0, len(keys), 2)), (pair, keys)
         assert rig.probe(PRINTED_JS % json.dumps("SHIFT STRAIGHT")) is False
         rig.move(*rest)
         rig.wait_for(lambda: rig.probe(CARD_JS) is None, 5, what="the card to go")
     finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+# ---- the zoom ----------------------------------------------------------
+
+# a shot larger than the screen has room for, so it is shown fitted, well
+# under its own size, and actual size is a zoom in
+BIG = (2400, 1600)
+
+VIEW_JS = "(function () { const v = %s.view; return {x: v.x, y: v.y, w: v.width, h: v.height, zoom: %s.zoom, actual: %s.actualZoom, width: %s.width, height: %s.height}; })()" % (DESK, DESK, DESK, DESK, DESK)
+
+
+def _desk_box(rig, win):
+    at = rig.probe("(function () { const p = %s.mapToItem(null, 0, 0); return [p.x, p.y]; })()" % DESK)
+    return win["rect"][0] + at[0], win["rect"][1] + at[1]
+
+
+def _press(rig, win, name):
+    spot = rig.spot("objectName", name, top=TOP)
+    assert spot, "no %s on show" % name
+    rig.click(round(win["rect"][0] + spot[0]), round(win["rect"][1] + spot[1]))
+
+
+def check_zoom(rig):
+    """The desk zooms while marks are drawn: + about the pointer (the
+    point of the shot under it stays under it), the plain wheel pans a
+    shot zoomed in, a rectangle dragged out zoomed in is drawn where the
+    pointer went (seen on the screen, then again fitted, where the view
+    says it is in the shot), Ctrl+1 is actual size and Ctrl+0 the whole
+    shot again; the zoom keys in the tray do the same. (Ctrl+wheel is the
+    same zoomBy() as +: the rig's pointer cannot hold Ctrl.)"""
+    path = os.path.join(rig.work_dir, "rig-darkroom-zoom.png")
+    _png(path, BIG, GROUND)
+    mark = rig.mark()
+    try:
+        rig.ipc("screenshot", "open", path)
+        _window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        win = _window(rig)
+        title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+        rig.settle(0.8)
+        rig.probe("%s.setInk(%s.palette[0])" % (PREVIEW, PREVIEW))
+        # heavy, so the line is whole pixels wide fitted too
+        rig.probe(PREVIEW + ".setWeight(3)")
+        red = _palette(rig)[0]
+        v = rig.probe(VIEW_JS)
+        assert v["zoom"] == 1 and v["w"] == BIG[0] and v["actual"] > 1.5, v
+        ox, oy = _desk_box(rig, win)
+        scale = BIG[0] / v["width"]
+
+        # + with the pointer on the desk: the shot point under it stays
+        p = (v["width"] * 0.3, v["height"] * 0.4)
+        rig.move(round(ox + p[0]), round(oy + p[1]))
+        rig.wait_probe(DESK + ".pointerIn", True)
+        rig.settle(0.2)
+        under = (rig.probe(DESK + ".pointerAt.x") * scale, rig.probe(DESK + ".pointerAt.y") * scale)
+        rig.key_until("plus", lambda: rig.probe(DESK + ".zoom") > 1.4, what="+ to zoom in")
+        z = rig.probe(VIEW_JS)
+        assert abs(z["zoom"] - 1.5) < 0.01, z
+        px = rig.probe("%s.pointerAt.x" % DESK)
+        py = rig.probe("%s.pointerAt.y" % DESK)
+        now = (z["x"] + px * z["w"] / z["width"], z["y"] + py * z["h"] / z["height"])
+        assert abs(now[0] - under[0]) < 4 and abs(now[1] - under[1]) < 4, "zoomed about %r, not the point under the pointer %r (%r)" % (now, under, z)
+        rig.key("plus")
+        z = rig.wait_for(lambda: (lambda v: v if v["zoom"] > 2.2 else None)(rig.probe(VIEW_JS)), 5, what="a second +")
+        reading = rig.probe("(function () { const r = root.find(%s, 'objectName', 'zoomReading'); return r ? r.visible : null; })()" % TOP)
+        assert reading is True, "no zoom reading on the shot while zoomed"
+
+        # the plain wheel pans it
+        rig.wheel(3)
+        rig.wait_for(lambda: rig.probe(VIEW_JS)["y"] > z["y"] + 5, 5, what="the wheel to pan the shot down")
+        z = rig.probe(VIEW_JS)
+
+        # a rectangle dragged out, zoomed in: on the screen where the
+        # pointer went
+        rig.key("r")
+        rig.wait_probe(DESK + ".tool", "rect")
+        a = (z["width"] * 0.25, z["height"] * 0.3)
+        b = (z["width"] * 0.6, z["height"] * 0.7)
+        rig.drag((round(ox + a[0]), round(oy + a[1])), (round(ox + b[0]), round(oy + b[1])))
+        side = ((round(ox + a[0]) - 6, round(oy + a[1]) + 10, 12, round(b[1] - a[1]) - 20))
+        rig.wait_for(lambda: rig.image(side).count(red, 28) >= side[3] * 4, 5, what="the rectangle's left side under the pointer's path, zoomed in")
+        pic_a = (z["x"] + a[0] * z["w"] / z["width"], z["y"] + a[1] * z["h"] / z["height"])
+        pic_b = (z["x"] + b[0] * z["w"] / z["width"], z["y"] + b[1] * z["h"] / z["height"])
+
+        # Ctrl+1: actual size; Ctrl+0: the whole shot, the rectangle where
+        # the view put it
+        rig.key("ctrl+1")
+        rig.wait_for(lambda: abs(rig.probe(DESK + ".zoom") - rig.probe(DESK + ".actualZoom")) < 0.01, 5, what="Ctrl+1 to actual size")
+        rig.key("ctrl+0")
+        rig.wait_probe(DESK + ".zoom", 1)
+        rig.settle(0.3)
+        fa = (ox + pic_a[0] / scale, oy + pic_a[1] / scale)
+        fb = (ox + pic_b[0] / scale, oy + pic_b[1] / scale)
+        left = (round(fa[0]) - 4, round(fa[1]) + 6, 8, round(fb[1] - fa[1]) - 12)
+        top = (round(fa[0]) + 6, round(fa[1]) - 4, round(fb[0] - fa[0]) - 12, 8)
+        assert rig.image(left).count(red, 28) >= left[3], "fitted, the rectangle's left side is not where it was drawn zoomed in"
+        assert rig.image(top).count(red, 28) >= top[2], "fitted, the rectangle's top is not where it was drawn zoomed in"
+
+        # the tray's keys
+        _press(rig, win, "zoomIn")
+        rig.wait_for(lambda: rig.probe(DESK + ".zoom") > 1.4, 5, what="the zoom-in key")
+        _press(rig, win, "zoomFit")
+        rig.wait_probe(DESK + ".zoom", 1)
+    finally:
+        rig.probe(PREVIEW + ".weight = 1")
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
             os.remove(path)

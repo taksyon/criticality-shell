@@ -4675,6 +4675,16 @@ any other mark. **Shift+E** hands the shot, marks and all, to
 already a file, to mark it up the same way; that file is left as it is and a
 save writes a new one.
 
+**Zoom.** To work on small things, look closer: `+` and `-` zoom in and out
+about the pointer (about the middle when it is off the shot), Ctrl+wheel
+zooms about the pointer too, Ctrl+1 shows the shot at actual size (one of its
+pixels to one of the screen's) and Ctrl+0 the whole of it again. The same
+four are keys over undo in the tools' tray. Zoomed in, the wheel pans
+(Shift+wheel across) and the middle button drags the shot about with any
+tool; a MAG reading at the shot's corner says how large it is shown (100% is
+actual size). Every tool works as before, and a mark lands under the
+pointer at any zoom. A crop shows the cropped shot whole again.
+
 | Shortcut (global) | IPC | Takes | Then |
 | --- | --- | --- | --- |
 | `criticality:screenshot` | `screenshot freeze` | what you pick | preview |

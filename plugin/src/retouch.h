@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include <algorithm>
+
 // The darkroom's retouching desk: a picture (a screenshot) with marks drawn
 // over it. The item shows the picture, fitted to its own size, and takes
 // the pointer while a tool is in hand:
@@ -44,6 +46,11 @@
 //              draws nothing
 //   eraser     takes off every mark the pointer passes over (not a crop,
 //              and never the picture itself); one drag is one undo
+//
+// It can be looked at closer while marks are drawn: zoomAt() shows a part
+// of the picture larger (1 is the whole of it fitted to the item), about a
+// point that stays where it is, and panBy() moves the part on show. The
+// pointer goes through the same view, so a mark lands under it at any zoom.
 //
 // Marks are kept as a list, in the picture's own pixels, so undo and redo
 // are exact and save() writes the picture at full size whatever size it is
@@ -84,6 +91,15 @@ class Retouch : public QQuickPaintedItem
     // the colour is being turned (a wheel held): the colours it passes
     // through are one change to the mark picked up, not one each
     Q_PROPERTY(bool tinting READ tinting WRITE setTinting NOTIFY tintingChanged)
+    // how much larger than fitted the picture is shown: 1 (all of it) up
+    // to maxZoom. A crop, or a new picture, sets it back to 1
+    Q_PROPERTY(qreal zoom READ zoom NOTIFY viewChanged)
+    // the zoom at which one pixel of the picture is one of the screen
+    Q_PROPERTY(qreal actualZoom READ actualZoom NOTIFY viewChanged)
+    // the most: a pixel of the picture eight of the screen's across
+    Q_PROPERTY(qreal maxZoom READ maxZoom NOTIFY viewChanged)
+    // what of the picture is on show, in its pixels
+    Q_PROPERTY(QRectF view READ view NOTIFY viewChanged)
 
 public:
     explicit Retouch(QQuickItem *parent = nullptr);
@@ -113,8 +129,19 @@ public:
     bool typing() const { return m_typing; }
     bool tinting() const { return m_tinting; }
     void setTinting(bool tinting);
+    qreal zoom() const { return m_zoom; }
+    qreal actualZoom() const;
+    qreal maxZoom() const { return std::max<qreal>(1, actualZoom() * 8); }
+    QRectF view() const;
 
     void paint(QPainter *painter) override;
+
+    // the zoom set to `zoom` (held between 1 and maxZoom), the point of the
+    // picture at (x, y) in item coordinates kept there
+    Q_INVOKABLE void zoomAt(qreal zoom, qreal x, qreal y);
+    // the part on show moved with the pointer: by (dx, dy) item pixels
+    // the picture is pulled (held inside the picture)
+    Q_INVOKABLE void panBy(qreal dx, qreal dy);
 
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
@@ -169,6 +196,7 @@ Q_SIGNALS:
     void typingChanged();
     void selectedChanged();
     void tintingChanged();
+    void viewChanged();
     // the picker: the colour under the pointer while it is down, and when
     // it is let go
     void picked(const QColor &colour);
@@ -181,6 +209,7 @@ protected:
     // with the select tool, a double click on a text edits it
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void hoverMoveEvent(QHoverEvent *event) override;
+    void geometryChange(const QRectF &now, const QRectF &before) override;
 
 private:
     enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, None };
@@ -239,6 +268,8 @@ private:
     // still the one at its place (`before`: the marks as they were)
     void keepSelection(const QList<Mark> &before);
     void bump();
+    // after the crop may have changed: the zoom back to all of it if so
+    void reframe(const QRect &before);
     void setTyping(bool typing);
     // the topmost text mark at a point in the picture; -1 for none
     int textAt(const QPointF &at) const;
@@ -264,7 +295,7 @@ private:
     // what paint() shows of m_flat: the kept part at the size it is shown,
     // made again only when the picture has changed (m_flatRevision)
     QImage m_fit;
-    QRect m_fitCrop;
+    QRectF m_fitView;
     quint64 m_fitRevision = 0;
     quint64 m_flatRevision = 1;
     QList<Mark> m_marks;
@@ -296,4 +327,6 @@ private:
     QTimer m_hold;          // the pen held still this long: recognise()
     QPointF m_holdAt;       // where it has been resting
     int m_revision = 0;
+    qreal m_zoom = 1;
+    QPointF m_centre; // the middle of the view asked for, in picture pixels
 };
