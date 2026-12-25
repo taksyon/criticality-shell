@@ -5,6 +5,7 @@ global shortcuts agree with hypr/criticality.lua, and in the shell every
 app is where the list says (the rack, the launcher's commands, the IPC
 targets) and every window of one opens and closes."""
 
+import json
 import os
 import re
 
@@ -312,3 +313,27 @@ def check_short_windows_stay_short():
             m = re.search(r"minimumSize: Qt\.size\(Tokens\.t\((\d+)\), Tokens\.t\((\d+)\)\)", f.read())
         assert m, rel
         assert int(m.group(2)) <= 380, (rel, m.group(2))
+
+
+# the units' pane, made at the least size of its window (UnitsWindow.qml)
+UNITS_PANE = ("import QtQuick\nimport qs.config\nimport qs.modules.units\n"
+              "Item { objectName: 'shortUnits'; width: Tokens.t(860); height: Tokens.t(380); UnitsPane { anchors.fill: parent } }")
+
+
+def check_units_journal_keeps_room_in_a_short_window(rig):
+    """The units window at its least size, with a unit picked whose
+    `systemctl status` is long: the status gives way, so the journal under
+    it keeps room for several lines (at its full height the status left
+    it one)."""
+    made = "root.made.find(o => o.objectName === 'shortUnits')"
+    journal = "root.find(%s, 'atEnd', true)" % made
+    status = "\n".join("status line %d" % i for i in range(20))
+    try:
+        rig.probe("(() => { Units.picked = 'rig-short.service'; Units.status = %s; root.make(%s); return true; })()"
+                  % (json.dumps(status), json.dumps(UNITS_PANE)))
+        rig.wait_for(lambda: rig.probe("%s.height >= Tokens.t(60)" % journal) is True, 5, what="room for the journal")
+        # (and the status still shows its first lines: it is not squeezed out)
+        assert rig.probe("root.find(%s, 'text', Units.status).parent.height >= Tokens.t(48)" % made) is True
+    finally:
+        rig.probe("(() => { const o = %s; root.made = root.made.filter(m => m !== o); if (o) o.destroy(); "
+                  "Units.picked = ''; Units.status = ''; return true; })()" % made)

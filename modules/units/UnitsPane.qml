@@ -116,10 +116,14 @@ Item {
                 Keys.onDownPressed: list.forceActiveFocus()
             }
 
-            Row {
+            // (a Flow: in a narrow window at a large text size the four
+            // are wider than the list, and go onto a second row instead
+            // of out over the picked unit)
+            Flow {
                 id: latches
 
                 y: search.height + Tokens.t(8)
+                width: parent.width
                 spacing: Tokens.t(6)
 
                 SetButton {
@@ -380,13 +384,17 @@ Item {
                     }
                 }
 
-                // `systemctl status`
+                // `systemctl status`: as tall as what it says, up to a
+                // height of its own, and in a short window up to 0.45 of
+                // the room under the unit's name, so the journal under
+                // it keeps more than a line (its first lines, the unit's
+                // state, are what stays)
                 Rectangle {
                     id: statusBox
 
                     y: head.height + Tokens.t(10)
                     width: parent.width
-                    height: Math.min(Tokens.t(170), statusText.implicitHeight + Tokens.t(16))
+                    height: Math.min(Tokens.t(170), statusText.implicitHeight + Tokens.t(16), Math.max(Tokens.t(48), Math.round((parent.height - y) * 0.45)))
                     color: Colours.display
                     border.color: Colours.displayEdge
                     border.width: 1
@@ -412,10 +420,12 @@ Item {
                     id: journalTitle
 
                     y: statusBox.y + statusBox.height + Tokens.t(12)
+                    width: parent.width
                     text: "JOURNAL  ·  " + (Units.pickedUser ? "journalctl --user-unit " : "journalctl -u ") + Units.picked + "  ·  FOLLOWING"
                     label: true
                     color: Colours.label
                     font.pixelSize: Tokens.font.tiny
+                    elide: Text.ElideRight
                 }
 
                 // the journal's tail, kept at the bottom while it is there

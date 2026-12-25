@@ -4877,6 +4877,8 @@ What is checked of the apps' windows, and where:
 | `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows), and is raised to the top of the z order as it gets the keyboard |
 | `check_shiftlog.check_work_order_comes_over_the_preview` | the preview's WORK ORDER brings the shift log in front of the preview with the keyboard, from wherever it was (shut and so opening as a tile, under the preview, tiled, on another workspace, in a scratchpad), by the fake Hyprland's z order |
 | `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
+| `check_apps.check_short_windows_stay_short` | the least height of the units, displays, storage and effluent monitor windows stays at `Tokens.t(380)` or under |
+| `check_apps.check_units_journal_keeps_room_in_a_short_window` | at that least size, with a unit picked whose status is long, the status gives way and the journal keeps room for several lines |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
 | `check_windows.check_window_keeps_the_size_you_gave` | a resized window opens at that size, after a restart too |
