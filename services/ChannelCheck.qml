@@ -27,19 +27,27 @@ Singleton {
     // one column instead of two
     property bool unified: false
 
-    // A against git needs its repository trusted; `cleared` is the A that
-    // GitTrust passed, `held` the top folder of one it held ("" none)
+    // A against git needs its repository trusted; `cleared` is the
+    // clearance GitTrust gave, for exactly this A, revision and asking
+    // (`key`), `held` the top folder of one it held ("" none)
     readonly property bool needsTrust: right === "" && left !== ""
+    readonly property string key: left + "\n" + revision + "\n" + gen
     property string cleared: ""
     property string held: ""
     property int asking: 0
+    // goes up on every asking, so an answer to an older one clears nothing
+    property int gen: 0
+    // (the model starts git on a 0 ms timer whenever an input changes; its
+    // inputs and its active flag are bound to the clearance so that a new
+    // revision, a reopened window or a reload never runs on an old one)
+    readonly property bool clear: !needsTrust || cleared === key
 
     readonly property DiffModel model: DiffModel {
-        active: root.open
+        active: root.open && root.clear
         // (an A not yet passed is no A: the model runs nothing for it)
-        left: root.needsTrust && root.cleared !== root.left ? "" : root.left
+        left: root.clear ? root.left : ""
         right: root.right
-        revision: root.right === "" ? root.revision : ""
+        revision: root.right === "" && root.clear ? root.revision : ""
         unified: root.unified
     }
 
@@ -55,12 +63,15 @@ Singleton {
     // ask GitTrust for A's repository, then compare (F5 comes here too, so
     // a filter put in since is caught)
     function reload(): void {
+        // (taken back at once, before the model's timer can fire)
+        cleared = "";
+        gen++;
         if (!needsTrust || !open) {
             held = "";
             model.reload();
             return;
         }
-        const a = left;
+        const a = left, k = key;
         const cut = a.replace(/\/+$/, "").lastIndexOf("/");
         const up = cut < 0 ? "." : cut === 0 ? "/" : a.slice(0, cut);
         asking++;
@@ -68,23 +79,20 @@ Singleton {
         // is not a folder git can start in, so then the folder it is in)
         GitTrust.ask(a, r => {
             if (!r.error)
-                root.judged(a, r);
+                root.judged(k, r);
             else
-                GitTrust.ask(up, r2 => root.judged(a, r2));
+                GitTrust.ask(up, r2 => root.judged(k, r2));
         });
     }
-    function judged(a: string, r: var): void {
+    function judged(k: string, r: var): void {
         asking--;
-        if (root.left !== a || !root.needsTrust)
+        if (root.key !== k || !root.needsTrust)
             return;
         // (not in a repository: the model runs only rev-parse, which runs
         // nothing of a repository's, and says so itself)
         if (r.error || r.trusted) {
             root.held = "";
-            if (root.cleared === a)
-                root.model.reload();
-            else
-                root.cleared = a;
+            root.cleared = k;
         } else {
             root.cleared = "";
             root.held = r.top;
@@ -92,8 +100,8 @@ Singleton {
     }
     onLeftChanged: reload()
     onRightChanged: reload()
-    onOpenChanged: if (open)
-        reload()
+    onRevisionChanged: reload()
+    onOpenChanged: reload()
     Connections {
         target: GitTrust
 
