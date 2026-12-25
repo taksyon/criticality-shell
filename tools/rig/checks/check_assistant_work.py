@@ -1,7 +1,7 @@
 # tools/rig/checks/check_assistant_work.py
 """Work the assistant's conversation does not do: a pane not shown (the
-plate shut) makes no rows, and makes
-them when it shows, read from the end; a reply's paragraphs that did not
+plate shut) makes no rows, and makes those in sight when it shows, read
+from the end or where it was read; a reply's paragraphs that did not
 change as it grows keep what was made of them; and each part of a reply
 makes one branch, prose or code, not both."""
 
@@ -14,12 +14,22 @@ ALL = ("(function walk(i, out) { if (!i) return out; out.push(i);"
        " return out; })(root.panel('assistant', ''), [])")
 COLUMN = "(%s.find(i => i.objectName === 'talkColumn'))" % ALL
 # the rows the plate's pane made (the column's delegates)
-ROWS = "(function(c) { return c ? Array.prototype.filter.call(c.children, d => d.role !== undefined).length : -1; })(%s)" % COLUMN
+ROWS = "(function(c) { return c ? Array.prototype.filter.call(c.children, d => d.visible && d.role !== undefined).length : -1; })(%s)" % COLUMN
 # how many objects of that name are under the plate
 NAMED = "(%s.filter(i => i.objectName === %%r).length)" % ALL
 INKS = ("(function walk(i, out) { if (!i) return out; for (const r of (i.resources || [])) if (r.objectName === 'markdownInk') out.push(r);"
         " for (const k of (i.children || [])) walk(k, out); return out; })(root.panel('assistant', ''), []).length")
 PANE = '(Assistant.panes.find(p => p.place === "plate") ?? null)'
+
+
+VIEW = "(%s.find(i => i.objectName === 'talkView'))" % ALL
+# where it is read: the row at the top of the view, how far down into it,
+# and whether the view keeps to the end
+PLACE = ("(function(v) { const ds = Array.from(v.contentItem.children).filter(d => d.visible && d.role !== undefined);"
+         " const d = ds.find(d => d.y <= v.contentY + 0.5 && d.y + d.height > v.contentY + 0.5);"
+         " return d ? [d.index, v.contentY - d.y, v.stick] : null; })(%s)" % VIEW)
+# whether the view is at its end
+AT_END = "(function(v) { return v.contentHeight <= v.height || Math.abs(v.contentY - (v.originY + v.contentHeight - v.height)) < 2; })(%s)" % VIEW
 
 
 def check_shut_plate_makes_no_rows(rig):
@@ -31,46 +41,48 @@ def check_shut_plate_makes_no_rows(rig):
         assert rig.probe(ROWS) == 0, "the shut plate made %s rows of a conversation no one sees" % rig.probe(ROWS)
         rig.ipc("assistant", "chat")
         rig.wait_plate("assistant", True)
-        rig.wait_for(lambda: rig.probe(ROWS) == 30 or None, 10, what="the rows made as the plate shows")
+        # (the rows in sight: the view makes no more than it shows)
+        rig.wait_for(lambda: 0 < rig.probe(ROWS) < 30 or None, 10, what="the rows made as the plate shows")
         # read from the end, as on opening
         rig.settle(0.5)
-        y, h, vh = rig.probe("(function(v) { return [v.contentY, v.contentHeight, v.height]; })(%s.parent.parent)" % COLUMN)
-        assert h <= vh or abs(y - (h - vh)) < 2, "the plate opened at %s of %s (view %s), not at the end" % (y, h, vh)
+        assert rig.probe(AT_END) is True, "the plate opened at %s, not at the end" % rig.probe(PLACE)
         # read from the middle, shut and opened again: where it was read,
         # and not following the end (the rows go as it hides, and the
         # view with them: its place is kept and put back)
-        view = "(%s.parent.parent)" % COLUMN
+        h, vh = rig.probe("(function(v) { return [v.contentHeight, v.height]; })(%s)" % VIEW)
         assert h > vh * 2, "the conversation is too short to read from its middle (%s over %s)" % (h, vh)
-        rig.probe("(function(v) { v.contentY = Math.round(v.contentHeight / 3); })(%s)" % view)
+        rig.probe("(function(v) { v.positionViewAtIndex(12, ListView.Beginning); v.contentY += 7; })(%s)" % VIEW)
         rig.settle(0.3)
-        mid = rig.probe("%s.contentY" % view)
-        assert rig.probe("%s.stick" % view) is False
+        mid = rig.probe(PLACE)
+        assert mid[0] == 12 and abs(mid[1] - 7) < 1 and mid[2] is False, mid
         for _ in range(2):
             rig.ipc("assistant", "close")
             rig.wait_plate("assistant", False)
             rig.wait_for(lambda: rig.probe(ROWS) == 0 or None, 10, what="the rows let go")
             rig.ipc("assistant", "chat")
             rig.wait_plate("assistant", True)
-            rig.wait_for(lambda: rig.probe(ROWS) == 30 or None, 10, what="the rows made again")
+            rig.wait_for(lambda: rig.probe(ROWS) > 0 or None, 10, what="the rows made again")
             rig.settle(0.5)
-            y, stick = rig.probe("(function(v) { return [v.contentY, v.stick]; })(%s)" % view)
-            assert abs(y - mid) < 2 and stick is False, "read from %s, opened again at %s (following the end: %s)" % (mid, y, stick)
+            at = rig.probe(PLACE)
+            assert at[0] == mid[0] and abs(at[1] - mid[1]) < 2 and at[2] is False, "read from %s, opened again at %s" % (mid, at)
         # a reply that comes while it is read from the middle does not pull it down
         rig.probe("Assistant.chat.add('claude', 'one more\\n\\nat the end')")
         rig.settle(0.5)
-        assert abs(rig.probe("%s.contentY" % view) - mid) < 2
+        at = rig.probe(PLACE)
+        assert at[0] == mid[0] and abs(at[1] - mid[1]) < 2, "read from %s, a reply took it to %s" % (mid, at)
         # back at the end, shut and opened: at the end again, and following it
-        rig.probe("%s.toEnd()" % view)
-        rig.probe("(function(v) { v.stick = true; })(%s)" % view)
+        rig.probe("%s.toEnd()" % VIEW)
+        rig.probe("(function(v) { v.stick = true; })(%s)" % VIEW)
         rig.ipc("assistant", "close")
         rig.wait_plate("assistant", False)
         rig.probe("Assistant.chat.add('claude', 'said while shut')")
         rig.ipc("assistant", "chat")
         rig.wait_plate("assistant", True)
-        rig.wait_for(lambda: rig.probe(ROWS) == 32 or None, 10, what="the rows made again")
+        rig.wait_for(lambda: rig.probe(ROWS) > 0 or None, 10, what="the rows made again")
         rig.settle(0.5)
-        y, h, vh = rig.probe("(function(v) { return [v.contentY, v.contentHeight, v.height]; })(%s)" % view)
-        assert abs(y - (h - vh)) < 2, "opened at %s of %s (view %s), not at the end" % (y, h, vh)
+        assert rig.probe(AT_END) is True, "opened at %s, not at the end" % rig.probe(PLACE)
+        last = rig.probe("Array.from(%s.contentItem.children).some(d => d.visible && d.index === 31)" % VIEW)
+        assert last is True, "the row said while shut is not in sight"
     finally:
         rig.probe("Assistant.chat.clear()")
         rig.ipc("assistant", "close")

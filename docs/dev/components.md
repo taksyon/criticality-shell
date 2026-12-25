@@ -47,6 +47,7 @@ right: fix the line in the same change.
 - A control that steps (volume, tabs, months): `Scroll.notches(holder, wheelEvent, inWindow)`, where `holder` has a `property real owed`.
 - Single-line fields: put a `TextScroll` inside the TextInput.
 - A view's own mouse-wheel behaviour goes in Coast's `mouseWheel` function; a handler behind the view never hears the wheel.
+- A ListView with `reuseItems` (the assistant's conversation, `AssistantPane` `talkView`): a pooled row stays `visible` with its old index (only culled), so hide it yourself (`ListView.onPooled`) or every walk of the rows sees it; a row reused from the pool after the model changed keeps the required properties of the row it was made for (drain the pool: `reuseItems` false while the model is set); a row's own `visible` is false while the view is still making it, so a height that reads it gives a row of no height and the view makes every row; the view sets its rows' `x` (offset the inside); its `contentY` is from `originY`, a guess that moves as rows are made, so an end is `originY + contentHeight - height` and a place is a row and an offset, not a `contentY`; it says its new count before its new model.
 
 ## Colours (services/Colours.qml)
 

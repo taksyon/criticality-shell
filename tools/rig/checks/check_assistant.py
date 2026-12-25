@@ -440,7 +440,7 @@ def check_words_on_the_pane_can_be_selected(rig):
 WORDS_AT = """(function(p, words) {
     const col = root.find(p, 'objectName', 'talkColumn');
     let last = null, t = null;
-    for (const d of col.children)
+    for (const d of Array.from(col.children).filter(d => d.visible && d.role !== undefined).sort((a, b) => a.index - b.index))
         if (d.role === 'claude')
             last = d;
     (function walk(item) {
@@ -537,8 +537,12 @@ def check_fonts_follow_the_config(rig):
 def check_conversation_is_a_column(rig):
     """The conversation is set as a column of text: assistant.margin left either side of it, and no wider than assistant.measure, in the middle of what the plate has. 0 and 0 fill the plate, less the sliver its scroll mark runs in."""
     with scene(rig):
+        rig.probe("Assistant.chat.add('you', 'a line of the conversation')")
         open_plate(rig, "chat")
-        col = "(function(c) { return [c.x, c.width, c.parent.parent.width]; })(root.find(%s, 'objectName', 'talkColumn'))" % (PANE % "plate")
+        # (a row's words, where they are in the view)
+        col = ("(function(v) { const d = Array.from(v.contentItem.children).find(d => d.visible && d.role !== undefined);"
+               " const b = root.find(d, 'objectName', 'talkRow'); return [b.mapToItem(v, 0, 0).x, b.width, v.width]; })"
+               "(root.find(%s, 'objectName', 'talkView'))" % (PANE % "plate"))
         was = rig.probe("[Config.assistant.margin, Config.assistant.measure]")
         assert was == [24, 760], was
         gutter = rig.probe("Tokens.s(24)")
@@ -567,7 +571,7 @@ def check_conversation_is_a_column(rig):
 # is in the row), whether it is cut, and where its key is
 TOOL_ROWS = """(function(p) {
     const col = root.find(p, 'objectName', 'talkColumn'), out = [];
-    for (const d of col.children) {
+    for (const d of Array.from(col.children).filter(d => d.visible && d.role !== undefined).sort((a, b) => a.index - b.index)) {
         if (d.role !== 'tool')
             continue;
         const why = root.find(d, 'objectName', 'toolWhy'), under = root.find(d, 'objectName', 'toolUnder');
@@ -580,7 +584,7 @@ TOOL_ROWS = """(function(p) {
 })(%s)""" % (PANE % "plate")
 # the conversation's view: how far down it is, how tall what it shows is,
 # and its own height
-TALK_VIEW = "(function(v) { return [Math.round(v.contentY), Math.round(v.contentHeight), Math.round(v.height)]; })(root.find(%s, 'objectName', 'talkColumn').parent.parent)" % (PANE % "plate")
+TALK_VIEW = "(function(v) { return [Math.round(v.contentY), Math.round(v.contentHeight), Math.round(v.height)]; })(root.find(%s, 'objectName', 'talkView'))" % (PANE % "plate")
 
 
 def check_tool_row_says_what_it_is_for(rig):
@@ -608,7 +612,11 @@ def check_tool_row_says_what_it_is_for(rig):
         assert named["cut"] is True and named["lines"] == 2 and named["more"], t
         # the conversation is taller than its plate, and at its end
         y, tall, high = rig.probe(TALK_VIEW)
-        assert tall > high + 100 and abs(y - (tall - high)) <= 1, (y, tall, high)
+        # (from where the view puts its first row, a guess while that row
+        # is not made: it changes with the rows that are, and nothing on
+        # show moves with it)
+        top = rig.probe("Math.round(root.find(%s, 'objectName', 'talkView').originY)" % (PANE % "plate"))
+        assert tall > high + 100 and abs(y - (top + tall - high)) <= 1, (y, tall, high, top)
         rig.click(*said["more"])
         rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][0]["cut"] is False, 5, what="the whole command")
         rig.settle(0.4)
@@ -636,7 +644,7 @@ def check_tool_row_says_what_it_is_for(rig):
 # who each of the conversation's rows of words says it is from
 WHO = """(function(p) {
     const out = [];
-    for (const d of root.find(p, 'objectName', 'talkColumn').children) {
+    for (const d of Array.from(root.find(p, 'objectName', 'talkColumn').children).filter(d => d.visible && d.role !== undefined).sort((a, b) => a.index - b.index)) {
         const who = d.role === 'you' || d.role === 'claude' ? root.find(d, 'objectName', 'who') : null;
         if (who)
             out.push(who.text);

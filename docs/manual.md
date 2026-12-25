@@ -2910,6 +2910,17 @@ the margin to 0 and the measure to 0 for text that fills the plate (but
 for the sliver at its far edge, where the mark that says how far down the
 conversation you are runs).
 
+Only the rows in sight are laid out (and a little either side), and a row
+scrolled away is given to the next one that comes in, so a conversation of
+hundreds of rows opens at once, and dragging the plate's edge lays out
+again only what is on show: about 10 ms to switch to a tab of 300 rows,
+and 2 ms for a change of the plate's width with them, where it was 700
+and 80. A reply being written changes only its last paragraph at each
+step, however long it is (MarkdownBlocks cuts again only from the part
+before the change). The mark that says how far down you are is reckoned
+from the rows made so far, so it can move a little as more come into
+sight.
+
 The end of the conversation is marked: under the last message a thin lit
 rule with a tag on it, **END** (orange) once the last reply is in and
 **LIVE** (amber) while one is coming, so a scroll down shows plainly that

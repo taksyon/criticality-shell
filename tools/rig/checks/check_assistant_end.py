@@ -23,7 +23,7 @@ RIG = {
 
 PANE = '(Assistant.panes.find(p => p.place === "plate") ?? null)'
 FIND = "root.find(" + PANE + ", 'objectName', %r)"
-VIEW = "root.find(null, 'objectName', 'talkColumn').parent.parent"
+VIEW = "root.find(null, 'objectName', 'talkView')"
 # where the pane is on the screen: [x, y, w, h]
 RECT = "(function(p) { const a = p.mapToItem(null, 0, 0); return [a.x, a.y, p.width, p.height]; })(" + PANE + ")"
 # an item of the pane: on show, and its box in the pane's space
@@ -97,7 +97,7 @@ LEGEND = """(function(k) {
 # the code copy key of a reply (`back`: the how manyth from the end)
 CODE_COPY = """(function(p, back) {
     const col = root.find(p, 'objectName', 'talkColumn');
-    const rs = Array.from(col.children).filter(r => r.role === 'claude');
+    const rs = Array.from(col.children).filter(d => d.visible && d.role !== undefined).sort((a, b) => a.index - b.index).filter(r => r.role === 'claude');
     function kid(i, n) {
         if (!i) return null;
         if (i.objectName === n) return i;
@@ -114,7 +114,7 @@ ACTIONS = """(function(p) {
     const key = root.find(p, 'objectName', 'endKey');
     const box = key.parent;
     const col = root.find(p, 'objectName', 'talkColumn');
-    const v = col.parent.parent;
+    const v = col.parent;
     const va = v.mapToItem(box, 0, 0);
     const out = [];
     function hit(i) { return Array.from(i.children).find(c => c.hoverEnabled !== undefined) ?? i; }
@@ -125,7 +125,9 @@ ACTIONS = """(function(p) {
         }
         for (const ch of i.children) walk(ch);
     }
-    walk(col);
+    // (the rows the view holds for later are not on show)
+    for (const d of Array.from(col.children).filter(d => d.visible))
+        walk(d);
     const ka = key.mapToItem(box, 0, 0);
     return {key: {x: ka.x, y: ka.y, w: key.width, h: key.height, shown: key.visible},
             view: {x: va.x, y: va.y, w: v.width, h: v.height}, actions: out};
@@ -143,7 +145,7 @@ def shown(rig, name):
 
 
 def view(rig):
-    return rig.probe("(function(v) { return {y: v.contentY, end: Math.max(0, v.contentHeight - v.height), stick: v.stick}; })(%s)" % VIEW)
+    return rig.probe("(function(v) { return {y: v.contentY, end: v.originY + Math.max(0, v.contentHeight - v.height), stick: v.stick}; })(%s)" % VIEW)
 
 
 def opened(rig, tab):
@@ -167,8 +169,7 @@ def pane_still(rig):
 def to_end(rig):
     """The view back at the end before the pane goes: a pane put away
     scrolled up opens again where it was read, not at the end."""
-    rig.probe("(function(c) { const v = c?.parent?.parent; if (v) v.contentY = Math.max(0, v.contentHeight - v.height); })"
-              "(root.find(null, 'objectName', 'talkColumn'))")
+    rig.probe("(function(v) { if (v) v.positionViewAtEnd(); })(root.find(null, 'objectName', 'talkView'))")
 
 
 def close(rig):
@@ -270,11 +271,11 @@ def check_end_of_the_conversation_is_marked(rig):
     try:
         opened(rig, "code")
         rig.shot("end-at-the-end-1.35")
-        rig.probe(VIEW + ".contentY = %s.contentHeight / 3" % VIEW)
+        rig.probe(VIEW + ".contentY = %s.originY + %s.contentHeight / 3" % (VIEW, VIEW))
         rig.wait_for(lambda: not view(rig)["stick"] or None, 5, what="the view let go of the end")
         rig.settle(0.5)
         rig.shot("end-scrolled-up-1.35")
-        rig.probe(VIEW + ".contentY = Math.max(0, %s.contentHeight - %s.height)" % (VIEW, VIEW))
+        rig.probe(VIEW + ".positionViewAtEnd()")
         rig.wait_for(lambda: view(rig)["stick"] or None, 5, what="the view back at the end")
 
         # at the end: the mark under the last message, in sight, saying END
@@ -288,7 +289,7 @@ def check_end_of_the_conversation_is_marked(rig):
 
         # scrolled up: the mark out of sight, the key to the end on show;
         # the key takes the view to the end and goes
-        rig.probe(VIEW + ".contentY = 0")
+        rig.probe(VIEW + ".positionViewAtBeginning()")
         rig.wait_for(lambda: not view(rig)["stick"] or None, 5, what="the view let go of the end")
         end = rig.probe(END)
         assert end["top"] > end["to"], "the end mark in sight at the top: %r" % end
@@ -319,12 +320,14 @@ def check_end_key_lane_goes_at_the_end(rig):
         opened(rig, "code")
         whole = rig.probe(VIEW + ".height")
         assert abs(whole - rig.probe(box)) < 0.5, "the view is not the whole box at the end: %r, box %r" % (whole, rig.probe(box))
-        rig.probe(VIEW + ".contentY = %s.contentHeight / 2" % VIEW)
+        rig.probe(VIEW + ".contentY = %s.originY + %s.contentHeight / 2" % (VIEW, VIEW))
         rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
         short = rig.probe(VIEW + ".height")
         assert short < whole - 10, "the view gave up no lane to the key: %r, from %r" % (short, whole)
         # the end of the box: short of the shortened view's own end by the lane
-        rig.probe(VIEW + ".contentY = %s.contentHeight - %s" % (VIEW, box))
+        # (again until it holds: the view's height for rows it has not
+        # made is a guess, made good as they come into sight)
+        rig.probe("(function(v) { for (let i = 0; i < 5; i++) { v.contentY = v.originY + v.contentHeight - v.parent.height; v.forceLayout(); } })(%s)" % VIEW)
         rig.wait_for(lambda: not shown(rig, "endKey") or None, 5,
                      what="the key to the end to go at the end of the box (%r)" % view(rig))
         rig.wait_for(lambda: abs(rig.probe(VIEW + ".height") - whole) < 0.5 or None, 5,
@@ -341,7 +344,7 @@ def check_keys_are_big_enough_to_hit(rig):
         seen = []
         for tab in ("code", "chat"):
             opened(rig, tab)
-            rig.probe(VIEW + ".contentY = 0")
+            rig.probe(VIEW + ".positionViewAtBeginning()")
             rig.settle(0.5)
             for scale in (1.35, 1.1):
                 rig.probe("Config.assistant.width = 540")
@@ -417,11 +420,17 @@ def check_end_key_covers_no_copy_key(rig):
         raise Skip(str(e))
     try:
         opened(rig, "code")
-        rig.probe(VIEW + ".contentY = 0")
+        rig.probe(VIEW + ".positionViewAtBeginning()")
         rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
-        # the fourth reply from the end's code copy key just over the
-        # foot of the view, where the key to the end once sat
-        back = 4
+        # the second reply from the end's code copy key just over the
+        # foot of the view, where the key to the end once sat (from the
+        # end: the view makes only the rows in sight)
+        # (and a little short of it, so that the view has given up the
+        # key's lane before the key is placed)
+        rig.probe(VIEW + ".positionViewAtEnd()")
+        rig.probe(VIEW + ".contentY -= 200")
+        rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
+        back = 2
         icon = CODE_COPY % back
         y = rig.probe("(function(v, i) { return i.mapToItem(v.contentItem, 0, 0).y + i.height; })(%s, %s)" % (VIEW, icon))
         rig.probe(VIEW + ".contentY = %r - %s.height + Tokens.s(4)" % (y, VIEW))

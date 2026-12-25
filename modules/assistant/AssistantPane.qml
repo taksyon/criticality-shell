@@ -106,6 +106,7 @@ Item {
         // (kept at the end if it was there, as a reply grows meanwhile).
         if (!shown) {
             view.kept = view.stick ? -1 : view.last;
+            view.keptInto = view.lastInto;
             chosenEdit = null;
             chosenRow = -1;
             choosing = false;
@@ -233,6 +234,20 @@ Item {
         else
             o[k] = true;
         root.opened = o;
+    }
+    // The tool rows laid out whole (the key at a row's end), by tab and
+    // the row's number in the conversation as a whole: the view gives a
+    // row scrolled out of sight to the next that comes in, which must not
+    // come in laid out whole, and the row's own comes back so.
+    property var wholeRows: ({})
+
+    function toggleWhole(number: string): void {
+        const o = Object.assign({}, root.wholeRows);
+        if (o[number])
+            delete o[number];
+        else
+            o[number] = true;
+        root.wholeRows = o;
     }
     // "Read 4 files, ran 3 commands, edited 2 files": what a stretch of
     // calls did, by the kind of each call, in the order each kind first
@@ -588,12 +603,12 @@ Item {
     // (the conversation's end if it is near there)
     function bringIn(row: int): void {
         sheet = "";
-        const it = row >= 0 ? talkRows.itemAt(row) : null;
-        if (!it)
+        if (row < 0 || row >= view.count)
             return;
-        // (the rows of a tab just changed to may not be laid out yet)
-        rows.forceLayout();
-        view.contentY = Math.max(0, Math.min(it.y, view.contentHeight - view.height));
+        // (the rows of a tab just changed to may not be laid out yet; the
+        // view stops at its end, so a row near there brings the end)
+        view.forceLayout();
+        view.positionViewAtIndex(row, ListView.Beginning);
     }
     // now, for the agents' running times, ticking while they are shown
     property double now: Date.now()
@@ -1837,23 +1852,53 @@ Item {
         width: parent.width
         height: Math.max(0, foot.y - y - Tokens.s(10))
 
-        Flickable {
+        ListView {
             id: view
 
             // at the end, and kept there as the reply grows
             property bool stick: true
             property bool moving_: false
-            // where it was read as the pane hid (-1: at the end)
-            property real kept: -1
+            // where it was read as the pane hid: the row at the top of the
+            // view and how far down into it (-1: at the end)
+            property int kept: -1
+            property real keptInto: 0
             // where it is read, while there are rows to read: the rows go
             // as the pane hides and the view falls to the top with them,
             // in no set order with the pane's own word that it hid
-            property real last: 0
+            property int last: 0
+            property real lastInto: 0
+            // the rows just changed (another tab, the pane shown): the view
+            // puts itself at their start as it takes them, after its count
+            // has said so, so nothing is judged until it has, and only then
+            // does it go to the end or back where it was read
+            property bool settling: false
+
+            // The conversation reads as a column of text: room either side
+            // of it (assistant.margin), and no wider than a measure
+            // (assistant.measure) however wide the plate or the window is,
+            // in the middle of what there is.
+            readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
+            // (the far side keeps clear of the mark that says how far down
+            // the conversation the view is, whatever the margin)
+            readonly property real far: Math.max(gutter, Tokens.s(8))
+            readonly property real room: width - gutter - far
+            readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : width
+            readonly property real columnWidth: Math.max(Tokens.s(120), Math.min(room, most))
+            readonly property real columnX: gutter + Math.round((room - columnWidth) / 2)
+            // device pixels to a logical one (1.6 at a scale of 1.6)
+            readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
+
+            // the row at the top of the view, and how far down into it
+            function place(): var {
+                const i = indexAt(1, contentY + 0.5);
+                const it = i >= 0 ? itemAtIndex(i) : null;
+                return it ? [i, contentY - it.y] : [Math.max(0, count - 1), 0];
+            }
 
             // Put the view where it was read as the pane hid. Called as
-            // the pane shows, and again when its last row is made: which
+            // the pane shows, and again when its rows are there: which
             // comes first is not set, and there is nowhere to go back to
-            // until the rows are there.
+            // until they are.
             function back(): void {
                 if (kept < 0 || root.talk.log.count === 0) {
                     kept = -1;
@@ -1863,22 +1908,27 @@ Item {
                 // (not at the end: it must not follow the rows down as
                 // they are made)
                 stick = false;
-                if (!root.shown || talkRows.count === 0 || !talkRows.itemAt(talkRows.count - 1))
+                if (!root.shown || count === 0 || settling)
                     return;
-                const y = kept;
+                const i = Math.min(kept, count - 1);
+                const into = keptInto;
                 kept = -1;
                 // (laid out now, so the view is where it was before the
                 // first frame)
-                rows.forceLayout();
                 moving_ = true;
-                contentY = Math.max(0, Math.min(y, contentHeight - height));
+                positionViewAtIndex(i, ListView.Beginning);
+                contentY = Math.min(contentY + into, originY + Math.max(0, contentHeight - height));
                 moving_ = false;
-                last = contentY;
+                last = i;
+                lastInto = into;
             }
 
             function toEnd(): void {
+                // (laying out the end changes the height that called it)
+                if (moving_)
+                    return;
                 moving_ = true;
-                contentY = Math.max(0, contentHeight - height);
+                positionViewAtEnd();
                 moving_ = false;
             }
 
@@ -1888,598 +1938,644 @@ Item {
             // lane short stays short of its end, so the key and its lane
             // would keep each other open.
             function atEnd(): bool {
-                return contentY >= contentHeight - listBox.height - Tokens.s(8);
+                return contentY - originY >= contentHeight - listBox.height - Tokens.s(8);
             }
 
             // (with no rows there is nothing read: the place and the hold
             // on the end are those of the rows that were)
             function judge(): void {
-                if (moving_ || !root.shown || talkRows.count === 0 || kept >= 0)
+                if (moving_ || settling || !root.shown || count === 0 || kept >= 0)
                     return;
                 stick = atEnd();
-                last = contentY;
+                const at = place();
+                last = at[0];
+                lastInto = at[1];
             }
 
-            anchors.fill: parent
+            objectName: "talkView"
+            // The view coasts by fractions of a pixel (Coast), and text
+            // drawn natively is set to whole device pixels: moved by a
+            // fraction it shimmers against the rest of the plate as it
+            // goes. The view takes the fraction back by where it stands in
+            // its box (the plate's own place in its window counted: it can
+            // be off the grid too), so the words are always on the pixel
+            // grid wherever it is. Read again at each step of a scroll.
+            y: {
+                const top = listBox.mapToItem(null, 0, 0).y - contentY;
+                return Math.round(top * dpr) / dpr - top;
+            }
+            width: parent.width
             // (the key back to the end has a lane of its own under the
             // words while it shows: over them, it would sit on a copy key)
-            anchors.bottomMargin: endKey.visible ? endKey.height + Tokens.s(6) : 0
+            height: parent.height - (endKey.visible ? endKey.height + Tokens.s(6) : 0)
             visible: root.sheet === ""
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            contentWidth: width
-            contentHeight: rows.height
+            // Only the rows in sight (and a little either side) are made,
+            // and a row scrolled away is given to the next one that comes
+            // in: a conversation of 300 rows makes a dozen or so, and a
+            // change of the plate's width lays out those again, not all.
+            reuseItems: true
+            currentIndex: -1
+            keyNavigationEnabled: false
+            highlightFollowsCurrentItem: false
+            // (a journal being caught up with brings its rows all at once:
+            // they are made once it is, not laid out again at each)
+            // A pane not shown (each screen's shut plate, the window
+            // closed) makes no rows: they would be made and laid out again
+            // at every flush of a reply no one sees. They are made as it
+            // shows, at the end.
+            readonly property var rows: root.talk.replaying || !root.shown ? null : root.talk.log
+            // (the model is given here and not bound, so the view knows it
+            // is settling before it takes them: it says its new count
+            // before it says it has a new model)
+            function take(): void {
+                if (model === rows)
+                    return;
+                settling = true;
+                // (rows held for reuse are let go first: one made for a row
+                // of another conversation, given a row of the same number
+                // in this one, kept the words of the row it was made for)
+                reuseItems = false;
+                model = rows;
+                reuseItems = true;
+                // (a new model makes its first row current, and the current
+                // row is kept made wherever the view is)
+                currentIndex = -1;
+                Qt.callLater(settled);
+            }
+            onRowsChanged: take()
+            function settled(): void {
+                settling = false;
+                if (kept >= 0)
+                    back();
+                else if (stick)
+                    toEnd();
+            }
+            onCountChanged: {
+                if (settling)
+                    return;
+                if (kept >= 0)
+                    back();
+                else if (stick)
+                    toEnd();
+            }
             onContentYChanged: judge()
             // (judged again as what is read grows or shrinks under a view
-            // that stays: a row folded back can bring the end to it)
+            // that stays: a row folded back can bring the end to it.) The
+            // end is followed once the change is over, not in it: the
+            // height the view gives the rows it has not made is a guess
+            // that changes as it moves, and a move away from the end
+            // changes it before the move itself is told.
             onContentHeightChanged: {
                 if (!stick)
                     judge();
+                else
+                    Qt.callLater(follow);
+            }
+            function follow(): void {
                 if (stick)
                     toEnd();
             }
             onHeightChanged: if (stick)
                 toEnd()
+            // (the rows' parent goes by the name the column of rows had,
+            // which the rig finds them by)
+            Component.onCompleted: {
+                contentItem.objectName = "talkColumn";
+                take();
+            }
 
-            Column {
-                id: rows
+            delegate: Item {
+                id: row
 
-                // The conversation reads as a column of text: room either
-                // side of it (assistant.margin), and no wider than a
-                // measure (assistant.measure) however wide the plate or
-                // the window is, in the middle of what there is.
-                readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
-                // (the far side keeps clear of the mark that says how far
-                // down the conversation the view is, whatever the margin)
-                readonly property real far: Math.max(gutter, Tokens.s(8))
-                readonly property real room: view.width - gutter - far
-                readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : view.width
-
-                // device pixels to a logical one (1.6 at a scale of 1.6)
-                readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
-
-                objectName: "talkColumn"
-                x: gutter + Math.round((room - width) / 2)
-                // The view coasts by fractions of a pixel (Coast), and
-                // text drawn natively is set to whole device pixels: moved
-                // by a fraction it shimmers against the rest of the plate
-                // as it goes. The column takes back the fraction, so the
-                // words are always on the pixel grid wherever the view is
-                // (the plate's own place in its window counted: it can be
-                // off the grid too). Read again at each step of a scroll.
-                y: {
-                    const top = view.mapToItem(null, 0, 0).y - view.contentY;
-                    return Math.round(top * dpr) / dpr - top;
-                }
-                width: Math.max(Tokens.s(120), Math.min(room, most))
-                spacing: Tokens.s(12)
-
-                Repeater {
-                    id: talkRows
-
-                    // (a journal being caught up with brings its rows all
-                    // at once: they are made once it is, not laid out
-                    // again at each)
-                    // A pane not shown (each screen's shut plate, the
-                    // window closed) makes no rows: they would be made
-                    // and laid out again at every flush of a reply no one
-                    // sees. They are made as it shows, at the end.
-                    model: root.talk.replaying || !root.shown ? null : root.talk.log
-                    onItemAdded: index => {
-                        if (view.kept >= 0 && index === count - 1)
-                            view.back();
+                required property int index
+                required property string role
+                required property string body
+                required property string tag
+                required property string outcome
+                required property real at
+                required property string why
+                required property string pics
+                // the pictures it was sent with: [{path, name}]
+                readonly property var shots: {
+                    if (role !== "you" || pics === "")
+                        return [];
+                    try {
+                        const p = JSON.parse(pics);
+                        return Array.isArray(p) ? p.filter(s => typeof s?.path === "string" && s.path.startsWith("/")) : [];
+                    } catch (err) {
+                        return [];
                     }
+                }
+                readonly property bool writing: root.talk.busy && root.talk.live === index
+                // (which row it is in the conversation as a whole: its
+                // index moves when old rows are let go of)
+                readonly property string number: root.talk.key + ":" + (root.talk.origin + index)
+                // focus mode: the first row of this row's stretch
+                // of tool calls (-1: shown as it always is), and
+                // whether this row draws the stretch's summary
+                readonly property int stretch: root.focusing && role === "tool" ? (root.stretches.of[index] ?? -1) : -1
+                readonly property bool heads: stretch >= 0 && stretch === index
+                readonly property bool opened: stretch >= 0 && root.opened[root.stretchKey(stretch)] === true
+                // a failed or refused call, and Claude's
+                // questions, show in a folded stretch too
+                readonly property bool loose: outcome === "err" || outcome === "denied" || tag === "AskUserQuestion" || tag === "ExitPlanMode"
+                readonly property bool single: role === "tool" && (stretch < 0 || opened || loose)
+                // (a call folded into the summary takes no room: a
+                // row not visible is no height)
+                readonly property real foldRoom: heads ? fold.height + (single ? Tokens.s(8) : 0) : 0
 
-                    Item {
-                        id: row
+                // (said in so many words: `visible` is false too while
+                // the view is still making the row, not yet in it, and a
+                // row of no height then would have it make every row)
+                readonly property bool shows: role !== "tool" || heads || single
 
-                        required property int index
-                        required property string role
-                        required property string body
-                        required property string tag
-                        required property string outcome
-                        required property real at
-                        required property string why
-                        required property string pics
-                        // the pictures it was sent with: [{path, name}]
-                        readonly property var shots: {
-                            if (role !== "you" || pics === "")
-                                return [];
-                            try {
-                                const p = JSON.parse(pics);
-                                return Array.isArray(p) ? p.filter(s => typeof s?.path === "string" && s.path.startsWith("/")) : [];
-                            } catch (err) {
-                                return [];
-                            }
-                        }
-                        readonly property bool writing: root.talk.busy && root.talk.live === index
-                        // focus mode: the first row of this row's stretch
-                        // of tool calls (-1: shown as it always is), and
-                        // whether this row draws the stretch's summary
-                        readonly property int stretch: root.focusing && role === "tool" ? (root.stretches.of[index] ?? -1) : -1
-                        readonly property bool heads: stretch >= 0 && stretch === index
-                        readonly property bool opened: stretch >= 0 && root.opened[root.stretchKey(stretch)] === true
-                        // a failed or refused call, and Claude's
-                        // questions, show in a folded stretch too
-                        readonly property bool loose: outcome === "err" || outcome === "denied" || tag === "AskUserQuestion" || tag === "ExitPlanMode"
-                        readonly property bool single: role === "tool" && (stretch < 0 || opened || loose)
-                        // (a call folded into the summary takes no room:
-                        // the column passes over an item not visible)
-                        readonly property real foldRoom: heads ? fold.height + (single ? Tokens.s(8) : 0) : 0
+                // (held by the view for another row: it keeps its place and
+                // its old row's words until then, and is no row on show)
+                property bool pooled: false
 
-                        visible: role !== "tool" || heads || single
-                        width: rows.width
-                        height: role === "tool" ? foldRoom + (single ? toolRow.height : 0) : role === "note" ? noteRow.height : role === "claude" ? reply.y + reply.height : said.y + said.height
+                visible: shows && !pooled
+                width: view.columnWidth
+                // (the room under it is its own: a row folded away takes
+                // none, where a ListView's spacing would still be there)
+                height: shows ? rowBody.height + Tokens.s(12) : 0
 
-                        // what you said stands out a little from the replies:
-                        // a faint wash of its own colour behind it
-                        Rectangle {
-                            objectName: "youTint"
-                            visible: row.role === "you"
+                // Given to another row as it scrolls out of sight (the
+                // view reuses its rows): a selection in it, and what
+                // its keys were showing, go with the row it was
+                ListView.onPooled: {
+                    pooled = true;
+                    copied.stop();
+                    if (root.chosenRow === index) {
+                        root.chosenEdit = null;
+                        root.chosenRow = -1;
+                        root.choosing = false;
+                    }
+                }
+                ListView.onReused: pooled = false
+
+                // (the view sets its rows' x itself: the row's words are
+                // moved over to the column inside it)
+                Item {
+                    id: rowBody
+
+                    objectName: "talkRow"
+                    x: view.columnX
+                    width: parent.width
+                    height: row.role === "tool" ? row.foldRoom + (row.single ? toolRow.height : 0) : row.role === "note" ? noteRow.height : row.role === "claude" ? reply.y + reply.height : said.y + said.height
+
+                    // what you said stands out a little from the replies:
+                    // a faint wash of its own colour behind it
+                    Rectangle {
+                        objectName: "youTint"
+                        visible: row.role === "you"
+                        anchors.fill: parent
+                        anchors.topMargin: -Tokens.s(3)
+                        anchors.bottomMargin: -Tokens.s(3)
+                        color: Colours.alpha(Colours.coolant, 0.08)
+                    }
+                    // ---- you, and Claude ----
+                    Rectangle {
+                        visible: row.role === "you" || row.role === "claude"
+                        width: Tokens.s(2)
+                        height: parent.height
+                        color: row.role === "you" ? Colours.coolant : Colours.peach
+                        opacity: 0.8
+                    }
+                    Txt {
+                        id: who
+
+                        objectName: "who"
+                        visible: row.role === "you" || row.role === "claude"
+                        x: Tokens.s(10)
+                        // (an update: the word on how a turn is
+                        // going that the CLI marks as one)
+                        text: row.role === "you" ? "YOU" : row.tag === "update" ? "CLAUDE · UPDATE" : "CLAUDE"
+                        label: true
+                        color: row.role === "you" ? Colours.coolant : Colours.peach
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    // when it was said (none for a conversation kept
+                    // from before messages were timed)
+                    Txt {
+                        visible: who.visible && row.at > 0
+                        anchors.left: who.right
+                        anchors.leftMargin: Tokens.s(8)
+                        anchors.baseline: who.baseline
+                        text: row.at > 0 ? root.saidAt(row.at) : ""
+                        color: Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+
+                        Pick {}
+                    }
+                    // passes the reply (or what is selected in it) on
+                    // to another code tab
+                    Icon {
+                        objectName: "passKey"
+                        visible: row.role === "claude" && !row.writing && rowHover.hovered
+                        anchors.right: copyKey.left
+                        anchors.rightMargin: Tokens.s(14)
+                        anchors.verticalCenter: who.verticalCenter
+                        text: "forward"
+                        size: 16
+                        color: passArea.containsMouse ? Colours.bright : Colours.text
+
+                        MouseArea {
+                            id: passArea
+
                             anchors.fill: parent
-                            anchors.topMargin: -Tokens.s(3)
-                            anchors.bottomMargin: -Tokens.s(3)
-                            color: Colours.alpha(Colours.coolant, 0.08)
+                            anchors.margins: -Tokens.s(7)
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Sounds.play("tick");
+                                root.passReply(row.index);
+                            }
                         }
-                        // ---- you, and Claude ----
-                        Rectangle {
-                            visible: row.role === "you" || row.role === "claude"
-                            width: Tokens.s(2)
-                            height: parent.height
-                            color: row.role === "you" ? Colours.coolant : Colours.peach
-                            opacity: 0.8
+                        SetTip {
+                            want: passArea.containsMouse && !passArea.pressed
+                            text: "Pass on to another Claude Code tab: the reply, or what is selected in it"
                         }
-                        Txt {
-                            id: who
+                    }
+                    // copies the reply (or what you asked)
+                    Icon {
+                        id: copyKey
 
-                            objectName: "who"
-                            visible: row.role === "you" || row.role === "claude"
-                            x: Tokens.s(10)
-                            // (an update: the word on how a turn is
-                            // going that the CLI marks as one)
-                            text: row.role === "you" ? "YOU" : row.tag === "update" ? "CLAUDE · UPDATE" : "CLAUDE"
-                            label: true
-                            color: row.role === "you" ? Colours.coolant : Colours.peach
-                            font.pixelSize: Tokens.font.tiny
+                        objectName: "copyKey"
+                        visible: who.visible && !row.writing && (rowHover.hovered || copied.running)
+                        anchors.right: parent.right
+                        anchors.verticalCenter: who.verticalCenter
+                        text: copied.running ? "check" : "content_copy"
+                        size: 16
+                        color: copyArea.containsMouse ? Colours.bright : Colours.text
+
+                        MouseArea {
+                            id: copyArea
+
+                            anchors.fill: parent
+                            anchors.margins: -Tokens.s(7)
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Sounds.play("copy");
+                                Quickshell.execDetached(["wl-copy", "--", row.body]);
+                                copied.restart();
+                                root.engage();
+                            }
                         }
-                        // when it was said (none for a conversation kept
-                        // from before messages were timed)
-                        Txt {
-                            visible: who.visible && row.at > 0
-                            anchors.left: who.right
-                            anchors.leftMargin: Tokens.s(8)
-                            anchors.baseline: who.baseline
-                            text: row.at > 0 ? root.saidAt(row.at) : ""
-                            color: Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
+                        Timer {
+                            id: copied
 
-                            Pick {}
+                            interval: 1200
                         }
-                        // passes the reply (or what is selected in it) on
-                        // to another code tab
-                        Icon {
-                            objectName: "passKey"
-                            visible: row.role === "claude" && !row.writing && rowHover.hovered
-                            anchors.right: copyKey.left
-                            anchors.rightMargin: Tokens.s(14)
-                            anchors.verticalCenter: who.verticalCenter
-                            text: "forward"
-                            size: 16
-                            color: passArea.containsMouse ? Colours.bright : Colours.text
+                    }
+                    // The pictures a message was sent with, over its
+                    // words: a row of thumbnails in cut-corner frames,
+                    // each opened larger over the pane by a click
+                    // (root.lightbox). Read from the file at its path
+                    // (a picture pasted in is kept in the cache for
+                    // it): one that has gone since is a GONE tile.
+                    Flow {
+                        id: shotRow
 
-                            MouseArea {
-                                id: passArea
+                        objectName: "shotRow"
+                        visible: row.shots.length > 0
+                        x: Tokens.s(10)
+                        y: who.height + Tokens.s(6)
+                        width: parent.width - x
+                        height: visible ? implicitHeight : 0
+                        spacing: Tokens.s(6)
 
-                                anchors.fill: parent
-                                anchors.margins: -Tokens.s(7)
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("tick");
-                                    root.passReply(row.index);
+                        Repeater {
+                            model: row.shots
+
+                            Item {
+                                id: shot
+
+                                required property var modelData
+                                // (read by checks/check_assistant_shots.py)
+                                readonly property int status: thumb.status
+                                readonly property bool gone: thumb.status === Image.Error || thumb.status === Image.Null
+                                readonly property bool hot: shotArea.containsMouse && !gone
+
+                                objectName: "shotTile"
+                                width: Tokens.s(104)
+                                height: Tokens.s(72)
+
+                                // (inset past the cut, so the picture's own
+                                // square corners stay inside the frame)
+                                Image {
+                                    id: thumb
+
+                                    objectName: "shotThumb"
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.s(5)
+                                    visible: status === Image.Ready
+                                    source: root.fileUrl(shot.modelData.path)
+                                    sourceSize.width: Tokens.s(208)
+                                    sourceSize.height: Tokens.s(144)
+                                    asynchronous: true
+                                    cache: false
+                                    fillMode: Image.PreserveAspectCrop
+                                    smooth: true
                                 }
-                            }
-                            SetTip {
-                                want: passArea.containsMouse && !passArea.pressed
-                                text: "Pass on to another Claude Code tab: the reply, or what is selected in it"
-                            }
-                        }
-                        // copies the reply (or what you asked)
-                        Icon {
-                            id: copyKey
+                                // (scan lines over the picture: a feed on
+                                // a monitor of the board)
+                                Column {
+                                    anchors.fill: thumb
+                                    visible: thumb.visible
+                                    clip: true
 
-                            objectName: "copyKey"
-                            visible: who.visible && !row.writing && (rowHover.hovered || copied.running)
-                            anchors.right: parent.right
-                            anchors.verticalCenter: who.verticalCenter
-                            text: copied.running ? "check" : "content_copy"
-                            size: 16
-                            color: copyArea.containsMouse ? Colours.bright : Colours.text
+                                    Repeater {
+                                        model: Math.ceil(thumb.height / Tokens.s(3))
 
-                            MouseArea {
-                                id: copyArea
+                                        Item {
+                                            width: thumb.width
+                                            height: Tokens.s(3)
 
-                                anchors.fill: parent
-                                anchors.margins: -Tokens.s(7)
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("copy");
-                                    Quickshell.execDetached(["wl-copy", "--", row.body]);
-                                    copied.restart();
-                                    root.engage();
-                                }
-                            }
-                            Timer {
-                                id: copied
-
-                                interval: 1200
-                            }
-                        }
-                        // The pictures a message was sent with, over its
-                        // words: a row of thumbnails in cut-corner frames,
-                        // each opened larger over the pane by a click
-                        // (root.lightbox). Read from the file at its path
-                        // (a picture pasted in is kept in the cache for
-                        // it): one that has gone since is a GONE tile.
-                        Flow {
-                            id: shotRow
-
-                            objectName: "shotRow"
-                            visible: row.shots.length > 0
-                            x: Tokens.s(10)
-                            y: who.height + Tokens.s(6)
-                            width: parent.width - x
-                            height: visible ? implicitHeight : 0
-                            spacing: Tokens.s(6)
-
-                            Repeater {
-                                model: row.shots
-
-                                Item {
-                                    id: shot
-
-                                    required property var modelData
-                                    // (read by checks/check_assistant_shots.py)
-                                    readonly property int status: thumb.status
-                                    readonly property bool gone: thumb.status === Image.Error || thumb.status === Image.Null
-                                    readonly property bool hot: shotArea.containsMouse && !gone
-
-                                    objectName: "shotTile"
-                                    width: Tokens.s(104)
-                                    height: Tokens.s(72)
-
-                                    // (inset past the cut, so the picture's own
-                                    // square corners stay inside the frame)
-                                    Image {
-                                        id: thumb
-
-                                        objectName: "shotThumb"
-                                        anchors.fill: parent
-                                        anchors.margins: Tokens.s(5)
-                                        visible: status === Image.Ready
-                                        source: root.fileUrl(shot.modelData.path)
-                                        sourceSize.width: Tokens.s(208)
-                                        sourceSize.height: Tokens.s(144)
-                                        asynchronous: true
-                                        cache: false
-                                        fillMode: Image.PreserveAspectCrop
-                                        smooth: true
-                                    }
-                                    // (scan lines over the picture: a feed on
-                                    // a monitor of the board)
-                                    Column {
-                                        anchors.fill: thumb
-                                        visible: thumb.visible
-                                        clip: true
-
-                                        Repeater {
-                                            model: Math.ceil(thumb.height / Tokens.s(3))
-
-                                            Item {
-                                                width: thumb.width
-                                                height: Tokens.s(3)
-
-                                                Rectangle {
-                                                    width: parent.width
-                                                    height: 1
-                                                    color: Colours.alpha(Colours.base, 0.18)
-                                                }
+                                            Rectangle {
+                                                width: parent.width
+                                                height: 1
+                                                color: Colours.alpha(Colours.base, 0.18)
                                             }
                                         }
                                     }
-                                    // gone (or not a picture after all)
-                                    Column {
-                                        visible: shot.gone
-                                        anchors.centerIn: parent
-                                        spacing: Tokens.s(2)
+                                }
+                                // gone (or not a picture after all)
+                                Column {
+                                    visible: shot.gone
+                                    anchors.centerIn: parent
+                                    spacing: Tokens.s(2)
 
-                                        Icon {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: "hide_image"
-                                            size: 16
-                                            color: Colours.engraving
-                                        }
-                                        Txt {
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            text: "GONE"
-                                            label: true
-                                            color: Colours.engraving
-                                            font.pixelSize: Tokens.font.tiny
-                                        }
+                                    Icon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: "hide_image"
+                                        size: 16
+                                        color: Colours.engraving
                                     }
-                                    CutBox {
-                                        anchors.fill: parent
-                                        tl: Tokens.s(8)
-                                        br: Tokens.s(8)
-                                        tr: 0
-                                        bl: 0
-                                        color: shot.gone ? Colours.alpha(Colours.engraving, 0.08) : "transparent"
-                                        borderColor: shot.gone ? Colours.edgeStrong : shot.hot ? Colours.coolant : Colours.alpha(Colours.coolant, 0.55)
-                                        borderWidth: shot.hot ? 2 : 1
+                                    Txt {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: "GONE"
+                                        label: true
+                                        color: Colours.engraving
+                                        font.pixelSize: Tokens.font.tiny
                                     }
-                                    MouseArea {
-                                        id: shotArea
+                                }
+                                CutBox {
+                                    anchors.fill: parent
+                                    tl: Tokens.s(8)
+                                    br: Tokens.s(8)
+                                    tr: 0
+                                    bl: 0
+                                    color: shot.gone ? Colours.alpha(Colours.engraving, 0.08) : "transparent"
+                                    borderColor: shot.gone ? Colours.edgeStrong : shot.hot ? Colours.coolant : Colours.alpha(Colours.coolant, 0.55)
+                                    borderWidth: shot.hot ? 2 : 1
+                                }
+                                MouseArea {
+                                    id: shotArea
 
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: shot.gone ? Qt.ArrowCursor : Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (shot.gone)
-                                                return;
-                                            Sounds.play("tick");
-                                            root.openShot(shot.modelData);
-                                        }
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: shot.gone ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (shot.gone)
+                                            return;
+                                        Sounds.play("tick");
+                                        root.openShot(shot.modelData);
                                     }
-                                    SetTip {
-                                        want: shotArea.containsMouse
-                                        text: shot.gone ? shot.modelData.name + ": the file has gone" : shot.modelData.name
-                                    }
+                                }
+                                SetTip {
+                                    want: shotArea.containsMouse
+                                    text: shot.gone ? shot.modelData.name + ": the file has gone" : shot.modelData.name
                                 }
                             }
                         }
-                        // your own words, as typed (a TextEdit that can't be
-                        // typed in, here and for Claude's below: the
-                        // mouse selects in it and Ctrl+C copies)
-                        TextEdit {
-                            id: said
+                    }
+                    // your own words, as typed (a TextEdit that can't be
+                    // typed in, here and for Claude's below: the
+                    // mouse selects in it and Ctrl+C copies)
+                    TextEdit {
+                        id: said
 
-                            visible: row.role === "you"
+                        visible: row.role === "you"
+                        x: Tokens.s(10)
+                        y: who.height + Tokens.s(4) + (shotRow.visible ? shotRow.height + Tokens.s(8) : 0)
+                        width: parent.width - x
+                        textFormat: TextEdit.PlainText
+                        text: row.role === "you" ? row.body : ""
+                        wrapMode: TextEdit.Wrap
+                        color: Colours.bright
+                        font.family: root.messageFace
+                        font.pixelSize: root.messagePx
+                        font.weight: Font.Medium
+                        renderType: TextEdit.NativeRendering
+                        readOnly: true
+                        selectByMouse: true
+                        selectionColor: Colours.alpha(Colours.coolant, 0.35)
+                        selectedTextColor: Colours.bright
+
+                        TapHandler {
+                            onTapped: root.tapped(parent)
+                        }
+                    }
+                    // Claude's, a paragraph or a block of code at a time
+                    Markdown {
+                        id: reply
+
+                        visible: row.role === "claude"
+                        x: Tokens.s(10)
+                        y: who.height + Tokens.s(4)
+                        width: parent.width - x
+                        text: row.role === "claude" ? row.body + (row.writing ? " ▍" : "") : ""
+                        face: root.messageFace
+                        px: root.messagePx
+                        codeFace: root.codeFace
+                        codePx: root.codePx
+                        onTapped: words => root.tapped(words)
+                        onChosen: words => root.chose(words, row.index)
+                        onCopied: root.engage()
+                    }
+
+                    // ---- a stretch of tool calls, in focus mode ----
+                    // One row for the stretch: a lamp, how many calls,
+                    // what they did in a line, and the key that opens
+                    // it to the calls themselves. A click anywhere on
+                    // it opens or folds it.
+                    Item {
+                        id: fold
+
+                        readonly property int last: row.heads ? (root.stretches.last[row.index] ?? row.index) : row.index
+                        readonly property bool live: root.talk.busy && last === root.talk.log.count - 1
+
+                        objectName: "toolFold"
+                        visible: row.heads
+                        width: parent.width
+                        height: visible ? Math.max(foldSaid.implicitHeight, Tokens.s(18)) + Tokens.s(8) : 0
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Colours.alpha(Colours.uranium, foldArea.containsMouse ? 0.1 : 0.05)
+                        }
+                        Rectangle {
+                            width: Tokens.s(2)
+                            height: parent.height
+                            color: Colours.uranium
+                            opacity: 0.7
+                        }
+                        Pip {
+                            id: foldPip
+
                             x: Tokens.s(10)
-                            y: who.height + Tokens.s(4) + (shotRow.visible ? shotRow.height + Tokens.s(8) : 0)
-                            width: parent.width - x
-                            textFormat: TextEdit.PlainText
-                            text: row.role === "you" ? row.body : ""
-                            wrapMode: TextEdit.Wrap
-                            color: Colours.bright
-                            font.family: root.messageFace
-                            font.pixelSize: root.messagePx
-                            font.weight: Font.Medium
-                            renderType: TextEdit.NativeRendering
-                            readOnly: true
-                            selectByMouse: true
-                            selectionColor: Colours.alpha(Colours.coolant, 0.35)
-                            selectedTextColor: Colours.bright
+                            anchors.verticalCenter: foldCount.verticalCenter
+                            blink: fold.live
+                            color: fold.live ? Colours.hazard : Colours.uranium
+                        }
+                        Txt {
+                            id: foldCount
 
-                            TapHandler {
-                                onTapped: root.tapped(parent)
+                            anchors.left: foldPip.right
+                            anchors.leftMargin: Tokens.s(8)
+                            anchors.baseline: foldSaid.baseline
+                            text: "TOOLS ×" + (fold.last - row.index + 1)
+                            label: true
+                            color: Colours.label
+                            font.family: root.commandFace
+                            font.pixelSize: Tokens.font.tiny
+                        }
+                        Txt {
+                            id: foldSaid
+
+                            objectName: "toolFoldSaid"
+                            anchors.left: foldCount.right
+                            anchors.leftMargin: Tokens.s(8)
+                            anchors.right: foldKey.left
+                            anchors.rightMargin: Tokens.s(8)
+                            y: Tokens.s(4)
+                            text: row.heads ? (root.stretches.said[row.index] ?? "") : ""
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            elide: Text.ElideRight
+                            color: Colours.engraving
+                            font.family: root.summaryFace
+                            font.pixelSize: root.summaryPx
+                        }
+                        Icon {
+                            id: foldKey
+
+                            anchors.right: parent.right
+                            anchors.rightMargin: Tokens.s(4)
+                            anchors.verticalCenter: foldCount.verticalCenter
+                            text: row.opened ? "unfold_less" : "unfold_more"
+                            size: 16
+                            color: foldArea.containsMouse ? Colours.bright : Colours.text
+                        }
+                        MouseArea {
+                            id: foldArea
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Sounds.play("tab");
+                                // (the view stays where it is as the
+                                // stretch opens, as a tool row's own
+                                // key leaves it)
+                                view.stick = false;
+                                root.toggleStretch(row.stretch);
+                                view.forceLayout();
+                                view.returnToBounds();
+                                view.stick = view.atEnd();
                             }
                         }
-                        // Claude's, a paragraph or a block of code at a time
-                        Markdown {
-                            id: reply
+                    }
 
-                            visible: row.role === "claude"
-                            x: Tokens.s(10)
-                            y: who.height + Tokens.s(4)
-                            width: parent.width - x
-                            text: row.role === "claude" ? row.body + (row.writing ? " ▍" : "") : ""
-                            face: root.messageFace
-                            px: root.messagePx
-                            codeFace: root.codeFace
-                            codePx: root.codePx
-                            onTapped: words => root.tapped(words)
-                            onChosen: words => root.chose(words, row.index)
-                            onCopied: root.engage()
-                        }
+                    // ---- a tool at work ----
+                    // A tool's row: its lamp and name, then what the
+                    // call is for where Claude says so with it (a Bash
+                    // command's description), at the size of the
+                    // conversation, and the command itself under that
+                    // in the smaller print of commands; with nothing
+                    // said of what it is for, the command beside the
+                    // name as it always was. Two lines of the command
+                    // at the most, until the key at the row's end
+                    // lays the whole of it out (`whole`).
+                    Column {
+                        id: toolRow
 
-                        // ---- a stretch of tool calls, in focus mode ----
-                        // One row for the stretch: a lamp, how many calls,
-                        // what they did in a line, and the key that opens
-                        // it to the calls themselves. A click anywhere on
-                        // it opens or folds it.
-                        Item {
-                            id: fold
+                        objectName: "toolRow"
+                        readonly property bool whole: root.wholeRows[row.number] === true
+                        readonly property bool said: row.why !== ""
+                        // the command goes under the name, the
+                        // row's whole width, when something is said
+                        // beside the name, when it is laid out whole,
+                        // and when the name (an MCP tool's is long)
+                        // leaves it less than half the row
+                        readonly property bool under: toolRow.said || toolRow.whole || toolName.x + toolName.width > toolRow.width / 2
+                        readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated)
+                        // (room for the key, while there is one)
+                        readonly property real keyRoom: toolMore.visible ? toolMore.width + Tokens.s(10) : 0
 
-                            readonly property int last: row.heads ? (root.stretches.last[row.index] ?? row.index) : row.index
-                            readonly property bool live: root.talk.busy && last === root.talk.log.count - 1
+                        visible: row.single
+                        x: Tokens.s(10)
+                        y: row.foldRoom
+                        width: parent.width - x
+                        spacing: Tokens.s(2)
 
-                            objectName: "toolFold"
-                            visible: row.heads
-                            width: parent.width
-                            height: visible ? Math.max(foldSaid.implicitHeight, Tokens.s(18)) + Tokens.s(8) : 0
+                        Row {
+                            id: toolHead
 
-                            Rectangle {
-                                anchors.fill: parent
-                                color: Colours.alpha(Colours.uranium, foldArea.containsMouse ? 0.1 : 0.05)
-                            }
-                            Rectangle {
-                                width: Tokens.s(2)
-                                height: parent.height
-                                color: Colours.uranium
-                                opacity: 0.7
-                            }
+                            width: parent.width - toolRow.keyRoom
+                            spacing: Tokens.s(8)
+
                             Pip {
-                                id: foldPip
-
-                                x: Tokens.s(10)
-                                anchors.verticalCenter: foldCount.verticalCenter
-                                blink: fold.live
-                                color: fold.live ? Colours.hazard : Colours.uranium
+                                anchors.verticalCenter: toolName.verticalCenter
+                                blink: row.outcome === "run"
+                                color: row.outcome === "ok" ? Colours.uranium : row.outcome === "run" ? Colours.hazard : row.outcome === "denied" ? Colours.engraving : Colours.accent
                             }
                             Txt {
-                                id: foldCount
+                                id: toolName
 
-                                anchors.left: foldPip.right
-                                anchors.leftMargin: Tokens.s(8)
-                                anchors.baseline: foldSaid.baseline
-                                text: "TOOLS ×" + (fold.last - row.index + 1)
+                                anchors.baseline: toolRow.said ? toolWhy.baseline : undefined
+                                text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
                                 label: true
                                 color: Colours.label
                                 font.family: root.commandFace
                                 font.pixelSize: Tokens.font.tiny
+
+                                Pick {}
                             }
                             Txt {
-                                id: foldSaid
+                                id: toolWhy
 
-                                objectName: "toolFoldSaid"
-                                anchors.left: foldCount.right
-                                anchors.leftMargin: Tokens.s(8)
-                                anchors.right: foldKey.left
-                                anchors.rightMargin: Tokens.s(8)
-                                y: Tokens.s(4)
-                                text: row.heads ? (root.stretches.said[row.index] ?? "") : ""
+                                objectName: "toolWhy"
+                                visible: toolRow.said
+                                width: Math.max(0, toolHead.width - x)
+                                text: row.why
+                                elide: Text.ElideRight
+                                maximumLineCount: toolRow.whole ? 1000 : 2
                                 wrapMode: Text.Wrap
-                                maximumLineCount: 3
-                                elide: Text.ElideRight
-                                color: Colours.engraving
-                                font.family: root.summaryFace
-                                font.pixelSize: root.summaryPx
-                            }
-                            Icon {
-                                id: foldKey
+                                color: Colours.label
+                                font.family: root.messageFace
+                                font.pixelSize: root.messagePx
 
-                                anchors.right: parent.right
-                                anchors.rightMargin: Tokens.s(4)
-                                anchors.verticalCenter: foldCount.verticalCenter
-                                text: row.opened ? "unfold_less" : "unfold_more"
-                                size: 16
-                                color: foldArea.containsMouse ? Colours.bright : Colours.text
-                            }
-                            MouseArea {
-                                id: foldArea
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("tab");
-                                    // (the view stays where it is as the
-                                    // stretch opens, as a tool row's own
-                                    // key leaves it)
-                                    view.stick = false;
-                                    root.toggleStretch(row.stretch);
-                                    rows.forceLayout();
-                                    view.returnToBounds();
-                                    view.stick = view.atEnd();
-                                }
-                            }
-                        }
-
-                        // ---- a tool at work ----
-                        // A tool's row: its lamp and name, then what the
-                        // call is for where Claude says so with it (a Bash
-                        // command's description), at the size of the
-                        // conversation, and the command itself under that
-                        // in the smaller print of commands; with nothing
-                        // said of what it is for, the command beside the
-                        // name as it always was. Two lines of the command
-                        // at the most, until the key at the row's end
-                        // lays the whole of it out (`whole`).
-                        Column {
-                            id: toolRow
-
-                            objectName: "toolRow"
-                            property bool whole: false
-                            readonly property bool said: row.why !== ""
-                            // the command goes under the name, the
-                            // row's whole width, when something is said
-                            // beside the name, when it is laid out whole,
-                            // and when the name (an MCP tool's is long)
-                            // leaves it less than half the row
-                            readonly property bool under: toolRow.said || toolRow.whole || toolName.x + toolName.width > toolRow.width / 2
-                            readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated)
-                            // (room for the key, while there is one)
-                            readonly property real keyRoom: toolMore.visible ? toolMore.width + Tokens.s(10) : 0
-
-                            visible: row.single
-                            x: Tokens.s(10)
-                            y: row.foldRoom
-                            width: parent.width - x
-                            spacing: Tokens.s(2)
-
-                            Row {
-                                id: toolHead
-
-                                width: parent.width - toolRow.keyRoom
-                                spacing: Tokens.s(8)
-
-                                Pip {
-                                    anchors.verticalCenter: toolName.verticalCenter
-                                    blink: row.outcome === "run"
-                                    color: row.outcome === "ok" ? Colours.uranium : row.outcome === "run" ? Colours.hazard : row.outcome === "denied" ? Colours.engraving : Colours.accent
-                                }
-                                Txt {
-                                    id: toolName
-
-                                    anchors.baseline: toolRow.said ? toolWhy.baseline : undefined
-                                    text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
-                                    label: true
-                                    color: Colours.label
-                                    font.family: root.commandFace
-                                    font.pixelSize: Tokens.font.tiny
-
-                                    Pick {}
-                                }
-                                Txt {
-                                    id: toolWhy
-
-                                    objectName: "toolWhy"
-                                    visible: toolRow.said
-                                    width: Math.max(0, toolHead.width - x)
-                                    text: row.why
-                                    elide: Text.ElideRight
-                                    maximumLineCount: toolRow.whole ? 1000 : 2
-                                    wrapMode: Text.Wrap
-                                    color: Colours.label
-                                    font.family: root.messageFace
-                                    font.pixelSize: root.messagePx
-
-                                    Pick {}
-                                }
-                                Txt {
-                                    id: toolBeside
-
-                                    objectName: "toolBeside"
-                                    visible: !toolRow.under
-                                    width: Math.max(0, toolHead.width - x)
-                                    // (each branch's words only on its
-                                    // own kind of row: one not shown still
-                                    // lays out what it is given, and a
-                                    // reply's body changes at every flush)
-                                    text: row.role === "tool" ? row.body.replace(/\s+/g, " ") : ""
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 2
-                                    wrapMode: Text.WrapAnywhere
-                                    verticalAlignment: Text.AlignTop
-                                    color: Colours.engraving
-                                    font.family: root.commandFace
-                                    font.pixelSize: root.commandPx
-
-                                    Pick {}
-                                }
+                                Pick {}
                             }
                             Txt {
-                                id: toolUnder
+                                id: toolBeside
 
-                                objectName: "toolUnder"
-                                visible: toolRow.under && row.body !== ""
-                                x: toolName.x
-                                width: Math.max(0, toolRow.width - x - toolRow.keyRoom)
-                                text: row.role !== "tool" ? "" : toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
+                                objectName: "toolBeside"
+                                visible: !toolRow.under
+                                width: Math.max(0, toolHead.width - x)
+                                // (each branch's words only on its
+                                // own kind of row: one not shown still
+                                // lays out what it is given, and a
+                                // reply's body changes at every flush)
+                                text: row.role === "tool" ? row.body.replace(/\s+/g, " ") : ""
                                 elide: Text.ElideRight
-                                maximumLineCount: toolRow.whole ? 100000 : 2
+                                maximumLineCount: 2
                                 wrapMode: Text.WrapAnywhere
+                                verticalAlignment: Text.AlignTop
                                 color: Colours.engraving
                                 font.family: root.commandFace
                                 font.pixelSize: root.commandPx
@@ -2487,149 +2583,167 @@ Item {
                                 Pick {}
                             }
                         }
-                        // the whole of a tool's command, and back to its
-                        // first two lines: there only while there is more
-                        // of it than the row shows
-                        Icon {
-                            id: toolMore
-
-                            objectName: "toolMore"
-                            visible: row.single && (toolRow.whole || toolRow.cut)
-                            anchors.right: parent.right
-                            y: row.foldRoom + Tokens.s(1)
-                            text: toolRow.whole ? "unfold_less" : "unfold_more"
-                            size: 16
-                            color: toolMoreArea.containsMouse ? Colours.bright : Colours.text
-
-                            MouseArea {
-                                id: toolMoreArea
-
-                                anchors.fill: parent
-                                anchors.margins: -Tokens.s(7)
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("tab");
-                                    // (the view stays where it is as the
-                                    // row grows: it is not a reply coming
-                                    // in, to be followed to its end)
-                                    view.stick = false;
-                                    toolRow.whole = !toolRow.whole;
-                                    // (laid out now and not at the next
-                                    // frame: what follows reads the
-                                    // conversation's new height)
-                                    toolHead.forceLayout();
-                                    toolRow.forceLayout();
-                                    rows.forceLayout();
-                                    view.returnToBounds();
-                                    view.stick = view.atEnd();
-                                }
-                            }
-                        }
-
-                        // ---- a word from the panel ----
                         Txt {
-                            id: noteRow
+                            id: toolUnder
 
-                            visible: row.role === "note"
-                            x: Tokens.s(10)
-                            width: parent.width - x
-                            text: row.role === "note" ? row.body : ""
-                            label: true
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 4
+                            objectName: "toolUnder"
+                            visible: toolRow.under && row.body !== ""
+                            x: toolName.x
+                            width: Math.max(0, toolRow.width - x - toolRow.keyRoom)
+                            text: row.role !== "tool" ? "" : toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
                             elide: Text.ElideRight
+                            maximumLineCount: toolRow.whole ? 100000 : 2
+                            wrapMode: Text.WrapAnywhere
                             color: Colours.engraving
-                            font.family: root.summaryFace
-                            font.pixelSize: root.summaryPx
+                            font.family: root.commandFace
+                            font.pixelSize: root.commandPx
 
                             Pick {}
                         }
+                    }
+                    // the whole of a tool's command, and back to its
+                    // first two lines: there only while there is more
+                    // of it than the row shows
+                    Icon {
+                        id: toolMore
 
-                        HoverHandler {
-                            id: rowHover
+                        objectName: "toolMore"
+                        visible: row.single && (toolRow.whole || toolRow.cut)
+                        anchors.right: parent.right
+                        y: row.foldRoom + Tokens.s(1)
+                        text: toolRow.whole ? "unfold_less" : "unfold_more"
+                        size: 16
+                        color: toolMoreArea.containsMouse ? Colours.bright : Colours.text
+
+                        MouseArea {
+                            id: toolMoreArea
+
+                            anchors.fill: parent
+                            anchors.margins: -Tokens.s(7)
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Sounds.play("tab");
+                                // (the view stays where it is as the
+                                // row grows: it is not a reply coming
+                                // in, to be followed to its end)
+                                view.stick = false;
+                                root.toggleWhole(row.number);
+                                // (laid out now and not at the next
+                                // frame: what follows reads the
+                                // conversation's new height)
+                                toolHead.forceLayout();
+                                toolRow.forceLayout();
+                                view.forceLayout();
+                                view.returnToBounds();
+                                view.stick = view.atEnd();
+                            }
+                        }
+                    }
+
+                    // ---- a word from the panel ----
+                    Txt {
+                        id: noteRow
+
+                        visible: row.role === "note"
+                        x: Tokens.s(10)
+                        width: parent.width - x
+                        text: row.role === "note" ? row.body : ""
+                        label: true
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 4
+                        elide: Text.ElideRight
+                        color: Colours.engraving
+                        font.family: root.summaryFace
+                        font.pixelSize: root.summaryPx
+
+                        Pick {}
+                    }
+
+                    HoverHandler {
+                        id: rowHover
+                    }
+                }
+            }
+
+            // The end of the conversation: a lit rule under the last
+            // message with a tag on it, END once the last reply is in
+            // and LIVE while one is coming, so that a scroll down
+            // shows plainly there is no more. Drawn once: nothing on
+            // it moves. (It has no `role`: what walks the rows passes
+            // over it.)
+            footer: Item {
+                id: talkEnd
+
+                readonly property color hue: root.talk.busy ? Colours.hazard : Colours.peach
+
+                objectName: "talkEnd"
+                visible: view.count > 0
+                x: view.columnX
+                width: view.columnWidth
+                height: endTag.height + Tokens.s(10)
+
+                // the rule either side of the tag, lit toward it
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: endTag.left
+                    anchors.rightMargin: Tokens.s(8)
+                    anchors.verticalCenter: endTag.verticalCenter
+                    height: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+
+                        GradientStop {
+                            position: 0
+                            color: Colours.alpha(talkEnd.hue, 0.08)
+                        }
+                        GradientStop {
+                            position: 1
+                            color: Colours.alpha(talkEnd.hue, 0.7)
                         }
                     }
                 }
+                Rectangle {
+                    anchors.left: endTag.right
+                    anchors.leftMargin: Tokens.s(8)
+                    anchors.right: parent.right
+                    anchors.verticalCenter: endTag.verticalCenter
+                    height: 1
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
 
-                // The end of the conversation: a lit rule under the last
-                // message with a tag on it, END once the last reply is in
-                // and LIVE while one is coming, so that a scroll down
-                // shows plainly there is no more. Drawn once: nothing on
-                // it moves. (It has no `role`: what walks the rows passes
-                // over it.)
-                Item {
-                    id: talkEnd
-
-                    readonly property color hue: root.talk.busy ? Colours.hazard : Colours.peach
-
-                    objectName: "talkEnd"
-                    visible: talkRows.count > 0
-                    width: rows.width
-                    height: endTag.height + Tokens.s(10)
-
-                    // the rule either side of the tag, lit toward it
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: endTag.left
-                        anchors.rightMargin: Tokens.s(8)
-                        anchors.verticalCenter: endTag.verticalCenter
-                        height: 1
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-
-                            GradientStop {
-                                position: 0
-                                color: Colours.alpha(talkEnd.hue, 0.08)
-                            }
-                            GradientStop {
-                                position: 1
-                                color: Colours.alpha(talkEnd.hue, 0.7)
-                            }
+                        GradientStop {
+                            position: 0
+                            color: Colours.alpha(talkEnd.hue, 0.7)
+                        }
+                        GradientStop {
+                            position: 1
+                            color: Colours.alpha(talkEnd.hue, 0.08)
                         }
                     }
-                    Rectangle {
-                        anchors.left: endTag.right
-                        anchors.leftMargin: Tokens.s(8)
-                        anchors.right: parent.right
-                        anchors.verticalCenter: endTag.verticalCenter
-                        height: 1
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
+                }
+                CutBox {
+                    id: endTag
 
-                            GradientStop {
-                                position: 0
-                                color: Colours.alpha(talkEnd.hue, 0.7)
-                            }
-                            GradientStop {
-                                position: 1
-                                color: Colours.alpha(talkEnd.hue, 0.08)
-                            }
-                        }
-                    }
-                    CutBox {
-                        id: endTag
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Tokens.s(4)
+                    width: endWord.implicitWidth + Tokens.s(18)
+                    height: endWord.implicitHeight + Tokens.s(6)
+                    tl: Tokens.s(4)
+                    br: Tokens.s(4)
+                    color: Colours.alpha(talkEnd.hue, 0.1)
+                    borderColor: Colours.alpha(talkEnd.hue, 0.6)
 
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: Tokens.s(4)
-                        width: endWord.implicitWidth + Tokens.s(18)
-                        height: endWord.implicitHeight + Tokens.s(6)
-                        tl: Tokens.s(4)
-                        br: Tokens.s(4)
-                        color: Colours.alpha(talkEnd.hue, 0.1)
-                        borderColor: Colours.alpha(talkEnd.hue, 0.6)
+                    Txt {
+                        id: endWord
 
-                        Txt {
-                            id: endWord
-
-                            objectName: "talkEndTag"
-                            anchors.centerIn: parent
-                            text: root.talk.busy ? "LIVE" : "END"
-                            label: true
-                            color: talkEnd.hue
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: Tokens.font.trackingWide
-                        }
+                        objectName: "talkEndTag"
+                        anchors.centerIn: parent
+                        text: root.talk.busy ? "LIVE" : "END"
+                        label: true
+                        color: talkEnd.hue
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: Tokens.font.trackingWide
                     }
                 }
             }
@@ -2662,7 +2776,7 @@ Item {
             id: endKey
 
             objectName: "endKey"
-            visible: root.sheet === "" && talkRows.count > 0 && !view.stick && view.contentHeight > listBox.height
+            visible: root.sheet === "" && view.count > 0 && !view.stick && view.contentHeight > listBox.height
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             height: Tokens.s(32)
@@ -3845,7 +3959,7 @@ Item {
                                 root.stepTab(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
                             } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                                 const by = (event.key === Qt.Key_PageUp ? -1 : 1) * view.height * 0.8;
-                                view.contentY = Math.max(0, Math.min(Math.max(0, view.contentHeight - view.height), view.contentY + by));
+                                view.contentY = Math.max(view.originY, Math.min(view.originY + Math.max(0, view.contentHeight - view.height), view.contentY + by));
                             } else {
                                 return;
                             }

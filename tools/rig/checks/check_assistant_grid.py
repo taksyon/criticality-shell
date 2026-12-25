@@ -7,7 +7,7 @@ as it went). What this cannot judge is how smooth it looks."""
 
 RIG = {"size": (1800, 1125), "scale": 1.6, "group": "assistant-grid"}
 
-VIEW = "root.find(null, 'objectName', 'talkColumn').parent.parent"
+VIEW = "root.find(null, 'objectName', 'talkView')"
 # the column's top in the frame window, in device pixels
 TOP = "(function(c) { return c.mapToItem(null, 0, 0).y * 1.6; })(root.find(null, 'objectName', 'talkColumn'))"
 

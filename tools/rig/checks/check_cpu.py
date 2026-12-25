@@ -1499,7 +1499,7 @@ def scrolling(rig):
     rig.ipc("assistant", "chat")
     rig.wait_plate("assistant", True)
     try:
-        view = "root.find(null, 'objectName', 'talkColumn').parent.parent"
+        view = "root.find(null, 'objectName', 'talkView')"
         rig.wait_for(lambda: (rig.probe("%s.contentHeight" % view) or 0) > 20 * (rig.probe("%s.height" % view) or 1e9) or None, 20,
                      what="the long conversation laid out")
         x, y = rig.probe("root.spot(%s)" % view)
