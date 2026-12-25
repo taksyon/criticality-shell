@@ -64,9 +64,14 @@ import qs.modules.settings
 // to and from that file in a git checkout (ShiftLog.sync), its legend
 // how the last sync went and why not under the title.
 //
+// It opens on WORK ORDERS, unless it was opened for a day (the LOG) or
+// the notes (ShiftLog.show).
+//
 // The whole of it is one page that scrolls: the header, the tabs (a box
 // of one height, the log with a scroll of its own for a long day) and
-// every card.
+// every card. The page is a list of the rack's rows (WorkOrderRows, in
+// C++), the rest kept where its header is: only the cards near the view
+// are made.
 //   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
 Item {
     id: win

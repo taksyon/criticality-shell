@@ -2028,10 +2028,16 @@ ringing.
   **NOTES**, and one shows at a time across the window: WORK ORDERS
   holds the boxes a new order is written in (its tab puts the cursor
   in the title), LOG the day's page, NOTES the free-form page. The
-  cards hang under them whichever is up.
+  cards hang under them whichever is up. The window opens on WORK
+  ORDERS, whatever tab it was left on, unless it is opened for a day:
+  `shiftlog today`, `shiftlog day <day>`, a day of the calendar and
+  `:log` open it on the LOG, `shiftlog notes` on NOTES. Opened again
+  while it is up, it stays on its tab.
 
   The whole window is one page that scrolls: the header, the tabs and
-  every card, so nothing is cut off in a small window. The tabs' box
+  every card, so nothing is cut off in a small window. The cards are a
+  list, made only as they come near the view, so a window with
+  hundreds of orders opens and searches as fast as one with a few. The tabs' box
   keeps one height whatever the window's (about five notes on the log,
   with a scroll of its own for a longer day; a long new description
   makes the work orders' higher). Standing up, the cards are one to a
@@ -6603,6 +6609,7 @@ awkward at:
 | `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover, go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
 | `FolderTrust` | The folders the editor's servers and formatters may run in, by real path, set from `services/EditorTrust`; the language pool, the language client and the formatter start nothing outside them. |
+| `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 

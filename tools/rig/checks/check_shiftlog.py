@@ -1269,6 +1269,33 @@ def check_tabs_one_at_a_time(rig):
         _shut(rig)
 
 
+def check_opens_on_work_orders(rig):
+    """The window opens on WORK ORDERS whatever tab it was left on (open,
+    toggle); asked for a day (today, day) it opens on the LOG, for the
+    notes on NOTES; open on a window that is up leaves it on its tab."""
+    _fresh(rig)
+    try:
+        for how, want in ((("open",), "orders"), (("toggle",), "orders"), (("today",), "log"),
+                          (("day", "2026-12-18"), "log"), (("notes",), "notes"), (("open",), "orders")):
+            assert rig.probe("ShiftLog.windowOpen") is False
+            rig.probe("ShiftLog.leaf = %r" % ("log" if want != "log" else "orders"))
+            rig.ipc("shiftlog", *how)
+            rig.wait_probe(PANE + " !== null", True)
+            assert rig.probe("ShiftLog.leaf") == want, (how, rig.probe("ShiftLog.leaf"), want)
+            if want == "orders":
+                rig.wait_probe("root.find(%s, 'objectName', 'orderEntry') !== null" % PANE, True)
+            if how[0] == "day":
+                assert rig.probe("ShiftLog.page") == "2026-12-18"
+            # up already: open leaves it where it is
+            rig.probe("ShiftLog.leaf = 'log'")
+            rig.ipc("shiftlog", "open")
+            assert rig.probe("ShiftLog.leaf") == "log", how
+            _shut(rig)
+    finally:
+        rig.probe("ShiftLog.leaf = 'log'")
+        _shut(rig)
+
+
 @on_rig(**CLIP_RIG)
 def check_card_layout(rig):
     """A card's title, description and band span the card, its keys lie
