@@ -1216,12 +1216,17 @@ screencopy {
 
 With Home Manager, `programs.criticality-shell.hyprland.sharePicker.enable
 = true` writes that file (the whole of it) with the package's path. Without
-it the portal's picker comes up after the switcher, and the recording's
-clock starts from the switcher, not from your second pick. Without
-`gpu-screen-recorder` a notification says it is needed, and one says so
-when the portal refused (the window closed meanwhile, or the share was
-cancelled). Sound and the microphone are mixed by gpu-screen-recorder itself;
-`recording.hardware` off records on the CPU.
+it the portal's picker comes up after the switcher. Either way the
+recording's clock starts once the portal has handed the window over, and
+stopping before that (with the portal's picker still up, say) cancels with
+no notice. Without `gpu-screen-recorder` a notification says it is needed;
+one says so when the portal didn't hand the window over (the window closed
+meanwhile, or the share was refused), and another when it did but nothing
+would encode it. Sound and the microphone are mixed by gpu-screen-recorder
+itself. With `recording.hardware` on, a GPU encoder that won't start falls
+back to the CPU, as for a screen: the portal is asked once more, and the
+shell's picker answers again (without it, you pick the window a second
+time); off records on the CPU.
 
 ### Apparatus rack
 

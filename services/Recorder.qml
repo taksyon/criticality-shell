@@ -18,12 +18,16 @@ import qs.config
 // (xdg-desktop-portal-hyprland), which follows that window alone: the
 // window's address is left in $XDG_RUNTIME_DIR/criticality-share-pick for
 // the portal's picker, hypr/share-picker.sh (crit-share-picker), to answer
-// with. Without that picker set up, the portal asks with its own.
+// with. Without that picker set up, the portal asks with its own. The
+// clock starts once the portal has handed the window over, and a stop
+// before that is a cancel.
 // Saved as Recording_<date>.mp4 in recording.directory (default
 // Videos/Recordings). Hardware encoding (VA-API) is tried first when
 // recording.hardware is on; if the encoder won't start, it falls back to
-// software at once. Stopping sends SIGINT, so wf-recorder finishes the file,
-// and with recording.trimAfter the trimmer opens on it (modules/tools).
+// software at once (a window: the portal is asked again, and answered
+// again by the picker). Stopping sends SIGINT, so the recorder finishes
+// the file, and with recording.trimAfter the trimmer opens on it
+// (modules/tools).
 //   criticality-shell ipc call record toggle | start | stop | window
 Singleton {
     id: root
@@ -102,11 +106,12 @@ record() {
 }
 if [ -n "$window" ]; then
     # one window: gpu-screen-recorder asks the screen-share portal, whose
-    # picker (hypr/share-picker.sh) takes the window from this file
+    # picker (hypr/share-picker.sh) takes the window from this file, in the
+    # directory the picker looks in, XDG_RUNTIME_DIR set or not
     command -v gpu-screen-recorder >/dev/null || exit 6
-    pick="\${XDG_RUNTIME_DIR:-/tmp}/criticality-share-pick"
-    printf '%s\\n' "$window" >"$pick" || exit 2
-    trap 'rm -f -- "$pick"' EXIT
+    pick="\${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/criticality-share-pick"
+    log=$(mktemp) || exit 2
+    trap 'rm -f -- "$pick" "$log"' EXIT
     args=(-w portal -c mp4 -f 60)
     if [ "$sound" = 1 ] && [ "$mic" = 1 ]; then
         args+=(-a "default_output|default_input")
@@ -115,11 +120,61 @@ if [ -n "$window" ]; then
     elif [ "$mic" = 1 ]; then
         args+=(-a default_input)
     fi
-    [ "$hw" = 1 ] || args+=(-encoder cpu)
-    record gpu-screen-recorder "\${args[@]}" -o "$file"
-    code=$?
+    started=0
+    grab() {
+        printf '%s\\n' "$window" >"$pick" || exit 2
+        gpu-screen-recorder "\${args[@]}" "$@" -o "$file" >/dev/null 2>"$log" &
+        pid=$!
+        # REC once the file is there: gpu-screen-recorder opens it only once
+        # the portal has handed the window over and the encoder runs, so the
+        # clock leaves out the handshake and any picker of the portal's
+        waited=0
+        while kill -0 "$pid" 2>/dev/null && [ ! -e "$file" ]; do
+            sleep 0.1
+            # stopped before that: nothing to finish, and inside the
+            # handshake it may not hear SIGINT
+            if [ "$stopped" = 1 ]; then
+                waited=$((waited + 1))
+                [ $waited -lt 20 ] || kill -KILL "$pid" 2>/dev/null
+            fi
+        done
+        if [ "$stopped" = 0 ] && [ -e "$file" ]; then
+            started=1
+            rm -f -- "$pick"
+            echo REC
+        fi
+        while :; do
+            wait "$pid"; code=$?
+            kill -0 "$pid" 2>/dev/null || break
+        done
+        return $code
+    }
+    # the portal answered (its own words, on stderr)
+    answered() { grep -q 'desktop portal setup finished' "$log"; }
+    if [ "$hw" = 1 ]; then
+        # (it encodes on the CPU by itself when the GPU has no encoder)
+        grab -fallback-cpu-encoding yes
+        code=$?
+        # the portal handed the window over but the GPU encoder wouldn't
+        # start: ask again (the picker answers again) and encode on the CPU
+        if [ $code -ne 0 ] && [ "$stopped" = 0 ] && [ "$started" = 0 ] && answered; then
+            rm -f -- "$file"
+            grab -encoder cpu
+            code=$?
+        fi
+    else
+        grab -encoder cpu
+        code=$?
+    fi
     [ $code -eq 127 ] && exit 6
-    [ -s "$file" ] || exit 7
+    if [ "$started" = 0 ]; then
+        rm -f -- "$file"
+        # stopped in the handshake or at the portal's picker: a cancel
+        [ "$stopped" = 1 ] && exit 3
+        answered && exit 8
+        exit 7
+    fi
+    [ -s "$file" ] || exit 8
     echo "SAVED $file"
     exit 0
 fi
@@ -194,7 +249,7 @@ echo "SAVED $file"
             }
             if (code === 3)
                 return;
-            root.failure = code === 5 ? "Couldn't mix the sound and the microphone (pactl)" : code === 6 ? "Recording a window needs gpu-screen-recorder, which isn't installed" : code === 7 ? "gpu-screen-recorder couldn't record the window through the screen-share portal" : "wf-recorder couldn't record (exit " + code + ")";
+            root.failure = code === 5 ? "Couldn't mix the sound and the microphone (pactl)" : code === 6 ? "Recording a window needs gpu-screen-recorder, which isn't installed" : code === 7 ? "The screen-share portal didn't hand the window over (it was refused, or the portal isn't running)" : code === 8 ? "gpu-screen-recorder got the window from the portal but couldn't encode it" : "wf-recorder couldn't record (exit " + code + ")";
             Quickshell.execDetached(["notify-send", "-a", "Criticality", "-u", "critical", "Recording failed", root.failure]);
         }
     }

@@ -14,10 +14,12 @@
 #   <id>[HC>]<class>[HT>]<title>[HE>]<address>[HA>]
 # and takes `[SELECTION]/window:<id>` on stdout.
 
+# (the recorder writes it by the same rule, XDG_RUNTIME_DIR set or not)
 pick=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/criticality-share-pick
 # how old the file may be, in seconds: the portal asks within a second or
-# two of the recorder starting
-fresh=30
+# two of the recorder starting, and the recorder removes it once capture
+# starts or the recording is given up
+fresh=10
 
 addr=
 if [ -f "$pick" ]; then
