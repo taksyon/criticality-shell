@@ -31,6 +31,8 @@ CASES = [
     (["nix/local.nix"], [], [], True),
     (["somewhere/new.txt"], [], [], True),
     (["assets/scheme/criticality-dark.txt"], [], [], True),
+    # an app process's root: the check that starts it, not the shell's
+    (["apps/grapher.qml"], ["check_app_process.*"], ["check_load.*", "check_windows.*"], False),
     # a singleton that only shared files read (the bar's logo, the
     # background's core): the check that names it, not the whole suite
     (["services/Pulse.qml"], ["check_unseen_ticks.check_pulse_stops_unseen"], ["check_assistant_sure.*"], False),

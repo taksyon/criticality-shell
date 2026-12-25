@@ -14,7 +14,7 @@ RIG = None
 
 def qml_files():
     out = []
-    for top in ("shell.qml", "assets", "components", "config", "modules", "services"):
+    for top in ("shell.qml", "apps", "assets", "components", "config", "modules", "services"):
         path = os.path.join(REPO, top)
         if os.path.isfile(path):
             out.append(path)

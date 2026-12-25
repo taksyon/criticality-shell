@@ -40,6 +40,7 @@ This page is the short map: read it, then go to the one page under
 | `hypr/`, `hyprland-plugin/` | The Lua the user's Hyprland config requires; the compositor plugin |
 | `nix/`, `packaging/` | The package (`nix/local.nix` is what is built), modules, Arch |
 | `tools/` | Generators, the three `check-*.py`, the rig (`tools/rig/`) |
+| `apps/` | Roots of app processes: today only the grapher experiment, run by the rig alone, not shipped |
 
 Not where you would guess:
 
@@ -64,6 +65,7 @@ Not where you would guess:
 | Anything drawn: scaling, components, motion, scrolling, colours, sounds | `docs/dev/components.md` |
 | C++, Hyprland, the Hyprland plugin, Nix, packaging, `crit-shell` | `docs/dev/native.md` |
 | Running or writing checks, the generated pages, the docs | `docs/dev/rig.md` |
+| Apps as processes of their own (phase 3): what the grapher experiment measured | `docs/dev/app-processes.md` |
 
 The long form is in the manual: the `###` sections "Adding an app", "a
 plate", "a setting", "a state file", "an IPC call" under "Previewing

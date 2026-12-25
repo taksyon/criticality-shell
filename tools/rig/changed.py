@@ -141,6 +141,9 @@ RULES = [
     ("tools/rig/README.md", NAMED, "the rig's docs"),
     ("tools/rig/changed.py", NAMED, "this choice (its own check is static)"),
     ("tools/rig/*", FULL, "the rig itself"),
+    # the root of an app process (an experiment the shell does not load):
+    # the check that starts it names it
+    ("apps/*", NAMED, "an app process's root, which the shell itself does not load"),
     # what no rig check runs
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
     ("tools/check-settings.py", NAMED, "a static check's script"),

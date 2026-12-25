@@ -539,6 +539,12 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `UnitsPane.qml`: THE UNITS: systemd's units, the system's and the user's own (services/Units), so a SAFETY SYSTEM FAULT can be seen to from where it is named
 - `UnitsWindow.qml`: THE UNITS in a window of its own (UnitsPane.qml is what it shows)
 
+## apps
+
+Roots of app processes: an app as a Quickshell instance of its own (an experiment, run only by the rig).
+
+- `grapher.qml`: THE GRAPHER AS A PROCESS OF ITS OWN: an experiment, run only by the rig (check_app_process.py)
+
 ## plugin
 
 The C++ QML module `Criticality`: what QML should not compute.
@@ -719,6 +725,7 @@ Generators, the checks of the generated pages, the test rig.
 
 ### tools/rig/checks
 
+- `check_app_process.py`: The grapher as a Quickshell process of its own (apps/grapher.qml), the experiment of phase 3 stage 1: started beside the core as `crit-shell -p ...
 - `check_apparatus.py`: The apparatus rack as a picker: what's typed puts the best answers first, the plate keeps its height while a search thins the keys, and the picked ...
 - `check_apps.py`: The shell's own apps, as services/ShellApps.qml lists them once: the list holds together (keys, windows, the modules shell.qml imports), the global ...
 - `check_archive.py`: The archive (modules/tools/ArchiveWindow.qml) as a picture viewer: it lists every picture under ~/Pictures of the rig's home, subfolders too and ...
