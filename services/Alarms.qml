@@ -1083,7 +1083,10 @@ Singleton {
             userUnitsProbe.go();
             journalProbe.go();
             volumeProbe.go();
-            restartProbe.go();
+            // the running system changes only with a switch, and the
+            // reboot it asks for is no hurry: every tenth round
+            if (root.rounds % 10 === 0)
+                restartProbe.go();
             // SMART moves slowly: every thirtieth round
             if (root.rounds % 30 === 0)
                 driveProbe.go();
