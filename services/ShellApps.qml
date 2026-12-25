@@ -105,6 +105,21 @@ Singleton {
             detail: "Channel check: compare two files, or a file with git"
         },
         ShellApp {
+            key: "pdf"
+            name: "PDF"
+            icon: "picture_as_pdf"
+            words: "pdf records document viewer pages book manual paper dark"
+            about: "Read PDFs, in dark, sepia or high contrast"
+            lamp: Colours.coolant
+            holder: PdfReader
+            flag: "open"
+            opens: () => PdfReader.show("")
+            window: "qs.modules.pdf.PdfWindow"
+            title: "Records room"
+            command: "pdf"
+            detail: "Records room: the PDF reader"
+        },
+        ShellApp {
             key: "assistant"
             name: "ASSISTANT"
             icon: "forum"

@@ -48,6 +48,7 @@
   getent,
   whisper-cpp,
   pciutils,
+  poppler-utils,
   pulseaudio,
   coreutils,
   findutils,
@@ -148,6 +149,9 @@ stdenv.mkDerivation (finalAttrs: {
           util-linux
           # the operator page's hardware list (lspci; lscpu is util-linux)
           pciutils
+          # records room, the PDF reader (pdfinfo, pdftocairo,
+          # pdftotext)
+          poppler-utils
           # the wallpaper bank (find) and scheme swatches (cat)
           coreutils
           findutils

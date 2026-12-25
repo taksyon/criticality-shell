@@ -1501,6 +1501,56 @@ crit-shell ipc call displays reset    # forget the kept layouts
   shell's. A finger resting still on a zone, or two at once, open nothing
   ([Palm rejection](#palm-rejection)).
 
+### Records room: the PDF reader
+
+RECORDS ROOM (PDF on the apparatus rack, `:pdf` in the launcher,
+Open with… in FUEL HANDLING for a `.pdf`, `crit-shell ipc call pdf
+toggle|open <path>|close`) shows a PDF on a light table, its pages one
+under another. Type a path in its open line (Ctrl+O brings it back over an
+open document), or hand it one from the file manager or over IPC.
+
+- **Pages** are drawn only when they come into view (and a screen either
+  side), each at the width it is shown at, by poppler's `pdftocairo` in a
+  process of its own, two at a time. A page waiting shows its number on a
+  dark sheet. A zoom keeps the old picture, stretched, until the sharp one
+  is made.
+- **PAGE** shows the page in view and takes a number (Enter goes there);
+  the arrow keys beside it step. PgUp, PgDn, Space, Home, End and the
+  arrow keys move through the document.
+- **Zoom**: the magnifier keys, Ctrl+plus and Ctrl+minus, or Ctrl and the
+  wheel; Ctrl+0 or FIT WIDTH fits the widest page to the window, FIT PAGE
+  the whole page in view. 100% is the printed size on a 96 dpi screen.
+- **Reading modes**, the keys at the top right (M steps through them):
+  NORMAL; DARK, which turns lightness over but keeps hue, so a red heading
+  stays red on a dark page; SEPIA; and two high-contrast modes, BLACK ON
+  WHITE and WHITE ON BLACK, which push greys and faint print to one side
+  or the other. A mode is a shader over the page pictures: changing it
+  draws nothing again, and it holds for the session.
+- **SEARCH** (Ctrl+F) finds words, in any case, in the text `pdftotext`
+  reads (once, the first time you search). The count says how many pages
+  hold them; Enter or F3 goes to the next such page, Shift for the one
+  before. It finds pages, and does not mark the words on them.
+
+The pictures are kept in `~/.cache/criticality/pdf/`, a folder per
+document (named from its path, size and time, so a changed file is drawn
+afresh), and cut back to the newest 600 when the window shuts.
+
+A PDF is treated as untrusted: its path is made absolute and always comes
+after `--`, every tool runs under a time limit (20 s for the page list, 30
+s a page), at most 5,000 pages are read, and no page picture is drawn
+wider than 4,096 px or larger than 24 million px. A file that is not a PDF,
+or is missing, says so in the window. The tools come with the package
+(`poppler-utils`; `poppler` on Arch, an optional dependency); without
+them the window says poppler is not installed.
+
+Its check is `check_pdf` (`tools/rig/run pdf`): it makes a 40-page
+PDF by hand and checks the page count and sizes, that only the pages in
+view are drawn and at the width shown, a jump and a zoom, the picture of
+each mode with nothing drawn again, the search, the cache cap, and what a
+bad file and missing tools say. The reading-mode shader is
+`assets/shaders/ink.frag`, compiled to the committed `ink.frag.qsb` by
+`tools/gen-shaders.py`.
+
 ### Penetrations: the hardware window
 
 PENETRATIONS (HARDWARE on the apparatus rack, `:hardware` in the launcher,
@@ -2105,6 +2155,9 @@ opens, a long press picks the row and opens the menu.
 thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
 **Open with…** lists the shell's editor and, for a Markdown file,
 [Document control](#document-control-markdown-reader), then the applications that say
+
+**Open with…** lists the shell's PDF reader first for a `.pdf`
+([Records room](#records-room-the-pdf-reader)), the shell's editor, then the applications that say
 they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
 default for the type.

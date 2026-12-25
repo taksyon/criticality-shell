@@ -59,6 +59,7 @@ pkgbase = criticality-shell-git
 	optdepends = libinput: the tablet-mode switch
 	optdepends = udisks2: the drive panel
 	optdepends = pciutils: the operator page hardware list
+	optdepends = poppler: the PDF reader (pdfinfo, pdftocairo, pdftotext)
 	optdepends = git: the update status
 	optdepends = networkmanager: the network panel
 	optdepends = suricata: the packet detector feed of the network monitor

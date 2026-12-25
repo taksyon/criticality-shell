@@ -49,6 +49,7 @@ optdepends=(
   'libinput: the tablet-mode switch'
   'udisks2: the drive panel'
   'pciutils: the operator page hardware list'
+  'poppler: the PDF reader (pdfinfo, pdftocairo, pdftotext)'
   'git: the update status'
   'networkmanager: the network panel'
   'suricata: the packet detector feed of the network monitor'

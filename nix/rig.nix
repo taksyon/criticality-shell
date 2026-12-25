@@ -12,6 +12,7 @@
   qt6,
   util-linux,
   wl-clipboard,
+  poppler-utils,
 }:
 buildEnv {
   name = "criticality-rig-tools";
@@ -28,6 +29,8 @@ buildEnv {
     util-linux
     # wl-copy: a check puts text on the rig's clipboard
     wl-clipboard
+    # the PDF reader's checks (the package's own PATH has it too)
+    poppler-utils
     # qmllint, for the static checks (and qmlformat)
     qt6.qtdeclarative
   ];

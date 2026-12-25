@@ -31,6 +31,7 @@ import qs.modules.plantroom
 import qs.modules.processes
 import qs.modules.radios
 import qs.modules.reader
+import qs.modules.pdf
 import qs.modules.settings
 import qs.modules.shiftlog
 import qs.modules.storage

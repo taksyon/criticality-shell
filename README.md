@@ -220,6 +220,9 @@ flicker of bad signal before they lock on.
   with the changed words lit, change to change, unified at a key; also
   from the file manager's menu.
   ([manual](docs/manual.md#channel-check-the-diff-window))
+- **Records room**: a PDF reader that draws only the pages in view,
+  with zoom, fit, search, and dark, sepia and high-contrast reading modes.
+  ([manual](docs/manual.md#records-room-the-pdf-reader))
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do.
   ([manual](docs/manual.md#penetrations-the-hardware-window))

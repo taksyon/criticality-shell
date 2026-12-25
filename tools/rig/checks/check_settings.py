@@ -52,12 +52,13 @@ COMMENT_BY_END = {
     ".mk": "# %s", ".frag": "// %s", ".vert": "// %s",
     ".md": "<!-- %s -->", ".xml": "<!-- %s -->",
 }
-# Files that cannot carry a comment: pictures and sounds, JSON, and data
+# Files that cannot carry a comment: pictures, sounds, compiled shaders,
+# JSON, and data
 # read a line at a time by the shell or by other programs (the scheme
 # and word lists, the emoji tables, the man page, the licence, makepkg's
 # .SRCINFO). Regular expressions on the repo-relative path.
 NO_COMMENT = (
-    r"\.(png|wav|json|lock|tsv)$",
+    r"\.(png|wav|json|lock|tsv|qsb)$",
     r"(^|/)\.SRCINFO$",
     r"^LICENSE$",
     r"^assets/scheme/[\w-]+\.txt$",

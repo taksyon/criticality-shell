@@ -10,9 +10,10 @@ import qs.services
 import qs.components
 import qs.modules.settings
 
-// OPEN WITH (Shift+Enter, o with vim keys): the shell's own editor (when it
-// is on) and, for a Markdown file, its reader (Document control), the
-// applications that say they open this kind of file, the
+// OPEN WITH (Shift+Enter, o with vim keys): the shell's own PDF reader (for
+// a PDF), its own editor (when it is on) and, for a Markdown file, its
+// reader (Document control), the applications that say they open this
+// kind of file, the
 // default first, then every other application. The kind comes from FileOps.describe (off the GUI
 // thread) and the applications for it from `gio mime <type>`, which reads
 // the same mimeapps.list everything else on the desktop does.
@@ -100,7 +101,20 @@ Item {
         const q = filter.text.toLowerCase();
         const out = [];
         const used = {};
-        // the shell's own editor first, when it is on
+        // the shell's own PDF reader first for a PDF (FileOps.describe may not
+        // have said the kind yet: the name will do until it has)
+        const pdf = "Records room (the shell's PDF reader)";
+        if ((mime === "application/pdf" || /\.pdf$/i.test(path)) && (q === "" || pdf.toLowerCase().includes(q)))
+            out.push({
+                entry: {
+                    id: "",
+                    name: pdf,
+                    pdf: true
+                },
+                fits: true,
+                editor: true
+            });
+        // the shell's own editor, when it is on
         const mine = "Procedures (the shell's editor)";
         if (Config.editor.enabled && (q === "" || mine.toLowerCase().includes(q)))
             out.push({
@@ -148,6 +162,11 @@ Item {
         if (!e)
             return;
         Sounds.play("key-down", 0.7);
+        if (e.id === "" && e.pdf) {
+            PdfReader.show(path);
+            close();
+            return;
+        }
         if (e.reader) {
             Reader.show(path);
             close();
