@@ -274,6 +274,12 @@ PanelWindow {
                         TextScroll {}
                         id: search
 
+                        Keys.forwardTo: [searchVim]
+
+                        VimField {
+                            id: searchVim
+                        }
+
                         anchors.left: prompt.right
                         anchors.leftMargin: Tokens.s(10)
                         anchors.right: count.left

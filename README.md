@@ -196,6 +196,9 @@ flicker of bad signal before they lock on.
   (`windows.tile`). ([manual](docs/manual.md#hyprland))
 - **Floating windows let go** when the pointer leaves them.
   ([manual](docs/manual.md#hyprland))
+- **Vim keys in text fields**: normal, insert and visual modes, motions,
+  `dd cw yy p u` and counts in the shell's own text boxes, off until you
+  turn it on. ([manual](docs/manual.md#vim-keys-in-text-fields))
 - **Shaped windows**: a window in any shape, with its border on the
   outline. ([manual](docs/manual.md#window-shapes))
 - **Fuel map**: four fingers up to see every workspace at once.

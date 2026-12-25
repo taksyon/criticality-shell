@@ -153,6 +153,8 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `TextScroll.qml`: Wheel and touchpad scrolling for a single-line text field: put one inside a TextInput or TextField
 - `TouchSwipe.qml`: A one-finger stroke on a touchscreen, watched without taking the touch: whatever lies under it (a slot's click, a list's flick, a key) still gets the ...
 - `Txt.qml`: Text in the control-room face
+- `VimEdit.js`: Basic Vim editing for the shell's text fields (windows.vimFields), over whatever text a host hands it: normal, insert and visual modes, the motions h ...
+- `VimField.qml`: Basic Vim editing for a text field, with windows.vimFields on: put one inside a TextInput, TextField or TextEdit, give it an id and give the field ...
 
 ## modules
 
@@ -700,6 +702,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_terminal.py`: The terminal's face: the panel font when it is monospaced, the system's monospace when it is not (a sans panel font pulled the grid apart)
 - `check_updates.py`: The update status: a submodule of the flake with commits since the switch is listed by their titles, on the panel's readout and over IPC
 - `check_variants.py`: A rig with other options: a HiDPI screen, a classic-syntax Hyprland, and the shell as a normal session runs it, without CRITICALITY_RIG
+- `check_vim_fields.py`: Vim's basic keys in the shell's text fields (windows.vimFields, components/VimField.qml and VimEdit.js): the key logic case by case in a one-line ...
 - `check_windows.py`: Every window, panel and plate the shell has: asked for over IPC it really comes up, once, with no error in the log, and goes away again
 
 ## IPC targets

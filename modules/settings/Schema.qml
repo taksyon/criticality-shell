@@ -152,6 +152,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Text fields",
+                            fields: [
+                                ck("windows.vimFields", "Vim keys in text fields", "The fields of the shell's windows and panels start in insert mode, as now; Escape goes to normal mode (h j k l w b e 0 $ gg G, i a I A o O, x dd dw d$ cw cc yy p, u, v, counts) and Escape again does what it did before. The mode shows in the field's corner.")
+                            ]
+                        },
+                        {
                             title: "Window shapes",
                             fields: [
                                 ck("windows.shapes.enabled", "Shaped windows", "Windows drawn in a shape (a cross, cut corners, an outline of rectangles) and given it by a crit_shape window rule or hl.plugin.shape.set get their border and pointer area along it. For windows made that way, like the darkroom: an ordinary app's picture is never cut. Off, every window is a rectangle again. Needs the shell's Hyprland plugin."),

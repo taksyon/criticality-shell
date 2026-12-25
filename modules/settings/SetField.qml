@@ -10,6 +10,13 @@ import qs.components
 T.TextField {
     id: root
 
+    Keys.forwardTo: [fieldVim]
+
+    VimField {
+        id: fieldVim
+        px: n => Tokens.t(n)
+    }
+
     TextScroll {}
 
     property string value: ""

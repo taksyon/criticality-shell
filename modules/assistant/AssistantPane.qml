@@ -3036,6 +3036,12 @@ Item {
                     TextEdit {
                         id: entry
 
+                        Keys.forwardTo: [entryVim]
+
+                        VimField {
+                            id: entryVim
+                        }
+
                         width: entryView.width
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText

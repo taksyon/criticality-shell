@@ -26,6 +26,7 @@
         "unfocusOnLeave": true,
         "tile": true,
         "holdTextOnResize": false,
+        "vimFields": false,
         "shapes": {
             "enabled": true,
             "border": true,

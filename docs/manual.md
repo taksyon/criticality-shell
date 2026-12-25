@@ -3854,6 +3854,46 @@ crit-shell ipc call settings toggle        # or open, close (open elsewhere: bro
 crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
+## Vim keys in text fields
+
+With `windows.vimFields` on (Settings, Appearance's "Text fields"; off by
+default), the text fields of the shell's windows and panels take Vim's
+basic keys: every field of the settings window and the other forms built
+from it, the shift log's title, description and notes boxes, the
+assistant's box, and the search lines of the emoji picker and the
+cheatsheet. The editor and the launcher have Vim keys of their own
+(`editor.vim`, `launcher.vimKeys`), the file manager too (`files.vimKeys`).
+
+A field starts in **insert** mode, where it is exactly as without the
+setting. **Escape** goes to **normal** mode: a small `NORMAL` tag lights in
+the field's top right corner (with the keys of a command half typed beside
+it) and the character under the cursor is picked, as Vim's block cursor.
+In normal mode:
+
+| Keys | What they do |
+|---|---|
+| `h l` (Backspace is `h`), `j k` | left and right on the line; down and up a line in a box of lines |
+| `w b e` | the next word, back a word, the end of the word |
+| `0 ^ $` | the start of the line, its first letter, its end |
+| `gg G` | the first and the last line (`3G` the third) |
+| `i a I A` | type before or after the cursor, at the line's first letter or its end |
+| `o O` | type on a new line under or over this one (in a one-line field: at its end or start) |
+| `x X` | take out the character under or before the cursor |
+| `d` `c` `y` with a motion | delete, change (delete and type) or copy over it: `dw d$ cw ce yb dG` |
+| `dd cc yy` | the same over whole lines; `D C` are `d$ c$`, `s S` are `cl cc` |
+| `p P` | put what was deleted or copied after or before the cursor (lines under or over this one) |
+| `u`, Ctrl+R | undo and redo; a whole insert is one step |
+| `v V` | select by characters or lines; then a motion, and `d x c s y` on the selection, `o` to its other end |
+
+A number in front repeats (`3x`, `2dd`, `d3w`, `3dw`). What is deleted or
+copied is shared by every field, but is not the clipboard: Ctrl+C and
+Ctrl+V still are. Enter, Tab, the arrows and the Ctrl and Alt keys do
+what they always did in either mode, so Enter still sends or saves and Tab
+still moves on. **Escape in normal mode** with nothing half typed does what
+the field's Escape did before (puts back a setting being typed, clears a
+search, puts away a plate); it never closes a window. A field put away
+and shown again starts in insert mode.
+
 ## Window switcher
 
 Alt+Tab brings up WINDOW CONTROL on the focused screen: a plate like the

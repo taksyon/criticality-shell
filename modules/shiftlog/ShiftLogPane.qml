@@ -569,6 +569,13 @@ Item {
                     TextEdit {
                         id: padText
 
+                        Keys.forwardTo: [padTextVim]
+
+                        VimField {
+                            id: padTextVim
+                            px: n => Tokens.t(n)
+                        }
+
                         objectName: "notesPad"
                         visible: win.notesEditing
                         width: pad.width
@@ -990,6 +997,13 @@ Item {
 
                 TextEdit {
                     id: orderDesc
+
+                    Keys.forwardTo: [orderDescVim]
+
+                    VimField {
+                        id: orderDescVim
+                        px: n => Tokens.t(n)
+                    }
 
                     objectName: "orderDescription"
                     anchors.fill: parent
@@ -1936,6 +1950,13 @@ Item {
 
                     TextEdit {
                         id: descIn
+
+                        Keys.forwardTo: [descInVim]
+
+                        VimField {
+                            id: descInVim
+                            px: n => Tokens.t(n)
+                        }
 
                         objectName: "cardDescription"
                         anchors.fill: parent
