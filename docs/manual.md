@@ -2226,8 +2226,16 @@ plate and the window share it. It goes through the
 installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
 uses comes out of that account's allowance, the same as Claude Code in a
-terminal does; the header shows how much of the five hours and of the week
-is used. Nothing is read from a browser's claude.ai session. The same
+terminal does. The header shows how much of it is used, as the CLI last
+told it: `7D` the week's (the fullest of the week's limits, where the
+plan has more than one) and `5H` the five hours', when the plan has such
+a limit. Each is in the colour of whether it will last until it starts
+over, at the pace it has been used at since it last did: teal when there
+is no way it runs out, green when it should last, amber when it more
+likely than not runs out first, red when it very likely does, or is out.
+Hover one for when it starts over and what the pace comes to by then.
+(A limit that has only just started over is not judged by its first few
+per cent.) Nothing is read from a browser's claude.ai session. The same
 assistant also stands in [a window of its own](#in-a-window-of-its-own).
 
 Each message has the time it was said beside its name (with the day, when

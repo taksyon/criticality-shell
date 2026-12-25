@@ -1261,18 +1261,87 @@ Item {
             font.pixelSize: Tokens.font.body
             font.letterSpacing: Tokens.font.trackingWide
         }
-        // how much of the plan's five hours and week is used
-        Txt {
+        // how much of the plan's five hours and week is used, each in the
+        // colour of whether it will last at this pace (Assistant.pace):
+        // teal, green, amber, red
+        Row {
             id: usage
+
+            // now, for the pace: looked at again each minute it is on show
+            property real at: Date.now()
+            readonly property var hues: [Colours.coolant, Colours.uranium, Colours.hazard, Colours.accent]
+
+            function hue(used: real, level: int): color {
+                return level >= 0 ? hues[level] : used >= 0.9 ? Colours.accent : Colours.engraving;
+            }
+            function tip(used: real, resets: real, span: real, name: string): string {
+                const level = Assistant.pace(used, resets, span, at);
+                let t = `${Math.round(used * 100)}% of ${name} allowance is used.`;
+                if (level < 0)
+                    return t;
+                t += ` It starts over in ${Time.duration(Math.max(0, resets - at / 1000))}.`;
+                if (used >= 1)
+                    return t;
+                const end = Math.round(Assistant.paceEnd(used, resets, span, at) * 100);
+                return t + ` At this pace it comes to ${end}% by then: ` + ["there is no way it runs out.", "it should last.", "more likely than not it runs out first.", "it will very likely run out first."][level];
+            }
 
             anchors.right: headKeys.left
             anchors.rightMargin: Tokens.s(10)
             anchors.verticalCenter: parent.verticalCenter
-            visible: Assistant.used5h >= 0
-            text: `5H ${Math.round(Assistant.used5h * 100)}%` + (Assistant.used7d >= 0 ? ` · 7D ${Math.round(Assistant.used7d * 100)}%` : "")
-            label: true
-            color: Math.max(Assistant.used5h, Assistant.used7d) >= 0.9 ? Colours.accent : Colours.engraving
-            font.pixelSize: Tokens.font.tiny
+            visible: Assistant.used5h >= 0 || Assistant.used7d >= 0
+            spacing: Tokens.s(5)
+
+            Timer {
+                interval: 60000
+                repeat: true
+                triggeredOnStart: true
+                running: usage.visible
+                onTriggered: usage.at = Date.now()
+            }
+            Txt {
+                id: usage5h
+
+                objectName: "usage5h"
+                visible: Assistant.used5h >= 0
+                text: `5H ${Math.round(Assistant.used5h * 100)}%`
+                label: true
+                color: usage.hue(Assistant.used5h, Assistant.pace(Assistant.used5h, Assistant.resets5h, 5 * 3600, usage.at))
+                font.pixelSize: Tokens.font.tiny
+
+                HoverHandler {
+                    id: over5h
+                }
+                SetTip {
+                    want: over5h.hovered
+                    text: usage.tip(Assistant.used5h, Assistant.resets5h, 5 * 3600, "the five hours'")
+                }
+            }
+            Txt {
+                visible: usage5h.visible && usage7d.visible
+                text: "·"
+                label: true
+                color: Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+            Txt {
+                id: usage7d
+
+                objectName: "usage7d"
+                visible: Assistant.used7d >= 0
+                text: `7D ${Math.round(Assistant.used7d * 100)}%`
+                label: true
+                color: usage.hue(Assistant.used7d, Assistant.pace(Assistant.used7d, Assistant.resets7d, 7 * 86400, usage.at))
+                font.pixelSize: Tokens.font.tiny
+
+                HoverHandler {
+                    id: over7d
+                }
+                SetTip {
+                    want: over7d.hovered
+                    text: usage.tip(Assistant.used7d, Assistant.resets7d, 7 * 86400, "the week's")
+                }
+            }
         }
         Row {
             id: headKeys

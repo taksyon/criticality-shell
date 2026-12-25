@@ -119,9 +119,44 @@ Singleton {
     property bool signedIn: true
     // "max", "pro", ... as the CLI names the plan
     property string plan: ""
-    // the plan's allowance in use, 0..1; -1 not known yet
+    // the plan's allowance in use, 0..1, as the CLI last told it; -1 not
+    // known, or not a limit this plan has (the CLI names a window only
+    // while the plan has it: there may be no five hours). The week's is the
+    // fullest of the week's limits it names.
     property real used5h: -1
     property real used7d: -1
+    // when each starts over, epoch seconds (0: not known)
+    property real resets5h: 0
+    property real resets7d: 0
+
+    // Whether a limit will last until it starts over, at the pace it has
+    // been used at since it last did: 0 no way it runs out, 1 not likely,
+    // 2 more likely than not, 3 very likely, or it is out (-1: not known).
+    // `used` 0..1, `resets` epoch seconds, `span` the window's length in
+    // seconds, `at` now in epoch ms.
+    // (What is still to be used at this pace, over what is left: the
+    // pace to come taken as half as uncertain as it is large, which puts
+    // an even chance at 1, three in four at 1.5 and next to none at 0.5.
+    // The first tenth of a window is reckoned as a tenth: too little has
+    // gone by to call a pace.)
+    function pace(used: real, resets: real, span: real, at: real): int {
+        if (used < 0 || resets <= 0 || span <= 0)
+            return -1;
+        if (used >= 1)
+            return 3;
+        const gone = Math.max(0, Math.min(1, 1 - (resets - at / 1000) / span));
+        const more = used * (1 - gone) / Math.max(gone, 0.1);
+        const q = more / (1 - used);
+        return q < 0.5 ? 0 : q <= 1 ? 1 : q <= 1.5 ? 2 : 3;
+    }
+    // what the whole of a window comes to at this pace, 0..: used, over
+    // how much of it has gone by (-1: not known)
+    function paceEnd(used: real, resets: real, span: real, at: real): real {
+        if (used < 0 || resets <= 0 || span <= 0)
+            return -1;
+        const gone = Math.max(0, Math.min(1, 1 - (resets - at / 1000) / span));
+        return used / Math.max(gone, 0.1);
+    }
 
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || home + "/.cache") + "/criticality/assistant"
 
@@ -2471,11 +2506,22 @@ Singleton {
                 break;
             case "rate_limit_event":
                 {
-                    const w = m.rate_limit_info?.unifiedWindows ?? {};
-                    if (w.five_hour?.utilization !== undefined)
-                        root.used5h = Number(w.five_hour.utilization);
-                    if (w.seven_day?.utilization !== undefined)
-                        root.used7d = Number(w.seven_day.utilization);
+                    // (every window the plan has is in each event: one
+                    // that is not there is not a limit any more)
+                    const w = m.rate_limit_info?.unifiedWindows;
+                    if (!w || typeof w !== "object")
+                        break;
+                    const five = w.five_hour?.utilization !== undefined ? w.five_hour : null;
+                    root.used5h = five ? Number(five.utilization) : -1;
+                    root.resets5h = five ? Number(five.resetsAt ?? 0) : 0;
+                    // the week's: the fullest of its limits (the plain
+                    // one, and those kept for a kind of use)
+                    let week = null;
+                    for (const k in w)
+                        if (k.startsWith("seven_day") && w[k]?.utilization !== undefined && (!week || Number(w[k].utilization) > Number(week.utilization)))
+                            week = w[k];
+                    root.used7d = week ? Number(week.utilization) : -1;
+                    root.resets7d = week ? Number(week.resetsAt ?? 0) : 0;
                 }
                 break;
             case "result":

@@ -576,6 +576,50 @@ def check_word_along_the_way_is_shown(rig):
         assert kept == [["claude", "update"], ["claude", "update"], ["claude", ""]], kept
 
 
+# the header's two readouts of the plan's use: what each reads and the
+# colour it is in, by name (None: not shown)
+USAGE = """(function(p) {
+    const hue = c => ['coolant', 'uranium', 'hazard', 'accent', 'engraving'].find(n => Qt.colorEqual(c, Colours[n])) || String(c);
+    const read = n => { const t = root.find(p, 'objectName', n); return t && t.visible ? [t.text, hue(t.color)] : null; };
+    return [read('usage5h'), read('usage7d')];
+})(%s)""" % (PANE % "plate")
+
+
+def check_usage_is_read_by_its_pace(rig):
+    """The header reads how much of the week's allowance is used whether or not the plan has a five hours' limit (the CLI names only the limits there are), the fullest of the week's limits where it names more than one, each readout in the colour of whether it will last at this pace: teal, green, amber, red. A window that has only just started over is not called by its first few per cent, and one with no time told is dim until it is nearly out."""
+    import time
+    day = 86400
+
+    def told(windows, want):
+        now = time.time()
+        for w in windows.values():
+            if "left" in w:
+                w["resetsAt"] = int(now + w.pop("left"))
+        assert rig.probe("Assistant.code.send(%s)" % json.dumps("quota " + json.dumps(windows))) is True
+        rig.wait_probe("Assistant.code.log.count > 0 && !Assistant.code.busy && Assistant.code.log.get(Assistant.code.log.count - 1).body", "Counted.", 15)
+        rig.wait_for(lambda: rig.probe(USAGE) == want, 5, what="%r for %r (it reads %r)" % (want, windows, rig.probe(USAGE)))
+
+    with scene(rig):
+        open_plate(rig, "code")
+        # a tenth used with a day to go: no way to run out. No five hours
+        told({"seven_day": {"utilization": 0.1, "left": day}}, [None, ["7D 10%", "coolant"]])
+        # at an even pace it lasts; the five hours nearly over, hardly used
+        told({"seven_day": {"utilization": 0.4, "left": 3.5 * day}, "five_hour": {"utilization": 0.2, "left": 1800}}, [["5H 20%", "coolant"], ["7D 40%", "uranium"]])
+        # the fuller of the week's two, a little ahead of its time; the
+        # five hours not named any more
+        told({"seven_day": {"utilization": 0.3, "left": 3.5 * day}, "seven_day_overage_included": {"utilization": 0.55, "left": 3.5 * day}}, [None, ["7D 55%", "hazard"]])
+        # three quarters gone with more than half the week to go
+        told({"seven_day": {"utilization": 0.51, "left": 4.3 * day}, "seven_day_overage_included": {"utilization": 0.76, "left": 4.3 * day}}, [None, ["7D 76%", "accent"]])
+        # just started over: three per cent in the first hours is no pace
+        told({"seven_day": {"utilization": 0.03, "left": 6.9 * day}}, [None, ["7D 3%", "coolant"]])
+        # no time told: dim, and red only when nearly out
+        told({"seven_day": {"utilization": 0.5}}, [None, ["7D 50%", "engraving"]])
+        told({"seven_day": {"utilization": 0.95}}, [None, ["7D 95%", "accent"]])
+        # the tip says when it starts over and what the pace comes to
+        tip = rig.probe("(function(u) { return u.tip(0.4, Date.now() / 1000 + 3.5 * 86400, 7 * 86400, \"the week's\"); })(root.find(%s, 'objectName', 'usage7d').parent)" % (PANE % "plate"))
+        assert tip.startswith("40% of the week's allowance is used. It starts over in 3d 1") and "comes to 80% by then: it should last." in tip, tip
+
+
 def check_message_queued_behind_a_slow_turn(rig):
     """A message sent while a turn runs waits for it, then gets its own reply."""
     with scene(rig):
