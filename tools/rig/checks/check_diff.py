@@ -75,6 +75,12 @@ def check_two_files_side_by_side(rig):
     rig.probe("ChannelCheck.unified = false")
     rig.wait_probe("%s.rows" % M, 5)
 
+    # two folders: each file gets a title row with its whole path
+    _write(os.path.join(rig.home, "cc2", "a.txt"), "alpha\n")
+    assert _compare(rig, "open", os.path.dirname(a), os.path.join(rig.home, "cc2")) == "ready"
+    titles = [r for r in _rows(rig) if r["kind"] == "file"]
+    assert titles and titles[0]["leftText"] == a, titles
+
     after = [(os.stat(p).st_mtime_ns, open(p).read()) for p in (a, b)]
     assert after == before, "a file was written"
     assert not rig.log_errors(since=mark)

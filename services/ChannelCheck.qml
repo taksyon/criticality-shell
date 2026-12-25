@@ -12,7 +12,7 @@ import Criticality
 // it (HEAD unless another is named). The comparing is git's and the
 // DiffModel's, off the GUI thread; it runs only while the window is open,
 // and neither file is ever written.
-//   crit-shell ipc call diff toggle | open <a> [b] | revision <file> <rev> | close
+//   crit-shell ipc call diff toggle | open <a> <b> | revision <file> <rev> | close
 Singleton {
     id: root
 

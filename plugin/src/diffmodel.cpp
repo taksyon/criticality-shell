@@ -230,8 +230,6 @@ QString unquote(QString s)
         s.truncate(tab);
     if (s.startsWith(u'"') && s.endsWith(u'"') && s.size() >= 2)
         s = s.mid(1, s.size() - 2);
-    if (s.startsWith(QLatin1String("a/")) || s.startsWith(QLatin1String("b/")))
-        s = s.mid(2);
     return s;
 }
 
@@ -401,7 +399,8 @@ void work(const QString &left, const QString &right, const QString &revision, co
 {
     const QStringList common{QStringLiteral("-c"), QStringLiteral("core.quotePath=false")};
     const QStringList opts{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"), QStringLiteral("--no-textconv"),
-                           QStringLiteral("-U99999999")};
+                           // no a/ and b/: an absolute path keeps its first slash
+                           QStringLiteral("--no-prefix"), QStringLiteral("-U99999999")};
     const QFileInfo li(left);
     if (!li.exists()) {
         out.status = QStringLiteral("error");
@@ -465,6 +464,13 @@ void work(const QString &left, const QString &right, const QString &revision, co
     } else {
         parse(r.out, out, cancel);
         out.status = QStringLiteral("ready");
+        // git --no-index prints an absolute path without its first slash
+        if (!right.isEmpty())
+            for (Row &t : out.split)
+                if (t.kind == DiffModel::File)
+                    for (QString *p : {&t.l, &t.r})
+                        if (!p->isEmpty() && !p->startsWith(u'/') && QFileInfo(left).isAbsolute())
+                            p->prepend(u'/');
     }
     out.one = unify(out.split);
     out.splitStarts = startsOf(out.split);
