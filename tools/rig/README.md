@@ -56,8 +56,8 @@ checks that share one) and runs N of them at a time, the groups that took
 longest last time first, so that a long group does not start last and
 run on alone at the end. The lines of different groups then come mixed.
 Without `-j` the runner picks it: on the charger half the processors,
-a rig for every 3 GB of memory, 8 at the most (past that the longest
-file, check_windows, is the whole run); on battery 2 (some chargers drop
+a rig for every 2 GB of memory, 12 at the most (past that, timing
+checks begin to fail for the load); on battery 2 (some chargers drop
 out under a heavy run). Each runner that brings rigs up holds a rig slot
 while it runs (a lock file in `~/.cache/criticality-rig/slots`,
 `$RIG_SLOTS_DIR`), `$RIG_SLOTS` of them on the machine (default: the

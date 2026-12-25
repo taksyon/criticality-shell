@@ -10,7 +10,7 @@
     tools/rig/run --keep ...         leave a failed check's scratch dir
     tools/rig/run -j 3 ...           three rigs side by side (without -j:
                                      2 on battery; on the charger half
-                                     the processors, 8 at the most)
+                                     the processors, 12 at the most)
     tools/rig/run --smoke            a quick look at the whole shell
                                      (changed.SMOKE): about 20 s
     tools/rig/run --changed [BASE]   only the checks the files changed
@@ -568,14 +568,15 @@ def memory_gb():
 def default_jobs():
     """How many rigs side by side when -j isn't given: on battery 2 (some
     chargers drop out under a heavy run, and a battery run is a short
-    one); on the charger half the processors, a rig for every 3 GB of
-    memory, 8 at the most (past that the longest file, check_windows,
-    is the whole run)."""
+    one); on the charger half the processors, a rig for every 2 GB of
+    memory, 12 at the most. (Measured on 24 processors and 30 GB: a whole
+    run took 7:40 at 8 rigs, 5:28 at 12 and 4:43 at 16, where timing
+    checks began to fail for the load; a rig holds about 1.5 GB.)"""
     cpus = max(1, (os.cpu_count() or 2) // 2)
     if not on_charger():
         return min(2, cpus)
     mem = memory_gb()
-    return max(1, min(8, cpus, mem // 3 if mem else 8))
+    return max(1, min(12, cpus, mem // 2 if mem else 12))
 
 
 def slot_count():
@@ -651,7 +652,7 @@ def main():
     ap.add_argument("--list", action="store_true", help="name the checks and do nothing")
     ap.add_argument("--keep", action="store_true", help="leave a failed check's scratch dir and print where it is")
     ap.add_argument("-j", "--jobs", type=int, default=None,
-                    help="how many rigs to run side by side (default: 2 on battery; on the charger half the processors, 8 at the most)")
+                    help="how many rigs to run side by side (default: 2 on battery; on the charger half the processors, 12 at the most)")
     ap.add_argument("--smoke", action="store_true", help="a quick look at the whole shell: changed.SMOKE, about 20 s")
     ap.add_argument("--results", help="where failures leave their screenshot and log (default: a new dir under $TMPDIR)")
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
