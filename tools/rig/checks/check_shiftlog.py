@@ -425,6 +425,42 @@ def check_order_summary(rig):
         _shut(rig)
 
 
+def check_overview_groups(rig):
+    """The OVERVIEW tab after TAGS: the orders in groups by their titles'
+    start before the ':' (OTHER for the rest), or by shiftlog.groups when
+    it names some; a heading's click folds its group and opens it again;
+    a line's click shows its card on TAGS."""
+    _fresh(rig, [{"title": "panels: the clock drifts"}, {"title": "shift log: tag summary"},
+                 {"title": "Panels: fan rattles", "open": False, "closed": 1797990000000}, {"title": "buy milk"}])
+    mark = rig.mark()
+    groups = PANE + ".overview.map(g => [g.name, g.orders.map(o => o.id).sort()])"
+    try:
+        win = _open(rig)
+        rig.click(*_at(rig, win, "rackTab-overview"))
+        rig.wait_probe(PANE + ".rackTab", "overview")
+        rig.wait_probe(groups, [["PANELS", ["o0", "o2"]], ["SHIFT LOG", ["o1"]], ["OTHER", ["o3"]]])
+        assert rig.spot("objectName", "card-o0", top=PANE) is None
+        group = "root.find(%s, 'objectName', 'overview-PANELS')" % PANE
+        rig.click(*_at(rig, win, "overviewHead", top=group))
+        rig.wait_probe("ShiftLog.folded['PANELS']", True)
+        rig.wait_probe("root.find(%s, 'objectName', 'overviewLine-o0') === null" % PANE, True)
+        rig.click(*_at(rig, win, "overviewHead", top=group))
+        rig.wait_probe("ShiftLog.folded['PANELS']", False)
+        # the groups the settings name, in their order
+        rig.probe("Config.shiftlog.groups = ['shift log', 'panels']")
+        rig.wait_probe(groups, [["SHIFT LOG", ["o1"]], ["PANELS", ["o0", "o2"]], ["OTHER", ["o3"]]])
+        rig.probe("Config.shiftlog.groups = ['shift log']")
+        rig.wait_probe(groups, [["SHIFT LOG", ["o1"]], ["OTHER", ["o0", "o2", "o3"]]])
+        rig.click(*_at(rig, win, "overviewLine-o1"))
+        rig.wait_probe(PANE + ".rackTab", "tags")
+        rig.wait_for(lambda: rig.spot("objectName", "card-o1", top=PANE) is not None, what="the card on TAGS")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Config.shiftlog.groups = []")
+        rig.probe(PANE + " && (%s.rackTab = 'tags')" % PANE)
+        _shut(rig)
+
+
 def check_note_time_and_edit(rig):
     """A time at the front of the line is marked while it is one; the note is stamped with it; a click on a note changes it."""
     _fresh(rig)

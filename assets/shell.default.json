@@ -342,6 +342,9 @@
         "subscriptions": [],
         "refresh": 30
     },
+    "shiftlog": {
+        "groups": []
+    },
     "clock": {
         "zones": []
     },

@@ -55,6 +55,7 @@ Singleton {
     readonly property alias nightLight: adapter.nightLight
     readonly property alias updates: adapter.updates
     readonly property alias calendar: adapter.calendar
+    readonly property alias shiftlog: adapter.shiftlog
     readonly property alias terminal: adapter.terminal
     readonly property alias battery: adapter.battery
     readonly property alias emoji: adapter.emoji
@@ -1370,6 +1371,15 @@ Singleton {
                 // Minutes between fetches of the subscriptions (5 at the
                 // least).
                 property int refresh: 30
+            }
+
+            // the shift log's window (modules/shiftlog)
+            property JsonObject shiftlog: JsonObject {
+                // The groups of the OVERVIEW tab, by the start of a work
+                // order's title before its first `:` ("panels" takes
+                // "panels: the clock drifts"), case ignored, in this order.
+                // Empty: a group for every start the titles have.
+                property list<string> groups: []
             }
 
             // the clock panel: world clocks beside the month

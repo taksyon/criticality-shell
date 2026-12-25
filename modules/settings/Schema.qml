@@ -631,6 +631,10 @@ QtObject {
                                     ]
                                 }),
                                 sp("calendar.refresh", "Subscription refresh", "Minutes between fetches of the subscriptions.", 5, 1440, 5, "min"),
+                                ls("shiftlog.groups", "Shift log groups", "The groups of the shift log's OVERVIEW, by what a work order's title starts with before its first colon (panels for \"panels: …\"). Empty: one for every start the titles have.", {
+                                    ordered: true,
+                                    hint: "title prefix"
+                                }),
                                 f("json", "clock.zones", "World clocks", "Zones on the clock panel, as JSON: [{ \"label\": \"Tokyo\", \"tz\": \"Asia/Tokyo\" }], tz from the TZ database.", {
                                     hint: "[{ \"label\": …, \"tz\": … }]"
                                 })

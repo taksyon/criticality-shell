@@ -899,6 +899,18 @@ reminders. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`.
 
 <!-- /keys -->
 
+## shiftlog
+
+The shift log's window (`crit-shell ipc call shiftlog toggle`): its
+OVERVIEW tab groups the work orders by the start of their titles.
+
+<!-- keys shiftlog -->
+| Key | Default | What it does |
+|---|---|---|
+| `groups` | `[]` | The groups of the OVERVIEW tab, by the start of a work order's title before its first `:` ("panels" takes "panels: the clock drifts"), case ignored, in this order. Empty: a group for every start the titles have. |
+
+<!-- /keys -->
+
 ## clock
 
 The clock panel's world clocks and wake alarms. Wake alarms are set on the

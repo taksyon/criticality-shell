@@ -627,6 +627,40 @@ Singleton {
         return orders.slice().sort((a, b) => a.open !== b.open ? (a.open ? -1 : 1) : a.open ? (rank(b.priority) - rank(a.priority) || b.created - a.created) : b.closed - a.closed);
     }
 
+    // ---- the overview ----------------------------------------------------
+    // what a title is about: its start before the first ":" ("panels" of
+    // "panels: the clock drifts"), "" for a title with none
+    function about(title: string): string {
+        const at = (title ?? "").indexOf(":");
+        return at > 0 ? title.slice(0, at).trim() : "";
+    }
+    // The orders given, in the OVERVIEW's groups [{ name, orders }]: the
+    // settings' groups (shiftlog.groups) in their order, or with none set
+    // every start the titles have, A to Z; then OTHER, for the titles no
+    // group takes. A group with no orders is left out.
+    function groupsOf(list: var): var {
+        const named = Config.shiftlog.groups.map(g => String(g).trim()).filter(g => g !== "");
+        const names = named.length > 0 ? named : [...new Set(list.map(o => about(o.title).toLowerCase()).filter(a => a !== ""))].sort();
+        const out = names.map(n => ({
+                    name: n.toUpperCase(),
+                    orders: list.filter(o => about(o.title).toLowerCase() === n.toLowerCase())
+                }));
+        const taken = new Set(names.map(n => n.toLowerCase()));
+        out.push({
+            name: "OTHER",
+            orders: list.filter(o => !taken.has(about(o.title).toLowerCase()))
+        });
+        return out.filter(g => g.orders.length > 0);
+    }
+    // the OVERVIEW's groups folded shut, by name: kept while the shell
+    // runs, through the window closing
+    property var folded: ({})
+    function fold(name: string): void {
+        const next = Object.assign({}, folded);
+        next[name] = !next[name];
+        folded = next;
+    }
+
     // ---- the window ------------------------------------------------------
     function show(k: string): void {
         if (/^\d{4}-\d\d-\d\d$/.test(k ?? ""))

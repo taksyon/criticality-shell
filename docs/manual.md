@@ -1589,11 +1589,25 @@ ringing.
   <text>` writes or changes it afterwards, on a cleared order too (`""`
   takes it off). `report <which>` prints its line, when it was hung and
   cleared, the time it took and the summary. On a cleared card the
-  **REPORT** key (lit cyan once a summary is written) opens a
+  **REPORT** key (a clipboard with a tick beside HANG TAG, lit cyan once
+  a summary is written) opens a
   COMPLETION REPORT under its keys: the time it took from hung to
   cleared (TOOK 3 D 4 H), worked out from the order's own times, and
   the summary. Its pencil opens the summary to write: Ctrl+Enter or
   SAVE keeps it, Escape or CANCEL leaves it as it was.
+
+  Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
+  broad view of every order as one line (its priority's colour, the
+  title, its priority or CLEARED and its ID), in groups by what the title
+  is about, its start before the first colon (`panels: the clock drifts`
+  goes under PANELS, shown as `the clock drifts`). With
+  `shiftlog.groups` empty (Settings, Calendar, Shift log groups) every
+  start the titles have is a group, A to Z; name groups there and only
+  those are kept, in your order. Titles no group takes go under OTHER.
+  A click on a group's heading folds it shut or opens it (kept while
+  the shell runs); its heading counts the open orders and all of them.
+  A click on a line shows its card on TAGS, lit. A search narrows the
+  overview too.
 
   The first time in a login session the window floats (it opens
   floating), it is a clipboard's shape: standing up, 9 by 12.5, most of

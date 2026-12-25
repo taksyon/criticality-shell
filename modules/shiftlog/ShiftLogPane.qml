@@ -41,6 +41,10 @@ import qs.modules.settings
 //     good, and its REPORT key opens what was done and how long it took
 //     (from hung to cleared), with a pencil to write that summary. A hanging card has a small SCRAP of its own, held too, for
 //     one hung by mistake.
+// Over the cards, TAGS and OVERVIEW: the overview has every order as a
+// line, in groups by what its title is about (its start before the
+// first ":", or the groups set in shiftlog.groups), a click on a group's
+// heading folding it shut, a click on a line showing its card.
 // From the launcher, `:log fixed the dongle` writes a note on today's
 // page and `:wo replace the fan` hangs a card (`:wo --urgent replace the
 // fan` an urgent one). `:wo --search fan` lists the open orders that hold
@@ -178,6 +182,10 @@ Item {
         else
             page.forceActiveFocus();
     }
+    // the rack's tab: "tags", the cards, or "overview", every order a line
+    // in groups by what its title is about (ShiftLog.groupsOf)
+    property string rackTab: "tags"
+    readonly property var overview: rackTab === "overview" ? ShiftLog.groupsOf(cards) : []
     // A cleared card's report, opened by its REPORT key (one at a time):
     // what was done and how long it took. `summing`: the card whose
     // summary is being written, kept here as `changing` is.
@@ -213,6 +221,12 @@ Item {
     function reveal(): void {
         if (ShiftLog.sought === "")
             return;
+        // (the cards are on the TAGS tab)
+        if (rackTab !== "tags") {
+            rackTab = "tags";
+            Qt.callLater(win.reveal);
+            return;
+        }
         // (a search here that hides it is put away first)
         if (searching && !cards.some(o => o.id === ShiftLog.sought)) {
             search(false);
@@ -1023,11 +1037,161 @@ Item {
             // a card's width: the cards of a row share the rack's
             readonly property real cardWidth: Math.floor((width - win.rackGap * (win.rackColumns - 1)) / win.rackColumns)
 
-            height: Math.max(rackList.height, Tokens.t(60))
+            height: rackTabs.height + Tokens.t(12) + Math.max(win.rackTab === "tags" ? rackList.height : overviewList.height, Tokens.t(60))
+
+            // TAGS | OVERVIEW
+            Row {
+                id: rackTabs
+
+                spacing: Tokens.t(6)
+
+                Repeater {
+                    model: [
+                        {
+                            key: "tags",
+                            name: "TAGS"
+                        },
+                        {
+                            key: "overview",
+                            name: "OVERVIEW"
+                        }
+                    ]
+
+                    SetButton {
+                        required property var modelData
+                        objectName: "rackTab-" + modelData.key
+                        text: modelData.name
+                        tone: Colours.coolant
+                        glyph: win.rackTab === modelData.key ? "radio_button_checked" : "radio_button_unchecked"
+                        onClicked: {
+                            if (win.rackTab === modelData.key)
+                                return;
+                            win.rackTab = modelData.key;
+                            Sounds.play("tab");
+                        }
+                    }
+                }
+            }
+
+            // ---- the overview: a group a title prefix, folded by a click
+            // on its heading; a click on a line shows its card
+            Column {
+                id: overviewList
+
+                objectName: "overviewList"
+                visible: win.rackTab === "overview"
+                y: rackTabs.height + Tokens.t(12)
+                width: rack.width
+                spacing: Tokens.t(14)
+
+                Repeater {
+                    model: win.overview
+
+                    Column {
+                        id: og
+
+                        required property var modelData
+                        readonly property bool shut: ShiftLog.folded[modelData.name] === true
+
+                        objectName: "overview-" + modelData.name
+                        width: overviewList.width
+                        spacing: Tokens.t(4)
+
+                        // > PANELS ------------------------------ [02/05]
+                        Item {
+                            objectName: "overviewHead"
+                            width: parent.width
+                            height: Tokens.t(26)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: ogMouse.containsMouse ? Colours.surface0 : "transparent"
+                            }
+                            Rectangle {
+                                width: Tokens.t(3)
+                                height: parent.height
+                                color: Colours.coolant
+                            }
+                            Icon {
+                                id: ogChevron
+
+                                x: Tokens.t(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: og.shut ? "chevron_right" : "expand_more"
+                                size: Tokens.ti(16)
+                                color: Colours.coolant
+                            }
+                            Txt {
+                                id: ogName
+
+                                anchors.left: ogChevron.right
+                                anchors.leftMargin: Tokens.t(6)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, ogTally.x - x - Tokens.t(40))
+                                elide: Text.ElideRight
+                                text: og.modelData.name
+                                label: true
+                                color: Colours.bright
+                                font.pixelSize: Tokens.font.small
+                                font.letterSpacing: Tokens.font.trackingWide
+                            }
+                            Rectangle {
+                                anchors.left: ogName.right
+                                anchors.leftMargin: Tokens.t(12)
+                                anchors.right: ogTally.left
+                                anchors.rightMargin: Tokens.t(12)
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: 1
+                                color: Colours.alpha(Colours.coolant, 0.4)
+                            }
+                            // open / all
+                            Txt {
+                                id: ogTally
+
+                                objectName: "overviewTally"
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.t(8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: og.modelData.orders.filter(o => o.open).length + " OPEN · " + og.modelData.orders.length
+                                label: true
+                                color: Colours.coolant
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            MouseArea {
+                                id: ogMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    ShiftLog.fold(og.modelData.name);
+                                    Sounds.play("tick");
+                                }
+                            }
+                        }
+                        Flow {
+                            visible: !og.shut
+                            width: parent.width
+                            spacing: Tokens.t(4)
+
+                            Repeater {
+                                model: og.shut ? [] : og.modelData.orders
+
+                                OverviewLine {
+                                    width: win.rackColumns > 1 ? Math.floor((overviewList.width - Tokens.t(4) * (Math.min(win.rackColumns, 2) - 1)) / Math.min(win.rackColumns, 2)) : overviewList.width
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             Column {
                 id: rackList
 
+                visible: win.rackTab === "tags"
+                y: rackTabs.height + Tokens.t(12)
                 width: rack.width
                 spacing: Tokens.t(20)
 
@@ -1095,12 +1259,77 @@ Item {
             // (standing up: the groups say it themselves)
             Txt {
                 x: (rack.width - width) / 2
-                y: Tokens.t(24)
-                visible: win.cards.length === 0 && !win.grouped
+                y: rackTabs.height + Tokens.t(36)
+                visible: win.cards.length === 0 && (!win.grouped || win.rackTab === "overview")
                 text: win.searching && win.words.trim() !== "" ? "NONE FOUND" : "NO WORK ORDERS"
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.small
+            }
+        }
+    }
+
+    // An order's line on the OVERVIEW: its priority's colour in a band, the
+    // title without what it is about (the group says that), its state and
+    // its id. A click shows its card on the TAGS tab, lit.
+    component OverviewLine: Item {
+        id: ol
+
+        required property var modelData
+        readonly property color tone: modelData.open ? win.prioColour(modelData.priority) : Colours.label
+        readonly property string rest: {
+            const a = ShiftLog.about(modelData.title);
+            return a !== "" ? modelData.title.slice(modelData.title.indexOf(":") + 1).trim() : modelData.title;
+        }
+
+        objectName: "overviewLine-" + modelData.id
+        height: Tokens.t(26)
+        opacity: modelData.open ? 1 : 0.6
+
+        CutBox {
+            anchors.fill: parent
+            br: Tokens.t(6)
+            color: olMouse.containsMouse ? Colours.surface0 : Colours.base
+            borderColor: olMouse.containsMouse ? ol.tone : Colours.edge
+        }
+        Rectangle {
+            x: 1
+            y: 1
+            width: Tokens.t(5)
+            height: parent.height - 2
+            color: Colours.alpha(ol.tone, ol.modelData.open ? 0.85 : 0.3)
+        }
+        Txt {
+            x: Tokens.t(14)
+            anchors.verticalCenter: parent.verticalCenter
+            width: olState.x - x - Tokens.t(10)
+            elide: Text.ElideRight
+            text: ol.rest
+            color: ol.modelData.open ? Colours.bright : Colours.text
+            font.pixelSize: Tokens.font.small
+            font.strikeout: !ol.modelData.open
+        }
+        Txt {
+            id: olState
+
+            anchors.right: parent.right
+            anchors.rightMargin: Tokens.t(10)
+            anchors.verticalCenter: parent.verticalCenter
+            text: (ol.modelData.open ? win.prioName(ol.modelData.priority) : "CLEARED") + "  " + ol.modelData.id
+            label: true
+            color: ol.tone
+            font.family: Tokens.font.mono
+            font.pixelSize: Tokens.font.tiny
+        }
+        MouseArea {
+            id: olMouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Sounds.play("tab");
+                ShiftLog.sought = ol.modelData.id;
             }
         }
     }
@@ -1747,14 +1976,16 @@ Item {
                     }
                 }
                 // a cleared one's report: what was done and the time it
-                // took (lit when a summary is written)
+                // took (lit when a summary is written; a key with no word,
+                // to keep the row on one line in the narrowest card)
                 SetButton {
                     objectName: "cardReport"
                     visible: !card.modelData.open
-                    text: "REPORT"
+                    width: Tokens.t(30)
+                    Accessible.name: "REPORT"
                     glyph: win.reading === card.modelData.id ? "expand_less" : "assignment_turned_in"
                     tone: (card.modelData.summary ?? "") !== "" ? Colours.coolant : Colours.label
-                    tip: "What was done, and how long it took"
+                    tip: "REPORT: what was done, and how long it took"
                     onClicked: win.readReport(card.modelData.id)
                 }
                 // scrapping a cleared one is held, so a slip doesn't lose it
