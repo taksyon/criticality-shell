@@ -2651,7 +2651,10 @@ shows), `5H` the five hours', when the plan has such a limit, and, when
 a model has a weekly limit of its own that is fuller than the whole
 week's, that one too, which may run out first: `FABLE 80%`, named after
 the model once a request on it has counted toward it (`LIMIT` until
-then). Each is in the colour of whether it will last until it starts
+then; the CLI names such a limit only by an id, and the name learned for
+it is kept with the conversations, so it holds after a restart), or at
+once where the CLI's own name for the limit says the model
+(`seven_day_sonnet`). Each is in the colour of whether it will last until it starts
 over, at the pace it has been used at since it last did: teal when there
 is no way it runs out, green when it should last, amber when it more
 likely than not runs out first, red when it very likely does, or is out.

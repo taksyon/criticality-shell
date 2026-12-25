@@ -136,8 +136,12 @@ Singleton {
     property real usedOwn: -1
     property real resetsOwn: 0
     property real sinceOwn: 0
-    // whose it is, as "FABLE": the model a request that counted toward it
-    // ran on ("" not known yet); by scope, as requests claim them
+    // whose it is, as "FABLE": the model a window names (seven_day_opus),
+    // or the one a request that counted toward the scope ran on ("" not
+    // known yet). Scopes are learned as requests claim them, and kept in
+    // the state file: an event names a scope only by its id, and after a
+    // restart it may be a while before a request on that model claims
+    // it again.
     property string ownName: ""
     property var scopeNames: ({})
     // when each starts over, epoch seconds (0: not known)
@@ -214,20 +218,24 @@ Singleton {
             if (!k.startsWith("seven_day") || w[k]?.utilization === undefined)
                 continue;
             times.push(Number(w[k].resetsAt ?? 0));
+            // (a window kept for a model has its name: seven_day_sonnet)
+            const named = k.slice("seven_day_".length);
             if (k !== "seven_day" && (!own || Number(w[k].utilization) > own.used))
                 own = {
                     used: Number(w[k].utilization),
                     resets: Number(w[k].resetsAt ?? 0),
-                    name: ""
+                    name: named !== "" && models.includes(named) ? named.toUpperCase() : ""
                 };
         }
         const scopes = info.usageScopes ?? {};
         // (a scope this request counted toward is its model's)
         const m = /^claude-([a-z]+)/.exec(String(model));
-        if (scopes.claimed?.usage_scope && m && scopeNames[scopes.claimed.usage_scope] !== m[1].toUpperCase())
+        if (scopes.claimed?.usage_scope && m && scopeNames[scopes.claimed.usage_scope] !== m[1].toUpperCase()) {
             scopeNames = Object.assign({}, scopeNames, {
                 [scopes.claimed.usage_scope]: m[1].toUpperCase()
             });
+            save();
+        }
         const listed = Object.entries(scopes.others ?? {}).map(([id, sc]) => Object.assign({
                 usage_scope: id
             }, sc));
@@ -3255,7 +3263,8 @@ Singleton {
         // each tab open, by its key; `tabs` names them
         const out = {
             tabs: openTabs,
-            tab: lastTab
+            tab: lastTab,
+            scopes: scopeNames
         };
         for (const c of channels)
             if (c.opened)
@@ -3345,6 +3354,15 @@ Singleton {
                     c.folder = c.tools ? String(was?.prefs?.folder ?? "") : "";
                     c.label = c.tools ? root.cleanLabel(String(was?.prefs?.label ?? "")) : "";
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
+                }
+                // the models' own limits, by scope, as requests claimed
+                // them (one claimed before this file was read is newer)
+                if (j.scopes && typeof j.scopes === "object") {
+                    const names = {};
+                    for (const id in j.scopes)
+                        if (typeof j.scopes[id] === "string" && j.scopes[id] !== "")
+                            names[id] = j.scopes[id];
+                    root.scopeNames = Object.assign(names, root.scopeNames);
                 }
                 // (a tab closed since: the first code tab)
                 if (j.tab === "chat" || root.pool.includes(j.tab))

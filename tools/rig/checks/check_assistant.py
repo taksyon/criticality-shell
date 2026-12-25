@@ -743,6 +743,46 @@ def check_usage_is_read_by_its_pace(rig):
                   " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; })()")
 
 
+USAGE_RESET = ("(function() { Assistant.used5h = -1; Assistant.used7d = -1; Assistant.resets5h = 0; Assistant.resets7d = 0; Assistant.since5h = 0; Assistant.since7d = 0;"
+               " Assistant.usedOwn = -1; Assistant.resetsOwn = 0; Assistant.sinceOwn = 0; Assistant.ownName = ''; Assistant.scopeNames = {}; })()")
+
+
+def check_own_limit_keeps_its_model_name(rig):
+    """A model's own weekly limit reads that model's name (FABLE 95%), and LIMIT only while nothing names it: a scope a request on Fable claimed keeps its name in the state file, so after a restart, with the next events from Opus listing it only by its id, it still reads FABLE; a window kept for a model (seven_day_sonnet) is named at once."""
+    import time
+    when = int(time.time() + 4 * 86400)
+
+    def told(scopes, want, windows=None):
+        info = {"status": "allowed", "unifiedWindows": dict({"seven_day": {"utilization": 0.5, "resetsAt": when}}, **(windows or {})), "usageScopes": scopes}
+        assert rig.probe("Assistant.code.send(%s)" % json.dumps("quota " + json.dumps(info))) is True
+        rig.wait_probe("!Assistant.code.busy && Assistant.code.log.count > 0 && Assistant.code.log.get(Assistant.code.log.count - 1).body", "Counted.", 15)
+        rig.wait_for(lambda: (rig.probe(USAGE)[2] or [None])[0] == want, 5, what="%r (it reads %r)" % (want, rig.probe(USAGE)))
+
+    with scene(rig):
+        rig.probe(USAGE_RESET)
+        open_plate(rig, "code")
+        rig.probe("Assistant.code.pickModel = 'fable'")
+        # listed among the others before any request has claimed it
+        told({"others": {"f4b1": {"utilization": 0.9, "resets_at": when}}}, "LIMIT 90%")
+        # a request on Fable claims it, and the name is kept
+        told({"claimed": {"usage_scope": "f4b1", "utilization": 0.94, "resets_at": when}}, "FABLE 94%")
+        rig.wait_for(lambda: (rig.read_state("assistant.json") or {}).get("scopes") == {"f4b1": "FABLE"}, 10,
+                     what="the scope's name in assistant.json (%r)" % ((rig.read_state("assistant.json") or {}).get("scopes"),))
+        rig.probe("(function() { Assistant.code.pickModel = ''; Assistant.code.clear(); Assistant.save(); })()")
+        shut_plate(rig)
+        rig.restart_shell("TERM")
+        rig.wait_probe("Assistant.loaded", True, 15)
+        assert rig.probe("Assistant.scopeNames") == {"f4b1": "FABLE"}, rig.probe("Assistant.scopeNames")
+        open_plate(rig, "code")
+        # back on Opus, the scope comes only by its id
+        told({"others": {"f4b1": {"utilization": 0.95, "resets_at": when}}}, "FABLE 95%")
+        tip = rig.probe("root.find(%s, 'objectName', 'usageOwn').tip" % (PANE % "plate"))
+        assert tip.startswith("95% of FABLE's own weekly allowance is used."), tip
+        # a window that names its model, fuller still
+        told({}, "SONNET 97%", windows={"seven_day_sonnet": {"utilization": 0.97, "resetsAt": when}})
+        rig.probe(USAGE_RESET)
+
+
 def check_message_queued_behind_a_slow_turn(rig):
     """A message sent while a turn runs waits for it, then gets its own reply."""
     with scene(rig):
