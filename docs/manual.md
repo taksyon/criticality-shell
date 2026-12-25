@@ -2381,7 +2381,7 @@ one), made by ffmpeg away from the panel and kept in
 time, so a changed video gets a new one; posters not looked at in a month
 are thrown away. ffmpeg reads only the video file itself: a file named as a
 video that is really a playlist, a concat list or a stream description
-gets no poster rather than one made from what it names. A click on its head (**PREVIEW**, or **POSTER**) folds it
+gets no poster rather than one made from what it names. A click on its head (**PREVIEW**, **POSTER**, or for a PDF **PAGE n/N**) folds it
 to that head, and again opens it; the choice is kept (`files.preview`).
 Folded, while the window is away, or on any other file, it reads nothing
 and runs no ffmpeg. A PDF shows its first page, drawn by poppler's

@@ -199,7 +199,10 @@ printf "%s\\n" "$out"
     // file, the page and the size, into a folder made afresh (mktemp:
     // nothing can be planted in it) and renamed over its name (-T: never
     // into a folder or through a link). The newest 200 pages are kept, and
-    // none not looked at in a month. Stopped, it stops its pdftocairo.
+    // none not looked at in a month. Stopped, it stops its pdftocairo; c
+    // and t are emptied before the trap is set, since c held pdfinfo's
+    // status (kill 0 would stop the whole process group) and t a tool's
+    // name (rm would take a file of that name).
     // The exit says what went wrong (onExited below).
     readonly property string pageScript: `
 d="$1" src="$2" n="$3" p="$4"
@@ -221,8 +224,9 @@ if [ ! -s "$out" ] || [ -L "$out" ]; then
   find "$d" -maxdepth 1 -name "*.png" -mtime +30 -delete 2>/dev/null
   find "$d" -maxdepth 1 -name "*.png" -printf "%T@ %p\\n" | sort -rn | tail -n +201 | cut -d" " -f2- | xargs -r -d "\\n" rm -f --
   find "$d" -maxdepth 1 -name ".page.*" -mmin +60 -exec rm -rf -- {} + 2>/dev/null
+  c= t=
+  trap '[ -n "$c" ] && kill "$c" 2>/dev/null; [ -n "$t" ] && rm -rf -- "$t"; exit 143' TERM INT HUP
   t=$(mktemp -d "$d/.page.XXXXXX") || exit 3
-  trap 'kill "$c" 2>/dev/null; rm -rf -- "$t"; exit 143' TERM INT HUP
   timeout -k 2 20 pdftocairo -png -singlefile -f "$p" -l "$p" -scale-to "$n" -- "$src" "$t/page" </dev/null >/dev/null 2>&1 &
   c=$!
   wait "$c"

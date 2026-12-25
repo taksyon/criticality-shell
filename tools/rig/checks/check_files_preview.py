@@ -15,11 +15,13 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import time
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_pdf import make_pdf  # noqa: E402
-from rig import Skip, in_rig  # noqa: E402
+from rig import Skip, in_rig, static  # noqa: E402
 
 RIG = {"group": "files-preview", "timeout": 300}
 
@@ -191,7 +193,8 @@ def _png_size(path):
 def check_preview_pdf_pages_and_faults(rig):
     """A three-page PDF shows its first page (a PNG in the cache dir, no
     larger than 1024 px a side) and PAGE 1/3 in the head; Alt+PgDown turns
-    to page 2 and Alt+PgUp back; a PDF cut short shows NOT A READABLE PDF,
+    to page 2 and Alt+PgUp back to page 1 from the cache (the same file,
+    not drawn again); a PDF cut short shows NOT A READABLE PDF,
     and one locked by a password LOCKED, in a line under the icon; a
     picture beside them still shows as before."""
     mark = rig.mark()
@@ -229,6 +232,9 @@ def check_preview_pdf_pages_and_faults(rig):
         assert h > w and max(w, h) <= 1024, "page 1 drawn %dx%d" % (w, h)
         assert rig.probe(_found("filesPreviewTitle") + ".text").upper() == "PAGE 1/3"
         assert _fault_line(rig) is None
+        # (the cache's name is fixed by the page: only the file itself
+        # says it was not drawn again, a new one being renamed over it)
+        first_ino = os.stat(first).st_ino
 
         rig.key_until("alt+Page_Down", lambda: rig.probe(PV + ".pdfPage") == 2, what="Alt+PgDown to turn to page 2")
         rig.wait_probe(PV + ".stage", "ready", 20)
@@ -239,7 +245,8 @@ def check_preview_pdf_pages_and_faults(rig):
         assert rig.probe(HERE + ".currentPath") == good, "Alt+PgDown moved the cursor"
         rig.key_until("alt+Page_Up", lambda: rig.probe(PV + ".pdfPage") == 1, what="Alt+PgUp back to page 1")
         rig.wait_probe(PV + ".stage", "ready", 20)
-        assert rig.probe(PV + ".pagePicture") == first, "page 1 was not taken from the cache"
+        assert rig.probe(PV + ".pagePicture") == first, rig.probe(PV + ".pagePicture")
+        assert os.stat(first).st_ino == first_ino, "page 1 was drawn again, not taken from the cache"
 
         for path, said in ((cut, "Not a readable PDF"), (locked, "Locked: it needs a password")):
             _on(rig, d, path)
@@ -255,3 +262,59 @@ def check_preview_pdf_pages_and_faults(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("files", "close")
+
+
+QML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "modules", "files", "FilesPreview.qml")
+
+
+def _page_script():
+    """FilesPreview's pageScript as sh gets it (the template's \\ undone)."""
+    with open(QML) as f:
+        found = re.search(r"readonly property string pageScript: `(.*?)`", f.read(), re.S)
+    assert found, "no pageScript in FilesPreview.qml"
+    assert "${" not in found.group(1)
+    return found.group(1).replace("\\\\", "\\")
+
+
+@static
+def check_page_maker_stopped_before_drawing_stops_no_other():
+    """A TERM to the page maker after pdfinfo but before pdftocairo starts
+    (here: while mktemp runs, so the trap is already set) ends it alone:
+    the trap's kill must not get pdfinfo's status 0 (kill 0 would stop the
+    whole process group, the shell's own), and nothing is drawn. Run with
+    a fake pdfinfo, mktemp and pdftocairo, in a process group of its own
+    with a sentinel sleep in it."""
+    with tempfile.TemporaryDirectory() as scratch:
+        bin_dir, cache, go = (os.path.join(scratch, n) for n in ("bin", "cache", "go"))
+        os.makedirs(bin_dir)
+        src = os.path.join(scratch, "doc.pdf")
+        with open(src, "wb") as f:
+            f.write(make_pdf([(612, 792, ["One"])]))
+        fakes = {
+            "pdfinfo": 'printf "Pages:          3\\n"',
+            "pdftocairo": 'touch "%s/drawn"' % scratch,
+            # what makes the dir also stops its caller, once the sentinel is in place
+            "mktemp": 'while [ ! -e "%s" ]; do sleep 0.02; done\nmkdir "$2.made" && echo "$2.made"\nkill -TERM "$PAGE_PID"' % go,
+        }
+        for name, body in fakes.items():
+            with open(os.path.join(bin_dir, name), "w") as f:
+                f.write("#!/bin/sh\n" + body + "\n")
+            os.chmod(os.path.join(bin_dir, name), 0o755)
+        env = dict(os.environ, PATH=bin_dir + ":" + os.environ["PATH"])
+        # $$ is kept through exec: the script runs as the group's leader
+        maker = subprocess.Popen(["sh", "-c", 'PAGE_PID=$$; export PAGE_PID; exec sh -c "$0" sh "$@"', _page_script(), cache, src, "64", "1"],
+                                 env=env, process_group=0, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        sentinel = subprocess.Popen(["sleep", "30"], process_group=maker.pid)
+        try:
+            open(go, "w").close()
+            out, err = maker.communicate(timeout=10)
+            time.sleep(0.2)
+            assert sentinel.poll() is None, "the TERM's trap stopped a sibling in its process group (signal %s)" % sentinel.returncode
+            assert maker.returncode == 143, "page maker exited %s: %r %r" % (maker.returncode, out, err)
+            assert not os.path.exists(os.path.join(scratch, "drawn")), "pdftocairo ran after the TERM"
+            assert not [n for n in os.listdir(cache) if n.startswith(".page.")], "the trap left its dir: %s" % os.listdir(cache)
+        finally:
+            for p in (sentinel, maker):
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
