@@ -154,6 +154,7 @@ WINDOWS_CHECK = os.path.join(REPO, "tools", "rig", "checks", "check_windows.py")
 NOT_PLATE_TYPES = {
     "Behavior": "an animation of the window's own",
     "HyprlandFocusGrab": "the grab that makes a click elsewhere",
+    "WheelAway": "a wheel beside every plate taken as a click elsewhere, under them all",
     "IdleInhibitor": "keep awake, the control panel's",
     "Connections": "handlers, not a thing on the screen",
     "Frame": "the frame itself, under every plate",

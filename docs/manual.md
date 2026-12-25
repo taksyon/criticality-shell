@@ -2578,6 +2578,12 @@ crit-shell ipc call nix survey          # what a collection would free
 Two fingers on the touchpad move every list in the shell as far as the
 fingers go (`scroll.speed` times that), and the list coasts on when they
 lift, slowing to a stop (`scroll.coast`); fingers back on the pad catch it.
+While a plate holds the keyboard (the launcher, a pinned bar panel, the
+emoji picker and the like), Hyprland hands every wheel tick to the shell,
+wherever the pointer is: a tick over a plate goes to it as ever, and one
+beside every plate counts as a click there, once a stroke. The rest of
+that stroke does nothing, and the next one goes to the window under the
+pointer.
 Hyprland scales touchpad scrolling before the shell gets it, by
 `input:touchpad:scroll_factor` on the shell's panels and by a window rule's
 `scroll_touchpad` in its windows (the settings window, the alarm history,
@@ -4965,10 +4971,14 @@ and once more as it locks; nothing on it fades or dims. Type to search: every wo
 has to match, a match at the start of the name or of a word in it ranks
 first, and the apps you launch most come first among equals. With nothing
 typed, the list is in order of use. The arrows, Tab or Ctrl+J/K pick, Enter
-launches, Esc or a click elsewhere puts it away. It takes the keyboard while
-it's out.
+launches, Esc or a click elsewhere puts it away, and so does the wheel (or
+two fingers on the touchpad) turned anywhere beside the plates, over a
+window, say: once a stroke, and the rest of that stroke scrolls nothing,
+not the window under the pointer nor a launcher brought back meanwhile.
+The wheel over the launcher's list scrolls it as ever. It takes the
+keyboard while it's out.
 
-It remembers what you typed. Put away by Esc, a click elsewhere, its
+It remembers what you typed. Put away by Esc, a click or the wheel elsewhere, its
 shortcut, `launcher close` or the pointer leaving, it comes back with the
 same line, selected: type and it is replaced, or press Enter or an arrow
 and they work on the results for it at once. The line brings its mode back
@@ -6128,13 +6138,16 @@ item (`p`) on the screen in question:
   `isOpen` and a `hitbox` (its plate). `trays: p => [p.trayHitbox]` for
   what it puts out past its plate.
 - `wantsKeys`: the frame takes the keyboard while it says true (and holds
-  the focus grab, so a click elsewhere comes back as one).
+  the focus grab, so a click elsewhere comes back as one, and a wheel
+  beside every plate comes to the frame: `modules/drawers/WheelAway.qml`
+  takes it as a click elsewhere).
 - `dismissable` and `dismiss`, together: the close-window key's first
   step (`panels dismiss`, Super+Q) puts away what is dismissable; once
   any plate is, it calls every plate's `dismiss`. A locked plate is not
   dismissable and its `dismiss` only takes the keyboard from it, so with
   only locked plates out the key goes on to close the window.
-- `clickedAway`: how a click elsewhere puts it away; `fullscreenAway`:
+- `clickedAway`: how a click elsewhere, or a wheel stroke beside every
+  plate, puts it away; `fullscreenAway`:
   how a window going fullscreen on its screen does.
 - `sizing`: the plate can be sized by dragging its edges (see [Sizing a
   plate](#sizing-a-plate)). `p => p.isOpen ? p.sizing : null`, where the

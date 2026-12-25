@@ -369,12 +369,16 @@ PanelWindow {
     }
 
     // a click anywhere else closes a pinned popout (session, tray menu), the
-    // launcher, or raises a pinned dashboard (not a locked one)
+    // launcher, or raises a pinned dashboard (not a locked one); so does a
+    // wheel there (wheelAway below)
     // (the on-screen keyboard is let through: it types into the launcher or
     // the emoji picker. So is the cheatsheet, which lies over all this: a
     // click beside it puts only the card away, the next one the rest)
+    // (and through the rest of a wheel stroke that put them away: see
+    // WheelAway)
+    readonly property bool grabbing: wantsKeyboard || bay.held || wheelAway.swallowing
     HyprlandFocusGrab {
-        active: win.wantsKeyboard || bay.held
+        active: win.grabbing
         windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)
         // (each plate as its entry's `clickedAway` says: the bench lets
         // go of the keyboard)
@@ -903,6 +907,24 @@ PanelWindow {
             else
                 bay.show(true);
         }
+    }
+
+    // A wheel beside every plate while the grab is held is a click away
+    // too (Hyprland sends the frame the wheel wherever the pointer is
+    // then). Under everything, so a plate that takes the wheel keeps it;
+    // live only while the frame holds the grab, since only then can a
+    // wheel come from outside the input mask. (Quickshell's own `active`
+    // says whether the compositor has granted it, which a rig on sway
+    // never does.)
+    WheelAway {
+        id: wheelAway
+
+        objectName: "wheelAway"
+        anchors.fill: parent
+        z: -3
+        enabled: win.grabbing
+        mask: win.mask
+        onAway: win.everyPlate("clickedAway")
     }
 
     // (the frame, its edge strips, the special sign and the bar: under the
