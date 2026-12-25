@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "languagepool.h"
 #include "childprocess.h"
+#include "foldertrust.h"
 #include "languageclient.h"
 #include "serversetup.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QQmlEngine>
+#include <QSet>
 #include <QTimer>
 
 namespace {
@@ -115,7 +117,19 @@ bool inside(const QString &path, const QString &folder)
 
 } // namespace
 
-LanguagePool::LanguagePool(QObject *parent) : QObject(parent) {}
+LanguagePool::LanguagePool(QObject *parent) : QObject(parent)
+{
+    // trust given starts the servers of the files open in the folder (the
+    // bindings on revision ask again); trust taken back stops them
+    connect(FolderTrust::instance(), &FolderTrust::foldersChanged, this, [this] {
+        const auto clients = m_clients.values();
+        for (LanguageClient *c : clients) {
+            if (!FolderTrust::instance()->covers(c->root()))
+                retire(c);
+        }
+        bump();
+    });
+}
 
 LanguagePool::~LanguagePool()
 {
@@ -267,10 +281,15 @@ QVariantMap LanguagePool::builtInFormatters() const
     return out;
 }
 
-QString LanguagePool::rootFor(const QString &languageId, const QString &path) const
+QString LanguagePool::rootFor(const QString &languageId, const QString &given) const
 {
-    if (path.isEmpty())
-        return m_fallbackRoot;
+    FolderTrust *trust = FolderTrust::instance();
+    if (given.isEmpty())
+        return trust->realPath(m_fallbackRoot);
+    // the root is looked for from where the file really is: a link from
+    // elsewhere neither brings its own folder's markers nor borrows trust
+    const QString path = trust->realPath(given);
+    const QString fallback = trust->realPath(m_fallbackRoot);
     const Server server = serverTable().value(languageId);
     QString root = nearest(path, server.markers);
     // a crate in a workspace is served from the workspace
@@ -286,7 +305,7 @@ QString LanguagePool::rootFor(const QString &languageId, const QString &path) co
         // one by one (serversetup.h): the file's own folder
         if (languageId == QLatin1String("rust"))
             return info.isDir() ? info.absoluteFilePath() : info.absolutePath();
-        root = inside(path, m_fallbackRoot) ? QDir::cleanPath(m_fallbackRoot)
+        root = inside(path, fallback) ? fallback
                                             : (info.isDir() ? info.absoluteFilePath() : info.absolutePath());
     }
     return root;
@@ -311,6 +330,9 @@ QVariantMap LanguagePool::statusFor(const QString &languageId, const QString &pa
         out[QStringLiteral("state")] = QStringLiteral("off");
     } else if (argv.isEmpty()) {
         out[QStringLiteral("state")] = QStringLiteral("none");
+    } else if (!FolderTrust::instance()->covers(root)
+               && !criticality::findProgram(argv.first()).isEmpty()) {
+        out[QStringLiteral("state")] = QStringLiteral("held");
     } else if (LanguageClient *c = m_clients.value(keyOf(argv, root))) {
         out[QStringLiteral("state")] = c->state();
         out[QStringLiteral("serverName")] = c->serverName();
@@ -336,6 +358,18 @@ LanguageClient *LanguagePool::clientFor(const QString &languageId, const QString
     if (argv.isEmpty())
         return nullptr;
     const QString root = rootFor(languageId, path);
+    // nothing runs in a folder the user has not trusted (FolderTrust): told,
+    // once a folder and server, for the editor's line
+    if (!FolderTrust::instance()->covers(root)) {
+        if (!criticality::findProgram(argv.first()).isEmpty()) {
+            const QString seen = keyOf(argv, root);
+            if (!m_heldSeen.contains(seen)) {
+                m_heldSeen.insert(seen);
+                Q_EMIT serverHeld(languageId, QFileInfo(argv.first()).fileName(), root);
+            }
+        }
+        return nullptr;
+    }
     const QString key = keyOf(argv, root);
     if (LanguageClient *c = m_clients.value(key)) {
         // failed this session: not again until restart()
@@ -463,4 +497,25 @@ void LanguagePool::stopAll()
     const auto clients = m_clients.values();
     for (LanguageClient *c : clients)
         retire(c);
+}
+
+QVariantMap LanguagePool::trustFor(const QString &languageId, const QString &path) const
+{
+    FolderTrust *trust = FolderTrust::instance();
+    const QString root = rootFor(languageId, path);
+    QString server;
+    const QStringList argv = m_enabled ? argvFor(languageId) : QStringList();
+    if (!argv.isEmpty() && !criticality::findProgram(argv.first()).isEmpty())
+        server = QFileInfo(argv.first()).fileName();
+    QString formatter;
+    const QStringList fmt = criticality::splitCommand(formatterFor(languageId));
+    // (the formatter runs in the file's own folder, which root covers)
+    const QString dir = path.isEmpty() ? QString() : QFileInfo(trust->realPath(path)).absolutePath();
+    if (!fmt.isEmpty() && !criticality::findProgram(fmt.first()).isEmpty())
+        formatter = QFileInfo(fmt.first()).fileName();
+    return QVariantMap{{QStringLiteral("root"), root},
+                       {QStringLiteral("server"), server},
+                       {QStringLiteral("formatter"), formatter},
+                       {QStringLiteral("trusted"), trust->covers(root) && (dir.isEmpty() || trust->covers(dir))},
+                       {QStringLiteral("offer"), trust->trustable(root)}};
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "languageclient.h"
 #include "childprocess.h"
+#include "foldertrust.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -262,6 +263,11 @@ void LanguageClient::start()
     const QString program = criticality::findProgram(m_command.first());
     if (program.isEmpty()) {
         fail(QStringLiteral("%1 is not installed").arg(m_command.first()));
+        return;
+    }
+    // (the pool asks first; this holds for a client made any other way)
+    if (!FolderTrust::instance()->covers(m_root)) {
+        fail(QStringLiteral("held: %1 is not a trusted folder").arg(m_root));
         return;
     }
 

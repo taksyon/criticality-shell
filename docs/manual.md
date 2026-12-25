@@ -3628,13 +3628,38 @@ Some servers get more than their command, whichever command runs them:
 - **deno** is switched on for every JavaScript and TypeScript file, with
   or without a `deno.json`.
 
+**LANGUAGE SERVER HELD.** A server or a formatter runs the code of the
+folder it works in, not just its text: rust-analyzer runs cargo, and so
+the crate's `build.rs` and proc macros, and rustup picks the binary itself
+from the folder's `rust-toolchain.toml` (rustfmt too); gopls follows
+`go.mod`'s toolchain, lua-language-server loads the plugins `.luarc.json`
+names, a formatter such as prettier loads the project's own plugins. A tree
+unpacked from somewhere else and opened only to read one file would run
+all that as you. So no server and no formatter is started for a file until
+the folder it would run in (the server's project folder, above) is
+trusted, whichever way the file was opened: the tree, `editor open`, the
+file manager, a file restored at startup, the split and the bench. Until
+then a slim line over the text says what is held and why, with the
+folder: TRUST FOLDER (hold it; a click is not enough) starts the server
+for the files already open there, and NOT NOW puts the line away for that
+folder until the editor is opened again. Held, the file opens, edits,
+highlights and saves as ever, only without a server and without
+formatting: *Format on save* writes the file as it is, which the line
+says. Trust is kept in `editortrust.json` in the state folder, as a list
+of folders by their real paths (links resolved); a folder covers what is
+under it, and a file is looked at where it really is, so a link out of a
+trusted folder brings no trust with it. `/` and the home folder are never
+trusted whole: a lone file there opens without a server, and the line
+says so instead of offering TRUST. The folders you already work in are
+not trusted beforehand: each asks once.
+
 FORMAT (Ctrl+Shift+I) asks the server first and, when it can't, runs the
 language's formatter over the text: as one undo step, the cursor kept on
 its word and the view on the lines it showed. The text goes
 to the formatter on stdin unless its command has `{temp}` (a temporary
 copy of the text with the file's suffix); `{file}`, `{ext}` and `{dir}` are
 the file's path, suffix and folder, and `{edition}` the Rust edition its
-crate's `Cargo.toml` names (2021 without one). It runs in the file's folder and has
+crate's `Cargo.toml` names (2021 without one). It runs in the file's real folder (once trusted) and has
 10 s. `editor.formatters` overrides the table, `""` turns one off.
 
 With `editor.formatOnSave` (*Format on save* in the EDIT menu) every save formats first.
@@ -6130,6 +6155,7 @@ awkward at:
 | `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |
 | `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover, go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
+| `FolderTrust` | The folders the editor's servers and formatters may run in, by real path, set from `services/EditorTrust`; the language pool, the language client and the formatter start nothing outside them. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 

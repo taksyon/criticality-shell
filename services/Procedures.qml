@@ -45,8 +45,14 @@ Singleton {
     property bool windowOpen: false
     // the editor has been wanted at all (it is made then, and kept)
     property bool started: false
-    // the host item holding the editor, or null (parked)
+    // the host item holding the editor, or null (parked); shown again, the
+    // trust lines NOT NOW put away come back
     property Item seat: null
+    onSeatChanged: if (seat)
+        EditorTrust.opened()
+    // (read here so the trusted folders reach FolderTrust as the editor's
+    // service starts, before any server is asked for)
+    readonly property var trustedFolders: EditorTrust.folders
     // the window's own seat, while the window is up
     property Item windowSeat: null
     // the assistant window's seat beside its conversation, while that

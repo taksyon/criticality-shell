@@ -190,7 +190,8 @@ flicker of bad signal before they lock on.
   match in the editor at its line, and a deck that plays the sound under it or
   opens it in a trimmer.
   ([manual](docs/manual.md#fuel-handling))
-- **Procedures**: a text editor with your language servers, Vim's keys or
+- **Procedures**: a text editor with your language servers (started only in
+  a folder you have trusted), Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or
   beside the conversation in the assistant's window, a right-click menu
   on the text, a search across the folder's files and two files side by

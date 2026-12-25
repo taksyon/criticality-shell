@@ -138,6 +138,8 @@ Q_SIGNALS:
 
 private:
     bool ready() const;
+    // the formatter may run in the file's folder (FolderTrust)
+    bool formatterTrusted() const;
     bool wanted() const;
     void sync();
     void openNow();

@@ -6,6 +6,7 @@
 #include <QList>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -28,8 +29,9 @@ class QTimer;
 // hold {file} {ext} {dir} {temp} (Formatter).
 //
 // clientFor(languageId, path) gives the running client, starting one as
-// needed, or null: no server for the language, not on PATH, LSP off, or the
-// server failed this session (it isn't retried until restart(languageId)).
+// needed, or null: no server for the language, not on PATH, LSP off, the
+// folder not trusted (FolderTrust: serverHeld says so, and trust given
+// starts it, through revision), or the server failed this session (it isn't retried until restart(languageId)).
 // Missing servers are quiet: nothing is logged. statusFor() says which.
 //
 // A client nobody holds (CodeAssist holds the one it uses) is shut down
@@ -94,6 +96,10 @@ public:
     // is what a running server can't do in this folder (no compile
     // database, no Cargo.toml), detail what was found for it
     Q_INVOKABLE QVariantMap statusFor(const QString &languageId, const QString &path) const;
+    // what the trust gate holds for a file (FolderTrust): {root (real), server
+    // and formatter (the program names that would run there, "" none),
+    // trusted, offer (root may be trusted: not "/" or home)}
+    Q_INVOKABLE QVariantMap trustFor(const QString &languageId, const QString &path) const;
     // stops the language's servers and forgets their failures
     Q_INVOKABLE void restart(const QString &languageId);
     Q_INVOKABLE void stopAll();
@@ -115,6 +121,9 @@ Q_SIGNALS:
     // a server ended in "failed" (it did not start, crashed, or never
     // answered initialize): once per failure, error a sentence to show
     void serverFailed(const QString &languageId, const QString &serverName, const QString &error, const QString &root);
+    // a server was not started because root is not trusted: once a session
+    // for each server and folder
+    void serverHeld(const QString &languageId, const QString &serverName, const QString &root);
 
 private:
     QString keyOf(const QStringList &argv, const QString &root) const;
@@ -131,4 +140,5 @@ private:
     int m_revision = 0;
     QHash<QString, LanguageClient *> m_clients; // key -> client
     QHash<LanguageClient *, QTimer *> m_idle;
+    QSet<QString> m_heldSeen;
 };

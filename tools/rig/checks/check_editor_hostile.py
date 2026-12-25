@@ -128,6 +128,8 @@ def _server_breaks(rig, mode):
     cmd = "%s %s" % (script, mode)
     rig.write_config({"editor": {"lsp": True, "servers": {"rust": cmd}, "formatters": {"rust": ""}}})
     rig.wait_probe("Config.editor.servers.rust ?? ''", cmd, 10)
+    # (servers start only in a trusted folder: trusted first, as the user would)
+    assert rig.probe("EditorTrust.trust(%s)" % _js(d)) is True
     _editor(rig, d)
     mark = rig.mark()
     try:

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "codeassist.h"
 #include "childprocess.h"
+#include "foldertrust.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -91,6 +92,8 @@ CodeAssist::CodeAssist(QObject *parent) : QObject(parent)
             m_formatter.cancel(job);
         formatDone(false, QStringLiteral("formatting took longer than %1 s").arg(ms / 1000.0), -1);
     });
+    // a folder trusted (or no longer): the formatter may run there now
+    connect(FolderTrust::instance(), &FolderTrust::foldersChanged, this, &CodeAssist::canFormatChanged);
     connect(&m_formatter, &Formatter::finished, this,
             [this](int id, bool ok, const QString &output, const QString &error) {
                 if (id != m_formatJob)
@@ -223,7 +226,14 @@ void CodeAssist::setFormatTimeout(int v)
 
 bool CodeAssist::canFormat() const
 {
-    return (ready() && m_client->canFormat()) || m_formatterInstalled;
+    return (ready() && m_client->canFormat()) || (m_formatterInstalled && formatterTrusted());
+}
+
+bool CodeAssist::formatterTrusted() const
+{
+    // (an unsaved buffer's formatter runs in no project: Formatter)
+    const QString path = m_document ? m_document->path() : QString();
+    return path.isEmpty() || FolderTrust::instance()->covers(QFileInfo(FolderTrust::instance()->realPath(path)).absolutePath());
 }
 
 bool CodeAssist::triggers(const QString &typed) const

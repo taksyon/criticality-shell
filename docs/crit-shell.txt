@@ -594,6 +594,9 @@ FILES
         {} in it to start afresh; once it reads it is taken.
         windows.json has the sizes you gave the apps' windows: take a
         line out and that window opens at its own size again.
+        editortrust.json lists the folders the editor's language
+        servers and formatters may run in: take one out and that
+        folder asks again.
     ~/.config/criticality/schemes/
         Colour schemes saved from the settings window's scheme editor.
 

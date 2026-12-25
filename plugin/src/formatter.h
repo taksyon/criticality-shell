@@ -25,7 +25,8 @@ class QTimer;
 //           removed when the run ends
 // Without {temp} the text goes to stdin, which is then closed. The formatter
 // runs in the file's folder with the shell's environment scrubbed and dies
-// with the shell (childprocess.h).
+// with the shell (childprocess.h). It runs only in a folder FolderTrust
+// covers (the file's real folder): elsewhere finished() says it was held.
 //
 // finished(id, ok, output, error): ok on exit 0 with something on stdout,
 // which is output; otherwise error holds the last lines of stderr (or how it

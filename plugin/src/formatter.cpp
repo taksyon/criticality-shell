@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "formatter.h"
 #include "childprocess.h"
+#include "foldertrust.h"
 #include "plainfile.h"
 
 #include <QDir>
@@ -113,6 +114,19 @@ int Formatter::run(const QString &commandTemplate, const QString &text, const QS
         QTimer::singleShot(0, this, [this, id] { finish(id, false, QString(), QStringLiteral("no formatter")); });
         return id;
     }
+    // the folder it runs in, links resolved; an unsaved buffer's formatter
+    // runs in the runtime folder, which holds nobody's project
+    QString runDir;
+    if (!path.isEmpty()) {
+        runDir = QFileInfo(FolderTrust::instance()->realPath(path)).absolutePath();
+        // nothing runs in a folder the user has not trusted (FolderTrust)
+        if (!FolderTrust::instance()->covers(runDir)) {
+            QTimer::singleShot(0, this, [this, id] {
+                finish(id, false, QString(), QStringLiteral("held: this folder is not trusted"));
+            });
+            return id;
+        }
+    }
     if (program.isEmpty()) {
         const QString name = argv.first();
         QTimer::singleShot(0, this, [this, id, name] {
@@ -152,8 +166,10 @@ int Formatter::run(const QString &commandTemplate, const QString &text, const QS
     p->setArguments(argv.mid(1));
     p->setProcessChannelMode(QProcess::SeparateChannels);
     p->setProcessEnvironment(criticality::scrubbedEnvironment());
-    const QString dir = path.isEmpty() ? QString() : QFileInfo(path).absolutePath();
-    p->setWorkingDirectory(!dir.isEmpty() && QFileInfo(dir).isDir() ? dir : QDir::homePath());
+    QString idle = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (idle.isEmpty())
+        idle = QDir::tempPath();
+    p->setWorkingDirectory(!runDir.isEmpty() && QFileInfo(runDir).isDir() ? runDir : idle);
     if (viaTemp)
         p->setStandardInputFile(QProcess::nullDevice());
     criticality::dieWithParent(*p);

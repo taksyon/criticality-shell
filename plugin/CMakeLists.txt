@@ -40,6 +40,7 @@
 #   DiffModel     two files, or a file and a git revision, compared as
 #                 side-by-side rows with word marks, off the GUI thread
 #   (fileutil: file names as bytes, and the trash, which those two share)
+#   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
@@ -85,6 +86,7 @@ qt_add_qml_module(criticality
         src/codeassist.h src/codeassist.cpp
         src/fileutil.h src/fileutil.cpp
         src/plainfile.h src/plainfile.cpp
+        src/foldertrust.h src/foldertrust.cpp
         src/dirmodel.h src/dirmodel.cpp
         src/fileops.h src/fileops.cpp
         src/markdownink.h src/markdownink.cpp

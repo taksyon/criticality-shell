@@ -125,6 +125,7 @@ FocusScope {
     // its parts, for the hosts (and tests) to reach
     readonly property alias fileTree: tree
     readonly property alias finder: findBar
+    readonly property alias trustLine: trustLine
     readonly property alias vty: dock
     readonly property alias hoverCard: card
     readonly property alias completions: completion
@@ -2272,12 +2273,21 @@ FocusScope {
                 pane: pane
                 buffer: pane.buffer
             }
+            TrustLine {
+                id: trustLine
+
+                objectName: "editorTrustLine"
+                y: findBar.y + findBar.height
+                width: parent.width
+                height: implicitHeight
+                buffer: pane.term ? null : pane.buffer
+            }
 
             // the text: every buffer is here, the one shown visible
             Item {
                 id: page
 
-                y: findBar.y + findBar.height
+                y: trustLine.y + trustLine.height
                 width: parent.width
                 height: parent.height - y - vimLine.height - faultList.height - status.height
                 // a pane of the split, the gap between them its seam
