@@ -13,12 +13,15 @@ import qs.components
 // HOT CHANNEL, which names the busiest thread, its load and the peaking
 // factor Fq (the busiest over the mean), or the cell under the pointer.
 //
-// In each cell a pane of glass, and in the pane a pellet that grows and
-// brightens with the thread's load (Plant.monitor.coreUsage, a sample
-// every plant.interval): teal, and amber from plant.loadWarn up. Amber,
-// where the dashboard's rods go red: on the desk red is kept for the core
-// outlet too hot (Plant.overTemp), which turns the hot channel's edge and
-// figure red and nothing else. The hottest cell's pane has a lit edge.
+// In each cell a pane of glass (LatticeGlass.qml), and in the pane a
+// pellet (LatticePellet.qml) that grows and brightens with the thread's
+// load (Plant.monitor.coreUsage, a sample every plant.interval): teal
+// glass, and an amber lamp from plant.loadWarn up. Amber, where the
+// dashboard's rods go red: on the desk red is kept for the core outlet
+// too hot (Plant.overTemp), which turns the hot channel red (its edge,
+// its figure and its gauge) and nothing else. The hottest cell's pane has
+// a lit edge. Round the hot channel's own pane runs a gauge of the load
+// it names, clockwise from the top.
 //
 // The lattice is cut for the machine: lattice() picks the rows for the
 // number of threads and makes the outline from them, once, before the
@@ -26,7 +29,8 @@ import qs.components
 // are rows of 3, 2 and 3.
 //
 // A click on the lattice opens the processes window, one on the hot
-// channel the dashboard's performance tab.
+// channel the dashboard's performance tab. The annunciator's lamp test
+// (Alarms.lampTest) lights every cell and every figure.
 WidgetWindow {
     id: widget
 
@@ -44,7 +48,7 @@ WidgetWindow {
         {
             points: plan.channel,
             material: "plate",
-            line: Plant.overTemp ? Colours.displayAccent : undefined
+            line: tooHot ? Colours.displayAccent : undefined
         }
     ]
 
@@ -169,8 +173,15 @@ WidgetWindow {
 
     // ---- the readings ----
     // each thread's load, 0 to 1, as the plant last sampled it. (Not
-    // readonly: the rig gives it figures of its own.)
+    // readonly, none of the three: the rig gives each a value of its own.)
     property var usage: Plant.monitor.coreUsage
+    // the core outlet is too hot
+    property bool overTemp: Plant.overTemp
+    // the annunciator's lamp test: every cell and every figure lit
+    property bool lampTest: Alarms.lampTest
+    // the two as they were when the lattice was last seen: what is drawn
+    property bool tooHot: false
+    property bool testing: false
     // The cells go from the sample before to the last one as `mix` runs 0
     // to 1, stepped on the shell's ambient tick (Pulse) over a short ease
     // and then still; `levels` is what each shows now, in hundredths (a
@@ -185,6 +196,9 @@ WidgetWindow {
     // the hottest cell, the mean of them all and the peaking factor
     property int hot: 0
     property real factor: 1
+    // a sample was taken that held a thread: before one, the hot channel
+    // names nothing
+    property bool sampled: false
 
     function render(): void {
         levels = after.map((b, i) => {
@@ -221,6 +235,7 @@ WidgetWindow {
         if (hot < 0 || hot >= now.length || now[top] - now[hot] > 0.02)
             hot = top;
         factor = sum > 0 ? now[top] / (sum / now.length) : 1;
+        sampled = n > 0;
         const ease = live && Pulse.running && Tokens.anim.normal > 0;
         before = ease ? levels : now;
         after = now;
@@ -229,11 +244,21 @@ WidgetWindow {
         mix = ease ? 0 : 1;
         render();
     }
-    // (unseen, nothing is taken: the sample of the moment it is seen again is)
+    function note(): void {
+        tooHot = overTemp;
+        testing = lampTest;
+    }
+    // (unseen, nothing is taken: what holds in the moment it is seen again is)
     onUsageChanged: if (live)
         take()
-    onLiveChanged: if (live)
-        take()
+    onOverTempChanged: if (live)
+        note()
+    onLampTestChanged: if (live)
+        note()
+    onLiveChanged: if (live) {
+        note();
+        take();
+    }
     Connections {
         target: Pulse
         enabled: widget.live && widget.mix < 1
@@ -280,201 +305,275 @@ WidgetWindow {
     function threadName(thread: int): string {
         return "C" + String(thread).padStart(2, "0");
     }
-    // the colour a figure is read in on a ground of `ground`: the glass's
-    // label colour where that reads, else the stronger of its text colour
-    // and the glass itself (a full pellet is a bright ground)
-    function ink(ground: color): color {
-        if (Colours.contrast(Colours.displayLabel, ground) >= 4.5)
-            return Colours.displayLabel;
-        return Colours.contrast(Colours.displayText, ground) >= Colours.contrast(Colours.display, ground) ? Colours.displayText : Colours.display;
+
+    // ---- what is drawn ----
+    // points of the design in the window's px, for a shape that fills the
+    // window: across by the window's scale across and down by its scale
+    // down, as the body is drawn
+    function placed(points: var): var {
+        return points.map(p => Qt.point(p[0] * unit, p[1] * unitY));
+    }
+    // A hexagon of the design in the window's px, each corner on a whole
+    // px of the screen: at a scale between two whole ones (the text scale
+    // grows the plates by a fraction) a pane's upright sides are still one
+    // sharp column each.
+    function corners(x: real, y: real, r: real, hw: real): var {
+        return placed(hexagon(x, y, r, hw)).map(p => Qt.point(Math.round(p.x * dpr) / dpr, Math.round(p.y * dpr) / dpr));
+    }
+    // the same about the top left corner of its box, for an item laid on it
+    function own(hex: var): var {
+        return hex.map(p => Qt.point(p.x - hex[5].x, p.y - hex[0].y));
+    }
+    readonly property var hexes: plan.cells.map(c => corners(c.x, c.y, plan.r, plan.hw))
+    readonly property var channelHex: corners(plan.channelAt.x, plan.channelAt.y, channelR, channelHw)
+    // the body's hairline along the outline, one device px: left to show
+    readonly property real hair: 1 / Math.max(1, dpr)
+    // the line of a cell's pane (-1 and a dark cell: none)
+    function rim(cell: int): var {
+        return cell >= 0 && cell < plan.count ? Geom.inset(hexes[cell], Tokens.s(5) + 0.5) : [];
+    }
+    // The gauge round the hot channel's pane, as a path: a bar along each
+    // side, between a hexagon set in by `from` and one set in by `to`,
+    // with a notch of `gap` px at each corner, from the top corner
+    // clockwise `share` of the way round. The last bar is as much of
+    // itself as that comes to, and two notches long at the least: a dot
+    // of a bar just begun would look like a flaw in the glass.
+    function bars(hex: var, from: real, to: real, gap: real, share: real): string {
+        const outer = Geom.inset(hex, from), inner = Geom.inset(hex, to);
+        const run = Math.max(0, Math.min(1, share)) * 6;
+        const side = Math.hypot(outer[1].x - outer[0].x, outer[1].y - outer[0].y);
+        // (half a notch at either end of a bar, as a share of a side)
+        const half = side > 0 ? gap / 2 / side : 0;
+        const at = (ring, i, part) => {
+            const a = ring[i], b = ring[(i + 1) % 6];
+            return Qt.point(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part);
+        };
+        const out = [];
+        for (let i = 0; i < 6; i++) {
+            if (run - i <= half)
+                break;
+            const end = Math.min(1 - half, Math.max(run - i, 5 * half));
+            out.push(Geom.closed([at(outer, i, half), at(outer, i, end), at(inner, i, end), at(inner, i, half)]));
+        }
+        return out.join(" ");
     }
 
-    // A pane of glass in a hexagon (`hex`, in the item's own px): set in
-    // from it by half the web's width, lined, with a faint sheen down its
-    // top facets as a display's glass has.
-    component Pane: Shape {
-        id: pane
+    // ---- the cells ----
+    LatticeGlass {
+        objectName: "board"
+        anchors.fill: parent
+        hexes: widget.hexes
+        // (the first cell where the scale puts it, on a whole px or not)
+        first: widget.placed(widget.hexagon(widget.plan.cells[0].x, widget.plan.cells[0].y, widget.plan.r, widget.plan.hw))
+        plate: widget.placed(widget.plan.outline)
+        hair: widget.hair
 
-        property var hex: []
-        property color edge: Colours.displayEdge
-        readonly property var inner: hex.length < 3 ? [] : Geom.inset(hex, Tokens.s(5))
+        // (the last cells of a patch larger than the count hold no thread:
+        // dark glass, and no pellet)
+        Repeater {
+            model: widget.plan.count
 
+            LatticePellet {
+                required property int index
+                readonly property var hex: widget.hexes[index]
+
+                // (named for the rig: pellet-0, pellet-1, ...)
+                objectName: "pellet-" + index
+                x: hex[5].x
+                y: hex[0].y
+                width: hex[1].x - hex[5].x
+                height: hex[3].y - hex[0].y
+                pane: Geom.inset(widget.own(hex), Tokens.s(5))
+                level: widget.testing ? 1 : (widget.levels[index] ?? 0)
+                hot: level >= Config.plant.loadWarn
+                number: widget.plan.numbered ? String(index).padStart(2, "0") : ""
+                cap: channel.capSmall
+                dpr: widget.dpr
+            }
+        }
+    }
+    // the lit edge of the hottest cell's pane, and over it the edge of the
+    // cell pointed at
+    Shape {
+        anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeWidth: -1
-            fillColor: Colours.display
-
-            PathSvg {
-                path: Geom.closed(pane.inner)
-            }
-        }
-        ShapePath {
-            strokeWidth: -1
-            fillGradient: LinearGradient {
-                x1: 0
-                y1: pane.inner[0]?.y ?? 0
-                x2: 0
-                y2: pane.inner[1]?.y ?? 1
-
-                GradientStop {
-                    position: 0
-                    color: Colours.alpha(Colours.displayText, 0.07)
-                }
-                GradientStop {
-                    position: 1
-                    color: "transparent"
-                }
-            }
-
-            PathSvg {
-                path: Geom.closed(pane.inner.length < 6 ? [] : [pane.inner[5], pane.inner[0], pane.inner[1]])
-            }
-        }
-        // (its line: the px just inside the glass's edge)
-        ShapePath {
             fillColor: "transparent"
-            strokeColor: pane.edge
+            strokeColor: Colours.mix(Colours.displayEdge, Colours.displayHazard, 0.4 + 0.6 * (widget.levels[widget.hot] ?? 0))
             strokeWidth: 1
             joinStyle: ShapePath.MiterJoin
 
             PathSvg {
-                path: Geom.closed(pane.hex.length < 3 ? [] : Geom.inset(pane.hex, Tokens.s(5) + 0.5))
+                path: Geom.closed(widget.rim(widget.sampled ? widget.hot : -1))
             }
         }
-    }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Colours.displayText
+            strokeWidth: 1
+            joinStyle: ShapePath.MiterJoin
 
-    // ---- the cells ----
-    Repeater {
-        model: widget.plan.cells.length
-
-        Item {
-            id: cell
-
-            required property int index
-            readonly property var at: widget.plan.cells[index]
-            // (the last cells of a patch larger than the count hold no
-            // thread: dark glass)
-            readonly property bool fuelled: index < widget.plan.count
-            readonly property real level: fuelled ? (widget.levels[index] ?? 0) : 0
-            readonly property color tint: level >= Config.plant.loadWarn ? Colours.displayHazard : Colours.displayCoolant
-            readonly property bool hottest: fuelled && index === widget.hot
-            readonly property var hex: [Qt.point(width / 2, 0), Qt.point(width, height / 4), Qt.point(width, height * 3 / 4), Qt.point(width / 2, height), Qt.point(0, height * 3 / 4), Qt.point(0, height / 4)]
-            // the pellet: the pane's own hexagon, smaller about the middle
-            readonly property real grown: 0.3 + 0.6 * Math.sqrt(level)
-            readonly property var pellet: glass.inner.map(p => Qt.point(width / 2 + (p.x - width / 2) * grown, height / 2 + (p.y - height / 2) * grown))
-
-            // (across by the window's scale across and down by its scale
-            // down, as the body is drawn: the web is the same width all round)
-            x: (at.x - widget.plan.hw) * widget.unit
-            y: (at.y - widget.plan.r) * widget.unitY
-            width: widget.plan.hw * 2 * widget.unit
-            height: widget.plan.r * 2 * widget.unitY
-
-            Pane {
-                id: glass
-
-                anchors.fill: parent
-                hex: cell.hex
-                edge: widget.pointing === cell.index ? Colours.displayLabel : cell.hottest ? Colours.mix(Colours.displayEdge, Colours.displayHazard, 0.35 + 0.65 * cell.level) : Colours.displayEdge
-            }
-            Shape {
-                visible: cell.fuelled
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: Colours.alpha(cell.tint, 0.12 + 0.6 * cell.level)
-                    strokeColor: Colours.alpha(cell.tint, 0.3 + 0.7 * cell.level)
-                    strokeWidth: 1
-                    joinStyle: ShapePath.MiterJoin
-
-                    PathSvg {
-                        path: Geom.closed(cell.pellet)
-                    }
-                }
-                // its glow: one wide faint stroke, inside the pellet
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Colours.alpha(cell.tint, 0.04 + 0.1 * cell.level)
-                    strokeWidth: Math.min(Tokens.s(8), cell.width * cell.grown / 5)
-                    joinStyle: ShapePath.MiterJoin
-
-                    PathSvg {
-                        path: Geom.closed(cell.pellet.length < 3 ? [] : Geom.inset(cell.pellet, 0.5 + Math.min(Tokens.s(8), cell.width * cell.grown / 5) / 2))
-                    }
-                }
-            }
-            Txt {
-                visible: cell.fuelled && widget.plan.numbered
-                anchors.centerIn: parent
-                text: String(cell.index).padStart(2, "0")
-                color: widget.ink(Colours.mix(Colours.display, cell.tint, 0.12 + 0.6 * cell.level))
-                font.pixelSize: Tokens.font.tiny
+            PathSvg {
+                path: Geom.closed(widget.rim(widget.pointing))
             }
         }
     }
 
     // ---- the hot channel ----
     // (its lines are named for the rig: hot, figure, factor)
-    Item {
-        id: channel
+    LatticeGlass {
+        objectName: "channel"
+        anchors.fill: parent
+        hexes: [widget.channelHex]
+        plate: widget.placed(widget.plan.channel)
+        hair: widget.hair
+        edge: widget.tooHot ? Colours.mix(Colours.displayEdge, Colours.displayAccent, 0.5) : widget.pointedPiece === 1 ? Colours.displayLabel : Colours.mix(Colours.displayEdge, Colours.displayLabel, 0.12)
+        lit: widget.tooHot ? Colours.mix(Colours.displayEdge, Colours.displayAccent, 0.8) : widget.pointedPiece === 1 ? Colours.displayText : Colours.mix(Colours.displayEdge, Colours.displayLabel, 0.6)
 
-        readonly property color figure: Plant.overTemp ? Colours.displayAccent : widget.namedLoad >= Config.plant.loadWarn ? Colours.displayHazard : Colours.displayText
-        // a line of it, by how far down from the middle it stands (design px)
-        function down(n: real): real {
-            return height / 2 + n * widget.unitY;
-        }
+        Item {
+            id: channel
 
-        x: (widget.plan.channelAt.x - widget.channelHw) * widget.unit
-        y: (widget.plan.channelAt.y - widget.channelR) * widget.unitY
-        width: widget.channelHw * 2 * widget.unit
-        height: widget.channelR * 2 * widget.unitY
+            // what the gauge and the figure are lit in
+            readonly property bool warm: widget.testing || widget.namedLoad >= Config.plant.loadWarn
+            readonly property color lamp: widget.tooHot ? Colours.displayAccent : warm ? Colours.displayHazard : Colours.displayCoolant
+            readonly property color pen: widget.tooHot ? Colours.displayAccent : warm ? Colours.displayHazard : Colours.displayText
+            readonly property var hex: widget.own(widget.channelHex)
+            // The four lines stand as one block, each set by its capitals
+            // and figures and not by its box (which is taller, and not
+            // evenly): how tall those are in the two sizes of type is
+            // measured on a figure of each (twice from its baseline to
+            // its middle: the box round its ink is in whole px, and may
+            // reach under the baseline). The room between the lines is
+            // in px of the design: 3 under HOT, and 11 either side of the
+            // figure, or as much of that as leaves the block no taller
+            // than it is at the default text scale (the text scale goes
+            // further than the plate's own). The block stands a little
+            // over the middle of the pane: its last line is the widest,
+            // and the pane narrows towards its lower corner.
+            readonly property real capSmall: -2 * small.tightBoundingRect.y - small.tightBoundingRect.height
+            readonly property real capLarge: -2 * large.tightBoundingRect.y - large.tightBoundingRect.height
+            readonly property real near: 3 * widget.unitY
+            readonly property real far: Math.max(5 * widget.unitY, Math.min(11 * widget.unitY, (59 * widget.unitY - 3 * capSmall - capLarge - near) / 2))
+            readonly property real head: (height - 3 * capSmall - capLarge - near - 2 * far) / 2 - 2.5 * widget.unitY
+            // where the top of a line's box goes for its capitals to
+            // start `at` px down the block, and where its left side goes
+            // for it to stand in the middle (`push`: px to the right of
+            // that). Whole px of the screen, both: the type is drawn sharp.
+            function down(line: Item, cap: real, at: real): real {
+                return Math.round((y + head + at + cap - line.baselineOffset) * widget.dpr) / widget.dpr - y;
+            }
+            function across(line: Item, push: real): real {
+                return Math.round((x + (width - line.width) / 2 + push) * widget.dpr) / widget.dpr - x;
+            }
 
-        Pane {
-            anchors.fill: parent
-            hex: [Qt.point(width / 2, 0), Qt.point(width, height / 4), Qt.point(width, height * 3 / 4), Qt.point(width / 2, height), Qt.point(0, height * 3 / 4), Qt.point(0, height / 4)]
-            edge: Plant.overTemp ? Colours.mix(Colours.displayEdge, Colours.displayAccent, 0.6) : Colours.displayEdge
-        }
-        // (only the hottest is the hot channel: a cell pointed at is a channel)
-        Txt {
-            objectName: "hot"
-            visible: widget.pointing < 0
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: channel.down(-33) - height / 2
-            text: "HOT"
-            label: true
-            color: Colours.displayLabel
-            font.pixelSize: Tokens.font.tiny
-        }
-        Txt {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: channel.down(-21) - height / 2
-            text: "CHANNEL"
-            label: true
-            color: Colours.displayLabel
-            font.pixelSize: Tokens.font.tiny
-        }
-        Txt {
-            objectName: "figure"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: channel.down(0) - height / 2
-            width: widget.px(74)
-            horizontalAlignment: Text.AlignHCenter
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: Tokens.font.tiny
-            text: widget.threadName(widget.threadOf[widget.named] ?? widget.named) + " " + Math.round(widget.namedLoad * 100) + "%"
-            color: channel.figure
-            font.pixelSize: Tokens.font.body
-            font.weight: Font.Bold
-        }
-        Txt {
-            objectName: "factor"
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: channel.down(21) - height / 2
-            text: "Fq " + widget.factor.toFixed(2)
-            color: Colours.displayLabel
-            font.pixelSize: Tokens.font.tiny
+            TextMetrics {
+                id: small
+
+                font: factorLine.font
+                text: "0"
+            }
+            TextMetrics {
+                id: large
+
+                font.family: figureLine.font.family
+                font.weight: figureLine.font.weight
+                font.pixelSize: figureLine.fontInfo.pixelSize
+                text: "0"
+            }
+
+            x: widget.channelHex[5].x
+            y: widget.channelHex[0].y
+            width: widget.channelHex[1].x - widget.channelHex[5].x
+            height: widget.channelHex[3].y - widget.channelHex[0].y
+
+            // The gauge: the load named, lit along the pane's own edge
+            // from the top clockwise, a bar to a side.
+            Shape {
+                id: gauge
+
+                objectName: "gauge"
+                // (how far round it is lit, for the rig)
+                readonly property real share: widget.testing ? 1 : widget.sampled ? (widget.levels[widget.named] ?? 0) : 0
+
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                // (the unlit bars, faint and inside the pane's own edge:
+                // without them a low load is a lone tick that reads as a
+                // flaw and not as a gauge)
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: Colours.mix(Colours.displayEdge, channel.lamp, 0.3)
+
+                    PathSvg {
+                        path: widget.bars(channel.hex, Tokens.s(6), Tokens.s(7), Tokens.s(3), 1)
+                    }
+                }
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: channel.lamp
+
+                    PathSvg {
+                        path: widget.bars(channel.hex, Tokens.s(5), Tokens.s(7), Tokens.s(3), gauge.share)
+                    }
+                }
+            }
+            // (A label's letters are spaced out, the last one too: it is
+            // set half that to the right to stand in the middle.)
+            Txt {
+                id: hotLine
+
+                objectName: "hot"
+                // (only the hottest is the hot channel: a cell pointed at
+                // is a fuel channel, and the line stays so that the block
+                // does not lose its head)
+                x: channel.across(hotLine, Tokens.font.tracking / 2)
+                y: channel.down(hotLine, channel.capSmall, 0)
+                text: widget.pointing < 0 || widget.testing ? "HOT" : "FUEL"
+                label: true
+                color: Colours.displayLabel
+                font.pixelSize: Tokens.font.tiny
+            }
+            Txt {
+                id: nameLine
+
+                x: channel.across(nameLine, Tokens.font.tracking / 2)
+                y: channel.down(nameLine, channel.capSmall, channel.capSmall + channel.near)
+                text: "CHANNEL"
+                label: true
+                color: Colours.displayLabel
+                font.pixelSize: Tokens.font.tiny
+            }
+            Txt {
+                id: figureLine
+
+                objectName: "figure"
+                x: channel.across(figureLine, 0)
+                y: channel.down(figureLine, channel.capLarge, 2 * channel.capSmall + channel.near + channel.far)
+                width: Math.round(widget.px(70))
+                horizontalAlignment: Text.AlignHCenter
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Tokens.font.px(8)
+                text: widget.testing ? "C88 888%" : widget.sampled ? widget.threadName(widget.threadOf[widget.named] ?? widget.named) + " " + Math.round(widget.namedLoad * 100) + "%" : "C-- --%"
+                color: channel.pen
+                font.pixelSize: Tokens.font.body
+                font.weight: Font.Bold
+            }
+            Txt {
+                id: factorLine
+
+                objectName: "factor"
+                x: channel.across(factorLine, 0)
+                y: channel.down(factorLine, channel.capSmall, 2 * channel.capSmall + channel.near + 2 * channel.far + channel.capLarge)
+                width: Math.round(widget.px(56))
+                horizontalAlignment: Text.AlignHCenter
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Tokens.font.px(8)
+                text: "Fq " + (widget.testing ? "8.88" : widget.sampled ? widget.factor.toFixed(2) : "-.--")
+                color: Colours.displayLabel
+                font.pixelSize: Tokens.font.tiny
+            }
         }
     }
 }

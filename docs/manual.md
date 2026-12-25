@@ -4640,10 +4640,10 @@ the desktop shows between a widget's pieces and round them.
 | Widget | Key | What it is |
 |---|---|---|
 | FUEL LATTICE | `lattice` | The CPU threads as a honeycomb of fuel cells, the busiest named beside it |
-| PENDANT STATION | `pendant` | A tabbed plate of keys that start what you pick for them |
-| SYNCHROSCOPE | `synchroscope` | The music player, as a triangle with a dial |
+| PENDANT STATION | `pendant` | A tabbed plate of keys: the shell's own apps, and the apps you start most |
+| SYNCHROSCOPE | `synchroscope` | The tape deck's player, as a triangle with a dial |
 | MASTER CLOCK | `clock` | The time and the date on two leaning shards of glass |
-| TREFOIL | `trefoil` | Three blades of plant readings round a hub |
+| TREFOIL | `trefoil` | The processor's load and heat and the memory, as three blades round a hub |
 | DECAY TANK | `tank` | The timer, as an hourglass |
 
 None is out until you put it out:
@@ -4721,44 +4721,247 @@ launcher; which were out is kept for when it is on again.
 ### Fuel lattice
 
 The processor as a reactor core seen from above: one hexagonal fuel cell
-to a CPU thread, in rows that interlock into one saw-edged plate. The
-lattice is cut for your machine as the widget is put out: eight threads
-are rows of 3, 2 and 3, sixteen rows of 5, 6 and 5, thirty-two five rows
-of 6 and 7 by turns, the cells smaller as there are more of them. A count
-that fills no such pattern leaves its last cells dark, and past 80 threads
-two or more share a cell, which then shows the busiest of them.
+to a CPU thread, in rows that interlock into one saw-edged plate, and one
+more cell drawn out to its right, the **HOT CHANNEL**. The lattice is cut
+for your machine as the widget is put out: eight threads are rows of 3, 2
+and 3, sixteen rows of 5, 6 and 5, thirty-two five rows of 6 and 7 by
+turns, the cells smaller as there are more of them. A count that fills no
+such pattern leaves its last cells dark, and past 80 threads two or more
+share a cell, which shows the busiest of them.
 
-In each cell is a pane of glass, and in the pane a pellet that grows and
-brightens with the thread's load: teal, and amber from `plant.loadWarn`
-(85 %) up. The cells are numbered as the dashboard's performance tab
-names the threads (`00` is `C00`), where they are large enough to hold a
-number. Each new sample of the plant (`plant.interval`) is eased to over
-a moment on the shell's ambient tick; with animations off, or
-`appearance.ambientFps` at 0, the cells step straight to it.
+Each cell is a pane of dark glass, and in it a pellet that grows and
+brightens with the thread's load: dim teal glass under `plant.loadWarn`
+(85 %), a lit amber lamp from there up, so a quiet machine's board is
+nearly dark. Cells large enough to hold a number are numbered as the
+dashboard's performance tab names the threads (`00` is `C00`). The
+busiest thread's cell has an amber edge, and keeps it until another is
+clearly busier. Each sample of the plant (`plant.interval`) is eased to
+over a moment on the shell's ambient tick, and then nothing moves until
+the next; with animations off or `appearance.ambientFps` at 0 it is
+shown at once.
 
-One more cell is drawn out to the right of the lattice: the **HOT
-CHANNEL**. It names the busiest thread, its load, and `Fq`, the peaking
-factor: the busiest thread's load over the mean of them all (1.00 with
-every thread alike, 8.00 with one of eight threads working alone). The
-busiest thread's cell has a lit edge, and keeps it until another is
-clearly busier, so that on an idle machine the mark does not hop about.
-Put the pointer on a cell and the channel names that cell instead.
+The hot channel is the one readout: the busiest thread, its load, and
+`Fq`, the peaking factor, which is that load over the mean of them all
+(1.00 with every thread alike, 8.00 with one of eight working alone).
+Round its pane a gauge of six faint bars is lit clockwise from the top as
+far as that load, teal or amber as the pellet is. Put the pointer on a
+cell and its edge lights and the channel, now headed FUEL CHANNEL, names
+that cell instead. Before the
+first sample the channel reads `C-- --%` and `Fq -.--`; while the
+[annunciator](#annunciator)'s TEST is held every cell is lit and it reads
+`C88 888%`. Red is kept for one thing: with the core outlet too hot (the
+CPU over `plant.tempWarn`, which takes a temperature the shell can read)
+the hot channel's outline, figure and gauge turn red, and nothing else.
 
-Red is kept for one thing: with the core outlet too hot (the CPU over
-`plant.tempWarn`, when the bar's core SCRAMs and the
-[annunciator](#annunciator) lights CORE OUTLET TEMP HI), the hot channel's
-edge and its figure turn red.
-
-A click on the lattice opens the [processes
+A click on a cell opens the [processes
 window](#units-storage-and-processes); a click on the hot channel brings
-the [dashboard](#dashboard) down on its performance tab.
+the [dashboard](#dashboard) down on its performance tab. Cells and hot
+channel alike are body to drag the widget by; the wheel does nothing. The
+lattice needs nothing switched on.
 
-### The other five
+### Pendant station
 
-PENDANT STATION, SYNCHROSCOPE, MASTER CLOCK, TREFOIL and DECAY TANK are
-in the shell as their bodies only for now: each comes out in its shape,
-with its name on it, moves, is kept and is put away as above, and shows
-nothing yet.
+A plate of keys under three tabs, each a bank of six: **DESK** (FILES,
+PROCEDURES, TERMINAL, ASSISTANT, CALCULATOR, CALENDAR) and **PLANT** (PLANT
+ROOM, MIMIC, PROCESSES, EFFLUENT, STORAGE, ALARMS) are the shell's own, and
+**USED** is the six apps you start most. The tab of the bank that is up
+stands taller than the other two, its top lit and its legend bright, so
+the plate's outline, and with the plugin the window's shape, changes with
+the bank. Which bank is up is kept with the widget's place.
+
+The header has the bar's time on glass (AM or PM beside it on a
+twelve-hour clock), the date, and one dim line: the bank's name and how
+many of its keys are lit or, with the pointer on a key, that key's name
+and how it stands (OPEN, RUNNING, OFF, or how often it was started).
+
+A key has its number, its name and a line saying what it is, and a lamp
+down its left edge. Only what is lit is red: the lamp and the word OPEN
+while a shell app is open, RUNNING while a USED app has a window on any
+workspace. A key whose part of the shell is turned off
+(`calendar.enabled`, say) is dark and says OFF, and USED with fewer than
+six apps leaves the rest SPARE. The [annunciator](#annunciator)'s lamp
+test lights every lamp and all three tabs, and puts 88:88 on the glass.
+
+USED goes by the [launcher](#launcher)'s count of starts, the figure after
+`×`. It is ranked as the widget is put out and each time its tab comes up
+or is clicked again, and stands in between: no key moves under your hand.
+
+- **A tab**: a click brings its bank up; so does the wheel over the tabs,
+  down for the next bank and up for the one before.
+- **A DESK or PLANT key** opens its app, and counts the start as its key
+  on the [apparatus rack](#apparatus-rack) does. With the app open on
+  another workspace it brings it to you; with it here, it shuts it.
+  TERMINAL and CALCULATOR come out of the frame, and are never lit.
+- **A USED key** goes to the app's window where it has one (Hyprland is
+  asked for it), and starts the app as the launcher would where not.
+
+A middle click puts the widget away from a key too; drag it by the header,
+the grip on its right side, any dark key, or the cut corner at the bottom
+right of a key, which is plate and not key.
+
+### Synchroscope
+
+The turbine hall's synchroscope, reading the tape deck: the source on the
+[dashboard](#dashboard)'s media page (any MPRIS player; which one is the
+deck's choice, and kept by it). A triangle with its base corners sawn off
+as two feet, and in it a round dial whose pointer goes once round a track.
+It fetches nothing, so it has no cover art.
+
+The pointer leaves the index mark at twelve as a track starts and is back
+there as it ends, in whole degrees, the turn behind it lit along the rim.
+Under the dial are the place in the track and its length, then the title
+and the artist, on one line and cut short where they are long; over it
+the source's name. A stream with no end (a length past a day) is read as
+one with no timecode.
+A new track sweeps the pointer back to twelve once and the title flickers
+once (neither with animations off). A source with no timecode parks the
+pointer at six: the place is the deck's own count, the length dashes. With
+no source the glass goes dark and says NO FEED.
+
+What is lit is the deck's amber, full while the source plays and half
+while it holds; the lamp at the apex burns only while it plays (and in the
+[annunciator](#annunciator)'s lamp test). The glass has a wash of violet
+at the apex running to teal at the base; nothing on it is red or green.
+Left alone it is drawn anew only when a reading changes what it shows:
+twice a second at most while a source plays, never while it holds.
+
+- **The hub cap** is the breaker: a click plays or pauses; with NO FEED it
+  brings the dashboard down on its media page (if `dashboard.enabled`).
+- **The feet** are keys, the whole of each: the left the track before, the
+  right the next. A glyph is dim while the source has no such track.
+- **The scale**, the dial's outer ring: a click sends the pointer there
+  (three o'clock is a quarter of the way in), and the wheel over the dial
+  is 5 s a notch, up for on and down for back, where the source can seek.
+- **The title**: the wheel over it puts the next source on the deck (up:
+  the one before), where there is more than one.
+
+The line over the dial says what a click would do where the pointer is
+(PAUSE, SEEK 1:52, NEXT, SOURCE 2/3) or that the source cannot (NO SEEK,
+NO NEXT). A press is a click, not a drag: any part of the widget, feet and
+dial too, is one to drag it by. The hub and the feet sound as the deck's
+keys do ([sounds](#sounds)).
+
+### Master clock
+
+The time on two shards of glass that lean the same way, with a fault
+between them: the hours on the left shard and the minutes on the right, in
+red seven-segment figures that lean as the fault does, the colon as two
+diamonds on the small bridge that joins the two. It reads the shell's own
+clock, needs nothing else, and counts as the bar's does: to 24, or to 12
+with `bar.clock.twentyFourHour` off.
+
+The tab on top of the right shard has the seconds, in amber, after `SEC`;
+on a clock that counts to 12, `AM` or `PM` is lit there in its place. The
+tab under the left shard has the date (`FRI 25 DEC`), the foot of the
+right shard the ISO week date (`2026-W52-5`: the year the week belongs to,
+the week, the day counted from Monday). Just inside the fault's left bank
+an amber hairline grows down a scale as the minute goes by (a mark every
+five seconds, a longer one every fifteen, each lit once passed) and starts
+again from the top: the only light on the widget that moves.
+
+Red is the figures' and the colon's alone. On the hour the minutes' glass
+tears once, as a display does whose scan slips (not with animations off).
+While the [annunciator](#annunciator)'s TEST is held every segment is lit:
+`88 88`, 88 seconds and the whole scale.
+
+- **The date's tab** is a key: a click opens the [shift
+  calendar](#calendar) on that day. While the pointer is on it, it names
+  the calendar's next entry instead: when it is, in amber on the tab
+  (`TODAY 14:30`, `MON 28`), and its title over that. The wheel turns to
+  the three after it (down for later, up for back), and a click opens the
+  calendar on the day of the one named. With nothing ahead, or with
+  `calendar.enabled` off, the date stays.
+- **The seconds' tab** is a key too: a click brings out the
+  [timer](#timer-and-stopwatch) (not with `timer.enabled` off).
+
+A key is outlined while the pointer is on it, and clicks as the shell's
+keys do; one that is turned off is body like the rest of the glass, which
+is what the widget is dragged by. The clock is drawn anew once a second,
+as the second turns, and keeps nothing of its own in `widgets.json`.
+
+### Trefoil
+
+The radiation sign as an instrument: three blades of dark glass round a
+small hexagonal hub, the desktop showing between them. Each blade is a
+gauge, lit from its throat at the hub outwards as far as its reading
+goes, with a line across it at every fifth and the figure under its
+legend: **THERMAL POWER** (upper left) is the processor's load, **PRIMARY
+PRESS** (upper right) the memory in use, and **CORE OUTLET** (lower) the
+processor's temperature, full at `plant.tempMax` (105 °C).
+
+A blade is lit in its system's colour, as the [dashboard](#dashboard) has
+it (teal for the processor, violet for the memory), and amber from its
+warn line, drawn across it in amber: `plant.loadWarn` (85 %) for the
+load, nine tenths for the memory, ten degrees short of the limit for the
+outlet. The limit is the outlet's red line, `plant.tempWarn`: over it the
+lower blade, its edge and its figure are red, and they flash with the
+[annunciator](#annunciator) until its CORE OUTLET TEMP HI window is
+acknowledged (not with animations off). With no temperature to read that
+blade stays dark and reads a dash. A reading that comes in as no number at
+all (a sensor gone wrong) is shown as the same dash and lights nothing.
+
+The hub is a lamp in the colour of the plant's regime, with k-eff on it
+to three places: teal while critical, amber supercritical, violet
+subcritical, red in a scram. On a quiet machine that lamp and a sliver at
+each throat are all that is lit: the sign runs dark on purpose.
+
+Put the pointer on a blade and its legend gives way to the long reading:
+the load average, the memory used of what there is in GiB, the outlet's
+warn line and limit. A click on THERMAL POWER opens the [processes
+window](#units-storage-and-processes), one on PRIMARY PRESS or CORE
+OUTLET the bar's core monitor, one on the hub the [plant
+room](#plant-room) (the core monitor, with `updates.enabled` off). All of
+it is body to drag the widget by; the wheel does nothing.
+
+The readings are the plant's own, a new one every `plant.interval` (two
+seconds), which the blades ease to over a moment and then stand still.
+While the annunciator's TEST is held every blade is lit to its rim and
+reads `888`. The trefoil needs nothing switched on and keeps nothing of
+its own in `widgets.json`.
+
+### Decay tank
+
+The [timer](#timer-and-stopwatch) as an hourglass in straight lines: two
+tanks of glass joined by a neck, between two flanges of plate. It is the
+shell's one timer, the one the timer plate works too. It needs
+`timer.enabled`: with that off the tank is dark and says TIMER OFF.
+
+The upper tank holds the time left, in figures (from 100 minutes on, hours
+and minutes round an h: `1h40`) and as a level that falls; the lower one
+the time gone, as a level that rises; the top flange says what the timer
+is set to. While it runs the widget is one piece: a stream falls through
+the neck, where a diamond lamp is lit every other second. While it stands
+the neck is shut: two pieces, with the desktop through the slot between.
+
+The figures are white on a timer that is set (READY under them, DONE once
+it has run out), teal while it runs (under them the time of day it ends,
+as the bar's clock counts), amber while it is paused, and red once it has
+gone off: TIME UP, the edge red too and the lower tank flashing until the
+bell is stopped. As it starts the figures tear once. With animations off
+nothing tears and the flash stands lit. Dashes and NO DATA mean the timer
+is not read yet; while the [annunciator](#annunciator)'s TEST is held the
+figures are `88:88`.
+
+- **Three keys in the lower tank**: a minute less (not while it runs),
+  start or pause, a minute more. The minute is one of what is left while
+  the timer runs or is paused, and of what it is set to while it stands
+  (never under a minute). Gone off, the middle key stops the bell and puts
+  the timer back to what it was set to, and a minute more runs it on.
+- **Four keys on the bottom flange**, the first four of `timer.presets`:
+  each sets the timer to its minutes and starts it, and is lit while the
+  timer runs from it. A preset is rounded to whole minutes, and one too
+  long to write on a key (1000 minutes or more, unless whole hours) gets
+  no key.
+- **The upper tank**: the wheel is a minute a notch, up for more, on a
+  timer that is not running; a right click resets the timer; a click on
+  the figures brings the timer plate out.
+- A click anywhere on the widget stops the bell.
+
+The line under the figures says what the hand would do where the pointer
+is (START, RUN 25 MIN, OPEN TIMER). The flanges and the bare glass are
+body, to drag the widget by. While the timer's file can't be read the
+bottom flange says so in place of its keys. The tank is drawn anew once a
+second while the timer runs, and keeps nothing in `widgets.json`.
 
 ## Fuel map
 

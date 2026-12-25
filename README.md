@@ -220,7 +220,9 @@ flicker of bad signal before they lock on.
 - **Shaped windows**: a window in any shape, with its border on the
   outline. ([manual](docs/manual.md#window-shapes))
 - **Desk widgets**: small windows cut to shapes of their own, to stand on
-  the desktop; the first is a honeycomb of the CPU's threads.
+  the desktop: the CPU's threads as a core, a pendant of keys, the tape
+  deck as a synchroscope, a master clock, the plant as a trefoil and the
+  timer as an hourglass.
   ([manual](docs/manual.md#widgets))
 - **Fuel map**: four fingers up to see every workspace at once.
   ([manual](docs/manual.md#fuel-map))

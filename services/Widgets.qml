@@ -50,7 +50,7 @@ Singleton {
             name: "Pendant station",
             legend: "PENDANT STATION",
             icon: "grid_view",
-            about: "A tabbed plate of keys that start what you pick for them",
+            about: "A tabbed plate of keys: the shell's own apps, and the apps you start most",
             spot: [0, 0]
         },
         {
@@ -59,7 +59,7 @@ Singleton {
             name: "Synchroscope",
             legend: "SYNCHROSCOPE",
             icon: "music_note",
-            about: "The music player, as a triangle with a dial",
+            about: "The tape deck's player, as a triangle with a dial that goes once round a track",
             spot: [1, 1]
         },
         {
@@ -77,7 +77,7 @@ Singleton {
             name: "Trefoil",
             legend: "TREFOIL",
             icon: "mode_fan",
-            about: "Three blades of plant readings round a hub",
+            about: "The processor's load and heat and the memory in use, as three blades round the regime's lamp",
             spot: [0.5, 1]
         },
         {
@@ -86,7 +86,7 @@ Singleton {
             name: "Decay tank",
             legend: "DECAY TANK",
             icon: "hourglass_bottom",
-            about: "The timer, as an hourglass",
+            about: "The shell's timer, as an hourglass that is one piece while it runs",
             spot: [0, 1]
         }
     ]
