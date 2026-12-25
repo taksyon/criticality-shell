@@ -33,8 +33,8 @@ itself says:
    own words. An asset (a picture, a sound, a scheme) used by a shared
    file is part of what every check sees, so that gives the whole suite,
    and so does a file that met a shared file on the way up when no rig
-   check has any of its words (services/Pulse.qml, read only by the
-   bar's logo and the background's core). A file that is not QML which
+   check has any of its words (a singleton read only by the bar's logo
+   and the background's core, until a check names it). A file that is not QML which
    nothing in the shell names gives the whole suite too, unless a check
    names the file itself (a word of its stem by chance does not count).
 2. The words of each file reached: its type name, its folder
@@ -637,9 +637,9 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
                 continue
         hits = by_words(kws)
         if met and not any(n for n in hits if n not in static):
-            # what it does is seen only through a shared part (Pulse, read
-            # by the bar's logo and the background's core alone), which
-            # every check sees, and no check names it
+            # what it does is seen only through a shared part (a singleton
+            # read by the bar's logo and the background's core alone),
+            # which every check sees, and no check names it
             why = "used by %s, which is shared (%s), and no rig check names it" % (met[0], tree.shared(met[0]))
             choice.full.append((path, why))
             choice.files.append((path, FULL, why, []))

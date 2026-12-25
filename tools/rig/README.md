@@ -87,8 +87,8 @@ singleton, a file named in a string (`"Maths.js"`,
 shared file, which holds the part but adds nothing of its own; a picture
 or a script that a shared file uses gives the whole suite, and so does a
 file that meets a shared file on the way up when no rig check has any of
-its words (`services/Pulse.qml`, read only by the bar and the
-background). A picture or a script nothing in the shell names gives the
+its words (a singleton read only by the bar and the background, until a
+check names it). A picture or a script nothing in the shell names gives the
 whole suite unless a check names the file itself. Each file
 reached gives the words that part is known by: its type, its folder
 (`modules/planner` gives `planner`), its IPC targets, and the key, IPC

@@ -14,6 +14,10 @@ RIG = {}
 def check_pulse_stops_unseen(rig):
     """The bar's core keeps the tick going; the bar hidden or the screens
     off stop it, and it comes back with them."""
+    # a hidden bar still shows under a pointer left at its edge by the
+    # check before, and a bar that shows keeps the tick
+    w, h = rig.size
+    rig.move(w // 2, h // 2)
     rig.wait_probe("Pulse.ticking", True, 10)
     rig.ipc("bar", "toggle")
     try:
