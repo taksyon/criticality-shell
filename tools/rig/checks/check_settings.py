@@ -714,18 +714,17 @@ def check_pointer_speed_reaches_hyprland(rig):
         assert before == 0, "a pointer speed was sent with pointer.setSpeed off: %s" % sent()
         rig.write_config({"pointer": {"setSpeed": True, "speed": -0.4}})
         rig.wait_probe("Config.pointer.speed", -0.4, 10)
-        deadline = time.time() + 10
-        while time.time() < deadline and not any("sensitivity = -0.400" in e for e in sent()):
-            time.sleep(0.2)
-        got = sent()
-        assert any(e == "hl.config({ input = { sensitivity = -0.400 } })" for e in got), \
-            "no `input.sensitivity = -0.400` eval reached the fake Hyprland: %s" % got
+
+        def reached(want):
+            got = sent()
+            assert "hl.config({ input = { sensitivity = %s } })" % want in got, \
+                "no `input.sensitivity = %s` eval reached the fake Hyprland: %s" % (want, got)
+            return True
+
+        rig.wait_for(lambda: reached("-0.400"), 10)
         # out of range is held to Hyprland's -1..1
         rig.write_config({"pointer": {"speed": 3}})
-        deadline = time.time() + 10
-        while time.time() < deadline and not any("sensitivity = 1.000" in e for e in sent()):
-            time.sleep(0.2)
-        assert any("sensitivity = 1.000" in e for e in sent()), sent()
+        rig.wait_for(lambda: reached("1.000"), 10)
         rig.write_config({"pointer": {"setSpeed": False}})
         rig.wait_probe("Config.pointer.setSpeed", False, 10)
         n = len(sent())
