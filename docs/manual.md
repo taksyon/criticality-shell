@@ -3714,6 +3714,24 @@ a key on it is what put it away: the key and the tool's own plate are
 heard then.
 `sounds.muted` goes by the name played, so muting `"panel"` leaves those.
 
+### Your own sounds, sound by sound
+
+Settings, SOUNDS, YOUR SOUNDS lists every sound the shell plays by name,
+each tagged with what stands for it now: BUNDLED, DIRECTORY (a file in
+`sounds.directory`), YOUR FILE, or CAN'T READ. Pick one, then a file from
+the list beside it (the sound trimmer's: your music, recordings, sounds
+directory and downloads, newest first) or type a path and press Enter.
+PLAY sounds what stands for it now (double-click a row does too); DEFAULT
+gives your file up. Any format ffmpeg reads will do: the first 30 seconds
+are made into a WAV under `$XDG_STATE_HOME/criticality/sounds-own`, made
+again only when the file or the choice changes, and that WAV wins over
+`sounds.directory` and the bundled sound. A choice is kept in shell.json
+as `sounds.own` (`{ "toast-alarm": "~/Music/klaxon.ogg" }`) and can be
+undone like any setting. A file that can't be read leaves the bundled
+sound playing. The power-on sound at the shell's start plays before the
+WAVs are ready, so your file for `power-on` is heard only from the next
+time it is played.
+
 `sounds.source` says whose sounds you hear. `"shell"` (the default) is the
 panel sounds, and the desktop's own event sounds stand down while the
 shell runs, so a charger or a volume step doesn't sound twice: GTK's are

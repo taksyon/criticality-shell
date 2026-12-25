@@ -553,6 +553,10 @@ QtObject {
                                     hint: "sound name"
                                 }),
                                 tx("sounds.directory", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files"),
+                                f("map", "sounds.own", "Sound by sound", "A file of your own for one sound, by its name: any format ffmpeg reads. The Your sounds page lists every name, with PLAY and a file picker.", {
+                                    keyLabel: "Sound",
+                                    valueLabel: "File"
+                                }),
                                 f("radio", "sounds.awake", "Output held awake", "An output that has gone to sleep takes a moment to wake, and a click that late is dropped: the first drawer after a quiet spell. Held awake, none is lost, and the sound card can't power down: a little battery.", {
                                     opts: [
                                         {
@@ -572,6 +576,13 @@ QtObject {
                             ]
                         }
                     ]
+                },
+                {
+                    // every sound by name, each with a file of the user's
+                    // own (SoundMapEditor.qml)
+                    title: "Your sounds",
+                    custom: "soundmap",
+                    groups: []
                 }
             ]
         },

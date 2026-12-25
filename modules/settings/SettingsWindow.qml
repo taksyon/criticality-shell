@@ -747,6 +747,18 @@ AppWindow {
                     sourceComponent: SchemeEditor {}
                 }
 
+                Loader {
+                    active: desk.custom === "soundmap"
+                    visible: active
+                    anchors.top: heading.bottom
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+
+                    sourceComponent: SoundMapEditor {
+                        store: book
+                    }
+                }
+
                 // (by path: those modules use this one's controls, so
                 // importing them here would go round in a circle)
                 Loader {

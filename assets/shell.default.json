@@ -160,6 +160,7 @@
         "horn": 6,
         "geiger": true,
         "directory": "",
+        "own": {},
         "awake": "never"
     },
     "session": {

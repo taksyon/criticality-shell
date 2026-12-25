@@ -256,8 +256,9 @@ flicker of bad signal before they lock on.
 - **Transparency** with Hyprland blur.
 - **UI scale** from the text size up.
 - **Panel sound board**: switches, drawers, the horn and Geiger clicks,
-  recorded or synthesised, with a switch for them in the audio panel.
-  ([manual](docs/manual.md#sounds))
+  recorded or synthesised, with a switch for them in the audio panel,
+  and any one of them swapped for a file of your own in the settings.
+  ([manual](docs/manual.md#sounds), [your own](docs/manual.md#your-own-sounds-sound-by-sound))
 
 ### For scripts
 

@@ -26,6 +26,11 @@ import qs.config
 // Lua global and put back with "system"). And it watches udev for USB
 // devices coming and going (`udevadm monitor`).
 //
+// Config.sounds.own puts a file of the user's own in place of one sound:
+// each is made into a WAV under $XDG_STATE_HOME/criticality/sounds-own by
+// ffmpeg (again only when the file or the choice changes), and that board
+// is asked first.
+//
 // Nothing sounds for the first moments after the shell starts, while every
 // service reports its state as if it had just changed.
 Singleton {
@@ -135,8 +140,100 @@ Singleton {
 
     // the user's own file of that name, if they keep any
     function board(name: string): SoundBoard {
+        if (mapped.directory && Config.sounds.own[name] && mapped.has(name))
+            return mapped;
         return own.directory && own.has(name) ? own : bundled;
     }
+
+    // ---- a file of the user's own per sound (Config.sounds.own) ----------
+
+    readonly property string mappedDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/sounds-own"
+    // the names whose file ffmpeg could not read: the bundled sound plays
+    property var unreadable: []
+    // names are plain words: they become file names
+    readonly property var mapping: {
+        const m = Config.sounds.own;
+        const out = [];
+        if (m && typeof m === "object")
+            for (const k of Object.keys(m).sort())
+                if (/^[a-z0-9][a-z0-9-]*$/.test(k) && typeof m[k] === "string" && m[k].trim())
+                    out.push([k, m[k].trim()]);
+        return out;
+    }
+    onMappingChanged: makeOwn.restart()
+
+    // what stands for that sound now: "own" (Config.sounds.own), "directory"
+    // (sounds.directory) or "bundled"
+    function standing(name: string): string {
+        const b = board(name);
+        return b === mapped ? "own" : b === own ? "directory" : "bundled";
+    }
+
+    // played to hear it, from the settings: muted names and the quiet
+    // spell at start do not hold it back, the switch and the volume do
+    function audition(name: string): void {
+        if (on)
+            board(name).play(name, 1, 0, true);
+    }
+
+    Timer {
+        id: makeOwn
+
+        interval: 300
+        onTriggered: {
+            converter.running = false;
+            converter.command = ["sh", "-c", root.convertScript, "sh", root.mappedDir].concat(...root.mapping);
+            converter.running = true;
+        }
+    }
+
+    // each pair "name file": made again only when the WAV is older than the
+    // file or was made from another; the WAVs of names no longer mapped go.
+    // Prints the names that could not be made
+    readonly property string convertScript: `
+dir=$1
+shift
+mkdir -p "$dir" || exit 1
+keep=" "
+while [ $# -ge 2 ]; do
+    n=$1 src=$2
+    shift 2
+    keep="$keep$n "
+    case $src in "~"/*) src=$HOME/\${src#"~/"} ;; esac
+    d=$dir/$n.wav
+    if [ -f "$d" ] && [ "$(cat "$d.from" 2>/dev/null)" = "$src" ] && [ "$d" -nt "$src" ]; then
+        continue
+    fi
+    if [ -f "$src" ] && ffmpeg -nostdin -loglevel error -y -i "$src" -t 30 -vn -ac 1 -ar 48000 -c:a pcm_s16le -f wav "$d.part" </dev/null; then
+        mv -f "$d.part" "$d" && printf %s "$src" >"$d.from"
+    else
+        rm -f "$d.part" "$d" "$d.from"
+        echo "$n"
+    fi
+done
+for f in "$dir"/*.wav; do
+    [ -e "$f" ] || continue
+    n=\${f##*/}
+    n=\${n%.wav}
+    case $keep in *" $n "*) ;; *) rm -f "$f" "$f.from" ;; esac
+done
+`
+
+    Process {
+        id: converter
+
+        stdout: StdioCollector {
+            onStreamFinished: root.unreadable = text.split("\n").filter(l => l.length > 0)
+        }
+        // the board remembers what it read, misses too: read afresh
+        onExited: {
+            mapped.directory = "";
+            mapped.directory = root.mappedDir;
+            root.made++;
+        }
+    }
+    // goes up each time the WAVs have been made (for the settings page)
+    property int made: 0
 
     function play(name, gain, delayMs) {
         if (allowed(name)) {
@@ -168,6 +265,8 @@ Singleton {
             bundled.prime();
             if (own.directory)
                 own.prime();
+            if (mapped.directory)
+                mapped.prime();
         }
     }
 
@@ -197,7 +296,7 @@ Singleton {
             name: name,
             at: Date.now(),
             times: 1,
-            own: board(name) === own
+            own: board(name) !== bundled
         });
         if (heard.length > 80)
             heard.shift();
@@ -248,12 +347,13 @@ Singleton {
 
     // `name` where a sound of that name is kept, else `fallback`
     function pick(name: string, fallback: string): string {
-        return name && ((own.directory && own.has(name)) || bundled.has(name)) ? name : fallback;
+        return name && (board(name) !== bundled || bundled.has(name)) ? name : fallback;
     }
 
     function stop(name: string): void {
         bundled.stop(name);
         own.stop(name);
+        mapped.stop(name);
     }
 
     // a stroke's sound: only with animations on
@@ -329,12 +429,21 @@ Singleton {
         hornOn = false;
         bundled.stopAll();
         own.stopAll();
+        mapped.stopAll();
     }
 
     SoundBoard {
         id: bundled
 
         directory: Assets.dir + "/sounds"
+        volume: root.on ? Config.sounds.volume : 0
+        speed: root.speed
+    }
+
+    // (its directory is set once the WAVs are made: converter)
+    SoundBoard {
+        id: mapped
+
         volume: root.on ? Config.sounds.volume : 0
         speed: root.speed
     }
@@ -370,6 +479,7 @@ Singleton {
     Component.onCompleted: {
         claim();
         applyBell();
+        makeOwn.restart();
         powerOn();
     }
 
