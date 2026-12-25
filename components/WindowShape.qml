@@ -22,6 +22,9 @@ Scope {
     // the window, and the plate it is drawn as (null: no shape)
     property QsWindow window: null
     property CutBox plate: null
+    // the window's zoom (AppWindow's): the plate is drawn that much larger
+    // than its own size says
+    property real zoom: 1
 
     // The plate's outline in the plugin's shape language, in the window's
     // logical px: a polygon round the plate with its cut corners. The right
@@ -39,7 +42,8 @@ Scope {
     property point at: Qt.point(0, 0)
 
     function measure(): void {
-        spec = plate && window ? outline(window.width, window.height, plate.width, plate.height, plate.tl, plate.tr, plate.br, plate.bl) : "";
+        const z = zoom;
+        spec = plate && window ? outline(window.width, window.height, plate.width * z, plate.height * z, plate.tl * z, plate.tr * z, plate.br * z, plate.bl * z) : "";
         if (spec)
             at = plate.mapToItem(null, 0, 0);
     }
@@ -108,6 +112,7 @@ Scope {
     }
 
     onPlateChanged: Qt.callLater(measure)
+    onZoomChanged: Qt.callLater(measure)
     onActiveChanged: Qt.callLater(sync)
     onSpecChanged: Qt.callLater(sync)
     onAddressChanged: Qt.callLater(sync)

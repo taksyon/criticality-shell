@@ -1,5 +1,6 @@
 // components/Icon.qml
 import QtQuick
+import Quickshell
 import qs.config
 import qs.services
 
@@ -22,7 +23,10 @@ Text {
             "wght": 500,
             "opsz": px
         })
-    renderType: Text.NativeRendering
+    // Drawn for the screen's pixels; from outlines in a zoomed window
+    // (services/Zoom.qml), where type for the pixels would be magnified
+    // soft. (Zoom.any first: no other window looks up its window.)
+    renderType: Zoom.any && (glyph.QsWindow.window?.zoom ?? 1) !== 1 ? Text.CurveRendering : Text.NativeRendering
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
 

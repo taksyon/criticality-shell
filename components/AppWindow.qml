@@ -18,8 +18,17 @@ import qs.services
 // A window drawn as one cut-corner plate names it (`shapePlate`): with
 // the shell's Hyprland plugin the window then takes the plate's outline
 // and is see-through round it (components/WindowShape.qml).
+// What the window holds zooms as a browser zooms a page: a touchpad
+// pinch, or Ctrl and plus, minus or 0, over it lays it out at the
+// window's size over the zoom and draws it at the zoom, so every part
+// (the text, and every length given with it) grows and the rest of the
+// window takes the room left; the zoom is kept by window
+// (services/Zoom.qml).
 FloatingWindow {
     id: frame
+
+    // what the window holds goes on the stage, which the zoom scales
+    default property alias content: stage.data
 
     // the app this is the window of ("": none)
     property string app: ""
@@ -71,6 +80,17 @@ FloatingWindow {
         return Config.windows.holdTextOnResize && (contentItem.width !== settledSize.width || contentItem.height !== settledSize.height);
     }
 
+    // The zoom: what the content is laid out at and drawn by (1: as
+    // designed). Kept by app, or by title for a window with no app.
+    readonly property string zoomKey: app || title
+    readonly property real zoom: Zoom.factor(zoomKey)
+    // the stage the content is on, and the pinch over it: for the rig,
+    // which drives the pinch's handler as a touchpad would
+    readonly property Item zoomStage: stage
+    readonly property PinchHandler pinch: pincher
+    // the readout is on show
+    readonly property bool zoomShown: readout.shown
+
     // the cut-corner plate the window is drawn as (a Panel's `plate`),
     // whose outline it takes with the plugin; null: a rectangle
     property CutBox shapePlate: null
@@ -81,6 +101,7 @@ FloatingWindow {
 
         window: frame
         plate: frame.shapePlate
+        zoom: frame.zoom
     }
     // (blur too stays behind the plate, not the clear room round it)
     Region {
@@ -102,14 +123,72 @@ FloatingWindow {
         visible: shaper.active
         x: shaper.at.x
         y: shaper.at.y
-        width: frame.shapePlate?.width ?? 0
-        height: frame.shapePlate?.height ?? 0
-        tl: frame.shapePlate?.tl ?? 0
-        tr: frame.shapePlate?.tr ?? 0
-        br: frame.shapePlate?.br ?? 0
-        bl: frame.shapePlate?.bl ?? 0
+        width: (frame.shapePlate?.width ?? 0) * frame.zoom
+        height: (frame.shapePlate?.height ?? 0) * frame.zoom
+        tl: (frame.shapePlate?.tl ?? 0) * frame.zoom
+        tr: (frame.shapePlate?.tr ?? 0) * frame.zoom
+        br: (frame.shapePlate?.br ?? 0) * frame.zoom
+        bl: (frame.shapePlate?.bl ?? 0) * frame.zoom
         color: Colours.base
         borderWidth: 0
+    }
+
+    // The content, laid out at the window's size over the zoom and drawn
+    // scaled up by it from the top left corner: the same layout a window
+    // that much smaller would have, magnified to fill this one. A focus
+    // scope, so that what had the keyboard among the content has it still.
+    FocusScope {
+        id: stage
+
+        width: frame.width / frame.zoom
+        height: frame.height / frame.zoom
+        scale: frame.zoom
+        transformOrigin: Item.TopLeft
+        focus: true
+
+        // A pinch the content does not take for itself (the graph's, a
+        // PDF's page take theirs), followed live: the factor is the one
+        // the pinch started at times how far the fingers have spread.
+        PinchHandler {
+            id: pincher
+
+            property real from: 1
+
+            target: null
+            onActiveChanged: if (active)
+                from = frame.zoom
+            onScaleChanged: delta => {
+                from = (active ? from : frame.zoom) * delta;
+                Zoom.set(frame.zoomKey, from);
+                readout.show();
+            }
+        }
+        // Ctrl and plus, minus or 0: what nothing inside took for itself
+        // (the editor's text size, a PDF's page) comes up to here
+        Keys.onPressed: e => {
+            if (!(e.modifiers & Qt.ControlModifier) || (e.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+                return;
+            const k = e.key;
+            if (k === Qt.Key_Plus || k === Qt.Key_Equal)
+                Zoom.step(frame.zoomKey, 1);
+            else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
+                Zoom.step(frame.zoomKey, -1);
+            else if (k === Qt.Key_0 && !(e.modifiers & Qt.ShiftModifier))
+                Zoom.set(frame.zoomKey, 1);
+            else
+                return;
+            e.accepted = true;
+            readout.show();
+        }
+    }
+
+    // How far the window is zoomed, a moment after each change: a small
+    // readout over the top right corner, outside the zoom.
+    ZoomReadout {
+        id: readout
+
+        zoom: frame.zoom
+        held: pincher.active
     }
 
     Timer {
@@ -195,7 +274,11 @@ FloatingWindow {
             console.warn("AppWindow: no app", app);
         if (keeper)
             keeper.window = frame;
+        Zoom.enter(zoomKey, frame);
     }
-    Component.onDestruction: if (keeper?.window === frame)
-        keeper.window = null
+    Component.onDestruction: {
+        if (keeper?.window === frame)
+            keeper.window = null;
+        Zoom.leave(zoomKey, frame);
+    }
 }

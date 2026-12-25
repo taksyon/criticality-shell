@@ -27,6 +27,7 @@ right: fix the line in the same change.
 - Tooltips: `modules/settings/SetTip.qml`. Drive it with `want` (and `source`, anything with `hovered`), not `visible`; SetButton and SetToolButton take a `tip:` string.
 - Windows: `AppWindow` (takes `app`, a key in services/ShellApps.qml; no window closes on Escape).
 - A heavy part of an app window (long wrapped text, a Canvas) that is slow to lay out at each resize step: `ReflowHold` over it, with `host` the AppWindow, `liveWidth` (and `liveHeight`) the size it would have and `target` what shows it; lay the part out at its `laidWidth`. It holds the size till the window rests (`AppWindow.resizing`, `settledSize`, windows.holdTextOnResize) and fades a picture of the old into the new. A window opts in by passing itself on (`host: win`).
+- Window zoom: what an `AppWindow` holds goes (its default property) onto `zoomStage`, laid out at the window's size over `zoom` and scaled by it (services/Zoom.qml keeps the factor, by app key or title). So inside a window, `width` and `mapToItem(null, ...)` of the window are zoom times the content's own px; a Popup (Qt Quick Controls' overlay) is outside the stage and not zoomed; a `PinchHandler` or a Ctrl+plus Keys handler in the content takes those first and the window never sees them. `Txt` and `Icon` switch to CurveRendering while their window is zoomed (gated on `Zoom.any`, so no `QsWindow` lookup otherwise).
 
 ## Motion
 

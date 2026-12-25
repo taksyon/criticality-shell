@@ -1386,6 +1386,30 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   room rather than lie over the rest: the network window's keys go
   under its title and wrap, the alarm history's filter box gets
   narrower.
+- **It zooms like a browser.** A two-finger pinch on the touchpad over
+  a window, or Ctrl and plus (or =), minus or 0 in it, zooms what it holds as a
+  browser zooms a page: the window's content is laid out as it would be
+  in a window that much smaller, and drawn magnified to fill this one,
+  so the text and everything sized with it grow while the lines and
+  columns take the room left. Ctrl+plus and Ctrl+minus go along a
+  browser's stops (50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250
+  and 300%), Ctrl+0 is 100% again; a pinch follows the fingers smoothly
+  between 50 and 300%, and stops at 100% on the way through. A small
+  readout over the top right corner says how far while it changes. The
+  zoom is kept for each window, in
+  `$XDG_STATE_HOME/criticality/zoom.json` (`{"settings": 1.25}`), so the
+  window opens at it again, after a restart too; the tool rack's windows
+  keep theirs by title. While a window is zoomed its text is drawn from
+  the letters' outlines, which stay sharp at any size, and at 100% again
+  as the screen's own type. What the window holds keeps its own pinch and
+  its own Ctrl+plus where it has one: the editor's Ctrl+plus sizes its
+  text, a PDF's and the grapher's pinch zoom the page and the graph.
+  Menus and tooltips that open over a window stay at their size. The
+  pinch is the one Hyprland passes on to the window under the pointer: a
+  two-finger pinch, unless a gesture of your Hyprland config takes it
+  (an `hl.gesture` with `fingers = 2` and `direction = "pinch"` and no
+  `mods`; one with `mods = "SUPER"` leaves the plain pinch to the
+  window).
 - **Escape never closes or hides it.** A window is closed with your
   close-window key, by its key or shortcut again, or over IPC (`close`,
   or `toggle` once it is in front of you). Escape is left for what is
@@ -1645,8 +1669,9 @@ open document), or hand it one from the file manager or over IPC.
 - **PAGE** shows the page in view and takes a number (Enter goes there);
   the arrow keys beside it step. PgUp, PgDn, Space, Home, End and the
   arrow keys move through the document.
-- **Zoom**: the magnifier keys, Ctrl+plus and Ctrl+minus, or Ctrl and the
-  wheel; Ctrl+0 or FIT WIDTH fits the widest page to the window, FIT PAGE
+- **Zoom**: the magnifier keys, Ctrl+plus and Ctrl+minus, Ctrl and the
+  wheel, or a two-finger pinch over the pages (which zooms the pages, not
+  the window as a pinch does elsewhere, [below](#windows-of-the-apps)); Ctrl+0 or FIT WIDTH fits the widest page to the window, FIT PAGE
   the whole page in view. 100% is the printed size on a 96 dpi screen.
 - **Reading modes**, the keys at the top right (M steps through them):
   NORMAL; DARK, which turns lightness over but keeps hue, so a red heading

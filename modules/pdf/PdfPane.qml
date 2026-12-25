@@ -455,6 +455,12 @@ Item {
                 acceptedModifiers: Qt.ControlModifier
                 onWheel: e => pane.zoom(e.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
             }
+            // and so does a pinch, over the pages (not the window's own
+            // zoom, which Ctrl and plus leave to the pages here too)
+            PinchHandler {
+                target: null
+                onScaleChanged: delta => pane.zoom(delta)
+            }
 
             delegate: Item {
                 id: sheet

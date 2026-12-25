@@ -1,0 +1,96 @@
+// services/Zoom.qml
+pragma Singleton
+
+import QtQuick
+import Quickshell
+
+// The zoom of each app window, as a browser zooms a page: a factor the
+// window's whole content is laid out at and drawn by (components/AppWindow.qml
+// does the drawing), changed with a touchpad pinch or Ctrl and plus, minus
+// or 0 over the window, and kept by window in
+// $XDG_STATE_HOME/criticality/zoom.json ({"settings": 1.25}) across
+// restarts. A window is known by its app's key, or by its title for a
+// window with no app (the tool rack's).
+Singleton {
+    id: root
+
+    // the factors that are not 1, by window
+    property var factors: ({})
+    // some window is zoomed: text in the shell's windows is drawn from
+    // outlines while one is (components/Txt.qml), as type drawn for the
+    // screen's pixels goes soft when it is magnified
+    readonly property bool any: Object.keys(factors).length > 0
+    // the windows open now, by key: for the rig, which has no other way
+    // into a window of its own
+    property var open: ({})
+
+    // the bounds, and the stops Ctrl and plus or minus go along (a
+    // browser's)
+    readonly property real least: 0.5
+    readonly property real most: 3
+    readonly property list<real> stops: [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    function factor(key: string): real {
+        return factors[key] ?? 1;
+    }
+    // A factor for the window, held to the bounds and to a whole percent.
+    // Near 1 is 1 (a pinch seldom ends at exactly 100%, and at 1 the
+    // type is the screen's own again).
+    function set(key: string, z: real): void {
+        if (key === "" || !Number.isFinite(z))
+            return;
+        let f = Math.round(Math.max(least, Math.min(most, z)) * 100) / 100;
+        if (Math.abs(f - 1) < 0.03)
+            f = 1;
+        if (f === factor(key))
+            return;
+        const all = Object.assign({}, factors);
+        if (f === 1)
+            delete all[key];
+        else
+            all[key] = f;
+        factors = all;
+        if (store.canWrite())
+            store.save(factors);
+    }
+    // the next stop in (dir 1) or out (-1) from where the window is
+    function step(key: string, dir: int): void {
+        const z = factor(key);
+        const next = dir > 0 ? stops.find(s => s > z + 0.005) : stops.slice().reverse().find(s => s < z - 0.005);
+        set(key, next ?? z);
+    }
+    function enter(key: string, win: QtObject): void {
+        const all = Object.assign({}, open);
+        all[key] = win;
+        open = all;
+    }
+    function leave(key: string, win: QtObject): void {
+        if (open[key] !== win)
+            return;
+        const all = Object.assign({}, open);
+        delete all[key];
+        open = all;
+    }
+
+    // what the file holds, kept to factors in the bounds
+    function takeFile(json: var): void {
+        const out = {};
+        if (json && typeof json === "object")
+            for (const k in json) {
+                const f = Number(json[k]);
+                if (Number.isFinite(f) && f >= least && f <= most && f !== 1)
+                    out[k] = Math.round(f * 100) / 100;
+            }
+        factors = out;
+    }
+
+    StateFile {
+        id: store
+
+        name: "zoom.json"
+        tag: "zoom"
+        // Ctrl held on plus saves on every stop: written once it rests
+        delay: 400
+        onTaken: value => root.takeFile(value)
+    }
+}
