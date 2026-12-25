@@ -203,8 +203,8 @@ flicker of bad signal before they lock on.
   a folder you have trusted), Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or
   beside the conversation in the assistant's window, a right-click menu
-  on the text, a search across the folder's files and two files side by
-  side in a split; it
+  on the text, a search across the folder's files and a split showing two
+  files side by side, or one file twice with a cursor in each; it
   can hold its text while you resize it and re-wrap once you stop.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays

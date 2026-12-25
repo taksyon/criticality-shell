@@ -51,6 +51,14 @@ class QTextDocument;
 //   TextEdit's own stack; each returns where the cursor (or selection)
 //   should go.
 // - Find and replace over the whole text, with regex captures (\1).
+// - A second view of a file (the split showing one file in both panes): set
+//   original to the file's own CodeDocument. Its TextEdit keeps its own
+//   cursor, selection and scroll; the text is the original's, carried over
+//   both ways (only the span that changed), and each typed change goes onto
+//   the original's undo stack, so undo() and redo() here work that one
+//   history. The file itself (saving, the disk, recovery copies, the
+//   modified flag, readOnly) is the original's: those calls and properties
+//   go to it, and load(), create() and moved() refuse.
 //
 // Lines and columns are 0-based, columns in UTF-16 units (a TextEdit's
 // positions, and the LSP's default).
@@ -60,6 +68,8 @@ class CodeDocument : public QObject
     QML_ELEMENT
 
     Q_PROPERTY(QQuickTextDocument *textDocument READ textDocument WRITE setTextDocument NOTIFY textDocumentChanged)
+    // the file's own CodeDocument, when this is a second view of it
+    Q_PROPERTY(CodeDocument *original READ original WRITE setOriginal NOTIFY originalChanged)
 
     Q_PROPERTY(QString path READ path NOTIFY pathChanged)
     Q_PROPERTY(QString name READ name NOTIFY pathChanged)
@@ -133,17 +143,19 @@ public:
     void setTextDocument(QQuickTextDocument *d);
     // the attached document (null until attached)
     QTextDocument *document() const { return m_doc; }
+    CodeDocument *original() const { return m_original; }
+    void setOriginal(CodeDocument *o);
 
     QString path() const { return m_path; }
     QString name() const;
     QString directory() const;
-    QString status() const { return m_status; }
-    QString error() const { return m_error; }
+    QString status() const { return m_original ? m_original->status() : m_status; }
+    QString error() const { return m_original ? m_original->error() : m_error; }
     bool modified() const;
-    bool readOnly() const { return m_readOnly; }
-    bool changedOnDisk() const { return m_changedOnDisk; }
-    bool missing() const { return m_missing; }
-    bool recovered() const { return m_recovered; }
+    bool readOnly() const { return m_original ? m_original->readOnly() : m_readOnly; }
+    bool changedOnDisk() const { return m_original ? m_original->changedOnDisk() : m_changedOnDisk; }
+    bool missing() const { return m_original ? m_original->missing() : m_missing; }
+    bool recovered() const { return m_original ? m_original->recovered() : m_recovered; }
     QString language() const { return m_definition.isValid() ? m_definition.name() : QString(); }
     QString languageId() const;
     QString commentMarker() const;
@@ -159,9 +171,19 @@ public:
     bool detectIndent() const { return m_detectIndent; }
     void setDetectIndent(bool v);
     QString indentUnit() const { return m_indentUnit; }
-    QString lineEnding() const { return m_crlf ? QStringLiteral("CRLF") : QStringLiteral("LF"); }
-    bool bom() const { return m_bom; }
-    QString encoding() const { return m_latin1 ? QStringLiteral("Latin-1") : QStringLiteral("UTF-8"); }
+    QString lineEnding() const
+    {
+        if (m_original)
+            return m_original->lineEnding();
+        return m_crlf ? QStringLiteral("CRLF") : QStringLiteral("LF");
+    }
+    bool bom() const { return m_original ? m_original->bom() : m_bom; }
+    QString encoding() const
+    {
+        if (m_original)
+            return m_original->encoding();
+        return m_latin1 ? QStringLiteral("Latin-1") : QStringLiteral("UTF-8");
+    }
     int lineCount() const;
     int revision() const { return m_revision; }
     qint64 maxBytes() const { return m_maxBytes; }
@@ -253,9 +275,14 @@ public:
     // going back to the count it started at
     Q_INVOKABLE int undoSteps() const;
     Q_INVOKABLE int redoSteps() const;
+    // a step back (or forward) on the undo stack, the original's for a
+    // second view: where the cursor goes, -1 when there was none
+    Q_INVOKABLE int undo();
+    Q_INVOKABLE int redo();
 
 Q_SIGNALS:
     void textDocumentChanged();
+    void originalChanged();
     void pathChanged();
     void statusChanged();
     void modifiedChanged();
@@ -319,6 +346,10 @@ private:
     void checkDisk();
     void reloadFrom(const QByteArray &bytes);
     void onContentsChange(int position, int removed, int added);
+    // a second view: the original's text in, and its changes after
+    void attachOriginal();
+    void followOriginal(int position, int removed, int added);
+    void copyLanguage();
 
     QString backupPath() const;
     QString backupPathFor(const QString &path) const;
@@ -339,6 +370,13 @@ private:
 
     QPointer<QQuickTextDocument> m_quick;
     QPointer<QTextDocument> m_doc;
+    QPointer<CodeDocument> m_original;
+    // a change is being carried in from the original, or out to it
+    bool m_syncing = false;
+    bool m_forwarding = false;
+    // a second view's own undo stack is emptied after each change: the
+    // history is the original's
+    QTimer m_dropUndo;
     QPointer<CodeHighlighter> m_hl;
     QVariantMap m_styles;
 

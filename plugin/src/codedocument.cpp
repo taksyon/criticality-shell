@@ -213,10 +213,70 @@ std::pair<int, int> mapInHunk(const QStringList &a, int line, int col, const QSt
     return {b2 - 1, len(b.at(b2 - 1))};
 }
 
+// [pos, pos + length) of a document as it is stored (a block's end is
+// U+2029, which insertText() makes a block of again)
+QString rawRange(QTextDocument *doc, int pos, int length)
+{
+    if (length <= 0)
+        return QString();
+    QTextCursor c(doc);
+    c.setPosition(pos);
+    c.setPosition(pos + length, QTextCursor::KeepAnchor);
+    return c.selectedText();
+}
+
+// A change made in `from` (QTextDocument's contentsChange: `removed`
+// characters at `position` became `added`) put into `to`, whose text was
+// the same before it. Only what really differs is replaced, the ends both
+// spans share left alone, so a cursor in a span a format or a replace-all
+// barely touched stays where it was. QTextDocument's counts can take in
+// the last block's end; when what is left of both texts is not the same
+// length, the whole of them is compared instead.
+void carryChange(QTextDocument *to, QTextDocument *from, int position, int removed, int added)
+{
+    const int toEnd = to->characterCount() - 1;
+    const int fromEnd = from->characterCount() - 1;
+    int pos = std::clamp(position, 0, std::min(toEnd, fromEnd));
+    removed = std::clamp(removed, 0, toEnd - pos);
+    added = std::clamp(added, 0, fromEnd - pos);
+    if (toEnd - removed != fromEnd - added) {
+        pos = 0;
+        removed = toEnd;
+        added = fromEnd;
+    }
+    const QString was = rawRange(to, pos, removed);
+    const QString now = rawRange(from, pos, added);
+    const qsizetype most = std::min(was.size(), now.size());
+    qsizetype head = 0;
+    while (head < most && was.at(head) == now.at(head))
+        ++head;
+    qsizetype tail = 0;
+    while (tail < most - head && was.at(was.size() - 1 - tail) == now.at(now.size() - 1 - tail))
+        ++tail;
+    if (head == was.size() && head == now.size())
+        return;
+    QTextCursor c(to);
+    c.beginEditBlock();
+    c.setPosition(pos + int(head));
+    c.setPosition(pos + int(was.size() - tail), QTextCursor::KeepAnchor);
+    if (c.hasSelection())
+        c.removeSelectedText();
+    const QString in = now.mid(head, now.size() - head - tail);
+    if (!in.isEmpty())
+        c.insertText(in);
+    c.endEditBlock();
+}
+
 } // namespace
 
 CodeDocument::CodeDocument(QObject *parent) : QObject(parent)
 {
+    m_dropUndo.setSingleShot(true);
+    m_dropUndo.setInterval(0);
+    connect(&m_dropUndo, &QTimer::timeout, this, [this] {
+        if (m_doc && m_original)
+            m_doc->clearUndoRedoStacks();
+    });
     m_diskTimer.setSingleShot(true);
     m_diskTimer.setInterval(150);
     connect(&m_diskTimer, &QTimer::timeout, this, &CodeDocument::checkDisk);
@@ -292,9 +352,99 @@ void CodeDocument::setTextDocument(QQuickTextDocument *d)
             detectIndentation();
         }
     }
+    attachOriginal();
     Q_EMIT textDocumentChanged();
     Q_EMIT modifiedChanged();
     Q_EMIT lineCountChanged();
+}
+
+// ---- a second view of a file ----------------------------------------------
+
+void CodeDocument::setOriginal(CodeDocument *o)
+{
+    // (a view of a view would carry each change round in a circle)
+    if (o == m_original || o == this || (o && o->m_original))
+        return;
+    if (m_original)
+        disconnect(m_original, nullptr, this, nullptr);
+    m_original = o;
+    if (o) {
+        connect(o, &CodeDocument::contentsChange, this, &CodeDocument::followOriginal);
+        // its TextEdit's document came (or went)
+        connect(o, &CodeDocument::textDocumentChanged, this, &CodeDocument::attachOriginal);
+        connect(o, &CodeDocument::pathChanged, this, [this] {
+            m_path = m_original->m_path;
+            Q_EMIT pathChanged();
+        });
+        connect(o, &CodeDocument::languageChanged, this, &CodeDocument::copyLanguage);
+        connect(o, &CodeDocument::highlightingChanged, this, &CodeDocument::copyLanguage);
+        connect(o, &CodeDocument::indentChanged, this, &CodeDocument::detectIndentation);
+        connect(o, &CodeDocument::diagnosticsChanged, this, [this] { setDiagnostics(m_original->diagnostics()); });
+        // what is the file's is read from the original (the getters)
+        connect(o, &CodeDocument::statusChanged, this, &CodeDocument::statusChanged);
+        connect(o, &CodeDocument::modifiedChanged, this, &CodeDocument::modifiedChanged);
+        connect(o, &CodeDocument::readOnlyChanged, this, &CodeDocument::readOnlyChanged);
+        connect(o, &CodeDocument::changedOnDiskChanged, this, &CodeDocument::changedOnDiskChanged);
+        connect(o, &CodeDocument::missingChanged, this, &CodeDocument::missingChanged);
+        connect(o, &CodeDocument::recoveredChanged, this, &CodeDocument::recoveredChanged);
+        connect(o, &CodeDocument::formatChanged, this, &CodeDocument::formatChanged);
+        connect(o, &CodeDocument::reloaded, this, &CodeDocument::reloaded);
+        connect(o, &QObject::destroyed, this, [this] {
+            Q_EMIT statusChanged();
+            Q_EMIT modifiedChanged();
+            Q_EMIT originalChanged();
+        });
+        m_backupTimer.stop();
+        m_path = o->m_path;
+        Q_EMIT pathChanged();
+        copyLanguage();
+        detectIndentation();
+        setDiagnostics(o->diagnostics());
+        attachOriginal();
+    }
+    Q_EMIT originalChanged();
+    Q_EMIT statusChanged();
+    Q_EMIT modifiedChanged();
+    Q_EMIT readOnlyChanged();
+    Q_EMIT changedOnDiskChanged();
+    Q_EMIT missingChanged();
+    Q_EMIT recoveredChanged();
+    Q_EMIT formatChanged();
+}
+
+void CodeDocument::attachOriginal()
+{
+    if (!m_doc || !m_original || !m_original->m_doc)
+        return;
+    const QString t = m_original->text();
+    if (text() != t) {
+        m_syncing = true;
+        m_doc->setPlainText(t);
+        m_syncing = false;
+    }
+    m_doc->clearUndoRedoStacks();
+}
+
+void CodeDocument::followOriginal(int position, int removed, int added)
+{
+    // (the original telling of a change carried out to it from here)
+    if (m_forwarding || !m_doc || !m_original || !m_original->m_doc)
+        return;
+    m_syncing = true;
+    carryChange(m_doc, m_original->m_doc, position, removed, added);
+    m_syncing = false;
+}
+
+void CodeDocument::copyLanguage()
+{
+    if (!m_original)
+        return;
+    if (m_definition != m_original->m_definition) {
+        m_definition = m_original->m_definition;
+        Q_EMIT languageChanged();
+    }
+    m_size = m_original->m_size;
+    updateHighlighting(m_size);
 }
 
 void CodeDocument::onContentsChange(int position, int removed, int added)
@@ -309,6 +459,17 @@ void CodeDocument::onContentsChange(int position, int removed, int added)
     Q_EMIT contentsChange(position, removed, added);
     if (!m_find.pattern().isEmpty())
         m_findTimer.start();
+    if (m_original) {
+        // typed here: into the original, as one step on its undo stack (the
+        // recovery copy is its to keep)
+        if (!m_syncing && m_original->m_doc) {
+            m_forwarding = true;
+            carryChange(m_original->m_doc, m_doc, position, removed, added);
+            m_forwarding = false;
+        }
+        m_dropUndo.start();
+        return;
+    }
     if (!m_loading && !m_backupDir.isEmpty() && !m_path.isEmpty())
         m_backupTimer.start();
 }
@@ -327,6 +488,8 @@ QString CodeDocument::directory() const
 
 bool CodeDocument::modified() const
 {
+    if (m_original)
+        return m_original->modified();
     return m_doc && m_doc->isModified();
 }
 
@@ -431,7 +594,7 @@ void CodeDocument::setBackupDir(const QString &v)
         return;
     m_backupDir = v;
     Q_EMIT backupDirChanged();
-    if (modified() && !m_backupDir.isEmpty())
+    if (!m_original && modified() && !m_backupDir.isEmpty())
         m_backupTimer.start();
 }
 
@@ -653,6 +816,8 @@ void CodeDocument::refuse(const QString &why)
 
 bool CodeDocument::load(const QString &path)
 {
+    if (m_original)
+        return false;
     m_diskTimer.stop();
     m_backupTimer.stop();
     if (!m_watcher.files().isEmpty())
@@ -771,6 +936,8 @@ void CodeDocument::reloadFrom(const QByteArray &bytes)
 
 bool CodeDocument::reload()
 {
+    if (m_original)
+        return m_original->reload();
     if (m_path.isEmpty())
         return false;
     QFile file(m_path);
@@ -844,6 +1011,8 @@ bool CodeDocument::writeTo(const QString &path)
 
 bool CodeDocument::save()
 {
+    if (m_original)
+        return m_original->save();
     if (m_status == QLatin1String("refused")) {
         Q_EMIT failed(tr("%1 isn't open").arg(name()));
         return false;
@@ -876,6 +1045,8 @@ bool CodeDocument::save()
 
 bool CodeDocument::saveAs(const QString &path, bool overwrite)
 {
+    if (m_original)
+        return m_original->saveAs(path, overwrite);
     if (path.isEmpty() || !m_doc || m_status == QLatin1String("refused"))
         return false;
     const QString abs = QFileInfo(path).absoluteFilePath();
@@ -912,6 +1083,10 @@ bool CodeDocument::saveAs(const QString &path, bool overwrite)
 
 void CodeDocument::keepMine()
 {
+    if (m_original) {
+        m_original->keepMine();
+        return;
+    }
     // what is on disk now is what the next save overwrites: stop flagging it
     const QFileInfo info(m_path);
     if (tooBig(info.size())) {
@@ -928,6 +1103,10 @@ void CodeDocument::keepMine()
 
 void CodeDocument::discardRecovery()
 {
+    if (m_original) {
+        m_original->discardRecovery();
+        return;
+    }
     m_backupTimer.stop();
     removeBackup();
     if (!m_recovered)
@@ -950,6 +1129,10 @@ void CodeDocument::discardRecovery()
 
 void CodeDocument::keepRecovered()
 {
+    if (m_original) {
+        m_original->keepRecovered();
+        return;
+    }
     setRecovered(false);
 }
 
@@ -1049,7 +1232,7 @@ bool CodeDocument::diskDiffers()
 
 bool CodeDocument::create(const QString &path)
 {
-    if (path.isEmpty() || QFileInfo::exists(path))
+    if (m_original || path.isEmpty() || QFileInfo::exists(path))
         return false;
     m_diskTimer.stop();
     m_backupTimer.stop();
@@ -1095,7 +1278,7 @@ bool CodeDocument::create(const QString &path)
 bool CodeDocument::moved(const QString &path)
 {
     const QString abs = path.isEmpty() ? QString() : QFileInfo(path).absoluteFilePath();
-    if (abs.isEmpty() || abs == m_path || !QFileInfo::exists(abs))
+    if (m_original || abs.isEmpty() || abs == m_path || !QFileInfo::exists(abs))
         return false;
     const QString oldCopy = backupPath();
     m_diskTimer.stop();
@@ -1140,7 +1323,7 @@ QString CodeDocument::backupPathFor(const QString &path) const
 void CodeDocument::writeBackup()
 {
     const QString to = backupPath();
-    if (to.isEmpty() || !modified())
+    if (m_original || to.isEmpty() || !modified())
         return;
     if (!QDir().mkpath(m_backupDir))
         return;
@@ -1161,7 +1344,7 @@ void CodeDocument::writeBackup()
 void CodeDocument::removeBackup()
 {
     const QString at = backupPath();
-    if (!at.isEmpty())
+    if (!m_original && !at.isEmpty())
         QFile::remove(at);
 }
 
@@ -1197,6 +1380,12 @@ int CodeDocument::unitWidth() const
 
 void CodeDocument::detectIndentation()
 {
+    // a second view indents as the file's own buffer does
+    if (m_original) {
+        m_indentUnit = m_original->m_indentUnit;
+        Q_EMIT indentChanged();
+        return;
+    }
     QString unit = m_insertSpaces ? QString(m_tabWidth, u' ') : QStringLiteral("\t");
     if (m_detectIndent && m_doc) {
         // the commonest step in indentation between one line and the next
@@ -1750,12 +1939,37 @@ int CodeDocument::replaceRange(int start, int end, const QString &text)
 
 int CodeDocument::undoSteps() const
 {
+    if (m_original)
+        return m_original->undoSteps();
     return m_doc ? m_doc->availableUndoSteps() : 0;
 }
 
 int CodeDocument::redoSteps() const
 {
+    if (m_original)
+        return m_original->redoSteps();
     return m_doc ? m_doc->availableRedoSteps() : 0;
+}
+
+int CodeDocument::undo()
+{
+    QTextDocument *d = m_original ? m_original->m_doc.data() : m_doc.data();
+    if (!d || !d->isUndoAvailable())
+        return -1;
+    QTextCursor c(d);
+    d->undo(&c);
+    return c.position();
+}
+
+int CodeDocument::redo()
+{
+    QTextDocument *d = m_original ? m_original->m_doc.data() : m_doc.data();
+    // (availableRedoSteps() can say 0 with a step there to redo)
+    if (!d || !d->isRedoAvailable())
+        return -1;
+    QTextCursor c(d);
+    d->redo(&c);
+    return c.position();
 }
 
 void CodeDocument::applyLines(const QString &newText, int cursor, int *newCursor)

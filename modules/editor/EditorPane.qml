@@ -58,7 +58,8 @@ FocusScope {
     // the CodeBuffers open, in tab order, and the one shown
     property var buffers: []
     property int current: -1
-    readonly property var buffer: current >= 0 && current < buffers.length ? buffers[current] : null
+    // (the second view of the file, when the keys are in its pane: see view)
+    readonly property var buffer: current >= 0 && current < buffers.length ? (viewHere && view && view.original === buffers[current] ? view : buffers[current]) : null
     // editor.engine's tabs (TermBuffer: nvim, Vim or a command in a
     // terminal), after the buffers in the tab strip, and the one shown
     // (-1: a buffer is, or nothing)
@@ -72,11 +73,19 @@ FocusScope {
     // `buffer` is always the focused pane's, so the tabs, the status
     // strip, find, the language server and saving follow the keys; `twin`
     // is the other pane's file, and `twinFirst` puts it left (or above).
-    // A file is in one pane at a time: its TextEdit holds the text, and
-    // one QTextDocument cannot be laid out by two of them.
+    // One QTextDocument cannot be laid out by two TextEdits, so one file in
+    // both panes is its tab's CodeBuffer and `view`, a second CodeBuffer of
+    // it (CodeBuffer.original, not a tab), with its own cursor, selection
+    // and scroll over the one text and the one undo history; `viewHere`
+    // says the keys are in the view's pane. The view lives only while both
+    // panes show the file: when one pane goes or takes another file, it
+    // goes, the file's buffer taking its place (and its look) if its pane
+    // stays.
     property string splitDir: ""
     property var twin: null
     property bool twinFirst: false
+    property var view: null
+    property bool viewHere: false
     readonly property bool splitShown: splitDir !== "" && !!twin && !!buffer && twin !== buffer && !term
     readonly property int tabShown: termShown >= 0 ? buffers.length + termShown : current
     // the engine's program wasn't found: said once
@@ -275,8 +284,9 @@ FocusScope {
                 b.edit.cursorPosition = 0;
         }
         select(i);
+        // (the focused pane's view of it: the file's own, or a second one)
         if (line >= 0) {
-            const b = buffers[i];
+            const b = buffer;
             Qt.callLater(() => b.goTo(line, column));
         }
     }
@@ -302,10 +312,13 @@ FocusScope {
             return;
         termShown = -1;
         take(i);
-        const b = buffers[i];
+        const b = buffer;
         tree.reveal(b.path);
         if (Procedures.seat)
-            Qt.callLater(() => b.focusText());
+            Qt.callLater(() => {
+                if (b === pane.buffer)
+                    b.focusText();
+            });
     }
     function cycle(by: int): void {
         const n = tabList.length;
@@ -320,7 +333,10 @@ FocusScope {
             showTerm(terms[i - buffers.length]);
     }
     function closeTab(i: int): void {
-        if (i < buffers.length)
+        // the file in both panes: the focused pane goes, the file stays
+        if (i < buffers.length && view && buffers[i] === view.original && splitShown)
+            closePane();
+        else if (i < buffers.length)
             closeBuffer(i, false);
         else if (terms[i - buffers.length])
             terms[i - buffers.length].close(false);
@@ -334,6 +350,8 @@ FocusScope {
             ask("close", [b.path], b);
             return;
         }
+        if (view && view.original === b)
+            dropView(false);
         if (completing === b)
             closeCompletion();
         if (hoverBuffer === b)
@@ -395,16 +413,30 @@ FocusScope {
         tree.focusView();
     }
     function focusedBuffer(b: var): void {
-        if (b !== buffer) {
-            const i = buffers.indexOf(b);
-            if (i >= 0)
-                take(i);
+        if (b === buffer)
+            return;
+        if (view && b === twin) {
+            swapView();
+            return;
         }
+        const i = buffers.indexOf(b);
+        if (i >= 0)
+            take(i);
     }
     // the file to the focused pane: the other pane's own file moves the
     // keys over there, its pane and all
     function take(i: int): void {
         const b = buffers[i];
+        if (view) {
+            // the file both panes show: the keys stay where they are
+            if (b === view.original) {
+                current = i;
+                return;
+            }
+            // another one into the focused pane: the other pane keeps
+            // the file, as it showed it
+            dropView(twin === view);
+        }
         if (splitDir !== "" && b === twin && b !== buffer) {
             twin = buffer;
             twinFirst = !twinFirst;
@@ -414,8 +446,8 @@ FocusScope {
 
     // ---- the split ----------------------------------------------------------------
     // the next tab (or the one before) beside this one; with a path, that
-    // file. Vim's :vsplit with no file shows the same one twice, which this
-    // can't (see twin): it takes the next file, and says so with only one.
+    // file. With one file open, or the path its own, the file is in both
+    // panes (splitSame).
     function splitWith(dir: string, path: string): string {
         if (term || !buffer)
             return "Nothing to split";
@@ -426,11 +458,8 @@ FocusScope {
         }
         const was = buffer;
         const into = path !== "" ? null : (buffers[current + 1] ?? buffers[current - 1] ?? null);
-        if (path === "" && !into) {
-            const why = "A split shows two different files: open a second one first";
-            Toasts.show("Nothing to split beside", why, "vertical_split", "info", -1, Procedures.toastFrom);
-            return why;
-        }
+        if ((path === "" && !into) || (path !== "" && path === buffer.path))
+            return splitSame(dir, false);
         twin = was;
         twinFirst = true;
         splitDir = dir;
@@ -438,13 +467,101 @@ FocusScope {
             select(buffers.indexOf(into));
         else
             open(path, -1, 0);
+        // (it didn't open: open() said why)
         if (buffer === was) {
             unsplit();
-            return path !== "" && buffers.some(b => b.path === path) ? "A split shows two different files" : "";
+            return "";
         }
         Sounds.play("tick");
         keep();
         return "";
+    }
+    // The focused file in both panes, as Vim's :vsplit with no file: a
+    // second view of it comes in beside (or below) with the keys, where
+    // the first is in it. Already so: turned that way.
+    function splitSame(dir: string, quiet: bool): string {
+        if (term || !buffer)
+            return "Nothing to split";
+        if (view) {
+            splitDir = dir;
+            keep();
+            return "";
+        }
+        // (a split of two files: the other one stays a tab)
+        const s = buffer;
+        const v = bufferMaker.createObject(page, {
+            pane: pane,
+            original: s,
+            path: s.path
+        });
+        v.lookLike(s);
+        view = v;
+        viewHere = true;
+        twin = s;
+        twinFirst = true;
+        splitDir = dir;
+        if (!quiet)
+            Sounds.play("tick");
+        keep();
+        if (Procedures.seat)
+            Qt.callLater(() => {
+                if (v === pane.buffer)
+                    v.focusText();
+            });
+        return "";
+    }
+    // the keys to the other view of the file both panes show
+    function swapView(): void {
+        if (completing)
+            closeCompletion();
+        closeHover();
+        const was = buffer;
+        viewHere = !viewHere;
+        twin = was;
+        twinFirst = !twinFirst;
+    }
+    // The second view goes. keepView: its pane stays, the file's own buffer
+    // taking its cursor, selection and scroll there.
+    function dropView(keepView: bool): void {
+        const v = view;
+        if (!v)
+            return;
+        const s = v.original;
+        if (keepView && s)
+            s.lookLike(v);
+        if (completing === v)
+            closeCompletion();
+        if (hoverBuffer === v)
+            closeHover();
+        if (pasteTo === v)
+            pasteTo = s;
+        if (menuBuffer === v)
+            menuBuffer = null;
+        if (askBuffer === v)
+            askBuffer = s;
+        if (twin === v)
+            twin = s;
+        view = null;
+        viewHere = false;
+        v.destroy();
+    }
+    // the focused pane goes: the other keeps its file, as it showed it, and
+    // takes the keys
+    function closePane(): void {
+        if (!splitShown)
+            return;
+        if (view) {
+            dropView(twin === view);
+            unsplit();
+            return;
+        }
+        const heir = twin;
+        unsplit();
+        select(buffers.indexOf(heir));
+    }
+    // the tab of a buffer's file (a second view's is its original's)
+    function tabOf(b: var): int {
+        return b ? buffers.indexOf(b.file) : -1;
     }
     // Ctrl+\ and Ctrl+Shift+\: on, turned the other way, or off
     function toggleSplit(dir: string): void {
@@ -457,6 +574,8 @@ FocusScope {
     function unsplit(): void {
         if (splitDir === "")
             return;
+        // (the focused pane's look of the file stays)
+        dropView(viewHere);
         splitDir = "";
         twin = null;
         keep();
@@ -465,8 +584,19 @@ FocusScope {
     }
     // the keys to the other pane
     function otherPane(): void {
-        if (splitShown)
+        if (!splitShown)
+            return;
+        if (!view) {
             select(buffers.indexOf(twin));
+            return;
+        }
+        swapView();
+        const b = buffer;
+        if (Procedures.seat)
+            Qt.callLater(() => {
+                if (b === pane.buffer)
+                    b.focusText();
+            });
     }
     // Ctrl+W and a letter, in Vim's keys: the panes, then the tree and vty
     function windowKey(b: var, what: string): string {
@@ -481,7 +611,8 @@ FocusScope {
         switch (what) {
         case "beside":
         case "below":
-            return splitWith(what, "");
+            // (Vim's Ctrl+W v: the file in both panes)
+            return splitShown ? splitWith(what, "") : splitSame(what, false);
         case "only":
             unsplit();
             return "";
@@ -495,11 +626,7 @@ FocusScope {
         case "closeNow":
             if (!splitShown)
                 return vimAction(b, what, null);
-            {
-                const heir = twin;
-                unsplit();
-                select(buffers.indexOf(heir));
-            }
+            closePane();
             return "";
         }
         if (splitShown && toward[what])
@@ -614,6 +741,8 @@ FocusScope {
     // ms a save waits for its format
     readonly property int formatBudget: 4000
     function save(b: var): void {
+        // (a second view's file is its original's: saved once, from there)
+        b = b ? b.file : null;
         if (!b)
             return;
         // editor.formatOnSave: the format first, then the write whatever
@@ -643,6 +772,7 @@ FocusScope {
         keep();
     }
     function format(b: var): void {
+        b = b ? b.file : null;
         if (b && !b.edit.readOnly && b.assist.canFormat && !b.assist.formatting)
             b.assist.format(b.edit.cursorPosition);
     }
@@ -1164,7 +1294,7 @@ FocusScope {
     }
     function goPlace(h: var): void {
         open(h.path, -1, 0);
-        const b = buffers.find(x => x.path === h.path);
+        const b = buffer && buffer.path === h.path ? buffer : buffers.find(x => x.path === h.path);
         if (b) {
             b.edit.cursorPosition = Math.min(h.pos, b.edit.length);
             Qt.callLater(b.centre);
@@ -1342,7 +1472,7 @@ FocusScope {
         return p.startsWith("/") ? p : (Procedures.root || Procedures.dirOf(b.path)).replace(/\/$/, "") + "/" + p;
     }
     function vimAction(b: var, name: string, arg: var): var {
-        const i = buffers.indexOf(b);
+        const i = tabOf(b);
         const unsaved = "E37: No write since last change (add ! to override)";
         switch (name) {
         case "save":
@@ -1378,13 +1508,22 @@ FocusScope {
                 closeBuffer(k, true);
             return "";
         case "saveClose":
+            // the file in both panes: written, and this pane closed
+            if (view && splitShown) {
+                if (b.dirty && b.edit.readOnly)
+                    return "E45: The file is read only";
+                if (b.dirty)
+                    save(b);
+                closePane();
+                return "";
+            }
             if (!b.dirty && b.doc.status === "ready") {
                 closeBuffer(i, false);
                 return "";
             }
             if (b.edit.readOnly)
                 return "E45: The file is read only";
-            closeAfterSave = b;
+            closeAfterSave = b.file;
             save(b);
             return "";
         case "revert":
@@ -1397,7 +1536,10 @@ FocusScope {
             Procedures.open(where(arg, b), -1, 0);
             return "";
         case "split":
-            return splitWith(arg.dir, arg.path === "" ? "" : where(arg.path, b));
+            // (:vsplit with no file, as Vim: the file in both panes)
+            if (arg.path === "")
+                return splitShown ? splitWith(arg.dir, "") : splitSame(arg.dir, false);
+            return splitWith(arg.dir, where(arg.path, b));
         case "window":
             return windowKey(b, arg);
         case "tab":
@@ -1728,10 +1870,15 @@ FocusScope {
             }
             // the split, if both its files came back
             const other = s.split ? buffers.find(b => b.path === s.split.other) : null;
-            if (other && buffer && other !== buffer && (s.split.dir === "beside" || s.split.dir === "below")) {
-                twin = other;
+            if (other && buffer && (s.split.dir === "beside" || s.split.dir === "below")) {
+                // (one file in both panes: its second view again)
+                if (other === buffer)
+                    splitSame(s.split.dir, true);
+                else {
+                    twin = other;
+                    splitDir = s.split.dir;
+                }
                 twinFirst = s.split.otherFirst === true;
-                splitDir = s.split.dir;
             }
             dock.open = s.vty === true;
         } else {
@@ -2030,7 +2177,7 @@ FocusScope {
                         text: pane.splitShown && pane.splitDir === "beside" ? "Close the split" : "Split beside"
                         keys: "Ctrl+\\"
                         glyph: "vertical_split"
-                        enabled: !pane.term && pane.buffers.length > 1
+                        enabled: !pane.term && pane.buffers.length > 0
                         onTriggered: {
                             pane.menuTaken();
                             pane.menuThen = () => pane.toggleSplit("beside");
@@ -2040,10 +2187,19 @@ FocusScope {
                         text: pane.splitShown && pane.splitDir === "below" ? "Close the split" : "Split below"
                         keys: "Ctrl+Shift+\\"
                         glyph: "horizontal_split"
-                        enabled: !pane.term && pane.buffers.length > 1
+                        enabled: !pane.term && pane.buffers.length > 0
                         onTriggered: {
                             pane.menuTaken();
                             pane.menuThen = () => pane.toggleSplit("below");
+                        }
+                    }
+                    Act {
+                        text: pane.view ? "One pane again" : "This file in both panes"
+                        glyph: "splitscreen"
+                        enabled: !pane.term && !!pane.buffer
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.menuThen = () => pane.view ? pane.unsplit() : pane.splitSame(pane.splitShown ? pane.splitDir : "beside", false);
                         }
                     }
                     Act {
@@ -2260,7 +2416,8 @@ FocusScope {
                 height: implicitHeight
                 buffers: pane.tabList
                 current: pane.tabShown
-                second: pane.splitShown ? pane.buffers.indexOf(pane.twin) : -1
+                // (none for one file in both panes: its tab is lit)
+                second: pane.splitShown && !pane.view ? pane.buffers.indexOf(pane.twin) : -1
                 onPicked: i => pane.pickTab(i)
                 onClosing: i => pane.closeTab(i)
             }

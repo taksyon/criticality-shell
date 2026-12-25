@@ -35,14 +35,26 @@ import "VimKeys.js" as VimKeys
 // outside insert mode; `vimState` is what the status strip and the
 // command line (VimLine.qml) show. Every Vim change is one step on the
 // TextEdit's own undo stack (CodeDocument.replaceRange).
+//
+// A second view of a file (the split showing one file in both panes) is a
+// CodeBuffer with `original` set to the file's own: its own TextEdit,
+// cursor, selection, scroll and Vim mode, over the original's text
+// (CodeDocument.original carries each change across). Saving, the undo
+// history and the language server are the original's: `assist` is its, and
+// undo() and redo() step through its stack.
 Item {
     id: buffer
 
     required property Item pane
     // the file; before a new file's first save, where it is to go
     property string path: ""
+    // the file's own buffer, when this is a second view of it (not a tab)
+    property Item original: null
+    // the buffer that is the file's: the original, or this one
+    readonly property Item file: original ?? buffer
     readonly property alias doc: doc
-    readonly property alias assist: assist
+    // (a second view asks the original's server: the text is the same)
+    readonly property CodeAssist assist: original ? original.assist : ownAssist
     readonly property alias edit: edit
     readonly property alias flick: flick
     readonly property string name: path.slice(path.lastIndexOf("/") + 1)
@@ -92,6 +104,57 @@ Item {
     onHoldTextChanged: takeWidth()
     onHoldsChanged: takeWidth()
 
+    // a second view's file is where the original's is, renamed or saved as
+    Binding {
+        when: !!buffer.original
+        target: buffer
+        property: "path"
+        value: buffer.original?.path ?? ""
+    }
+    // a server's answer goes to the view of the file it was asked from:
+    // this one, or the second view of it the pane has (`asking` is the
+    // pane's focused buffer, or the one its card is up over)
+    function answerer(asking: var): Item {
+        return asking && asking.original === buffer ? asking : buffer;
+    }
+    // the cursor, the selection and the scroll of another view of the
+    // file: the one going, its pane staying
+    function lookLike(other: Item): void {
+        const a = other.edit.selectionStart, z = other.edit.selectionEnd, c = other.edit.cursorPosition;
+        if (a === z)
+            edit.cursorPosition = c;
+        else if (c === a)
+            edit.select(z, a);
+        else
+            edit.select(a, z);
+        const x = other.flick.contentX, y = other.flick.contentY;
+        Qt.callLater(() => {
+            flick.contentX = x;
+            flick.contentY = y;
+        });
+    }
+    // a step back or forward through the file's history; a second view's
+    // own stack is kept empty, so it steps through the original's
+    function undo(): void {
+        if (!original) {
+            edit.undo();
+            return;
+        }
+        const p = doc.undo();
+        if (p >= 0)
+            edit.cursorPosition = p;
+    }
+    function redo(): void {
+        if (!original) {
+            if (edit.canRedo)
+                edit.redo();
+            return;
+        }
+        const p = doc.redo();
+        if (p >= 0)
+            edit.cursorPosition = p;
+    }
+
     // the file in, or a new file for one that isn't there (the first save
     // makes it; until then its recovery copy keeps what is typed). False
     // when it can't be opened (doc.error says why).
@@ -130,6 +193,8 @@ Item {
     }
     // write it out: a new file is made where `path` says
     function write(): bool {
+        if (original)
+            return original.write();
         if (doc.status === "empty")
             return doc.saveAs(path, false);
         return doc.save();
@@ -316,8 +381,8 @@ Item {
             },
             undoSteps: () => doc.undoSteps(),
             redoSteps: () => doc.redoSteps(),
-            undo: () => edit.undo(),
-            redo: () => edit.redo(),
+            undo: () => buffer.undo(),
+            redo: () => buffer.redo(),
             setClipboard: t => pane.copyText(t),
             getClipboard: then => pane.readClipboard(text => {
                     vimBusy = true;
@@ -490,10 +555,11 @@ Item {
                 edit.select(r.start, r.end);
             else
                 edit.cursorPosition = r.end;
+        } else if (original && ctrl && !alt && !shift && k === Qt.Key_Z) {
+            buffer.undo();
         } else if (ctrl && !alt && (k === Qt.Key_Y && !shift || k === Qt.Key_Z && shift)) {
             // redo by both names, whatever the platform theme says
-            if (edit.canRedo)
-                edit.redo();
+            buffer.redo();
         } else if (ctrl && !shift && k === Qt.Key_C) {
             if (picked)
                 pane.copyText(edit.selectedText);
@@ -505,13 +571,13 @@ Item {
         } else if (ctrl && !shift && k === Qt.Key_V) {
             pane.pasteInto(buffer);
         } else if (ctrl && !shift && k === Qt.Key_Space) {
-            assist.complete(edit.cursorPosition);
+            buffer.assist.complete(edit.cursorPosition);
         } else if (ctrl && !shift && k === Qt.Key_I) {
             // (not on to the end, which puts the card away)
             pane.hoverAt(buffer, edit.cursorPosition, true);
             return true;
         } else if (k === Qt.Key_F12 && !ctrl) {
-            assist.definition(edit.cursorPosition);
+            buffer.assist.definition(edit.cursorPosition);
         } else {
             // typed: the server's trigger characters open completion, and an
             // open list follows the word
@@ -527,8 +593,8 @@ Item {
         pane.closeHover();
         if (pane.completing === buffer)
             pane.refilter();
-        else if (assist.connected && assist.triggers(ch))
-            assist.complete(edit.cursorPosition);
+        else if (buffer.assist.connected && buffer.assist.triggers(ch))
+            buffer.assist.complete(edit.cursorPosition);
     }
 
     // ---- the file ------------------------------------------------------------
@@ -537,6 +603,7 @@ Item {
         id: doc
 
         textDocument: edit.textDocument
+        original: buffer.original ? buffer.original.doc : null
         styles: buffer.pane.styles
         tabWidth: Config.editor.tabWidth
         insertSpaces: Config.editor.insertSpaces
@@ -559,15 +626,17 @@ Item {
                 buffer.vim.textChanged(position, removed, added);
         }
     }
+    // (a second view's stays idle: the server has the file open once, from
+    // the original)
     CodeAssist {
-        id: assist
+        id: ownAssist
 
-        document: doc
-        client: Config.editor.lsp && doc.status === "ready" && doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.clientFor(doc.languageId, doc.path)) : null
-        formatter: doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.formatterFor(doc.languageId)) : ""
+        document: buffer.original ? null : doc
+        client: !buffer.original && Config.editor.lsp && doc.status === "ready" && doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.clientFor(doc.languageId, doc.path)) : null
+        formatter: !buffer.original && doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.formatterFor(doc.languageId)) : ""
 
-        onCompletions: (pos, items, incomplete) => buffer.pane.showCompletions(buffer, pos, items, incomplete)
-        onHovered: (pos, text, markdown) => buffer.pane.showHover(buffer, pos, text, markdown)
+        onCompletions: (pos, items, incomplete) => buffer.pane.showCompletions(buffer.answerer(buffer.pane.buffer), pos, items, incomplete)
+        onHovered: (pos, text, markdown) => buffer.pane.showHover(buffer.answerer(buffer.pane.hoverBuffer), pos, text, markdown)
         onLocated: (path, line, column) => buffer.pane.jump(path, line, column)
         onNotFound: Toasts.show("Procedures", "No definition found there", "search_off", "info", 2500)
         // the view stays on the text it showed: where the cursor's line
@@ -891,7 +960,7 @@ Item {
                         acceptedButtons: Qt.LeftButton
                         onTapped: (point, button) => {
                             Sounds.play("tick");
-                            assist.definition(edit.positionAt(point.position.x, point.position.y));
+                            buffer.assist.definition(edit.positionAt(point.position.x, point.position.y));
                         }
                     }
                 }

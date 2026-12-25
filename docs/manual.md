@@ -3594,8 +3594,8 @@ it comes back.
 
 Two files side by side: **Ctrl+\\** puts the next tab (or the one
 before it, at the end) beside the file you are in, and **Ctrl+Shift+\\**
-puts it below; the same key again closes the split, the other one turns
-it. The View menu has both, and "The other pane". The pane with the keys
+puts it below (with one file open, that same file: see below); the same
+key again closes the split, the other one turns it. The View menu has both, and "The other pane". The pane with the keys
 is lit along its edge, and its file is the lit tab; the other pane's tab
 has a dim rule along its foot. **F6**, or a click in the other pane, moves
 the keys over. The tabs, the status strip, find, the faults, the language
@@ -3605,17 +3605,29 @@ which moves the keys there instead. Closing either pane's file (Ctrl+W, or
 its tab's cross) leaves the other file alone in one pane. The split, its
 direction and its two files come back with the session.
 
-A file is in one pane at a time: two views of the same file are not
-offered. The text of a file belongs to the one text field that draws it,
-and a second view sharing that text and its undo would need the editor's
-buffers to keep the document apart from the view, a deeper change than
-this. With one file open the split says so and does nothing. With the
-editor on the bench the split works the same, in the bench's narrower
-space.
+One file can be in both panes: View, "This file in both panes", or
+Ctrl+\\ with only that file open (with Vim's keys, `:vsplit` or Ctrl+W v
+with no file, as in Vim). The new pane comes in beside the first with the
+keys, where the first was in the file; from then on each pane has its own
+cursor, selection and scroll (and Vim mode), over the one text: what you
+type in one shows in the other as you type it. There is one undo history,
+whichever pane the changes were made in: Ctrl+Z (or `u`) in either takes
+back the last change made in either. Ctrl+S in either writes the file
+once, and the unsaved dot, the file changing on disk and the recovery copy
+are the file's, not a pane's. The file keeps one tab, lit while it fills
+both panes. Closing either pane (Ctrl+W or the tab's cross, `:q` or
+Ctrl+W c with Vim's keys) leaves the file open in the other, as that pane
+showed it; picking another tab puts that file in the focused pane and
+leaves this one in the other. The language server sees the file once:
+its faults are drawn in both panes and its completion and cards come up
+in the pane you asked from. The split comes back with the session.
+
+With the editor on the bench the split works the same, in the bench's
+narrower space.
 
 With Vim's keys on, `:vsplit file` (`:vs`) and `:split file` (`:sp`) open
-a file in a new pane (with no file, the next tab), `:only` (`:on`) and
-Ctrl+W o leave one pane, Ctrl+W v and s split, Ctrl+W h j k l move to the
+a file in a new pane (with no file, the file you are in, in both panes),
+`:only` (`:on`) and Ctrl+W o leave one pane, Ctrl+W v and s split, Ctrl+W h j k l move to the
 pane that way (past the panes, h is the tree and j the vty, as before),
 Ctrl+W w (or W, p) goes to the other pane, and `:q`, `:close`, Ctrl+W c
 and q close the focused pane while it is split, keeping its file open as
