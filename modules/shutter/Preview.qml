@@ -547,6 +547,11 @@ Scope {
             // side it comes out
             readonly property real trayPad: Tokens.s(14)
             readonly property real trayDrop: Tokens.s(34)
+            // Where the trays hang: that far down the plate's side, or
+            // higher in a window too short for it (tiled), as far as its
+            // top: a tray's foot (CLEAR, FILL) stays in the window wherever
+            // the window is as tall as the tray.
+            readonly property real trayY: Math.max(Tokens.s(4), Math.min(plate.y + trayDrop, height - toolTray.height - Tokens.s(4)))
 
             Behavior on trayOut {
                 Anim {
@@ -656,7 +661,7 @@ Scope {
                 id: toolClip
 
                 x: plate.x + win.rim - width
-                y: plate.y + win.trayDrop
+                y: win.trayY
                 width: toolTray.width * win.trayOut
                 height: toolTray.height
                 clip: true
@@ -859,7 +864,7 @@ Scope {
                 id: inkClip
 
                 x: plate.x + plate.width - win.rim
-                y: plate.y + win.trayDrop
+                y: win.trayY
                 width: inkTray.width * win.trayOut
                 height: inkTray.height
                 clip: true

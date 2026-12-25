@@ -4588,8 +4588,10 @@ shortcut come up beside the tray.
 
 Tiled, or in any window smaller than it asks for, the preview fits what it
 is given: the shot is scaled down further and the keys under it wrap onto a
-second row, so all of them stay in view. (The trays keep their size: in a
-window shorter than they are, their feet are cut off.)
+second row, so all of them stay in view. The trays keep their size and
+hang higher up the plate's side where the window is short, so their feet
+(CLEAR, FILL) stay in view in any window as tall as a tray; in one shorter
+than that they are cut off.
 
 The plate prints no list of keys. Rest the pointer on the **KEYS** chip at
 the right of the preview's header and a card comes up under it with every

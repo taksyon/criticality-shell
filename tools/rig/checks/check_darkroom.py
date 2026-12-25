@@ -655,8 +655,18 @@ def check_pan_follows_the_hand(rig):
 
 # ---- a window smaller than the preview asks for ------------------------
 
-# given a size, as tiling does: narrower and shorter than it asks for
-NARROW = {"sway_config": ['for_window [title="^Exposure$"] floating enable, resize set 900 820, border none', "floating_maximum_size -1 x -1"]}
+# given a size, as tiling does: narrower and shorter than it asks for, and
+# just tall enough for a tray (too short for one hung as far down the
+# plate's side as it is in a window of the size asked for)
+NARROW = {"sway_config": ['for_window [title="^Exposure$"] floating enable, resize set 900 760, border none', "floating_maximum_size -1 x -1"]}
+
+# the trays' plates and the keys at their feet, as boxes in the window
+TRAYS_JS = """(function (top) {
+    const box = i => { const p = i.mapToItem(null, 0, 0); return [p.x, p.y, i.width, i.height]; };
+    const clear = root.find(top, 'text', 'CLEAR');
+    const fill = root.find(top, 'objectName', 'fillKey');
+    return {clear: box(clear), fill: box(fill), tray: box(clear.parent.parent)};
+})(%s)""" % TOP
 
 # every key on the plate and the shot's frame, as boxes in the window
 FIT_JS = """(function (top) {
@@ -677,7 +687,8 @@ def check_fits_a_small_window(rig):
     """Given a window smaller than it asks for (tiled), the preview fits
     it: the shot is scaled down and every key (COPY to CLOSE) is inside
     the window, wrapped onto a second row if need be; the plate too, and
-    the trays when the desk comes out."""
+    the trays when the desk comes out, down to their feet (CLEAR, FILL)
+    in a window just as tall as a tray: they hang higher for it."""
     path = os.path.join(rig.work_dir, "rig-darkroom-small.png")
     _png(path, BIG, GROUND)
     mark = rig.mark()
@@ -707,6 +718,11 @@ def check_fits_a_small_window(rig):
         for name in ("swatch0", "zoomActual", "fillKey"):
             spot = rig.spot("objectName", name, top=TOP)
             assert spot and 0 <= spot[0] <= w and 0 <= spot[1] <= h, "%s is out of the window: %r" % (name, spot)
+        # and their feet: the window is as tall as a tray, so all of it
+        trays = rig.probe(TRAYS_JS)
+        assert trays["tray"][3] + 8 <= h, "the window (%d high) is no taller than a tray (%r): nothing to see" % (h, trays["tray"])
+        for name in ("tray", "clear", "fill"):
+            assert inside(trays[name]), "the tools' %s runs out of the window (%dx%d): %r" % (name, w, h, trays[name])
     finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):
