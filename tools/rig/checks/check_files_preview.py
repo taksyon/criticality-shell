@@ -13,7 +13,7 @@ import subprocess
 
 from rig import Skip
 
-RIG = {"group": "files-preview", "timeout": 150}
+RIG = {"group": "files-preview", "timeout": 300}
 
 PANE = "Files.pane"
 HERE = PANE + ".here"
@@ -79,6 +79,18 @@ def check_preview_pictures_posters_and_folds(rig):
         rig.wait_probe("Config.files.preview", True, 5)
         rig.wait_probe(PV + ".stage", "ready", 20)
         assert len(os.listdir(cache)) == len(before) + 1
+
+        # folded while its poster is made: back open, it makes it again
+        # (a stopped ffmpeg is not a fault)
+        slow = os.path.join(d, "slow.mp4")
+        subprocess.run([ff, "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=size=3840x2160:duration=8:rate=30", "-pix_fmt", "yuv420p", "-g", "240", slow], check=True, timeout=300)
+        _on(rig, d, slow)
+        assert rig.probe(PV + ".stage") == "making", "the poster was made before it could be folded"
+        rig.probe(PV + ".fold()")
+        rig.wait_probe("Config.files.preview", False, 5)
+        rig.probe(PV + ".fold()")
+        rig.wait_probe("Config.files.preview", True, 5)
+        rig.wait_probe(PV + ".stage", "ready", 30)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         if rig.probe("Config.files.preview") is False:

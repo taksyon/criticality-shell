@@ -61,8 +61,13 @@ Rectangle {
     onLiveChanged: makePoster()
     onFileChanged: makePoster()
     function makePoster(): void {
-        // a file left: its ffmpeg is stopped, not waited for
-        posterMaker.running = false;
+        // a file left or the preview put away: its ffmpeg is stopped, not
+        // waited for, and its exit is not taken for a fault (else a fold
+        // mid-poster left NO PICTURE on that video for good)
+        if (posterMaker.running) {
+            posterMaker.dropped = true;
+            posterMaker.running = false;
+        }
         if (!live || !isVideo || posterOf === file)
             return;
         posterFailed = false;
@@ -93,11 +98,17 @@ printf "%s\\n" "$out"
         id: posterMaker
 
         property string target: ""
+        // stopped by makePoster: its exit says nothing about the video
+        property bool dropped: false
 
         stdout: StdioCollector {
             id: posterOut
         }
         onExited: code => {
+            if (posterMaker.dropped) {
+                posterMaker.dropped = false;
+                return;
+            }
             if (posterMaker.target !== root.file)
                 return;
             root.posterFailed = code !== 0;
