@@ -4821,7 +4821,8 @@ something is launched, copied or picked from it (an app, a window, a file,
 a web search, an answer, an apparatus key, a tool, a package, a password,
 a note or a work order), the line is used up and the next opening starts
 empty. Putting on a wallpaper or a scheme does not use it up: the
-launcher stays out for the next try. It is kept in memory only, for each
+launcher stays out for the next try. `launcher command` puts its own line
+in place of a kept one, on PROGRAMS. It is kept in memory only, for each
 screen's launcher, and is gone when the shell restarts.
 
 A row is marked only while it is yours: the pointer is on the plate (the

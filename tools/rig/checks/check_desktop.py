@@ -908,7 +908,7 @@ def _launcher_back(rig, how="open"):
     rig.ipc("launcher", how)
     rig.wait_probe("ShellState.launcherOpen", True)
     rig.settle(0.8)
-    title = lambda: rig.spot("text", "LAUNCH CONTROL") or rig.spot("text", "COMMAND LINE")
+    title = lambda: rig.spot("text", "LAUNCH CONTROL") or rig.spot("text", "COMMAND LINE") or rig.spot("text", "WALLPAPER BANK")
     rig.click(*rig.wait_for(title, 5, what="the launcher's title"))
     rig.settle(0.2)
 
@@ -917,8 +917,14 @@ def check_launcher_remembers_the_line(rig):
     """What was on the line when the launcher went away (Escape, its toggle,
     `launcher close`) is there again, selected, when it comes back, with its
     results, on its tab and in its mode: typing replaces it and Enter works
-    on it at once. Something copied from it starts the next one fresh."""
+    on it at once. Something copied from it, or a program launched, starts
+    the next one fresh; `launcher command` puts its line in place of a kept
+    one, on PROGRAMS."""
     L = "root.panel('launcher', '')"
+    apps = os.path.join(rig.dir, "data", "applications")
+    desk = os.path.join(apps, "rigline.desktop")
+    ran = os.path.join(rig.work_dir, "rigline-ran")
+    ids = "Apps.entries.map(e => e.id).filter(i => i === 'rigline')"
     line = "(l => [l.text, l.selectedText])(root.find(%s, 'objectName', 'launcherLine'))" % L
     first = L + ".results[0]?.title ?? null"
     rig.ipc("toast", "clear")
@@ -964,9 +970,38 @@ def check_launcher_remembers_the_line(rig):
         _launcher_back(rig)
         rig.wait_probe(line, [":sch", ":sch"])
         assert rig.probe(L + ".commanding") is True
+        # `launcher command` over a line kept on APPARATUS: its own line,
+        # on PROGRAMS (it brings no APPARATUS line back)
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        rig.ipc("launcher", "command", "wallpaper")
+        rig.wait_probe("ShellState.launcherOpen", True)
+        rig.wait_probe(line, [":wallpaper ", ""])
+        assert rig.probe(L + ".tab") == "programs", rig.probe(L + ".tab")
+        # a program launched from it uses the line up too
+        # (touch, and a file in the rig's own scratch dir: nothing leaves it)
+        if os.path.exists(ran):
+            os.unlink(ran)
+        with open(desk, "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=Rigline\nExec=touch %s\n" % ran)
+        rig.wait_probe(ids, ["rigline"], 20)
+        rig.ipc("launcher", "close")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig)
+        rig.type("rigline")
+        rig.wait_probe(L + ".results[0]?.key ?? null", "app:rigline")
+        rig.key("Return")
+        rig.wait_for(lambda: os.path.exists(ran), 15, what="the program's command to run")
+        rig.wait_probe("ShellState.launcherOpen", False)
+        _launcher_back(rig)
+        rig.wait_probe(line, ["", ""])
     finally:
+        for p in (desk, ran):
+            if os.path.exists(p):
+                os.unlink(p)
         rig.ipc("toast", "clear")
         _launcher_away(rig)
+    rig.wait_probe(ids, [], 20)
 
 
 def check_launcher_app(rig):

@@ -270,6 +270,8 @@ def check_apps_where_the_registry_says(rig):
     finally:
         rig.write_config({"timer": {"enabled": True}})
         rig.ipc("launcher", "close")
+        # (the launcher keeps a line put away: the next check starts on none)
+        rig.probe("root.panel('launcher', '').forget()")
 
 
 def check_every_app_window_opens_and_closes(rig):

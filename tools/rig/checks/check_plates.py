@@ -853,6 +853,8 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
         assert not os.path.exists(marks["typed"]), "the launcher's typing reached the rebuild"
         rig.ipc("launcher", "close")
         rig.wait_probe("ShellState.launcherOpen", False, 5)
+        # (the launcher keeps a line put away: the next check starts on none)
+        rig.probe("root.panel('launcher', '').forget()")
 
         # brought back by a hover, the pointer can go onto its terminal;
         # off it, the panel goes; a click on it keeps the panel, with the

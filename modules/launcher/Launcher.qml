@@ -222,9 +222,12 @@ Item {
 
     // open on a given command line (`ipc call launcher command wallpaper`)
     function openWith(text: string): void {
-        if (!isOpen)
+        // (the command takes the place of a kept line, so it opens on
+        // PROGRAMS as a fresh line does, not on the kept line's tab)
+        if (!isOpen) {
+            forget();
             open();
-        else
+        } else
             Stacking.raise("launcher");
         search.text = text;
         search.cursorPosition = text.length;

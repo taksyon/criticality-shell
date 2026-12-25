@@ -107,6 +107,8 @@ def check_opens_from_the_rack_and_the_launcher(rig):
         rig.wait_probe(SEL, today)
     finally:
         rig.ipc("launcher", "close")
+        # (the launcher keeps a line put away: the next check starts on none)
+        rig.probe("root.panel('launcher', '').forget()")
         _shut(rig)
     _errors(rig, mark)
 

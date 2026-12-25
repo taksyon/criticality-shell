@@ -38,6 +38,8 @@ def check_keyboard(rig):
     assert changed > 100, "typing changed only %d pixels of the launcher" % changed
     rig.key("Escape")
     rig.wait_probe("ShellState.launcherOpen", False, 5)
+    # (the launcher keeps a line put away: the next check starts on none)
+    rig.probe("root.panel('launcher', '').forget()")
 
 
 def check_pointer(rig):
