@@ -2854,8 +2854,8 @@ is a message where it was said, headed CLAUDE · UPDATE; the rest of
 what Claude says, the reply that ends the turn among it, is headed
 CLAUDE.
 
-**Focus mode** (the FOCUS key, a page icon at the left of the header's
-keys on a Claude Code tab, or `assistant.focus`, off by default) keeps
+**Focus mode** (FOCUS MODE on the plate the header's more key drops, on
+a Claude Code tab, or `assistant.focus`, off by default) keeps
 the conversation to what Claude says while it works. Each stretch of
 tool calls, the calls between two of anything else, is one summary row
 headed TOOLS with how many calls there were and what they did, counted
@@ -3123,13 +3123,17 @@ Under the conversation is a row of keys:
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
   typing. The CLAUDE tab has none.
-- **AGENTS** (on the CLAUDE CODE tab) lists the agents Claude has set
-  going in this conversation, those at work first: what each is doing,
+- **AGENTS** (on the CLAUDE CODE tab) raises a plate over the
+  conversation, which stays on show under it, with the agents Claude has
+  set going in this conversation, those at work first: what each is doing,
   its type (general-purpose, Explore, a workflow, ...), whether it runs in
   the background, RUNNING with its time ticking, then DONE, FAILED or
   STOPPED with the time it took, and under it the model, how many tools
   it has used and tokens it has spent, the last tool and what for while
-  it runs, and its report once it is done. The key reads AGENTS 2 (and its
+  it runs, and its report once it is done. The eye key on a row puts the
+  plate down and brings the call that set that agent going to the top of
+  the conversation. The key again, Escape or a click anywhere else puts
+  the plate down. The key reads AGENTS 2 (and its
   lamp is amber) while two are at work. An agent sent to the background
   works on after the reply: the status line says AGENTS AT WORK (BACKGROUND
   TASKS AT WORK for a command left running in the background), the bay's
@@ -3147,7 +3151,7 @@ Under the conversation is a row of keys:
   the box, and STOP (or a second Ctrl+C) stops, KEEP WORKING (or Escape)
   leaves them be. The question goes by itself when the agents finish. The
   list starts afresh with each new conversation; the rows are only to
-  read.
+  read, but for their eye keys.
 - The **model** key lists the models (default, fable, opus, sonnet, haiku)
   and ULTRACODE; the **effort** key the efforts (default, low to max).
   Where the bank is too narrow for both (the floated window at its
@@ -3205,6 +3209,15 @@ how long it has run (RUNNING 0:03). With animation off
 line goes when the workflow is done, fails or is stopped, or when Claude
 Code exits. In the agents list a workflow's row also has the phase it
 is in while it runs, and how many of its agents are through.
+
+The header has the lock key (on the plate) left of ASSISTANT, and on the
+right only the clock key, the new conversation key and a small arrow,
+the more key. The arrow (or Ctrl+O) drops a small plate of keys under it
+with the rest: FOCUS MODE on a Claude Code tab, and INTO A WINDOW (ONTO
+THE PLATE in the window). Up and Down (or Tab) go from key to key, Enter
+or Space presses the ringed one, and Escape, the arrow again or a click
+anywhere else puts the plate up and does nothing else: the assistant
+stays where it is.
 
 In the header, the clock key (Ctrl+H) lists the tab's past conversations:
 starting a new one (the key beside it, Ctrl+N) puts the one on the plate
@@ -3266,7 +3279,16 @@ HTML and XML, CSS and diffs; a `text` block, or `txt`, `plain`,
 `plaintext`, `output` or `log`, or one whose fence names no language, is
 shown as written, uncoloured; any other name gets strings, numbers, comments
 and the common keywords), and a key on each
-message (under the pointer) copies the whole of it. Links open in the
+message (under the pointer) copies the whole of it. Under the last
+reply, once it is in, there is a little more room and a row of small
+keys: COPY puts everything Claude said in reply to your last message on
+the clipboard (not its updates on how the work went), and RETRY sends
+that message again for another reply, after the one there is (what was
+attached to it is not sent again, and Claude sees its first answer: the
+CLI has no way to take a reply back). There are no thumbs up or down:
+Claude Code has no documented way to rate one reply from outside its own
+terminal screen (its `/feedback` sends a report with the whole session,
+which is not a rating). Links open in the
 browser; pictures in a reply are shown as links and never fetched, and
 HTML in a reply is shown as written (Qt's own parser is asked what is a
 picture, and takes no HTML: a reply cannot talk its way round that).
@@ -3296,13 +3318,14 @@ turns this off.
 | Ctrl+C | Stop the reply (with nothing selected); with agents at work it asks first, and a second Ctrl+C is the yes |
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
 | Ctrl+H | The past conversations |
+| Ctrl+O | The header's more key: its plate of keys (FOCUS MODE, the other place) |
 | Ctrl+V | Paste: a picture or copied files as attachments, words as words |
 | Ctrl+D | Dictate; again to stop and have it typed in |
 | Ctrl+Tab | The next tab (CLAUDE, then each code tab open, round again) |
 | Ctrl+Shift+Tab | The tab before |
 | Page Up / Page Down | Scroll the conversation |
 
-The lock key in the header keeps the plate out, as on the calculator: a
+The lock key, left of ASSISTANT in the header, keeps the plate out, as on the calculator: a
 click elsewhere then only takes the keyboard away. A plate that is out when
 the shell restarts (an update, a crash) is out again at once on the same
 screen, on its tab, locked or not as it was. Conversations are kept
@@ -3464,7 +3487,7 @@ box to type in.
 The assistant also stands in a window, for a conversation you want beside
 your work rather than over it: the same tabs, the same conversations
 (what is said in one place is there in the other), the same keys. Open it
-with the key in the plate's header beside the lock (the plate goes away,
+with INTO A WINDOW, behind the more key in the plate's header (the plate goes away,
 and what you were typing goes with you), `:assistant` in the launcher, the
 ASSISTANT key on the [apparatus rack](#apparatus-rack), the global shortcut
 `criticality:assistantWindow` (no key by default: `keys = { assistantWindow
@@ -3486,8 +3509,8 @@ front of you (and with a reply waiting on another tab they go over to
 that tab instead). `chat` and `code` turn it to that tab, `tab KEY` to
 any tab open.
 
-The key in its header, where the plate has the one that sent it out, sends
-it back: the plate comes out on the same tab with what you were typing, and
+ONTO THE PLATE, behind the more key in its header, where the plate has
+the one that sent it out, sends it back: the plate comes out on the same tab with what you were typing, and
 the window shuts (it stays where no plate can come out: over a fullscreen
 window). Escape does what it does on the plate but never shuts the window.
 It has no lock key, being a window, and no EDITOR key: the

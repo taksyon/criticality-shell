@@ -167,7 +167,10 @@ flicker of bad signal before they lock on.
   or from the tab's folder, `src/foo.cpp:42` too) are links once found
   there: the desktop's app for the file, or the shell's editor at the
   line. Model, effort, mode and commands
-  are menus rising from their keys. Pictures you send show over your
+  are menus rising from their keys, and the agents a plate over the
+  conversation; the header keeps the lock, the history and a new
+  conversation in sight and the rest behind a small arrow. Under the last
+  reply, COPY and RETRY keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each
   stretch of tool calls into one summary row that opens to the calls.
   A lit END rule closes the conversation (LIVE while a reply comes), and

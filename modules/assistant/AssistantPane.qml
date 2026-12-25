@@ -41,16 +41,20 @@ import qs.modules.settings
 // in the conversation's place), slash commands, the agents Claude has set
 // going, the model, effort and ultracode, the permission mode, and
 // dictation. Ctrl+V pastes a picture or copied files off the clipboard as
-// attachments (words as words). The header has the past conversations, a
-// new one, the key that sends the assistant to its other place (`place`:
-// off the plate into the window, out of the window back onto the plate)
-// and, on the plate, the lock. Lists (files, commands, agents, models,
-// history) are shown in the conversation's place: `sheet`. A workflow at
+// attachments (words as words). The header has, on the plate, the lock
+// left of its name, and on the right the past conversations, a new one
+// and a more key, whose small plate of keys (`headOpen`, Ctrl+O) has the
+// rest: focus mode and the key that sends the assistant to its other
+// place (`place`: off the plate into the window, out of the window back
+// onto the plate). The agents are on a plate over the conversation
+// (`agentsOut`); lists (files, history, tabs) are shown in the
+// conversation's place: `sheet`. A workflow at
 // work has a line of its own under the status line: a rod of how far it
 // has got and about how long it has left (`workflows`).
 //
 // Under the last message, a lit rule marks the end (END, or LIVE while a
-// reply is coming); scrolled up away from it, a key in a lane of its own
+// reply is coming), and once the last reply is in, its COPY and RETRY keys
+// over the rule (`lastTurn`); scrolled up away from it, a key in a lane of its own
 // under the conversation goes back down (endKey). The keys are `strong` ones, to be
 // found at a glance; on the narrowest plate the agents and mode keys keep
 // only a glyph (`bank.compact`).

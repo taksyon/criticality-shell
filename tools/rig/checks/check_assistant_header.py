@@ -74,7 +74,8 @@ def opened(rig, tab):
 
 
 def shut(rig):
-    rig.probe("(function(p) { if (p) { p.headOpen = false; p.agentsOut = false; p.sheet = ''; } })(%s)" % PANE)
+    # (each only where the pane has it: what failed is said, not this)
+    rig.probe("(function(p) { if (p) { for (const k of ['headOpen', 'agentsOut']) if (k in p) p[k] = false; p.sheet = ''; } })(%s)" % PANE)
     rig.probe("(function(c) { if (c.lingering || c.busy) c.stop(); })(Assistant.code)")
     rig.probe("(function(c) { if (c.lingering || c.busy) c.stop(); })(Assistant.chat)")
     rig.wait_probe("Assistant.code.busy || Assistant.code.lingering || Assistant.chat.busy", False, 15)
