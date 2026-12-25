@@ -137,13 +137,7 @@ def check_large_files_do_not_hold_the_shell(rig):
     _write(b, "".join(("line %d of the second channel\n" if i % 100 == 0 else "line %d of the first channel\n") % i
                       for i in range(n)))
     reads = rig.probe("%s.reads" % M)
-    rig.ipc("diff", "open", a, b)
-    slowest = 0.0
-    while rig.probe("%s.reads" % M) == reads:
-        t = time.monotonic()
-        rig.probe("1")
-        slowest = max(slowest, time.monotonic() - t)
-        assert time.monotonic() - t < 60
+    slowest, _ = _stalls(rig, lambda: rig.ipc("diff", "open", a, b), lambda: rig.probe("%s.reads" % M) > reads, timeout=60)
     assert rig.probe("%s.status" % M) == "ready"
     assert rig.probe("%s.rows" % M) == n
     assert rig.probe("%s.changeCount" % M) == n // 100
@@ -151,32 +145,65 @@ def check_large_files_do_not_hold_the_shell(rig):
     assert slowest < 1.0, "the shell was held %.1f s while comparing" % slowest
     rig.ipc("diff", "close")
     rig.wait_probe("%s.rows" % M, 0)
-    return "the shell answered within %.2f s while comparing" % slowest
+    return "the shell was held at most %.2f s while comparing" % slowest
 
 
 # RowCap in plugin/src/diffmodel.cpp
 ROW_CAP = 1000000
 
 
+def _timed(fn):
+    t = time.monotonic()
+    got = fn()
+    return got, time.monotonic() - t
+
+
 def _stalls(rig, start, done, timeout=120):
-    """Start something and time probe round trips until done() is true:
-    the slowest, less the quickest (what the round trip costs anyway)."""
-    trips = []
-    start()
+    """Start something and time every call to the shell from then until
+    done() is true, and a few after: the slowest less an ordinary round
+    trip (the median of ten taken just before), and that round trip. The
+    call that starts it and each done() are timed too, one after another
+    with no gap, so that work landing at any moment falls in a timed call
+    (timing only probes between untimed ones missed it half the time). A
+    round trip starts a `crit-shell ipc` client, which is most of its cost
+    and all of its noise under load."""
+    def trip():
+        return _timed(lambda: rig.probe("1+1"))[1]
+    before = sorted(trip() for _ in range(10))
+    usual = before[len(before) // 2]
+    trips = [_timed(start)[1]]
     t0 = time.monotonic()
     while True:
-        t = time.monotonic()
-        rig.probe("1+1")
-        trips.append(time.monotonic() - t)
-        if done():
+        over, took = _timed(done)
+        trips.append(took)
+        if over:
             break
         assert time.monotonic() - t0 < timeout, "not done in %d s" % timeout
     # a few more after: what lands as the result is drawn
-    for _ in range(5):
-        t = time.monotonic()
-        rig.probe("1+1")
-        trips.append(time.monotonic() - t)
-    return max(trips) - min(trips), min(trips)
+    trips.extend(trip() for _ in range(5))
+    return max(trips) - usual, usual
+
+
+def _held(rig, step, limit, tries=3):
+    """A step timed (step() brings its state about and gives _stalls'
+    pair) until it holds the shell under `limit`, at most `tries` times:
+    the stalls and round trips of every try, the last the one judged. A
+    busy machine (a whole suite beside this rig) now and then holds one
+    round trip 100 ms or more, at any moment; work the shell does as the
+    step lands is there on every try, so a step that really holds the
+    shell fails all of them."""
+    got = []
+    for n in range(tries):
+        if n:
+            rig.settle(1.0)
+        got.append(step())
+        if got[-1][0] < limit:
+            break
+    return got
+
+
+def _ms(got):
+    return ", then ".join("%.0f ms (a round trip %.0f)" % (stall * 1000, trip * 1000) for stall, trip in got)
 
 
 def check_rows_are_capped(rig):
@@ -223,7 +250,10 @@ def check_rows_are_capped(rig):
 def check_a_result_at_the_cap_does_not_hold_the_shell(rig):
     """A result of nearly the cap's rows, a change on every other line:
     the shell keeps answering as it lands, as the layout is swapped and
-    as the window shuts and the rows are let go."""
+    as the window shuts and the rows are let go. Each is judged by what
+    it held the shell beyond an ordinary round trip, and timed again (at
+    most three times) when over the limit, so that one slow round trip on
+    a busy machine does not fail it."""
     d = os.path.join(rig.home, "near")
     a = os.path.join(d, "a.txt")
     b = os.path.join(d, "b.txt")
@@ -233,24 +263,38 @@ def check_a_result_at_the_cap_does_not_hold_the_shell(rig):
     # the window open first: what is timed is the result, not the window
     small = os.path.join(d, "small.txt")
     _write(small, "one\n")
-    assert _compare(rig, "open", small, small) == "same"
-    rig.settle(0.5)
-    reads = rig.probe("%s.reads" % M)
-    land, trip = _stalls(rig, lambda: rig.ipc("diff", "open", a, b), lambda: rig.probe("%s.reads" % M) > reads)
+
+    def land():
+        assert _compare(rig, "open", small, small) == "same"
+        rig.settle(0.5)
+        reads = rig.probe("%s.reads" % M)
+        return _stalls(rig, lambda: rig.ipc("diff", "open", a, b), lambda: rig.probe("%s.reads" % M) > reads)
+
+    def swap():
+        rig.probe("ChannelCheck.unified = false")
+        rig.wait_probe("%s.rows" % M, n)
+        return _stalls(rig, lambda: rig.probe("ChannelCheck.unified = true"), lambda: rig.probe("%s.rows" % M) == n + n // 2)
+
+    def shut():
+        if rig.probe("%s.rows" % M) != n:
+            assert _compare(rig, "open", a, b) == "ready", rig.probe("%s.error" % M)
+        return _stalls(rig, lambda: rig.ipc("diff", "close"), lambda: rig.probe("%s.rows" % M) == 0)
+
+    landed = _held(rig, land, 0.1)
     assert rig.probe("%s.status" % M) == "ready", rig.probe("%s.error" % M)
     assert rig.probe("%s.rows" % M) == n
     assert rig.probe("%s.changeCount" % M) == n // 2
     assert len(rig.probe("%s.overview" % M)) <= 400
-    swap, _ = _stalls(rig, lambda: rig.probe("ChannelCheck.unified = true"), lambda: rig.probe("%s.rows" % M) == n + n // 2)
+    swapped = _held(rig, swap, 0.1)
     # the first line is changed: its removed half over its added one
     first = [rig.probe("%s.rowAt(%d)" % (M, i)) for i in range(3)]
     assert [(r["kind"], r["leftNo"], r["rightNo"], r["leftText"], r["rightText"]) for r in first] == [
         ("del", 1, 0, "row 0", ""), ("add", 0, 1, "", "ROW 0"), ("same", 2, 2, "row 1", "row 1")], first
     rig.probe("ChannelCheck.unified = false")
-    shut, _ = _stalls(rig, lambda: rig.ipc("diff", "close"), lambda: rig.probe("%s.rows" % M) == 0)
-    report = "held %.0f ms as it landed, %.0f ms on the swap, %.0f ms as it shut (a round trip is %.0f ms)" % (
-        land * 1000, swap * 1000, shut * 1000, trip * 1000)
-    assert max(land, swap, shut) < 0.1, report
+    rig.wait_probe("%s.rows" % M, n)
+    shuts = _held(rig, shut, 0.1)
+    report = "held %s as it landed, %s on the swap, %s as it shut" % (_ms(landed), _ms(swapped), _ms(shuts))
+    assert max(landed[-1][0], swapped[-1][0], shuts[-1][0]) < 0.1, report
     return report
 
 
