@@ -131,6 +131,10 @@ Singleton {
     function merge(): void {
         if (sysList.got === null || userList.got === null)
             return;
+        // both read as they were last time: nothing to sort, and no new
+        // list for the window to lay out again
+        if (!sysList.fresh && !userList.fresh)
+            return;
         const rank = u => u.active === "failed" ? 0 : u.active === "activating" || u.active === "deactivating" || u.active === "reloading" ? 1 : u.active === "active" ? 2 : 3;
         units = sysList.got.concat(userList.got).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || (a.user ? 1 : 0) - (b.user ? 1 : 0));
     }
@@ -140,16 +144,29 @@ Singleton {
 
         property bool user: false
         property var got: null
+        // whether `got` differs from the read before; the text it was made
+        // from, to tell
+        property bool fresh: true
+        property var kept: null
+        property string lastText: ""
 
         command: ["systemctl"].concat(user ? ["--user"] : []).concat(["list-units", "--all", "--no-legend", "--plain", "--no-pager", "--full"])
         stdout: StdioCollector {
             onStreamFinished: {
-                lister.got = root.parse(text, lister.user);
+                lister.fresh = text !== lister.lastText || lister.kept === null;
+                if (lister.fresh) {
+                    lister.lastText = text;
+                    lister.kept = root.parse(text, lister.user);
+                }
+                lister.got = lister.kept;
                 root.merge();
             }
         }
         onExited: code => {
             if (got === null) {
+                fresh = true;
+                kept = null;
+                lastText = "";
                 got = [];
                 root.merge();
             }
