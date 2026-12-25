@@ -246,8 +246,8 @@ Item {
                             width: list.width - Tokens.s(6)
                             now: root.now
 
-                            // a card handed on after its own was swiped or
-                            // slid away starts in place
+                            // handed on after its own was swiped or slid
+                            // away, a card starts in place
                             ListView.onReused: {
                                 card.x = 0;
                                 card.reset();

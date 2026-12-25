@@ -19,14 +19,16 @@ import qs.components
 Item {
     id: root
 
+    // (null once destroyed: a card the log's list keeps aside to hand on
+    // still holds the entry it showed, so every read here allows for that)
     required property QtObject entry
     property bool popup: false
     // the time "now" for the age (ticked by whoever shows it)
     property real now: Date.now()
 
-    readonly property color lamp: entry.critical ? Colours.accent : entry.low ? Colours.overlay1 : Colours.coolant
-    readonly property string iconSource: Notifs.iconSource(entry.appIcon)
-    readonly property string imageSource: Notifs.iconSource(entry.image)
+    readonly property color lamp: entry?.critical ? Colours.accent : entry?.low ? Colours.overlay1 : Colours.coolant
+    readonly property string iconSource: Notifs.iconSource(entry?.appIcon ?? "")
+    readonly property string imageSource: Notifs.iconSource(entry?.image ?? "")
 
     implicitHeight: body.y + body.height + Tokens.s(12)
 
@@ -101,7 +103,7 @@ Item {
     HoverHandler {
         id: hover
 
-        onHoveredChanged: if (root.popup)
+        onHoveredChanged: if (root.popup && root.entry)
             root.entry.held = hovered
     }
 
@@ -110,7 +112,7 @@ Item {
         tl: Tokens.s(10)
         br: Tokens.s(10)
         color: hover.hovered ? Colours.plateRaised : Colours.plate
-        borderColor: root.entry.critical ? Colours.alpha(Colours.accent, 0.7) : hover.hovered ? Colours.overlay0 : Colours.edgeStrong
+        borderColor: root.entry?.critical ? Colours.alpha(Colours.accent, 0.7) : hover.hovered ? Colours.overlay0 : Colours.edgeStrong
     }
 
     // the lamp strip
@@ -120,11 +122,11 @@ Item {
         width: Tokens.s(3)
         height: parent.height - Tokens.s(12) * 2
         color: root.lamp
-        opacity: root.entry.read && !root.popup ? 0.45 : 1
+        opacity: root.entry?.read && !root.popup ? 0.45 : 1
     }
 
     HazardStripes {
-        visible: root.entry.critical
+        visible: root.entry?.critical ?? false
         x: Tokens.s(12)
         y: 1
         width: parent.width - Tokens.s(12) * 2
@@ -144,7 +146,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: m => {
             if (m.button === Qt.LeftButton)
-                root.entry.activate();
+                root.entry?.activate();
             else {
                 Sounds.play("dismiss");
                 Notifs.dismiss(root.entry);
@@ -187,7 +189,7 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 visible: root.iconSource.length === 0
-                text: root.entry.critical ? "warning" : "notifications"
+                text: root.entry?.critical ? "warning" : "notifications"
                 size: 15
                 fill: 1
                 color: root.lamp
@@ -199,10 +201,10 @@ Item {
             anchors.right: when.left
             anchors.rightMargin: Tokens.s(8)
             anchors.verticalCenter: parent.verticalCenter
-            text: root.entry.appName || "UNKNOWN SOURCE"
+            text: root.entry?.appName || "UNKNOWN SOURCE"
             label: true
             elide: Text.ElideRight
-            color: root.entry.critical ? Colours.accent : Colours.label
+            color: root.entry?.critical ? Colours.accent : Colours.label
             font.pixelSize: Tokens.font.tiny
         }
         Txt {
@@ -211,7 +213,7 @@ Item {
             anchors.right: cross.left
             anchors.rightMargin: Tokens.s(6)
             anchors.verticalCenter: parent.verticalCenter
-            text: root.age(root.entry.time)
+            text: root.age(root.entry?.time ?? 0)
             label: true
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
@@ -283,7 +285,7 @@ Item {
             Text {
                 width: parent.width
                 visible: text.length > 0
-                text: root.entry.summary
+                text: root.entry?.summary ?? ""
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
@@ -297,7 +299,7 @@ Item {
             Text {
                 width: parent.width
                 visible: text.length > 0
-                text: Notifs.bodyText(root.entry.body)
+                text: Notifs.bodyText(root.entry?.body ?? "")
                 wrapMode: Text.Wrap
                 maximumLineCount: root.popup ? 4 : 6
                 elide: Text.ElideRight
@@ -315,7 +317,7 @@ Item {
         Row {
             id: keys
 
-            readonly property int n: root.entry.actions.length
+            readonly property int n: root.entry?.actions?.length ?? 0
 
             visible: n > 0
             anchors.bottom: parent.bottom
@@ -324,7 +326,7 @@ Item {
             spacing: Tokens.s(6)
 
             Repeater {
-                model: root.entry.actions
+                model: root.entry?.actions ?? []
 
                 Key {
                     required property var modelData
@@ -333,7 +335,7 @@ Item {
                     height: Tokens.s(30)
                     text: modelData?.text ?? ""
                     fontSize: Tokens.font.tiny
-                    onClicked: root.entry.invoke(modelData)
+                    onClicked: root.entry?.invoke(modelData)
                 }
             }
         }
@@ -341,12 +343,12 @@ Item {
 
     // a popup's time running down
     Rectangle {
-        visible: root.popup && !root.entry.critical
+        visible: root.popup && !root.entry?.critical
         x: Tokens.s(12)
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Tokens.s(3)
-        width: (parent.width - Tokens.s(12) * 2) * root.entry.left
+        width: (parent.width - Tokens.s(12) * 2) * (root.entry?.left ?? 0)
         height: 2
-        color: Colours.alpha(root.lamp, root.entry.held ? 0.35 : 0.8)
+        color: Colours.alpha(root.lamp, root.entry?.held ? 0.35 : 0.8)
     }
 }

@@ -145,8 +145,9 @@ def check_history_counts(rig):
         # place, showing its own entry
         view = "root.find(root.frame(''), 'model', Notifs.history)"
         rig.wait_for(lambda: rig.probe(view + " !== null"), 10, what="the log's list")
-        made = "%s.contentItem.children.filter(c => c.entry !== undefined && c.visible).length" % view
-        assert 0 < rig.probe(made) < 40, rig.probe(made)
+        made = ("(() => { const k = %s.contentItem.children.filter(c => c.entry !== undefined);"
+                " return [k.length, k.filter(c => c.visible).length, k.filter(c => c.entry === null).length]; })()" % view)
+        assert 0 < rig.probe(made)[1] < 40, rig.probe(made)
         rig.probe("(() => { const c = %s.itemAtIndex(0); c.swiping = true; c.gone = true; c.travel = c.width; Notifs.dismiss(c.entry); })()" % view)
         rig.wait_probe("Notifs.list.length", LIMIT - 2)
         time.sleep(1)
@@ -161,3 +162,12 @@ def check_history_counts(rig):
         rig.ipc("notifs", "close")
         rig.ipc("notifs", "clear")
         rig.wait_probe("Notifs.list.length", 0)
+
+
+def check_quiet_log(rig):
+    """After all of the above (cards set aside, their entries destroyed)
+    the shell's output has no error lines."""
+    # (an entry is destroyed a second after it leaves the record)
+    time.sleep(1.5)
+    errors = rig.log_errors()
+    assert not errors, errors
