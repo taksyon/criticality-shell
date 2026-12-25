@@ -1716,6 +1716,11 @@ Singleton {
                 // `m` the menu, `?` the list of keys, `q` closes. Typing then
                 // no longer starts a search.
                 property bool vimKeys: false
+                // The preview at the foot of the places, over the sample deck:
+                // the picture under the cursor, or a video's poster frame
+                // (made by ffmpeg, kept under `~/.cache/criticality`). Its head
+                // folds it; `false` is folded, and reads nothing.
+                property bool preview: true
             }
 
             // PROCEDURES: the text editor (modules/editor), in a window of its

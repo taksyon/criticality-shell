@@ -795,7 +795,8 @@ QtObject {
                                 ck("drives.openOnMount", "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
                                 ck("drives.toast", "Toasts", "A toast as a drive comes in, and once it is safe to pull."),
                                 ck("files.inShell", "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's."),
-                                ck("files.vimKeys", "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all.")
+                                ck("files.vimKeys", "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all."),
+                                ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away.")
                             ]
                         },
                         {

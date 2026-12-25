@@ -58,6 +58,7 @@ Item {
     readonly property alias placesView: placesList
     // the sample deck under the places (for the rig to read while it is away)
     readonly property alias deck: deck
+    readonly property alias preview: preview
     // narrow: the places as icons; narrower: one pane (two need some 430
     // of text-sized room each)
     readonly property bool slim: width < Tokens.t(1000)
@@ -584,7 +585,7 @@ Item {
                 x: 1
                 y: 1
                 width: parent.width - 2
-                height: parent.height - 2 - (deck.visible ? deck.height : 0)
+                height: parent.height - 2 - (deck.visible ? deck.height : 0) - (preview.visible ? preview.height : 0)
                 clip: true
                 model: root.places
                 boundsBehavior: Flickable.StopAtBounds
@@ -743,6 +744,19 @@ Item {
                 width: parent.width - 2
                 height: implicitHeight
                 visible: !root.slim && deck.wanted && parent.height >= height + Tokens.t(120)
+                pane: root.here
+            }
+            // the preview, over the deck: a picture or a video's poster
+            // (the places keep a few rows; without room it is away, and
+            // reads nothing)
+            FilesPreview {
+                id: preview
+
+                x: 1
+                y: parent.height - 1 - (deck.visible ? deck.height : 0) - height
+                width: parent.width - 2
+                height: implicitHeight
+                visible: !root.slim && preview.wanted && parent.height >= height + (deck.visible ? deck.height : 0) + Tokens.t(120)
                 pane: root.here
             }
         }

@@ -181,8 +181,9 @@ flicker of bad signal before they lock on.
   them in groups by what their titles start with, and on a cleared card
   a report of what was done and how long it took.
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
-  trash, a menu bar, a terminal docked below and a deck that plays
-  the sound under the cursor or opens it in a trimmer.
+  trash, a menu bar, a terminal docked below, a preview of the picture
+  or video under the cursor and a deck that plays the sound under it or
+  opens it in a trimmer.
   ([manual](docs/manual.md#fuel-handling))
 - **Procedures**: a text editor with your language servers, Vim's keys or
   your own nvim, in a window or on a bench beside the assistant, a

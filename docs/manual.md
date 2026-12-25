@@ -2041,6 +2041,23 @@ other file, in the trash, while the places are icons, and where it would
 leave the places under some four rows (a short window with the terminal
 docked).
 
+**The preview.** With a picture (png, jpg, gif, webp, svg, bmp, tif and
+the other kinds Qt reads) or a video under the cursor, a screen over the
+sample deck shows it: the picture fitted inside, read at the size it is
+shown (a large photo is scaled as it is read, never held whole), and for
+a video a poster frame from three seconds in (the first frame of a shorter
+one), made by ffmpeg away from the panel and kept in
+`~/.cache/criticality/files-preview`, named for the video's path, size and
+time, so a changed video gets a new one; posters not looked at in a month
+are thrown away. A click on its head (**PREVIEW**, or **POSTER**) folds it
+to that head, and again opens it; the choice is kept (`files.preview`).
+Folded, while the window is away, or on any other file, it reads nothing
+and runs no ffmpeg. PDFs are not previewed: the package has no program
+that draws a page. A sound has the deck, not a picture of its wave: the
+deck's **TRIM** opens the sound trimmer, which would make the manager heavy
+if it were built in. Like the deck, the preview is away while the places
+are icons, and where it would leave them under some four rows.
+
 **Storage.** While the terminal is docked (F4, Ctrl+`), the room under the
 places beside it reads out the disk the folder shown is on: where it is
 mounted, its device and filesystem (ext4, btrfs...), its size, a bar of ten
