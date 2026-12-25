@@ -3,6 +3,7 @@
 #include "markdownink.h"
 #include "markdownhtml.h"
 
+#include <QImage>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -27,6 +28,30 @@ int picturesIn(const QTextDocument *doc)
 }
 
 } // namespace
+
+MarkdownInk::~MarkdownInk()
+{
+    giveBack();
+}
+
+void MarkdownInk::giveBack()
+{
+    if (m_budget)
+        m_budget->give(m_spent);
+    m_spent = {};
+}
+
+void MarkdownInk::setBudget(PictureBudget *b)
+{
+    if (b == m_budget)
+        return;
+    giveBack();
+    m_budget = b;
+    emit budgetChanged();
+    // (a paragraph laid out before its budget came drew no pictures)
+    if (m_fills && m_html)
+        render();
+}
 
 void MarkdownInk::setDocument(QQuickTextDocument *d)
 {
@@ -103,6 +128,7 @@ int MarkdownInk::pictures() const
 // its `!`.
 void MarkdownInk::render()
 {
+    giveBack();
     if (!m_doc)
         return;
     QString md = m_html ? MarkdownHtml::unpicture(MarkdownHtml::mark(m_markdown)) : m_markdown;
@@ -122,8 +148,34 @@ void MarkdownInk::render()
     m_doc->setMarkdown(md, kFeatures);
     if (picturesIn(m_doc) > 0)
         m_doc->setPlainText(m_markdown);
-    else if (m_html)
-        MarkdownHtml::apply(m_doc, m_folder);
+    else if (m_html) {
+        // (the budget's room is taken whole, and what was not spent given
+        // back: each paragraph is laid out in turn, never two at once)
+        const PictureBudget::Allowance room = m_budget ? m_budget->left() : PictureBudget::Allowance{};
+        PictureBudget::Allowance left = room;
+        MarkdownHtml::apply(m_doc, m_folder, left);
+        m_spent = {room.pictures - left.pictures, room.pixels - left.pixels, left.refused};
+        if (m_budget)
+            m_budget->take(m_spent);
+        else
+            m_spent = {};
+    }
+}
+
+QVariantList MarkdownInk::pictureSizes() const
+{
+    QVariantList out;
+    if (!m_doc)
+        return out;
+    for (QTextBlock b = m_doc->begin(); b.isValid(); b = b.next())
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat f = it.fragment().charFormat();
+            if (!f.isImageFormat())
+                continue;
+            const QImage img = m_doc->resource(QTextDocument::ImageResource, QUrl(f.toImageFormat().name())).value<QImage>();
+            out.append(QVariant(QVariantList{img.width(), img.height()}));
+        }
+    return out;
 }
 
 void MarkdownInk::setColours(const QVariantMap &c)

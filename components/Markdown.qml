@@ -126,14 +126,20 @@ Column {
     // (MarkdownInk reads tags one paragraph at a time), and one of only
     // comments and the tags round a block (a lone </details>) is none.
     // Only a count of tags, never a guard: what is code is still the
-    // parser's to say.
+    // parser's to say. Tags in inline code are not counted (`<div>` in a
+    // sentence about HTML opens nothing): a run of backticks to the next
+    // run as long, as Markdown has it.
     function held(paras: var): var {
         const out = [];
         let run = "";
+        let bare = "";
         const count = (t, re) => (t.match(re) || []).length;
+        const code = /(^|[^`])(`+)(?!`)([\s\S]*?[^`])\2(?!`)/g;
         for (const p of paras) {
+            const b = p.replace(code, "$1");
+            bare = run === "" ? b : bare + "\n\n" + b;
             run = run === "" ? p : run + "\n\n" + p;
-            const opened = run.lastIndexOf("<!--") > run.lastIndexOf("-->") || count(run, /<(div|p|center|table)(\s[^>]*)?>/gi) > count(run, /<\/(div|p|center|table)\s*>/gi);
+            const opened = bare.lastIndexOf("<!--") > bare.lastIndexOf("-->") || count(bare, /<(div|p|center|table)(\s[^>]*)?>/gi) > count(bare, /<\/(div|p|center|table)\s*>/gi);
             if (opened)
                 continue;
             if (!/^\s*((<!--[\s\S]*?-->|<\/?(details|div|p|center|picture)(\s[^>]*)?>)\s*)*$/i.test(run))
@@ -180,8 +186,25 @@ Column {
     // reply being written changes only its last paragraph at each flush,
     // and a fresh list would make every paragraph above it again (its
     // words laid out, coloured and drawn anew) ten times a second.
+    //
+    // With `html`, a paragraph about to change or go is emptied first, so
+    // it gives back what it drew of the page's pictures before any other
+    // takes; and once some were refused, every paragraph from the first
+    // change on is laid out again, so the room goes to the first ones.
     function refresh(): void {
         const now = parts(text);
+        if (html) {
+            let first = 0;
+            while (first < kept.count && first < now.length && kept.get(first).code === now[first].code && kept.get(first).text === now[first].text)
+                first++;
+            const all = pictureBudget.refused > 0;
+            for (let i = first; i < kept.count; i++) {
+                const was = kept.get(i);
+                const p = now[i];
+                if (!was.code && (all || !p || p.code || was.text !== p.text))
+                    kept.setProperty(i, "text", "");
+            }
+        }
         for (let i = 0; i < now.length; i++) {
             const p = now[i];
             if (i >= kept.count) {
@@ -208,6 +231,13 @@ Column {
 
     ListModel {
         id: kept
+    }
+
+    // (what the page's paragraphs may draw between them, with `html`)
+    PictureBudget {
+        id: pictureBudget
+
+        objectName: "pictureBudget"
     }
 
     Repeater {
@@ -269,6 +299,7 @@ Column {
                 document: prose.textDocument
                 colours: root.elementInk
                 markdown: prose.part?.text ?? ""
+                budget: pictureBudget
                 html: root.html
                 folder: root.folder
             }

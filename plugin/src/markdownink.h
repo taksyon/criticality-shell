@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "picturebudget.h"
+
 #include <QColor>
 #include <QObject>
 #include <QPointer>
@@ -39,7 +41,8 @@ class QTextDocument;
 // common inline HTML of a Markdown file as what it means, and draws
 // pictures from files on this machine, from `folder` when relative
 // (markdownhtml.h): still never through Qt's HTML importer, and never
-// fetched from the web.
+// fetched from the web; only those `budget` (the page's PictureBudget)
+// leaves room for, none without one.
 class MarkdownInk : public QObject
 {
     Q_OBJECT
@@ -49,9 +52,11 @@ class MarkdownInk : public QObject
     Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
     Q_PROPERTY(bool html READ html WRITE setHtml NOTIFY htmlChanged)
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
+    Q_PROPERTY(PictureBudget *budget READ budget WRITE setBudget NOTIFY budgetChanged)
 
 public:
     explicit MarkdownInk(QObject *parent = nullptr) : QObject(parent) {}
+    ~MarkdownInk() override;
 
     QQuickTextDocument *document() const { return m_quick; }
     void setDocument(QQuickTextDocument *d);
@@ -63,9 +68,13 @@ public:
     void setHtml(bool on);
     QString folder() const { return m_folder; }
     void setFolder(const QString &f);
+    PictureBudget *budget() const { return m_budget; }
+    void setBudget(PictureBudget *b);
     // how many pictures the document holds (none, ever, without `html`:
     // what the rig asks)
     Q_INVOKABLE int pictures() const;
+    // each picture's size as decoded, [width, height], for the rig
+    Q_INVOKABLE QVariantList pictureSizes() const;
     // the colour set at the first place `text` is found ("" for none, or
     // not found): what the rig reads to see an element was coloured
     Q_INVOKABLE QString colourOf(const QString &text) const;
@@ -80,11 +89,13 @@ signals:
     void markdownChanged();
     void htmlChanged();
     void folderChanged();
+    void budgetChanged();
 
 private:
     void render();
     void schedule();
     void apply();
+    void giveBack();
     QColor colour(const char *key) const;
 
     QPointer<QQuickTextDocument> m_quick;
@@ -92,6 +103,9 @@ private:
     QVariantMap m_colours;
     QString m_markdown;
     QString m_folder;
+    QPointer<PictureBudget> m_budget;
+    // what this paragraph's pictures took of the budget
+    PictureBudget::Allowance m_spent;
     bool m_html = false;
     // `markdown` was given: the document is this object's to fill
     bool m_fills = false;

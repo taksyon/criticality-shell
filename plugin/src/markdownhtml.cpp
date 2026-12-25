@@ -25,17 +25,21 @@
 
 namespace {
 
-// the `<` of a tag, and the `!` of a picture: noncharacters, which no
-// text that came from elsewhere is meant to hold (any it does hold are
-// made U+FFFD first)
+// the `<` of a tag, the `!` of a picture, and a `!` before that one:
+// noncharacters, which no text that came from elsewhere is meant to hold
+// (any it does hold are made U+FFFD first)
 const QChar kTag(0xFDE0);
 const QChar kPicture(0xFDE1);
+const QChar kBang(0xFDE2);
 
 // a text with more tags than this keeps the rest as letters: each tag
 // holds cursors the document moves on every edit
 const int kMostTags = 2000;
 const qint64 kMostBytes = 16 * 1024 * 1024;
 const int kMostSide = 8192;
+// the most a picture is decoded at, a side: wider than any page it is
+// drawn on, and a sixteenth of the memory of the largest file's
+const int kDrawnSide = 2048;
 
 const QTextDocument::MarkdownFeatures kFeatures = QTextDocument::MarkdownFeatures::fromInt(int(QTextDocument::MarkdownDialectGitHub) | int(QTextDocument::MarkdownNoHTML));
 
@@ -141,16 +145,22 @@ bool isCode(QTextDocument *doc, int pos)
 }
 
 // a file's bytes as a picture, or nothing: only a regular file, looked at
-// before it is opened (a device is never opened) and again once open
-QImage readPicture(const QString &path)
+// before it is opened (a device is never opened) and again once open,
+// and only while `left` lasts
+QImage readPicture(const QString &path, PictureBudget::Allowance &left)
 {
     const QByteArray name = QFile::encodeName(path);
     struct stat st;
     if (path.isEmpty() || ::stat(name.constData(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > kMostBytes)
         return {};
+    if (left.pictures <= 0) {
+        ++left.refused;
+        return {};
+    }
     const int fd = ::open(name.constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
     if (fd < 0)
         return {};
+    --left.pictures;
     QByteArray bytes;
     if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size <= kMostBytes) {
         bytes.resize(qsizetype(st.st_size));
@@ -175,13 +185,23 @@ QImage readPicture(const QString &path)
     const QSize size = reader.size();
     if (!size.isValid() || size.width() > kMostSide || size.height() > kMostSide)
         return {};
+    const qint64 pixels = qint64(size.width()) * size.height();
+    if (pixels > left.pixels) {
+        ++left.refused;
+        return {};
+    }
+    left.pixels -= pixels;
+    // (scaled as it is decoded: a JPEG is read at that size, never whole)
+    const int side = qMax(size.width(), size.height());
+    if (side > kDrawnSide)
+        reader.setScaledSize(QSize(qMax(1, int(qint64(size.width()) * kDrawnSide / side)), qMax(1, int(qint64(size.height()) * kDrawnSide / side))));
     return reader.read();
 }
 
 // `src` as a picture on this machine, or nothing: a path (from `folder`
 // unless it starts with /) or a file:// URL. An address of any other kind
 // is never fetched.
-QImage picture(const QString &src, const QString &folder)
+QImage picture(const QString &src, const QString &folder, PictureBudget::Allowance &left)
 {
     const QString s = src.trimmed();
     static const QRegularExpression scheme(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:"));
@@ -194,7 +214,7 @@ QImage picture(const QString &src, const QString &folder)
         path = s;
     else if (!folder.isEmpty())
         path = folder + QLatin1Char('/') + s;
-    QImage img = readPicture(path);
+    QImage img = readPicture(path, left);
     if (img.isNull() && !path.isEmpty()) {
         // (as an address: written with %20, or ?raw=true and #dark after it)
         QString plain = path;
@@ -203,7 +223,7 @@ QImage picture(const QString &src, const QString &folder)
             plain.truncate(cut);
         plain = QUrl::fromPercentEncoding(plain.toUtf8());
         if (plain != path)
-            img = readPicture(plain);
+            img = readPicture(plain, left);
     }
     return img;
 }
@@ -484,6 +504,7 @@ QString mark(const QString &in)
     QString md = in;
     md.replace(kTag, QChar(0xFFFD));
     md.replace(kPicture, QChar(0xFFFD));
+    md.replace(kBang, QChar(0xFFFD));
     int signs = 0;
     for (int i = md.indexOf(QLatin1Char('<')); i >= 0 && signs < kMostTags; i = md.indexOf(QLatin1Char('<'), i + 1)) {
         // (`\<` is Markdown's own way to write the letter)
@@ -500,13 +521,36 @@ QString mark(const QString &in)
 
 QString unpicture(const QString &md)
 {
-    static const QRegularExpression marks(QStringLiteral("!+\\["));
-    QString out = md;
-    out.replace(marks, QStringLiteral("[") + kPicture);
+    static const QRegularExpression marks(QStringLiteral("(!+)\\["));
+    QString out;
+    out.reserve(md.size() + 1);
+    qsizetype at = 0;
+    for (auto it = marks.globalMatch(md); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        out += QStringView(md).mid(at, m.capturedStart() - at);
+        int bangs = m.capturedLength(1);
+        // (`\!` is a `!` in Markdown, not a picture's)
+        int slashes = 0;
+        while (m.capturedStart() - slashes > 0 && md[m.capturedStart() - slashes - 1] == QLatin1Char('\\'))
+            ++slashes;
+        if (slashes % 2 == 1) {
+            out += QLatin1Char('!');
+            --bangs;
+        }
+        if (bangs > 0) {
+            out += QString(bangs - 1, kBang);
+            out += QLatin1Char('[');
+            out += kPicture;
+        } else {
+            out += QLatin1Char('[');
+        }
+        at = m.capturedEnd();
+    }
+    out += QStringView(md).mid(at);
     return out;
 }
 
-int apply(QTextDocument *doc, const QString &folder)
+int apply(QTextDocument *doc, const QString &folder, PictureBudget::Allowance &left)
 {
     if (!doc)
         return 0;
@@ -675,7 +719,7 @@ int apply(QTextDocument *doc, const QString &folder)
             c.insertText(QString(QChar::LineSeparator));
         } else if (n == QLatin1String("img")) {
             const QString src = voidAttrs[v].value(QStringLiteral("src"));
-            const QImage img = picture(src, folder);
+            const QImage img = picture(src, folder, left);
             if (!img.isNull()) {
                 putPicture(c, img, voidAttrs[v]);
                 ++drawn;
@@ -709,7 +753,7 @@ int apply(QTextDocument *doc, const QString &folder)
                 break;
             ++last;
         }
-        const QImage img = picture(href, folder);
+        const QImage img = picture(href, folder, left);
         if (img.isNull()) {
             span(doc, pos, pos + 1).removeSelectedText();
             continue;
@@ -811,6 +855,13 @@ int apply(QTextDocument *doc, const QString &folder)
             found.removeSelectedText();
         }
         from = pos;
+    }
+    for (int from = 0;;) {
+        QTextCursor found = doc->find(QString(kBang), from);
+        if (found.isNull())
+            break;
+        from = found.selectionStart();
+        found.insertText(QStringLiteral("!"));
     }
 
     // a block that held only tags or a comment takes no line

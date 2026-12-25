@@ -9,7 +9,8 @@ work from the keyboard, and Fuel handling's Open with opens a Markdown
 file here. Headings and strong words take their colours
 (assistant.markdown, MarkdownInk), and a colour given badly is the
 scheme's own. A README's inline HTML is laid out as it means, with local
-pictures drawn and nothing fetched (MarkdownHtml), and the package's
+pictures drawn (64 to a page, decoded at most 2048 a side: PictureBudget)
+and nothing fetched (MarkdownHtml), and the package's
 criticality-reader.desktop opens a file here through `crit-shell read`."""
 
 import json
@@ -396,6 +397,107 @@ def check_reader_takes_inline_html(rig):
         rig.shot("reader-html")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
         return "%d words looked at" % len(want)
+    finally:
+        _shut(rig)
+
+
+def _grey(path, side):
+    """A square grey PNG `side` pixels a side (small on disk)."""
+    import struct
+    import zlib
+    raw = (b"\x00" + b"\x80" * side) * side
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
+
+
+def check_reader_html_keeps_code_and_bangs(rig):
+    """A tag in inline code opens nothing (the paragraphs after it are
+    their own), and a picture's extra `!` are kept, in code and out."""
+    mark = rig.mark()
+    pics = os.path.join(rig.home, "notes", "pics")
+    os.makedirs(pics, exist_ok=True)
+    _png(os.path.join(pics, "dot.png"))
+    text = ("Use `<div>` here, and ``<p align=\"center\">`` too.\n\nNext **para**.\n\n"
+            "Alarm!!![dot](pics/dot.png), `vec!!![1]`, \\!![dot](pics/dot.png).\n")
+    try:
+        _open(rig, "edges.md", text)
+        _laid(rig, "Alarm")
+        # (the walk can meet a paragraph twice)
+        paras = list(dict.fromkeys(rig.probe(WORDS % (PANE, "replyProse"))))
+        assert len(paras) == 3, "the paragraphs after a tag in code are run together: %r" % paras
+        assert paras[0] == 'Use <div> here, and <p align="center"> too.', paras
+        assert paras[1] == "Next para.", paras
+        assert paras[2] == "Alarm!!\ufffc, vec!!![1], !\ufffc.", "a picture's bangs are not kept: %r" % paras[2]
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+# the page's picture budget, and every picture drawn and its size
+BUDGET = ("(function() { const inks = [...new Set(%s)]; const b = inks.length ? inks[0].budget : null; let sizes = [];"
+          " for (const k of inks) sizes = sizes.concat(k.pictureSizes()); return {inks: inks.length, budget: b ? [b.pictures, b.pixels, b.refused] : null,"
+          " shared: inks.every(k => k.budget === b), drawn: inks.reduce((n, k) => n + k.pictures(), 0), sizes: sizes}; })()" % INKS)
+
+
+def check_reader_holds_pictures_to_a_budget(rig):
+    """A page draws at most 64 pictures and 8192 x 8192 pixels between
+    all its paragraphs, each decoded at most 2048 a side; past that a
+    picture is its alt text, so a file of 500 pictures lays out at once
+    and the shell answers. A paragraph laid out again gives back what it
+    took first, and room given back goes to the first refused."""
+    import time
+    mark = rig.mark()
+    pics = os.path.join(rig.home, "notes", "pics")
+    os.makedirs(pics, exist_ok=True)
+    _png(os.path.join(pics, "dot.png"))
+    _grey(os.path.join(pics, "big.png"), 4096)
+    many = "".join("![dot %d](pics/dot.png) para %d\n\n" % (n, n) for n in range(300))
+    many += " ".join('<img src="pics/dot.png" alt="img %d">' % n for n in range(200)) + "\n\nthe end\n"
+    try:
+        t = time.monotonic()
+        _open(rig, "many.md", many)
+        _laid(rig, "the end")
+        took = time.monotonic() - t
+        t = time.monotonic()
+        rig.probe("1")
+        answer = time.monotonic() - t
+        got = rig.wait_for(lambda: (lambda b: b if b["drawn"] == 64 else None)(rig.probe(BUDGET)), 10, what="64 pictures drawn")
+        assert got["shared"] and got["budget"][0] == 64, "the paragraphs do not share one budget: %r" % got
+        words = "\n".join(rig.probe(WORDS % (PANE, "replyProse")))
+        for kept in ("dot 64 para 64", "dot 299 para 299", "img 0", "img 199"):
+            assert kept in words, "%r, a picture past the budget, is not its alt text" % kept
+        assert "dot 63" not in words, "a picture in the budget is not drawn"
+        assert took < 8 and answer < 1, "500 pictures took %.1f s to lay out, the shell %.1f s to answer" % (took, answer)
+
+        # pixels: four of 4096 x 4096 fill the budget, the fifth is words
+        _open(rig, "big.md", "".join("![big %d](pics/big.png)\n\n" % n for n in range(5)) + "the end\n")
+        _laid(rig, "the end")
+        got = rig.wait_for(lambda: (lambda b: b if b["drawn"] == 4 else None)(rig.probe(BUDGET)), 20, what="4 big pictures drawn")
+        assert got["sizes"] == [[2048, 2048]] * 4, "the pictures are not decoded at 2048 a side: %r" % got["sizes"]
+        assert got["budget"] == [5, 4 * 4096 * 4096, 1], got["budget"]
+        assert "big 4" in "\n".join(rig.probe(WORDS % (PANE, "replyProse"))), "the fifth big picture is not its alt text"
+
+        # the file changed on disk (laid out again in place): the room a
+        # paragraph gives back goes to the first refused after it ...
+        _open(rig, "many.md", many)
+        rig.wait_for(lambda: rig.probe(BUDGET)["drawn"] == 64, 10, what="the many pictures again")
+        _open(rig, "many.md", many.replace("![dot 0](pics/dot.png) ", "", 1))
+        rig.wait_for(lambda: rig.probe(BUDGET)["drawn"] == 64, 10, what="64 pictures drawn once one went")
+        words = "\n".join(rig.probe(WORDS % (PANE, "replyProse")))
+        assert "dot 64" not in words and "dot 65 para 65" in words, "the room given back did not go to the next picture"
+        # ... and what each paragraph drew is given back before any other
+        # takes: 64 drawn one a paragraph, then all 64 in the first
+        _open(rig, "many.md", "".join("![d%d](pics/dot.png)\n\n" % n for n in range(64)) + "the end\n")
+        rig.wait_for(lambda: rig.probe(BUDGET)["budget"] == [64, 64 * 40 * 20, 0], 10, what="64 paragraphs of a picture")
+        _open(rig, "many.md", " ".join("![f%d](pics/dot.png)" % n for n in range(64)) + "\n\nthe end\n")
+        got = rig.wait_for(lambda: (lambda b: b if b["inks"] == 2 else None)(rig.probe(BUDGET)), 10, what="two paragraphs")
+        assert got["drawn"] == 64 and got["budget"] == [64, 64 * 40 * 20, 0], "the first paragraph did not get the budget whole: %r" % got
+        rig.shot("reader-budget")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+        return "500 pictures laid out in %.1f s" % took
     finally:
         _shut(rig)
 

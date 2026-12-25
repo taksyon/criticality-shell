@@ -3488,9 +3488,13 @@ as what it means, since the file is your own:
 - Pictures (`<img src>` and Markdown's `![alt](path)`) are drawn from
   files on this machine: a path from the Markdown file's folder, one
   starting with `/`, or a `file://` URL. Only a regular file of at most
-  16 MiB and 8192 pixels a side, in PNG, JPEG, GIF, WebP or BMP. One on
-  the web, a missing file or an SVG shows its alt text instead (a link
-  when its address is http or https): nothing is fetched.
+  16 MiB and 8192 pixels a side, in PNG, JPEG, GIF, WebP or BMP, read at
+  most 2048 pixels a side. One on the web, a missing file or an SVG shows
+  its alt text instead (a link when its address is http or https):
+  nothing is fetched. A page draws at most 64 pictures, and 8192 by 8192
+  pixels of them in all (counted at each file's own size), the first in
+  the file first; the rest show their alt text, so a file of hundreds of
+  pictures still opens at once.
 - Anything else (`<script>`, `<style>`, `<svg>`, `<iframe>`, a tag this
   does not know) is shown as written, and so is a tag inside code. A tag
   left open where that means nothing (`<b>` with no `</b>`) is shown as
@@ -6500,6 +6504,7 @@ awkward at:
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
 | `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`); for the document reader, takes its inline HTML and draws its local pictures (`markdownhtml.cpp`). |
+| `PictureBudget` | The pictures one page of the document reader may draw between its paragraphs: 64 files and 8192 by 8192 pixels, taken by each `MarkdownInk` as it lays its paragraph out and given back when it does again. |
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
 | `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme, find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |

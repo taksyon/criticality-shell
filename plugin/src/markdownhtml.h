@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "picturebudget.h"
+
 #include <QString>
 
 class QTextDocument;
@@ -25,7 +27,9 @@ class QTextDocument;
 // Markdown file's folder unless it starts with /, or a file:// URL):
 // read whole by this code, at most 16 MiB and 8192 pixels a side, PNG,
 // JPEG, GIF, WebP or BMP, through a descriptor opened without blocking,
-// so a pipe or a device at the path is never waited on. Anything else
+// so a pipe or a device at the path is never waited on. It is decoded
+// at most 2048 pixels a side (no page is drawn wider), and only while the
+// page's PictureBudget lasts: past it, the picture is its alt text. Anything else
 // (http, a missing file, an SVG, which could name more files) is its alt
 // text instead, as a link when its address is http or https, and the
 // document never asks the TextEdit to fetch anything.
@@ -35,12 +39,14 @@ namespace MarkdownHtml {
 QString mark(const QString &md);
 
 // the Markdown with each picture's `![` made a link's `[` and a sign,
-// so that `apply` can tell which links were pictures
+// so that `apply` can tell which links were pictures (and any more `!`
+// before it signs that are a `!` again once laid out: left as they are,
+// `!![` would still be a picture)
 QString unpicture(const QString &md);
 
 // The document Qt's parser made of `mark`'s text, with its tags taken
-// as tags; pictures from `folder` when relative. Returns the pictures it
-// drew.
-int apply(QTextDocument *doc, const QString &folder);
+// as tags; pictures from `folder` when relative, while `left` lasts (it
+// is spent as they are read). Returns the pictures it drew.
+int apply(QTextDocument *doc, const QString &folder, PictureBudget::Allowance &left);
 
 } // namespace MarkdownHtml
