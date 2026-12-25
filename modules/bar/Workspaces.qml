@@ -25,12 +25,14 @@ import qs.components
 // With bar.workspaces.tuckSpecials they stay in a drawer under the numbered
 // cells, which slides out while a special workspace is open and back in
 // when you leave it.
-// On a wide bar (bar.width, `wide` from the bar) the cells grow with it and
-// sit two to a row, an odd last one centred under the pair; the rail stands
-// at the left of the active cell. A switch there sends the rail itself, like
-// current on a circuit board, from the old cell round the outside of the
-// hexes between and into its place by the new one, drawing in behind itself
-// until it is just the rail again.
+// Up the side of the screen the rail is one side of a hex long and stands
+// beside the active cell's left side, parallel to it. A switch sends the
+// rail itself, like current on a circuit board, from the old cell round the
+// outside of the hexes between and into its place by the new one: every
+// leg of its way is parallel to a side of the hexes, and it keeps its
+// length all the way. On a wide bar (bar.width, `wide` from the bar) the
+// cells grow with it and sit two to a row, an odd last one centred under
+// the pair.
 // Along the top or bottom of the screen (`horizontal`, bar.side) the cells
 // run in one row, shrunk to the bar's height, with the special ones after
 // them; the rail lies along the bar's outer edge of the row (above the
@@ -38,6 +40,9 @@ import qs.components
 // glitchy stretch along it. The specials' drawer slides out to the right.
 Item {
     id: root
+
+    // (for the rig: check_bar_rail.py)
+    objectName: "barWorkspaces"
 
     required property HyprlandMonitor monitor
     required property Item popouts
@@ -83,6 +88,17 @@ Item {
     // capped like the lamps, so a very wide bar leaves the SCRAM room
     readonly property int cellSize: horizontal ? Math.max(Tokens.s(18), Tokens.bar.innerOf(root.horizontal) - Tokens.s(8)) : wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((Tokens.bar.innerOf(root.horizontal) - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
     readonly property int perRow: wide ? 2 : 1
+    // a hex's side, which is its corner radius (the cells' HexCell draws
+    // at hexSize 0.92): the rail's length up the side of the screen
+    readonly property real hexSide: cellSize / 2 * 0.92
+    // the track the rail and its travel keep to, every hex's outline
+    // pushed out a little: under half the gap between two tips
+    readonly property real trackR: hexSide + Math.max(1.5, Math.min(Tokens.s(3), (cellSize + cellGap - 2 * hexSide) / 2))
+    // where the rail stands across, beside a cell at x: centred on the
+    // track's left side, which is parallel to the hex's
+    function railX(x: real): real {
+        return Math.round(x + cellSize / 2 - trackR * Math.cos(Math.PI / 6) - 1);
+    }
     readonly property real gridWidth: perRow * cellSize + (perRow - 1) * cellGap
     // a horizontal row of n cells, end to end
     function rowLength(n: int): real {
@@ -194,16 +210,19 @@ Item {
         // heads there while the drawer is still opening
         // (lying along the bar, "top" and "bottom" are its left and right
         // ends, and x is across the bar: the rail is the same either way)
-        readonly property real targetTop: root.horizontal ? (root.inSpecial ? drawerBox.x + Tokens.s(11) + root.cellX(root.specialIndex, root.specials.length) + Tokens.s(4) : column.x + root.cellX(root.activeIndex, root.ids.length) + Tokens.s(4)) : root.inSpecial ? drawerBox.y + Tokens.s(11) + root.cellY(root.specialIndex) + Tokens.s(4) : column.y + root.cellY(root.activeIndex) + Tokens.s(4)
-        // on a wide bar, at the left of the active cell's column
-        readonly property real targetX: root.horizontal ? (root.side === "bottom" ? column.y + root.cellSize + Tokens.s(2) - 2 : column.y - Tokens.s(2)) : !root.wide ? 2 : column.x - Tokens.s(4) + (root.inSpecial ? root.cellX(root.specialIndex, root.specials.length) : root.cellX(root.activeIndex, root.ids.length))
+        // (up the side, a hex's side long and centred on the cell)
+        readonly property real midOff: Math.round((root.cellSize - root.hexSide) / 2)
+        readonly property real targetTop: root.horizontal ? (root.inSpecial ? drawerBox.x + Tokens.s(11) + root.cellX(root.specialIndex, root.specials.length) + Tokens.s(4) : column.x + root.cellX(root.activeIndex, root.ids.length) + Tokens.s(4)) : root.inSpecial ? drawerBox.y + Tokens.s(11) + root.cellY(root.specialIndex) + midOff : column.y + root.cellY(root.activeIndex) + midOff
+        // up the side, beside the active cell's left side
+        readonly property real targetX: root.horizontal ? (root.side === "bottom" ? column.y + root.cellSize + Tokens.s(2) - 2 : column.y - Tokens.s(2)) : root.railX(column.x + (root.inSpecial ? root.cellX(root.specialIndex, root.specials.length) : root.cellX(root.activeIndex, root.ids.length)))
 
         // the rail is drawn on a coarse grid, so it jumps rather than glides
         // (counted from where it's going, so it comes to rest on the cell
         // whatever the cells' pitch)
         readonly property real step: Tokens.s(5)
         readonly property real shownTop: targetTop + Math.round((railTop - targetTop) / step) * step
-        readonly property real shownBottom: Math.max(shownTop + 2, targetTop + Math.round((railBottom - targetTop) / step) * step)
+        // (up the side it never stretches: its length is the hex's side)
+        readonly property real shownBottom: root.horizontal ? Math.max(shownTop + 2, targetTop + Math.round((railBottom - targetTop) / step) * step) : railBottom
         readonly property bool moving: topAnim.running || bottomAnim.running
         // re-rolled every few frames while moving; drives every glitch
         property real noise: 0
@@ -257,7 +276,7 @@ Item {
                 return;
             // derived here, not in a binding: a binding on targetTop may not have
             // re-evaluated yet when targetTop's change handler runs
-            const targetBottom = targetTop + root.cellSize - Tokens.s(4) * 2;
+            const targetBottom = root.horizontal ? targetTop + root.cellSize - Tokens.s(4) * 2 : targetTop + root.hexSide;
             if (!placed) {
                 // first placement: no slide in from the top of the plate
                 topAnim.stop();
@@ -268,7 +287,7 @@ Item {
                 placed = true;
                 return;
             }
-            if (root.wide) {
+            if (!root.horizontal) {
                 // already there: a re-layout that lands on the same cell
                 // must not fire the spark again
                 if (targetX === fromX && Math.abs(targetTop - railTop) < 0.5)
@@ -296,10 +315,10 @@ Item {
         // where the rail last stood across, for the spark's start
         property real fromX: 0
 
-        // on a wide bar a switch along a row moves only x, and one across
+        // up the side a switch along a row moves only x, and one across
         // rows moves both: taken once, when both have settled
-        onTargetTopChanged: root.wide ? Qt.callLater(rail.move) : move()
-        onTargetXChanged: if (root.wide)
+        onTargetTopChanged: !root.horizontal ? Qt.callLater(rail.move) : move()
+        onTargetXChanged: if (!root.horizontal)
             Qt.callLater(rail.move)
         Component.onCompleted: move()
 
@@ -333,12 +352,13 @@ Item {
         }
     }
 
-    // Wide bar: the switch as the rail itself, run like current along a
+    // Up the side: the switch as the rail itself, run like current along a
     // circuit board. The old rail sets off from one end, round the outside
-    // of the hexes between along their edges, and into the new rail's spot
-    // from its near end; the trailing end follows behind, so the line
-    // stretches along the traces and draws back in to exactly the rail as it
-    // lands. Nothing here is made visible or animated outside a switch.
+    // of the hexes between along their sides, and into the new rail's spot
+    // from its near end. It keeps its length, a hex's side, all the way, and
+    // every leg it runs is parallel to one of the hexes' sides, so it lands
+    // as exactly the rail. Nothing here is made visible or animated outside
+    // a switch.
     Item {
         id: spark
 
@@ -351,12 +371,10 @@ Item {
         property real firstLen: 0
         property real lastLen: 0
         // the leading end's way from the old rail to the far end of the
-        // new, and the trailing end's from the old rail's start to the new
-        // rail's: 0 to 1, the trailing end slower
+        // new, 0 to 1; the trailing end is the rail's length behind it
         property real headP: 0
-        property real tailP: 0
         readonly property real headD: firstLen + (total - firstLen) * headP
-        readonly property real tailD: Math.min(headD - 2, (total - lastLen) * tailP)
+        readonly property real tailD: Math.max(0, headD - (firstLen + (lastLen - firstLen) * headP))
         readonly property bool running: run.running
 
         anchors.fill: parent
@@ -377,30 +395,40 @@ Item {
             return out;
         }
 
+        // is a..b parallel to a side of the (pointy-topped) hexes: upright,
+        // or 30 degrees off level either way?
+        function parallel(a: point, b: point): bool {
+            const dx = b.x - a.x, dy = b.y - a.y;
+            if (Math.hypot(dx, dy) < 0.5)
+                return true;
+            const deg = ((Math.atan2(dy, dx) * 180 / Math.PI) % 180 + 180) % 180;
+            return [30, 90, 150].some(d => Math.abs(deg - d) < 1.5);
+        }
+
         // The route keeps to a track drawn just outside every hex: each
         // cell's outline pushed out a little, joined to its neighbours'
         // where two tracks come close. The shortest way along that from
         // either end of the old rail to either end of the new, so the line
         // runs round the cells in hexagon lines and never through one; the
-        // rails themselves go on at both ends.
+        // rails themselves lie on their cells' tracks, along the left side.
         function travel(x0: real, top0: real, bottom0: real, x1: real, top1: real, bottom1: real): void {
             const cs = root.cellSize;
-            const pitch = cs + root.cellGap;
-            const r = cs / 2 * 0.92;
-            // the track's clearance: under half the gap between two tips
-            const R = r + Math.max(1.5, Math.min(Tokens.s(3), (pitch - 2 * r) / 2));
-            const keep = r * 0.9;
+            const R = root.trackR;
+            const keep = root.hexSide * 0.9;
+            const across = R * Math.cos(Math.PI / 6);
             // the rail is 2 px wide from its x: the route runs down its middle
             const oldEnds = [Qt.point(x0 + 1, top0), Qt.point(x0 + 1, bottom0)];
             const newEnds = [Qt.point(x1 + 1, top1), Qt.point(x1 + 1, bottom1)];
             // the cells it leaves and lands on stand where the rail says they
             // do, whatever the list makes of them mid-change
-            const ends = [Qt.point(x0 + Tokens.s(4) + cs / 2, (top0 + bottom0) / 2), Qt.point(x1 + Tokens.s(4) + cs / 2, (top1 + bottom1) / 2)];
+            const ends = [Qt.point(x0 + 1 + across, (top0 + bottom0) / 2), Qt.point(x1 + 1 + across, (top1 + bottom1) / 2)];
             const centres = hexes().filter(h => !ends.some(c => Math.hypot(h.x - c.x, h.y - c.y) < cs * 0.6));
             centres.push(ends[0]);
             const sameCell = Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y) < 1;
             if (!sameCell)
                 centres.push(ends[1]);
+            const ownOld = centres.length - (sameCell ? 1 : 2);
+            const ownNew = centres.length - 1;
 
             const nodes = [];
             const links = [];
@@ -433,9 +461,10 @@ Item {
             for (const e of oldEnds.concat(newEnds))
                 add(e);
             const owner = [-1, -1, -1, -1];
+            const first = [];
             for (let k = 0; k < centres.length; k++) {
                 const c = centres[k];
-                const first = nodes.length;
+                first.push(nodes.length);
                 // top, then clockwise; 4 and 5 are the left side
                 for (let i = 0; i < 6; i++) {
                     const ang = (-90 + 60 * i) * Math.PI / 180;
@@ -443,31 +472,52 @@ Item {
                     owner.push(k);
                 }
                 for (let i = 0; i < 6; i++) {
-                    const u = first + i, v = first + (i + 1) % 6;
+                    const u = first[k] + i, v = first[k] + (i + 1) % 6;
                     if (!blocked(nodes[u], nodes[v], k))
                         join(u, v);
                 }
             }
+            // A rail lies on its cell's track, up the left side: its top
+            // runs on up to that side's top corner and its bottom down to
+            // the bottom one, in line with it.
+            join(0, first[ownOld] + 5);
+            join(1, first[ownOld] + 4);
+            join(2, first[ownNew] + 5);
+            join(3, first[ownNew] + 4);
             // Bridges where two cells' tracks come close, then the cheapest
             // way through. A long bridge costs several times its length, so
             // the route keeps to the hexes' lines and takes one only where
             // nothing else crosses (the gap down to the special cells). A
-            // rail's ends tap the nearest track they reach without crossing
-            // a hex, whichever cell's, or the other rail's ends straight
-            // down the same column: always onward from the end, so the line
-            // never doubles back on itself.
-            const onward = (e, n) => e % 2 === 0 ? nodes[n].y <= nodes[e].y + 0.5 : nodes[n].y >= nodes[e].y - 0.5;
-            for (let i = 0; i < nodes.length; i++) {
-                for (let j = i < 2 ? 2 : Math.max(4, i + 1); j < nodes.length; j++) {
-                    if (owner[i] === owner[j] && (i >= 4 || j >= 4))
+            // bridge on the slant of no side is run as two legs that are:
+            // one up or down, one on a side's slant.
+            const n = nodes.length;
+            for (let i = 4; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    if (owner[i] === owner[j])
                         continue;
-                    const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
-                    if (i < 4) {
-                        const ok = j >= 4 ? d < cs * 0.75 : Math.abs(nodes[i].x - nodes[j].x) < 0.5 && onward(j, i);
-                        if (ok && onward(i, j) && !blocked(nodes[i], nodes[j], -1))
-                            join(i, j);
-                    } else if (d < cs * 2 && !blocked(nodes[i], nodes[j], -1)) {
-                        join(i, j, d < R * 0.8 ? 1 : 5);
+                    const A = nodes[i], B = nodes[j];
+                    const d = Math.hypot(A.x - B.x, A.y - B.y);
+                    if (d >= cs * 2)
+                        continue;
+                    const cost = d < R * 0.8 ? 1 : 5;
+                    if (parallel(A, B)) {
+                        if (!blocked(A, B, -1))
+                            join(i, j, cost);
+                        continue;
+                    }
+                    if (d >= cs)
+                        continue;
+                    const dx = B.x - A.x, dy = B.y - A.y;
+                    const h = Math.abs(dx) / Math.cos(Math.PI / 6) / 2;
+                    const bends = [Qt.point(B.x, A.y + h), Qt.point(B.x, A.y - h), Qt.point(A.x, B.y - h), Qt.point(A.x, B.y + h)];
+                    for (const M of bends) {
+                        if (!parallel(A, M) || !parallel(M, B) || blocked(A, M, -1) || blocked(M, B, -1))
+                            continue;
+                        const m = add(M);
+                        owner.push(-2);
+                        join(i, m, cost);
+                        join(m, j, cost);
+                        break;
                     }
                 }
             }
@@ -527,17 +577,14 @@ Item {
             firstLen = l[0];
             lastLen = l[l.length - 1];
             headP = 0;
-            tailP = 0;
-            // a longer way round takes a little longer, within reason; the
-            // trailing end takes longer still, and draws the line in at the
-            // end. Brisk: to the next cell it has landed in about a third
-            // of a second, across the plate in about six tenths.
-            headRun.duration = Tokens.anim.normal * Math.max(1, Math.min(1.8, t / (cs * 2.5)));
+            // a longer way round takes a little longer, within reason.
+            // Brisk: to the next cell it has landed in about four tenths of
+            // a second, across the plate in about seven tenths.
+            headRun.duration = Tokens.anim.normal * 1.3 * Math.max(1, Math.min(1.8, t / (cs * 2.5)));
             // (into a drawer still coming out: no sooner than the drawer
             // is there, or the line would land on a cell on the move)
             if (root.drawerWanted && drawerAnim.running)
                 headRun.duration = Math.max(headRun.duration, drawerAnim.duration);
-            tailRun.duration = headRun.duration * 1.3;
             run.start();
         }
         // a place at a distance along the route
@@ -557,25 +604,14 @@ Item {
         SequentialAnimation {
             id: run
 
-            ParallelAnimation {
-                NumberAnimation {
-                    id: headRun
+            NumberAnimation {
+                id: headRun
 
-                    target: spark
-                    property: "headP"
-                    from: 0
-                    to: 1
-                    easing.type: Easing.InOutQuad
-                }
-                NumberAnimation {
-                    id: tailRun
-
-                    target: spark
-                    property: "tailP"
-                    from: 0
-                    to: 1
-                    easing.type: Easing.InOutCubic
-                }
+                target: spark
+                property: "headP"
+                from: 0
+                to: 1
+                easing.type: Easing.InOutQuad
             }
             ScriptAction { script: lockOn.restart() }
         }
