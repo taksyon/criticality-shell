@@ -347,6 +347,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#windows-for-your-scripts))
 - **Crash-proof logging** with a watchdog.
   ([manual](docs/manual.md#logs))
+- **Compiled ahead**: the QML is built to bytecode with the package, which
+  takes about 0.8 s off a start. ([manual](docs/manual.md#hacking-on-it))
 - **C++ plugin instruments**: gauges, readouts, strip charts and a real
   terminal. ([manual](docs/manual.md#the-plugin))
 

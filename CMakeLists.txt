@@ -25,6 +25,31 @@ add_executable(crit-gpu-sampler helper/crit-gpu-sampler.c)
 install(TARGETS crit-gpu-sampler RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
 
 if(INSTALL_SHELL)
+    # The shell's QML, compiled to bytecode: parsing it all took 0.8 s of a
+    # 2 s start. plugin/src/compiledqml.h says how the units are found, and
+    # why one can never stand in for a source that has changed; the
+    # source is installed and needed all the same. The directory is named
+    # after Qt's version, which the bytecode is private to. (Not shell.qml:
+    # it is read before the plugin is there.)
+    set(units "${CMAKE_BINARY_DIR}/qml/Criticality/compiled")
+    file(GLOB_RECURSE sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}"
+        components/*.qml components/*.js config/*.qml config/*.js
+        modules/*.qml modules/*.js services/*.qml services/*.js)
+    set(stamps "")
+    foreach(source IN LISTS sources)
+        set(stamp "${CMAKE_BINARY_DIR}/compiled-stamps/${source}.stamp")
+        add_custom_command(OUTPUT "${stamp}"
+            COMMAND "${CMAKE_COMMAND}" "-DQMLCACHEGEN=$<TARGET_FILE:Qt6::qmlcachegen>"
+                "-DSOURCE=${CMAKE_SOURCE_DIR}/${source}" "-DOUT=${units}/${Qt6_VERSION}" "-DSTAMP=${stamp}"
+                -P "${CMAKE_SOURCE_DIR}/plugin/compile-qml.cmake"
+            DEPENDS "${source}" plugin/compile-qml.cmake
+            COMMENT "Compiling ${source}"
+            VERBATIM)
+        list(APPEND stamps "${stamp}")
+    endforeach()
+    add_custom_target(compiled-qml ALL DEPENDS ${stamps})
+    install(DIRECTORY "${units}" DESTINATION "${INSTALL_QMLDIR}/Criticality")
+
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
     install(DIRECTORY assets components config hypr modules services
         DESTINATION "${INSTALL_QSCONFDIR}")

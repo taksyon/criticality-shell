@@ -48,7 +48,7 @@ PATH_COMMENT_KNOWN = ()
 COMMENT_BY_NAME = {"CMakeLists.txt": "# %s", "Makefile": "# %s", "PKGBUILD": "# %s", ".gitignore": "# %s"}
 COMMENT_BY_END = {
     ".qml": "// %s", ".js": "// %s", ".cpp": "// %s", ".h": "// %s", ".hpp": "// %s", ".c": "// %s",
-    ".py": "# %s", ".sh": "# %s", ".nix": "# %s", ".install": "# %s", ".lua": "-- %s",
+    ".py": "# %s", ".sh": "# %s", ".nix": "# %s", ".install": "# %s", ".cmake": "# %s", ".lua": "-- %s",
     ".mk": "# %s", ".frag": "// %s", ".vert": "// %s",
     ".md": "<!-- %s -->", ".xml": "<!-- %s -->", ".desktop": "# %s",
 }

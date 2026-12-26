@@ -66,8 +66,12 @@ qt_add_qml_module(criticality
     VERSION 1.0
     # the plugin is the backing library: one .so to install
     PLUGIN_TARGET criticality
+    # its plugin class is written out (src/compiledqml.h)
+    CLASS_NAME CriticalityPlugin
+    NO_GENERATE_PLUGIN_SOURCE
     OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Criticality"
     SOURCES
+        src/compiledqml.h src/compiledqml.cpp
         src/glow.h src/glow.cpp
         src/lazypainted.h
         src/plantmonitor.h src/plantmonitor.cpp

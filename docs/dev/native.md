@@ -1,7 +1,7 @@
 <!-- docs/dev/native.md -->
 # Everything that is not QML
 
-The design rules, the C++ plugin, the crit-shell command, Hyprland, the Hyprland plugin, Nix and packaging. Notes for whoever works on the code, people and
+The design rules, the C++ plugin, the compiled QML, the crit-shell command, Hyprland, the Hyprland plugin, Nix and packaging. Notes for whoever works on the code, people and
 Claude sessions alike: what is stable and not obvious from one file. No
 line numbers, on purpose. If the code and a line here disagree, the code is
 right: fix the line in the same change.
@@ -26,6 +26,29 @@ right: fix the line in the same change.
 - What QML leans on: `Logger` (singleton: `Logger.warn/info/debug(category, message)`), `SevenSegment`, `StripChart`, `ArcGauge`. Most data types have exactly one QML owner, so go through the service, not the type: `PlantMonitor` in `services/Plant.qml`, `ProcessMonitor` in `services/Channels.qml`, `NetSockets` in `services/NetMon.qml`, `PowerMeter` in `services/Generator.qml`, `SoundBoard` in `services/Sounds.qml`, `LanguagePool` in `services/Procedures.qml`.
 - `docs/manual.md` ("The plugin") has a hand-kept table of types; nothing checks it and it lags (no DirModel, FileOps, AudioMeter, Retouch).
 - Dev loop without Nix packaging: `nix develop`, `cmake -B build -G Ninja && cmake --build build`; to run the built plugin, prefix both paths (`QML2_IMPORT_PATH=$PWD/build/qml:$QML2_IMPORT_PATH QML_IMPORT_PATH=$PWD/build/qml quickshell -p .`), or an installed copy of the plugin wins (Qt 6 reads QML2 first; `nix/package.nix` prefixes both for the same reason). That command starts a second shell on the real session: it is for a person, not for a Claude session, which tests through the rig (it rebuilds the package itself). Only `plugin/` changes need a rebuild. `build/` is gitignored.
+
+## Compiled QML
+
+- The build compiles every QML and JS file of the shell to bytecode (`plugin/compile-qml.cmake`, run by the root `CMakeLists.txt` with `qmlcachegen --only-bytecode`), and the plugin hands it to Qt as the files are asked for (`plugin/src/compiledqml.h`). Nothing to do for a new file: the build globs. `shell.qml`, read before the plugin is loaded, stays source.
+- Why not Qt's own two ways: Quickshell loads a config from `qs:` URLs, and Qt reads a `.qmlc` beside a file, or its disk cache, for `file:` and `qrc:` URLs alone (`QQmlFile::isLocalFile`), so with Quickshell neither is ever read or written. nixpkgs' patch (`dont-cache-nix-store-paths.patch`) is not what stops it: it only refuses to save the cache of a store file, since those would pile up with every update. (It is not about time stamps either: in Qt 6.12 the cache goes by the source's MD5.) What does work for any URL is the lookup hook qmlcachegen's own C++ registers, `QQmlPrivate::QmlUnitCacheHookRegistration`.
+- Why old code cannot run: a unit's file name is the SHA-256 of the source it was made from, in a directory named after the version of Qt (`Criticality/compiled/6.x.y/`), and the plugin hashes the source on disk at each lookup. An edited file, another shell's file, a unit of another Qt: no such name, so the source is loaded as before. No time stamp, path or package version is trusted.
+- So the rig needs no build for a QML edit: it runs the working tree with the package's plugin, the files unchanged since that build compiled and the edited ones from source.
+- To see what was used: `QT_LOGGING_RULES=criticality.compiled.debug=true` prints `compiled` or `source` for each file. `QML_DISABLE_DISK_CACHE=1`, Qt's own switch, turns the lookup off (Qt's own modules' compiled code with it). A file with Quickshell's `//@ if` lines is never compiled: Quickshell rewrites it as it loads.
+- Measured in the rig on the charger (8 cores, 1800x1125, software rendering; medians of 8 warm and 5 cold starts, before and after taking turns; cold is with the page cache of the package's closure dropped, but for the libraries the live shell holds):
+
+  | | before | after |
+  |---|---|---|
+  | Warm: configuration loaded | 1.53 s | 0.69 s |
+  | Warm: first window (the frame takes its edges) | 1.97 s | 1.13 s |
+  | Warm: first IPC answer | 2.06 s | 1.23 s |
+  | Cold: configuration loaded | 1.61 s | 0.82 s |
+  | Cold: first window | 2.07 s | 1.26 s |
+  | Cold: first IPC answer | 2.16 s | 1.34 s |
+  | CPU time until loaded (warm) | 1.52 s | 0.67 s |
+  | The package | 28.4 MB | 39.0 MB |
+
+  The build does about 8 s more of CPU work (5 s on the clock on a busy machine). The memory of the running shell hardly changes.
+- Native code (qmlcachegen without `--only-bytecode`) was not tried: it needs the type information of the `qs.*` modules, which Quickshell makes up only as it runs.
 
 ## helper/
 

@@ -421,6 +421,12 @@ QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
 
 Quickshell reloads QML when you save. Only changes to `plugin/` need a rebuild.
 
+The build also compiles the shell's QML to Qt's bytecode, which takes
+about 0.8 s off a start. Each compiled file goes by a checksum of the source
+it was made from, and by the version of Qt: a file you edit, or one built
+for another Qt, is loaded from its source, so there is no cache to clear. `QT_LOGGING_RULES=criticality.compiled.debug=true` prints which way
+each file was loaded.
+
 ## Configuration
 
 The shell reads `$XDG_CONFIG_HOME/criticality/shell.json` (or the file named by
