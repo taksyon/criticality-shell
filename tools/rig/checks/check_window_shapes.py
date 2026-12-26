@@ -128,6 +128,16 @@ def check_without_the_plugin_nothing_is_sent(rig):
     rig.ipc("instruments", "close")
 
 
+def check_no_shape_goes_by_the_windows_own_maximised():
+    """Hyprland tells every window it maps that it is maximised, so that
+    none draws a title bar. A shape that went by the window's own
+    `maximized` was never sent there, and the rig's sway tells no window
+    so: the code is read for it instead (Hyprland's word is `fullscreen`)."""
+    with open(os.path.join(REPO, "components", "WindowShape.qml")) as f:
+        code = [line for line in f if not line.strip().startswith("//")]
+    assert not [line for line in code if "maximized" in line]
+
+
 def check_with_the_plugin_the_outline_is_sent(rig):
     """The plugin taken as there: the archive sends its outline and the
     rule hiding Hyprland's border, and is see-through; fullscreen it is a

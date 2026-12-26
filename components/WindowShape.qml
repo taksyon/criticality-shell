@@ -84,11 +84,14 @@ Scope {
     // Whether the plugin draws the window in its shape now: what it leaves
     // a rectangle (its README "What is drawn, and where not") stays the window
     // it was, as does one Hyprland has not yet said it floats or tiles.
+    // (Hyprland's word for maximised, `fullscreen` 1, and never the
+    // window's own `maximized`: Hyprland tells every window it is, so that
+    // none draws a title bar)
     readonly property bool active: {
         const s = Config.windows.shapes;
         if (!address || !ipc || ipc.floating === undefined || !s.enabled || !s.plates)
             return false;
-        if (window.fullscreen || window.maximized || (ipc.fullscreen ?? 0) > 0 || (ipc.grouped?.length ?? 0) > 0)
+        if (window.fullscreen || (ipc.fullscreen ?? 0) > 0 || (ipc.grouped?.length ?? 0) > 0)
             return false;
         return ipc.floating === true || s.tiled;
     }
