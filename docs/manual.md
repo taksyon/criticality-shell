@@ -6253,6 +6253,11 @@ the session before never wrote its stop,
 the new one says so, when it last wrote, and whether the machine went down
 with it (a new boot) or only the shell (killed or crashed).
 
+A shell that crashes is started again by Quickshell, unless it had been up
+for less than 10 seconds (so that a shell that can't start doesn't go round
+for ever). Then, start it with `crit-shell -d`. Quickshell's crash report
+opens in a window, and its files are under `~/.cache/quickshell/crashes`.
+
 ```text
 2026-12-15 05:03:41.902 I [log] ==== start pid=4451 boot=6f1d0c2a9b7e4c3f8a5d2e1b0c9f8a7d criticality-shell 0.10.0, quickshell, Qt 6.12.0
 2026-12-15 05:03:41.904 W [log] the last session (pid 4310, boot 3b8e5f7a1c2d…) never logged its stop: the machine went down under it (power, a freeze, SysRq). Its last line was at 2026-12-15 05:03:40.117

@@ -65,6 +65,8 @@
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
+#   (crashinfo: Quickshell's record for starting the shell again after a
+#   crash, made safe for the two processes that read it at once)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
 #   clangd's compile database and include folders, qmlls's import paths)
@@ -94,6 +96,7 @@ qt_add_qml_module(criticality
         src/retouch.h src/retouch.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
+        src/crashinfo.h src/crashinfo.cpp
         src/procmonitor.h src/procmonitor.cpp
         src/netsockets.h src/netsockets.cpp
         src/powermeter.h src/powermeter.cpp
