@@ -36,8 +36,11 @@ AppWindow {
     Connections {
         target: win.modelData
 
+        // (Hyprland tells every window it is maximised, so that none draws
+        // a title bar: there its own word, `fullscreen` 1, is the one to go by)
         function onAnswered(): void {
-            if (win.came.width > 0 && !win.fullscreen && !win.maximized && (Math.abs(win.width - win.came.width) > 1 || Math.abs(win.height - win.came.height) > 1))
+            const maximised = Hypr.available ? (Hypr.shellToplevel(win.title)?.lastIpcObject?.fullscreen ?? 0) > 0 : win.maximized;
+            if (win.came.width > 0 && !win.fullscreen && !maximised && (Math.abs(win.width - win.came.width) > 1 || Math.abs(win.height - win.came.height) > 1))
                 FilePicker.keepView({
                     w: Math.round(win.width),
                     h: Math.round(win.height)
