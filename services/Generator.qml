@@ -56,6 +56,18 @@ Singleton {
     }
 
     property real lastSample: 0
+    // the pace (Plant.pace) the wait for the next one began at
+    property int lastPace: 0
+
+    // The seconds a sample at `now` is metered for: all since the last one,
+    // but no more than such a wait can take (the pace may have changed under
+    // way), or 30: the rest of a longer one the machine was asleep.
+    function span(now: real): real {
+        if (lastSample <= 0)
+            return 0;
+        const most = Math.max(30, 1.5 * Math.max(lastPace, Plant.pace) / 1000);
+        return Math.max(0, Math.min(most, (now - lastSample) / 1000));
+    }
 
     PowerMeter {
         id: pm
@@ -67,8 +79,9 @@ Singleton {
         onUpdated: {
             const now = Date.now();
             const beats = Plant.beats(root.lastSample, now);
-            const dt = root.lastSample > 0 ? Math.min(30, (now - root.lastSample) / 1000) : 0;
+            const dt = root.span(now);
             root.lastSample = now;
+            root.lastPace = Plant.pace;
             if (watts >= 0) {
                 root.peak = Math.max(root.peak, watts);
                 root.energy += watts * dt / 3600;

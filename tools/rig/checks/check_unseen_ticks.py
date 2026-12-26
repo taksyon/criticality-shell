@@ -7,7 +7,8 @@ the emoji tables are read the first time the picker opens, not at the
 start; the default settings are parsed once, not at every save; the clock
 goes by the second only for whoever shows the seconds; the plant is sampled
 slower with nobody at the machine; what was left open stops behind dark
-screens; the core monitor redraws the frame a few times a second at most;
+screens; the clock is right again after a sleep; the core monitor redraws
+the frame a few times a second at most;
 and the lock steps once a second while it is left alone, and not at all
 with the screens off."""
 
@@ -152,6 +153,58 @@ def check_clock_goes_by_the_minute(rig):
     finally:
         rig.probe("Idle.screensOff = false")
         rig.write_config({"bar": {"clock": {"showSeconds": True}}})
+
+
+def check_clock_right_after_a_sleep(rig):
+    """The clock's timer stands still while the machine sleeps: it looks at
+    the time as logind says it is awake, with the lock turned off too. (No
+    logind in a rig: the clock is stopped, and the signal given by hand.)"""
+    rig.write_config({"lock": {"enabled": False}, "bar": {"clock": {"showSeconds": True}}})
+    behind = "((new Date().getSeconds() - Number(Time.seconds)) + 60) % 60"
+    try:
+        rig.wait_probe("[root.lock.item === null, Time.ticking]", [True, True], 10)
+        rig.probe("Time.source.enabled = false")
+        time.sleep(3)
+        assert rig.probe(behind) >= 2, "the clock went on though it was stopped"
+        off = rig.probe("(() => { WakeAlarms.logind.prepareForSleep(false); return %s; })()" % behind)
+        assert off in (0, 1), "awake again, the clock is %s s behind" % off
+    finally:
+        rig.probe("Time.source.enabled = true")
+        rig.write_config({"lock": {"enabled": True}})
+
+
+def check_energy_over_a_long_wait(rig):
+    """The energy meter counts the whole of the wait between two samples,
+    at a long plant.interval with the screens off too (five intervals), and
+    not the hours of a sleep."""
+    rig.write_config({"plant": {"interval": 20000, "tempWarn": 500}})
+    span = "(() => { const was = [Generator.lastSample, Generator.lastPace]; const now = Date.now(); " \
+           "Generator.lastSample = now - %d; Generator.lastPace = %s; const s = Generator.span(now); " \
+           "Generator.lastSample = was[0]; Generator.lastPace = was[1]; return Math.round(s); })()"
+    try:
+        rig.wait_probe("Generator.meter.interval", 20000, 10)
+        assert rig.probe(span % (20000, "Plant.pace")) == 20
+        rig.probe("Idle.screensOff = true")
+        rig.wait_probe("Generator.meter.interval", 100000, 5)
+        got = rig.probe(span % (100000, "Plant.pace"))
+        assert got == 100, "a sample of 100 s with the screens off is metered as %s s" % got
+        # the screens gone off in the middle of a wait: that and a slow one
+        assert rig.probe(span % (118000, "20000")) == 118
+        assert rig.probe(span % (3600000, "Plant.pace")) == 150, "an hour asleep is metered"
+        # back on: the wait that ends now was a slow one
+        rig.probe("Idle.screensOff = false")
+        rig.wait_probe("Generator.meter.interval", 20000, 5)
+        assert rig.probe(span % (95000, "100000")) == 95
+        # the usual pace: half a minute at most, as ever
+        rig.write_config({"plant": {"interval": 2000}})
+        rig.wait_probe("Generator.meter.interval", 2000, 10)
+        assert rig.probe(span % (3600000, "Plant.pace")) == 30
+        # and it is what the meter goes by
+        rig.probe("Generator.meter.refresh()")
+        assert rig.probe("Generator.lastPace") == 2000
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.write_config({"plant": {"interval": 2000, "tempWarn": 0}})
 
 
 def check_plant_slower_unattended(rig):

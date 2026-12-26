@@ -51,7 +51,7 @@ Singleton {
 
     // Look at the time again: its timer stands still while the machine
     // sleeps, and by the minute it would be up to a minute behind on waking
-    // (Lock, at logind's word).
+    // (services/WakeAlarms.qml, at logind's word).
     function look(): void {
         clock.enabled = false;
         clock.enabled = true;
@@ -59,6 +59,7 @@ Singleton {
 
     // (it looks at the time as the precision changes, so the seconds are
     // right as the screens come on)
+    readonly property alias source: clock
     SystemClock {
         id: clock
 

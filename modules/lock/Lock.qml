@@ -254,8 +254,6 @@ Scope {
         onLockRequested: root.seal()
         onUnlockRequested: root.unseal()
         onPrepareForSleep: sleeping => {
-            if (!sleeping)
-                Time.look();
             root.sleeping = sleeping && Config.lock.beforeSleep;
             if (sleeping && Config.lock.beforeSleep) {
                 // doors that are still open, or only now closing, slam

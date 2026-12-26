@@ -15,7 +15,8 @@ import qs.config
 //
 // One Timer waits for the next one due, of all of them. Its clock stands
 // still while the machine sleeps, so it is set again on waking (logind's
-// PrepareForSleep false), and anything that came due while asleep rings
+// PrepareForSleep false; the shell's clock, services/Time.qml, is put right
+// at the same word), and anything that came due while asleep rings
 // then if it is no more than `grace` late; older than that, it is let go.
 //
 // Going off: a toast that stays and the bell, over and over, until the
@@ -105,12 +106,20 @@ Singleton {
         onTriggered: root.check()
     }
 
+    // (for the rig, which has no logind to say it)
+    readonly property alias logind: session
     LogindSession {
+        id: session
+
         onPrepareForSleep: sleeping => {
-            if (sleeping)
+            if (sleeping) {
                 due.stop();
-            else
+            } else {
+                // (from here, as this is up from the start whatever is set:
+                // the lock can be turned off, and its logind with it)
+                Time.look();
                 root.check();
+            }
         }
     }
 
