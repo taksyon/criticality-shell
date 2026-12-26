@@ -1,5 +1,5 @@
-//@ pragma ShellId criticality
 // hypr/tests/shell.qml
+//@ pragma ShellId criticality
 // What the restart tests run in the shell's place: a bar on the layer
 // hypr/restart.sh waits for, and the app windows /tmp/q/windows.json lists:
 //   { title, w, h, color, delay, rule }

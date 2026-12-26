@@ -1,5 +1,5 @@
-//@ pragma ShellId test-lock
 // hypr/tests/lock.qml
+//@ pragma ShellId test-lock
 // A lock screen for the restart tests: up at the start, gone (and the
 // process with it) once /tmp/q/unlock is there.
 import QtQuick

@@ -1,6 +1,6 @@
+// hypr/standins/shell.qml
 //@ pragma ShellId crit-standins
 //@ pragma IgnoreSystemSettings
-// hypr/standins/shell.qml
 // The stand-ins' windows: over a restart of the shell, one for each of its
 // app windows, with that window's picture, to hold its place on screen until
 // the new shell has opened it again. A process of its own, since it has to
