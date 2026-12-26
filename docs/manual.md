@@ -1781,7 +1781,8 @@ board of plates with a chart and rows under it:
 - **Disks**: throughput, operations, how long a read, a write and a flush
   take, the queue, temperature, scheduler and cache, and the drive's SMART
   record as UDisks keeps it (`services.udisks2.enable` on NixOS; reading
-  the drive itself takes root).
+  the drive itself takes root), asked for every five minutes and when
+  another drive is put in.
 - **Network**: throughput, packets, errors and drops of each adapter, the
   virtual interfaces apart, TCP's connections and what it sent again.
 - **Power**: what the battery gives or takes, its health and how long is
@@ -1799,15 +1800,16 @@ rate that needs a second reading.
 | Key | Does |
 |---|---|
 | `1` to `8`, Left, Right | the tabs |
-| Space or P | PAUSE: nothing is read, and the charts stand still |
+| Space or P | PAUSE: nothing is read, and the charts stand still (a tab not seen yet is read twice, for its rates) |
 | R | RATE: 0.5, 1, 2 or 5 s between readings (`sysmon.interval`) |
 | S | SPAN: 1, 2, 5, 15 or 30 min of history (`sysmon.span`) |
 | C | COPY: the whole tab as text, its columns set apart by tabs |
 | Up, Down, PageUp, PageDown | scroll |
 
 A click on a row copies its value. The pointer on a chart says what it was
-then. The keys at the foot open the window that goes deeper: PROCESSES,
-EFFLUENT, HARDWARE and the others.
+then. Where a processor's load has several readings to a pixel, the pixel
+shows the highest. The keys at the foot open the window that goes deeper:
+PROCESSES, EFFLUENT, HARDWARE and the others.
 
 It reads `/proc` and `/sys` without root, on a thread of its own, and only
 while it is open and seen: shut, on a workspace out of sight, paused or

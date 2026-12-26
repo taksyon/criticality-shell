@@ -102,7 +102,7 @@ private:
 //            and the sensors every three seconds at most (a battery's and a
 //            fan's readings go through the machine's slow controller).
 //   paused   nothing is read and the charts stand still (but a tab not yet
-//            read is, once, as it is put on show)
+//            read is, twice for its rates, as it is put on show)
 //   plates   the tab's SystemPlates; the list changes only when a plate
 //            comes or goes
 //   history  the points of a trace, kept for `span` seconds, NaN where the
@@ -182,10 +182,15 @@ private:
     void apply();
     void tick(bool all);
     void take(const sysread::Report &report);
+    void show(const QString &tab, const QList<sysread::Group> &groups);
+    void askForSmart();
+    QList<sysread::Group> disksWithSmart() const;
     void keep(const sysread::Report &report);
 
     QTimer m_timer;
     QTimer m_soon; // a second read shortly after a first, for the rates
+    // the tab on show wants a read though paused: it had fewer than two
+    bool wanting() const { return m_running && m_shown.value(m_tab) < 2; }
     bool m_running = false;
     bool m_paused = false;
     int m_span = 120;
@@ -198,6 +203,16 @@ private:
     bool m_busy = false;
     bool m_again = false; // asked for while one was going
     QHash<QString, qint64> m_readAt;
+    QHash<QString, int> m_shown; // how often each tab was read in full
+
+    // The drives' SMART records: asked for beside the reads, never holding
+    // one up, one asking at a time, and put with the disks' plates here. A
+    // record is the drive's it was asked of, not the device name's.
+    bool m_asking = false;
+    double m_askedAt = -1; // on the reader's clock
+    sysread::Smart m_smart;
+    QList<sysread::Group> m_disks;    // the last read of them, without it
+    QHash<QString, QString> m_drives; // and which drives they were
 
     QHash<QString, QList<QObject *>> m_plates;
     QHash<QString, History> m_history;

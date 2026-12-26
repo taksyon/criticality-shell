@@ -195,18 +195,13 @@ bool Reader::delta(const QString &key, quint64 value, double &moved, double &sec
         moved = double(value - was.value);
         return true;
     }
-    if (range > 0) {
-        moved = double(value) + range - double(was.value);
-        return moved >= 0 && moved < range / 2;
-    }
-    // Come round at 32 bits (the milliseconds of a disk's counters do), or
-    // started again from nothing: a device plugged back in, a driver
-    // loaded anew. The second has no rate this once.
-    if (was.value <= 0xffffffffULL && was.value - value > 0x80000000ULL) {
-        moved = double(value + 0x100000000ULL - was.value);
-        return true;
-    }
-    return false;
+    // come round, for a counter that does, or started again from nothing: a
+    // device plugged back in, a driver loaded anew. The second has no rate
+    // this once.
+    if (!(range > 0))
+        return false;
+    moved = double(value) + range - double(was.value);
+    return moved >= 0 && moved < range / 2;
 }
 
 QString Reader::rate(const QString &key, quint64 value, const QString &unit, double scale)
@@ -317,14 +312,6 @@ Report Reader::read(const QString &tab, const QStringList &due, const QVariantLi
     m_report = nullptr;
     report.cost = double(took.nsecsElapsed()) / 1e6;
     return report;
-}
-
-void Reader::errands(const QString &tab)
-{
-    if (tab == QLatin1String("disks") && (m_smartAt < 0 || m_now - m_smartAt >= 300)) {
-        m_smartAt = m_now;
-        smart();
-    }
 }
 
 } // namespace sysread

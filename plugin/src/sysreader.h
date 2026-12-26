@@ -74,7 +74,17 @@ struct Report {
     double cost = 0;                      // ms it took
     QHash<QString, QList<Group>> groups;  // by tab: only the one on show
     QList<Point> points;                  // for the histories
+    QHash<QString, QString> drives;       // the disks tab's: which drive each device is
 };
+
+// What UDisks keeps of the drives' own records. Asked for by itself, as it
+// can take seconds, and of no Reader: it may run beside one.
+struct Smart {
+    QHash<QString, QString> asked;   // the drives it was asked of, as Report's
+    QHash<QString, QList<Row>> rows; // by device; none for one that gives none
+    QString note;                    // why there is nothing at all
+};
+Smart askSmart(const QHash<QString, QString> &drives);
 
 // a value in its unit: "%", "B", "B/s", "MHz", "°C", "W", "V", "A", "RPM",
 // "ms", "/s", "J"
@@ -94,9 +104,6 @@ public:
     // others give only their points and their plate on the overview).
     // `helpers`: what Telemetry's programs say of each GPU.
     Report read(const QString &tab, const QStringList &due, const QVariantList &helpers);
-    // what is too slow to hold a read up (a drive's SMART facts), done
-    // after it is handed over, for the next one
-    void errands(const QString &tab);
 
 private:
     struct Count {
@@ -134,8 +141,10 @@ private:
     static QList<int> cpuList(const QString &list);
     double clock() const;
     // how far a counter came since the last read, and in what time; false
-    // when that can't be said (first seen, or started again). A 32-bit
-    // counter that came round is followed; `range`: where this one does.
+    // when that can't be said (first seen, or started again). `range`:
+    // where this one comes round, and is followed; 0 for one of 64 bits,
+    // which never does.
+    static constexpr double Bits32 = 4294967296.0;
     bool delta(const QString &key, quint64 value, double &moved, double &seconds, double range = 0);
     // its rate, in words, and as a point of the same key
     QString rate(const QString &key, quint64 value, const QString &unit, double scale = 1);
@@ -152,7 +161,6 @@ private:
     // ---- sysreadio.cpp
     void gpu();
     void disks();
-    void smart();
     void network();
 
     // ---- sysreadpower.cpp
@@ -187,10 +195,6 @@ private:
     QHash<QString, QList<Sensor>> m_chipKept;
     QHash<QString, QPair<double, double>> m_seen; // a sensor's lowest and highest
     QHash<QString, QVariantMap> m_helpers;
-
-    QHash<QString, QList<Row>> m_smart; // by block device
-    double m_smartAt = -1;
-    QString m_smartNote;
 };
 
 } // namespace sysread

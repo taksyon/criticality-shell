@@ -17,6 +17,8 @@ using namespace sysread;
 static constexpr int RestMs = 10000;
 // power and the sensors on the overview, at the most
 static constexpr int SlowMs = 3000;
+// how often the drives' SMART records are asked for
+static constexpr double SmartSeconds = 300;
 
 static qint64 nowMs()
 {
@@ -148,7 +150,7 @@ SystemMonitor::SystemMonitor(QObject *parent)
     connect(&m_timer, &QTimer::timeout, this, [this] { tick(false); });
     m_soon.setSingleShot(true);
     connect(&m_soon, &QTimer::timeout, this, [this] {
-        if (m_timer.isActive())
+        if (m_timer.isActive() || wanting())
             refresh();
     });
 }
@@ -212,8 +214,8 @@ void SystemMonitor::setTab(const QString &tab)
     Q_EMIT tabChanged();
     Q_EMIT platesChanged();
     // at once, and once more for the rates; paused, only where there would
-    // be nothing on it
-    if (m_running && (!m_paused || !m_plates.contains(tab)))
+    // be nothing on it, or no rates (take() sees to the second)
+    if (m_running && (!m_paused || wanting()))
         refresh();
     if (m_timer.isActive())
         m_soon.start(std::min(400, m_timer.interval()));
@@ -240,7 +242,12 @@ void SystemMonitor::clear()
     ++m_life;
     m_again = false;
     m_readAt.clear();
+    m_shown.clear();
     m_history.clear();
+    m_askedAt = -1;
+    m_smart = {};
+    m_disks.clear();
+    m_drives.clear();
     m_at = 0;
     const auto old = std::exchange(m_plates, {});
     Q_EMIT platesChanged();
@@ -291,14 +298,11 @@ void SystemMonitor::tick(bool all)
     fileutil::pool()->start([self, reader = m_reader, life = m_life, tab = m_tab, due, helpers = m_helpers] {
         const Report report = reader->read(tab, due, helpers);
         fileutil::post([self, life, report] {
-            if (self && life == self->m_life)
-                self->take(report);
-        });
-        reader->errands(tab);
-        fileutil::post([self] {
             if (!self)
                 return;
             self->m_busy = false;
+            if (life == self->m_life)
+                self->take(report);
             if (std::exchange(self->m_again, false))
                 self->refresh();
         });
@@ -313,29 +317,93 @@ void SystemMonitor::take(const Report &report)
     keep(report);
 
     for (auto it = report.groups.cbegin(); it != report.groups.cend(); ++it) {
-        QList<QObject *> &held = m_plates[it.key()];
-        QHash<QString, SystemPlate *> by;
-        for (QObject *o : std::as_const(held)) {
-            auto *p = static_cast<SystemPlate *>(o);
-            by.insert(p->key(), p);
+        ++m_shown[it.key()];
+        if (it.key() == QLatin1String("disks")) {
+            m_disks = it.value();
+            m_drives = report.drives;
+            // a drive that went is asked of anew when one is back
+            m_smart.asked.removeIf([this](QHash<QString, QString>::iterator d) { return m_drives.value(d.key()) != d.value(); });
+            askForSmart();
+            show(it.key(), disksWithSmart());
+        } else {
+            show(it.key(), it.value());
         }
-        QList<QObject *> next;
-        for (const Group &g : it.value()) {
-            SystemPlate *p = by.take(g.key);
-            if (!p)
-                p = new SystemPlate(g.key, this);
-            p->update(g);
-            next.append(p);
-        }
-        if (next == held)
-            continue;
-        held = next;
-        if (it.key() == m_tab)
-            Q_EMIT platesChanged();
-        for (SystemPlate *p : std::as_const(by))
-            p->deleteLater();
     }
+    // (paused, no timer brings the second read)
+    if (m_paused && wanting() && m_shown.contains(m_tab))
+        m_soon.start(std::min(400, m_timer.interval()));
     Q_EMIT sampled();
+}
+
+void SystemMonitor::show(const QString &tab, const QList<Group> &groups)
+{
+    QList<QObject *> &held = m_plates[tab];
+    QHash<QString, SystemPlate *> by;
+    for (QObject *o : std::as_const(held)) {
+        auto *p = static_cast<SystemPlate *>(o);
+        by.insert(p->key(), p);
+    }
+    QList<QObject *> next;
+    for (const Group &g : groups) {
+        SystemPlate *p = by.take(g.key);
+        if (!p)
+            p = new SystemPlate(g.key, this);
+        p->update(g);
+        next.append(p);
+    }
+    if (next == held)
+        return;
+    held = next;
+    if (tab == m_tab)
+        Q_EMIT platesChanged();
+    for (SystemPlate *p : std::as_const(by))
+        p->deleteLater();
+}
+
+void SystemMonitor::askForSmart()
+{
+    if (m_asking || m_drives.isEmpty())
+        return;
+    // now and then, and at once for a drive it was not asked of; and then
+    // soon again, as UDisks takes a moment to read a drive that came
+    const bool fresh = m_smart.asked.size() != m_drives.size();
+    if (m_askedAt >= 0 && m_at - m_askedAt < SmartSeconds && !fresh)
+        return;
+    m_asking = true;
+    m_askedAt = m_askedAt >= 0 && fresh ? m_at - SmartSeconds + 10 : m_at;
+    const QPointer<SystemMonitor> self(this);
+    fileutil::pool()->start([self, life = m_life, drives = m_drives] {
+        const Smart smart = askSmart(drives);
+        fileutil::post([self, life, smart] {
+            if (!self)
+                return;
+            self->m_asking = false;
+            if (life == self->m_life) {
+                self->m_smart = smart;
+                self->m_smart.asked.removeIf([&](QHash<QString, QString>::iterator d) { return self->m_drives.value(d.key()) != d.value(); });
+                self->show(QStringLiteral("disks"), self->disksWithSmart());
+            }
+            // (a drive that came meanwhile, or another tree's)
+            self->askForSmart();
+        });
+    });
+}
+
+QList<Group> SystemMonitor::disksWithSmart() const
+{
+    QList<Group> out = m_disks;
+    for (Group &g : out) {
+        if (!g.key.endsWith(QLatin1String(".facts")))
+            continue;
+        const QString dev = g.key.chopped(6);
+        const auto rows = m_smart.rows.constFind(dev);
+        const bool asked = m_smart.asked.contains(dev);
+        if (asked && rows != m_smart.rows.constEnd())
+            g.rows.append(*rows);
+        else
+            g.add(QStringLiteral("smart"), QStringLiteral("SMART"), !asked ? QStringLiteral("…") : m_smart.note.isEmpty() ? QStringLiteral("not given") : m_smart.note);
+    }
+    return out;
 }
 
 void SystemMonitor::keep(const Report &report)

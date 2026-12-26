@@ -171,7 +171,7 @@ void Reader::gpu()
                     const QByteArray idle = slurp(d + QStringLiteral("/rc6_residency_ms")).trimmed();
                     if (!idle.isEmpty()) {
                         double moved = 0, seconds = 0;
-                        const double v = delta(key + QLatin1Char('.') + gt, idle.toULongLong(), moved, seconds) ? std::clamp(100 - moved / 10 / seconds, 0.0, 100.0) : qQNaN();
+                        const double v = delta(key + QLatin1Char('.') + gt, idle.toULongLong(), moved, seconds, Bits32) ? std::clamp(100 - moved / 10 / seconds, 0.0, 100.0) : qQNaN();
                         share(gt, gt.toUpper() + QStringLiteral(" AWAKE"), v);
                         if (!std::isnan(v))
                             busy = std::isnan(busy) ? v : std::max(busy, v);
@@ -299,11 +299,16 @@ void Reader::disks()
             bool known = false;
         };
         QHash<int, Moved> d;
-        for (int i : {0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 16}) {
+        // The milliseconds are of 32 bits and come round, the rest are not:
+        // one of those gone back says that all of them started again.
+        bool again = false;
+        for (int i : {0, 1, 2, 4, 5, 6, 11, 13, 15, /* ms */ 3, 7, 9, 10, 16}) {
             if (i >= f.size())
                 continue;
+            const bool ms = i == 3 || i == 7 || i == 9 || i == 10 || i == 16;
             Moved m;
-            m.known = delta(key + QString::number(i), n(i), m.by, m.seconds);
+            m.known = delta(key + QString::number(i), n(i), m.by, m.seconds, ms && !again ? Bits32 : 0);
+            again = again || !m.known;
             d.insert(i, m);
         }
         const auto per = [&](int i, double scale = 1) { const Moved m = d.value(i); return m.known ? m.by * scale / m.seconds : qQNaN(); };
@@ -342,6 +347,8 @@ void Reader::disks()
             continue;
 
         const QString model = word(dir + QStringLiteral("/device/model"));
+        // (diskseq: the kernel's own number for each disk that ever came)
+        m_report->drives.insert(dev, QStringList{word(dir + QStringLiteral("/diskseq")), model, word(dir + QStringLiteral("/device/serial")), QString::number(sectors, 'f', 0)}.join(QLatin1Char('\n')));
         Group g{.key = dev, .title = dev.toUpper(), .tag = model.isEmpty() ? word(dir + QStringLiteral("/device/name")) : model, .unit = Bs};
         g.traces = {{key + QStringLiteral("read"), QStringLiteral("read")}, {key + QStringLiteral("write"), QStringLiteral("written")}};
         g.add(QStringLiteral("read"), QStringLiteral("READ"), say(read, Bs));
@@ -423,11 +430,7 @@ void Reader::disks()
         const QString speed = word(dir + QStringLiteral("/device/device/current_link_speed"));
         if (!speed.isEmpty() && !speed.startsWith(QLatin1String("Unknown")))
             g.add(QStringLiteral("link"), QStringLiteral("PCIE LINK"), speed.section(QLatin1Char(' '), 0, 1) + QStringLiteral(", ") + word(dir + QStringLiteral("/device/device/current_link_width")) + QStringLiteral(" lanes"));
-        const auto facts = m_smart.constFind(dev);
-        if (facts != m_smart.constEnd())
-            g.rows.append(*facts);
-        else
-            g.add(QStringLiteral("smart"), QStringLiteral("SMART"), m_smartAt < 0 ? Wait : m_smartNote.isEmpty() ? QStringLiteral("not given") : m_smartNote);
+        // (SystemMonitor adds what askSmart() found)
         put(g);
     }
 
@@ -458,10 +461,9 @@ void Reader::disks()
 // A drive's own record, as UDisks keeps it (it reads the drives itself, as
 // root, now and then): asked over busctl, which wakes no drive and needs no
 // leave. Not read from the drive: that takes root.
-void Reader::smart()
+Smart askSmart(const QHash<QString, QString> &drives)
 {
-    m_smart.clear();
-    m_smartNote.clear();
+    Smart out{.asked = drives, .rows = {}, .note = {}};
     const auto ask = [](const QStringList &args) {
         QProcess p;
         p.setStandardErrorFile(QProcess::nullDevice());
@@ -476,15 +478,15 @@ void Reader::smart()
     };
     const QJsonObject all = ask({QStringLiteral("/org/freedesktop/UDisks2"), QStringLiteral("org.freedesktop.DBus.ObjectManager"), QStringLiteral("GetManagedObjects")}).toObject();
     if (all.isEmpty()) {
-        m_smartNote = QStringLiteral("UDisks does not answer");
-        return;
+        out.note = QStringLiteral("UDisks does not answer");
+        return out;
     }
     const QString blocks = QStringLiteral("/org/freedesktop/UDisks2/block_devices/");
     for (auto it = all.begin(); it != all.end(); ++it) {
         if (!it.key().startsWith(blocks))
             continue;
         const QString dev = it.key().mid(blocks.size());
-        if (!QFileInfo::exists(path(QStringLiteral("/sys/block/")) + dev + QStringLiteral("/device")))
+        if (!drives.contains(dev))
             continue;
         const auto prop = [](const QJsonObject &o, const char *name) { return o.value(QLatin1String(name)).toObject().value(QStringLiteral("data")); };
         const QString drive = prop(it.value().toObject().value(QStringLiteral("org.freedesktop.UDisks2.Block")).toObject(), "Drive").toString();
@@ -530,8 +532,9 @@ void Reader::smart()
         } else {
             continue;
         }
-        m_smart.insert(dev, rows);
+        out.rows.insert(dev, rows);
     }
+    return out;
 }
 
 // ---- network ----------------------------------------------------------------

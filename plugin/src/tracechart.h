@@ -19,6 +19,7 @@
 //   limit    the ceiling; 0 finds a round one over what it shows, said in
 //            `ceiling` in the `unit`
 //   heat     a band a trace, from the first at the top, shaded by its value
+//            (a pixel with several readings by the highest of them)
 //   mark     where the pointer is, in px (-1 for nowhere): a line there,
 //            and `marked` what each trace was then, in words, with `age`,
 //            the seconds since

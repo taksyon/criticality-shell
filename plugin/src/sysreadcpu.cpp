@@ -449,7 +449,8 @@ void Reader::cpuDetail(const QList<int> &cores, const QHash<int, double> &load)
         if (l.total == 0)
             continue;
         double moved = 0, seconds = 0;
-        if (delta(QStringLiteral("irq.") + l.id, l.total, moved, seconds)) {
+        // (each processor's count is of 32 bits)
+        if (delta(QStringLiteral("irq.") + l.id, l.total, moved, seconds, Bits32)) {
             l.rate = moved / seconds;
             settled = true;
         }

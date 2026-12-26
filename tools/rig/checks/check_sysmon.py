@@ -242,6 +242,16 @@ def check_disk_counters(rig):
         t.clock(1030)
         t.write(sda + "stat", _stat(20, 120, 20, busy=5, queue=5))
         want(t.read()["SDA"], READ="1.00 KiB/s", BUSY="0.0 %")
+        # and again with the milliseconds so far on that they might have
+        # come round: the reads gone back say that they did not
+        t.clock(1032)
+        t.write(sda + "stat", _stat(300, 120, 20, busy=3000000000, queue=3000000000))
+        t.read()
+        t.clock(1034)
+        t.write(sda + "stat", _stat(20, 120, 20, busy=5, queue=5))
+        got = t.read()["SDA"]
+        want(got, BUSY=WAIT)
+        assert got["QUEUE, MEAN"] == WAIT, got
 
         # pulled out
         t.clock(1040)
@@ -256,6 +266,79 @@ def check_disk_counters(rig):
         want(t.read()["SDA"], READ=WAIT, BUSY=WAIT)
         assert max(v for v in values(rig, "disk.sda.read") if v is not None) == 1048576, values(rig, "disk.sda.read")
     finally:
+        os.remove(stub)
+        t.done()
+
+
+def check_smart_holds_nothing_up_and_is_the_drives_own(rig):
+    """UDisks taking its time stops no reading, and what it says is on show
+    as it comes, with no reading more. A drive put in another's place, or
+    taken out for one like it, has none of the old one's record."""
+    said, go, asked = (os.path.join(rig.dir, "udisks-" + n) for n in ("said.json", "go", "asked"))
+
+    def record(failing, hours):
+        with open(said, "w") as f:
+            json.dump({"type": "a{oa{sa{sv}}}", "data": [{
+                "/org/freedesktop/UDisks2/block_devices/sda": {"org.freedesktop.UDisks2.Block": {"Drive": {"type": "o", "data": "/d/one"}}},
+                "/d/one": {"org.freedesktop.UDisks2.Drive.Ata": {k: {"type": "x", "data": v} for k, v in {
+                    "SmartSupported": True, "SmartEnabled": True, "SmartFailing": failing, "SmartPowerOnSeconds": hours * 3600}.items()}}}]}, f)
+
+    def times():
+        with open(asked) as f:
+            return len(f.readlines())
+
+    def smart():
+        return plates(rig)["THE DRIVE"].get("SMART")
+
+    # (it answers once let go; the monitor gives it five seconds)
+    stub = _program(rig, "busctl", 'echo >> "%s"\nwhile [ ! -e "%s" ]; do sleep 0.05; done\ncat "%s"' % (asked, go, said))
+    record(True, 2)
+    t = Tree(rig, "smart", "disks")
+    try:
+        sda = "sys/block/sda/"
+        t.files(sda, size=2097152, stat=_stat())
+        t.link(sda + "device", "sys/devices/ata1/0:0:0:0")
+        t.write(sda + "device/model", "OLD ONE")
+        want(t.read()["THE DRIVE"], SMART=WAIT)
+        rig.wait_for(lambda: times() == 1, 5, what="busctl asked")
+        t.clock(1002)
+        t.write(sda + "stat", _stat(20, 4096, 20))
+        got = t.read()
+        want(got["SDA"], READ="1.00 MiB/s")
+        want(got["THE DRIVE"], SMART=WAIT)
+        reads = rig.probe(MONITOR + ".reads")
+        open(go, "w").close()
+        rig.wait_for(lambda: smart() == "failing", 5, what="what UDisks says")
+        want(plates(rig)["THE DRIVE"], POWERED_ON="2 h 0 min")
+        assert rig.probe(MONITOR + ".reads") == reads, "it read once more to show it"
+        t.clock(1004)
+        want(t.read()["THE DRIVE"], SMART="failing")
+        assert times() == 1, "asked at every read"
+
+        # another drive in its place, between two reads
+        os.remove(go)
+        record(False, 700)
+        t.write(sda + "device/model", "NEW ONE")
+        t.clock(1006)
+        want(t.read()["THE DRIVE"], SMART=WAIT)
+        open(go, "w").close()
+        rig.wait_for(lambda: smart() == "no warning", 5, what="what UDisks says of the new one")
+        want(plates(rig)["THE DRIVE"], POWERED_ON="29 d 4 h")
+        assert times() == 2, times()
+
+        # out, and one just like it in
+        os.remove(go)
+        record(True, 9)
+        os.rename(t.path("sys/block/sda"), t.path("sda-out"))
+        t.clock(1008)
+        assert "SDA" not in t.read()
+        os.rename(t.path("sda-out"), t.path("sys/block/sda"))
+        t.clock(1010)
+        want(t.read()["THE DRIVE"], SMART=WAIT)
+        open(go, "w").close()
+        rig.wait_for(lambda: smart() == "failing", 5, what="what UDisks says of the third")
+    finally:
+        open(go, "w").close()
         os.remove(stub)
         t.done()
 
@@ -291,6 +374,15 @@ def check_network_counters(rig):
         got = t.read()
         want(got["ETH9"], IN=WAIT, OUT=WAIT)
         assert "VIRTUAL INTERFACES" not in got, got
+
+        # started again from a count between 2^31 and 2^32: these are of 64
+        # bits, and it has not come round
+        t.clock(1022)
+        t.write("proc/net/dev", _net({"eth9": (3000000000, 1, 0, 0, 3000000000, 1)}))
+        t.read()
+        t.clock(1024)
+        t.write("proc/net/dev", _net({"eth9": (1000, 1, 0, 0, 1000, 1)}))
+        want(t.read()["ETH9"], IN=WAIT, OUT=WAIT)
 
         t.clock(1030)
         t.write("proc/net/dev", _net({}))
@@ -554,6 +646,90 @@ def check_reads_only_while_seen(rig):
     rig.wait_probe("[Sysmon.sampling, %s.plates.length, %s.values('cpu.load').length]" % (MONITOR, MONITOR), [False, 0, 0], 5)
     assert _reads(rig, 1.5) == 0, "it reads with the window shut again"
     assert not rig.log_errors(since=mark)
+
+
+def check_paused_a_new_tab_has_its_rates(rig):
+    """A tab first shown while paused is read twice, for its rates, and no
+    more; shown again it is not read at all."""
+    mark = rig.mark()
+    try:
+        _open(rig, "memory")
+        rig.wait_probe(MONITOR + ".reads > 2", True, 10)
+        rig.key("space")
+        rig.wait_probe("[Sysmon.paused, Sysmon.sampling]", [True, False])
+        rig.settle(0.6)
+        before = rig.probe(MONITOR + ".reads")
+        rig.probe("Sysmon.tab = 'cpu'")
+        # (the interrupts by source are counted only for the tab on show, so
+        # its first read has no rate for them)
+        rig.wait_for(lambda: plates(rig)["INTERRUPTS"], 5, what="the CPU tab")
+        rig.wait_for(lambda: all(row[1] != WAIT for row in plates(rig)["INTERRUPTS"].values()), 5, what="the CPU tab's rates")
+        rig.settle(0.6)
+        assert rig.probe(MONITOR + ".reads") == before + 2
+        assert _reads(rig, 1.5) == 0, "it goes on reading while paused"
+        rig.probe("Sysmon.tab = 'memory'")
+        rig.probe("Sysmon.tab = 'cpu'")
+        assert _reads(rig, 1) == 0, "a tab that has its rates is read again while paused"
+    finally:
+        _shut(rig)
+    assert not rig.log_errors(since=mark)
+
+
+def check_heat_chart_keeps_a_burst(rig):
+    """Each processor's load over time, with several readings to a pixel:
+    one of them busy still shows, in its own band alone."""
+    span = rig.probe("Config.sysmon.span")
+    chart = "root.find(%s, 'heat', true)" % PANE
+    t = Tree(rig, "heat", "cpu")
+    try:
+        ticks = [0, 0]
+
+        def step(clock, busy):
+            t.clock(clock)
+            for i, share in enumerate(busy):
+                ticks[i] += share
+            t.write("proc/stat", "\n".join("cpu%s %d 0 0 %d" % (n, u, clock * 100 - u) for n, u in (("", ticks[0]), ("0", ticks[0]), ("1", ticks[1]))))
+
+        rig.probe("Config.sysmon.span = 3600")
+        _open(rig, "cpu")
+        rig.key("space")
+        rig.wait_probe("[Sysmon.paused, Sysmon.sampling]", [True, False])
+        rig.settle(0.6)
+        for n in (0, 1):
+            t.write("sys/devices/system/cpu/cpu%d/topology/core_id" % n, n)
+        step(1001, (0, 0))
+        t.read()
+        step(1002, (0, 0))
+        t.read()
+        rig.wait_probe("%s?.traces.length ?? 0" % chart, 2, 5)
+        width = rig.probe(chart + ".width")
+        # the burst's second well inside a pixel: `ago` its end, seconds
+        # before the last reading
+        ago = next(k for k in range(70, 90) if 0.05 < (width - (k + 1) * width / 3600) % 1 < 0.95 - width / 3600)
+        step(1003, (0, 0))
+        t.read()
+        step(1004, (0, 100))
+        t.read()
+        step(1005, (0, 0))
+        t.read()
+        # (over 25 s with nothing read would be a gap)
+        for later in (20, 40, 60, ago):
+            step(1004 + later, (0, 0))
+            t.read()
+        assert values(rig, "cpu.core.1")[-6:] == [100, 0, 0, 0, 0, 0], values(rig, "cpu.core.1")
+        rig.settle(0.5)
+        at = rig.probe("(c => { const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.height]; })(%s)" % chart)
+        rect = _rect(rig)
+        x, y = rect[0] + at[0] + width - ago * width / 3600, rect[1] + at[1]
+        for band, shows in ((0, False), (1, True)):
+            top = y + (band + 0.5) * at[2] / 2
+            seen = rig.image((round(x) - 4, round(top) - 2, 8, 4))
+            shades = [sum(seen.pixel(i, 2)[:3]) for i in range(seen.width)]
+            assert (max(shades) - min(shades) > 60) is shows, "processor %d: %r" % (band, shades)
+    finally:
+        _shut(rig)
+        rig.probe("Config.sysmon.span = %s" % span)
+        t.done()
 
 
 def check_keys_tabs_and_copying(rig):

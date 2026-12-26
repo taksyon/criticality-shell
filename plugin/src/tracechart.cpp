@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "tracechart.h"
 
+#include <QImage>
 #include <QPainter>
 #include <QPainterPath>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <vector>
 
 // a round number at or over v: 1, 2 or 5 of a power of ten, or of 1024 for
 // bytes
@@ -174,22 +177,42 @@ void TraceChart::paint(QPainter *painter)
             painter->drawLine(QPointF(0, i * h / 4), QPointF(w, i * h / 4));
     }
 
-    if (m_heat) {
-        const double band = h / std::max<qsizetype>(1, m_traces.size());
+    if (m_heat && !m_traces.isEmpty()) {
+        // A picture of a row a trace and a column a pixel of the screen's,
+        // each row then stretched to its band: half an hour of readings
+        // has several to a pixel, and a pixel is as hot as the hottest of
+        // them, so that a short burst shows at any span.
+        const int columns = std::max(1, int(std::ceil(w * std::abs(painter->deviceTransform().m11()))));
+        const double band = h / m_traces.size(), perSecond = columns / span;
+        std::array<QRgb, 256> shades;
+        for (int a = 0; a < 256; ++a) {
+            QColor c = tone(0);
+            c.setAlpha(a);
+            shades[a] = qPremultiply(c.rgba());
+        }
+        QImage picture(columns, int(m_traces.size()), QImage::Format_ARGB32_Premultiplied);
+        picture.fill(Qt::transparent);
+        std::vector<int> hot(columns);
         for (qsizetype i = 0; i < m_traces.size(); ++i) {
             const auto &pts = m_monitor->history(m_traces[i]);
-            QColor c = tone(0);
+            std::fill(hot.begin(), hot.end(), 0);
             for (qsizetype j = 1; j < pts.size(); ++j) {
-                if (std::isnan(pts[j].y()) || std::isnan(pts[j - 1].y()) || pts[j].x() < from)
+                if (pts[j].x() < from || std::isnan(pts[j].y()) || std::isnan(pts[j - 1].y()))
                     continue;
-                // (whole pixels, or the seams between them would show)
-                const double x0 = std::floor(std::max(0.0, xOf(pts[j - 1].x()))), x1 = std::floor(xOf(pts[j].x()));
-                const double y0 = std::floor(i * band), y1 = std::floor((i + 1) * band);
-                c.setAlphaF(float(std::clamp(pts[j].y() / m_scale, 0.0, 1.0)));
-                painter->fillRect(QRectF(x0, y0, x1 - x0, y1 - y0 - (band > 5 ? 1 : 0)), c);
+                // a reading is of the time since the one before it
+                const int first = int(std::max(0.0, (pts[j - 1].x() - from) * perSecond));
+                const int end = std::min(columns, std::max(first + 1, int((pts[j].x() - from) * perSecond)));
+                const int shade = int(std::lround(std::clamp(pts[j].y() / m_scale, 0.0, 1.0) * 255));
+                for (int x = first; x < end; ++x)
+                    hot[x] = std::max(hot[x], shade);
             }
+            QRgb *row = reinterpret_cast<QRgb *>(picture.scanLine(int(i)));
+            for (int x = 0; x < columns; ++x)
+                row[x] = shades[hot[x]];
+            const double y0 = std::floor(i * band), y1 = std::floor((i + 1) * band);
+            painter->drawImage(QRectF(0, y0, w, y1 - y0 - (band > 5 ? 1 : 0)), picture, QRectF(0, i, columns, 1));
         }
-    } else {
+    } else if (!m_heat) {
         painter->setRenderHint(QPainter::Antialiasing, true);
         const auto yOf = [&](double v) { return h - 1.5 - std::clamp(v / m_scale, 0.0, 1.0) * (h - 3); };
         // the last first, so that the first is on top
