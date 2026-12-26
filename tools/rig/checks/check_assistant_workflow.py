@@ -270,7 +270,7 @@ def check_bar_follows_a_workflow(rig):
         # (a sweep only until the first list of its phases has come)
         assert all(b["bar"] and (b["rod"], b["sweep"]) == ((True, False) if f["share"] >= 0 else (False, True)) for b, f in seen), seen
         assert sum(1 for _, f in seen if f["share"] < 0) <= 3, [f["share"] for _, f in seen]
-        assert all(b["name"].startswith("look-build-check") for b, _ in seen), seen[-1]
+        assert all(b["name"] == "look-build-check" for b, _ in seen), seen[-1]
         assert "ESTIMATING" in words and "UNDER A MINUTE LEFT" in words, words
         assert words.index("ESTIMATING") < words.index("UNDER A MINUTE LEFT"), words
         # (its last estimate, of a few seconds, may run out a moment before
@@ -322,7 +322,7 @@ def check_bar_says_minutes_and_counts_down(rig):
         tell(rig, progress("w-a", [phase(1, "look"), phase(2, "write"), agent(1, 1, "look")]), t0 + 1000)
         b = rig.wait_for(lambda: (lambda b: b if b["bar"] else None)(bar(rig)), 5, what="the line")
         assert b["words"] == "ESTIMATING" and b["rod"] and not b["sweep"], b
-        assert b["name"] == "survey · look", b
+        assert b["name"] == "survey", b
         # half done in four minutes: about four minutes left
         tell(rig, progress("w-a", [phase(1, "look"), phase(2, "write"), agent(1, 1, "look", "done", took=239000)]), now_ms())
         rig.wait_for(lambda: bar(rig)["words"] == "ABOUT 4 MIN LEFT", 5, what="ABOUT 4 MIN LEFT")
@@ -330,7 +330,7 @@ def check_bar_says_minutes_and_counts_down(rig):
         p = [phase(1, "look"), phase(2, "write"), agent(1, 1, "look", "done", took=239000)]
         tell(rig, progress("w-a", p + [agent(2, 2, "write"), agent(3, 2, "write")]), now_ms())
         b = bar(rig)
-        assert b["words"] == "ABOUT 4 MIN LEFT" and b["name"] == "survey · write", b
+        assert b["words"] == "ABOUT 4 MIN LEFT" and b["name"] == "survey", b
         # three quarters: half way to 1:20 left
         tell(rig, progress("w-a", p + [agent(2, 2, "write", "done", took=1000), agent(3, 2, "write")]), now_ms())
         rig.wait_for(lambda: bar(rig)["words"] == "ABOUT 3 MIN LEFT", 5, what="ABOUT 3 MIN LEFT")
@@ -392,6 +392,62 @@ def check_bar_says_minutes_and_counts_down(rig):
         assert all(f["left"] == -1 for f in flows.values()) and flows["w-a"]["share"] == 1, flows
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        tidy(rig)
+
+
+# the tip on the first workflow's name: [up, its words]
+TIP = """(function(p) {
+    const n = root.find(p, "objectName", "workflowName");
+    const t = n ? [...n.resources].find(r => r.objectName === "workflowTip") : null;
+    return t ? [t.visible, t.text] : null;
+})(%s)"""
+
+
+def check_stage_is_in_the_names_tip(rig):
+    """The line names the workflow alone; the stage it is in comes in a tip
+    with the pointer on the name, follows the workflow on to the next
+    stage, and goes with the pointer. The agents' plate says it too. On the
+    plate and in the window."""
+    mark = rig.mark()
+    try:
+        plate_on_code(rig)
+        t = now_ms()
+        p = [phase(1, "look"), phase(2, "write"), agent(1, 1, "look", "done", took=239000)]
+        for top, name in ((PANE, "plate"), (WINDOW, "window")):
+            if top is WINDOW:
+                rig.probe("Assistant.code.clear()")
+                rig.ipc("assistant", "close")
+                rig.ipc("assistant-window", "code")
+                rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")
+                rig.settle(1)
+            tell(rig, started("w-s-" + name, "survey"), t - 60000)
+            tell(rig, progress("w-s-" + name, p[:2] + [agent(1, 1, "look")]), t - 50000)
+            b = rig.wait_for(lambda: (lambda b: b if b["bar"] else None)(bar(rig, top)), 5, what="the line")
+            assert b["name"] == "survey", b
+            assert rig.probe(TIP % top)[0] is False, "the tip is up with no pointer on the name"
+            at = rig.probe("(function(i) { const a = i.mapToItem(null, 0, 0); return [a.x, a.y, i.width, i.height]; })(%s)" % item("workflowName", top))
+            off = [0, 0]
+            if top is WINDOW:
+                w = [w for w in rig.windows() if w["title"] == "Assistant"][0]
+                off = w["rect"][:2]
+            rig.move(round(off[0] + at[0] + 12), round(off[1] + at[1] + at[3] / 2))
+            rig.wait_for(lambda: rig.probe(TIP % top) == [True, "Stage 1 of 2: look"] or None, 5, what="the tip: %r" % rig.probe(TIP % top))
+            keep_shot(rig, "workflow-stage-" + name)
+            tell(rig, progress("w-s-" + name, p + [agent(2, 2, "write")]), now_ms())
+            rig.wait_for(lambda: rig.probe(TIP % top) == [True, "Stage 2 of 2: write"] or None, 5, what="the next stage in the tip")
+            assert bar(rig, top)["name"] == "survey"
+            rig.move(round(off[0] + at[0] + 12), round(off[1] + at[1] - 200))
+            rig.wait_for(lambda: rig.probe(TIP % top)[0] is False or None, 5, what="the tip gone")
+        rig.probe(WINDOW + ".toggleAgents()")
+        said = rig.wait_for(lambda: rig.probe("(root.find(%s, 'objectName', 'agentPlate')?.children ?? []).length" % WINDOW) or None, 5, what="the agents' plate")
+        assert said and rig.probe("""(function walk(i) { if (!i || !i.visible) return false; if (String(i.text ?? '').includes('stage 2 of 2: write')) return true;
+            for (const k of (i.children || [])) if (walk(k)) return true; return i.contentItem && i.contentItem !== i ? walk(i.contentItem) : false; })(%s)""" % WINDOW)
+        # nothing said of its stages yet, and a title with no count
+        words = [rig.probe("%s.workflowStage(%s)" % (WINDOW, json.dumps(a))) for a in ({"phases": 0}, {"phases": 0, "phaseTitle": "x"}, {"phases": 3, "phase": 0})]
+        assert words == ["No stage said yet", "Stage: x", "Stage 1 of 3"], words
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(function(p) { if (p) p.agentsOut = false; })(%s)" % WINDOW)
         tidy(rig)
 
 

@@ -650,10 +650,17 @@ Item {
     onWorkflowsChanged: now = Date.now()
 
     // a workflow, as its line names it: the script's name (or what it is
-    // for) and the phase it is in
+    // for)
     function workflowName(a: var): string {
-        const name = a.type || a.description || "workflow";
-        return name + (a.phaseTitle ? " · " + a.phaseTitle : "");
+        return a.type || a.description || "workflow";
+    }
+    // the stage it is in, as the tip on its name says it: "Stage 2 of 3:
+    // check", as much of that as is known
+    function workflowStage(a: var): string {
+        const title = String(a.phaseTitle ?? "").trim();
+        if (a.phases > 0)
+            return "Stage " + Math.max(1, a.phase) + " of " + a.phases + (title !== "" ? ": " + title : "");
+        return title !== "" ? "Stage: " + title : "No stage said yet";
     }
 
     // what a workflow's line says of its time at `t`: ESTIMATING until

@@ -142,7 +142,7 @@ Item {
         if (a.tokens >= 0)
             said.push((a.tokens >= 1000 ? (a.tokens / 1000).toFixed(1) + "k" : a.tokens) + " tokens");
         if (a.kind === "workflow" && a.status === "run" && a.phases > 0)
-            said.push("phase " + Math.max(1, a.phase) + " of " + a.phases);
+            said.push("stage " + Math.max(1, a.phase) + " of " + a.phases + (a.phaseTitle ? ": " + a.phaseTitle : ""));
         if (a.kind === "workflow" && a.units > 0)
             said.push(a.unitsDone + " of " + a.units + " agents through");
         if (a.status === "run" && a.last !== "")

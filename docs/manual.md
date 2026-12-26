@@ -3496,8 +3496,8 @@ Under the conversation is a row of keys:
 
 A workflow at work has a line of its own under the status line, on the
 plate and in the window alike (three at most, then +2 MORE · AGENTS for
-the rest): its name and the phase it is in, a rod that fills as its
-phases go by, the tokens all its agents have spent so far (41.2K TOK,
+the rest): its name (the pointer on it says which stage it is in), a rod
+that fills as its phases go by, the tokens all its agents have spent so far (41.2K TOK,
 then 412K TOK, 1.24M TOK), and about how long it has left, ABOUT 4 MIN
 LEFT or UNDER A MINUTE LEFT. Claude Code says how far a workflow has got, but not how
 long it will take, so the time is the panel's own guess: the time so
@@ -3519,7 +3519,7 @@ any workflow until Claude Code first says how far it has got, beside
 how long it has run (RUNNING 0:03). With animation off
 (`appearance.animationSpeed` 0) the track stands dimly lit instead. The
 line goes when the workflow is done, fails or is stopped, or when Claude
-Code exits. In the agents list a workflow's row also has the phase it
+Code exits. In the agents list a workflow's row also has the stage it
 is in while it runs, and how many of its agents are through.
 
 The header has the lock key (on the plate) left of ASSISTANT, and on the

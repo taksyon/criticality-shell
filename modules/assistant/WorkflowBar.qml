@@ -5,12 +5,14 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // The workflows at work on the assistant's pane: a line each (three at
 // most, one in a low pane, then how many more), its rod filling as its
 // phases go by, the tokens it has spent so far and about how long it has
 // left beside it (Assistant.workflowStep); a sweep along the rod for one
-// that says nothing of how far it has got.
+// that says nothing of how far it has got. The stage it is in is in a tip
+// on its name, and in the agents' plate (AgentPlate).
 Column {
     id: flows
 
@@ -71,6 +73,17 @@ Column {
 
                 Pick {
                     pane: flows.pane
+                }
+                HoverHandler {
+                    id: overName
+                }
+                // the stage it is in, which its line has no room for (and
+                // the name whole, where the line cuts it short)
+                SetTip {
+                    objectName: "workflowTip"
+                    source: overName
+                    want: overName.hovered
+                    text: (flowName.truncated ? flowName.text + "\n" : "") + flows.pane.workflowStage(flow.modelData)
                 }
             }
             RodBar {
