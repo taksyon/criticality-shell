@@ -219,7 +219,7 @@ Item {
             // as it is up
             namespace: "criticality-core"
 
-            // at the display's rate (see CoreView): this window is small
+            // at the big cores' rate (see CoreView): this window is small
             CoreView {
                 id: live
 

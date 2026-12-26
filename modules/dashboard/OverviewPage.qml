@@ -285,9 +285,9 @@ Item {
                     OverviewCore {
                         id: coreView
 
-                        // Every display frame, in a small window of its own
-                        // (see OverviewCore), and only while it is to be
-                        // seen: this page up on a dashboard that is down,
+                        // Some thirty steps a second, in a small window of
+                        // its own (see OverviewCore), and only while it is to
+                        // be seen: this page up on a dashboard that is down,
                         // the screens on and the session open. Anywhere else
                         // nothing runs for it. Its own key: the bar's
                         // (appearance.animateCore) can be off and this one

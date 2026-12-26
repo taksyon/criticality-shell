@@ -529,7 +529,7 @@ Singleton {
                 // holds all of it still. The lock screen moves at this figure
                 // while somebody is at it, and one step a second while it is
                 // left alone. Larger views of the core (dashboard, core
-                // monitor) run at your display's full rate while they are open.
+                // monitor) turn at 30 a second while they are open.
                 property int ambientFps: 20
             }
 

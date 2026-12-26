@@ -20,11 +20,15 @@ Item {
     implicitWidth: Tokens.s(120)
     implicitHeight: Tokens.s(120)
 
-    // Every display frame (`fluid`), for the big cores that are only up
+    // Thirty steps a second (`fluid`), for the big cores that are only up
     // for a while, in a small window of their own (the core monitor, the
     // dashboard); else on the shared ambient tick (Pulse), for the one
     // always on screen in the bar and those of the lock screen, whose one
-    // window would otherwise be redrawn whole at the display's rate.
+    // window is redrawn whole for each step.
+    // (Thirty, not the display's rate: the rings' edge goes about a pixel a
+    // step at full power and a fraction of one at rest, and every frame of a
+    // 60 or 120 Hz display was twice or four times the work for the same
+    // picture.)
     property bool fluid: false
     readonly property bool moving: running && visible
     // glow brightness, breathing slowly
@@ -68,10 +72,21 @@ Item {
     }
 
     // (named for the rig, which looks for it under the dashboard)
-    FrameAnimation {
+    Timer {
+        property real last: 0
+
         objectName: "coreSpin"
         running: root.moving && root.fluid
-        onTriggered: root.advance(frameTime)
+        interval: 33
+        repeat: true
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            const now = Date.now();
+            // (made running, it may never have said so)
+            if (last > 0)
+                root.advance((now - last) / 1000);
+            last = now;
+        }
     }
 
     Connections {

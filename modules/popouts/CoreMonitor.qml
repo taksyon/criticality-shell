@@ -72,7 +72,7 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     spacing: 2
 
-                    // Every display frame, but in a small window of its
+                    // Some thirty steps a second, in a small window of its
                     // own once the drawer is out and still (see
                     // modules/dashboard/OverviewCore.qml): turning in the
                     // frame it had the whole screen redrawn each frame.
