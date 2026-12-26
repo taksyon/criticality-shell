@@ -2584,12 +2584,11 @@ picker](#file-picker) has it too.
 (`xdg-open`), or in [Procedures](#procedures-text-editor) when
 `editor.openText` is on and the file is text (found out off the main
 thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
-**Open with…** lists the shell's editor and, for a Markdown file,
-[Document control](#document-control-markdown-reader), then the applications that say
-
-**Open with…** lists the shell's PDF reader first for a `.pdf`
-([Records room](#records-room-the-pdf-reader)), the shell's editor, then the applications that say
-they take the file's type (the default first, as `gio mime` has it), then
+**Open with…** lists the shell's own first: its PDF reader for a PDF
+([Records room](#records-room-the-pdf-reader)), its editor (when it is on)
+and, for a Markdown file, [Document
+control](#document-control-markdown-reader). Then come the applications that
+say they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
 default for the type.
 
