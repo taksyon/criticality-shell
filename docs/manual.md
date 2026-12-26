@@ -2502,6 +2502,15 @@ while a job runs; the name gives way to the bar. Between the two, keys
 for the job come and go: **CANCEL** while one runs, **UNDO** after one,
 **JOBS** once there have been any.
 
+**Settings** (Settings… in the Edit menu, or Ctrl+comma) lays the file
+manager's own settings over the panes: every `files.` key, with the settings
+window's controls, set at once and kept in `shell.json`. Ctrl+Z takes a change
+back, a right click on a row resets it, and Escape or DONE gives the panes
+back. Beside the older ones (vim keys, the preview, folders opened here,
+other applications' dialogs) they are the folder it opens in, how many recent
+folders are listed, folders first, compact or roomy rows, and whole dates.
+The settings window has the same ones, under Panels, Drives and network.
+
 **Keys.** F1 (`?` with vim keys) lists them all, for the mode you are in.
 
 - Moving: arrows, Home/End, PgUp/PgDn, Enter opens, Backspace or Alt+Up up
@@ -2523,7 +2532,7 @@ for the job come and go: **CANCEL** while one runs, **UNDO** after one,
   Ctrl+Shift+A compress, Ctrl+Shift+X extract an archive here.
 - The view: Ctrl+1 to Ctrl+4 sort by name, size, time changed or type,
   Ctrl+0 reverses the order, Ctrl+G grid or list, Ctrl+H dot files, Ctrl+R
-  reads the folder again.
+  reads the folder again, Ctrl+comma the settings.
 - Search: typing leaves only the names that match on show (Ctrl+F, or `/`
   with vim keys), at each key, with the cursor on a match; Escape brings
   the rest back. Ctrl+Shift+F searches the

@@ -158,6 +158,11 @@ Item {
     // ---- panels over the panes ------------------------------------------------
     property bool legendOpen: false
     property bool jobsOpen: false
+    // the sheet laid over the panes: "" | "settings" (FilesSettings.qml)
+    property string sheet: ""
+    // (a moment later: the panes are switched on again first)
+    onSheetChanged: if (sheet === "")
+        Qt.callLater(() => here.focusView())
     onLegendOpenChanged: if (legendOpen)
         legend.forceActiveFocus()
     else
@@ -188,6 +193,8 @@ Item {
         rightPane.recall(Files.view.panes?.[1]);
         if (Files.startPath !== "")
             leftPane.go(Files.startPath, false, "");
+        else if (/^(\/|~)/.test(Config.files.startIn))
+            leftPane.go(Config.files.startIn, true, "");
         Files.startPath = "";
         leftPane.focusView();
         Files.pane = root;
@@ -219,6 +226,8 @@ Item {
                     root.legendOpen = false;
                 else if (root.jobsOpen)
                     root.jobsOpen = false;
+                else if (root.sheet !== "")
+                    root.sheet = "";
                 else
                     root.here.focusView();
             } else if ((event.modifiers & Qt.ControlModifier) && (k === Qt.Key_W || k === Qt.Key_Q))
@@ -390,6 +399,7 @@ Item {
             width: root.single ? paneArea.width : Math.round((paneArea.width - Tokens.t(8)) / 2)
             height: paneArea.height
             visible: !root.single || active
+            enabled: root.sheet === ""
             z: active ? 1 : 0
             side: 0
             actions: actions
@@ -405,6 +415,7 @@ Item {
             width: root.single ? paneArea.width : paneArea.x + paneArea.width - x
             height: paneArea.height
             visible: !root.single || active
+            enabled: root.sheet === ""
             z: active ? 1 : 0
             side: 1
             actions: actions
@@ -450,6 +461,19 @@ Item {
             z: 6
             fmt: leftPane
             onClosed: root.jobsOpen = false
+        }
+        // the settings, over the panes
+        Loader {
+            x: paneArea.x
+            y: paneArea.y
+            width: paneArea.width
+            height: paneArea.height
+            z: 6
+            active: root.sheet === "settings"
+            sourceComponent: FilesSettings {
+                onClosed: root.sheet = ""
+            }
+            onLoaded: item.forceActiveFocus()
         }
         // a name that is taken: asked over both panes
         ClashPrompt {

@@ -490,6 +490,11 @@ folders are kept in `$XDG_STATE_HOME/criticality/files.json`, not here.
 | `vimKeys` | `false` | Vim's keys in its panes, beside the usual ones: `j k` down and up, `h` up a folder and `l` into one (or open a file), `gg G` the ends, Ctrl+D/Ctrl+U half pages, `/` to search then `n N` through the matches, `yy` copy, `dd` cut, `p` paste, `yp` copy the path, `v` a range, Space picks a row, `V` all, `r` rename, `a` a new file, `A` a new folder, `D` to the trash, `u` undo (restore in the trash), `.` hidden files, `o` open with, `i` properties, `e` the editor, `t` a terminal, `m` the menu, `?` the list of keys, `q` closes. Typing then no longer starts a search. |
 | `preview` | `true` | The preview at the foot of the places, over the sample deck: the picture under the cursor, or a video's poster frame (made by ffmpeg, kept under `~/.cache/criticality`). Its head folds it; `false` is folded, and reads nothing. |
 | `portal` | `false` | Other applications' open and save dialogs in the shell's file picker, through xdg-desktop-portal. It needs the portal told as well, which the Home Manager and NixOS modules do (`filePortal.enable`): see [the manual](manual.md#other-applications-file-dialogs). With the shell stopped, or this off, they get another portal's. |
+| `startIn` | `""` | The folder the file manager opens in (its left pane), `~` for home. Empty: where each pane was left. |
+| `recent` | `8` | How many of the folders last visited the places list under Recent, 0 to 20. 0 lists and keeps none. |
+| `foldersFirst` | `true` | Folders before files, whatever the sort (Sort by, Folders first, in the menus sets it too). |
+| `rows` | `"normal"` | How tall the rows of the list are: `"compact"`, `"normal"` or `"roomy"` (easier under a finger). |
+| `fullDates` | `false` | The Changed column with the whole date and time (`2026-03-14 15:09`). `false`: the time for today, the day for this year, the date before that. |
 
 <!-- /keys -->
 

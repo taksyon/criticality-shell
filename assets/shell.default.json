@@ -493,7 +493,12 @@
         "inShell": false,
         "vimKeys": false,
         "preview": true,
-        "portal": false
+        "portal": false,
+        "startIn": "",
+        "recent": 8,
+        "foldersFirst": true,
+        "rows": "normal",
+        "fullDates": false
     },
     "editor": {
         "enabled": true,

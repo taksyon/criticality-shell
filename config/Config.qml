@@ -2040,6 +2040,22 @@ Singleton {
                 // manual](manual.md#other-applications-file-dialogs). With the
                 // shell stopped, or this off, they get another portal's.
                 property bool portal: false
+                // The folder the file manager opens in (its left pane), `~`
+                // for home. Empty: where each pane was left.
+                property string startIn: ""
+                // How many of the folders last visited the places list under
+                // Recent, 0 to 20. 0 lists and keeps none.
+                property int recent: 8
+                // Folders before files, whatever the sort (Sort by, Folders
+                // first, in the menus sets it too).
+                property bool foldersFirst: true
+                // How tall the rows of the list are: `"compact"`, `"normal"` or
+                // `"roomy"` (easier under a finger).
+                property string rows: "normal"
+                // The Changed column with the whole date and time
+                // (`2026-03-14 15:09`). `false`: the time for today, the day for
+                // this year, the date before that.
+                property bool fullDates: false
             }
 
             // PROCEDURES: the text editor (modules/editor), in a window of its

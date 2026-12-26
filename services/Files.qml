@@ -299,6 +299,7 @@ Singleton {
             ],
             recent: []
         })
+    readonly property int recentMost: Math.max(0, Math.min(20, Config.files?.recent ?? 8))
     function remember(side: int, what: var): void {
         const v = {
             panes: [Object.assign({}, view.panes?.[0] ?? {}), Object.assign({}, view.panes?.[1] ?? {})],
@@ -306,7 +307,7 @@ Singleton {
         };
         Object.assign(v.panes[side], what);
         if (what.path && what.path !== "trash:" && what.path !== home)
-            v.recent = [what.path].concat(v.recent.filter(p => p !== what.path)).slice(0, 8);
+            v.recent = [what.path].concat(v.recent.filter(p => p !== what.path)).slice(0, recentMost);
         if (JSON.stringify(v) === JSON.stringify(view))
             return;
         view = v;
@@ -326,11 +327,20 @@ Singleton {
             if (j && Array.isArray(j.panes))
                 root.view = {
                     panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
-                    recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 8) : []
+                    recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 20) : []
                 };
         }
     }
     //@ endif
+
+    // One of the settings (`files.<key>`) set from the window itself: live at
+    // once, and kept in shell.json.
+    function option(key: string, value: var): void {
+        Config.files[key] = value;
+        const why = ShellJson.put("files." + key, value);
+        if (why)
+            Toasts.show("Setting not kept", why, "error", "error", -1, "app:files");
+    }
 
     // a file: the editor, for a text file when editor.openText is on;
     // otherwise (and for anything else) the desktop's own app. Whether it is

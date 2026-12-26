@@ -61,6 +61,8 @@ Item {
     readonly property alias preview: preview
     readonly property bool slim: width < Tokens.t(760)
     property bool legendOpen: false
+    // the sheet laid over the directory
+    property string sheet: ""
     onLegendOpenChanged: if (legendOpen)
         legend.forceActiveFocus()
     else

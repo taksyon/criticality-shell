@@ -57,7 +57,7 @@ Item {
     // "name" | "size" | "time" | "type" (| "deleted" in the trash)
     property string sortBy: "name"
     property bool reversed: false
-    property bool foldersFirst: true
+    readonly property bool foldersFirst: Config.files.foldersFirst
     property string search: ""
     // showing what a search of the tree found, not the folder
     property bool finding: false
@@ -94,7 +94,10 @@ Item {
 
     signal activated
 
-    readonly property real rowH: Tokens.t(30)
+    readonly property real rowH: Tokens.t(({
+            compact: 24,
+            roomy: 40
+        })[Config.files.rows] ?? 30)
     readonly property Item view: grid ? gridView : listView
     readonly property alias model: dir
     readonly property alias stackItem: stack
@@ -434,6 +437,8 @@ Item {
     function when(d: var): string {
         if (!d || isNaN(d.getTime()) || d.getTime() === 0)
             return "";
+        if (Config.files.fullDates)
+            return Qt.formatDateTime(d, "yyyy-MM-dd hh:mm");
         const now = new Date();
         return d.toDateString() === now.toDateString() ? Qt.formatTime(d, "hh:mm") : d.getFullYear() === now.getFullYear() ? Qt.formatDate(d, "dd MMM") : Qt.formatDate(d, "dd MMM yyyy");
     }
@@ -878,9 +883,9 @@ Item {
     }
 
     // ---- column heads (the list) ------------------------------------------
-    // (from the text size: "21 Dec 2025" has to fit at any)
+    // (from the text size: "21 Dec 2025", or the whole of it, has to fit at any)
     readonly property real sizeW: Math.round(Tokens.font.small * 5)
-    readonly property real timeW: Math.round(Tokens.font.small * 8)
+    readonly property real timeW: Math.round(Tokens.font.small * (Config.files.fullDates ? 12 : 8))
     readonly property real whereW: inTrash || finding ? Math.round(width * 0.26) : 0
     Item {
         id: heads

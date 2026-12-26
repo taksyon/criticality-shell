@@ -57,6 +57,8 @@ ListView {
         }
     }
     function goPlace(place: var, pane: var): void {
+        // (out from under a sheet laid over the panes)
+        win.sheet = "";
         if (place.volume && !place.path) {
             mountWanted = place.volume.device;
             Drives.mount(place.volume, false);
@@ -132,7 +134,7 @@ ListView {
             out.push({
                 head: "Marked"
             }, ...Files.bookmarks);
-        const recent = (Files.view.recent ?? []).filter(p => !Files.xdg.some(x => x.path === p) && !Files.bookmarks.some(b => b.path === p));
+        const recent = (Files.view.recent ?? []).slice(0, Files.recentMost).filter(p => !Files.xdg.some(x => x.path === p) && !Files.bookmarks.some(b => b.path === p));
         if (recent.length > 0)
             out.push({
                 head: "Recent"

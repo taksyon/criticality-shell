@@ -820,9 +820,34 @@ QtObject {
                                 sw("drives.enabled", "Drives", "Removable drives on the bar's drive lamp and its panel: mount, unmount, unlock, eject (through UDisks)."),
                                 ck("drives.automount", "Mount when plugged in", "Mount a drive's volumes as it comes in. An encrypted one waits for its passphrase."),
                                 ck("drives.openOnMount", "Open once mounted", "Open the file manager on a volume as it is mounted from the shell."),
-                                ck("drives.toast", "Toasts", "A toast as a drive comes in, and once it is safe to pull."),
+                                ck("drives.toast", "Toasts", "A toast as a drive comes in, and once it is safe to pull.")
+                            ]
+                        },
+                        {
+                            title: "File manager",
+                            fields: [
                                 ck("files.inShell", "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's."),
+                                tx("files.startIn", "Opens in", "The folder the file manager opens in. Empty: where each pane was left.", "where it was left", root.aFolder),
                                 ck("files.vimKeys", "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all."),
+                                ck("files.foldersFirst", "Folders first", "Folders before files, whatever the sort."),
+                                ck("files.fullDates", "Whole dates", "The Changed column with the whole date and time. Off: the time for today, the day for this year, the date before that."),
+                                f("combo", "files.rows", "Rows", "How tall the rows of the list are.", {
+                                    opts: [
+                                        {
+                                            v: "compact",
+                                            l: "Compact"
+                                        },
+                                        {
+                                            v: "normal",
+                                            l: "Normal"
+                                        },
+                                        {
+                                            v: "roomy",
+                                            l: "Roomy"
+                                        }
+                                    ]
+                                }),
+                                sp("files.recent", "Recent folders", "How many of the folders last visited the places list. 0 lists and keeps none.", 0, 20),
                                 ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away."),
                                 ck("files.portal", "Other applications' file dialogs", "Answer the open and save dialogs of applications that go through xdg-desktop-portal with the shell's file picker. The portal has to be told too (filePortal.enable in the Home Manager or NixOS module, or portals.conf): the manual says how.")
                             ]

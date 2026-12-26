@@ -610,7 +610,7 @@ QtObject {
             sub: "Sort by",
             where: ["background", "trashbg"],
             checked: c => c.pane.foldersFirst,
-            run: c => c.pane.foldersFirst = !c.pane.foldersFirst
+            run: c => Files.option("foldersFirst", !Config.files.foldersFirst)
         },
         {
             id: "grid",
@@ -738,6 +738,16 @@ QtObject {
             group: "props",
             where: ["file", "folder", "multi", "background", "trash"],
             run: c => root.win.showProps(c.n > 0 ? c.paths : [c.pane.path])
+        },
+        {
+            id: "settings",
+            text: "Settings…",
+            legend: "The file manager's settings",
+            glyph: "settings",
+            key: "Ctrl+,",
+            group: "window",
+            where: [],
+            run: c => root.win.sheet = "settings"
         },
         {
             id: "menu",
