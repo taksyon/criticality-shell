@@ -73,13 +73,13 @@ def _as_packaged(rig):
     """The rig's copy of the shell made the package's own files, with the
     one time stamp every file of a Nix store has."""
     share = os.path.join(rig.pkg, "share", "criticality-shell")
-    for name in COMPILED + ("shell.qml",):
+    # (all of apps/, links as links: the package may be older than the tree,
+    # whose links can lead to files it has not got)
+    for name in ["apps"] + [n for n in COMPILED if not n.startswith("apps/")]:
         dst = os.path.join(rig.shell_dir, name)
-        if os.path.isdir(dst):
-            shutil.rmtree(dst)
-        elif os.path.dirname(name):
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copytree(os.path.join(share, name), dst) if name != "shell.qml" else shutil.copyfile(os.path.join(share, name), dst)
+        shutil.rmtree(dst)
+        shutil.copytree(os.path.join(share, name), dst, symlinks=True)
+    shutil.copyfile(os.path.join(share, "shell.qml"), os.path.join(rig.shell_dir, "shell.qml"))
     for d, _, fs in os.walk(rig.shell_dir):
         os.chmod(d, stat.S_IRWXU)
         for f in fs:

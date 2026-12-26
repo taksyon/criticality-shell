@@ -98,7 +98,7 @@ def check_timed_comes_back_with_its_time_left(rig):
         assert rig.probe("KeepAwake.until") == data["until"], rig.probe("KeepAwake.until")
         left = data["until"] - now_ms()
         assert 3500000 < left <= 3600000, left
-        assert rig.probe("KeepAwake.remaining(Date.now())") in ("1:00 LEFT", "59M LEFT"), rig.probe("KeepAwake.remaining(Date.now())")
+        assert rig.probe("KeepAwake.remaining(Date.now())") in ("1:00 left", "59m left"), rig.probe("KeepAwake.remaining(Date.now())")
         inhibited(rig, True)
         rig.settle(1.0)
         no_toast(rig)
@@ -116,7 +116,7 @@ def check_until_off_comes_back_on(rig):
         restarted(rig)
         rig.wait_probe("KeepAwake.minutes", -1)
         inhibited(rig, True)
-        assert rig.probe("KeepAwake.remaining(Date.now())") == "UNTIL OFF"
+        assert rig.probe("KeepAwake.remaining(Date.now())") == "Until off"
         rig.settle(1.5)
         assert rig.probe("KeepAwake.minutes") == -1
         no_toast(rig)
@@ -231,7 +231,7 @@ def check_longer_than_one_wait_runs_out_on_time(rig):
     try:
         rig.ipc("keepAwake", "set", "1500")
         rig.wait_probe("KeepAwake.minutes", 1500)
-        assert rig.probe("KeepAwake.remaining(Date.now())") in ("25:00 LEFT", "24:59 LEFT"), rig.probe("KeepAwake.remaining(Date.now())")
+        assert rig.probe("KeepAwake.remaining(Date.now())") in ("25:00 left", "24:59 left"), rig.probe("KeepAwake.remaining(Date.now())")
         assert json.loads(text(rig))["minutes"] == 1500, text(rig)
         rig.probe("KeepAwake.longest = 3000")
         start = time.monotonic()
