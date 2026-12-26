@@ -307,9 +307,11 @@ def check_app_has_every_service_it_names():
 # what an app's code names that is not there in an app, in functions nothing
 # of an app calls: (service, member, the file that names it)
 NEVER_IN_AN_APP = {
-    # Fuel handling's own: its window, and a file opened from it
+    # Fuel handling's own: its window, and a file opened from it; and a
+    # link followed (Files.follow: the assistant's, the reader's)
     ("Windows", "summon", "services/Files.qml"),
     ("Procedures", "show", "services/Files.qml"),
+    ("Procedures", "reveal", "services/Files.qml"),
 }
 
 

@@ -50,7 +50,8 @@ TOP = """(function(p) {
         }
         n++;
     }
-    return {row: i, edit: -1, from: 0, to: 0, into: Math.round(at - row.y), words: ''};
+    // (under its words: how far from its foot)
+    return {row: i, edit: -1, from: 0, to: 0, into: Math.round(row.y + row.height - at), words: ''};
 })(%s)"""
 VIEW = "(function(v) { return {y: v.contentY - v.originY, end: Math.max(0, v.contentHeight - v.height), stick: v.stick, held: v.held !== null, width: v.columnWidth}; })(%s.view)"
 
