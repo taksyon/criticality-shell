@@ -287,7 +287,9 @@ as it was left. `setup()` floats
 them until the shell says otherwise; the shell switches that rule over
 `hyprctl eval`, as it starts and again after each config reload, so it
 needs the Lua config (with hyprland.conf, write a `windowrule` for class
-`org.quickshell` yourself). A window that has to come over the darkroom
+`org.quickshell` yourself). A rule of your own that floats that class by a
+tag wins over the shell's, as Hyprland goes over the tag rules again after
+all the others: leave `org.quickshell` out of it. A window that has to come over the darkroom
 (the shift log, handed a shot) is floated as it opens all the same.
 
 The same plugin lets a floating window go when the pointer leaves it
@@ -3732,7 +3734,12 @@ crit-shell ipc call assistant-window toggle   # or open, close, chat, code
 It is a normal window, tiled as it opens or floating with `windows.tile`
 off ([Hyprland](#hyprland)): move it, size it, float or tile it, pin it or
 send it to another workspace as any other. In a wide
-one the conversation keeps to a column down the middle. There is one of it,
+one the conversation keeps to a column down the middle. In a low one
+(tiled with another window over or under it) what stands round the
+conversation draws in, so most of the height is still for reading: the
+tabs go up into the header where they fit, the keys are shorter, and one
+workflow has a line, with how many more there are beside the status.
+There is one of it,
 and it follows you as every [window of an app](#windows-of-the-apps) does:
 asked for
 while it is open on another workspace, it comes to the one in front of you

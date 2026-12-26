@@ -57,7 +57,8 @@ import qs.modules.settings
 // over the rule (`lastTurn`); scrolled up away from it, a key in a lane of its own
 // under the conversation goes back down (endKey). The keys are `strong` ones, to be
 // found at a glance; on the narrowest plate the agents and mode keys keep
-// only a glyph (`bank.compact`).
+// only a glyph (`bank.compact`), and in a low pane all of this draws in
+// (`low`), so most of the height is still for the conversation.
 //
 // A reply finished on another tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
@@ -84,6 +85,13 @@ Item {
     // where it stands: "plate" (out of the frame) or "window"
     property string place: "plate"
     readonly property bool windowed: place === "window"
+    // A low pane (a window tiled with another over or under it, the column
+    // over the editor): what stands round the conversation draws in, so
+    // most of the height is still for reading. The tabs go up into the
+    // header where they fit beside its keys (`tabs.inHead`), the keys and
+    // the gaps are shorter, and the workflows have one line. Judged by the
+    // pane's own height alone, which nothing in it changes.
+    readonly property bool low: height > 0 && height < Tokens.s(560)
     // the window it is in, whose resize holds the conversation's column
     // at its width till it rests (AppWindow.resizing; none on the plate)
     property AppWindow host: null
@@ -1627,6 +1635,7 @@ Item {
     }
 
     // [lock] ASSISTANT ............ 5H · 7D [past] [new] [more]
+    // (in a low pane, the tabs in the name's place)
     // (the rest of the header's keys are behind the more key: headMenu)
     Item {
         id: header
@@ -1670,6 +1679,7 @@ Item {
         }
         Txt {
             objectName: "headTitle"
+            visible: !tabs.inHead
             x: lockKey.visible ? lockKey.x + lockKey.width + Tokens.s(10) : Tokens.s(12)
             width: Math.max(0, usage.x - x - Tokens.s(8))
             elide: Text.ElideRight
@@ -1893,9 +1903,20 @@ Item {
             return room(benchFull) >= Tokens.s(22) ? 0 : room(benchSmall) >= Tokens.s(22) ? 1 : room(benchSmall) >= 0 ? 2 : 3;
         }
 
-        y: header.height + Tokens.s(10)
-        width: parent.width
-        spacing: Tokens.s(8)
+        // In a low pane the tabs are up in the header, in the place of
+        // its name, where the longest name can still be read whole beside
+        // the plan's use and the header's keys; narrower, they keep a row
+        // of their own.
+        readonly property real headFrom: lockKey.visible ? lockKey.x + lockKey.width + Tokens.s(8) : Tokens.s(10)
+        readonly property real headRoom: (usage.visible ? usage.x : headKeys.x) - Tokens.s(10) - headFrom
+        readonly property bool inHead: root.low && headRoom >= (nameRoom + Tokens.s(8)) * 2 + spacing + (root.benchOn ? benchSmall + spacing : 0)
+        readonly property real tall: inHead ? Tokens.s(26) : root.low ? Tokens.s(28) : Tokens.s(38)
+
+        x: inHead ? headFrom : 0
+        // (in the header, level with its keys)
+        y: inHead ? (header.height - tall) / 2 - 1 : header.height + (root.low ? Tokens.s(6) : Tokens.s(10))
+        width: inHead ? headRoom : parent.width
+        spacing: root.low ? Tokens.s(6) : Tokens.s(8)
 
         Txt {
             id: tabWide
@@ -1925,7 +1946,8 @@ Item {
 
             objectName: "chatKey"
             width: tabs.keyWidth
-            height: Tokens.s(38)
+            height: tabs.tall
+            cut: root.low ? Tokens.s(4) : Tokens.s(6)
             strong: true
             text: "CLAUDE"
             icon: tabs.tight > 1 ? "" : "forum"
@@ -1959,7 +1981,8 @@ Item {
             readonly property string othersWant: others.some(c => c.ask !== null) ? "ask" : others.some(c => c.unseen) ? "unseen" : others.some(c => c.busy) ? "busy" : ""
 
             width: tabs.keyWidth
-            height: Tokens.s(38)
+            height: tabs.tall
+            cut: root.low ? Tokens.s(4) : Tokens.s(6)
             strong: true
             // (only a tab's own name is shortened: one of yours is as
             // you wrote it)
@@ -2004,7 +2027,8 @@ Item {
             objectName: "benchKey"
             visible: root.benchOn
             width: tabs.tight > 0 ? tabs.benchSmall : Math.max(implicitWidth, tabs.benchFull)
-            height: Tokens.s(38)
+            height: tabs.tall
+            cut: root.low ? Tokens.s(4) : Tokens.s(6)
             strong: true
             text: tabs.tight > 0 ? "" : "EDITOR"
             icon: "edit_note"
@@ -2044,9 +2068,9 @@ Item {
             liveWidth: view.width
         }
 
-        y: tabs.y + tabs.height + Tokens.s(12)
+        y: tabs.y + tabs.height + (root.low ? Tokens.s(8) : Tokens.s(12))
         width: parent.width
-        height: Math.max(0, foot.y - y - Tokens.s(10))
+        height: Math.max(0, foot.y - y - (root.low ? Tokens.s(6) : Tokens.s(10)))
 
         ListView {
             id: view
@@ -3055,7 +3079,7 @@ Item {
             visible: root.sheet === "" && view.count > 0 && !view.stick && view.contentHeight > listBox.height
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            height: Tokens.s(32)
+            height: root.low ? Tokens.s(26) : Tokens.s(32)
             cut: Tokens.s(4)
             strong: true
             icon: "keyboard_double_arrow_down"
@@ -3381,7 +3405,7 @@ Item {
 
         y: parent.height - height
         width: parent.width
-        spacing: Tokens.s(8)
+        spacing: root.low ? Tokens.s(5) : Tokens.s(8)
 
         // "Are you sure?": agents at work would be cut short (confirming)
         Display {
@@ -3422,7 +3446,7 @@ Item {
                     Key {
                         objectName: "sureYes"
                         width: (sureKeys.width - sureKeys.spacing) / 2
-                        height: Tokens.s(34)
+                        height: bank.tall
                         strong: true
                         text: root.confirming === "close" ? "STOP AND CLOSE" : root.confirming === "ultra" ? "TURN IT OFF" : "STOP ^C"
                         fontSize: Tokens.font.tiny
@@ -3436,7 +3460,7 @@ Item {
                     Key {
                         objectName: "sureNo"
                         width: (sureKeys.width - sureKeys.spacing) / 2
-                        height: Tokens.s(34)
+                        height: bank.tall
                         strong: true
                         text: "KEEP WORKING ESC"
                         fontSize: Tokens.font.tiny
@@ -3499,7 +3523,7 @@ Item {
 
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(34)
+                        height: bank.tall
                         strong: true
                         text: "ALLOW ↵"
                         fontSize: Tokens.font.tiny
@@ -3514,7 +3538,7 @@ Item {
                     // the conversation is started afresh
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(34)
+                        height: bank.tall
                         strong: true
                         text: "ALWAYS"
                         fontSize: Tokens.font.tiny
@@ -3525,7 +3549,7 @@ Item {
                     }
                     Key {
                         width: (askKeys.width - askKeys.spacing * 2) / 3
-                        height: Tokens.s(34)
+                        height: bank.tall
                         strong: true
                         text: "REFUSE ESC"
                         fontSize: Tokens.font.tiny
@@ -3567,15 +3591,17 @@ Item {
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.talk.busy || root.talk.lingering ? "↵ QUEUE · ^C STOP" : "↵ SEND · ⇧↵ LINE"
+                // (a low pane shows one workflow: how many more there are
+                // goes here, not on a line of its own)
+                text: root.low && root.workflows.length > 1 ? "+" + (root.workflows.length - 1) + " MORE · AGENTS" : root.talk.busy || root.talk.lingering ? "↵ QUEUE · ^C STOP" : "↵ SEND · ⇧↵ LINE"
                 label: true
                 color: Colours.surface2
                 font.pixelSize: Tokens.font.tiny
             }
         }
 
-        // the workflows at work: a line each (three at most, then how many
-        // more), its rod filling as its phases go by, the tokens it has
+        // the workflows at work: a line each (three at most, one in a low
+        // pane, then how many more), its rod filling as its phases go by, the tokens it has
         // spent so far and about how long it has left beside it
         // (Assistant.workflowStep); a sweep along the rod for one that
         // says nothing of how far it has got
@@ -3589,7 +3615,7 @@ Item {
                 // (a count, not the rows: the rows are new with every
                 // message, and lines made again would lose their sweep's
                 // place and what is selected in them)
-                model: Math.min(3, root.workflows.length)
+                model: Math.min(root.low ? 1 : 3, root.workflows.length)
 
                 Item {
                     id: flow
@@ -3714,7 +3740,7 @@ Item {
                 }
             }
             Txt {
-                visible: root.workflows.length > 3
+                visible: !root.low && root.workflows.length > 3
                 width: parent.width
                 text: "+" + (root.workflows.length - 3) + " MORE · AGENTS"
                 label: true
@@ -3929,7 +3955,7 @@ Item {
             id: bank
 
             readonly property real small: Tokens.s(42)
-            readonly property real tall: Tokens.s(34)
+            readonly property real tall: root.low ? Tokens.s(28) : Tokens.s(34)
             // the effort key of its own only where the model key keeps
             // room for its name; narrower (the floated window), effort is
             // a part of the model menu
@@ -4141,9 +4167,9 @@ Item {
                 id: well
 
                 width: parent.width - sendKey.width - parent.spacing
-                implicitHeight: Math.min(Tokens.s(150), Math.max(Tokens.s(44), entry.contentHeight + padY * 2 + 2))
+                implicitHeight: Math.min(root.low ? Tokens.s(110) : Tokens.s(150), Math.max(root.low ? Tokens.s(34) : Tokens.s(44), entry.contentHeight + padY * 2 + 2))
                 padX: Tokens.s(10)
-                padY: Tokens.s(8)
+                padY: root.low ? Tokens.s(7) : Tokens.s(8)
 
                 Flickable {
                     id: entryView
@@ -4291,7 +4317,7 @@ Item {
                 objectName: "sendKey"
                 anchors.bottom: parent.bottom
                 width: Tokens.s(48)
-                height: Tokens.s(44)
+                height: root.low ? Tokens.s(34) : Tokens.s(44)
                 strong: true
                 icon: sendKey.stops ? "stop" : "arrow_upward"
                 iconSize: 22
