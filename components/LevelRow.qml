@@ -41,8 +41,11 @@ Row {
         width: Math.max(face.implicitWidth, root.look.touch)
         height: Math.max(face.implicitHeight, root.look.touch)
         activeFocusOnTab: root.look.plain && root.keyed
-        Keys.onSpacePressed: root.struck()
-        Keys.onReturnPressed: root.struck()
+        Keys.enabled: root.look.plain
+        Keys.onPressed: event => {
+            if (Look.struck(event))
+                root.struck();
+        }
 
         // the key's own ground, in the plain look
         Rectangle {

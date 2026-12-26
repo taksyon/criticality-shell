@@ -32,8 +32,19 @@ Item {
     clip: true
     activeFocusOnTab: look.plain
     Keys.enabled: look.plain
-    Keys.onSpacePressed: flip()
-    Keys.onReturnPressed: flip()
+    Keys.onPressed: event => {
+        if (Look.struck(event))
+            flip();
+    }
+    // shut from within (a choice made): the keyboard comes back to the row,
+    // and is not left on a key that is gone from sight and still works
+    onExpandedChanged: {
+        if (expanded || !look.plain)
+            return;
+        for (let i = root.Window.activeFocusItem; i; i = i.parent)
+            if (i === well)
+                root.forceActiveFocus(Qt.OtherFocusReason);
+    }
 
     Behavior on height {
         Anim {
@@ -60,28 +71,16 @@ Item {
         anchors.margins: 2
         round: Look.tileRadius - Tokens.s(5)
     }
-    Icon {
-        id: glyph
-
-        visible: !root.look.plain
-        x: Tokens.s(14)
-        y: (root.head - height) / 2
-        text: root.icon
-        size: 22
-        fill: root.on ? 1 : 0
-        color: root.on ? root.colour : Colours.label
-    }
-    PlainMark {
+    TileMark {
         id: mark
 
-        visible: root.look.plain
-        x: Tokens.s(12)
         y: (root.head - height) / 2
         icon: root.icon
         on: root.on
+        colour: root.colour
     }
     Txt {
-        x: (root.look.plain ? mark.x + mark.width : glyph.x + glyph.width) + root.look.gap
+        x: mark.x + mark.width + root.look.gap
         y: (root.head - height) / 2
         text: root.label
         label: true

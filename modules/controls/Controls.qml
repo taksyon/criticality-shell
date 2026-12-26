@@ -35,6 +35,8 @@ Item {
     property bool atRight: true
 
     property bool isOpen: false
+    onIsOpenChanged: if (!isOpen)
+        plate.letGo()
     property bool pinned: false
     // Held out while the pointer is on what lies over its side frame
     // beside the plate (the service bay's edge, and its rail once out:
@@ -317,14 +319,44 @@ Item {
                     target: plate
                 }
 
+                // how far past its rows it reaches: a sheet's scroll to
+                // its very edge
+                readonly property real halo: root.look.halo
+                readonly property real bleed: root.look.bleed
+
+                // The control the keyboard is on, or was last: brought
+                // into sight, and let go of as the panel shuts, or a key
+                // meant for the next one would press it unseen.
+                property Item held: null
+                readonly property Item focused: Window.activeFocusItem
+                onFocusedChanged: {
+                    let i = focused;
+                    while (i && i !== content)
+                        i = i.parent;
+                    if (!i)
+                        return;
+                    held = focused;
+                    if (!interactive)
+                        return;
+                    const room = halo + root.look.gap;
+                    const top = held.mapToItem(contentItem, 0, 0).y - room;
+                    const bottom = Math.min(top + height, top + held.height + room * 2);
+                    contentY = Math.max(0, Math.min(contentHeight - height, top, Math.max(contentY, bottom - height)));
+                }
+                function letGo(): void {
+                    if (held)
+                        held.focus = false;
+                    held = null;
+                }
+
                 // clear of the far end's gusset, and of the brace under a
                 // plate from the bottom
-                x: (root.atRight ? root.gusset : root.look.clear) + root.gap
-                y: root.gap + (root.fromTop ? root.look.clear : root.brace)
-                width: content.implicitWidth
-                height: root.bodyHeight - root.gap * 2 - root.look.clear
-                contentWidth: content.implicitWidth
-                contentHeight: content.implicitHeight
+                x: (root.atRight ? root.gusset : root.look.clear) + root.gap - halo
+                y: root.gap + (root.fromTop ? root.look.clear : root.brace) - bleed
+                width: content.implicitWidth + halo * 2
+                height: root.bodyHeight - root.gap * 2 - root.look.clear + bleed * 2
+                contentWidth: width
+                contentHeight: content.implicitHeight + bleed * 2
                 clip: contentHeight > height
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
@@ -332,6 +364,8 @@ Item {
                 Column {
                     id: content
 
+                    x: plate.halo
+                    y: plate.bleed
                     spacing: Tokens.s(8)
 
                     Item {
@@ -444,7 +478,7 @@ Item {
                         label: "Rotation lock"
                         checked: Tablet.locked
                         colour: Colours.hazard
-                        onText: root.look.say("Held · ", "Locked, ") + (Tablet.orientation || "normal")
+                        onText: root.look.say("Held · " + (Tablet.orientation || "normal"), "Locked")
                         offText: Config.tablet.autoRotate === "always" || Tablet.tabletMode ? "Turns with the machine" : "Turns in tablet mode"
                         onToggled: c => Tablet.setLocked(c)
                     }
@@ -454,31 +488,28 @@ Item {
                     Item {
                         visible: Tablet.enabled && !Tablet.hasAccel && Tablet.tabletMode && Tablet.output !== ""
                         width: root.rowWidth
-                        height: Tokens.s(48)
+                        height: root.look.head
 
                         Tile {
                             anchors.fill: parent
                         }
-                        Icon {
-                            id: turnIcon
+                        TileMark {
+                            id: turnMark
 
-                            x: Tokens.s(14)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "screen_rotation"
-                            size: 22
-                            color: Colours.label
+                            icon: "screen_rotation"
                         }
                         Txt {
-                            x: turnIcon.x + turnIcon.width + Tokens.s(12)
+                            x: turnMark.x + turnMark.width + root.look.gap
                             anchors.verticalCenter: parent.verticalCenter
                             text: "Rotate"
                             label: true
                             color: root.look.text
-                            font.pixelSize: Tokens.font.tiny
+                            font.pixelSize: root.look.legend
                         }
                         Row {
                             anchors.right: parent.right
-                            anchors.rightMargin: Tokens.s(10)
+                            anchors.rightMargin: root.look.edge
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Tokens.s(6)
 
@@ -521,11 +552,30 @@ Item {
                         Item {
                             id: recKey
 
+                            objectName: "recordKey"
                             x: Tokens.s(12)
                             anchors.verticalCenter: parent.verticalCenter
                             width: root.look.mark
                             height: root.look.mark
+                            activeFocusOnTab: root.look.tabbed
+                            Keys.enabled: root.look.tabbed
+                            Keys.onPressed: event => {
+                                if (Look.struck(event))
+                                    strike();
+                            }
 
+                            function strike(): void {
+                                Sounds.play(Recorder.running ? "lever-off" : "lever-on");
+                                // (out of the way of the region or window picker)
+                                if (!Recorder.running && (Recorder.region || Recorder.window))
+                                    root.close();
+                                Recorder.toggle();
+                            }
+
+                            PlainRing {
+                                on: recKey.activeFocus
+                                round: recKey.width / 2
+                            }
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
@@ -548,13 +598,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play(Recorder.running ? "lever-off" : "lever-on");
-                                    // (out of the way of the region or window picker)
-                                    if (!Recorder.running && (Recorder.region || Recorder.window))
-                                        root.close();
-                                    Recorder.toggle();
-                                }
+                                onClicked: recKey.strike()
                             }
                         }
                         Column {
@@ -562,7 +606,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             // up to the option keys: the text at 1.1 needs it
                             width: recOptions.x - x - 2
-                            spacing: Tokens.s(4)
+                            spacing: root.look.lines
 
                             Txt {
                                 width: parent.width
@@ -587,7 +631,7 @@ Item {
                             id: recOptions
 
                             anchors.right: parent.right
-                            anchors.rightMargin: Tokens.s(10)
+                            anchors.rightMargin: root.look.edge
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Tokens.s(6)
 
@@ -730,6 +774,7 @@ Item {
                                 color: root.look.dim
                                 font.pixelSize: root.look.note
                                 elide: Text.ElideRight
+                                wrapMode: root.look.engraved ? Text.NoWrap : Text.WordWrap
                             }
                         }
                     }

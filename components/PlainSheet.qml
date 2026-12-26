@@ -6,9 +6,12 @@ import qs.services
 
 // The plain look's panel: a rounded sheet with a hairline and a soft
 // shadow, standing clear of the frame. The shadow reaches past it by
-// LookSet's `skirt`, which is to be left free round it.
+// LookSet's `skirt`, which is to be left free round it. A see-through sheet
+// has none: it would show through and darken it, and Hyprland would blur
+// what lies under the shadow too, in a halo round the sheet.
 Item {
     RectangularShadow {
+        visible: Colours.panelOpacity >= 1
         anchors.fill: parent
         radius: Look.sheetRadius
         blur: Tokens.s(24)

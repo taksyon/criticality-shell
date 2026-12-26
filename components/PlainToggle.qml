@@ -51,7 +51,7 @@ Item {
         x: mark.x + mark.width + Look.plain.gap
         anchors.verticalCenter: parent.verticalCenter
         width: (root.inline ? knob.x : root.width) - x - Tokens.s(10)
-        spacing: Tokens.s(2)
+        spacing: Look.plain.lines
 
         Txt {
             width: parent.width

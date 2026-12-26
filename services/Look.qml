@@ -27,6 +27,16 @@ Singleton {
         return reactor;
     }
 
+    // Whether a key going down is the keyboard pressing the control it is
+    // on: Space or Return, and once for each press. Held down it repeats
+    // some 25 times a second, which would throw a switch as often.
+    function struck(event: var): bool {
+        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
+            return false;
+        event.accepted = true;
+        return !event.isAutoRepeat;
+    }
+
     readonly property LookSet reactor: LookSet {}
 
     readonly property LookSet plain: LookSet {
@@ -50,6 +60,8 @@ Singleton {
         skirt: Tokens.s(20)
         pad: Tokens.s(16)
         gap: Tokens.s(10)
+        lines: Tokens.s(2)
+        edge: Tokens.s(12)
         inset: Tokens.s(12)
         group: Tokens.s(12)
         // (wide enough for the longest name on one, at any text size)
@@ -61,6 +73,9 @@ Singleton {
         dot: Tokens.s(16)
         stop: Tokens.s(12)
         touch: Tokens.s(36)
+        halo: Tokens.s(4)
+        bleed: pad - 1 // (inside the hairline)
+        tabbed: true
 
         text: root.text
         dim: root.dim

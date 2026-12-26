@@ -43,8 +43,10 @@ Item {
     // the keyboard's way to it, in the plain look
     activeFocusOnTab: look.plain && enabled
     Keys.enabled: look.plain
-    Keys.onSpacePressed: throwOver()
-    Keys.onReturnPressed: throwOver()
+    Keys.onPressed: event => {
+        if (Look.struck(event))
+            throwOver();
+    }
 
     implicitWidth: look.plain ? (bare ? Tokens.s(44) : look.tile) : bare ? lever.width + Tokens.s(24) : Tokens.s(170)
     // the icon on a line of its own, the legend under it: they never meet

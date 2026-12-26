@@ -46,8 +46,10 @@ Item {
     // the keyboard's way to it, in the plain look
     activeFocusOnTab: look.plain && enabled
     Keys.enabled: look.plain
-    Keys.onSpacePressed: byHand()
-    Keys.onReturnPressed: byHand()
+    Keys.onPressed: event => {
+        if (Look.struck(event))
+            byHand();
+    }
     function byHand(): void {
         Sounds.play("key-down");
         clicked();

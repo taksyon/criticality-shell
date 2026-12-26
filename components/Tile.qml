@@ -5,8 +5,8 @@ import qs.services
 
 // The ground a control or a group of them stands on: a cut-corner plate lit
 // by its lamp, or in the plain look a rounded tile, tinted while it is
-// itself a switch that is on (`tinted`). Only drawn: what is on it takes the pointer and says what
-// it does here (`hovered`, `pressed`).
+// itself a switch that is on (`tinted`). Only drawn: what is on it takes
+// the pointer and says what it does here (`hovered`, `pressed`).
 Item {
     id: root
 

@@ -75,10 +75,17 @@ When every surface is dressed, `of()` is one test and `dressed` goes.
 - a measure or colour by its name: `look.pad`, `look.dim`, `look.note`;
 - `look.say("Aux bus", "")` where the words differ. Words that differ only in
   capitals are written once, as a sentence: `label: true` makes the capitals;
-- `look.joined`, whether the panel grows out of the frame.
+- `look.joined`, whether the panel grows out of the frame;
+- `look.tabbed`, for a control the module draws itself: `activeFocusOnTab`, a
+  `PlainRing`, and `Look.struck(event)` in `Keys.onPressed`, which answers
+  once for each press (a held key repeats).
+
+A panel that can be shut lets go of the control the keyboard was on (`letGo()`
+in Controls), or Space on the next panel would press it unseen; one that
+scrolls brings that control into sight.
 
 Never `look.plain`: that is for `components/`. A module that wants it needs a
-shared part (the control panel gave `Tile`, `FoldTile` and `LevelRow`) or a
+shared part (the control panel gave `Tile`, `TileMark`, `FoldTile` and `LevelRow`) or a
 new name in `LookSet`.
 
 A surface is done when its rig pictures in the reactor look are the same to

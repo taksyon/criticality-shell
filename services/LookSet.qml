@@ -32,6 +32,8 @@ QtObject {
     property real skirt: Math.max(Tokens.s(8), Tokens.border.rounding)
     property real pad: Tokens.s(14) // from a panel's edge to what it holds
     property real gap: Tokens.s(12) // between a control's mark and its words
+    property real lines: Tokens.s(4) // between a control's name and its state
+    property real edge: Tokens.s(10) // from a tile's right end to its keys
     property real inset: 0 // from a fold's edge to what it holds
     property real group: 0 // round loose controls set on a tile together
     property real tile: Tokens.s(170) // a switch's tile: half a row
@@ -41,6 +43,11 @@ QtObject {
     property real dot: Tokens.s(22) // the red cap on the recording key
     property real stop: Tokens.s(14) // and the square it is while it runs
     property real touch: 0 // no key is drawn smaller than this
+    property real halo: 0 // kept free beside what scrolls, for a focus ring
+    property real bleed: 0 // how far into `pad` what scrolls may go
+
+    // Tab goes from control to control, and Space or Return presses one
+    property bool tabbed: false
 
     // ---- colours ----
     property color text: Colours.text
