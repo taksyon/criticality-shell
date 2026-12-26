@@ -31,8 +31,10 @@ library; Linux only.
 """
 
 import atexit
+import contextlib
 import copy
 import fcntl
+import glob
 import hashlib
 import json
 import os
@@ -58,6 +60,8 @@ TREE = ["apps", "assets", "components", "config", "hypr", "modules", "services",
 # the package is built again only when one of these changes
 PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt", "packaging/criticality-reader.desktop",
                   "packaging/criticality.portal", "packaging/criticality-portal.service.in"]
+# the QML the package holds, compiled: what check_compiled.py runs
+PACKAGE_QML = ["shell.qml", "apps", "components", "config", "modules", "services"]
 # the programs a rig needs (nix/rig.nix lists the same)
 TOOLS = ["sway", "swaymsg", "grim", "wtype", "dbus-daemon", "dbus-send"]
 # and what the static checks use
@@ -269,8 +273,10 @@ def _nix_build(expr, link, what):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not os.path.exists(link):
             print("rig: building %s with nix (kept in %s)" % (what, cache_dir()), file=sys.stderr, flush=True)
+            # (held to some of the machine: left to itself a build of the
+            # plugin takes every processor and the memory for as many)
             r = subprocess.run(
-                NIX + ["build", "--impure", "--out-link", link, "--expr", expr],
+                NIX + ["build", "--impure", "--max-jobs", "2", "--cores", "8", "--out-link", link, "--expr", expr],
                 cwd=cache_dir(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             )
             if r.returncode != 0 or not os.path.exists(link):
@@ -278,9 +284,29 @@ def _nix_build(expr, link, what):
     return os.path.realpath(link)
 
 
-def package():
+def qml_differs(share):
+    """The QML and JS files that are not the same in this tree and in a
+    package's shell directory, by path. (An app the package does not
+    install, the grapher's stand-in for the rig, is left out.)"""
+    texts = []
+    for top in (REPO, share):
+        texts.append({})
+        for name in PACKAGE_QML:
+            full = os.path.join(top, name)
+            for f in [full] if os.path.isfile(full) else [os.path.join(d, f) for d, _, fs in os.walk(full) for f in fs]:
+                path = os.path.relpath(f, top)
+                if f.endswith((".qml", ".js")) and (name != "apps" or os.path.exists(os.path.join(share, *path.split(os.sep)[:2]))):
+                    with open(f, "rb") as fh:
+                        texts[-1][path] = fh.read()
+    here, there = texts
+    return sorted(p for p in here.keys() | there.keys() if here.get(p) != there.get(p))
+
+
+def package(own_qml=False):
     """The built package whose wrapper and plugin the shell runs with:
-    $RIG_PKG, or nix/local.nix of this tree built with nix."""
+    $RIG_PKG, or nix/local.nix of this tree built with nix. It is not
+    built again for a QML edit, so the QML in it can be older than the
+    tree's; with own_qml it is the tree's, built again if need be."""
     given = os.environ.get("RIG_PKG")
     if given:
         if not os.path.exists(os.path.join(given, "libexec", "crit-shell")):
@@ -288,7 +314,18 @@ def package():
         return given
     key = _hash_paths(PACKAGE_INPUTS, pkgs_expr())
     expr = "(%s).callPackage %s {}" % (pkgs_expr(), os.path.join(REPO, "nix", "local.nix"))
-    return _nix_build(expr, os.path.join(cache_dir(), "pkg-" + key), "the shell's package")
+    pkg = _nix_build(expr, os.path.join(cache_dir(), "pkg-" + key), "the shell's package")
+    if not own_qml or not qml_differs(os.path.join(pkg, "share", "criticality-shell")):
+        return pkg
+    key = _hash_paths(PACKAGE_INPUTS + PACKAGE_QML, pkgs_expr())
+    link = os.path.join(cache_dir(), "pkg-qml-" + key)
+    pkg = _nix_build(expr, link, "the shell's package with this tree's QML")
+    # (one for every QML edit would pile up: the last few are kept)
+    for old in sorted(glob.glob(os.path.join(cache_dir(), "pkg-qml-*")), key=lambda p: os.lstat(p).st_mtime)[:-4]:
+        if old != link:
+            with contextlib.suppress(OSError):
+                os.remove(old)
+    return pkg
 
 
 def nix_tools_bin():
@@ -800,7 +837,7 @@ class Rig:
 
     def __init__(self, size=(1800, 1125), scale=1, lua=True, config=None, probe=True, network=False, system_bus=False,
                  renderer="pixman", env=None, sway_config=None, start_shell=True, keep=False, shots_dir=None,
-                 ready_timeout=90, attach=None, alarms=False, files=None):
+                 ready_timeout=90, attach=None, alarms=False, files=None, own_qml=False):
         self.size = (int(size[0]), int(size[1]))
         self.scale = scale
         self.lua = bool(lua)
@@ -809,6 +846,7 @@ class Rig:
         self.network = bool(network) or os.environ.get("RIG_NETWORK") == "1"
         self.system_bus = bool(system_bus)
         self.alarms = bool(alarms)
+        self.own_qml = bool(own_qml)
         self.files = dict(files or {})
         self.renderer = renderer
         self.extra_env = dict(env or {})
@@ -945,7 +983,7 @@ class Rig:
         return p
 
     def _start(self):
-        pkg = package()
+        pkg = package(self.own_qml)
         self.pkg = pkg
         need = missing_tools(TOOLS)
         self.tools_bin = nix_tools_bin() if need else ""

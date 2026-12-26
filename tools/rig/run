@@ -792,6 +792,8 @@ def main():
             # the package is built once, before any rig or child starts,
             # and a failed build is said plainly
             rigmod.package()
+            if any((c.options or {}).get("own_qml") for c in checks if not c.static):
+                rigmod.package(own_qml=True)
         if parent:
             broken = run_workers(groups, args, results, counts)
         else:

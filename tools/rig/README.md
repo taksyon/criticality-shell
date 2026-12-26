@@ -146,7 +146,9 @@ What it needs:
   `nix/local.nix` of this tree, built once and kept in
   `~/.cache/criticality-rig` (`$RIG_CACHE`) until something under
   `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` changes. The QML is
-  always the working tree's, so a QML edit needs no build.
+  always the working tree's, so a QML edit needs no build. Only the
+  checks of the compiled QML (`own_qml` below) run the package's own, and
+  have one built whose QML is the tree's when it is not (under a minute).
   `RIG_PKG=/nix/store/...-criticality-shell-...` uses a package you built.
 - sway, grim, wtype, dbus-daemon and dbus-send, and for some checks
   qmllint and wl-copy. When one of the first five is not on PATH
@@ -559,6 +561,7 @@ def check_opens_on_a_section(rig):
 | `alarms` | `False` | `True` leaves the annunciator's board reading the real machine (see below) |
 | `files` | `{}` | files written under the scratch dir before the shell first starts: `{"data/applications/x.desktop": "..."}` |
 | `env`, `sway_config` | | more environment for the shell, more lines for sway (see the safety model for what is refused) |
+| `own_qml` | `False` | the rig's package holds the tree's QML as it is now, built again where it does not: for a check that runs the package's files, not the tree's |
 | `group` | `""` | a name: the file gets a rig of its own, where its options alone would share one with other files |
 | `fresh` | `False` | every check of the file gets a rig of its own |
 | `timeout` | `120` | seconds a check may take |

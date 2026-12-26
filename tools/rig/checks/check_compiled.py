@@ -12,16 +12,17 @@ import shutil
 import stat
 import sys
 
-from rig import on_rig
+from rig import Skip, on_rig, qml_differs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_app_process as ground  # noqa: E402
 import check_editor_process as editor  # noqa: E402
 
-# The shell of these checks is the package's own QML, not the working
-# tree's: the rig builds no package for a QML edit, so an edited tree has
-# files with no compiled ones, and rightly so.
-RIG = {"group": "compiled", "start_shell": False,
+# The shell of these checks is the package's own files. The rig builds no
+# package for a QML edit, so an edited tree has files with no compiled
+# ones, and rightly so; here one is built whose QML is the tree's
+# (own_qml), or these would judge the QML of some build before.
+RIG = {"group": "compiled", "start_shell": False, "own_qml": True,
        "env": {"QT_LOGGING_RULES": "criticality.compiled.debug=true"}}
 
 COMPILED = ("components", "config", "modules", "services", "apps/common")
@@ -73,8 +74,7 @@ def _as_packaged(rig):
     """The rig's copy of the shell made the package's own files, with the
     one time stamp every file of a Nix store has."""
     share = os.path.join(rig.pkg, "share", "criticality-shell")
-    # (all of apps/, links as links: the package may be older than the tree,
-    # whose links can lead to files it has not got)
+    # (all of apps/, links as links)
     for name in ["apps"] + [n for n in COMPILED if not n.startswith("apps/")]:
         dst = os.path.join(rig.shell_dir, name)
         shutil.rmtree(dst)
@@ -113,6 +113,15 @@ def _edit(rig, path, old, new):
     with open(full, "w") as f:
         f.write(text.replace(old, new))
     os.utime(full, (1, 1))
+
+
+def check_the_package_has_this_trees_qml(rig):
+    """The package these checks run is made from the QML as it is in the
+    tree, whatever was built before (unless RIG_PKG names one)."""
+    if os.environ.get("RIG_PKG"):
+        raise Skip("RIG_PKG names the package")
+    differ = qml_differs(os.path.join(rig.pkg, "share", "criticality-shell"))
+    assert not differ, "%d files of the package are not the tree's: %s" % (len(differ), differ[:10])
 
 
 def check_every_file_is_compiled(rig):
