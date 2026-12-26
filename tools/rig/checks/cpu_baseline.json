@@ -107,8 +107,8 @@
     "dashboard_dashboard": {
       "allow": {
         "criticality-ambient": 8,
-        "criticality-core": 60,
-        "criticality-shell": 25
+        "criticality-core": 30,
+        "criticality-shell": 8
       },
       "known": {}
     },

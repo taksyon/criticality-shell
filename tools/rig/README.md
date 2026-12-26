@@ -468,9 +468,15 @@ namespace (`criticality-shell` is the frame, `criticality-ambient` the
 small windows of what never stops, `criticality-core` the dashboard's
 core), `set_title` each window, `get_lock_surface` the lock; the
 `wl_surface.commit` lines are counted per surface over three seconds in
-the states marked `commits=True`. The log costs the shell about a tenth
-more time with the dashboard down, which is why it is a rig of its own
-and its CPU numbers are not used. Which surface commits, and none
+the states marked `commits=True`, once the shell's start is over: the
+wallpaper and the edges' own surfaces, which draw once and then stay as
+they are, have been quiet for three seconds (waited for no longer than
+twenty). A state that fails is counted again, for ten seconds, and has to
+fail twice: what happened once is let go, what comes back is not. The usual
+reason for one commit of every surface at once is an animation that
+started somewhere: Qt then draws every window of the process again. The
+log costs the shell about a tenth more time with the dashboard down,
+which is why it is a rig of its own and its CPU numbers are not used. Which surface commits, and none
 against some in a still state, are the same on any machine; the rate of
 a surface that animates is capped by the rig's 60 Hz and its software
 drawing, so those are allowed loosely. Sway's IPC has no frame counters,
@@ -481,7 +487,10 @@ reaches Quickshell's window proxy, not the QQuickWindow).
 the default of 20 gives on a quiet machine. Left alone the ambient tick
 follows the machine's load (`services/Pulse.qml`), which in a rig is the
 rig's own software drawing and whatever else runs: the idle desktop then
-woke 45 to 85 times a second from one run to the next. The lock is given
+woke 45 to 85 times a second from one run to the next. `plant.tempWarn` is
+set out of reach: a busy laptop goes over its real limit for a moment now
+and then, and the bar's core fading to its scram look and back is a burst
+in whatever state is being measured. The lock is given
 no fingerprint reader and no camera.
 
 **What it cannot measure.**

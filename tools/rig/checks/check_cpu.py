@@ -157,7 +157,11 @@ from rig import REPO, Gone, KnownBug, Skip, static  # noqa: E402
 # load (services/Pulse.qml), and in a rig that load is the rig's own
 # drawing in software and whatever else the machine is doing: the idle
 # desktop then woke 45 to 85 times a second from one run to the next.
-RIG = {"group": "cpu", "alone": True, "timeout": 180, "config": {"appearance": {"ambientFps": 5}}}
+# plant.tempWarn is out of reach for the same reason: a busy laptop goes
+# over the real limit for a moment now and then, and each time the bar's
+# core fades to its scram look and back, at the full rate, and as that
+# starts every surface of the shell commits once (START, below).
+RIG = {"group": "cpu", "alone": True, "timeout": 180, "config": {"appearance": {"ambientFps": 5}, "plant": {"tempWarn": 500}}}
 
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cpu_baseline.json")
 BASELINE_REL = os.path.relpath(BASELINE, REPO)
@@ -175,6 +179,16 @@ QUIET = 100.0
 BUSY = 100.0 * max(1, (os.cpu_count() or 4) * 3 // 8)
 # how long the commits of a state are counted for, in seconds
 COMMIT_SECONDS = 3.0
+# and once more, for this long, where that failed (counted)
+LOOK_AGAIN = 10.0
+# The surfaces that draw once and then stay as they are. While the shell
+# comes up they commit again and again: sway sends every layer surface its
+# size anew as another comes up, and Qt draws every window of a process
+# again as an animation starts in one. The start is over once they have been
+# quiet for START_QUIET seconds; START_LIMIT is the longest it is waited for.
+START = ("criticality-exclusion", "criticality-wallpaper")
+START_QUIET = 3.0
+START_LIMIT = 20.0
 CLASSES = ("gui", "render", "llvmpipe", "other")
 # what is kept of a state: the median of each over its windows
 NUMBERS = CLASSES + ("shell", "sway", "wake", "rest", "work")
@@ -1177,6 +1191,9 @@ class Wire:
         self.name = {}
         self.role = {}
         self.counts = {}
+        # whether the shell's start came to an end; None before it was
+        # waited for (start_over)
+        self.started = None
 
     def label(self, surface):
         return self.name.get(surface, "a surface with no role")
@@ -1235,6 +1252,47 @@ class Wire:
             for raw in lines:
                 self.feed(raw.decode("utf-8", "replace"))
         return dict(self.counts)
+
+
+def start_over(wire, now=time.monotonic, sleep=time.sleep):
+    """Wait, once a shell, until its start is over (START): on a busy
+    machine the last of it came five seconds in, inside a state's window.
+    A surface that never stops is not waited for past START_LIMIT, and is
+    then counted like any other. Returns whether it did stop."""
+    if wire.started is None:
+        began = quiet = now()
+        while wire.started is None:
+            counts = wire.read_to(os.path.getsize(wire.path))
+            if any(counts.get(s) for s in START):
+                quiet = now()
+            if now() - quiet >= START_QUIET:
+                wire.started = True
+            elif now() - began >= START_LIMIT:
+                wire.started = False
+            else:
+                sleep(0.1)
+    return wire.started
+
+
+def counted(name, wire, now=time.monotonic, sleep=time.sleep):
+    """(rates, status, text): the commits of the state that is up. A
+    failure has to hold, as the CPU's do: it is counted again, and longer,
+    so what happened once is gone and what comes back every ten seconds or
+    oftener is there again."""
+    def look(seconds):
+        wire.read_to(os.path.getsize(wire.path))
+        began = now()
+        sleep(seconds)
+        counts = wire.read_to(os.path.getsize(wire.path))
+        took = now() - began
+        rates = {k: round(v / took, 2) for k, v in counts.items()}
+        return (rates,) + commit_verdict(name, rates, took)
+    rates, status, text = look(COMMIT_SECONDS)
+    if status != "FAIL":
+        return rates, status, text
+    first = text
+    rates, status, text = look(LOOK_AGAIN)
+    return rates, status, text + (" (counted twice: it failed both times)" if status == "FAIL" else " (counted twice: before, it failed: %s)" % first)
 
 
 _wires = {}
@@ -1787,16 +1845,12 @@ def _commit_check(state):
         if rig.dir in _locked and not state.lock:
             raise Skip("this rig was locked by a check before, and a rig cannot be unlocked")
         wire = wire_of(rig)
+        if not start_over(wire):
+            print("  the start was not over after %g s: %s went on committing" % (START_LIMIT, " or ".join(START)))
         with state.scene(rig):
             time.sleep(state.settle)
-            wire.read_to(os.path.getsize(rig.shell_log))
-            began = time.monotonic()
-            time.sleep(COMMIT_SECONDS)
-            counts = wire.read_to(os.path.getsize(rig.shell_log))
-            seconds = time.monotonic() - began
+            rates, status, text = counted(state.name, wire)
         assert wire.name, "no surface in the shell's log: is WAYLAND_DEBUG=client still what libwayland reads?"
-        rates = {k: round(v / seconds, 2) for k, v in counts.items()}
-        status, text = commit_verdict(state.name, rates, seconds)
         COMMIT_ROWS.append((state, rates, commit_rules(state.name)[0], status))
         append_history({"kind": "commits", "state": state.name, "commits": rates, "verdict": status})
         if status == "XFAIL":
@@ -2153,6 +2207,64 @@ def _flat(text):
     """Printed text without its line breaks: prose is wrapped to the
     terminal, so a phrase can be broken anywhere."""
     return " ".join(text.split())
+
+
+@static
+def check_cpu_commits_wait_for_the_start():
+    """The commit checks on a made-up protocol log and clock: the bursts of
+    a shell coming up are waited out, one that happens once is not a
+    failure, and a surface that goes on committing is one, however the
+    start is waited for."""
+    names = {10: "criticality-wallpaper", 11: "criticality-exclusion", 12: "criticality-exclusion", 13: "criticality-exclusion",
+             14: "criticality-exclusion", 15: "criticality-ambient"}
+
+    class Log:
+        """Every surface commits at each of those times (`more` holds
+        times without an end), as the clock is slept past them."""
+
+        def __init__(self, path, bursts=(), every=0.0, first=0.0):
+            self.path, self.at = path, 0.0
+            self.due = sorted(list(bursts) + ([first + every * n for n in range(int(200 / every))] if every else []))
+            with open(path, "w") as f:
+                for n, (oid, name) in enumerate(names.items()):
+                    f.write('[10:00:00.000001] {Default Queue}  -> zwlr_layer_shell_v1#5.get_layer_surface(new id zwlr_layer_surface_v1#%d, '
+                            'wl_surface#%d, wl_output#4, 2, "%s")\n' % (20 + n, oid, name))
+
+        def now(self):
+            return self.at
+
+        def sleep(self, seconds):
+            self.at += seconds
+            with open(self.path, "a") as f:
+                while self.due and self.due[0] <= self.at:
+                    self.due.pop(0)
+                    f.writelines("[10:00:01.000001] {mesa egl surface queue}  -> wl_surface#%d.commit()\n" % oid for oid in names)
+
+        def run(self, settle, wait=True):
+            wire = Wire(self.path)
+            over = start_over(wire, self.now, self.sleep) if wait else None
+            self.sleep(settle)
+            return (over,) + counted("popout_clock", wire, self.now, self.sleep)[1:]
+
+    base = _made_up()
+    base["commits"] = {"popout_clock": {"allow": {"criticality-ambient": 8}, "known": {}}}
+    with _pretend(base) as tmp:
+        path = os.path.join(tmp, "shell.log")
+        start = (0.1, 0.9, 2.4, 5.0)
+        over, status, text = Log(path, start).run(1.5)
+        assert (over, status) == (True, "PASS") and "twice" not in text, ("the start's last burst was counted", over, status, text)
+        # (not waited for, it is in the window: what the wait is for)
+        _, status, text = Log(path, start).run(3.0, wait=False)
+        assert status == "PASS" and "before, it failed: criticality-exclusion" in text, (status, text)
+        # one that comes once, long after the start
+        over, status, text = Log(path, start + (11.0,)).run(1.5)
+        assert (over, status) == (True, "PASS") and "counted twice: before" in text, (over, status, text)
+        # what goes on is never waited out, nor let off the second time
+        for every in (0.5, 2.0):
+            over, status, text = Log(path, start, every).run(1.5)
+            assert (over, status) == (False, "FAIL") and "both times" in text, (every, over, status, text)
+        over, status, text = Log(path, start, 9.0, first=10.0).run(1.5)
+        assert (over, status) == (True, "FAIL") and "criticality-wallpaper" not in text and "criticality-exclusion" in text, (over, status, text)
 
 
 @static
