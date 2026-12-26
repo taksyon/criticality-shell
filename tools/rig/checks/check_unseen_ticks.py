@@ -8,7 +8,7 @@ start; the default settings are parsed once, not at every save; the clock
 goes by the second only for whoever shows the seconds; the plant is sampled
 slower with nobody at the machine; what was left open stops behind dark
 screens; the clock is right again after a sleep; the core monitor redraws
-the frame a few times a second at most;
+the frame a few times a second at most, and the dashboard no other window;
 and the lock steps once a second while it is left alone, and not at all
 with the screens off."""
 
@@ -338,6 +338,33 @@ def check_low_battery_rests_unseen(rig):
         assert seen() == {True}, "a low battery flashes with the screens off"
     finally:
         rig.probe("Idle.screensOff = false")
+
+
+@on_rig(group="unseen-lock", env={"WAYLAND_DEBUG": "client"},
+        config={"appearance": {"ambientFps": 5}, "plant": {"tempWarn": 500}, "lock": {"fingerprint": False, "face": False}})
+def check_dashboard_redraws_no_other_window(rig):
+    """The dashboard down on its first page: a sample of the plant starts no
+    animation, there or on the pages slid out of view (their dials swung,
+    unseen, for 0.7 s of every two). Each has the frame redrawn at the full
+    rate and, as it starts, every other window of the shell once: the
+    wallpaper and the edges' own."""
+    wire = Wire(rig.shell_log)
+    rig.ipc("dashboard", "open", "dashboard")
+    try:
+        rig.wait_plate("dashboard", True)
+        time.sleep(3)
+        for _ in range(3):
+            wire.read_to(os.path.getsize(rig.shell_log))
+            time.sleep(7)
+            counts = wire.read_to(os.path.getsize(rig.shell_log))
+            others = counts.get("criticality-wallpaper", 0) + counts.get("criticality-exclusion", 0)
+            if others == 0:
+                break
+    finally:
+        rig.ipc("dashboard", "close")
+        rig.wait_plate("dashboard", False)
+    assert others == 0, "in seven seconds of the dashboard the wallpaper and the edges commit %d times: %s" % (others, counts)
+    return "the frame commits %.1f times a second" % (counts.get("criticality-shell", 0) / 7)
 
 
 @on_rig(group="unseen-lock", env={"WAYLAND_DEBUG": "client"},

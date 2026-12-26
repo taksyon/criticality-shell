@@ -215,6 +215,7 @@ Item {
                 spacing: Tokens.s(10)
 
                 Dial {
+                    animate: root.live
                     value: Plant.power * 100
                     warn: Config.plant.loadWarn * 100
                     readout: Math.round(Plant.power * 100)
@@ -224,6 +225,7 @@ Item {
                     colour: root.cpuColour
                 }
                 Dial {
+                    animate: root.live
                     value: Plant.temperature
                     to: Config.plant.tempMax
                     warn: Plant.tempWarn
@@ -235,6 +237,7 @@ Item {
                     dim: !Plant.hasTemperature
                 }
                 Dial {
+                    animate: root.live
                     value: Plant.monitor.memUsed / root.gib
                     to: Math.max(1, Plant.monitor.memTotal / root.gib)
                     warn: Plant.monitor.memTotal / root.gib * 0.9
@@ -245,6 +248,7 @@ Item {
                     colour: root.memColour
                 }
                 Dial {
+                    animate: root.live
                     value: Plant.monitor.swapUsage * 100
                     warn: 60
                     readout: Plant.monitor.swapTotal > 0 ? Math.round(Plant.monitor.swapUsage * 100) : "—"
@@ -255,6 +259,7 @@ Item {
                     dim: Plant.monitor.swapTotal <= 0
                 }
                 Dial {
+                    animate: root.live
                     readonly property bool on: root.gpu?.state === "active" && root.gpu.busy >= 0
                     value: on ? root.gpu.busy : 0
                     warn: 90
@@ -266,6 +271,7 @@ Item {
                     dim: !on
                 }
                 Dial {
+                    animate: root.live
                     readonly property bool on: root.gpu?.state === "active" && root.gpu.temp >= 0
                     value: on ? root.gpu.temp : 0
                     to: 100
@@ -414,6 +420,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "C" + channel.index.toString().padStart(2, "0")
                                     label: true
+                                    fades: root.live
                                     color: channel.hot ? Colours.accent : Colours.engraving
                                     font.pixelSize: Tokens.font.tiny
                                     font.letterSpacing: 0.5
@@ -444,6 +451,7 @@ Item {
                                     width: Tokens.font.px(30)
                                     horizontalAlignment: Text.AlignRight
                                     text: Math.round(channel.load * 100) + "%"
+                                    fades: root.live
                                     color: channel.hot ? Colours.accent : root.cpuColour
                                     font.pixelSize: Tokens.font.tiny
                                 }
@@ -475,6 +483,10 @@ Item {
                                     height: rods.height - Tokens.s(3) - rodLabel.height
                                     cells: 12
                                     gap: 1
+                                    // (slid out of view, each sample would
+                                    // still have the whole window redrawn
+                                    // at the full rate for the fades)
+                                    animate: root.live
                                     value: cores.load[index] ?? 0
                                     colour: (cores.load[index] ?? 0) > Config.plant.loadWarn ? Colours.accent : root.cpuColour
                                 }

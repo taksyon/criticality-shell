@@ -20,6 +20,10 @@ Item {
     property string tag
     property color colour: Colours.coolant
     property bool dim: false
+    // the needle swings to a new reading and the figure's colour fades; off
+    // where nobody sees it (a page of the dashboard slid out of view is
+    // still `visible`)
+    property bool animate: true
     property real shown: value
 
     implicitWidth: Tokens.s(132)
@@ -29,7 +33,7 @@ Item {
     Behavior on shown {
         // only while shown: an animation runs (and redraws the whole
         // window, every frame) even for an item nobody can see
-        enabled: root.visible
+        enabled: root.visible && root.animate
         Anim {
             duration: 700 * Tokens.anim.speed
         }
@@ -61,6 +65,7 @@ Item {
             id: reading
 
             text: root.readout
+            fades: root.animate
             color: dial.hot ? Colours.hazard : Colours.bright
             font.pixelSize: Tokens.font.px(17)
             font.weight: Font.Bold

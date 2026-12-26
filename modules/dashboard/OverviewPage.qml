@@ -324,6 +324,7 @@ Item {
                             }
                             Txt {
                                 text: Plant.keff.toFixed(3)
+                                fades: false
                                 color: Plant.regimeColour
                                 font.pixelSize: Tokens.font.px(26)
                                 font.weight: Font.Bold
@@ -333,6 +334,12 @@ Item {
                             width: parent.width
                             height: Tokens.s(6)
                             cells: 18
+                            // (no fade a cell, nor of the figure above: at
+                            // each sample that is a run of full-rate frames
+                            // over the whole window, and as it starts Qt
+                            // draws every other window of the shell again,
+                            // the wallpaper with them)
+                            animate: false
                             value: Plant.power
                             colour: Plant.regimeColour
                         }
