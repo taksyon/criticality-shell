@@ -4,7 +4,9 @@
 # assistant-host.py run) is killed before it has said a word, once the job
 # is on record: the shell can't tell then whether claude was started.
 # checks/check_assistant_delivery.py sets it as CRITICALITY_PYTHON. Only
-# while the file relay-gone is in $XDG_RUNTIME_DIR; else it is python3.
+# while the file relay-gone is in $XDG_RUNTIME_DIR. While relay-short is
+# there, a relay that takes a job up again passes on as many lines as that
+# file says and is killed. Else it is python3.
 case " $* " in
 *"/assistant-host.py run "*)
     if [ -e "$XDG_RUNTIME_DIR/relay-gone" ]; then
@@ -13,6 +15,17 @@ case " $* " in
             sleep 0.02
         done
         kill -9 $!
+        kill -9 $$
+    fi
+    ;;
+*"/assistant-host.py attach "*)
+    if [ -e "$XDG_RUNTIME_DIR/relay-short" ]; then
+        said="$XDG_RUNTIME_DIR/relay-said.$$"
+        python3 "$@" </dev/null >"$said" 2>/dev/null &
+        sleep 0.7
+        kill -9 $!
+        head -n "$(cat "$XDG_RUNTIME_DIR/relay-short")" "$said"
+        rm -f "$said"
         kill -9 $$
     fi
     ;;

@@ -3627,7 +3627,8 @@ journal from its first line, so it ends up as if it had never gone:
   all, so that nothing is sent twice. One with a large picture (over
   about 190 kB) is not kept whole on disk: the conversation then says
   "may not have been sent", with its words, for you to look and send it
-  again;
+  again. The same is said of any message where the shell could not read
+  the job's journal to its end, or it was stopped before it had;
 - a reply that finished while no shell was there: it is on the
   conversation, as a new message with its notification;
 - what was unread: a reply you had not looked at is still a new message,

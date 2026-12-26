@@ -640,7 +640,7 @@ Singleton {
         if (lost !== "")
             return "the folder " + lost + " of " + dest.title.toLowerCase() + " is not there";
         // (Channel.deliver: queued in a turn, or with the CLI on its way out)
-        const waits = dest.busy || ((dest.proc.running || dest.proc.attaching) && !dest.input);
+        const waits = dest.busy || ((dest.proc.running || dest.proc.attaching || dest.proc.due) && !dest.input);
         const said = "Passed on by the user from " + (src.tools ? "the " + src.name + " tab" : "the Claude chat tab") + ":\n\n" + text.trim();
         if (!dest.receive(said))
             return "refused: " + dest.title.toLowerCase() + " can't take a message now";
@@ -2379,6 +2379,7 @@ Singleton {
 
         // start the process: claude itself, or the relay of a job
         function run(command: var): void {
+            proc.due = false;
             proc.framed = job !== null;
             proc.hello = false;
             proc.over = false;
@@ -2443,8 +2444,9 @@ Singleton {
 
         // The journal is caught up with: from here on records are news.
         // What the shell before this one had decided and may not have got
-        // to say is said now.
-        function caughtUp(): void {
+        // to say is said now. (`whole` false: its relay keeps going away,
+        // and the rest of the journal has not been read.)
+        function caughtUp(whole = true): void {
             if (!replaying)
                 return;
             // No more rows than a restart ever brought back (dump): the
@@ -2460,7 +2462,7 @@ Singleton {
                 if (job)
                     job.base = Math.max(0, job.base - over);
             }
-            recover();
+            recover(whole);
             replaying = false;
             kept = null;
             lines = {};
@@ -2469,8 +2471,18 @@ Singleton {
             flush();
             if (!input && proc.running)
                 proc.write("C\n");
-            if (stopped && busy)
+            if (stopped && busy) {
                 kill.restart();
+            } else if (stopped) {
+                // (the turn was stopped with these waiting, and claude has
+                // not gone on to them: as finish does. One typed since the
+                // shell came back, with claude gone, starts the next.)
+                const waiting = queue.filter(e => proc.running || heard[e.id]);
+                queue = queue.filter(e => !waiting.includes(e));
+                unsent(waiting);
+                if (waiting.length > 0 && proc.running)
+                    end();
+            }
             // What is still to be answered or read is said again: the
             // notifications of the shell before this one went with it
             // (it is its own notification server), and rewind took back
@@ -2489,14 +2501,15 @@ Singleton {
         // went, and is not in the journal: the host never had it, or has
         // yet to read it (journaled). It waits until claude has left, as
         // one sent then does: by that time it is known which. One whose
-        // line is not kept is only said. (One in `queue` was sent through
-        // the relay that is there now.)
-        function recover(): void {
+        // line is not kept is only said, and so is each where the journal
+        // was not read to its end. (One in `queue` was sent through the
+        // relay that is there now.)
+        function recover(whole: bool): void {
             const back = [];
             for (const e of job?.sent ?? []) {
                 if (e.taken || e.hosted || heard[e.id] || queue.some(q => q.id === e.id) || later.some(q => q.id === e.id))
                     continue;
-                const line = e.line ?? lines[e.id];
+                const line = whole ? e.line ?? lines[e.id] : undefined;
                 if (line)
                     back.push({
                         id: e.id,
@@ -2751,6 +2764,10 @@ Singleton {
         // nothing to it.
         function end(): void {
             if (job) {
+                // (the journal goes with the job: what was sent and has not
+                // come by in it yet can't be told any more)
+                if (replaying)
+                    unsent(job.sent.filter(e => !e.taken && !queue.some(q => q.id === e.id)), "may not have been sent: ");
                 Quickshell.execDetached(root.host.concat(["stop", "--forget", "--key", key, "--id", job.id]));
                 job = null;
             }
@@ -2783,7 +2800,9 @@ Singleton {
         function send(text: string): bool {
             const said = text.trim();
             const sent = attachments;
-            if ((said === "" && sent.length === 0) || reading.length > 0 || folderGone())
+            // (not before the files are read: the job they name would take the
+            // place of this one's)
+            if (!root.loaded || (said === "" && sent.length === 0) || reading.length > 0 || folderGone())
                 return false;
             const e = root.timed("making a message", () => make(said, sent));
             attachments = [];
@@ -2797,7 +2816,7 @@ Singleton {
         // was attached to
         function receive(text: string): bool {
             const said = text.trim();
-            if (said === "" || folderGone())
+            if (!root.loaded || said === "" || folderGone())
                 return false;
             deliver(make(said, []));
             return true;
@@ -2825,7 +2844,7 @@ Singleton {
         }
 
         function deliver(e: var): void {
-            if (!proc.running && !proc.attaching) {
+            if (!proc.running && !proc.attaching && !proc.due) {
                 launch([e]);
             } else if (!input) {
                 // (leaving after its reply: the next one has it)
@@ -2865,12 +2884,25 @@ Singleton {
 
         // queued, and now never to be read (stopped, or the CLI gone):
         // the words are kept on the log, to send again
-        function unsent(): void {
-            const lost = queue.concat(later);
-            queue = [];
-            later = [];
+        function unsent(some = null, word = "not sent: "): void {
+            const lost = some ?? queue.concat(later);
+            if (!some) {
+                queue = [];
+                later = [];
+            }
             for (const e of lost)
-                add("note", "not sent: " + e.shown);
+                add("note", word + String(e.shown ?? ""));
+        }
+
+        // what waited for claude to leave starts the next one
+        function startNext(): void {
+            if (!proc.due)
+                return;
+            proc.due = false;
+            const next = later;
+            later = [];
+            if (next.length > 0)
+                launch(next);
         }
 
         // a turn under way: sent, or begun by the CLI itself (`own`: the
@@ -3213,12 +3245,15 @@ Singleton {
             // turn of its own, whose result shuts it.
             // The same with messages waiting on it: it begins a turn for
             // the next (and if it doesn't, is let go: settle).
-            if (stopped && queue.length + later.length > 0) {
+            // (In a journal's past neither is known yet: claude may have
+            // gone on to them, and what is in `later` may have been said
+            // after the stop. caughtUp sees to it.)
+            if (stopped && !replaying && queue.length + later.length > 0) {
                 unsent();
                 if (proc.running)
                     end();
             }
-            held = !stopped && proc.running && (background.length > 0 || queue.length > 0);
+            held = proc.running && (stopped ? replaying && queue.length > 0 : background.length > 0 || queue.length > 0);
             if (!held) {
                 ask = null;
                 shutInput();
@@ -3265,6 +3300,7 @@ Singleton {
             held = false;
             queue = [];
             later = [];
+            proc.due = false;
             settle.stop();
             unseen = false;
             busy = false;
@@ -3400,6 +3436,10 @@ Singleton {
             // and not caught up yet; how often one went before its time
             property bool attaching: false
             property int retries: 0
+            // a process is to be started on the next turn of the event
+            // loop: what is sent until then waits (a key pressed as claude
+            // left would start one of its own, and one of the two be lost)
+            property bool due: false
             // the journal's first message to claude has gone by (replay)
             property bool first: false
             // the replies this process has finished
@@ -3448,6 +3488,8 @@ Singleton {
                         root.hostFailed = true;
                         ch.job = null;
                         ch.errors = "";
+                        ch.input = false;
+                        proc.due = true;
                         Qt.callLater(ch.run, proc.direct);
                         // (with no job it is the log that has the message)
                         root.save();
@@ -3473,11 +3515,17 @@ Singleton {
                 }
                 // (a job that had ended before the shell came back)
                 if (ch.replaying)
-                    ch.caughtUp();
+                    ch.caughtUp(proc.over || proc.ended);
                 // (a job that is over: its files go once this is kept)
                 if (proc.framed && ch.job && (proc.over || proc.ended)) {
                     Qt.callLater(ch.forgetJob, ch.job.id);
                     ch.job = null;
+                }
+                // (one whose relay is not to be had is still at work: what
+                // was given to it is with claude, or may be)
+                if (ch.job) {
+                    ch.unsent(ch.queue, "may not have been sent: ");
+                    ch.queue = [];
                 }
                 ch.orphan();
                 ch.settle.stop();
@@ -3487,13 +3535,15 @@ Singleton {
                 // sent as it left (or it never took up) starts the next.
                 if (!ch.busy) {
                     ch.ask = null;
-                    const next = ch.queue.concat(ch.later);
+                    ch.input = false;
+                    ch.later = ch.queue.concat(ch.later);
                     ch.queue = [];
-                    ch.later = [];
-                    if (next.length > 0)
-                        Qt.callLater(ch.launch, next);
-                    else
+                    if (ch.later.length > 0) {
+                        proc.due = true;
+                        Qt.callLater(ch.startNext);
+                    } else {
                         root.saveLive();
+                    }
                     return;
                 }
                 // gone without a result

@@ -1030,8 +1030,10 @@ def pump(sock):
     nothing."""
     try:
         for line in sys.stdin.buffer:
-            if line.startswith(b"I ") or line.rstrip(b"\n") == b"C":
-                sock.sendall(line if line.endswith(b"\n") else line + b"\n")
+            # (a last line with no end is one the shell died in the middle
+            # of writing, a long one: claude would leave over half a line)
+            if line.endswith(b"\n") and (line.startswith(b"I ") or line == b"C\n"):
+                sock.sendall(line)
     except (OSError, ValueError):
         pass
 
@@ -1173,8 +1175,9 @@ def relay(args):
             first = []
             while len(first) < args.first:
                 line = sys.stdin.buffer.readline()
-                if not line:
-                    # (the shell went before it had said what to start on)
+                if not line.endswith(b"\n"):
+                    # (the shell went before it had said what to start on,
+                    # or in the middle of saying it)
                     return NO_HOST
                 if line.startswith(b"I "):
                     first.append(line[2:].rstrip(b"\n") + b"\n")
@@ -1198,10 +1201,21 @@ def relay(args):
         # relay that started it went in the middle of that: the first lines
         # or the journal are there then)
         end = time.monotonic() + 2.0
+        begun = lambda: any(os.path.exists(stem(d, args.key, args.id) + ext) for ext in (".in", ".log"))
         m = read_meta(stem(d, args.key, args.id) + ".json")
-        while m is None and time.monotonic() < end and any(os.path.exists(stem(d, args.key, args.id) + ext) for ext in (".in", ".log")):
+        while m is None and time.monotonic() < end and begun():
             time.sleep(0.05)
             m = read_meta(stem(d, args.key, args.id) + ".json")
+        if m is None and begun():
+            # (a host that comes after all, on a busy machine, is not to
+            # begin what the shell is told is not there; as `stop` leaves it)
+            try:
+                write_file(stem(d, args.key, args.id) + ".stop", "forget\n")
+            except OSError:
+                pass
+            m = read_meta(stem(d, args.key, args.id) + ".json")
+            if m is not None:
+                take_mark(d, args.key, args.id)
         if m is None:
             return NO_JOB
         if int(m.get("proto", 0)) > PROTO:

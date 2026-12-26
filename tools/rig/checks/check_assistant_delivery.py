@@ -403,6 +403,197 @@ def check_relay_gone_before_it_said_a_word(rig):
         once(rig, since, ["idle 3 all the same"])
 
 
+@on_rig(env={"CRITICALITY_PYTHON": GONE}, group="assistant-delivery-gone")
+def check_relay_that_never_catches_up(rig):
+    """The relay goes away again and again before the end of the journal:
+    what is with claude, or may be past where it was read to, is said, and
+    not sent a second time. The next shell finds it all."""
+    flag = os.path.join(rig.run_dir, "relay-short")
+    with scene(rig):
+        over = lambda: [n for n, r in enumerate(journal(rig, "chat")) if r[0] == "O" and '"type": "result"' in r[2]]
+        # (the late line in the journal after the first reply, or before it)
+        for after in (True, False):
+            rig.probe(host.CLEAR)
+            rig.wait_for(lambda: not strays(rig) and not job_files(rig), 15, what="no job left")
+            since = len(stdin_lines(rig))
+            first = "chain 2 first" if after else "chain 5 first"
+            turn(rig, first)
+            pid = relay(rig)
+            os.kill(pid, signal.SIGSTOP)
+            send(rig, "chat", "second, late")
+            rig.stop_shell("KILL")
+            os.kill(pid, signal.SIGKILL)
+            job = carried(rig, "chat")["job"]
+            if after:
+                rig.wait_for(over, 10, what="the first reply")
+            with second_relay(rig, "chat", job["id"]) as p:
+                hand(rig, p, job["sent"][0]["line"])
+            rig.wait_for(lambda: len(over()) == 2, 15, what="the second reply")
+            # (as far as the first reply, with the hello)
+            with open(flag, "w") as f:
+                f.write(str(over()[0] + 2))
+            try:
+                rig.start_shell(sync=False)
+                note = ["note", "may not have been sent: second, late"]
+                rig.wait_for(lambda: note in rows(rig, "chat") and not state(rig, "chat")["running"], 20, what="it to be said: %s" % rows(rig, "chat"))
+                time.sleep(1.5)
+                assert rows(rig, "chat") == [["you", first], ["claude", "Chain reply to: " + first], note], rows(rig, "chat")
+                once(rig, since, [first, "second, late"])
+            finally:
+                os.unlink(flag)
+            rig.restart_shell("TERM", sync=False)
+            back(rig)
+            rig.wait_for(lambda: idle(rig), 20, what="the job's end")
+            assert [r[1] for r in rows(rig, "chat")] == [first, "Chain reply to: " + first, "second, late", "Chain reply to: second, late"], rows(rig, "chat")
+            once(rig, since, [first, "second, late"])
+
+
+@static
+def check_half_a_line_is_not_passed_on():
+    """A shell killed as it writes a long line leaves half of it in the
+    pipe: claude is not given that, nor started on it."""
+    with host.bench() as b:
+        p = b.run("h1", "chain 1 first", stdout=subprocess.DEVNULL)
+        host.wait_for(lambda: b.journal("h1").of("I"), 10, "the first message")
+        line = ("I " + host.message("x" * 200000, "u-2") + "\n").encode()
+        p.stdin.write(line + line[:100000])
+        p.stdin.close()
+        host.wait_for(lambda: len(b.journal("h1").of("I")) == 2, 10, "the whole line")
+        time.sleep(0.5)
+        assert [json.loads(i)["uuid"] for i in b.journal("h1").of("I")] == ["u-1", "u-2"]
+        p = b.script("run", "--key", "code", "--id", "h2", "--first", "1", "--", sys.executable, "-I", b.fake)
+        p.stdin.write(line[:40])
+        p.stdin.close()
+        assert p.wait(10) == 125 and not b.journal("h2", "code"), p.returncode
+        b.call("stop", "--all", "--forget")
+
+
+@static
+def check_host_too_late_begins_nothing():
+    """A host that is still not there once a relay has looked for it long
+    enough begins nothing after all: the shell has said that the turn is
+    gone, and the message may be sent again."""
+    with host.bench() as b:
+        os.makedirs(b.jobs_dir, mode=0o700)
+        with open(os.path.join(b.jobs_dir, "chat-l1.in"), "w") as f:
+            f.write(host.message("hello") + "\n")
+        p = b.attach("l1")
+        p.communicate(timeout=10)
+        assert p.returncode == 124, p.returncode
+        p = b.script("host", "--key", "chat", "--id", "l1", "--", sys.executable, "-I", b.fake)
+        p.communicate(timeout=10)
+        time.sleep(1)
+        asked = b.asked()
+        b.call("stop", "--all", "--forget")
+        assert asked == [], asked
+
+
+def check_long_message_cut_in_the_middle(rig):
+    """The shell killed with half of a long message in the relay's pipe:
+    claude gets none of it, and the whole of it once, from the next shell."""
+    with scene(rig):
+        since = len(stdin_lines(rig))
+        text = "long " + "y" * 200000
+        turn(rig, "idle 7 first")
+        pid = relay(rig)
+        os.kill(pid, signal.SIGSTOP)
+        # (too long for the probe's own argument)
+        assert rig.probe("Assistant.chat.send('long ' + 'y'.repeat(200000))") is True
+        time.sleep(0.3)
+        rig.stop_shell("KILL")
+        # (it reads what is in the pipe, and goes: its shell is gone)
+        os.kill(pid, signal.SIGCONT)
+        rig.wait_for(lambda: rigmod.start_time(pid) is None, 5, what="the relay to go")
+        time.sleep(0.5)
+        assert len(journal(rig, "chat").of("I")) == 1, [len(i) for i in journal(rig, "chat").of("I")]
+        rig.start_shell(sync=False)
+        back(rig)
+        assert state(rig, "chat")["later"] == 1, state(rig, "chat")
+        # (the rows themselves are too long for one answer of the probe)
+        rig.wait_for(lambda: state(rig, "chat")["rows"] == 4 and idle(rig), 40, what="both replies: %s" % state(rig, "chat"))
+        once(rig, since, ["idle 7 first", text])
+
+
+def check_sent_in_the_instant_claude_leaves(rig):
+    """One message waits for claude to leave, and another is sent after it
+    has left and before the next is started: one claude, with both."""
+    with scene(rig):
+        since = len(stdin_lines(rig))
+        asked = len(rig.claude_calls())
+        turn(rig, "idle 1 first")
+        rig.probe("""(function(c) {
+            c.later = [c.make("chain 1 second", [])];
+            const then = () => {
+                c.proc.exited.disconnect(then);
+                c.send("third");
+            };
+            c.proc.exited.connect(then);
+        })(Assistant.chat)""")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 6 and idle(rig), 30, what="three replies: %s" % rows(rig, "chat"))
+        assert [r[1] for r in rows(rig, "chat")[2:]] == ["chain 1 second", "Chain reply to: chain 1 second", "third", "Chain reply to: third"], rows(rig, "chat")
+        once(rig, since, ["idle 1 first", "chain 1 second", "third"])
+        assert len(rig.claude_calls()) == asked + 3, rig.claude_calls()[asked:]
+
+
+def check_not_sent_before_the_files_are_read(rig):
+    """A message sent before the state files are read is refused, as while
+    a file is being read, and not started on a job that the live file's
+    would take the place of."""
+    with scene(rig):
+        try:
+            rig.probe("Assistant.loaded = false")
+            assert rig.probe("[Assistant.chat.send('too soon'), Assistant.chat.receive('too soon'), Assistant.chat.proc.running]") == [False, False, False]
+        finally:
+            rig.probe("Assistant.loaded = true")
+        assert rows(rig, "chat") == []
+
+
+def check_stopped_turn_in_the_journal(rig):
+    """A turn that was stopped, in the journal a shell comes back to. What
+    was typed after it, as claude left, is sent; one claude went on to is
+    on the conversation as that, not as unsent; one it left behind is said."""
+    with scene(rig):
+        old = lambda words, uid: ("I", host.message(words, uid))
+        head = [old("first", "u-0"), ("O", {"type": "system", "subtype": "init", "session_id": "s-old"})]
+        halt = [("I", {"type": "control_request", "request_id": "stop-1", "request": {"subtype": "interrupt"}}),
+                ("O", {"type": "result", "subtype": "error_during_execution", "is_error": True, "result": ""})]
+        went_on = [("O", {"type": "user", "isReplay": True, "uuid": "u-1", "message": {"role": "user", "content": []}}),
+                   ("O", {"type": "system", "subtype": "init", "session_id": "s-old"}),
+                   ("O", {"type": "assistant", "message": {"content": [{"type": "text", "text": "Reply to second"}]}}),
+                   ("O", {"type": "result", "subtype": "success", "is_error": False, "result": "ok"})]
+        end = [("C", ""), ("X", "0")]
+        second = {"id": "u-1", "shown": "second", "said": "second", "pics": ""}
+        cases = [(head + halt + end, [], [dict(second, line=host.message("second", "u-1"))], ["first", "stopped", "second", "Reply to **second**:"], ["second"]),
+                 (head + [old("second", "u-1")] + halt + went_on + end, [second], [], ["first", "stopped", "second", "Reply to second"], []),
+                 (head + [old("second", "u-1")] + halt + end, [second], [], ["first", "stopped", "not sent: second"], [])]
+        for n, (records, sent, later, want, asked) in enumerate(cases):
+            since = len(stdin_lines(rig))
+            rig.probe(host.CLEAR)
+            rig.stop_shell("TERM")
+            at = int(time.time() * 1000) - 60000
+            host.write_job(rig, "halt%d" % n, records, at)
+            rig.write_state("assistant-live.json", {"chat": {"job": {"id": "halt%d" % n, "base": 0, "first": "first", "at": at, "dir": "", "results": 0, "seen": 0,
+                                                                     "always": [], "sent": sent, "later": later}, "unseen": False}})
+            rig.start_shell(sync=False)
+            rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching", True, 20)
+            rig.wait_for(lambda: len(rows(rig, "chat")) == len(want) and idle(rig), 20, what="%s: %s" % (want, rows(rig, "chat")))
+            time.sleep(0.5)
+            assert [r[1].split("\n")[0] for r in rows(rig, "chat")] == want, (n, rows(rig, "chat"))
+            once(rig, since, asked)
+
+
+def check_stopped_while_catching_up(rig):
+    """Stopped in the middle of a journal, which goes with its job: a
+    message that has not come by there yet is said."""
+    with scene(rig):
+        with catching_up(rig):
+            rig.probe("(function(c) { c.job.sent = [c.slip(c.make('cut off', []), true)]; c.stop(); })(Assistant.chat)")
+            rig.wait_probe("Assistant.chat.job === null", True, 10)
+        rig.wait_for(lambda: idle(rig), 15, what="the relay to go")
+        said = [r for r in rows(rig, "chat") if r[1].endswith("cut off")]
+        assert said == [["note", "may not have been sent: cut off"]], rows(rig, "chat")[-5:]
+
+
 def check_files_of_an_older_build_are_read(rig):
     """The live file as an older build wrote it: what was sent has no line
     there. One in the journal is on the conversation, one that is not is
