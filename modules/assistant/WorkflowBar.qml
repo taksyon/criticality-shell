@@ -35,6 +35,13 @@ Column {
             required property int index
             readonly property var modelData: flows.pane.workflows[flow.index] ?? ({})
             readonly property bool known: flow.modelData.share >= 0
+            // The name comes first: on a narrow line the tokens go when it
+            // would have less than this (the agents' plate says them too),
+            // and then the rod
+            readonly property real least: Tokens.s(56)
+            readonly property real room: width - flowName.x - flowLeft.width - Tokens.s(8)
+            readonly property bool rodFits: room - Tokens.s(68) >= least
+            readonly property bool tokensFit: room - Tokens.s(68) - flowTokens.width - Tokens.s(10) >= least
             // (the rod's length as the name gives way to it; fewer
             // cells when it is short)
             readonly property real rodFrom: flowName.x + flowName.width + Tokens.s(8)
@@ -62,7 +69,7 @@ Column {
                 x: flowIcon.width + Tokens.s(6)
                 // (a third of the line, giving way to a rod of
                 // s(60) at the least)
-                width: Math.max(0, Math.min(Math.round((parent.width - x) * 0.34), flow.rodTo - x - Tokens.s(16) - Tokens.s(60)))
+                width: flow.rodFits ? Math.max(flow.least, Math.min(Math.round((parent.width - x) * 0.34), flow.rodTo - x - Tokens.s(16) - Tokens.s(60))) : Math.max(0, flow.room)
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 maximumLineCount: 1
@@ -88,7 +95,7 @@ Column {
             }
             RodBar {
                 objectName: "workflowRod"
-                visible: flow.known
+                visible: flow.known && flow.rodFits
                 x: flow.rodFrom
                 width: flow.rodWidth
                 height: Tokens.s(5)
@@ -103,8 +110,8 @@ Column {
             }
             Sweep {
                 objectName: "workflowSweep"
-                visible: !flow.known
-                running: flows.pane.shown
+                visible: !flow.known && flow.rodFits
+                running: flows.pane.shown && flow.rodFits
                 x: flow.rodFrom
                 width: flow.rodWidth
                 cells: flow.rodCells
@@ -116,7 +123,7 @@ Column {
                 id: flowTokens
 
                 objectName: "workflowTokens"
-                visible: text !== ""
+                visible: text !== "" && flow.tokensFit
                 anchors.right: flowLeft.left
                 anchors.rightMargin: Tokens.s(10)
                 anchors.verticalCenter: parent.verticalCenter

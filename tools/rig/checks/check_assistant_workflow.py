@@ -407,7 +407,7 @@ def check_stage_is_in_the_names_tip(rig):
     """The line names the workflow alone; the stage it is in comes in a tip
     with the pointer on the name, follows the workflow on to the next
     stage, and goes with the pointer. The agents' plate says it too. On the
-    plate and in the window."""
+    plate and in the window, down to a small one."""
     mark = rig.mark()
     try:
         plate_on_code(rig)
@@ -438,6 +438,11 @@ def check_stage_is_in_the_names_tip(rig):
             assert bar(rig, top)["name"] == "survey"
             rig.move(round(off[0] + at[0] + 12), round(off[1] + at[1] - 200))
             rig.wait_for(lambda: rig.probe(TIP % top)[0] is False or None, 5, what="the tip gone")
+        # the window at its smallest: the name still stands there, whole
+        rig.swaymsg('[title="^Assistant$"] floating enable, resize set 380 620')
+        rig.settle(1)
+        n = rig.probe("(function(n, l) { return [n.width, n.implicitWidth, n.truncated, n.x + n.width < l.x]; })(%s, %s)" % (item("workflowName", WINDOW), item("workflowLeft", WINDOW)))
+        assert n[0] >= n[1] > 0 and n[2] is False and n[3] is True, "the name in a small window: %s" % n
         rig.probe(WINDOW + ".toggleAgents()")
         said = rig.wait_for(lambda: rig.probe("(root.find(%s, 'objectName', 'agentPlate')?.children ?? []).length" % WINDOW) or None, 5, what="the agents' plate")
         assert said and rig.probe("""(function walk(i) { if (!i || !i.visible) return false; if (String(i.text ?? '').includes('stage 2 of 2: write')) return true;
