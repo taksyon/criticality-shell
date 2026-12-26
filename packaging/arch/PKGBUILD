@@ -89,7 +89,9 @@ package() {
   # page, `read FILE` opens a file in the running shell's document reader
   # (what the reader's .desktop entry, installed by cmake, runs);
   # `app NAME ...` is Quickshell on an app's root of its own (apps/NAME),
-  # which the shell starts itself. CRITICALITY_COMMAND: this very command
+  # which the shell starts itself; `standins` is what holds the windows'
+  # places over a restart (hypr/standins, which hypr/restart.sh starts).
+  # CRITICALITY_COMMAND: this very command
   install -Dm644 "$src/docs/crit-shell.txt" "$pkgdir/usr/share/doc/criticality-shell/crit-shell.txt"
   install -Dm644 "$src/docs/manual.md" "$src/docs/config.md" "$src/README.md" -t "$pkgdir/usr/share/doc/criticality-shell/"
   install -d "$pkgdir/usr/bin" "$pkgdir/usr/share/man/man1"
@@ -109,6 +111,7 @@ case \$1 in
     [ -f "$share/apps/\$a/shell.qml" ] || { echo "crit-shell: no app \$a" >&2; exit 1; }
     shift 2
     exec quickshell -p "$share/apps/\$a" "\$@" ;;
+  standins) shift; exec quickshell -p $share/hypr/standins "\$@" ;;
 esac
 exec quickshell -p $share "\$@"
 EOF

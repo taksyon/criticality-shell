@@ -194,7 +194,9 @@ stdenv.mkDerivation (finalAttrs: {
     # shell's own folder is not the caller's), which is what the reader's
     # .desktop entry runs; `crit-shell app NAME ...` is Quickshell on an
     # app's root of its own (apps/NAME, docs/dev/app-processes.md), which
-    # the shell starts itself; anything else goes to Quickshell on the shell.
+    # the shell starts itself; `crit-shell standins` is what holds the
+    # windows' places over a restart (hypr/standins), which hypr/restart.sh
+    # starts; anything else goes to Quickshell on the shell.
     # CRITICALITY_COMMAND is this very command, for the shell to run
     install -Dm644 ../docs/crit-shell.txt $out/share/doc/criticality-shell/crit-shell.txt
     mkdir -p $out/libexec $out/share/man/man1
@@ -215,6 +217,7 @@ stdenv.mkDerivation (finalAttrs: {
         [ -f "$out/share/criticality-shell/apps/\$a/shell.qml" ] || { echo "crit-shell: no app \$a" >&2; exit 1; }
         shift 2
         exec $out/libexec/crit-shell -p "$out/share/criticality-shell/apps/\$a" "\$@" ;;
+      standins) shift; exec $out/libexec/crit-shell -p $out/share/criticality-shell/hypr/standins "\$@" ;;
     esac
     exec $out/libexec/crit-shell -p $out/share/criticality-shell "\$@"
     EOF

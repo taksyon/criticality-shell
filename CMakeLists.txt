@@ -65,7 +65,7 @@ if(INSTALL_SHELL)
 
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
     install(DIRECTORY assets components config hypr modules services
-        DESTINATION "${INSTALL_QSCONFDIR}")
+        DESTINATION "${INSTALL_QSCONFDIR}" REGEX "/hypr/tests$" EXCLUDE)
     # the apps that run as processes of their own: their roots, and links
     # beside each to what it holds of the above (kept as links); the
     # grapher's is the rig's to try them on
