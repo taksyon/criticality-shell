@@ -15,11 +15,14 @@ import qs.components
 import qs.modules.settings
 
 // The darkroom: a shot just taken, held up on a plate before anything is
-// done with it. A window like the shell's others (it floats, centred, on
-// the workspace it was taken on, and stays there), not an overlay. Nothing is on disk yet (unless screenshot.autoSave is on);
-// the shot sits in the runtime directory, in memory, until it's saved here
-// or the preview closes.
+// done with it. A window like the shell's others (on the workspace it was
+// taken on, and it stays there), not an overlay. It opens fullscreen, a
+// plain rectangle with the plate across it (screenshot.fullscreen), and F11
+// turns it to a floating window the shape of its plates, and back. Nothing
+// is on disk yet (unless screenshot.autoSave is on); the shot sits in the
+// runtime directory, in memory, until it's saved here or the preview closes.
 //   C copy   S save   Shift+S save as   E edit   Shift+W to a work order
+//   F11 fullscreen or a window
 //   Enter copy and close   Esc, or the window closed: close
 // WORK ORDER (Shift+W) hands the shot as it is on show, marks and all, to the
 // shift log, which comes up with it in hand for a card or a new order to
@@ -326,6 +329,10 @@ Scope {
             does: "REDO"
         },
         {
+            key: "F11",
+            does: full ? "TO A WINDOW" : "FULL SCREEN"
+        },
+        {
             key: "E",
             does: "DONE"
         }
@@ -357,6 +364,10 @@ Scope {
             does: "WORK ORDER"
         },
         {
+            key: "F11",
+            does: full ? "TO A WINDOW" : "FULL SCREEN"
+        },
+        {
             key: "↵",
             does: "COPY AND CLOSE"
         },
@@ -376,8 +387,23 @@ Scope {
     readonly property bool canHandOff: Config.screenshot.editor.length > 0
     readonly property string editorName: canHandOff ? Config.screenshot.editor[0].split("/").pop().toUpperCase() : ""
 
+    // It fills the screen: as the window says it is, so that a fullscreen
+    // key of the window manager's counts too. `opensFull`: how the next
+    // window starts. `backToFull`: it was, until the file picker came up.
+    readonly property bool full: window?.fullscreen ?? false
+    property bool opensFull: true
+    property bool backToFull: false
+
+    function setFull(on: bool): void {
+        backToFull = false;
+        if (window)
+            window.fullscreen = on;
+    }
+
     function open(file: string, kept: bool, screen: var): void {
         close();
+        opensFull = Config.screenshot.fullscreen;
+        backToFull = false;
         path = file;
         plainPath = kept ? file : "";
         markedPath = "";
@@ -455,6 +481,11 @@ Scope {
         if (desk)
             desk.commit();
         const dir = files.directory(Config.screenshot.directory);
+        // (the picker is a window, which a fullscreen one would hide: a
+        // window itself until the picker has gone)
+        const wasFull = full;
+        setFull(false);
+        backToFull = wasFull;
         asked = FilePicker.ask({
             caller: "darkroom",
             mode: "save",
@@ -466,6 +497,8 @@ Scope {
             start: dir
         }, answer => {
             asked = 0;
+            if (backToFull)
+                setFull(true);
             if (answer.ok)
                 saveTo(answer.path, answer.replace);
         });
@@ -512,6 +545,8 @@ Scope {
         if (orderFailed)
             return;
         Sounds.play("copy");
+        // (the log comes up in front, which it can't over a fullscreen one)
+        setFull(false);
         orderedRevision = revision;
         ShiftLog.offer(file.split("/").pop());
     }
@@ -689,8 +724,8 @@ Scope {
         active: root.showing
 
         // A window of its own: on the workspace it was taken on, under
-        // other windows when they are raised over it. The shell's windows
-        // float, centred (criticality.lua). Its size has room for both
+        // other windows when they are raised over it. Not fullscreen, it
+        // floats, centred (criticality.lua). Its size has room for both
         // trays out from the start, so bringing them out never resizes it.
         FloatingWindow {
             id: win
@@ -700,8 +735,13 @@ Scope {
             // see-through round the plates in every scheme: the window has
             // room for both trays from the start, which would otherwise
             // stand as a slab of the scheme's crust round the shot
-            // (criticality.lua leaves its border and blur off too)
-            color: "transparent"
+            // (criticality.lua leaves its border and blur off too).
+            // Fullscreen it is solid from edge to edge: there is nothing to
+            // see behind it. The surface can go clear from the start, since
+            // F11 may ask it to and that is fixed as the window is made
+            color: root.full ? Colours.alpha(Colours.crust, 1) : "transparent"
+            surfaceFormat.opaque: false
+            fullscreen: root.opensFull
 
             readonly property real dpr: screen?.devicePixelRatio || 1
             // the screen's room, which the shot is fitted to
@@ -726,7 +766,8 @@ Scope {
             // (with criticality.lua's shape rule and the scram plugin) and
             // nothing is drawn or blurred there. The edges stay the
             // plates' own; this only says where they are.
-            readonly property bool shaped: (Config.windows.shapes?.enabled ?? true) && (Config.windows.shapes?.darkroom ?? true)
+            // Fullscreen it has no shape: all of it is the window.
+            readonly property bool shaped: !root.full && (Config.windows.shapes?.enabled ?? true) && (Config.windows.shapes?.darkroom ?? true)
 
             mask: shaped ? outline : null
             HyprlandWindow.visibleMask: shaped ? outline : null
@@ -1666,10 +1707,14 @@ Scope {
                 // The room the window gives it, which is less than it asked
                 // for when it is tiled: the shot is scaled down further to
                 // fit, and the keys wrap (the trays' room either side is
-                // kept, so the desk still comes out inside the window)
+                // kept, so the desk still comes out inside the window).
+                // Fullscreen, the plate takes all of the window and gives
+                // the trays theirs as they come out; the shot is as large
+                // as fits between them, in or out, so it is never scaled
+                // again for them
                 readonly property real roomW: Math.max(Tokens.s(240), win.width - win.toolRoom - win.inkRoom - win.margin * 2)
                 readonly property real roomH: win.height - win.margin * 2
-                readonly property real shown: natW > 0 && natH > 0 ? Math.min(fit, (width - pad * 2) / natW, Math.max(Tokens.s(80), roomH - chrome) / natH) : 1
+                readonly property real shown: natW > 0 && natH > 0 ? Math.min(root.full ? 1 : fit, ((root.full ? roomW : width) - pad * 2) / natW, Math.max(Tokens.s(80), roomH - chrome) / natH) : 1
                 readonly property real shotW: Math.max(1, Math.round(natW * shown))
                 readonly property real shotH: Math.max(1, Math.round(natH * shown))
                 // the keys in one row
@@ -1679,7 +1724,7 @@ Scope {
 
                 // centred in the window (with room for the trays), should
                 // it be bigger than it asked for (tiled)
-                x: Math.round(Math.max(win.margin, (win.width - win.toolRoom - width - win.inkRoom) / 2) + win.toolRoom)
+                x: root.full ? Math.round(win.margin + win.toolRoom * win.trayOut) : Math.round(Math.max(win.margin, (win.width - win.toolRoom - width - win.inkRoom) / 2) + win.toolRoom)
                 y: Math.round(Math.max(win.margin, (win.height - height) / 2))
                 // everything on it but the shot
                 readonly property real chrome: header.height + keyRow.height + pad * 2 - Tokens.s(4) + Tokens.s(12) + Tokens.s(18) + 2
@@ -1691,7 +1736,7 @@ Scope {
                 readonly property real deskWidth: Math.min(Tokens.s(880), Math.max(880, deskRoom))
 
                 // always the desk's width: the window never resizes for it
-                width: Math.min(askWidth, roomW)
+                width: root.full ? Math.round(roomW + (win.toolRoom + win.inkRoom) * (1 - win.trayOut)) : Math.min(askWidth, roomW)
                 height: chrome + stage.height
                 focus: true
 
@@ -1703,6 +1748,11 @@ Scope {
                     // preview with it
                     if (root.asking && k === Qt.Key_Escape) {
                         FilePicker.cancel(root.asked);
+                        event.accepted = true;
+                        return;
+                    }
+                    if (k === Qt.Key_F11) {
+                        root.setFull(!root.full);
                         event.accepted = true;
                         return;
                     }
@@ -1842,55 +1892,36 @@ Scope {
                     // key the preview takes (they were a block of small
                     // print along the plate's foot, four lines of it with
                     // the desk out)
-                    Item {
+                    HeadChip {
                         id: keysChip
 
                         objectName: "keysChip"
-                        readonly property bool on: keysHover.hovered
-
                         // at the header's right end, or at the window's
                         // edge where the window is narrower than the plate
                         // (tiled into a narrow column): never out of reach
                         x: Math.max(0, Math.min(parent.width, win.width - Tokens.s(8) - plate.x - header.x) - width)
                         y: title.height + Tokens.s(1)
-                        width: keysFace.width + Tokens.s(14)
-                        height: Tokens.s(18)
+                        icon: "keyboard"
+                        text: "KEYS"
+                    }
+                    // to a window and back (F11)
+                    HeadChip {
+                        id: fullChip
 
-                        CutBox {
-                            anchors.fill: parent
-                            tl: Tokens.s(4)
-                            br: Tokens.s(4)
-                            color: keysChip.on ? Colours.alpha(Colours.accent, 0.2) : Colours.crust
-                            borderColor: keysChip.on ? Colours.accent : Colours.edge
-                        }
-                        Row {
-                            id: keysFace
-
-                            anchors.centerIn: parent
-                            spacing: Tokens.s(5)
-
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "keyboard"
-                                size: 12
-                                color: keysChip.on ? Colours.bright : Colours.label
-                            }
-                            Txt {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "KEYS"
-                                label: true
-                                color: keysChip.on ? Colours.bright : Colours.label
-                                font.pixelSize: Tokens.font.tiny
-                            }
-                        }
-                        HoverHandler {
-                            id: keysHover
+                        objectName: "fullChip"
+                        x: keysChip.x - width - Tokens.s(6)
+                        y: keysChip.y
+                        icon: root.full ? "fullscreen_exit" : "fullscreen"
+                        text: root.full ? "WINDOW" : "FULL SCREEN"
+                        onClicked: {
+                            Sounds.play("key-down");
+                            root.setFull(!root.full);
                         }
                     }
                     Txt {
                         x: Tokens.s(14)
                         y: title.height + Tokens.s(4)
-                        width: keysChip.x - Tokens.s(10) - x
+                        width: fullChip.x - Tokens.s(10) - x
                         elide: Text.ElideMiddle
                         text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? root.saveFault : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
@@ -1911,7 +1942,7 @@ Scope {
                     width: Math.max(plate.shotW, Tokens.s(160))
                     // (no taller for the trays than the window has room
                     // for: the keys under it stay in view)
-                    height: Math.max(plate.shotH, Math.min(plate.trayStage, plate.roomH - plate.chrome))
+                    height: Math.max(plate.shotH, root.full ? plate.roomH - plate.chrome : Math.min(plate.trayStage, plate.roomH - plate.chrome))
                 }
                 Item {
                     id: frame

@@ -1250,6 +1250,7 @@ QtObject {
                             fields: [
                                 tx("screenshot.directory", "Directory", "Where shots are saved. Empty: Screenshots/ in the XDG pictures directory. Takes a leading ~.", "Pictures/Screenshots", root.aFolder),
                                 ck("screenshot.autoSave", "Save every shot", "Every shot is saved as soon as it's taken. Off: shots are kept in memory until you save one from the preview."),
+                                ck("screenshot.fullscreen", "Preview fullscreen", "The preview a shot opens in fills the screen. Off: it floats as a window. F11 in it goes from one to the other."),
                                 tx("screenshot.textLanguages", "Text grab languages", "For tesseract's -l: eng, eng+deu, ... (each needs its tesseract language data)."),
                                 ck("screenshot.smartShapes", "Smart shapes", "In the editor, a pen stroke held still at its end becomes the line, arrow (straight or curved), rectangle, ellipse, triangle or star it was drawn as."),
                                 ls("screenshot.editor", "Outside editor", "Run by Shift+E in the preview. {file} is the shot, {dir} the directory above; without a {file} the shot's path is appended. Empty for none.", {

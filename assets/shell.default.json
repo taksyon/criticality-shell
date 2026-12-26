@@ -591,6 +591,7 @@
     "screenshot": {
         "directory": "",
         "autoSave": false,
+        "fullscreen": true,
         "editor": [],
         "textLanguages": "eng",
         "smartShapes": true

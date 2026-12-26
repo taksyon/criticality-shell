@@ -2389,6 +2389,10 @@ Singleton {
                 // `false`, shots stay in a temporary folder until you save one
                 // from the preview.
                 property bool autoSave: false
+                // The preview opens fullscreen. `false`: as a window of its
+                // own that floats, the shape of its plates. F11 in it goes
+                // from one to the other, for that shot.
+                property bool fullscreen: true
                 // An outside editor, run by Shift+E in the preview (the EDIT
                 // key itself brings out the built-in tools). It gets the shot
                 // with whatever marks are on it. `{file}` becomes the shot's

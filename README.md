@@ -315,7 +315,7 @@ flicker of bad signal before they lock on.
   kept while you set the handles, and cut spans dragged out of the middle,
   which PLAY then skips) and more.
   ([manual](docs/manual.md#tool-rack))
-- **Freeze-frame screenshots**, with a darkroom to retouch them (zoom in to mark small things, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
+- **Freeze-frame screenshots**, with a darkroom to retouch them, fullscreen or in a window (zoom in to mark small things, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
   ([manual](docs/manual.md#screenshots))
 - **Screen recorder**, with desktop audio and the mic: the screen, a region,
   or one window picked in the switcher (through the screen-share portal).

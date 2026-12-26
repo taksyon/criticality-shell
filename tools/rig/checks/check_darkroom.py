@@ -31,7 +31,9 @@ from rig import RigError, on_rig
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_picker as picker  # noqa: E402
 
-RIG = {"group": "darkroom"}
+# (as a window: the checks of its shape and its size are about that; what
+# it opens as unasked, the whole screen, is check_opens_fullscreen's)
+RIG = {"group": "darkroom", "config": {"screenshot": {"fullscreen": False}}}
 
 TITLE = "Exposure"
 PREVIEW = "root.shutter.preview"
@@ -447,8 +449,8 @@ def check_keys_card(rig):
         win = _window(rig)
         keys = _card(rig, win, 3, "the desk")
         tools = rig.probe(PREVIEW + ".tools.length")
-        assert len(keys) == 2 * (tools + 18) and tools >= 15, (tools, len(keys))
-        for pair in (["P", "PEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
+        assert len(keys) == 2 * (tools + 19) and tools >= 15, (tools, len(keys))
+        for pair in (["P", "PEN"], ["F11", "FULL SCREEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
             assert any(keys[i:i + 2] == pair for i in range(0, len(keys), 2)), (pair, keys)
         assert rig.probe(PRINTED_JS % json.dumps("SHIFT STRAIGHT")) is False
         rig.move(*rest)
@@ -1185,3 +1187,146 @@ def check_outline(rig):
     time.sleep(0.3)
     errors = rig.log_errors(since=mark)
     assert not errors, "\n".join(errors[:12])
+
+
+# ---- the whole screen --------------------------------------------------
+
+# floats when it is a window, so that it takes the size it asks for
+FULL = {"group": "darkroom-full", "config": {"screenshot": {"fullscreen": True}},
+        "sway_config": ['for_window [title="^Exposure$"] floating enable, border none']}
+CHIP = "root.find(%s, 'objectName', 'fullChip')" % TOP
+
+
+@on_rig(**FULL)
+def check_opens_fullscreen(rig):
+    """Opened as it comes (screenshot.fullscreen on by default) the preview
+    is the whole screen: one solid rectangle, no part of it clear to see or
+    to click through, the shot as large as fits between the trays. F11 and
+    the header's key make it a window of the size it asks for, shaped as
+    its plates again, and back; the desk comes out inside the screen; the
+    file picker and the shift log get a window to stand in front of, the
+    picker's gone, the screen again. With the setting off it opens as a
+    window."""
+    assert rig.probe("Config.defaultOf('screenshot.fullscreen')") is True
+    path = os.path.join(rig.work_dir, "rig-darkroom-full.png")
+    # a shot of the whole screen, corner to corner
+    screen = rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]")
+    _png(path, tuple(screen), (200, 60, 200))
+    mark = rig.mark()
+    fills = lambda: _window(rig)["rect"] == (0, 0, screen[0], screen[1])
+    clear = "[%s.shaped, %s.mask !== null, String(%s.color).length > 7]" % (WIN, WIN, WIN)
+    inside = lambda b: b[0] >= -0.5 and b[1] >= -0.5 and b[0] + b[2] <= screen[0] + 0.5 and b[1] + b[3] <= screen[1] + 0.5
+    keep = lambda name: rig.shot(name) if os.environ.get("RIG_KEEP_SHOTS") == "1" else None
+    try:
+        rig.ipc("screenshot", "open", path)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.wait_for(fills, 10, what="the preview to fill the screen: %s" % (_window(rig),))
+        rig.wait_probe(PREVIEW + ".full", True, 5)
+        rig.settle(0.8)
+        # solid, and no hole in it
+        assert rig.probe(clear) == [False, False, False], rig.probe(clear)
+        # its corners are its own ground, not the desktop or a cut corner
+        ground = _hex(rig.probe("String(Qt.rgba(Colours.crust.r, Colours.crust.g, Colours.crust.b, 1))"))
+        for x, y in ((0, 0), (screen[0] - 6, 0), (0, screen[1] - 6), (screen[0] - 6, screen[1] - 6)):
+            n = rig.image((x, y, 6, 6)).count(ground, 6)
+            assert n >= 34, "the corner at %d, %d is not the window's: %d of 36" % (x, y, n)
+        got = rig.probe(FIT_JS)
+        shot = got["shot"]
+        assert inside(got["plate"]) and inside(shot) and all(inside(k) for k in got["keys"]), got
+        assert shot[2] > 0.7 * screen[0], "the shot is small on the whole screen: %s" % shot
+        keep("darkroom-full")
+        # the desk out: the trays inside the screen, the shot the same size
+        rig.click(screen[0] // 2, 30)
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True, what="the desk out")
+        rig.wait_probe(WIN + ".trayOut", 1, 5)
+        rig.settle(0.4)
+        got = rig.probe(FIT_JS)
+        trays = rig.probe(TRAYS_JS)
+        assert got["shot"][2:] == shot[2:], "the shot is scaled again for the trays: %s, was %s" % (got["shot"], shot)
+        assert inside(trays["tray"]) and inside(trays["fill"]) and inside(got["plate"]), (trays, got)
+        assert trays["tray"][0] + trays["tray"][2] <= got["shot"][0] and trays["fill"][0] >= got["shot"][0] + got["shot"][2], (trays, got)
+        keep("darkroom-full-desk")
+        rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is False, what="the desk in")
+
+        # F11: a window, shaped; the header's key: the screen again
+        rig.key("F11")
+        rig.wait_probe(PREVIEW + ".full", False, 5)
+        rig.wait_for(lambda: _window(rig)["rect"][2] < screen[0], 5, what="the preview as a window")
+        rig.settle(0.6)
+        assert rig.probe(clear) == [True, True, True], rig.probe(clear)
+        asked = rig.probe("[%s.implicitWidth, %s.implicitHeight]" % (WIN, WIN))
+        assert list(_window(rig)["rect"][2:]) == asked, (_window(rig), asked)
+        keep("darkroom-window")
+        x, y = _window(rig)["rect"][:2]
+        at = rig.probe("root.spot(%s)" % CHIP)
+        rig.click(round(x + at[0]), round(y + at[1]))
+        rig.wait_for(fills, 5, what="the screen again by the header's key")
+        rig.settle(0.5)
+
+        # SAVE AS: a window while the picker is out, then the screen again
+        rig.click(screen[0] // 2, 30)
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="SAVE AS")
+        picker.up(rig)
+        rig.wait_probe(PREVIEW + ".full", False, 5)
+        rig.probe("(FilePicker.cancel(%s.asked), true)" % PREVIEW)
+        picker.gone(rig)
+        rig.wait_for(fills, 5, what="the screen again, the picker gone")
+        rig.settle(0.5)
+
+        # WORK ORDER: a window, the log up with the shot in hand
+        rig.probe("(%s.toOrder(), true)" % PREVIEW)
+        rig.wait_probe("[%s.full, ShiftLog.offered !== '']" % PREVIEW, [False, True], 5)
+        rig.wait_probe("ShiftLog.windowOpen", True, 5)
+        rig.probe("(ShiftLog.dropOffered(), true)")
+        rig.ipc("shiftlog", "close")
+        rig.ipc("screenshot", "close")
+        rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+
+        # off: a window from the start
+        rig.write_config({"screenshot": {"fullscreen": False}})
+        rig.wait_probe("Config.screenshot.fullscreen", False)
+        rig.ipc("screenshot", "open", path)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.settle(0.8)
+        assert rig.probe(PREVIEW + ".full") is False and _window(rig)["rect"][2] < screen[0], _window(rig)
+    finally:
+        rig.ipc("shiftlog", "close")
+        rig.ipc("screenshot", "close")
+        rig.write_config({"screenshot": {"fullscreen": True}})
+        if os.path.exists(path):
+            os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+    time.sleep(0.3)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+@on_rig(**FULL)
+def check_shutter_covers_the_fullscreen_preview(rig):
+    """The shutter's crosshair over a preview that fills the screen: it is
+    on the layer above fullscreen windows, so a click on a key of the
+    preview is the shutter's while it is up, and the preview's again after,
+    left as it was. (The picture it draws can't be had here: the rig has no
+    render device for the frozen copy.)"""
+    path = os.path.join(rig.work_dir, "rig-darkroom-under.png")
+    _png(path, SIZE, GROUND)
+    try:
+        rig.ipc("screenshot", "open", path)
+        rig.wait_probe(PREVIEW + ".full", True, 10)
+        rig.settle(0.6)
+        at = rig.probe("root.spot(%s)" % CHIP)
+        rig.ipc("screenshot", "freeze")
+        rig.wait_probe("root.shutter.armed", True, 5)
+        rig.settle(0.8)
+        rig.click(*at)
+        rig.settle(0.6)
+        assert rig.probe("[%s.showing, %s.full]" % (PREVIEW, PREVIEW)) == [True, True], "the click went to the preview, through the shutter"
+        rig.probe("(root.shutter.disarm(), true)")
+        rig.settle(0.6)
+        rig.move(at[0] - 300, at[1] + 200)
+        rig.click(*at)
+        rig.wait_probe(PREVIEW + ".full", False, 5)
+    finally:
+        rig.ipc("screenshot", "close")
+        if os.path.exists(path):
+            os.remove(path)

@@ -543,6 +543,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 ### modules/shutter
 
 - `Exposure.qml`: One screen under the shutter: the frozen copy of the screen, and over it the sight
+- `HeadChip.qml`: A small chip in the darkroom's header: a glyph and a word, lit under the pointer (KEYS, which only shows a card, and the key to and from fullscreen)
 - `Preview.qml`: The darkroom: a shot just taken, held up on a plate before anything is done with it
 - `Shutter.qml`: Freeze-frame screenshots
 

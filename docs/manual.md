@@ -5409,7 +5409,7 @@ pointer too: hover, clicks and scrolling reach the window or desktop
 underneath, and focus-follows-mouse moves on to it.
 
 The first shaped window is the darkroom (the screenshot preview,
-[Screenshots](#screenshots)): its window is the shape of its plate and its
+[Screenshots](#screenshots)), when it is not fullscreen: its window is the shape of its plate and its
 trays, following them as they slide out and back. The plates keep their own
 machined lines; the plugin draws nothing round it. With
 `windows.shapes.darkroomBorder` on it does: the shell sends Hyprland the
@@ -6050,13 +6050,21 @@ as `Screenshot_<date>_<time>.png`, **E** brings out the retouching desk (below),
 go on a work order ([Shift log](#shift-log-file-manager-and-the-mimic-panel)),
 which comes up in front of the preview with the keyboard (floated if it
 was, or opens, among the tiles); the preview stays open, its key lit while the shot as it
-stands is the one that went. Enter copies and closes, Esc closes. The preview is a window too,
-the one of the shell's that always floats, whatever `windows.tile` says: centred, on the workspace the shot was taken on,
+stands is the one that went. Enter copies and closes, Esc closes.
+
+The preview opens **fullscreen**: the shot as large as fits, on a plain
+dark ground from edge to edge. **F11**, or the WINDOW key in its header,
+makes it a window, and back again. It goes to a window by itself while SAVE
+AS asks where, and when the shot goes to the shift log, since either comes
+up in front of it. Turn `screenshot.fullscreen` off (Settings, Capture)
+to have it open as a window. As a window it is the one of the shell's that
+always floats, whatever `windows.tile` says: centred. Either way it is on
+the workspace the shot was taken on,
 and it stays there when you switch away; your close-window key closes it too.
 It stays up while another shot is taken, and can be in that shot: a shot for
 the clipboard or for text leaves it as it is, one that opens the preview
 takes its place.
-With the hyprshapes plugin the window is the shape of its plate and
+With the hyprshapes plugin the preview, as a window, is the shape of its plate and
 trays ([Window shapes](#window-shapes)): with "pointer passes through" on,
 the clear room round them is clear for the pointer too.
 Until you save it the
@@ -6982,6 +6990,8 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
+| `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
+| `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
