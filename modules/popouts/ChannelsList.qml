@@ -283,17 +283,19 @@ ColumnLayout {
                     hoverEnabled: true
                     cursorShape: row.mine ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onPressed: if (row.mine) {
-                        Sounds.play("hold-charge");
+                        Sounds.charge();
                         drain.stop();
                         fill.restart();
                     }
                     onReleased: if (row.progress < 1) {
-                        Sounds.stop("hold-charge");
+                        if (fill.running)
+                            Sounds.letGo(row.progress);
                         fill.stop();
                         drain.start();
                     }
                     onCanceled: {
-                        Sounds.stop("hold-charge");
+                        if (fill.running)
+                            Sounds.letGo(row.progress);
                         fill.stop();
                         drain.start();
                     }

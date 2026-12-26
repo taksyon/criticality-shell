@@ -1746,14 +1746,15 @@ Item {
         implicitWidth: Math.max(Tokens.t(64), miniFace.implicitWidth + Tokens.t(8) * 2)
 
         function press(): void {
-            Sounds.play("hold-charge");
+            Sounds.charge();
             miniDrain.stop();
             miniFill.restart();
         }
         function release(): void {
             if (progress >= 1)
                 return;
-            Sounds.stop("hold-charge");
+            if (miniFill.running)
+                Sounds.letGo(progress);
             miniFill.stop();
             miniDrain.start();
         }

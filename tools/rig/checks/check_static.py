@@ -93,7 +93,7 @@ def check_sounds_named_exist():
     with no file is a sound that never plays, and no error says so."""
     import re
     have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
-    call = re.compile(r"\bSounds\.(?:play|over|move|loop)\((.*)")
+    call = re.compile(r"\bSounds\.(?:play|over|move|loop|lead|leadMove)\((.*)")
     # the name first, or one of two: Sounds.play(on ? "lever-on" : "lever-off")
     first = re.compile(r"^\s*\"([^\"]+)\"")
     either = re.compile(r"\?\s*\"([^\"]+)\"\s*:\s*\"([^\"]+)\"")
@@ -109,6 +109,30 @@ def check_sounds_named_exist():
             for i, line in enumerate(f, 1):
                 missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named(line) if n not in have]
     assert not missing, "sounds with no file in assets/sounds:\n  " + "\n  ".join(missing)
+
+
+def check_sounds_only_a_user_has():
+    """The names Sounds.pick() looks for with no bundled file, the pairs a
+    Drive is given (`sound: "x"`: x-out and x-in) and those carry() loops
+    are the list in services/Sounds.qml (`optional`), which the settings
+    page shows, and none of the list is bundled or played by nothing."""
+    import re
+    have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
+    asked, listed = set(), None
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        asked.update(re.findall(r"\bSounds\.(?:pick|carry)\(\"([a-z0-9-]+)\"", text))
+        for block in re.findall(r"\bDrive \{\n(.*?)\n    \}", text, re.S):
+            for name in re.findall(r"^\s*sound: \"([a-z0-9-]+)\"", block, re.M):
+                asked.update((name + "-out", name + "-in"))
+        if path.endswith("services/Sounds.qml"):
+            # (its own calls go without the name)
+            asked.update(re.findall(r"\bpick\(\"([a-z0-9-]+)\"", text))
+            listed = set(re.findall(r"\"([a-z0-9-]+)\"", re.search(r"property var optional: \[(.*?)\]", text).group(1)))
+    assert listed, "no `optional` list in services/Sounds.qml"
+    assert not listed & have, "bundled, so not optional: %s" % sorted(listed & have)
+    assert asked - have == listed, "asked for and not in Sounds.optional: %s; in it and asked for by nothing: %s" % (sorted(asked - have - listed), sorted(listed - asked))
 
 
 def check_release_tick_is_for_caps_that_travel():

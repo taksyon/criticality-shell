@@ -38,6 +38,9 @@ Scope {
     property var shutter: null
     // the loader of modules/background/Wallpaper.qml in shell.qml
     property var wallpaper: null
+    // the loader of modules/lock/Lock.qml in shell.qml (a rig has no
+    // logind to put the machine to sleep and wake it)
+    property var lock: null
 
     // the live wallpaper (modules/background/Core.qml) of the first
     // screen, or null while it is off

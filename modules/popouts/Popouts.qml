@@ -104,18 +104,46 @@ Item {
 
     onIsOpenChanged: drive()
 
+    // the pin a click puts in says so, except one a touch puts back
+    // (ContentWindow's barTouch, which pins what its finger opened)
+    property bool touched: false
+
+    // Out already, and handed another bar item or another panel: the plate
+    // travels to the item, or (staying where it is) the panel in it
+    // changes, and one sound says either. Run along the bar the pointer
+    // passes a dozen items: all one journey, so one sound, until it has
+    // rested a moment.
+    property real handedAt: 0
+    onAnchorItemChanged: Qt.callLater(root.handOver)
+
+    function handOver(): void {
+        // (coming out or going in, the stroke has its own sound; and only
+        // a plate that is right out glides: see animatedX)
+        if (!isOpen || stroke.running || reveal <= 0.99)
+            return;
+        const travels = Math.abs(horizontal ? bodyX - animatedX : bodyY - animatedY) > Tokens.s(8);
+        if (!travels && !loader.switching)
+            return;
+        const now = Date.now(), journey = now - handedAt < 400;
+        handedAt = now;
+        if (!journey)
+            Sounds.move(travels ? Sounds.pick("popout-move", "tab") : Sounds.pick("popout-swap", "tab"));
+    }
+
     function drive(): void {
+        // (SCRAM's guard, lifting or dropping with its panel)
+        const spoken = anchorItem?.speaks ?? false;
         stroke.stop();
         stroke.from = reveal;
         stroke.to = isOpen ? 1 : 0;
         const distance = Math.abs(stroke.to - stroke.from);
         if (isOpen) {
-            if (distance > 0.5)
+            if (distance > 0.5 && !spoken)
                 Sounds.move("glitch", 0.7);
             stroke.duration = Math.max(60, Tokens.anim.popout * distance);
             stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
         } else {
-            if (distance > 0.5)
+            if (distance > 0.5 && !spoken)
                 Sounds.move("drawer-in", 0.8);
             stroke.duration = Math.max(60, Tokens.anim.retract * distance);
             stroke.easing.bezierCurve = Tokens.anim.retractCurve;
@@ -146,6 +174,9 @@ Item {
             close(true);
             return;
         }
+        // out already on a hover, and kept: nothing moves, the click does
+        if (isOpen && !touched && current === name && payload === (data ?? null))
+            Sounds.play("tick");
         locked = false;
         anchorItem = item;
         payload = data ?? null;
@@ -605,6 +636,7 @@ Item {
         } else if (loader.shown !== current) {
             loader.switching = true;
             swapTimer.restart();
+            Qt.callLater(root.handOver);
         } else if (loader.item?.payloadChanged) {
             loader.item.payloadChanged();
         }

@@ -30,7 +30,7 @@ right: fix the line in the same change.
 - File: `assets/sounds/<name>.wav`, read by name on first play (no list to add it to). A synthesised one is instead a `@sound("name", "use")` function in `tools/gen-sounds.py`.
 - Element: `Sounds.play("name")`; `Sounds.move("name")` for a stroke (silent with animations off). A `components/Drive.qml` takes `soundOut`/`soundIn`, or `sound: "x"` for an optional `x-out`/`x-in` pair.
 - `services/Sounds.qml`: add the name's prefix to `unremarkable` if it is a routine click or stroke (left out of `sounds recent`, dropped rather than played late). Then the manual's sounds section.
-- Traps: `tools/gen-sounds.py` run with no argument rewrites every sound it knows over the recorded WAVs (`git restore assets/sounds`). A name written literally in `Sounds.play/move/over/loop(...)` must have a bundled file (`check_static.check_sounds_named_exist`); a sound only the user may supply goes through `Sounds.pick("x", "fallback")`. The rig has no sound.
+- Traps: `tools/gen-sounds.py` run with no argument rewrites every sound it knows over the recorded WAVs (`git restore assets/sounds`). A name written literally in `Sounds.play/move/over/loop(...)` must have a bundled file (`check_static.check_sounds_named_exist`); a sound only the user may supply goes through `Sounds.pick("x", "fallback")` and into `Sounds.optional` (`check_static.check_sounds_only_a_user_has`). If the same press or motion already sounds, do not add a second: `Sounds.lead` (docs/dev/components.md). The rig has no sound: check the names that reach `Sounds.asked`, as `checks/check_sounds.py` does.
 
 ## 4. App window on the apparatus rack
 

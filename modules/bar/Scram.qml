@@ -30,6 +30,9 @@ Item {
     readonly property bool hot: area.containsMouse || open
     // the guard is up
     property bool open: false
+    // the guard speaks for the panel that hangs from it, out and back
+    // (Popouts.drive)
+    readonly property bool speaks: open
     // the confirm plate is up
     property bool confirming: false
     // the hold on the button, 0 to 1
@@ -55,15 +58,17 @@ Item {
     function lift(): void {
         if (!open) {
             open = true;
-            Sounds.play("lift");
+            Sounds.lead(Sounds.pick("scram-guard-open", "lift"));
         }
     }
     function drop(): void {
         if (open && !confirming) {
             open = false;
+            if (fill.running)
+                Sounds.stop("hold-charge");
             fill.stop();
             progress = 0;
-            Sounds.play("drop");
+            Sounds.lead(Sounds.pick("scram-guard-close", "drop"));
         }
     }
 
@@ -265,17 +270,19 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onPressed: {
                 Sounds.prime();
-                Sounds.play("hold-charge");
+                Sounds.charge();
                 drain.stop();
                 fill.restart();
             }
             onReleased: if (root.progress < 1) {
-                Sounds.stop("hold-charge");
+                if (fill.running)
+                    Sounds.letGo(root.progress);
                 fill.stop();
                 drain.start();
             }
             onCanceled: {
-                Sounds.stop("hold-charge");
+                if (fill.running)
+                    Sounds.letGo(root.progress);
                 fill.stop();
                 drain.start();
             }
@@ -353,8 +360,8 @@ Item {
                     Session.scram(false);
                 } else {
                     root.confirming = false;
-                    root.drop();
                     root.popouts.close(true);
+                    root.drop();
                 }
             }
         }

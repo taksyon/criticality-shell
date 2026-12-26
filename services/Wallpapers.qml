@@ -65,6 +65,17 @@ Singleton {
         save();
     }
 
+    // a new one is coming up on a screen: heard once, however many screens
+    // it goes up on
+    property string hungLast: ""
+
+    function hung(source: string): void {
+        if (source === hungLast)
+            return;
+        hungLast = source;
+        Sounds.move(Sounds.pick("wallpaper-set", "flap"));
+    }
+
     // false if `c` isn't a colour
     function setColour(c: string): bool {
         const n = parseColour(c);

@@ -201,8 +201,9 @@ PanelWindow {
         target = to;
         byFingers = fingers;
         leaving = true;
-        Sounds.stop("panel-out");
-        Sounds.move("panel-in");
+        Sounds.stop(Sounds.pick("map-out", "panel-out"));
+        // (the workspace it switches to says nothing over it)
+        Sounds.leadMove(Sounds.pick("map-in", "panel-in"));
         steering = false;
         dragging = false;
         at = to;
@@ -283,7 +284,8 @@ PanelWindow {
         onTriggered: root.restful = true
     }
     onPickedChanged: {
-        if (!leaving)
+        // (not the card it opens on: the map has its own way out)
+        if (!leaving && placed)
             Sounds.play("tick");
         restful = false;
         rest.restart();
@@ -383,6 +385,11 @@ PanelWindow {
                 return;
             exit.stop();
             root.leaving = false;
+            Sounds.stop(Sounds.pick("map-in", "panel-in"));
+            // (however soon after: the way in hushes a stroke, not its own
+            // turning back)
+            if (Sounds.moving)
+                Sounds.lead(Sounds.pick("map-out", "panel-out"));
             root.fade = 1;
             root.at = root.start;
             root.view = root.pos;

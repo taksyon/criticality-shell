@@ -4789,10 +4789,26 @@ the apparatus rack's title line), clicks once. A popout's plate knocks home as i
 shuts, and the key map, the mimic panel and the fuel map come and go with
 the panels' own pair. A step of volume or brightness and a change of
 workspace (a special one too) are a detent each, and so are a row picked in
-a list, a card passed in the window switcher or the fuel map, and each
-twentieth of a slider's way; sort headings and tabs, copies, mutes and
-things removed have theirs. The settings window's controls sound like the
-panels' keys and levers. An alarm on the annunciator sounds
+a list, a card passed in the window switcher or the fuel map, each
+twentieth of a slider's way, a plate's edge or a colour wheel taken hold of,
+and a click that keeps a popout the pointer brought out; sort headings and
+tabs, copies, mutes and things removed have theirs. A lamp on the bar that
+switches something (a mute, Bluetooth, silence) sounds like the lever it
+is. The settings window's controls sound like the
+panels' keys and levers.
+
+The frame has its strokes too: a bar tucked into it sliding out and back,
+the whole of it folding away for a fullscreen window and coming back, the
+bar picked up, turned to another edge and set down, a popout sliding along
+the bar or changing its panel, the SCRAM guard, a wallpaper coming up, the
+lock's board coming back on as the machine wakes, the on-screen keyboard
+moved, a hold let go early. One action makes one sound: a window going
+fullscreen sounds the frame, not every panel that goes with it, and a panel
+that brings the bar out speaks for both. What moves while you read, or
+moves by itself, says nothing: hovering, scrolling, zooming, typing in an
+app's text, a reply streaming in, gauges and needles.
+
+ An alarm on the annunciator sounds
 the horn until it's acknowledged or `sounds.horn` seconds pass; a warning
 chimes once; LAMP TEST buzzes. Toasts and notifications have a note each
 (none for held popups, unless critical), a USB device plugged in or pulled
@@ -4841,15 +4857,33 @@ and brightness gauges) are played in place of the shared `servo`,
 The service bay's rail of keys plays `bay-out` and `bay-in` from there,
 or the bundled `slide` without them. It goes back in without a sound when
 a key on it is what put it away: the key and the tool's own plate are
-heard then.
+heard then. The others that look there first:
+
+| In your folder | Played for | Without it |
+|---|---|---|
+| `bar-out`, `bar-in` | the bar sliding out of the frame, and back | `slide` |
+| `bar-carry` | the bar in the hand, round and round while it is held | `lift` as it is picked up |
+| `bar-swing` | the carried bar turning to lie along another edge | `servo` |
+| `frame-in`, `frame-out` | the frame folding away for a fullscreen window, and coming back | `panel-in`, `panel-out` |
+| `popout-move`, `popout-swap` | a popout sliding to another bar entry; another panel in its place | `tab` |
+| `map-out`, `map-in` | the fuel map out of the screen, and back into it | `panel-out`, `panel-in` |
+| `hold-drain` | a held key let go early | `key-up` |
+| `scram-guard-open`, `scram-guard-close` | the SCRAM guard | `lift`, `drop` |
+| `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
+| `board-wake` | the lock's board, as the machine wakes | `glitch` |
+| `wallpaper-set` | a new wallpaper fading in | `flap` |
+
+The two that go round want a file with no silence at its ends. The strokes
+are silent with animations off, as all of them are.
 `sounds.muted` goes by the name played, so muting `"panel"` leaves those.
 
 ### Your own sounds, sound by sound
 
 Settings, SOUNDS, YOUR SOUNDS lists every sound the shell plays by name,
 each tagged with what stands for it now: BUNDLED, DIRECTORY (a file in
-`sounds.directory`), YOUR FILE, MAKING (its WAV is being made) or CAN'T
-READ. Pick one, then a file from
+`sounds.directory`), YOUR FILE, MAKING (its WAV is being made), CAN'T
+READ, or NO FILE (a name only you can give a sound to, above: a shared one
+plays in its place). Pick one, then a file from
 the list beside it (the sound trimmer's: your music, recordings, sounds
 directory and downloads, newest first): a second click on the file, or
 USE, takes it. Or type a path and press Enter.

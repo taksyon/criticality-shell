@@ -66,7 +66,7 @@ Singleton {
             // a special workspace shown or put away: a detent, as for the
             // numbered ones below
             if (event.name === "activespecial")
-                root.play("tick", 0.8);
+                Qt.callLater(root.detent);
             else if (event.name === "configreloaded" && !root.system)
                 root.applyBell();
         }
@@ -131,7 +131,8 @@ Singleton {
     readonly property real speed: Config.sounds.followAnimation && Tokens.anim.speed > 0 ? Math.max(0.25, Math.min(4, 1 / Tokens.anim.speed)) : Config.sounds.speed
 
     function allowed(name: string): bool {
-        if (!on || !armed)
+        // ("" is what pick() gives where nothing is to be heard)
+        if (!name || !on || !armed)
             return false;
         for (const m of Config.sounds.muted)
             if (m && name.startsWith(m))
@@ -241,6 +242,7 @@ done
     function play(name, gain, delayMs) {
         if (allowed(name)) {
             note(name);
+            asked("play", name);
             // an announcement is heard even if the output took a while
             // to wake; a click that late is let go (see SoundBoard)
             board(name).play(name, gain ?? 1, delayMs ?? 0, !unremarkable.some(u => name.startsWith(u)));
@@ -278,6 +280,7 @@ done
     function loop(name, gain) {
         if (allowed(name)) {
             note(name);
+            asked("loop", name);
             board(name).loop(name, gain ?? 1);
         }
     }
@@ -287,7 +290,17 @@ done
     // The keys, detents and strokes under the pointer are left out: they
     // come by the hundred and you know what made them.
     property var heard: []
-    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-"]
+    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-", "bar-", "frame-", "popout-", "map-", "osk-", "scram-guard-"]
+
+    // The sounds only a folder of the user's own can hold: none is
+    // bundled, and without a file each gives way to the shared one its
+    // place names (pick(), or a Drive's `sound`). Listed for the settings
+    // page (YOUR SOUNDS); check_static holds the list to the code.
+    readonly property var optional: ["bar-carry", "bar-in", "bar-out", "bar-swing", "bay-in", "bay-out", "board-wake", "calculator-in", "calculator-out", "chrono-in", "chrono-out", "controls-in", "controls-out", "frame-in", "frame-out", "hold-drain", "launcher-in", "launcher-out", "map-in", "map-out", "osd-in", "osd-out", "osk-drag", "popout-move", "popout-swap", "scram-guard-close", "scram-guard-open", "wallpaper-set"]
+
+    // each sound as it is asked of a board ("play", "loop"), or told to
+    // "stop": for the rig, which has no other way to hear one
+    signal asked(what: string, name: string)
 
     function note(name: string): void {
         if (unremarkable.some(u => name.startsWith(u)))
@@ -356,15 +369,70 @@ done
     }
 
     function stop(name: string): void {
+        asked("stop", name);
         bundled.stop(name);
         own.stop(name);
         mapped.stop(name);
     }
 
-    // a stroke's sound: only with animations on
+    // a stroke's sound: only with animations on, and not under a sound
+    // that speaks for it (hush())
     function move(name, gain) {
-        if (moving)
+        if (moving && Date.now() >= strokesQuietUntil)
             play(name, gain);
+    }
+
+    // One action, one sound. What sets several things moving at once (a
+    // window going fullscreen folds the frame away and every plate that is
+    // out with it) is sounded by one of them, and the strokes the others
+    // start in the same moment stand down, as does the workspace's detent.
+    // Nobody works two things within the 200 ms. Nothing is hushed for a
+    // sound that is not heard (muted, or none).
+    property real strokesQuietUntil: 0
+
+    function hush(name: string): void {
+        if (allowed(name))
+            strokesQuietUntil = Date.now() + 200;
+    }
+    // that one sound
+    function lead(name, gain) {
+        play(name, gain);
+        hush(name);
+    }
+    // the same for a stroke, itself silent under another's
+    function leadMove(name, gain) {
+        if (moving && Date.now() >= strokesQuietUntil)
+            lead(name, gain);
+    }
+
+    // A thing in hand: `name` round and round for as long as it is held,
+    // where the user keeps a sound of that name; else the bundled knock of
+    // its being picked up and, from putDown(), set down. What calls carry()
+    // calls putDown() however the hold ends, or stop(name) where something
+    // else sounds then.
+    function carry(name: string, gain: real): void {
+        if (pick(name, "") !== "")
+            loop(name, gain);
+        else
+            play("lift", 0.6);
+    }
+    function putDown(name: string): void {
+        stop(name);
+        if (pick(name, "") === "")
+            play("drop", 0.6);
+    }
+
+    // A key that is held: charging from the press, and let go early
+    // (`progress`, 0 to 1), draining back. A mere click has charged
+    // nothing to speak of, so it drains without a sound.
+    function charge(): void {
+        stop("hold-drain");
+        play("hold-charge");
+    }
+    function letGo(progress: real): void {
+        stop("hold-charge");
+        if (progress > 0.05)
+            play(pick("hold-drain", "key-up"));
     }
 
     // a sound that says what a toast is about to: the toast's own note
@@ -529,8 +597,21 @@ done
         target: Hypr
 
         function onFocusedWorkspaceChanged(): void {
-            root.play("tick", 0.8);
+            Qt.callLater(root.detent);
         }
+    }
+
+    // the workspace's detent, once whatever else the switch set off has
+    // had its say (the frame folding away for a fullscreen window there,
+    // the fuel map zooming into it): see hush()
+    property real detentAt: 0
+
+    function detent(): void {
+        if (Date.now() < strokesQuietUntil)
+            return;
+        if (allowed("tick"))
+            detentAt = Date.now();
+        play("tick", 0.8);
     }
 
     // the key map and the window switcher are made only while they are up,

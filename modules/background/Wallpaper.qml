@@ -59,6 +59,8 @@ Variants {
         readonly property string source: Wallpapers.solid ? Wallpapers.colour : Wallpapers.current ? "file://" + Wallpapers.current : ""
         // the plate on show; the other one loads the next and fades in
         property Plate front: a
+        // the one coming in was chosen, not found as the screen came up
+        property bool chosen: false
 
         function show(): void {
             const back = front === a ? b : a;
@@ -82,7 +84,10 @@ Variants {
             if (old !== front)
                 old.key = "";
         }
-        onSourceChanged: show()
+        onSourceChanged: {
+            chosen = Sounds.armed;
+            show();
+        }
         Component.onCompleted: show()
 
         Plate {
@@ -162,6 +167,9 @@ Variants {
         onReady: {
             if (plate === win.front || plate.key !== win.source)
                 return;
+            if (win.chosen)
+                Wallpapers.hung(win.source);
+            win.chosen = false;
             // under the colour being tried on there is nothing to see
             // of a fade: be there when that lifts
             if (trial.opacity >= 1) {

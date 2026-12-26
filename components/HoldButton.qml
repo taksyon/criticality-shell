@@ -26,14 +26,17 @@ Item {
     activeFocusOnTab: true
 
     function press(): void {
-        Sounds.play("hold-charge");
+        Sounds.charge();
         drain.stop();
         fill.restart();
     }
     function release(): void {
         if (progress >= 1)
             return;
-        Sounds.stop("hold-charge");
+        // (not over the drain of a hold that went through, or one already
+        // let go)
+        if (fill.running)
+            Sounds.letGo(progress);
         fill.stop();
         drain.start();
     }
@@ -53,6 +56,9 @@ Item {
     }
     onActiveFocusChanged: if (!activeFocus && progress > 0)
         release()
+    // gone under the finger (its panel put away)
+    Component.onDestruction: if (fill.running)
+        Sounds.stop("hold-charge")
 
     NumberAnimation {
         id: fill

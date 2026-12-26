@@ -64,6 +64,9 @@ right: fix the line in the same change.
 
 - A name is `<name>.wav`, looked up first in the user's `sounds.directory`, else assets/sounds. Nothing else maps names.
 - `play(name, gain, delayMs)` for anything; `move(name, gain)` for a stroke (silent with animations off); `over(name)` for a sound that replaces a toast's own note; `pick(name, fallback)` to prefer an optional file; `stop(name)`; `loop`; `prime()` wakes the output.
+- One action, one sound: `lead(name)` (and `leadMove`, for a stroke) plays the one that speaks for an action that sets several things moving and hushes the strokes (`move()`) and the workspace detent for 200 ms (`hush(name)` alone, where it already plays). `carry(name, gain)` / `putDown(name)` for a thing in the hand (a loop of the user's, or a bundled knock at each end); stop it on every way the hold can end, the window going included. `charge()` / `letGo(progress)` for a held key.
+- A name only the user's folder can hold goes in `Sounds.optional` (the settings page lists it) and the manual's table: `check_static.check_sounds_only_a_user_has` holds the list to the `pick()` and `carry()` calls and the Drives' `sound`.
+- `Sounds.asked(what, name)` says each name as it reaches a board: the only thing a rig can hear by (`checks/check_sounds.py`).
 - Silent for the first 2.5 s after start (`armed`), and for names starting with an entry of `sounds.muted`.
 - Names starting with a prefix in `unremarkable` are left out of `ipc call sounds recent`; add a new click-like prefix there.
 - A name with no file never plays and no error says so: tools/rig/checks/check_static.py `check_sounds_named_exist` catches literal names only.

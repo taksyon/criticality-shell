@@ -61,6 +61,9 @@ Scope {
 
     onSleepingChanged: if (!sleeping) {
         dark = false;
+        // the board comes back up on the shut doors
+        if (lock.locked && !unsealing)
+            Sounds.move(Sounds.pick("board-wake", "glitch"));
         // awake again: a look for a face (Howdy), where there is one
         authenticator.look();
     }
@@ -109,6 +112,7 @@ Scope {
             return;
         Logger.info("lock", "unsealed");
         Sounds.stop("door-close");
+        Sounds.stop("board-wake");
         Sounds.move("door-open");
         grant.stop();
         authenticator.disarm();

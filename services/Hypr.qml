@@ -893,7 +893,7 @@ Singleton {
             // the plugin's `scram>>ADDRESS,CLASS`, as an effect starts
             if (n === "scram") {
                 if (Config.closeEffect.sound)
-                    Sounds.play(Config.closeEffect.sound);
+                    Sounds.lead(Config.closeEffect.sound);
                 return;
             }
             // a reload leaves any submap

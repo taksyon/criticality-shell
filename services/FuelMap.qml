@@ -34,7 +34,7 @@ Singleton {
     property bool open: false
     // (the way back in sounds as it starts: FuelMapWindow.go)
     onOpenChanged: if (open)
-        Sounds.move("panel-out")
+        Sounds.move(Sounds.pick("map-out", "panel-out"))
     // held by the fingers: the gesture goes on
     property bool steered: false
     // how far the fingers have taken it along the line since it opened,
@@ -104,6 +104,9 @@ Singleton {
         if (!enabled)
             return;
         if (open) {
+            // (back out: nothing is waited for any more, or it would go a
+            // second after it was put away)
+            fallback.stop();
             reopen();
             return;
         }

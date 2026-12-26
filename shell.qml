@@ -179,6 +179,7 @@ ShellRoot {
             frames: drawers
             shutter: camera
             wallpaper: backdrop
+            lock: containment
         }
     }
 
@@ -258,6 +259,8 @@ ShellRoot {
     }
 
     LazyLoader {
+        id: containment
+
         active: Config.lock.enabled
 
         Lock {}

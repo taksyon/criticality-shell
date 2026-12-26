@@ -156,6 +156,20 @@ Scope {
             property Item hoverKey: null
             // two fingers on the touchpad are moving it
             property bool gliding: false
+            // moved by the header, two fingers on the keys or two on the
+            // touchpad: it slides along its rail, and stops with the hand,
+            // or as the keyboard is put away under it
+            readonly property bool sliding: (grip.active || touch.moving || gliding) && root.up && win.visible
+            onSlidingChanged: {
+                if (sliding)
+                    Sounds.carry("osk-drag", 0.6);
+                else if (root.up)
+                    Sounds.putDown("osk-drag");
+                else
+                    Sounds.stop("osk-drag");
+            }
+            Component.onDestruction: if (sliding)
+                Sounds.stop("osk-drag")
             // swipe typing: the finger's path while it draws (in the key
             // area's coordinates; trailTick says it grew), the words the
             // last swipe could have been (the first is the one typed), what

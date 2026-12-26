@@ -353,9 +353,46 @@ PanelWindow {
             duration: Tokens.anim.spatial
         }
     }
+    onBarOpenChanged: Qt.callLater(win.soundBar)
+
+    // The bar coming out of the frame, or going back into it, for the
+    // pointer or a key. Not for a panel that takes it along (the panel has
+    // its own stroke), nor with the whole frame (below), nor while the bar
+    // is in the hand; a pointer that only brushes the edge turns it round
+    // half way, which is silent as a drawer's short stroke is.
+    function soundBar(): void {
+        if (barLifted || frameReveal < 1 || (barOpen ? popouts.isOpen || barReveal > 0.5 : popouts.reveal > 0 || barReveal < 0.5))
+            return;
+        const out = Sounds.pick("bar-out", "slide"), back = Sounds.pick("bar-in", "slide");
+        Sounds.stop(barOpen ? back : out);
+        Sounds.leadMove(barOpen ? out : back);
+    }
+
+    // The bar in the hand hums along, and falls silent however it is let
+    // go: the button, a window going fullscreen under it, the session
+    // locking, this screen going. Taken off the bar with a panel out, the
+    // panel goes without a sound of its own.
+    readonly property bool barInHand: barLifted && barHeld && barSnap === 0 && !fullscreen && !ShellState.sessionLocked
+    onBarInHandChanged: {
+        if (barInHand) {
+            Sounds.carry("bar-carry", 0.35);
+            Sounds.hush("bar-carry");
+        } else {
+            Sounds.stop("bar-carry");
+        }
+    }
+    Component.onDestruction: if (barInHand)
+        Sounds.stop("bar-carry")
     // nothing stays open over a fullscreen window (each plate as its
     // entry's `fullscreenAway` says; the dashboard goes by its `available`)
+    // (and the frame folding away, or back, speaks for them all; not
+    // where a workspace's detent just did: a special one put over it)
     onFullscreenChanged: {
+        if (Date.now() - Sounds.detentAt > 300) {
+            const away = Sounds.pick("frame-in", "panel-in"), back = Sounds.pick("frame-out", "panel-out");
+            Sounds.stop(fullscreen ? back : away);
+            Sounds.leadMove(fullscreen ? away : back);
+        }
         if (fullscreen)
             everyPlate("fullscreenAway");
     }
@@ -1235,9 +1272,16 @@ PanelWindow {
                     win.barDropping = released && enabled && win.barInReach && win.barTarget !== win.barSide;
                     if (!win.barDropping)
                         win.barTarget = win.barSide;
+                    // it runs home and seats (unseen under a fullscreen
+                    // window)
+                    if (!win.fullscreen)
+                        Sounds.move("drop", 0.8);
                     barSnapping.restart();
                 }
                 function land(): void {
+                    // (tucked away again, or out for the pointer on it, it
+                    // has nothing to add to that)
+                    Sounds.hush("drop");
                     win.barLifted = false;
                     win.barSnap = 0;
                     if (!win.barDropping)
@@ -1321,6 +1365,7 @@ PanelWindow {
         z: win.layer("popouts")
         barWidth: win.barWidth
         thickness: Math.max(win.thickness, Tokens.s(6))
+        touched: win.barTouched
         screen: win.screen
         barHovered: barHover.hovered
 
@@ -2291,6 +2336,12 @@ PanelWindow {
                 swing.stop();
                 plate.rotation = flat ? 90 : -90;
                 swing.start();
+                // (not as it is made ready, nor on its way home)
+                if (win.barInHand) {
+                    const name = Sounds.pick("bar-swing", "servo");
+                    Sounds.stop(name);
+                    Sounds.move(name);
+                }
             }
 
             NumberAnimation {

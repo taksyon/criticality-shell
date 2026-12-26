@@ -11,7 +11,8 @@ import qs.components
 import qs.modules.tools
 
 // The settings window's Sounds › Your sounds page: every sound the shell
-// plays, by name (the files in assets/sounds), and for the one picked a
+// plays, by name (the files in assets/sounds, and the names only a folder
+// of your own can hold: Sounds.optional), and for the one picked a
 // file of your own to play in its place (Config.sounds.own), chosen from
 // the sound files on disk or typed as a path. PLAY sounds what stands for
 // it now; DEFAULT gives the file up. A choice goes through the window's
@@ -49,14 +50,17 @@ Item {
             return "CAN'T READ";
         if (fileOf(name))
             return Sounds.standing(name) === "own" ? "YOUR FILE" : "MAKING";
-        return Sounds.standing(name) === "directory" ? "DIRECTORY" : "BUNDLED";
+        if (Sounds.standing(name) === "directory")
+            return "DIRECTORY";
+        // (a shared sound plays in its place, or none)
+        return Sounds.optional.includes(name) ? "NO FILE" : "BUNDLED";
     }
 
     Process {
         running: true
         command: ["sh", "-c", "cd \"$1\" && for f in *.wav; do echo \"${f%.wav}\"; done", "sh", Assets.dir + "/sounds"]
         stdout: StdioCollector {
-            onStreamFinished: root.names = text.split("\n").filter(l => /^[a-z0-9][a-z0-9-]*$/.test(l))
+            onStreamFinished: root.names = text.split("\n").filter(l => /^[a-z0-9][a-z0-9-]*$/.test(l)).concat(Sounds.optional).sort()
         }
     }
 
