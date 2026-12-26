@@ -1387,42 +1387,47 @@ def check_session_keeps_the_directory_of_its_job(rig):
             rig.wait_probe("Config.assistant.directory", was)
 
 
+def write_job(rig, jid, records, at, key="chat"):
+    """A job that is over, as its host would have left it: records is a
+    list of (kind, what), one every 20 ms from `at` (epoch ms) on."""
+    d = jobs_dir(rig)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    with open(os.path.join(d, "%s-%s.log" % (key, jid)), "w") as f:
+        for n, (kind, what) in enumerate(records):
+            f.write("%s %d %s\n" % (kind, at + 20 * n, what if isinstance(what, str) else json.dumps(what)))
+    with open(os.path.join(d, "%s-%s.json" % (key, jid)), "w") as f:
+        json.dump({"proto": 1, "key": key, "id": jid, "pid": 0, "start": None, "claude": 0, "claudeStart": None, "unit": "", "since": at, "exit": 0}, f)
+
+
+def write_long_job(rig):
+    """With the shell stopped: a job of the chat tab with 3000 rows that
+    finished meanwhile, begun after two rows said before."""
+    at = int(time.time() * 1000) - 3600000
+    records = [("I", json.loads(message("a long job", "u-0"))), ("O", {"type": "system", "subtype": "init", "session_id": "s-long"})]
+    for i in range(1500):
+        words = ["piece %d of step %d. " % (k, i) for k in range(20)]
+        records.append(("O", {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}}))
+        for w in words:
+            records.append(("O", {"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": w}}}))
+        records.append(("O", {"type": "stream_event", "event": {"type": "content_block_stop"}}))
+        records.append(("O", {"type": "assistant", "message": {"content": [{"type": "text", "text": "".join(words)}]}}))
+        records.append(("O", {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "tu-%d" % i, "name": "Bash", "input": {"command": "make step-%d" % i}}]}}))
+        records.append(("O", {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu-%d" % i, "content": "x" * 2000}]}}))
+    records += [("O", {"type": "result", "subtype": "success", "is_error": False, "result": "ok"}), ("C", ""), ("X", "0")]
+    write_job(rig, "long1", records, at)
+    before = [{"role": "you", "body": "said before", "tag": "", "outcome": "", "at": at - 5000}, {"role": "claude", "body": "Answered before.", "tag": "", "outcome": "", "at": at - 4000}]
+    state_was = rig.read_state("assistant.json")
+    rig.write_state("assistant.json", dict(state_was, chat=dict(state_was["chat"], log=before, first=0)))
+    rig.write_state("assistant-live.json", {"chat": {"job": {"id": "long1", "base": 2, "first": "a long job", "at": at, "sent": [], "results": 0, "seen": 0, "later": [], "always": []}, "unseen": False}})
+
+
 def check_long_job_is_caught_up_with_quickly(rig):
     """A job of thousands of rows that finished while no shell was there
     is caught up with in seconds, and the conversation then holds its
     last 300 rows, as after any restart; the next turn goes on from it."""
     with scene(rig):
         rig.stop_shell("TERM")
-        d = jobs_dir(rig)
-        os.makedirs(d, mode=0o700, exist_ok=True)
-        at = int(time.time() * 1000) - 3600000
-        lines = []
-
-        def rec(kind, what):
-            lines.append("%s %d %s" % (kind, at + 20 * len(lines), what if isinstance(what, str) else json.dumps(what)))
-
-        rec("I", json.loads(message("a long job", "u-0")))
-        rec("O", {"type": "system", "subtype": "init", "session_id": "s-long"})
-        for i in range(1500):
-            words = ["piece %d of step %d. " % (k, i) for k in range(20)]
-            rec("O", {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
-            for w in words:
-                rec("O", {"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": w}}})
-            rec("O", {"type": "stream_event", "event": {"type": "content_block_stop"}})
-            rec("O", {"type": "assistant", "message": {"content": [{"type": "text", "text": "".join(words)}]}})
-            rec("O", {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "tu-%d" % i, "name": "Bash", "input": {"command": "make step-%d" % i}}]}})
-            rec("O", {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu-%d" % i, "content": "x" * 2000}]}})
-        rec("O", {"type": "result", "subtype": "success", "is_error": False, "result": "ok"})
-        rec("C", "")
-        rec("X", "0")
-        with open(os.path.join(d, "chat-long1.log"), "w") as f:
-            f.write("\n".join(lines) + "\n")
-        with open(os.path.join(d, "chat-long1.json"), "w") as f:
-            json.dump({"proto": 1, "key": "chat", "id": "long1", "pid": 0, "start": None, "claude": 0, "claudeStart": None, "unit": "", "since": at, "exit": 0}, f)
-        before = [{"role": "you", "body": "said before", "tag": "", "outcome": "", "at": at - 5000}, {"role": "claude", "body": "Answered before.", "tag": "", "outcome": "", "at": at - 4000}]
-        state_was = rig.read_state("assistant.json")
-        rig.write_state("assistant.json", dict(state_was, chat=dict(state_was["chat"], log=before, first=0)))
-        rig.write_state("assistant-live.json", {"chat": {"job": {"id": "long1", "base": 2, "first": "a long job", "at": at, "sent": [], "results": 0, "seen": 0, "later": [], "always": []}, "unseen": False}})
+        write_long_job(rig)
         began = time.monotonic()
         rig.start_shell(sync=False)
         rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running && Assistant.chat.job === null", True, 60)

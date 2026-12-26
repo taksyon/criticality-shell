@@ -1,0 +1,20 @@
+#!/bin/sh
+# tools/rig/checks/assistant/python-gone
+# A python for a rig's shell whose relay of a new job (services/
+# assistant-host.py run) is killed before it has said a word, once the job
+# is on record: the shell can't tell then whether claude was started.
+# checks/check_assistant_delivery.py sets it as CRITICALITY_PYTHON. Only
+# while the file relay-gone is in $XDG_RUNTIME_DIR; else it is python3.
+case " $* " in
+*"/assistant-host.py run "*)
+    if [ -e "$XDG_RUNTIME_DIR/relay-gone" ]; then
+        python3 "$@" <&0 >/dev/null 2>&1 &
+        until ls "$XDG_RUNTIME_DIR"/criticality/assistant/*-*.json >/dev/null 2>&1; do
+            sleep 0.02
+        done
+        kill -9 $!
+        kill -9 $$
+    fi
+    ;;
+esac
+exec python3 "$@"

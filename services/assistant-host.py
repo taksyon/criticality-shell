@@ -1133,7 +1133,14 @@ def relay(args):
                 remove(d, args.key, args.id)
             return NO_HOST
     else:
+        # (its host may be a moment from having the job on record, where the
+        # relay that started it went in the middle of that: the first lines
+        # or the journal are there then)
+        end = time.monotonic() + 2.0
         m = read_meta(stem(d, args.key, args.id) + ".json")
+        while m is None and time.monotonic() < end and any(os.path.exists(stem(d, args.key, args.id) + ext) for ext in (".in", ".log")):
+            time.sleep(0.05)
+            m = read_meta(stem(d, args.key, args.id) + ".json")
         if m is None:
             return NO_JOB
         if int(m.get("proto", 0)) > PROTO:

@@ -3620,6 +3620,14 @@ journal from its first line, so it ends up as if it had never gone:
   already given or refused is not asked twice, and ALWAYS still holds;
 - messages that were waiting their turn (QUEUED), and one sent in the
   moment Claude was leaving;
+- a message sent in the last instant before the shell went, which had not
+  reached Claude: it is QUEUED again, and sent once Claude has finished
+  and left. That can take a while with agents at work in the background:
+  the shell waits until it is certain that Claude did not get it after
+  all, so that nothing is sent twice. One with a large picture (over
+  about 190 kB) is not kept whole on disk: the conversation then says
+  "may not have been sent", with its words, for you to look and send it
+  again;
 - a reply that finished while no shell was there: it is on the
   conversation, as a new message with its notification;
 - what was unread: a reply you had not looked at is still a new message,
@@ -6915,9 +6923,9 @@ is the same: delete the key and its field, then `--write`.
 
 What the shell remembers between runs (not settings: those are
 `shell.json`) is a file in `$XDG_STATE_HOME/criticality`, and every one
-of them but the assistant's two (`assistant.json`, `assistant-live.json`:
-they move over later; its past conversations, `assistant-archive.json`,
-already have) is read and written through
+of them but one of the assistant's (`assistant.json`, which moves over
+later; `assistant-live.json` and `assistant-archive.json` already have)
+is read and written through
 `services/StateFile.qml`. A service
 keeps its own state and its own format, and hands the file the value:
 

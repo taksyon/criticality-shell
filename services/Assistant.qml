@@ -103,6 +103,14 @@ import qs.config
 // and what is unread are kept in a small file of their own (saveLive),
 // written at each send; the conversations in the state file as before.
 //
+// A message is on that file before it is on its way (keepLive), with the
+// line for claude's stdin itself until the host has it, which the host says
+// by writing it in the journal. The shell or the relay can go in between:
+// the shell that comes back finds the message on the file and not in the
+// journal, and sends it after the turn (recover). It is never sent while
+// the first may yet arrive: one that does turns up in the journal, and is
+// then not sent again (journaled).
+//
 // The stream is one JSON object a line (--output-format stream-json):
 //   system/init         the session id
 //   stream_event        the reply as it is written (text deltas)
@@ -149,7 +157,7 @@ Singleton {
     property string ownName: ""
     property var scopeNames: ({})
     // a name learned while save() could not write (before the state file
-    // was read, or in the middle of a journal): written once it can
+    // was read): written once it can
     property bool scopesUnsaved: false
     // when each starts over, epoch seconds (0: not known)
     property real resets5h: 0
@@ -1346,7 +1354,10 @@ Singleton {
         //   first, at  the message it was started on, and when
         //   dir      the directory claude was started in
         //   sent     what was written to its stdin after that:
-        //            [{id, shown, said, taken}] (taken: claude took it up)
+        //            [{id, shown, said, pics, line, hosted, taken}]
+        //            (line: what was written, until the host has it, but
+        //            for a large one (a picture's bytes); hosted: the host
+        //            has it; taken: claude took it up)
         //   later, always  as the properties of those names
         //   results  how many of its replies were delivered
         //   seen     how many of them had been looked at
@@ -1361,6 +1372,16 @@ Singleton {
         // the journal of a job found again is being caught up with: what
         // it holds happened before, and is taken without being acted on
         property bool replaying: false
+        // What is kept on file of this tab meanwhile (root.save, saveLive):
+        // {job, unseen, conversation}, as they were before the journal was
+        // begun, for half of it read is no state to come back to. null
+        // when none is being read.
+        property var kept: null
+        // the ids of the messages the journal has shown so far, {id: true}
+        property var heard: ({})
+        // the lines of the messages waiting as the journal was begun, by
+        // id: this shell's own, where it was only the relay that went
+        property var lines: ({})
         // when the record being taken was written, epoch ms (0: now)
         property real stamp: 0
         // the turn is over but the CLI is still up for work in the
@@ -1468,11 +1489,9 @@ Singleton {
             // (for a shell that comes back: not new to it)
             if (!unseen && job && !replaying)
                 job.seen = proc.results;
-            root.saveLive();
+            if (!replaying)
+                root.saveLive();
         }
-        // (once the journal is caught up with, or given up on)
-        onReplayingChanged: if (!replaying)
-            Qt.callLater(root.saveScopes)
         onAskChanged: {
             if (ask !== null) {
                 if (!replaying)
@@ -2318,22 +2337,39 @@ Singleton {
                 first: entries[0].shown,
                 at: Date.now(),
                 dir: directory,
-                sent: entries.slice(1).map(e => ({
-                            id: e.id,
-                            shown: e.shown,
-                            said: e.said,
-                            pics: e.pics ?? ""
-                        })),
+                // (with no line: the host gets all of these or none)
+                sent: entries.slice(1).map(e => slip(e, false)),
                 results: 0,
                 seen: 0
             };
-            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length), "--"], proc.direct) : proc.direct);
-            // (a job has the message itself, in the small file; with none
-            // it is the log that keeps it)
+            // On file before it is started: no job runs that a shell coming
+            // back would not know of. (A job has the message itself, in the
+            // small file; with none it is the log that keeps it.)
             if (job)
-                root.saveLive();
+                root.keepLive();
             else
                 root.save();
+            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length), "--"], proc.direct) : proc.direct);
+        }
+
+        // What the job keeps of a message for claude's stdin (job.sent),
+        // with the line itself if the host may never get it. Not a large
+        // one: the file is written while the shell waits.
+        function slip(e: var, line: bool): var {
+            const w = {
+                id: e.id,
+                shown: e.shown,
+                said: e.said,
+                pics: e.pics ?? ""
+            };
+            if (line && e.line.length < 256 * 1024)
+                w.line = e.line;
+            return w;
+        }
+        function noteSent(w: var): void {
+            job.sent = job.sent.concat([w]);
+            if (kept?.job)
+                kept.job.sent = kept.job.sent.concat([Object.assign({}, w)]);
         }
 
         // start the process: claude itself, or the relay of a job
@@ -2346,6 +2382,7 @@ Singleton {
             proc.results = 0;
             proc.command = command;
             replaying = false;
+            kept = null;
             input = proc.message !== "";
             proc.stdinEnabled = true;
             proc.running = true;
@@ -2372,6 +2409,19 @@ Singleton {
         // first time.
         function rewind(): void {
             const j = job;
+            const was = carried();
+            kept = {
+                job: Object.assign({}, was.job, {
+                    sent: was.job.sent.map(e => Object.assign({}, e))
+                }),
+                unseen: was.unseen,
+                conversation: dump()
+            };
+            heard = {};
+            const own = {};
+            for (const e of queue)
+                own[e.id] = e.line;
+            lines = own;
             replaying = true;
             if (log.count > j.base)
                 log.remove(j.base, log.count - j.base);
@@ -2379,10 +2429,7 @@ Singleton {
             add("you", String(j.first ?? ""));
             stamp = 0;
             begin("STARTING");
-            always = Array.isArray(j.always) ? j.always : [];
             queue = [];
-            // (typed since the shell came back, after what waited already)
-            later = (Array.isArray(j.later) ? j.later : []).concat(later);
             agents = agents.slice(0, proc.agentsBase);
             background = [];
             held = false;
@@ -2408,7 +2455,10 @@ Singleton {
                 if (job)
                     job.base = Math.max(0, job.base - over);
             }
+            recover();
             replaying = false;
+            kept = null;
+            lines = {};
             proc.attaching = false;
             proc.retries = 0;
             flush();
@@ -2430,6 +2480,72 @@ Singleton {
             root.save();
         }
 
+        // What was on its way to claude's stdin as the shell or the relay
+        // went, and is not in the journal: the host never had it, or has
+        // yet to read it (journaled). It waits until claude has left, as
+        // one sent then does: by that time it is known which. One whose
+        // line is not kept is only said. (One in `queue` was sent through
+        // the relay that is there now.)
+        function recover(): void {
+            const back = [];
+            for (const e of job?.sent ?? []) {
+                if (e.taken || e.hosted || heard[e.id] || queue.some(q => q.id === e.id) || later.some(q => q.id === e.id))
+                    continue;
+                const line = e.line ?? lines[e.id];
+                if (line)
+                    back.push({
+                        id: e.id,
+                        shown: String(e.shown ?? ""),
+                        said: String(e.said ?? ""),
+                        pics: String(e.pics ?? ""),
+                        line: line
+                    });
+                else
+                    add("note", "may not have been sent: " + String(e.shown ?? ""));
+            }
+            if (back.length === 0)
+                return;
+            Logger.info("assistant", `${key}: ${back.length} sent as the shell or the relay went did not reach claude: sent again once it has left`);
+            job.sent = job.sent.filter(e => !back.some(b => b.id === e.id));
+            later = back.concat(later);
+        }
+
+        // A message to claude is in the journal, so the host has it. One
+        // that waits to be sent again (recover) is not: it came late, with
+        // the last of what the relay before this one had passed on.
+        function journaled(text: string): void {
+            // (the start only: a picture's line is megabytes long, and
+            // `make` writes the id before the words)
+            const id = /^\{\s*"type":\s*"user",\s*"uuid":\s*"([^"]+)"/.exec(text.slice(0, 120))?.[1] ?? "";
+            if (id === "")
+                return;
+            const late = later.find(e => e.id === id);
+            if (late) {
+                later = later.filter(e => e !== late);
+                noteSent(slip(late, false));
+            }
+            const w = (job?.sent ?? []).find(e => e.id === id);
+            if (!w || w.hosted)
+                return;
+            w.hosted = true;
+            delete w.line;
+            if (queue.some(q => q.id === id))
+                return;
+            queue = queue.concat([
+                {
+                    id: id,
+                    shown: String(w.shown ?? ""),
+                    said: String(w.said ?? ""),
+                    pics: String(w.pics ?? ""),
+                    line: text
+                }
+            ]);
+            // (stdin shut behind it: claude may leave without a look)
+            if (!busy && input)
+                begin("STARTING", true);
+            root.keepLive();
+        }
+
         // The job a shell came back for is not there (its host was killed,
         // or a logout or a reboot came between): the conversation stays as
         // it was last kept, and what never got an answer is said.
@@ -2437,6 +2553,14 @@ Singleton {
             const j = job;
             job = null;
             proc.attaching = false;
+            // (the relay of a turn begun here went, and its host with it)
+            if (busy) {
+                kill.stop();
+                endLive();
+                busy = false;
+                ask = null;
+                status = "";
+            }
             // (the message it was started on, if the log was not kept since)
             if (j && log.count <= j.base) {
                 stamp = Number(j.at) || 0;
@@ -2446,9 +2570,8 @@ Singleton {
             add("note", "the turn under way when the shell went did not outlive it");
             // (what claude had taken up was sent, and is on the log)
             for (const e of Array.isArray(j?.sent) ? j.sent : [])
-                if (!e.taken)
+                if (!e.taken && !queue.some(q => q.id === e.id))
                     add("note", "not sent: " + String(e.shown ?? ""));
-            later = (Array.isArray(j?.later) ? j.later : []).concat(later);
             unsent();
             // (a reply nobody had read, as on a start with no job)
             if (unseen)
@@ -2486,9 +2609,12 @@ Singleton {
                 errors = (errors + "\n" + text).slice(-600);
                 break;
             case "I":
-                // (written by this shell, unless it is the journal's past)
+                // (written by this shell, unless it is the journal's past
+                // or came late from the one before)
                 if (replaying)
                     wrote(text);
+                else
+                    journaled(text);
                 break;
             case "C":
                 if (replaying) {
@@ -2525,16 +2651,28 @@ Singleton {
                 const first = !proc.first;
                 proc.first = true;
                 const id = String(m.uuid ?? "");
+                heard[id] = true;
                 if (first || queue.some(q => q.id === id))
                     return;
-                const kept = (Array.isArray(job?.sent) ? job.sent : []).find(e => e.id === id);
+                // (it came late, and the shell before this one went before
+                // it saw that: not to be sent again)
+                const late = later.find(e => e.id === id);
+                if (late) {
+                    later = later.filter(e => e !== late);
+                    noteSent(slip(late, false));
+                }
+                const w = (job?.sent ?? []).find(e => e.id === id);
+                if (w) {
+                    w.hosted = true;
+                    delete w.line;
+                }
                 const words = (Array.isArray(m.message?.content) ? m.message.content : []).filter(c => c.type === "text").map(c => String(c.text ?? "")).join("\n");
                 queue = queue.concat([
                     {
                         id: id,
-                        shown: String(kept?.shown ?? words),
-                        said: String(kept?.said ?? words),
-                        pics: String(kept?.pics ?? ""),
+                        shown: String(w?.shown ?? words),
+                        said: String(w?.said ?? words),
+                        pics: String(w?.pics ?? ""),
                         line: text
                     }
                 ]);
@@ -2657,23 +2795,18 @@ Singleton {
             } else if (!input) {
                 // (leaving after its reply: the next one has it)
                 later = later.concat([e]);
-                root.saveLive();
+                root.keepLive();
             } else {
                 queue = queue.concat([e]);
-                if (job)
-                    job.sent = job.sent.concat([
-                        {
-                            id: e.id,
-                            shown: e.shown,
-                            said: e.said,
-                            pics: e.pics ?? ""
-                        }
-                    ]);
+                // (on file first: what is on its way can be lost)
+                if (job) {
+                    noteSent(slip(e, true));
+                    root.keepLive();
+                }
                 put(e.line);
                 // after the turn, it begins one
                 if (!busy)
                     begin("STARTING", true);
-                root.saveLive();
             }
         }
 
@@ -2687,10 +2820,11 @@ Singleton {
             add("you", e.shown, "", "", "", -1, "", String(e.pics ?? ""));
             // (for a shell that comes back and finds the job lost: it was
             // sent, and is on the log)
-            const kept = (job?.sent ?? []).find(k => k.id === id);
-            if (kept && !kept.taken) {
-                kept.taken = true;
-                root.save();
+            const w = (job?.sent ?? []).find(k => k.id === id);
+            if (w && !w.taken) {
+                w.taken = true;
+                if (!replaying)
+                    root.save();
             }
         }
 
@@ -3056,7 +3190,9 @@ Singleton {
             } else if (background.length === 0) {
                 settle.restart();
             }
-            root.save();
+            // (from a journal's past: once it is caught up with)
+            if (!replaying)
+                root.save();
         }
 
         // stdin shut after all, the background done and no turn begun
@@ -3083,6 +3219,7 @@ Singleton {
             end();
             input = false;
             replaying = false;
+            kept = null;
             log.clear();
             origin = 0;
             session = "";
@@ -3131,8 +3268,17 @@ Singleton {
         // What a shell that comes back needs besides the conversation, in
         // a small file of its own (root.saveLive): the job, with `base`
         // as a row's number in the conversation as a whole, and whether
-        // the last reply is still to be read.
+        // the last reply is still to be read. While a journal is caught up
+        // with, as that stood before it, but for what was typed since.
         function carried(): var {
+            if (kept)
+                return {
+                    job: Object.assign({}, kept.job, {
+                        later: later,
+                        always: always
+                    }),
+                    unseen: kept.unseen
+                };
             return {
                 job: job ? Object.assign({}, job, {
                     base: origin + job.base,
@@ -3149,8 +3295,14 @@ Singleton {
                 base: Math.max(0, Math.min(log.count, (Number(j.base) || 0) - origin)),
                 results: Number(j.results) || 0,
                 seen: Number(j.seen) || 0,
-                sent: Array.isArray(j.sent) ? j.sent : []
+                sent: Array.isArray(j.sent) ? j.sent.filter(e => e && typeof e === "object") : []
             }) : null;
+            // (the tab's own from here on: a save before the job is found
+            // again keeps them, and a second relay does not add them twice)
+            if (job) {
+                later = (Array.isArray(j.later) ? j.later : []).filter(e => typeof e?.line === "string");
+                always = Array.isArray(j.always) ? j.always : [];
+            }
             unseen = was?.unseen === true && log.count > 0;
         }
 
@@ -3239,11 +3391,22 @@ Singleton {
             }
             onStarted: if (message !== "")
                 ch.put(message)
-            onExited: code => {
+            onExited: (code, exitStatus) => {
                 if (proc.framed && !proc.hello && !proc.ended) {
-                    if (proc.attaching) {
+                    // (killed, before it could say whether there is a job:
+                    // the host may be up with the message, so claude is
+                    // not started on it again, but looked for)
+                    const killed = Number(exitStatus) !== 0 || code === 143;
+                    if (killed && root.leaving)
+                        return;
+                    if (killed && ch.job && proc.retries < 3) {
+                        proc.retries++;
+                        ch.input = false;
+                        proc.attaching = true;
+                        Qt.callLater(ch.reattach);
+                    } else if (proc.attaching) {
                         ch.lost();
-                    } else if (!proc.ended) {
+                    } else {
                         // no host could be started: claude as the shell's
                         // own child, this time and from here on
                         Logger.warn("assistant", `${ch.key}: no host for claude (${ch.errors.trim().split("\n").pop()}): it runs as the shell's child`);
@@ -3251,7 +3414,8 @@ Singleton {
                         ch.job = null;
                         ch.errors = "";
                         Qt.callLater(ch.run, proc.direct);
-                        root.saveLive();
+                        // (with no job it is the log that has the message)
+                        root.save();
                     }
                     return;
                 }
@@ -3359,8 +3523,7 @@ Singleton {
     // or not written), when they stay in their old place here too, so no
     // restart can lose them.
     function save(): void {
-        // (not from the middle of a journal: see Channel.rewind)
-        if (!loaded || channels.some(c => c.replaying))
+        if (!loaded)
             return;
         // each tab open, by its key; `tabs` names them
         const out = {
@@ -3377,7 +3540,9 @@ Singleton {
             out.archiveWaiting = true;
         for (const c of channels)
             if (c.opened)
-                out[c.key] = Object.assign(c.dump(), {
+                // (one in the middle of a journal as it was before it:
+                // Channel.kept)
+                out[c.key] = Object.assign({}, c.kept?.conversation ?? c.dump(), {
                     prefs: c.prefs()
                 }, keepOld && c.archive.length > 0 ? {
                     archive: c.archive
@@ -3400,13 +3565,30 @@ Singleton {
     // (assistant-live.json): written at every send, where the state file
     // with every tab's conversation would be much more each time.
     function saveLive(): void {
-        if (!loaded || channels.some(c => c.replaying))
+        if (!loaded)
             return;
         const out = {};
         for (const c of channels)
             if (c.opened)
                 out[c.key] = c.carried();
-        liveStore.setText(JSON.stringify(out));
+        liveStore.save(out);
+    }
+
+    // the same, and on the disk before this returns: before a message goes
+    function keepLive(): void {
+        saveLive();
+        liveStore.flush();
+    }
+
+    // the conversations have been read (store), or there are none
+    property bool conversationsRead: false
+
+    // both files read, whichever came first
+    function start(): void {
+        if (loaded || !conversationsRead || !liveStore.ready)
+            return;
+        comeBack();
+        loaded = true;
     }
 
     // The jobs and what was unread, from the small file, once the
@@ -3414,10 +3596,7 @@ Singleton {
     // the first message ever is a job before any conversation was kept.
     function comeBack(): void {
         pruneClips();
-        let live = {};
-        try {
-            live = JSON.parse(liveStore.text());
-        } catch (err) {}
+        const live = liveStore.value;
         for (const c of channels) {
             // (a tab with a job is open, whatever the state file said)
             if (live?.[c.key]?.job)
@@ -3682,12 +3861,15 @@ Singleton {
         onPendingChanged: root.save()
     }
 
-    FileView {
+    StateFile {
         id: liveStore
 
-        path: root.stateDir + "/assistant-live.json"
-        blockLoading: true
-        printErrors: false
+        name: "assistant-live.json"
+        tag: "assistant"
+        // (the shell alone keeps it, and what it holds is the truth: also
+        // over one that could not be read and was mended)
+        follow: false
+        onTaken: (value, outside) => outside ? root.saveLive() : root.start()
     }
 
     FileView {
@@ -3741,12 +3923,12 @@ Singleton {
                     Qt.callLater(() => Windows.seed("assistant", w, h));
                 }
             } catch (err) {}
-            root.comeBack();
-            root.loaded = true;
+            root.conversationsRead = true;
+            root.start();
         }
         onLoadFailed: {
-            root.comeBack();
-            root.loaded = true;
+            root.conversationsRead = true;
+            root.start();
         }
     }
 }
