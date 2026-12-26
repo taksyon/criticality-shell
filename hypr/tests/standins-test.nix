@@ -10,7 +10,8 @@
 # committed       false (default): the checkout's tracked files as they
 #                 stand in the working tree; true: those of its HEAD commit
 # sections        "all" or a comma list
-#                 (section `real` builds the shell's own package too)
+#                 (a section `real...` builds the shell's own package too, and
+#                 then the config is one with criticality.lua's setup() in it)
 # nonce           any string: a different one runs an unchanged tree again
 {
   flakeRef,
@@ -25,7 +26,7 @@ let
   inherit (pkgs) lib;
   src = builtins.fetchGit ({ url = toString ../..; } // lib.optionalAttrs committed { ref = "HEAD"; });
 
-  real = builtins.elem "real" (lib.splitString "," sections);
+  real = lib.any (lib.hasPrefix "real") (lib.splitString "," sections);
 
   # the shell's package as far as the restart goes: the real script and
   # stand-ins, and shell.qml here for the shell
@@ -55,7 +56,7 @@ let
 
   shell = if real then pkgs.callPackage "${src}/nix/local.nix" { } else fake;
 
-  conf = pkgs.writeText "rig.lua" ''
+  conf = pkgs.writeText "rig.lua" (''
     local f = io.open("/tmp/q/scale")
     local scale = f and f:read("l") or "1.6"
     if f then f:close() end
@@ -77,7 +78,13 @@ let
     -- as a config may have it: every floating window in the middle
     hl.window_rule({ match = { float = true }, center = true })
     hl.window_rule({ match = { title = "^(Float.*)$" }, float = true })
-  '';
+  ''
+  + lib.optionalString real ''
+    -- and the shell's part, as a user has it: its keys, its layers and the
+    -- rules for its windows
+    package.path = "${src}/hypr/?.lua;" .. package.path
+    require("criticality").setup({ autostart = false, plugin = false })
+  '');
 in
 pkgs.testers.runNixOSTest {
   name = "criticality-standins";

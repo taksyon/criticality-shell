@@ -643,19 +643,157 @@ def s_real():
             note("real-off.places", {t: places({"rows": rows}, t) for t in ("One", "Two", title)})
 
 
+# the shell's own windows of the sections below: its key, its title
+DESK = {"files": "Fuel handling", "settings": "Shell settings", "units": "Units", "calendar": "Shift calendar", "sysmon": "Parameter display"}
+
+
+def desk():
+    """The shell itself, with several of its windows about: three tiles
+    between two terminals, one floating between two of theirs, one on another
+    workspace beside a third."""
+    alice("mkdir -p ~/.config/criticality; echo '{}' > ~/.config/criticality/shell.json")
+    bg("crit-shell -d")
+    check("desk.up", until(lambda: "namespace: criticality-shell" in ctl("layers"), 60))
+    time.sleep(5)
+
+    def open_(key):
+        alice(f"crit-shell ipc call tools run {key}")
+        find(DESK[key], wait=40)
+        time.sleep(1)
+
+    term("One"); open_("files"); open_("settings"); term("Two"); open_("sysmon")
+    dsp('focus({ workspace = "3" })')
+    open_("units"); term("Three")
+    dsp('focus({ workspace = "1" })')
+    open_("calendar")
+    w = addr(DESK["calendar"])
+    dsp(f'window.float({{ window = {w}, action = "enable" }})')
+    dsp(f"window.move({{ window = {w}, x = 1010, y = 400 }})")
+    term("Float-term"); term("Float-top")
+    for t, x, y in (("Float-term", 850, 640), ("Float-top", 1500, 330)):
+        dsp(f"window.resize({{ window = {addr(t)}, x = 330, y = 220 }})")
+        dsp(f"window.move({{ window = {addr(t)}, x = {x}, y = {y} }})")
+    for t in ("Float-term", DESK["calendar"], "Float-top"):
+        dsp(f'window.alter_zorder({{ mode = "top", window = {addr(t)} }})')
+    # each on something of its own
+    alice("crit-shell ipc call settings section appearance", False)
+    focus(DESK["settings"])
+    time.sleep(6)
+
+
+def restart_desk(name, go, after=6, least=5):
+    """The shell gone and back by `go`, watched until its windows are all
+    there again and `after` seconds more."""
+    before, z, had, there = state(), order(), active(), {t: told(t) for t in ("One", "Two", "Three", "Float-term", "Float-top")}
+    old = {c["pid"] for c in clients() if c["class"] == "org.quickshell"}
+    machine.execute("rm -f /tmp/q/stop")
+    bg(f"watch-it boxes /tmp/q/{name}.boxes")
+    bg(f"watch-it film /tmp/q/{name}.film", f"/tmp/q/{name}.film.out")
+    machine.wait_until_succeeds(f"test -e /tmp/q/{name}.film.0.png", timeout=20)
+    time.sleep(1)
+    t0 = time.time()
+    go()
+    back = until(lambda: len([c for c in clients() if c["class"] == "org.quickshell" and "\u2060" not in c["title"] and c["pid"] not in old]) >= least, 60)
+    note(f"{name}.back", f"all the windows after {time.time() - t0:.1f} s")
+    check(f"{name}.all-back", back, [c["title"] for c in clients()])
+    until(lambda: not standins(), 20)
+    note(f"{name}.done", f"no stand-in after {time.time() - t0:.1f} s")
+    time.sleep(after)
+    machine.succeed("touch /tmp/q/stop"); machine.wait_until_fails("pgrep -f '[w]atch.py'", timeout=30)
+    rows = [json.loads(l) for l in machine.succeed(f"cat /tmp/q/{name}.boxes").splitlines()]
+    film = [json.loads(l) for l in machine.succeed(f"cat /tmp/q/{name}.film").splitlines()]
+    for f in [f"/tmp/q/{name}.boxes", f"/tmp/q/{name}.film", f"/tmp/q/{name}.film.0.png"] + [f[1] for f in film if f[1]]:
+        machine.copy_from_machine(f, "")
+    for t, now in rows:
+        print("ROW", round(t - t0, 3), [(w["title"].encode("ascii", "replace").decode(), w["at"], w["size"], w["floating"], w["workspace"]) for w in now.values() if w["at"][0] > -15000], flush=True)
+    for t, png, part in film:
+        print("FILM", round(t - t0, 3), png, part, flush=True)
+    check(f"{name}.same-order", order() == z, (z, order()))
+    check(f"{name}.focus-back", active() == had, (had, active()))
+    check(f"{name}.no-standin-left", not standins(), standins())
+    check(f"{name}.no-errors", not ctl("configerrors").strip(), ctl("configerrors"))
+    return {"rows": rows, "film": film, "before": before, "told": there, "t0": t0}
+
+
+def stood(name, r):
+    """Through it all, nothing on the screen moved, blinked or was told."""
+    run = {"rows": r["rows"]}
+    for t in ["One", "Two", "Three", "Float-term", "Float-top"] + list(DESK.values()):
+        p = places(run, t)
+        check(f"{name}.{t}.one-place", len(p) == 1, p)
+    for t in DESK.values():
+        holes(name, run, t)
+    check(f"{name}.same-after", state() == r["before"], (r["before"], state()))
+    now = {t: told(t) for t in r["told"]}
+    check(f"{name}.neighbours-told-nothing", now == r["told"], (r["told"], now))
+    # (a clock turns, a caret blinks, a figure is read anew: a window gone,
+    # empty or laid out otherwise is far more than that)
+    worst = {t: max(((f[2].get(t, 0), round(f[0] - r["t0"], 2), f[1]) for f in r["film"]), default=None) for t in r["film"][0][2]}
+    note(f"{name}.seen", worst)
+    check(f"{name}.nothing-seen-to-change", all(w[0] < 0.08 for w in worst.values()), worst)
+
+
+def s_real_key():
+    """The shell with several windows, restarted by its key."""
+    desk()
+    # (Ctrl+Super+Alt+R, on its release)
+    r = restart_desk("key", lambda: machine.succeed("ydotool key 29:1 125:1 56:1 19:1 19:0 56:0 125:0 29:0"))
+    stood("key", r)
+    # what a tile floats at is as it was: its own, not the tile's
+    # (settings never floated: the size it asked for, which the shell keeps)
+    kept = json.loads(alice("cat /tmp/criticality-window-settings"))
+    dsp(f'window.float({{ window = {addr(DESK["settings"])}, action = "enable" }})'); time.sleep(1)
+    size = find(DESK["settings"])["size"]
+    check("key.floats-at-its-own-size", max(abs(size[0] - kept["fw"]), abs(size[1] - kept["fh"])) <= 1 and size[0] > 900, (size, kept))
+
+
+def s_real_hook():
+    """... as the Home Manager hook does it, a config reload just before."""
+    desk()
+
+    def hook():
+        ctl("reload")
+        lua("hl.exec_cmd([==[crit-shell-restart crit-shell -d]==])")
+
+    stood("hook", restart_desk("hook", hook))
+
+
+def s_real_kill():
+    """... killed outright, and started again: no stand-in, and the windows
+    are back all the same."""
+    desk()
+
+    def kill():
+        shells = sorted({c["pid"] for c in clients() if c["class"] == "org.quickshell"})
+        machine.succeed("kill -9 " + " ".join(map(str, shells)))
+        until(lambda: not any(c["class"] == "org.quickshell" for c in clients()))
+        time.sleep(1)
+        bg("crit-shell -d")
+
+    r = restart_desk("kill", kill)
+    print("BEFORE", r["before"], flush=True); print("AFTER", state(), flush=True)
+    was = {w[0]: (w[3], w[4], w[7]) for w in r["before"]}
+    now = {w[0]: (w[3], w[4], w[7]) for w in state()}
+    check("kill.same-workspace-float-and-pin", now == was, (was, now))
+    check("kill.the-floating-one-in-its-place", [w for w in state() if w[0] == DESK["calendar"]] == [w for w in r["before"] if w[0] == DESK["calendar"]], state())
+    note("kill.tiles", "as they were" if state() == r["before"] else (r["before"], state()))
+
+
 ALL = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}
 
 machine.wait_for_unit("multi-user.target")
 machine.succeed("mkdir -p /tmp/q; chmod 777 /tmp/q")
-machine.execute("su - alice -c 'Hyprland --config /etc/rig.lua >/tmp/hyprland.out 2>&1 &' >/dev/null 2>&1")
-machine.wait_until_succeeds("ls /tmp/hypr/*/.socket.sock", timeout=60)
+machine.execute("su - alice -c 'CRITICALITY_STAND_INS_WAIT=16 Hyprland --config /etc/rig.lua >/tmp/hyprland.out 2>&1 &' >/dev/null 2>&1")
+if not until(lambda: machine.execute("ls /tmp/hypr/*/.socket.sock 2>/dev/null")[0] == 0, 40):
+    print(machine.execute("head -c 6000 /tmp/hyprland.out")[1], flush=True)
+    raise Exception("Hyprland did not start")
 SIG = machine.succeed("ls /tmp/hypr").split()[0]
 time.sleep(3)
 print("CONFIG", ctl("configerrors"))
 
-# (`real` only by name: it needs the shell's own package)
+# (`real...` only by name: they need the shell's own package)
 
-for name in [n for n in ALL if n != "real"] if SECTIONS == "all" else SECTIONS.split(","):
+for name in [n for n in ALL if not n.startswith("real")] if SECTIONS == "all" else SECTIONS.split(","):
     print(f"### {name}", flush=True)
     try:
         ALL[name]()

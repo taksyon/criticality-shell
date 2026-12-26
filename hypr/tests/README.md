@@ -47,7 +47,16 @@ handful of px of blur aside).
 | `rule` | the shell has a rule of its own for the window (`Hypr.comeBackRule`) |
 | `layouts` | master and scrolling, and scales 1 and 1.25 (all else is at 1.6) |
 | `time` | how long it takes with and without (notes, no check) |
-| `real` | by name only: the shell itself, built from the tree, with the assistant's window |
+| `real` | by name only, as the next three: the shell itself, built from the tree, with the assistant's window |
+| `real_key` | the shell with five windows among terminals (tiles, a floating one between two others, one on another workspace), restarted by its key |
+| `real_hook` | the same, as the Home Manager hook does it: a config reload, then the restart |
+| `real_kill` | the same shell killed outright and started again: no stand-ins, and the windows are back |
+
+The `real` sections read a config with `criticality.lua`'s `setup()` in it.
+Give each a run to itself: with two VMs side by side the new shell may need
+more than the 10 seconds the old one's picture can be held, and the wallpaper
+is then gone for a moment. They leave the pictures that differ, `NAME.film`
+(how much of each window looked otherwise, by time) and `NAME.boxes`.
 
 What it cannot say: how long it takes on a real GPU (the VM draws in
 software, and is several times slower), what the plugin's window shapes
