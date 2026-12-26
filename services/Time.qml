@@ -16,10 +16,7 @@ Singleton {
     id: root
 
     // the minute it is (Date.now() has the moment)
-    readonly property date now: {
-        const t = clock.date;
-        return new Date(t.getFullYear(), t.getMonth(), t.getDate(), t.getHours(), t.getMinutes());
-    }
+    readonly property date now: new Date(Math.floor(clock.date.getTime() / 60000) * 60000)
     // what shows the seconds now
     property int readers: 0
     readonly property bool ticking: readers > 0 && !Idle.screensOff
