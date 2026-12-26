@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.21)
 # C for the wayland-scanner code of the on-screen keyboard's protocols
 project(criticality-shell VERSION 0.10.0 LANGUAGES C CXX)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Quick DBus)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick DBus Network)
 qt_standard_project_setup(REQUIRES 6.5)
 
 include(GNUInstallDirs)
@@ -46,7 +46,8 @@ if(INSTALL_SHELL)
     set(units "${CMAKE_BINARY_DIR}/qml/Criticality/compiled")
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_SOURCE_DIR}"
         components/*.qml components/*.js config/*.qml config/*.js
-        modules/*.qml modules/*.js services/*.qml services/*.js)
+        modules/*.qml modules/*.js services/*.qml services/*.js
+        apps/common/*.qml)
     set(stamps "")
     foreach(source IN LISTS sources)
         set(stamp "${CMAKE_BINARY_DIR}/compiled-stamps/${source}.stamp")

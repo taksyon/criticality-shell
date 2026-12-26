@@ -6,15 +6,24 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QList>
 #include <QLoggingCategory>
 #include <QMutex>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QQmlEngine>
+#include <QQmlNetworkAccessManagerFactory>
+#include <QThreadStorage>
 #include <QUrl>
 #include <QtQml/qqmlprivate.h>
 
 #include <dlfcn.h>
 
+#include <algorithm>
 #include <cstring>
+#include <map>
+#include <memory>
 
 // written by qmltyperegistrar: the module's types
 extern void qml_register_types_Criticality();
@@ -26,11 +35,20 @@ namespace {
 struct Units
 {
     QMutex lock;
-    // the shell's own directory, which qs:@/qs/ stands for
-    QString root;
-    // where the units are, with its slash (the root too)
+    // The engines running the shell (two while it reloads), each with what
+    // Quickshell has it read its files through. A factory outlives its
+    // engine: Quickshell's generation has both, and ends the engine first
+    struct Reader
+    {
+        quint64 id;
+        const QObject *engine;
+        QQmlNetworkAccessManagerFactory *files;
+    };
+    QList<Reader> readers;
+    quint64 lastReader = 0;
+    // where the units are, with its slash
     QString dir;
-    // by source hash. Never let go of: Qt keeps pointers into them
+    // by the text's hash. Never let go of: Qt keeps pointers into them
     QHash<QByteArray, const QQmlPrivate::CachedQmlUnit *> loaded;
 };
 
@@ -54,6 +72,40 @@ const QQmlPrivate::CachedQmlUnit *readUnit(const QString &path)
     return new QQmlPrivate::CachedQmlUnit { reinterpret_cast<const QV4::CompiledData::Unit *>(data), nullptr, nullptr };
 }
 
+// What this thread reads a reader's files with: one made for each file took
+// most of a lookup's time. (By the reader's own number: an engine may come to
+// lie where one before it did.) They go with the thread, as they must.
+QNetworkAccessManager *managerOf(const Units::Reader &reader, const QList<Units::Reader> &readers)
+{
+    using Managers = std::map<quint64, std::unique_ptr<QNetworkAccessManager>>;
+    static auto *all = new QThreadStorage<Managers>; // outlives every thread
+    Managers &own = all->localData();
+    auto it = own.find(reader.id);
+    if (it == own.end()) {
+        std::erase_if(own, [&readers](const auto &m) {
+            return std::ranges::none_of(readers, [&m](const Units::Reader &r) { return r.id == m.first; });
+        });
+        it = own.emplace(reader.id, reader.files->create(nullptr)).first;
+    }
+    return it->second.get();
+}
+
+// The hash of what an engine would be given to read for that URL, or nothing.
+// It is asked of Quickshell as Qt itself asks: not every file is given as it
+// is on the disk (`//@ if` lines), and only Quickshell knows how it reads.
+// (A file is there to be read as the request is made: nothing is waited for)
+QByteArray hashOf(const QUrl &url, QNetworkAccessManager *manager)
+{
+    if (!manager)
+        return {};
+    const std::unique_ptr<QNetworkReply> reply(manager->get(QNetworkRequest(url)));
+    if (!reply->isFinished() || reply->error() != QNetworkReply::NoError)
+        return {};
+    const QByteArray text = reply->readAll();
+    // (one that is empty says nothing: it may be one that was not read)
+    return text.isEmpty() ? QByteArray() : QCryptographicHash::hash(text, QCryptographicHash::Sha256).toHex();
+}
+
 // Called on the QML loader's thread, with Qt's registry of types locked:
 // nothing here may ask the engine for anything
 const QQmlPrivate::CachedQmlUnit *lookup(const QUrl &url)
@@ -65,13 +117,19 @@ const QQmlPrivate::CachedQmlUnit *lookup(const QUrl &url)
         return nullptr;
     Units &u = units();
     const QMutexLocker held(&u.lock);
-    if (u.dir.isEmpty() || u.root.isEmpty())
+    if (u.dir.isEmpty() || u.readers.isEmpty())
         return nullptr;
-    QFile source(u.root + path.mid(5));
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!source.open(QIODevice::ReadOnly) || !hash.addData(&source))
-        return nullptr;
-    const QByteArray key = hash.result().toHex();
+    // Which engine is asking is not said: while the shell reloads there are
+    // two, and where they would read two texts neither gets a unit
+    QByteArray key;
+    for (const Units::Reader &reader : std::as_const(u.readers)) {
+        const QByteArray hash = hashOf(url, managerOf(reader, u.readers));
+        if (hash.isEmpty() || (!key.isEmpty() && hash != key)) {
+            qCDebug(lcCompiled) << "source" << path;
+            return nullptr;
+        }
+        key = hash;
+    }
     auto it = u.loaded.constFind(key);
     if (it == u.loaded.constEnd())
         it = u.loaded.insert(key, readUnit(u.dir + QString::fromLatin1(key) + QLatin1String(".qmlc")));
@@ -101,11 +159,16 @@ CriticalityPlugin::CriticalityPlugin(QObject *parent)
 void CriticalityPlugin::initializeEngine(QQmlEngine *engine, const char *uri)
 {
     Q_UNUSED(uri)
-    // Quickshell turns a qs: URL that is not a QML file into the file it
-    // stands for: that says where the shell is
-    const QUrl at = engine->interceptUrl(QUrl(QStringLiteral("qs:@/qs/shell")), QQmlAbstractUrlInterceptor::UrlString);
+    // (an engine that is not Quickshell's has none, and reads no qs: URL)
+    QQmlNetworkAccessManagerFactory *files = engine->networkAccessManagerFactory();
     Units &u = units();
     const QMutexLocker held(&u.lock);
-    u.root = at.isLocalFile() ? QFileInfo(at.toLocalFile()).absolutePath() + QLatin1Char('/') : QString();
-    qCDebug(lcCompiled) << "root" << u.root;
+    if (!files || std::ranges::any_of(u.readers, [engine](const Units::Reader &r) { return r.engine == engine; }))
+        return;
+    u.readers.append({ ++u.lastReader, engine, files });
+    QObject::connect(engine, &QObject::destroyed, [engine] {
+        Units &u = units();
+        const QMutexLocker held(&u.lock);
+        u.readers.removeIf([engine](const Units::Reader &r) { return r.engine == engine; });
+    });
 }

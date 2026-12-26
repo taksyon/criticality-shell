@@ -162,7 +162,7 @@ qt6_generate_wayland_protocol_client_sources(criticality
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
-target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::DBus Qt6::WaylandClient
+target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::Network Qt6::DBus Qt6::WaylandClient
     PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM
     KF6::SyntaxHighlighting)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

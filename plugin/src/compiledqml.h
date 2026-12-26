@@ -14,11 +14,16 @@
 // (a function from a URL to a compiled unit, asked before the file is).
 //
 // A unit is a file in `compiled/<Qt's version>/` beside this library, named
-// after the SHA-256 of the source it was compiled from (compile-qml.cmake). The
-// lookup hashes the source that is there now and asks for that name, so a
-// unit can only ever stand in for the text it was made from: no time stamp,
-// path or version of the shell comes into it. A source with no unit (one
-// edited since the build, another shell's) is loaded as it always was.
+// after the SHA-256 of the text it was compiled from (compile-qml.cmake). The
+// lookup asks Quickshell for the file, as Qt would, hashes what it is given
+// and looks for that name, so a unit can only ever stand in for the text it
+// was made from: no time stamp, path or version of the shell comes into it.
+// A text with no unit (a file edited since the build, another shell's) is
+// loaded as it always was.
+//
+// Asking Quickshell, not the disk, is for the files with `//@ if` lines, of
+// which it gives Qt another text in the shell than in an app's process
+// (docs/dev/app-processes.md). The build makes a unit of each.
 //
 // The bytecode is private to one version of Qt, so the directory looked in
 // is named after the one that is running: under any other than the build's
