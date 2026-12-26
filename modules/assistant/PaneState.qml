@@ -52,6 +52,8 @@ Item {
     signal dismissed
     // the header's key: to the assistant's other place
     signal popRequested
+    // a right click on a link in what is said, at a point of `words`
+    signal linkAsked(string link, TextEdit words, point at)
 
     // a tab's key: "chat", "code", "codeb" ... (Assistant.pool)
     property string tab: "chat"

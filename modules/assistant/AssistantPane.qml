@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.files
 import qs.modules.settings
 
 // The assistant's pane: Claude (services/Assistant.qml, through the Claude
@@ -314,6 +315,52 @@ PaneState {
         pane: root
         key: foot.bank.agentKey
         box: listBox
+    }
+    // on a link in what is said, and the list its Open with… brings up
+    // (made while it is up: it is every application there is)
+    onLinkAsked: (link, words, at) => {
+        const p = words.mapToItem(root, at.x, at.y);
+        linkMenu.show(link, p.x, p.y);
+    }
+    LinkMenu {
+        id: linkMenu
+
+        pane: root
+        onOpenWith: (what, dir) => {
+            openWith.active = true;
+            openWith.item.show(what, dir);
+        }
+        // (a menu gives the keys back to nobody)
+        onClosed: if (root.shown && !openWith.active)
+            root.engage()
+    }
+    function openWithDone(): void {
+        openWith.active = false;
+        if (shown)
+            engage();
+    }
+    Loader {
+        id: openWith
+
+        anchors.fill: parent
+        z: 20
+        active: false
+        sourceComponent: OpenWith {
+            objectName: "linkOpenWith"
+            onClosed: Qt.callLater(root.openWithDone)
+        }
+
+        // (it goes with the conversation it was asked in)
+        Connections {
+            target: root
+
+            function onShownChanged(): void {
+                openWith.item?.close();
+            }
+            function onTabChanged(): void {
+                openWith.item?.close();
+            }
+        }
     }
     Lightbox {
         id: lightboxView

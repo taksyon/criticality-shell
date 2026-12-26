@@ -3639,6 +3639,14 @@ where it leads, whole. Whether a path is there is asked off the GUI thread
 kept a while: the same path again asks nothing. `assistant.fileLinks`
 turns this off.
 
+A right click on a link brings up its menu: **Open** (what a click does),
+**Open with…**, the same list as [Fuel handling](#fuel-handling)'s (for a
+web page the browsers first), and **Copy link** or **Copy path**. A path
+also has **Show in the file manager**, and, where it suits, **Open in the
+shell's editor** (text, a folder) and **Open in the shell's reader**
+(Markdown) or **PDF reader**. Nothing in it runs a file, a script
+included.
+
 | Key | Does |
 |---|---|
 | Enter | Send (or, while leave is asked and nothing is typed, ALLOW) |

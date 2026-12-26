@@ -54,6 +54,9 @@ Column {
     // selected in them (`words` is the TextEdit)
     signal tapped(TextEdit words)
     signal chosen(TextEdit words)
+    // a right click on a link in `words`, at a point of them: the menu for
+    // it is the host's (the assistant's LinkMenu)
+    signal asked(string link, TextEdit words, point at)
     // the copy key on a block of code was clicked
     signal copied
 
@@ -63,26 +66,18 @@ Column {
 
     spacing: u(8)
 
-    // A link clicked: a web page in the browser; a folder the file manager
-    // files.folders names (Files.openFolder); a path the
-    // desktop's app for it (or the editor's, with editor.openText:
-    // Files.open), and a text file given a line the shell's own editor at
-    // that line.
+    // a link clicked (Files.follow says where each kind goes)
     function follow(link: string): void {
         linkTip.words = null;
-        if (/^https?:\/\//i.test(link)) {
-            Qt.openUrlExternally(link);
+        Files.follow(link);
+    }
+    // a right click at x, y of `words`: a link there is asked about
+    function ask(words: TextEdit, at: point): void {
+        const link = words.linkAt(at.x, at.y);
+        if (link === "")
             return;
-        }
-        const to = PathLinks.target(link);
-        if (!to.path)
-            return;
-        if (to.dir)
-            Files.openFolder(to.path);
-        else if (to.line > 0 && to.text && Config.editor.enabled)
-            Procedures.reveal(to.path, to.line);
-        else
-            Files.open(to.path);
+        linkTip.words = null;
+        asked(link, words, at);
     }
     // what the tip over a link says: where it leads, whole
     function tipOf(link: string): string {
@@ -221,6 +216,10 @@ Column {
             TapHandler {
                 onTapped: root.tapped(prose)
             }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: point => root.ask(prose, point.position)
+            }
             HoverHandler {
                 id: proseHover
 
@@ -285,6 +284,10 @@ Column {
 
                 TapHandler {
                     onTapped: root.tapped(codeText)
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: point => root.ask(codeText, point.position)
                 }
                 HoverHandler {
                     id: codeHover

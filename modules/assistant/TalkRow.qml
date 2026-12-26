@@ -370,6 +370,7 @@ Item {
             folder: row.pane.talk.tools ? row.pane.talk.directory : ""
             onTapped: words => row.pane.tapped(words)
             onChosen: words => row.pane.chose(words, row.index)
+            onAsked: (link, words, at) => row.pane.linkAsked(link, words, at)
             onCopied: row.pane.engage()
         }
 

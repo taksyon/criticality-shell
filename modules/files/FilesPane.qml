@@ -189,7 +189,7 @@ Item {
         props.show(paths);
     }
     function openWith(path: string): void {
-        chooser.show(path);
+        chooser.show(path, false);
     }
 
     // ---- places (FilesPlaces.qml) ------------------------------------------

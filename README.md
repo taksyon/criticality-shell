@@ -173,7 +173,8 @@ flicker of bad signal before they lock on.
   links, code), each colour a setting. Paths in a reply (absolute, `~/`,
   or from the tab's folder, `src/foo.cpp:42` too) are links once found
   there: the desktop's app for the file, or the shell's editor at the
-  line. Model, effort, mode and commands
+  line; a right click on a link opens it with something else, shows the
+  file in its folder or copies the path. Model, effort, mode and commands
   are menus rising from their keys, and the agents a plate over the
   conversation; the header keeps the lock, the history and a new
   conversation in sight and the rest behind a small arrow. Under the last

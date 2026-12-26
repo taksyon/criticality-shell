@@ -148,6 +148,26 @@ Singleton {
             }
         }
     }
+    // A link clicked (components/Markdown.qml), or OPEN on its menu: a web
+    // page in the browser; a folder where files.folders says; a path the
+    // desktop's application for it (or the editor's, with editor.openText:
+    // open), and a text file given a line the shell's own editor at that
+    // line. Any other link goes nowhere.
+    function follow(link: string): void {
+        if (/^https?:\/\//i.test(link)) {
+            Qt.openUrlExternally(link);
+            return;
+        }
+        const to = PathLinks.target(link);
+        if (!to.path)
+            return;
+        if (to.dir)
+            openFolder(to.path);
+        else if (to.line > 0 && to.text && Config.editor.enabled)
+            Procedures.reveal(to.path, to.line);
+        else
+            open(to.path);
+    }
     function show(p: string): void {
         startPath = p ? p.replace(/^file:\/\//, "") : "";
         // (through its keeper: open elsewhere, it comes to you)

@@ -20,10 +20,16 @@ import qs.modules.settings
 // Type to narrow, Up/Down (j/k when the field is empty), Enter opens;
 // ALWAYS makes the lit one the default for the kind (`gio mime <type>
 // <app>`). Escape closes.
+// Also for a folder, where the shell's own are its file manager and its
+// editor, and for a web address, where they are none (the assistant's
+// links, LinkMenu).
 Item {
     id: root
 
+    // what is opened: a path, or a web address
     property string path: ""
+    property bool dir: false
+    readonly property bool web: /^https?:\/\//i.test(path)
     property string mime: ""
     property string defaultId: ""
     property var ids: []
@@ -35,15 +41,28 @@ Item {
 
     visible: open
 
-    function show(p: string): void {
+    function show(p: string, folder: bool): void {
         path = p;
+        dir = folder;
         mime = "";
         ids = [];
         defaultId = "";
         at = 0;
         filter.text = "";
-        ticket = Files.ops.describe(p);
+        ticket = 0;
+        // (what a page or a folder is needs no looking at)
+        if (web || dir)
+            kindIs(web ? "x-scheme-handler/" + p.split(":")[0].toLowerCase() : "inode/directory");
+        else
+            ticket = Files.ops.describe(p);
         filter.forceActiveFocus();
+    }
+    function kindIs(kind: string): void {
+        mime = kind;
+        if (kind === "")
+            return;
+        ask.command = ["gio", "mime", kind];
+        ask.running = true;
     }
     function close(): void {
         if (!open)
@@ -58,16 +77,16 @@ Item {
             if (ticket !== root.ticket)
                 return;
             root.ticket = 0;
-            root.mime = facts.mime ?? "";
-            if (root.mime !== "") {
-                ask.command = ["gio", "mime", root.mime];
-                ask.running = true;
-            }
+            root.kindIs(facts.mime ?? "");
         }
     }
     Process {
         id: ask
 
+        // (Files.appsIn reads its words)
+        environment: ({
+                LC_ALL: "C"
+            })
         stdout: StdioCollector {
             onStreamFinished: {
                 const said = Files.appsIn(text);
@@ -86,43 +105,40 @@ Item {
         const q = filter.text.toLowerCase();
         const out = [];
         const used = {};
-        // the shell's own PDF reader first for a PDF (FileOps.describe may not
-        // have said the kind yet: the name will do until it has)
-        const pdf = "Records room (the shell's PDF reader)";
-        if ((mime === "application/pdf" || /\.pdf$/i.test(path)) && (q === "" || pdf.toLowerCase().includes(q)))
-            out.push({
-                entry: {
-                    id: "",
-                    name: pdf,
-                    pdf: true
-                },
-                fits: true,
-                editor: true
+        // the shell's own (no default to make of them: `editor`)
+        const mine = [];
+        if (dir)
+            mine.push({
+                id: "",
+                name: "Fuel handling (the shell's file manager)",
+                files: true
             });
-        // the shell's own editor, when it is on
-        const mine = "Procedures (the shell's editor)";
-        if (Config.editor.enabled && (q === "" || mine.toLowerCase().includes(q)))
-            out.push({
-                entry: {
-                    id: "",
-                    name: mine
-                },
-                fits: true,
-                editor: true
+        // (FileOps.describe may not have said the kind yet: the name will
+        // do until it has)
+        if (mime === "application/pdf" || (!web && /\.pdf$/i.test(path)))
+            mine.push({
+                id: "",
+                name: "Records room (the shell's PDF reader)",
+                pdf: true
             });
-        // the shell's own Markdown reader, for a Markdown file
-        const reader = "Document control (the shell's Markdown reader)";
-        if (/\.(md|markdown)$/i.test(path) && (q === "" || reader.toLowerCase().includes(q)))
-            out.push({
-                entry: {
-                    id: "",
-                    name: reader,
-                    reader: true
-                },
-                fits: true,
-                // (the shell's own: no default to make of it)
-                editor: true
+        if (Config.editor.enabled && !web)
+            mine.push({
+                id: "",
+                name: "Procedures (the shell's editor)"
             });
+        if (!web && !dir && /\.(md|markdown)$/i.test(path))
+            mine.push({
+                id: "",
+                name: "Document control (the shell's Markdown reader)",
+                reader: true
+            });
+        for (const e of mine)
+            if (q === "" || e.name.toLowerCase().includes(q))
+                out.push({
+                    entry: e,
+                    fits: true,
+                    editor: true
+                });
         for (const id of ids) {
             const e = byId[id];
             if (e && !used[e.id] && (q === "" || e.name.toLowerCase().includes(q))) {
@@ -147,6 +163,11 @@ Item {
         if (!e)
             return;
         Sounds.play("key-down", 0.7);
+        if (e.files) {
+            Files.show(path);
+            close();
+            return;
+        }
         if (e.id === "" && e.pdf) {
             PdfReader.show(path);
             close();
@@ -163,9 +184,11 @@ Item {
             close();
             return;
         }
+        // (a browser is one for both of the web's schemes)
         if (always && mime !== "")
-            Quickshell.execDetached(["gio", "mime", mime, e.id + ".desktop"]);
-        Files.launch(e, path, Files.dirOf(path));
+            for (const kind of web ? ["x-scheme-handler/http", "x-scheme-handler/https"] : [mime])
+                Quickshell.execDetached(["gio", "mime", kind, e.id + ".desktop"]);
+        Files.launch(e, path, web ? Files.home : dir ? path : Files.dirOf(path));
         close();
     }
     function move(by: int): void {
@@ -188,6 +211,11 @@ Item {
         }
     }
     CutBox {
+        id: box
+
+        // (the keys are named on the buttons where there is room)
+        readonly property bool narrow: width < Tokens.t(470)
+
         anchors.centerIn: parent
         width: Math.min(parent.width - Tokens.t(24), Tokens.t(520))
         height: Math.min(parent.height - Tokens.t(24), Tokens.t(520))
@@ -205,7 +233,7 @@ Item {
             x: Tokens.t(16)
             y: Tokens.t(14)
             width: parent.width - Tokens.t(32)
-            text: "OPEN " + Files.base(root.path).toUpperCase() + " WITH"
+            text: "OPEN " + (root.web ? "LINK" : (Files.base(root.path) || root.path).toUpperCase()) + " WITH"
             label: true
             color: Colours.coolant
             font.pixelSize: Tokens.font.small
@@ -216,7 +244,9 @@ Item {
 
             x: Tokens.t(16)
             y: head.y + head.height + Tokens.t(4)
-            text: root.mime === "" ? "finding out what it is…" : root.mime
+            width: parent.width - Tokens.t(32)
+            text: root.web ? root.path : root.mime === "" ? "finding out what it is…" : root.mime
+            elide: Text.ElideMiddle
             font.pixelSize: Tokens.font.tiny
             color: Colours.label
         }
@@ -333,18 +363,18 @@ Item {
             spacing: Tokens.t(8)
 
             SetButton {
-                text: "CANCEL  ESC"
+                text: box.narrow ? "CANCEL" : "CANCEL  ESC"
                 onClicked: root.close()
             }
             SetButton {
                 glyph: "star"
-                text: "ALWAYS  CTRL+ENTER"
+                text: box.narrow ? "ALWAYS" : "ALWAYS  CTRL+ENTER"
                 enabled: root.rows.length > 0 && root.mime !== "" && !root.rows[root.at]?.editor
                 onClicked: root.launch(root.rows[root.at]?.entry, true)
             }
             SetButton {
                 glyph: "open_in_new"
-                text: "OPEN  ENTER"
+                text: box.narrow ? "OPEN" : "OPEN  ENTER"
                 enabled: root.rows.length > 0
                 onClicked: root.launch(root.rows[root.at]?.entry, false)
             }
