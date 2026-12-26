@@ -2,15 +2,18 @@
 """Which sound each thing makes, one check to a family of them: the bar's
 strokes, the frame folding away, the bar in the hand, a popout handed on, a
 hold let go, the fuel map, the on-screen keyboard dragged, the SCRAM guard,
-a new wallpaper, the lock's board on waking, and the small presses. A rig
-has no sound, so what is read is the names that reach the sound boards
-(Sounds.asked), with a folder of sounds that holds every name only a user
-can supply. One action asks for one sound, and a loop is always stopped."""
+a new wallpaper, the lock's board on waking, and the small presses of the
+frame, the launcher and the app windows. A rig has no sound, so what is
+read is the names that reach the sound boards (Sounds.asked), with a folder
+of sounds that holds every name only a user can supply. One action asks for
+one sound, and a loop is always stopped."""
 
 import json
 import os
 import re
 import shutil
+import threading
+import wave
 
 from rig import REPO, on_rig
 
@@ -300,22 +303,52 @@ def check_new_wallpaper(rig):
     _expect(rig, ["wallpaper-set"], "another")
 
 
+def _at(rig, x, y, wait=1):
+    """The pointer brought to rest there, and what it set off on its way
+    (a panel out for the hover) over and forgotten."""
+    rig.move(x, y)
+    rig.settle(wait)
+    _clear(rig)
+
+
 def check_small_presses(rig):
-    """The lamps' right clicks, a tool rack's key and a menu's row: what
-    was pressed and moved with no sound."""
+    """The lamps' right clicks, a tool rack's key, a menu's row and a notice
+    swiped away: what was pressed and moved with no sound. Each has one
+    sound and no other, whatever it brings with it: the bell's lever
+    speaks for the toast that says the notifications are held."""
     _ready(rig)
-    was = rig.probe("Notifs.silenced")
-    x, y = rig.spot("icon", "notifications_off" if was else "notifications")
-    rig.click(x, y, button="right")
-    rig.wait_probe("Notifs.silenced", not was, 5)
-    rig.settle(0.4)
-    want = "lever-on" if was else "lever-off"
-    assert want in _said(rig), "the lamp's switch: %r" % _said(rig)
-    rig.click(x, y, button="right")
-    rig.wait_probe("Notifs.silenced", was, 5)
     w, h = rig.size
+    was = rig.probe("Notifs.silenced")
+    _at(rig, *rig.spot("icon", "notifications_off" if was else "notifications"))
+    for now in (not was, was):
+        rig.click(button="right")
+        rig.wait_probe("Notifs.silenced", now, 5)
+        rig.wait_probe("Toasts.toasts.some(t => t.title === '%s')" % ("Silenced" if now else "Notifications on"), True, 5)
+        _expect(rig, ["lever-off" if now else "lever-on"], "the bell lamp's switch", 0.4)
+    # (two lamps, so that the panel under the pointer stays for the other)
+    for key in ("rigged", "spare"):
+        rig.ipc("lamps", "set", key, "bolt", "ok", "a lamp of a script's")
+    try:
+        _at(rig, *rig.wait_for(lambda: rig.spot("icon", "bolt"), 5, what="the script's lamp"))
+        rig.click(button="right")
+        rig.wait_probe("Lamps.lamps.length", 1, 5)
+        _expect(rig, ["dismiss"], "a script's lamp put out", 0.4)
+    finally:
+        rig.ipc("lamps", "clear", "rigged")
+        rig.ipc("lamps", "clear", "spare")
+    rig.notify("Swiped", "away")
+    rig.wait_probe("Notifs.list.length > 0", True, 5)
+    rig.ipc("bar", "open", "notifs")
+    rig.wait_plate("notifs")
+    rig.settle(0.6)
+    try:
+        _at(rig, *rig.wait_for(lambda: rig.spot("text", "Swiped", top=WIN + ".panels.popouts"), 5, what="the notice"))
+        rig.wheel(-12, horizontal=True)
+        rig.wait_probe("Notifs.list.length", 0, 5)
+        _expect(rig, ["dismiss"], "a notice swiped away", 0.4)
+    finally:
+        rig.ipc("bar", "close")
     rig.move(w // 2, h // 2)
-    rig.settle(0.8)
     rig.ipc("tools", "toggle")
     rig.wait_plate("tools")
     rig.settle(0.6)
@@ -326,13 +359,223 @@ def check_small_presses(rig):
         rig.wait_probe(WIN + ".panels.tools.page", "clipboard", 5)
         _expect(rig, ["key-down", "key-up"], "a key of the tool rack", 0.4)
     finally:
-        rig.ipc("tools", "toggle")
+        # (not toggled: on a page of its own that is the way back to the rack)
+        rig.ipc("tools", "close")
     rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(
         "import QtQuick\nimport qs.components\nPlateMenu { objectName: 'someMenu'; visible: false; items: [{ label: 'one' }] }"))
     rig.settle(0.6)
     _clear(rig)
     rig.probe("(() => { root.made.find(o => o.objectName === 'someMenu').take(0); return true; })()")
     _expect(rig, ["key-down"], "a menu's row", 0.2)
+
+
+def check_launcher_presses(rig):
+    """The launcher's own: a command's row, the colour wheel taken hold of,
+    a user name copied (its toast says nothing of its own over the row's
+    click), the plate's edge taken hold of, and the slot clicked to keep a
+    launcher that a hover brought up."""
+    _ready(rig)
+    w, h = rig.size
+    top = WIN + ".panels.launcher"
+    try:
+        rig.ipc("launcher", "command", ":")
+        rig.wait_plate("launcher")
+        rig.settle(0.8)
+        _at(rig, *rig.wait_for(lambda: rig.spot("text", ":scheme", top=top) or rig.spot("text", "scheme", top=top), 5, what="a command's row"), wait=0.4)
+        rig.click()
+        rig.wait_for(lambda: rig.spot("text", "COLOUR SCHEMES", top=top), 5, what="the schemes")
+        _expect(rig, ["key-down"], "a command's row", 0.4)
+        rig.ipc("launcher", "command", ":wallpaper colour")
+        x, y = rig.wait_for(lambda: rig.spot("interactive", True, top=top), 5, what="the colour wheel")
+        _at(rig, x + 40, y, 0.5)
+        rig.click()
+        _expect(rig, ["tick"], "the colour wheel", 0.4)
+        # the rig has no password manager: one entry, as if read from one
+        # (a user name is copied without asking it)
+        rig.ipc("launcher", "command", ":pass")
+        rig.probe("(() => { Vault.manager = 'pass'; Vault.probed = Vault.loaded = true;"
+                  " Vault.entries = [{ id: 'a', name: 'an entry', user: 'somebody', folder: '' }]; return true; })()")
+        rig.click(*rig.wait_for(lambda: rig.spot("objectName", "launcherLine", top=top), 5, what="the launcher's line"))
+        rig.settle(0.4)
+        _clear(rig)
+        rig.key("shift+Return")
+        rig.wait_probe("Toasts.toasts.some(t => t.title === 'User name copied')", True, 5)
+        _expect(rig, ["key-down", "launcher-in"], "a user name copied, and the launcher away")
+        _at(rig, w // 2, h - 2, 0.4)
+        rig.probe("(() => { %s.peek(); return true; })()" % top)
+        rig.wait_plate("launcher")
+        _expect(rig, ["launcher-out"], "up on a hover")
+        rig.click()
+        rig.wait_probe(top + ".pinned", True, 5)
+        _expect(rig, ["tick"], "kept up by a click", 0.4)
+        grip = rig.probe("(g => (p => [p.x, p.y])(g.mapToItem(null, g.width - 2, g.height / 2)))"
+                         "(Array.from(%s.children).find(c => c.entry !== undefined && c.plate === %s))" % (top, top))
+        _at(rig, *grip, wait=0.4)
+        rig.pointer.press()
+        rig.pointer.release()
+        _expect(rig, ["tick"], "the plate's edge taken hold of", 0.4)
+    finally:
+        rig.pointer.release()
+        rig.ipc("launcher", "close")
+        rig.probe("(() => { Vault.manager = ''; Vault.probed = false; return true; })()")
+        rig.move(w // 2, h // 2)
+
+
+def _rect(rig, title):
+    return rig.wait_for(lambda: [w["rect"] for w in rig.windows() if w["title"] == title][0], 10, what="the window " + title)
+
+
+def _spot(rig, title, key, value, top):
+    """The middle of something in an app's window, on the screen."""
+    at = rig.wait_for(lambda: rig.spot(key, value, top=top), 5, what=str(value))
+    x, y = _rect(rig, title)[:2]
+    return x + at[0], y + at[1]
+
+
+def _held_ctrl(rig, act):
+    held = threading.Thread(target=rig._wtype, args=(["-M", "ctrl", "-s", "600", "-m", "ctrl"],))
+    held.start()
+    rig.settle(0.3)
+    act()
+    held.join()
+
+
+def _folder(rig):
+    """A few files to press on: ~/pressed."""
+    d = os.path.join(rig.home, "pressed")
+    os.makedirs(os.path.join(d, "within"), exist_ok=True)
+    for name, middle in (("one.txt", ""), ("two.txt", "b\n")):
+        with open(os.path.join(d, name), "w") as f:
+            f.write("a\n" * 200 + middle + "a\n" * 200)
+    with wave.open(os.path.join(d, "tone.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(bytes(2 * 8000 * 20))
+    return d
+
+
+def check_files_presses(rig):
+    """Fuel handling: a row, the same row again (nothing moves, and nothing
+    sounds), one marked and let go with Ctrl, a folder opened by a double
+    click, and the sample deck's tape."""
+    _ready(rig)
+    d = _folder(rig)
+    pane, title = "Files.pane", "Fuel handling"
+    try:
+        rig.ipc("files", "open", d)
+        rig.wait_probe(pane + " !== null && Files.windowOpen", True, 8)
+        rig.settle(0.7)
+        two = _spot(rig, title, "text", "two.txt", pane + ".here")
+        rig.click(*two)
+        _expect(rig, ["tick"], "a file's row", 0.5)
+        rig.click(*two)
+        _expect(rig, [], "the same row", 0.5)
+        _held_ctrl(rig, lambda: rig.click(*two))
+        assert rig.probe(pane + ".here.nChosen") == 1, "Ctrl and a click did not mark the row"
+        _expect(rig, ["tick"], "the row under the cursor marked", 0.4)
+        tone = _spot(rig, title, "text", "tone.wav", pane + ".here")
+        rig.click(*tone)
+        rig.wait_probe(pane + ".deck.duration > 0", True, 8)
+        _expect(rig, ["tick"], "a sound's row", 0.4)
+        # the tape: over the deck's keys, under the file's name
+        x, y = _rect(rig, title)[:2]
+        at = rig.probe("(t => (p => [p.x, p.y])(t.mapToItem(null, t.width / 2, t.height / 2)))"
+                       "(Array.from(%s.deck.children).find(c => c.visible && Math.abs(c.height - Tokens.t(10)) < 1 && c.width > c.height * 4))" % pane)
+        rig.click(x + at[0], y + at[1])
+        _expect(rig, ["tape-seek"], "the tape", 0.4)
+        within = _spot(rig, title, "text", "within", pane + ".here")
+        rig.click(*within)
+        rig.click(*within)
+        rig.wait_probe(pane + ".here.path", os.path.join(d, "within"), 5)
+        # (a press each: the row, and the folder opened)
+        _expect(rig, ["tick", "tick"], "a folder opened by a double click")
+    finally:
+        rig.ipc("files", "close")
+
+
+def check_editor_presses(rig):
+    """The editor's file tree: a row, the row marked with Ctrl, a file
+    opened by a double click on the row, the splitter beside it, and the
+    tree brought back by its keys (there already, they say nothing)."""
+    _ready(rig)
+    d = _folder(rig)
+    pane, title = "Procedures.pane", "Procedures"
+    tree = "root.find(%s, 'singleClick', false)" % pane
+    try:
+        rig.ipc("editor", "open", os.path.join(d, "one.txt"))
+        rig.wait_probe("%s !== null && !!%s.buffer" % (pane, pane), True, 10)
+        _rect(rig, title)
+        rig.settle(0.7)
+        two = _spot(rig, title, "text", "two.txt", pane)
+        _clear(rig)
+        rig.click(*two)
+        _expect(rig, ["tick"], "a row of the tree", 0.5)
+        _held_ctrl(rig, lambda: rig.click(*two))
+        _expect(rig, ["tick"], "the row under the cursor marked", 0.5)
+        rig.click(*two)
+        rig.click(*two)
+        rig.wait_probe(pane + ".buffer.path", os.path.join(d, "two.txt"), 5)
+        _expect(rig, ["tick"], "a file opened from the tree", 0.5)
+        x, y = _rect(rig, title)[:2]
+        at = rig.probe("(t => (p => [p.x, p.y])(t.mapToItem(null, t.width + Tokens.t(5), t.height / 2)))(%s)" % tree)
+        rig.click(x + at[0], y + at[1])
+        _expect(rig, ["tick"], "the splitter taken hold of", 0.4)
+        rig.key("ctrl+shift+e")
+        _expect(rig, [], "the tree's keys, the tree there", 0.4)
+        rig.probe("(() => { %s.treeShown = false; return true; })()" % pane)
+        rig.key("ctrl+shift+e")
+        rig.wait_probe(pane + ".treeShown", True, 5)
+        _expect(rig, ["tick"], "the tree back by its keys", 0.4)
+    finally:
+        rig.ipc("editor", "close")
+
+
+def check_windows_presses(rig):
+    """A press each in three more windows: the strip of changes beside a
+    diff, a double click on the grapher's paper, which puts it back as it
+    was, and the wheel over the calendar's month."""
+    _ready(rig)
+    d = _folder(rig)
+    try:
+        rig.ipc("diff", "open", os.path.join(d, "one.txt"), os.path.join(d, "two.txt"))
+        rig.wait_probe("ChannelCheck.model.status", "ready", 10)
+        x, y = _rect(rig, "Channel check")[:2]
+        rig.settle(0.7)
+        _clear(rig)
+        at = rig.probe("(s => (p => [p.x, p.y])(s.mapToItem(null, s.width / 2, s.height / 2)))"
+                       "((v => Array.from(v.parent.children).find(c => c !== v && c.height === v.height && c.width < 40 && c.x > v.x))"
+                       "(root.find(Windows.keeper('diff').window.contentItem, 'objectName', 'diffRows')))")
+        rig.click(x + at[0], y + at[1])
+        _expect(rig, ["tick"], "the strip beside a diff", 0.4)
+    finally:
+        rig.ipc("diff", "close")
+    try:
+        rig.ipc("grapher", "open")
+        paper = _spot(rig, "Graphing calculator", "objectName", "plotPaper", "Windows.keeper('grapher').window.contentItem")
+        rig.settle(0.7)
+        _clear(rig)
+        rig.click(*paper)
+        rig.click(*paper)
+        _expect(rig, ["reset"], "the grapher's paper put back", 0.4)
+    finally:
+        rig.ipc("grapher", "close")
+    try:
+        rig.ipc("calendar", "open")
+        rig.wait_probe("Agenda.pane !== null", True, 10)
+        day = _spot(rig, "Shift calendar", "text", "15", "Agenda.pane")
+        rig.settle(0.7)
+        # (Qt takes a virtual pointer's wheel for no mouse's: let it in)
+        rig.probe("(() => { const seek = i => { for (const o of [...i.resources, ...i.children]) { if (o.owed !== undefined && o.acceptedDevices !== undefined) return o;"
+                  " const f = o.children ? seek(o) : null; if (f) return f; } return null; }; seek(Agenda.pane).acceptedDevices = PointerDevice.AllDevices; return true; })()")
+        month = rig.probe("Agenda.pane.month")
+        rig.move(*day)
+        _clear(rig)
+        rig.wheel(1)
+        rig.wait_probe("Agenda.pane.month !== %d" % month, True, 5)
+        _expect(rig, ["tick"], "a month on by the wheel", 0.4)
+    finally:
+        rig.ipc("calendar", "close")
 
 
 def check_without_the_users_sounds(rig):

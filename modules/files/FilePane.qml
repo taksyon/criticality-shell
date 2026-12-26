@@ -1554,7 +1554,8 @@ Item {
                         pane.setChosen({});
                     pane.anchor = i;
                 }
-                if (pane.current !== i)
+                // (with Ctrl the row is marked or let go, the cursor on it or not)
+                if (pane.current !== i || (m & Qt.ControlModifier))
                     Sounds.play("tick");
                 pane.current = i;
                 pane.sync();
@@ -1664,10 +1665,12 @@ Item {
                         pane.setChosen({});
                         return;
                     }
+                    // (once anything is marked a tap marks the row or lets it
+                    // go; the second of a double tap sounds below)
+                    if (pane.current !== i || (pane.nChosen > 0 && touchTap.tapCount < 2))
+                        Sounds.play("tick");
                     if (pane.nChosen > 0)
                         pane.toggle(r.path);
-                    if (pane.current !== i)
-                        Sounds.play("tick");
                     pane.current = i;
                     pane.anchor = i;
                     pane.sync();

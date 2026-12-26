@@ -910,8 +910,9 @@ FocusScope {
                         tree.span(row.index);
                     else if (!tree.chosen[row.path])
                         tree.chosen = {};
-                    // (one that opens at a click sounds as it opens)
-                    if (!tree.singleClick && tree.current !== row.index && !(row.dir && mouse.x < glyph.x))
+                    // (with Ctrl or Shift rows are marked, the cursor there or
+                    // not; one that opens at a click sounds as it opens)
+                    if ((mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) || (!tree.singleClick && tree.current !== row.index && !(row.dir && mouse.x < glyph.x)))
                         Sounds.play("tick");
                     tree.current = row.index;
                     const p = mapToItem(tree, mouse.x, mouse.y);

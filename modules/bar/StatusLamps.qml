@@ -377,7 +377,8 @@ Item {
                         root.popouts.close();
                         ShellState.logRequested(true);
                     } else {
-                        Sounds.play(Notifs.silenced ? "lever-on" : "lever-off");
+                        // (over: the toast that says which stays quiet)
+                        Sounds.over(Notifs.silenced ? "lever-on" : "lever-off");
                         Notifs.setSilenced(!Notifs.silenced);
                     }
                 }
@@ -476,7 +477,9 @@ Item {
                         if (m.button === Qt.LeftButton)
                             root.popouts.openPinned("lamps", scriptLamp);
                         else {
-                            Sounds.play("dismiss");
+                            // (lead: the lamps are made again as one goes, and the panel
+                            // out for this one takes to the next without a word)
+                            Sounds.lead("dismiss");
                             Lamps.clear(modelData.key);
                         }
                     }

@@ -336,7 +336,10 @@ Item {
             currentIndex = index;
         // taken, as a row of the programs is. (A wallpaper sounds as it
         // comes up, and the log's two lines as they go in, below)
-        if (r === "pick" || !["wallpaper", "log", "wo"].includes(view))
+        // Two of them raise a toast at once: its note stands down.
+        if (how === 1 && (view === "nix" || (view === "pass" && r.user)))
+            Sounds.over("key-down", 0.7);
+        else if (r === "pick" || !["wallpaper", "log", "wo"].includes(view))
             Sounds.play("key-down", 0.7);
         if (r === "pick")
             complete(":wallpaper colour ");
