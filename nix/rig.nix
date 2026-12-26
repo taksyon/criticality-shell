@@ -13,6 +13,7 @@
   util-linux,
   wl-clipboard,
   poppler-utils,
+  lua5_5,
 }:
 buildEnv {
   name = "criticality-rig-tools";
@@ -31,6 +32,8 @@ buildEnv {
     wl-clipboard
     # the PDF reader's checks (the package's own PATH has it too)
     poppler-utils
+    # hypr/criticality.lua is run against a stand-in for Hyprland
+    lua5_5
     # qmllint, for the static checks (and qmlformat)
     qt6.qtdeclarative
   ];
