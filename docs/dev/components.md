@@ -44,6 +44,9 @@ right: fix the line in the same change.
 
 - Frame, bar and drawers are one screen-sized window and Qt redraws all of it on any change. So: `Behavior` blocks are gated `enabled: <item>.visible` (Txt, Icon, Lamp, RodBar, Dial); anything that flashes on the bar goes in `Lift`; anything that never stops goes in `AmbientWindow`; ambient motion steps on `Pulse.time` (services/Pulse.qml), not per frame.
 - The tick's rate follows the CPU load up to `appearance.ambientFps`, and every part on it is drawn as often: motion at a speed of its own that fills a window takes a Timer of its own at `Pulse.cap` instead (the live wallpaper, modules/background/Core.qml). Add up distance a tick at a time (`x += dt * speed`), never `time * speed`: a speed that changes rescales the whole way come. Never put a `Behavior` on a value that changes every tick: it is retargeted each time, never ends, and redraws at the display's rate; ease on the tick instead.
+- What steps on `Pulse.time` has a `PulseReader { on: ... }` beside it, and what shows `Time.seconds` a `SecondsReader`: with no reader the tick stops, and the clock goes by the minute (`Time.now` always does). What reads or moves only to be looked at is gated on `Idle.watched` (the screens on, the session open): a panel left open is still `visible` behind the lock and on dark screens. In the apps' own processes there is no `Idle` or `Time`: a component they load uses neither.
+- The lock is one window a screen, drawn again whole for anything on it: all that goes on moving there steps on Pulse (`Pulse.glow` for a lamp), which rests at one step a second, with the clock's, until somebody is at the lock (`ShellState.lockAttended`). No `loops: Animation.Infinite` there: such an animation also goes on waking the shell with the screens off.
+- `Txt` fades a change of colour: `fades: false` where the colour goes with a reading that is always changing.
 
 ## Scrolling
 

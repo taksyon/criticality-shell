@@ -240,6 +240,8 @@ def _swap_picture(rig, tolerance):
     the card and the text beside it, of each held still. Returns how many
     pixels differ."""
     region = tuple(_core(rig)["window"]["rect"])
+    # (the readings beside it held: a sample is taken as the screens come on)
+    rig.probe("Plant.monitor.running = false")
     # in the frame, held still: the screens "off" (the rig's screen stays
     # on), the window's copy hands its state back and hides
     rig.probe("Idle.screensOff = true")
@@ -256,6 +258,7 @@ def _swap_picture(rig, tolerance):
         assert _core(rig)["still"]["visible"] is False
     finally:
         rig.probe("(function () { const c = %s; c.liveCore.running = Qt.binding(function () { return c.afloat; }); return true; })()" % FIND)
+        rig.probe("Plant.monitor.running = true")
     print("  exactly the same but %d px" % framed.diff(windowed, 0))
     return framed.diff(windowed, tolerance), framed.width * framed.height
 

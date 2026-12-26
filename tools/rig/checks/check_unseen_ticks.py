@@ -4,11 +4,30 @@ with the bar hidden, the screens off or no reader; the radiation monitor
 steps only while a view shows it and makes up the dose when one comes
 back; toasts that stay until put away, or are held, are not counted down;
 the emoji tables are read the first time the picker opens, not at the
-start; and the default settings are parsed once, not at every save."""
+start; the default settings are parsed once, not at every save; the clock
+goes by the second only for whoever shows the seconds; the plant is sampled
+slower with nobody at the machine; what was left open stops behind dark
+screens; the core monitor redraws the frame a few times a second at most;
+and the lock steps once a second while it is left alone, and not at all
+with the screens off."""
 
+import os
 import time
 
+from check_cpu import Wire, _wakeups, screens_off
+from rig import on_rig
+
 RIG = {}
+
+
+def _commits(rig, wire, surface, seconds):
+    """The commits a second of that surface, off the protocol log."""
+    wire.read_to(os.path.getsize(rig.shell_log))
+    began = time.monotonic()
+    time.sleep(seconds)
+    counts = wire.read_to(os.path.getsize(rig.shell_log))
+    assert wire.name, "no surface in the shell's log: is WAYLAND_DEBUG=client still what libwayland reads?"
+    return counts.get(surface, 0) / (time.monotonic() - began)
 
 
 def check_pulse_stops_unseen(rig):
@@ -102,3 +121,161 @@ def check_defaults_parsed_once(rig):
     rig.wait_probe("Config.bar.clock.showSeconds", False, 10)
     time.sleep(0.5)
     assert rig.probe("Config.defaultsRead.doc.rigMark") == 1, "the defaults were parsed again"
+
+
+def check_clock_goes_by_the_minute(rig):
+    """Nothing shows the seconds, or the screens are off: the clock wakes
+    once a minute. A view of them has it right at once, and `now` never
+    changes with the second."""
+    rig.write_config({"bar": {"clock": {"showSeconds": False}}})
+    try:
+        rig.wait_probe("Time.ticking", False, 10)
+        assert rig.probe("Time.seconds") == "00", "the clock goes by the second for nobody"
+        rig.write_config({"bar": {"clock": {"showSeconds": True}}})
+        rig.wait_probe("Time.ticking", True, 10)
+        for _ in range(3):
+            # (either side of a second's turn)
+            off = rig.probe("((new Date().getSeconds() - Number(Time.seconds)) + 60) % 60")
+            assert off in (0, 1), "the seconds are %s behind" % off
+            time.sleep(0.4)
+        assert rig.probe("Time.now.getSeconds()") == 0, "Time.now goes by the second"
+        rig.probe("Idle.screensOff = true")
+        rig.wait_probe("Time.ticking", False, 5)
+        rig.probe("Idle.screensOff = false")
+        # in one go with the screens coming on, not a second after
+        off = rig.probe("(() => { Idle.screensOff = true; Idle.screensOff = false; return ((new Date().getSeconds() - Number(Time.seconds)) + 60) % 60; })()")
+        assert off in (0, 1), "the seconds are %s behind as the screens come on" % off
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.write_config({"bar": {"clock": {"showSeconds": True}}})
+
+
+def check_plant_slower_unattended(rig):
+    """With the screens off the plant (which the alarms go by) is sampled
+    every fifth beat, at the full pace again near the outlet's limit, and
+    at once when somebody is back; the trace keeps its time."""
+    # (a limit this machine is nowhere near, whatever else it is doing)
+    rig.write_config({"plant": {"tempWarn": 500}})
+    try:
+        rig.wait_probe("Plant.tempWarn", 500, 10)
+        full = rig.probe("Config.plant.interval")
+        assert rig.probe("[Plant.monitor.interval, Generator.meter.interval]") == [full, full]
+        rig.probe("Idle.screensOff = true")
+        rig.wait_probe("[Plant.monitor.interval, Generator.meter.interval]", [5 * full, 5 * full], 5)
+        assert rig.probe("Plant.monitor.running"), "the alarms go by the plant's readings: it has to go on"
+        # a sample that stands for five beats is five points of the trace
+        before = rig.probe("Plant.flux.length")
+        rig.probe("(() => { Plant.sampledAt = Date.now() - 5 * Config.plant.interval; Plant.monitor.refresh(); return true; })()")
+        assert rig.probe("Plant.flux.length") == min(rig.probe("Plant.fluxCapacity"), before + 5)
+        if rig.probe("Plant.hasTemperature"):
+            rig.write_config({"plant": {"tempWarn": 1}})
+            rig.wait_probe("Plant.monitor.interval", full, 10)
+        rig.probe("Plant.sampledAt = 1000")
+        rig.probe("Idle.screensOff = false")
+        rig.wait_probe("Plant.monitor.interval", full, 5)
+        assert rig.probe("Date.now() - Plant.sampledAt") < 1500, "no sample as somebody came back"
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.write_config({"plant": {"tempWarn": 0}})
+
+
+def check_open_panels_stop_unseen(rig):
+    """A panel or page left open stops with the screens off, and goes on
+    with them: the core monitor's tube, the dashboard's first page, and the
+    stopwatch's figures (its count goes on)."""
+    rig.ipc("bar", "open", "core")
+    try:
+        rig.wait_probe("Radiation.ticking", True, 10)
+        rig.probe("Idle.screensOff = true")
+        rig.wait_probe("Radiation.ticking", False, 5)
+        assert rig.probe("Radiation.listeners") == 1, "the panel was to be left open"
+        rig.probe("Idle.screensOff = false")
+        rig.wait_probe("Radiation.ticking", True, 5)
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.ipc("bar", "close")
+    rig.ipc("dashboard", "open", "dashboard")
+    try:
+        rig.wait_probe("Players.glanced", True, 10)
+        rig.probe("Idle.screensOff = true")
+        rig.wait_probe("Players.glanced", False, 5)
+        rig.probe("Idle.screensOff = false")
+        rig.wait_probe("Players.glanced", True, 5)
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.ipc("dashboard", "close")
+        rig.wait_plate("dashboard", False)
+    rig.probe("(() => { Chrono.watchers++; Chrono.swToggle(); return true; })()")
+    try:
+        rig.wait_probe("Chrono.elapsed > 0", True, 5)
+        rig.probe("Idle.screensOff = true")
+        shown = rig.probe("Chrono.elapsed")
+        time.sleep(1)
+        assert rig.probe("Chrono.elapsed") == shown, "the stopwatch's figures go on with the screens off"
+        rig.probe("Idle.screensOff = false")
+        rig.wait_probe("Chrono.elapsed >= %d" % (shown + 1000), True, 1)
+    finally:
+        rig.probe("Idle.screensOff = false")
+        rig.probe("(() => { Chrono.watchers--; Chrono.swToggle(); return true; })()")
+
+
+@on_rig(group="unseen-lock", env={"WAYLAND_DEBUG": "client"},
+        config={"appearance": {"ambientFps": 5}, "plant": {"tempWarn": 500}, "lock": {"fingerprint": False, "face": False}})
+def check_core_monitor_redraws_little(rig):
+    """The core monitor open: its core turns in a window of its own, and
+    the readings have the frame window drawn again some seven times a
+    second (34 while the needles eased by the frame and the tube's figures
+    changed at every step)."""
+    wire = Wire(rig.shell_log)
+    rig.ipc("bar", "open", "core")
+    try:
+        rig.wait_plate("core", True)
+        time.sleep(3)
+        rate = min(_commits(rig, wire, "criticality-shell", 4) for _ in range(2))
+        assert rate < 15, "the frame window commits %.1f times a second under the core monitor" % rate
+    finally:
+        rig.ipc("bar", "close")
+    return "%.1f commits a second" % rate
+
+
+@on_rig(group="unseen-lock", env={"WAYLAND_DEBUG": "client"},
+        config={"appearance": {"ambientFps": 5}, "plant": {"tempWarn": 500}, "lock": {"fingerprint": False, "face": False}})
+def check_lock_rests(rig):
+    """Left alone the lock steps once a second, all of it in the one
+    redraw; somebody at it has it move at the ambient rate at once; with the
+    screens off nothing of it ticks, and the clock is right as they come
+    on. (Last: a locked rig stays locked, and no key is ever sent to it.)"""
+    wire = Wire(rig.shell_log)
+    rig.ipc("lock", "lock")
+    rig.wait_for(lambda: rig.ipc("lock", "isLocked") == "true", 10, what="the lock")
+    rig.wait_probe("[Pulse.resting, Pulse.ticking, Time.ticking]", [True, True, True], 10)
+    time.sleep(3)
+    # (a sample of the plant, every ten seconds, is a redraw of its own)
+    alone = min(_commits(rig, wire, "the lock", 4) for _ in range(2))
+    assert 0.5 <= alone <= 2, "left alone, the lock commits %.1f times a second (one is wanted: its clock)" % alone
+    # a hand at it (what a key, a click or the pointer calls): every step
+    # at once, then alone again
+    rig.probe("(() => { root.lock.item.touched(); return true; })()")
+    assert rig.probe("[Pulse.resting, Plant.slow]") == [False, False], "the lock does not wake to a hand"
+    attended = _commits(rig, wire, "the lock", 3)
+    assert attended > 3, "with somebody at it the lock commits %.1f times a second" % attended
+    rig.wait_probe("Pulse.resting", True, 20)
+    with screens_off(rig):
+        rig.wait_probe("[Pulse.ticking, Time.ticking]", [False, False], 5)
+        time.sleep(1)
+        beat = rig.probe("Pulse.beat")
+        rate = _commits(rig, wire, "the lock", 3)
+        assert rate == 0 and rig.probe("Pulse.beat") == beat, "with the screens off the lock commits %.1f times a second" % rate
+        # and nothing wakes the main thread by the frame: an animation left
+        # running does, some 60 times a second
+        woken = min(_woken(rig, 2) for _ in range(3))
+        assert woken < 30, "with the screens off and locked, the main thread wakes %.0f times a second" % woken
+        off = rig.probe("(() => { Idle.screensOff = false; return ((new Date().getSeconds() - Number(Time.seconds)) + 60) % 60; })()")
+        assert off in (0, 1), "the lock's clock is %s s behind as the screens come on" % off
+    return "%.1f commits a second alone, %.1f attended; %.0f wakeups a second with the screens off" % (alone, attended, woken)
+
+
+def _woken(rig, seconds):
+    a = _wakeups(rig.shell_pid())
+    time.sleep(seconds)
+    return (_wakeups(rig.shell_pid()) - a) / seconds

@@ -5809,6 +5809,15 @@ the operator console comes up on the focused one (or `lock.consoleScreen`) and
 the core on the rest. Type your password anywhere: each character loads a fuel
 rod, Enter checks it, Esc clears it. A good passkey opens the doors again.
 
+Left alone, everything that moves on it (the core, the lamp by CONTAINMENT
+SEALED, the open slot of the passkey field) steps once a second with its
+clock, to spare the battery; a key, a touch or the pointer brings back the
+full rate (`appearance.ambientFps`) for some seconds. With the screens off
+nothing on it runs. Meanwhile, and whenever the screens are off, the plant's
+readings are taken every fifth `plant.interval`: often enough for the
+[annunciator](#annunciator)'s windows, which go by them, and at the full
+pace again within 5 °C of the temperature limit.
+
 It locks on:
 
 - logind's Lock signal: `loginctl lock-session`, hypridle, anything that asks

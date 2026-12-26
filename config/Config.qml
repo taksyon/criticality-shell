@@ -526,9 +526,10 @@ Singleton {
                 // live wallpaper (`wallpaper.live`) moves at this figure
                 // whatever the load: the whole screen behind your windows is
                 // then drawn this many times a second. `0`
-                // holds all of it still. Larger views of the core (dashboard,
-                // lock screen, core monitor) run at your display's full rate
-                // while they are open.
+                // holds all of it still. The lock screen moves at this figure
+                // while somebody is at it, and one step a second while it is
+                // left alone. Larger views of the core (dashboard, core
+                // monitor) run at your display's full rate while they are open.
                 property int ambientFps: 20
             }
 
@@ -942,7 +943,8 @@ Singleton {
 
             property JsonObject plant: JsonObject {
                 // Time between samples, in ms. A shorter interval updates the
-                // gauges more often, at the cost of a little more CPU.
+                // gauges more often, at the cost of a little more CPU. With the
+                // screens off, or locked and left alone, every fifth is taken.
                 property int interval: 2000
                 // The CPU temperature sensor. `""` picks one: a known CPU chip
                 // (`coretemp`, `k10temp` and the like) if there is one,
