@@ -219,10 +219,28 @@ def check_restart_waits_for_the_stand_ins_before_it():
 def check_stand_ins_wait_may_be_any_number():
     """CRITICALITY_STAND_INS_WAIT with a part of a second, or with what is no
     number: the shell is restarted, stand-ins and all."""
-    for said, want in (("0.5", 1), ("2.5", 3), ("08", 8), ("soon", 3), ("0", 3), ("", 3)):
+    for said, want in (("0.5", 1), ("2.5", 3), ("08", 8), ("soon", 6), ("0", 6), ("", 6)):
         with _Desk() as d:
             log = d.restart(CRITICALITY_STAND_INS_WAIT=said)
             assert "standins for %d , %d s" % (d.old, want) in log and any("StandIns.finish" in l for l in log), (said, log)
+
+
+@static
+def check_stand_ins_get_their_whole_wait():
+    """Stand-ins that never get ready are waited for as long as was said,
+    wherever in a second of the clock that began, and not up to a second
+    less; then the old shell goes all the same."""
+    for begun in (0.2, 0.7):
+        with _Desk() as d:
+            d.put("stuck")
+            time.sleep((begun - time.time()) % 1)
+            script = d.start(CRITICALITY_STAND_INS_WAIT="1")
+            while os.path.exists("/proc/%d" % d.old):
+                assert script.poll() is None, d.read("log")
+                time.sleep(0.01)
+            waited = time.time() - os.stat(d.path("standing")).st_mtime
+            assert script.wait(40) == 0, d.read("log")
+            assert 0.9 <= waited < 3, (begun, waited)
 
 
 @static

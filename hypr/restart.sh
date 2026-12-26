@@ -17,9 +17,9 @@
 # its picture holds its place, so that no window beside it moves
 # (hypr/standins/, a small process of its own, started here). The setting
 # windows.standIns turns that off; so does CRITICALITY_STAND_INS=0 here, for
-# once. They take about half a second; one that has not got them after three
-# (CRITICALITY_STAND_INS_WAIT, a part of a second counted as a whole one)
-# goes on without.
+# once. They take about half a second, the first of a session longer; one
+# that has not got them after six seconds (CRITICALITY_STAND_INS_WAIT, a part
+# of a second counted as a whole one) goes on without.
 #
 # Anywhere that can't be done (another compositor, a hyprland.conf config,
 # animations off, no shell running), it is a plain stop and start.
@@ -131,7 +131,7 @@ back() {
 # is their process, empty without: turned off, no window open, a Hyprland
 # without the Lua config, or no such command (`crit-shell standins`).
 standins=
-wait=$(echo "${CRITICALITY_STAND_INS_WAIT:-3}" | awk '{ w = $1 + 0; print (w > 0 ? int(w + 0.999) : 3) }')
+wait=$(echo "${CRITICALITY_STAND_INS_WAIT:-6}" | awk '{ w = $1 + 0; print (w > 0 ? int(w + 0.999) : 6) }')
 wanted() {
     case ${CRITICALITY_STAND_INS:-} in
         0 | off | false) return 1 ;;
@@ -159,8 +159,9 @@ stand() {
 }
 ready() {
     [ -n "$standins" ] || return
-    late=$(($(date +%s) + wait))
-    while [ "$(date +%s)" -lt $late ]; do
+    # (in ms: by whole seconds up to one of them would be missing)
+    late=$(($(date +%s%3N) + wait * 1000))
+    while [ "$(date +%s%3N)" -lt $late ]; do
         ! lua 'assert(_G.criticalityStandIns and _G.criticalityStandIns.ready())' || return
         kill -0 "$standins" 2>/dev/null || break
         sleep 0.04

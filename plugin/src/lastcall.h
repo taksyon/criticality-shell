@@ -24,8 +24,9 @@ class QQmlEngine;
 //  - Qt.quit() and Qt.exit(), and Quickshell's own `kill`, which take the
 //    windows down before Qt's aboutToQuit could be heard: before the first
 //    of them goes.
-// Not when Quickshell loads the files again, which goes on; nor for a kill
-// or a crash, which leave no moment for it.
+// Not when Quickshell loads the files again, which goes on; nor for a kill,
+// a crash or a compositor that goes first (Qt ends the process as the
+// Wayland connection breaks), which leave no moment for it.
 //
 // From here on the process is on its way out whatever happens: a crash in
 // what is left ends it, and does not have Quickshell start it again.

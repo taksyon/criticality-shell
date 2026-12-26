@@ -41,7 +41,7 @@ ShellRoot {
     readonly property int life: 32000 + 2 * patience
     // the longest to wait for the pictures: half of what restart.sh waits
     // for all of it
-    readonly property int patience: (Number(Quickshell.env("CRITICALITY_STAND_INS_WAIT") ?? 0) || 3) * 500
+    readonly property int patience: (Number(Quickshell.env("CRITICALITY_STAND_INS_WAIT") ?? 0) || 6) * 500
     readonly property string lua: `dofile("${Quickshell.shellPath("standins.lua")}")`
     readonly property var pids: (Quickshell.env("CRITICALITY_STANDINS") ?? "").split(/\s+/).map(Number).filter(p => p > 0)
     readonly property bool locked: Quickshell.env("CRITICALITY_STANDINS_LOCKED") === "1"

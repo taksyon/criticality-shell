@@ -6654,7 +6654,7 @@ comes, all are given up.
   surface holds the place then), or where Hyprland would ask you about it
   (`ecosystem.enforce_permissions`).
 - It makes the restart longer by the time the pictures take. Not ready
-  after three seconds (`CRITICALITY_STAND_INS_WAIT`, whole seconds), the
+  after six seconds (`CRITICALITY_STAND_INS_WAIT`, whole seconds), the
   restart goes on without them.
 - A window gets none where it could not wait out of sight
   (`misc.float_force_onscreen` set), and the darkroom never does.
@@ -6697,7 +6697,9 @@ in the runtime directory and are gone after one. It holds:
 
 Each start writes a line with the kernel's boot id, the one
 `journalctl --list-boots` shows, and each end a stop line: on quitting, and
-on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell). A
+on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell,
+unless the compositor goes first: then there is no stop line, and what was
+typed in the last two seconds is not kept). A
 shell told to go first writes what was waiting to be written, the state of
 its windows, the text typed that moment, a setting just changed, and logs
 how long that took: a few milliseconds with every window open. One that
