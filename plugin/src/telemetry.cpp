@@ -102,10 +102,31 @@ void Telemetry::setNvidiaInterval(int ms)
     Q_EMIT intervalChanged();
 }
 
+void Telemetry::setHelpersOnly(bool only)
+{
+    if (only == m_helpersOnly)
+        return;
+    m_helpersOnly = only;
+    Q_EMIT sourceChanged();
+}
+
+void Telemetry::setTree(const QString &tree)
+{
+    if (tree == m_tree)
+        return;
+    m_tree = tree;
+    m_nvidia.clear();
+    m_nvidiaAsked.clear();
+    m_gpus.clear();
+    Q_EMIT sourceChanged();
+}
+
 void Telemetry::refresh()
 {
-    sampleNetwork();
-    sampleDisks();
+    if (!m_helpersOnly) {
+        sampleNetwork();
+        sampleDisks();
+    }
     sampleGpus();
     Q_EMIT updated();
 }
@@ -194,7 +215,7 @@ void Telemetry::sampleDisks()
 
 void Telemetry::sampleGpus()
 {
-    const QString base = QStringLiteral("/sys/bus/pci/devices");
+    const QString base = m_tree + QStringLiteral("/sys/bus/pci/devices");
     const auto devices = QDir(base).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::System);
 
     m_gpus.clear();
@@ -223,7 +244,7 @@ void Telemetry::sampleGpus()
         if (vendorId == "0x1002") {
             gpu[QStringLiteral("vendor")] = QStringLiteral("amd");
             gpu[QStringLiteral("name")] = QStringLiteral("RADEON");
-            if (!asleep) {
+            if (!asleep && !m_helpersOnly) {
                 gpu[QStringLiteral("busy")] = readNumber(dir + QStringLiteral("/gpu_busy_percent"));
                 gpu[QStringLiteral("vramUsed")] = readNumber(dir + QStringLiteral("/mem_info_vram_used"), 0);
                 gpu[QStringLiteral("vramTotal")] = readNumber(dir + QStringLiteral("/mem_info_vram_total"), 0);
@@ -239,12 +260,21 @@ void Telemetry::sampleGpus()
             const auto known = m_nvidia.value(id);
             gpu[QStringLiteral("name")] = known.name.isEmpty() ? QStringLiteral("NVIDIA") : known.name;
             if (!asleep) {
-                if (now - m_nvidiaAsked.value(id, -m_nvidiaInterval) >= m_nvidiaInterval)
+                // (for the parameter display, which asks for more: a card
+                // that may sleep still gets the room to)
+                const bool rests = m_helpersOnly && readFile(dir + QStringLiteral("/power/control")) == "auto";
+                const int every = rests ? qMax(10000, m_nvidiaInterval) : m_nvidiaInterval;
+                if (now - m_nvidiaAsked.value(id, -every) >= every)
                     queryNvidia(id);
                 gpu[QStringLiteral("busy")] = known.busy;
                 gpu[QStringLiteral("temp")] = known.temp;
                 gpu[QStringLiteral("vramUsed")] = known.vramUsed;
                 gpu[QStringLiteral("vramTotal")] = known.vramTotal;
+                gpu[QStringLiteral("memBusy")] = known.memBusy;
+                gpu[QStringLiteral("mhz")] = known.mhz;
+                gpu[QStringLiteral("memMhz")] = known.memMhz;
+                gpu[QStringLiteral("watts")] = known.watts;
+                gpu[QStringLiteral("fan")] = known.fan;
             }
         } else if (vendorId == "0x8086") {
             // i915 / xe publish no utilisation in sysfs; the sampler reads
@@ -257,7 +287,7 @@ void Telemetry::sampleGpus()
                 // doesn't wake the GT). Awake isn't quite working, so it
                 // reads a little high, but it never keeps the GPU up.
                 double busy = -1;
-                const auto tiles = QDir(dir).entryList({QStringLiteral("tile*")}, QDir::Dirs);
+                const auto tiles = m_helpersOnly ? QStringList() : QDir(dir).entryList({QStringLiteral("tile*")}, QDir::Dirs);
                 for (const auto &tile : tiles) {
                     const auto gts = QDir(dir + QLatin1Char('/') + tile).entryList({QStringLiteral("gt*")}, QDir::Dirs);
                     for (const auto &gt : gts) {
@@ -313,7 +343,7 @@ void Telemetry::sampleGpus()
 // the page opens again.
 void Telemetry::startSampler()
 {
-    if (m_sampler || m_samplerFailed)
+    if (m_sampler || m_samplerFailed || !m_tree.isEmpty())
         return;
     QString exe = QStringLiteral("/run/wrappers/bin/crit-gpu-sampler");
     if (!QFileInfo(exe).isExecutable())
@@ -378,7 +408,7 @@ void Telemetry::queryNvidia(const QString &busId)
         m_nvidiaProc = nullptr;
         if (code != 0 || out.isEmpty())
             return;
-        // name, utilization.gpu, temperature.gpu, memory.used, memory.total
+        // the fields asked for below, in their order
         const auto f = out.split('\n').first().split(',');
         if (f.size() < 5)
             return;
@@ -393,6 +423,12 @@ void Telemetry::queryNvidia(const QString &busId)
             r.temp = -1;
         r.vramUsed = f[3].trimmed().toDouble() * 1024 * 1024;
         r.vramTotal = f[4].trimmed().toDouble() * 1024 * 1024;
+        // ("[N/A]" for what this card does not tell)
+        double *const more[] = {&r.memBusy, &r.mhz, &r.memMhz, &r.watts, &r.fan};
+        for (int i = 0; i < 5 && 5 + i < f.size(); ++i) {
+            const double v = f[5 + i].trimmed().toDouble(&ok);
+            *more[i] = ok ? v : -1;
+        }
         m_nvidia[busId] = r;
     });
     // didn't start at all: `finished` won't come, so let the next query run
@@ -404,7 +440,7 @@ void Telemetry::queryNvidia(const QString &busId)
     });
     m_nvidiaProc->start(exe, {
         QStringLiteral("--id=") + busId,
-        QStringLiteral("--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total"),
+        QStringLiteral("--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,utilization.memory,clocks.gr,clocks.mem,power.draw,fan.speed"),
         QStringLiteral("--format=csv,noheader,nounits"),
     });
 }

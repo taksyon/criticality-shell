@@ -433,6 +433,10 @@
             "alarm": true
         }
     },
+    "sysmon": {
+        "interval": 1000,
+        "span": 120
+    },
     "netmon": {
         "watch": false,
         "interval": 10,

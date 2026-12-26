@@ -331,6 +331,13 @@ COMMANDS
                                 directory ("" as it was)
     hardware toggle|open|close  the penetrations: each port and adapter
                                 of the machine and what it can do
+    sysmon toggle               the parameter display: the system
+                                monitor, a tab a kind of hardware
+    sysmon open <tab>           open it on a tab: overview, cpu, memory,
+                                gpu, disks, network, power or sensors
+                                ("" as it was)
+    sysmon close                shut it: nothing is read any more, and
+                                what was is let go
     pdf toggle|close            records room, the PDF reader: pages
                                 drawn as you scroll, zoom, fit, search,
                                 and dark, sepia and high-contrast modes

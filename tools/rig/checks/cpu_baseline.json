@@ -35,6 +35,7 @@
     "window_reader": 2,
     "window_storage": 2,
     "window_hardware": 2,
+    "window_sysmon": 2,
     "window_journal": 2,
     "window_diff": 2,
     "window_gitconsole": 2,

@@ -54,6 +54,10 @@
 #                 sorted, grouped and cut into rows of cards
 #   AppCatalogue  the launcher's search over the desktop entries: ranked in C++
 #   LauncherModel the launcher's rows, changed in place a keystroke at a time
+#   SystemMonitor the parameter display's readings of /proc and /sys, a job at
+#                 a time on a worker thread (sysreader: what reads them, a
+#                 file a kind of hardware), and their histories
+#   TraceChart    those histories drawn, from where they are kept
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -123,6 +127,9 @@ qt_add_qml_module(criticality
         src/workorderrows.h src/workorderrows.cpp
         src/appcatalogue.h src/appcatalogue.cpp
         src/launchermodel.h src/launchermodel.cpp
+        src/sysreader.h src/sysreader.cpp src/sysreadcpu.cpp src/sysreadio.cpp src/sysreadpower.cpp
+        src/systemmonitor.h src/systemmonitor.cpp
+        src/tracechart.h src/tracechart.cpp
 )
 
 find_package(PkgConfig REQUIRED)

@@ -814,6 +814,13 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Parameter display",
+                            fields: [
+                                sp("sysmon.interval", "Read every", "Milliseconds between reads of the tab on show, in the system monitor's window. The window's RATE key steps it.", 250, 60000, 250, "ms"),
+                                sp("sysmon.span", "Charts go back", "Seconds of history the system monitor's charts show. The window's SPAN key steps it.", 10, 3600, 30, "s")
+                            ]
+                        },
+                        {
                             title: "Effluent monitor",
                             fields: [
                                 sw("netmon.watch", "Watch in the background", "Read the sockets every few seconds even with the window shut, and trip the annunciator's EFFLUENT RADIATION HI window on a red mark. Off: nothing is read while the window is shut."),

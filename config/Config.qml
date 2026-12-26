@@ -42,6 +42,7 @@ Singleton {
     readonly property alias drives: adapter.drives
     readonly property alias network: adapter.network
     readonly property alias netmon: adapter.netmon
+    readonly property alias sysmon: adapter.sysmon
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -1875,6 +1876,20 @@ Singleton {
                     // stays down for 10 s.
                     property bool alarm: true
                 }
+            }
+
+            // the parameter display: the system monitor's window
+            // (services/Sysmon.qml)
+            property JsonObject sysmon: JsonObject {
+                // Milliseconds between reads of the tab on show (250 to
+                // 60000). The other tabs are read every ten seconds
+                // meanwhile, for their charts; nothing is read while the
+                // window is shut, out of sight or paused. The window's RATE
+                // key steps it through 500, 1000, 2000 and 5000.
+                property int interval: 1000
+                // Seconds the charts go back (10 to 3600). The window's SPAN
+                // key steps it through 1, 2, 5, 15 and 30 minutes.
+                property int span: 120
             }
 
             // the effluent monitor: the network monitor's window and its

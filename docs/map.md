@@ -106,6 +106,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Stacking.qml`: The order the panels came up in
 - `StateFile.qml`: One state file of the shell's, a JSON file (or a plain text one) in its state dir ($XDG_STATE_HOME/criticality), read and written by the rules below
 - `Storage.qml`: The spent fuel pool: what fills a filesystem
+- `Sysmon.qml`: THE PARAMETER DISPLAY, the system monitor (modules/sysmon): every figure the machine gives of its own work, a tab a kind of hardware
 - `Tablet.qml`: A convertible's tablet side (tablet.*): - TABLET MODE from the kernel's SW_TABLET_MODE switch (the hinge folded back), read with `libinput ...
 - `Time.qml`: The clock, to the second: `now`, its hours and minutes as the bar shows them (bar.clock.twentyFourHour), and durations as text
 - `Toasts.qml`: Toasts: short status messages, plates that come up out of the bottom frame edge beside the bar and go back down in a few seconds
@@ -514,6 +515,13 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `Switcher.qml`: WINDOW CONTROL: the Alt+Tab plate
 
+### modules/sysmon
+
+- `SysmonPane.qml`: THE PARAMETER DISPLAY: the machine's own figures of its work (services/Sysmon), a tab a kind of hardware
+- `SysmonPlate.qml`: One plate of the parameter display (a SystemPlate of the plugin's SystemMonitor): its name, its chart with what each line was under the pointer, and ...
+- `SysmonRow.qml`: A row of a plate of the parameter display: a label and its value, or the cells of a table, over a bar as long as the share it is of its whole
+- `SysmonWindow.qml`: THE PARAMETER DISPLAY in a window of its own (SysmonPane.qml is what it shows): the system monitor
+
 ### modules/toasts
 
 - `ToastStack.qml`: The toasts (services/Toasts.qml): small plates that come up out of the bottom frame edge beside the bar, newer ones stacking above, and go back down ...
@@ -602,8 +610,14 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `snapshot.h`: Saves part of an item as a PNG: the screenshot tool grabs its frozen ScreencopyView with this
 - `soundboard.h`: The shell's sounds: short WAV files from `directory`, mixed into one PipeWire playback stream
 - `stripchart.h`: Chart recorder: push() samples and the trace scrolls left, on graph paper with a nominal line and an amber pen at the newest sample
+- `sysreadcpu.cpp`: The parameter display's CPU and memory readings (sysreader.h)
+- `sysreader.h`: one line: a label and its value, or the cells of a table's row
+- `sysreadio.cpp`: The parameter display's GPU, disk and network readings (sysreader.h)
+- `sysreadpower.cpp`: The parameter display's power and sensor readings (sysreader.h), and the hwmon chips the other tabs take their temperatures from
+- `systemmonitor.h`: A plate's rows, changed in place: a read that finds the same rows only says which of them read differently, so nothing is made again
 - `telemetry.h`: The plant's auxiliary instrumentation, for the dashboard: network throughput, filesystems and GPUs
 - `terminal.h`: A terminal: a shell on a pseudo-terminal, its screen kept by libvterm and painted as a grid of cells
+- `tracechart.h`: The parameter display's recorder: the histories of a SystemMonitor by their keys, drawn from where they are kept, so no sample passes through QML
 - `transcript.h`: What has been said in one of the assistant's conversations: a channel's log (services/Assistant.qml), a row a message, a tool's call or a note, each ...
 - `workorderrows.h`: The shift log's work orders as the rows of its window's list (modules/shiftlog/ShiftLogPane.qml): searched, sorted, in groups and cut into rows of ...
 - `zoneclock.h`: Time zones for the converter (modules/tools/ConverterWindow.qml), from Qt's own zone data (QTimeZone: the system's tzdata), so a time is read with ...
@@ -868,6 +882,7 @@ function. Where each target is handled:
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds
 - `services/Storage.qml`: storage
+- `services/Sysmon.qml`: sysmon
 - `services/Tablet.qml`: tablet
 - `services/Toasts.qml`: toast
 - `services/Units.qml`: units

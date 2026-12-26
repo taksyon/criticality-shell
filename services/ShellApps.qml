@@ -696,6 +696,21 @@ Singleton {
             on: Config.tools.enabled
             command: "convert"
             detail: "Converter: units, and a time across time zones"
+        },
+        ShellApp {
+            key: "sysmon"
+            name: "SYSTEM"
+            icon: "monitoring"
+            words: "system monitor performance cpu memory ram gpu disk network power battery sensors temperature fan btop htop iostat"
+            about: "Every figure of the machine's work, by kind of hardware"
+            lamp: Colours.coolant
+            holder: Sysmon
+            flag: "open"
+            window: "qs.modules.sysmon.SysmonWindow"
+            title: "Parameter display"
+            command: "system"
+            commandIcon: "monitoring"
+            detail: "Parameter display: CPU, memory, GPU, disks, network, power, sensors"
         }
     ]
 

@@ -34,7 +34,15 @@
 //                    none), `mhz`, and `offCoreWatts` (the chip's package
 //                    less its cores and memory: the GPU with the uncore;
 //                    -1 unknown). `sampling` is true until there are two
-//                    idle readings to compare.
+//                    idle readings to compare. An awake NVIDIA card has
+//                    also what nvidia-smi says of its `memBusy` (percent),
+//                    `mhz`, `memMhz`, `watts` and `fan` (percent), -1 for
+//                    what the card does not tell.
+//   helpersOnly      only what nvidia-smi and crit-gpu-sampler say, for the
+//                    parameter display (services/Sysmon.qml),
+//                    which reads the rest by itself: no network, no disks,
+//                    and nothing of a card in sysfs but whether it is awake
+//   tree             where /sys is, for a check that brings its own
 class Telemetry : public QObject
 {
     Q_OBJECT
@@ -42,6 +50,8 @@ class Telemetry : public QObject
     Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
     Q_PROPERTY(int nvidiaInterval READ nvidiaInterval WRITE setNvidiaInterval NOTIFY intervalChanged)
+    Q_PROPERTY(bool helpersOnly READ helpersOnly WRITE setHelpersOnly NOTIFY sourceChanged)
+    Q_PROPERTY(QString tree READ tree WRITE setTree NOTIFY sourceChanged)
     Q_PROPERTY(double rxRate READ rxRate NOTIFY updated)
     Q_PROPERTY(double txRate READ txRate NOTIFY updated)
     Q_PROPERTY(double rxTotal READ rxTotal NOTIFY updated)
@@ -59,6 +69,11 @@ public:
     int nvidiaInterval() const { return m_nvidiaInterval; }
     void setNvidiaInterval(int ms);
 
+    bool helpersOnly() const { return m_helpersOnly; }
+    void setHelpersOnly(bool only);
+    QString tree() const { return m_tree; }
+    void setTree(const QString &tree);
+
     double rxRate() const { return m_rxRate; }
     double txRate() const { return m_txRate; }
     double rxTotal() const { return m_rxTotal; }
@@ -72,6 +87,7 @@ public:
 Q_SIGNALS:
     void runningChanged();
     void intervalChanged();
+    void sourceChanged();
     void updated();
 
 private:
@@ -88,8 +104,15 @@ private:
         double temp = -1;
         double vramUsed = 0;
         double vramTotal = 0;
+        double memBusy = -1;
+        double mhz = -1;
+        double memMhz = -1;
+        double watts = -1;
+        double fan = -1;
     };
 
+    bool m_helpersOnly = false;
+    QString m_tree;
     QTimer m_timer;
     QElapsedTimer m_clock;
     qint64 m_lastNetMs = -1;
