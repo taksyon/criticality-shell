@@ -959,6 +959,37 @@ def check_pop_out_and_dock(rig):
         assert rows(rig, "code") == [] and rows(rig, "chat") == []
 
 
+def check_every_tabs_draft_goes_along(rig):
+    """Sent to the window and back, the assistant takes the words not sent
+    on the tabs not on show along too, each after what is typed on its tab
+    in the other place, and leaves none behind."""
+    with scene(rig):
+        open_plate(rig, "chat")
+        typed(rig, "plate", "for chat")
+        other_tab(rig, "code")
+        wait_pane(rig, "plate", tab="code")
+        typed(rig, "plate", "for code")
+        click_item(rig, "plate", "objectName", "headMoreKey")
+        click_item(rig, "plate", "objectName", "popKey")
+        wait_pane(rig, "window", tab="code", draft="for code")
+        turn = "(p => { p.tab = '%s'; return true; })(" + PANE % "window" + ")"
+        rig.probe(turn % "chat")
+        wait_pane(rig, "window", tab="chat", draft="for chat")
+        # something typed on the plate meanwhile, on the other tab
+        rig.ipc("assistant", "chat")
+        keep = wait_pane(rig, "plate", tab="chat")
+        assert keep["draft"] == "", "the plate kept what it handed over: %r" % keep
+        keyboard_to(rig, "plate")
+        typed(rig, "plate", "here")
+        rig.probe(turn % "code")
+        wait_pane(rig, "window", tab="code", draft="for code")
+        rig.probe("%s.popRequested()" % (PANE % "window"))
+        wait_pane(rig, "plate", tab="code", draft="for code")
+        rig.wait_probe("Assistant.windowOpen", False, 5)
+        other_tab(rig, "chat")
+        wait_pane(rig, "plate", tab="chat", draft="here for chat")
+
+
 def check_window_ipc(rig):
     """`assistant-window` open, chat, code, toggle and close."""
     with scene(rig):

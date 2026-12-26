@@ -207,7 +207,7 @@ Item {
     // plate goes away
     function popOut(): void {
         pane.noteReading();
-        Assistant.handOver("window", tab, pane.takeDraft());
+        Assistant.handOver("window", tab, pane.takeDraft(), pane.takeOtherDrafts());
         close(true);
         Assistant.summonWindow(false, tab);
     }

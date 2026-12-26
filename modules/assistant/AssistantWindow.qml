@@ -106,7 +106,7 @@ AppWindow {
         onTabChanged: Assistant.windowTab = tab
         onPopRequested: {
             noteReading();
-            Assistant.dock(tab, draft());
+            Assistant.dock(tab, draft(), otherDrafts());
         }
         onBenchToggled: win.toggleBench()
         onTypingChanged: if (typing)

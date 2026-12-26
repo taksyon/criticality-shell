@@ -146,13 +146,30 @@ PaneState {
         foot.entry.clear();
         return t;
     }
+    // and what is typed on the tabs not on show, by tab
+    function otherDrafts(): var {
+        const out = {};
+        for (const k of Object.keys(drafts))
+            if (k !== tab && drafts[k] !== "")
+                out[k] = drafts[k];
+        return out;
+    }
+    function takeOtherDrafts(): var {
+        const out = otherDrafts();
+        drafts = {};
+        return out;
+    }
+    function after(said: string, more: string): string {
+        return said + (said !== "" && !/\s$/.test(said) ? " " : "") + more;
+    }
     // the place the conversation is read at is this pane's own, for the
     // other place to be handed (another pane may have moved since)
     function noteReading(): void {
         listBox.view.note();
     }
-    // handed over from the other place: its tab, what was typed there,
-    // which goes after what is typed here, and where it was being read
+    // handed over from the other place: its tab, what was typed there, on
+    // it and on the others, which goes after what is typed here, and where
+    // it was being read
     function takeOver(): void {
         const h = Assistant.handover;
         if (!h || h.to !== place || !shown)
@@ -160,10 +177,17 @@ PaneState {
         Assistant.handover = null;
         if (Assistant.tabFor(h.tab) !== "")
             tab = Assistant.tabFor(h.tab);
-        if (h.text !== "") {
-            foot.entry.insert(foot.entry.length, (foot.entry.length > 0 && !/\s$/.test(foot.entry.text) ? " " : "") + h.text);
+        const put = text => {
+            foot.entry.insert(foot.entry.length, after(foot.entry.text, text).slice(foot.entry.length));
             foot.entry.cursorPosition = foot.entry.length;
-        }
+        };
+        if (h.text !== "")
+            put(h.text);
+        for (const k of Object.keys(h.others ?? {}))
+            if (k === tab)
+                put(h.others[k]);
+            else if (Assistant.openTabs.includes(k))
+                drafts[k] = after(drafts[k] ?? "", h.others[k]);
         listBox.view.goTo(h.reading ?? null);
     }
 

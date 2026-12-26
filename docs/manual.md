@@ -3602,7 +3602,9 @@ meanwhile is kept in `assistant.json` too, and taken from there at the
 next start, until the file is written.
 
 Type and press Enter; Shift+Enter starts a new line. What is typed is each
-tab's own: go to another tab and it waits where you left it. The reply is written
+tab's own: go to another tab and it waits where you left it, and sent into
+its window or back onto the plate, the assistant takes every tab's along.
+The reply is written
 out as it comes, code on glass with a key to copy it (coloured by the
 language its fence names: Rust, Python, JavaScript and TypeScript, QML,
 C and C++, Go, Java and its kin, Lua, Nix, shell, SQL, JSON, YAML, TOML,

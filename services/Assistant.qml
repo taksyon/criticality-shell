@@ -774,8 +774,8 @@ Singleton {
     // plate on the screen in front of you comes out on the window's tab
     // with what was typed, and the window shuts. Where no plate can come
     // out (a fullscreen window there), the window stays.
-    function dock(tab: string, text: string): void {
-        handOver("plate", tab, text);
+    function dock(tab: string, text: string, others: var): void {
+        handOver("plate", tab, text, others);
         ShellState.assistantRequested(false, tab);
         if (plateOut)
             windowOpen = false;
@@ -784,9 +784,9 @@ Singleton {
     }
 
     // what the assistant takes with it from one place to the other: {to:
-    // "plate" | "window", tab, text (what was typed), reading (where the
-    // tab's conversation was being read)}. The pane there takes it once it
-    // is on show.
+    // "plate" | "window", tab, text (what was typed), others (what was
+    // typed on other tabs, by tab), reading (where the tab's conversation
+    // was being read)}. The pane there takes it once it is on show.
     property var handover: null
     // Where each tab's conversation was last read, on any pane, for the
     // next to open there: null at its end (as with nothing here), or {tab,
@@ -794,11 +794,12 @@ Singleton {
     // place: nothing is told of it.
     property var readings: ({})
 
-    function handOver(to: string, tab: string, text: string): void {
+    function handOver(to: string, tab: string, text: string, others: var): void {
         handover = {
             to: to,
             tab: tab,
             text: text,
+            others: others,
             reading: readings[tab] ?? null
         };
     }
