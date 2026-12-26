@@ -289,9 +289,10 @@ def check_picker_save_over_as_named(rig):
 
 def check_picker_save_keeps_a_typed_name(rig):
     """Save: a name typed stays through a click on a folder, and through one
-    on the file clicked before it was typed (the list's empty part clicked
-    between, or by touch); a click on another file takes that one's name, and
-    with the field emptied so does one on the same file."""
+    on the file clicked before it was typed (the list's empty part or a
+    folder clicked between, or by touch); a click on another file takes that
+    one's name, and with the field emptied so does one on the same file. Its
+    own name typed back in, a click makes it that very file again."""
     mark = rig.mark()
     d = folder(rig)
     a, note = os.path.join(d, "a.png"), os.path.join(d, "note.txt")
@@ -326,6 +327,11 @@ def check_picker_save_keeps_a_typed_name(rig):
     rig.click(*row(rig, a))
     rig.wait_probe(PANE + ".nChosen", 1, 5)
     assert rig.probe(text) == "mine", "a second click on the file took the name's place"
+    rig.click(*row(rig, os.path.join(d, "sub")))
+    rig.wait_probe(PANE + ".currentPath", os.path.join(d, "sub"), 5)
+    rig.click(*row(rig, a))
+    rig.wait_probe(PANE + ".currentPath", a, 5)
+    assert rig.probe(text) == "mine", "the same file clicked after a folder took the name's place"
     # (what a tap on the marked row does)
     rig.probe("%s.clickMark(%s)" % (PANE, json.dumps(a)))
     assert rig.probe(text) == "mine", "a tap on the marked file took the name's place"
@@ -337,6 +343,16 @@ def check_picker_save_keeps_a_typed_name(rig):
     beside()
     rig.click(*row(rig, note))
     rig.wait_probe(text, "note.txt", 5)
+
+    # (a file with no ending: its name typed would get one)
+    run, said = os.path.join(d, "run"), item("pickerSaid") + ".text"
+    rig.click(*row(rig, run))
+    rig.wait_probe(said, "Saves as ~/Pictures/pick/run", 5)
+    typed("run")
+    rig.wait_probe(said, "Saves as ~/Pictures/pick/run.png", 5)
+    beside()
+    rig.click(*row(rig, run))
+    rig.wait_probe(said, "Saves as ~/Pictures/pick/run", 5)
     press(rig, "pickerCancel")
     asker.answer(1)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

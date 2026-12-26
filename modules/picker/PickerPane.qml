@@ -143,7 +143,8 @@ Item {
     // the file clicked, whose name is in the field: it is saved over under
     // the name it has, spaces, ending and all ("" once the name is typed in)
     property string clicked: ""
-    // the row clicked last: clicked again, it leaves a name typed since
+    // the file clicked last: clicked again, folders between or not, it
+    // leaves a name typed since
     property string lastClicked: ""
     // describe()'s tickets: of the path itself, then of the folder it is in
     property int fileTicket: 0
@@ -271,15 +272,14 @@ Item {
             if (!root.saving || !pane.clickMarked)
                 return;
             const r = pane.rowOf(Object.keys(pane.chosen)[0]);
-            if (!r)
+            if (!r || r.dir)
                 return;
             const again = r.path === root.lastClicked;
             root.lastClicked = r.path;
-            if (r.dir)
-                return;
             root.said = "";
             root.replacing = "";
-            if (again && nameField.text.trim() !== "")
+            // (its own name typed back in is the file again, not a new one)
+            if (again && nameField.text.trim() !== "" && nameField.text !== r.raw)
                 return;
             nameField.text = r.raw;
             root.clicked = r.path;
