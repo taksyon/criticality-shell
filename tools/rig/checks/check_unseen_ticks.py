@@ -60,6 +60,9 @@ def check_radiation_steps_only_watched(rig):
     """Unwatched, the tube is not stepped; the operator page makes it count
     once a second and catches the dose up the moment it shows."""
     assert not rig.probe("Radiation.ticking"), "the radiation monitor ticks with nothing on show"
+    # (the rate held: it follows the load, and a sample taken between the
+    # catching up and the look at it would be compared with another's dose)
+    rig.probe("Plant.monitor.running = false")
     # an hour unseen: the dose for it is added when a view comes back
     rig.probe("Radiation.lastTick = Date.now() - 3600000")
     before = rig.probe("Radiation.shiftDose")
@@ -71,6 +74,7 @@ def check_radiation_steps_only_watched(rig):
         assert got >= rate * 0.99, "the hour unseen added %s µSv, not about %s" % (got, rate)
         assert rig.probe("Radiation.trace.length") > 0, "the trend came back empty"
     finally:
+        rig.probe("Plant.monitor.running = true")
         rig.ipc("dashboard", "close")
         rig.wait_plate("dashboard", False)
     rig.wait_probe("Radiation.ticking", False, 10)
