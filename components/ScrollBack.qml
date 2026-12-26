@@ -6,7 +6,8 @@ import QtQuick
 // (AppWindow.shows). `at` is a share of the whole content, so it holds
 // where the text is wrapped to another width. Given back (go), it is put
 // there again as the content is laid out, until that has rested a moment
-// or you scroll.
+// or you scroll. With nothing there yet to scroll (a file still being
+// read, git still at work) it waits.
 Item {
     id: root
 
@@ -23,7 +24,12 @@ Item {
     function put(): void {
         if (wanted <= 0)
             return;
-        rested.restart();
+        // (content there is, but less than a view of it, may be a heading
+        // over what is yet to come, or all there is now: a while, then)
+        if (target.contentHeight > 0) {
+            rested.interval = target.contentHeight > target.height ? 1000 : 20000;
+            rested.restart();
+        }
         target.contentY = target.originY + Math.max(0, Math.min(wanted * target.contentHeight, target.contentHeight - target.height));
     }
 

@@ -157,8 +157,14 @@ Item {
         else
             order.forceActiveFocus();
     }
-    // the note being changed, by id
+    // the note being changed, by id, and what its line holds
     property string editing: ""
+    property string draftNote: ""
+    function beginNote(n: var): void {
+        draftNote = n.at + " " + n.text;
+        editing = n.id;
+        Sounds.play("tick");
+    }
     // a work order's id to the clipboard (the ID on its card)
     function copyId(id: string): void {
         Quickshell.execDetached(["wl-copy", "--", id]);
@@ -284,8 +290,9 @@ Item {
     }
     // what comes back with the window after a restart (AppWindow.shows):
     // the rack's tab, the search, the report open, the order being changed
-    // or summed up with what its fields hold, what is typed and not hung or
-    // logged yet, the notes being written, and how far down the page is
+    // or summed up with what its fields hold, or its time being written, the
+    // log's entry being changed, what is typed and not hung or logged yet,
+    // the notes being written, and how far down the page is
     function leaves(): var {
         const c = {
             rack: rackTab,
@@ -310,6 +317,16 @@ Item {
             c.sum = {
                 id: summing,
                 text: draftSummary
+            };
+        if (timing !== "")
+            c.spent = {
+                id: timing,
+                text: draftSpent
+            };
+        if (editing !== "")
+            c.note = {
+                id: editing,
+                text: draftNote
             };
         return c;
     }
@@ -340,6 +357,17 @@ Item {
         if (s && ShiftLog.orders.some(x => x.id === s.id && !x.open)) {
             draftSummary = String(s.text ?? "");
             summing = reading = s.id;
+        }
+        const t = c.spent;
+        if (t && ShiftLog.orders.some(x => x.id === t.id && !x.open)) {
+            draftSpent = String(t.text ?? "");
+            timing = reading = t.id;
+        }
+        // (the page is back before the window is: ShiftLog.resume)
+        const n = c.note;
+        if (n && ShiftLog.entries(ShiftLog.page).some(x => x.id === n.id)) {
+            draftNote = String(n.text ?? "");
+            editing = n.id;
         }
         downAt.go(Number(c.down));
     }
@@ -931,10 +959,7 @@ Item {
                                 hoverEnabled: true
                                 enabled: !note.changing
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    win.editing = note.modelData.id;
-                                    Sounds.play("tick");
-                                }
+                                onClicked: win.beginNote(note.modelData)
                             }
                             SetField {
                                 id: change
@@ -948,10 +973,17 @@ Item {
                                 TimeMark {}
 
                                 onVisibleChanged: if (visible) {
-                                    text = note.modelData.at + " " + note.modelData.text;
+                                    text = win.draftNote;
                                     forceActiveFocus();
-                                    selectAll();
+                                    // (come back half changed, it is gone on
+                                    // with, not typed over)
+                                    if (text === note.modelData.at + " " + note.modelData.text)
+                                        selectAll();
+                                    else
+                                        cursorPosition = length;
                                 }
+                                onTextChanged: if (visible)
+                                    win.draftNote = text
                                 Keys.onEscapePressed: {
                                     win.editing = "";
                                     entry.forceActiveFocus();
@@ -981,10 +1013,7 @@ Item {
                                     anchors.margins: -Tokens.t(4)
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        win.editing = note.modelData.id;
-                                        Sounds.play("tick");
-                                    }
+                                    onClicked: win.beginNote(note.modelData)
                                 }
                             }
                             // strike it out
@@ -1792,9 +1821,11 @@ Item {
 
         objectName: "timeMark"
         readonly property Item field: parent
-        readonly property var hit: /^(\s*)((?:[01]\d|2[0-3])[:.][0-5]\d)(?=\s|$)/.exec(field.text)
-        readonly property int from: hit ? hit[1].length : 0
-        readonly property int to: hit ? from + hit[2].length : 0
+        // (not named `hit`: there are items of that id in this file, and now
+        // and then it was one of those that was found)
+        readonly property var stamp: /^(\s*)((?:[01]\d|2[0-3])[:.][0-5]\d)(?=\s|$)/.exec(field.text)
+        readonly property int from: stamp ? stamp[1].length : 0
+        readonly property int to: stamp ? from + stamp[2].length : 0
         // where the field has its first letter of it now (it scrolls
         // with the cursor)
         readonly property rect spot: {
@@ -1805,11 +1836,11 @@ Item {
         }
 
         // (not over a selection: that has colours of its own)
-        visible: hit !== null && field.preeditText === "" && !(field.selectionStart < to && field.selectionEnd > from)
+        visible: stamp !== null && field.preeditText === "" && !(field.selectionStart < to && field.selectionEnd > from)
         // (the field gives the place inside its padding)
         x: spot.x + field.leftPadding
         y: spot.y + field.topPadding
-        text: hit ? hit[2] : ""
+        text: stamp ? stamp[2] : ""
         textFormat: Text.PlainText
         font: field.font
         renderType: field.renderType

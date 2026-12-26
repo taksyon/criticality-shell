@@ -24,7 +24,7 @@ Singleton {
     // the text as it stands here: the file's, until something is typed
     property string draft: ""
     property bool editing: false
-    readonly property bool dirty: path !== "" && draft !== text
+    readonly property bool dirty: path !== "" && (draft !== text || returned)
     // the file was looked for (false from a file asked for to its answer)
     property bool read: false
     // there is no such file yet (SAVE makes it)
@@ -95,15 +95,23 @@ Singleton {
     }
     // What comes back with the window after a restart of the shell
     // (ShellApp.carries): the file, READ or EDIT, and what was typed and
-    // not saved, up to a length that is still written at once.
+    // not saved, up to a length that is still written at once (over it the
+    // window coming back says that it was not kept).
     readonly property int mostDraft: 256 * 1024
+    // a draft given back, the file it is of not read yet: it is typing
+    // whatever it holds, all of the text deleted too
+    property bool returned: false
     function carried(): var {
         const c = {
             path: path,
             editing: editing
         };
-        if (dirty && draft.length <= mostDraft)
-            c.draft = draft;
+        if (dirty) {
+            if (draft.length <= mostDraft)
+                c.draft = draft;
+            else
+                c.long = true;
+        }
         return c;
     }
     // (a file gone since is not opened, unless there is typing for it)
@@ -114,9 +122,14 @@ Singleton {
             return;
         path = f;
         admit();
-        if (typed)
+        if (typed) {
             draft = c.draft;
+            // (one that can't be read has been answered for already)
+            returned = !read;
+        }
         editing = c.editing === true;
+        if (c.long === true)
+            Toasts.show("Draft not kept", `What was typed in ${f.slice(f.lastIndexOf("/") + 1)} and not saved was over ${mostDraft / 1024} KiB, more than is kept over a restart of the shell. The file is as it was last saved.`, "edit_off", "warn", -1);
     }
     function expand(f: string): string {
         const home = Quickshell.env("HOME") ?? "";
@@ -140,11 +153,13 @@ Singleton {
     }
     // drop what was typed: the draft is the file's text again
     function revert(): void {
+        returned = false;
         draft = text;
     }
     // the file was read (or is not there): a draft nobody typed in follows it
     function took(t: string): void {
         const typed = dirty;
+        returned = false;
         read = true;
         text = t;
         if (!typed)

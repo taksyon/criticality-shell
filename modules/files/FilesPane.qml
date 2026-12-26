@@ -210,7 +210,11 @@ Item {
             side: activeSide,
             panes: panes.map(p => ({
                         path: p.path,
-                        at: p.currentPath
+                        at: p.currentPath,
+                        // (its folder's filter: what a search of the folders
+                        // under it, or inside files, found is not looked
+                        // for again)
+                        search: p.finding || p.inside ? "" : p.search
                     }))
         };
     }
@@ -219,6 +223,9 @@ Item {
             const to = String(c.panes?.[i]?.path ?? "");
             if (to === "trash:" || (to.startsWith("/") && FileFacts.exists(to)))
                 p.go(to, true, String(c.panes[i].at ?? ""));
+            else
+                continue;
+            p.search = String(c.panes[i].search ?? "");
         }
         // (gone since: not an empty pane on nothing)
         for (const p of panes)
