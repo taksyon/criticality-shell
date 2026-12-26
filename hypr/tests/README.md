@@ -48,8 +48,9 @@ handful of px of blur aside).
 | `layouts` | master and scrolling, and scales 1 and 1.25 (all else is at 1.6) |
 | `time` | how long it takes with and without (notes, no check) |
 | `real` | by name only: the shell itself, built from the tree, with the assistant's window |
-| `conf` | by name only, on its own: `hyprland.conf` in place of the Lua config |
 
 What it cannot say: how long it takes on a real GPU (the VM draws in
 software, and is several times slower), what the plugin's window shapes
-look like on a stand-in, and anything about a screen's real vblank.
+look like on a stand-in, what happens with `hyprland.conf` (a Hyprland that
+still reads one has no `hyprctl eval`: the rig's check has that answer) and
+anything about a screen's real vblank.

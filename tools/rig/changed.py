@@ -171,6 +171,8 @@ RULES = [
     # a colour scheme other than the default: the checks of the schemes
     ("assets/scheme/*", NAMED, "a colour scheme, on show only when it is picked", ["scheme", "schemes"]),
     ("hypr/restart.sh", NAMED, "run by Hyprland, not by the shell"),
+    ("hypr/standins/*", NAMED, "run by hypr/restart.sh, for a Hyprland the rig has not"),
+    ("hypr/tests/*", NAMED, "the restart's tests in a VM"),
     ("hypr/share-picker.sh", NAMED, "run by the screen-share portal, not by the shell"),
     # (the shell names it only in comments, and the fake Hyprland reads none)
     ("hypr/criticality.lua", NAMED, "the Hyprland config, which the rig has no Hyprland for"),

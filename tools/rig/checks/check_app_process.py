@@ -365,12 +365,14 @@ def check_app_reads_no_shortcut_or_server():
 
 
 # an instance list of Quickshell's, and what pgrep -f has to match
-LISTED = (("11", "criticality"), ("12", "criticality-editor"), ("13", "some-other-shell"), ("14", "criticality"))
+LISTED = (("11", "criticality"), ("12", "criticality-editor"), ("13", "some-other-shell"), ("14", "criticality"), ("17", "crit-standins"))
 COMMANDS = (("11", "/nix/store/a-quickshell/bin/.quickshell-wrapped -p /nix/store/b/share/criticality-shell -d"),
             ("12", "/nix/store/a-quickshell/bin/.quickshell-wrapped -p /nix/store/b/share/criticality-shell/apps/editor"),
             ("13", "/usr/bin/quickshell -p /etc/xdg/quickshell/other"),
             ("15", "quickshell -p /usr/share/criticality-shell"),
-            ("16", "quickshell -p /usr/share/criticality-shell/apps/assistant"))
+            ("16", "quickshell -p /usr/share/criticality-shell/apps/assistant"),
+            # (a restart's stand-ins, which are to outlive the shell)
+            ("17", "quickshell -p /usr/share/criticality-shell/hypr/standins"))
 
 
 def _pids_said(script):
@@ -393,7 +395,9 @@ def check_restart_script_finds_the_apps():
     with open(os.path.join(REPO, "hypr", "restart.sh")) as f:
         text = f.read()
     start, end = text.index("uid=$(id -u)"), text.index("# any of those still there")
-    head = text[start:end].replace('here=$(dirname "$(readlink -f "$0")")\n', "")
+    # (without the waiting for another restart's end, which is a real file's)
+    turn, shells = text.index("# One restart at a time"), text.index("shells=$(pids")
+    head = (text[start:turn] + text[shells:end]).replace('here=$(dirname "$(readlink -f "$0")")\n', "")
     assert _pids_said(head + "echo $shells") == ["11", "14", "15"]
     assert sorted(_pids_said(head + "echo $old")) == ["11", "12", "14", "15", "16"]
 
