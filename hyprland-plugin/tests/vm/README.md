@@ -102,7 +102,7 @@ in the VM, 2 when the suite did not run to its end (or could not start).
 | `scram.py`, `swap.py` | a section each |
 | `shell_lua.py` | takes the Lua the shell sends for shaped windows out of `services/Hypr.qml`, so that the suite sends the same |
 | `main.py` | the script's last part: the order of the sections, the checks at the end, the summary |
-| `pix.py` | the pixel checks (borders, joins, shadows, true arcs), plain Python with Pillow and numpy |
+| `pix.py` | the pixel checks (a border on an outline and its joins, the SCRAM's frames), plain Python with Pillow and numpy |
 | `pix_selftest.py` | those checks on synthetic pictures, also on their own without a VM: `python3 pix_selftest.py` |
 | `run.sh` | runs it and gathers the results |
 
