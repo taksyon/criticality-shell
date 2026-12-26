@@ -18,12 +18,13 @@ import qs.services
 // A window drawn as one cut-corner plate names it (`shapePlate`): with
 // the shell's Hyprland plugin the window then takes the plate's outline
 // and is see-through round it (components/WindowShape.qml).
-// What the window holds zooms as a browser zooms a page: a touchpad
-// pinch, or Ctrl and plus, minus or 0, over it lays it out at the
-// window's size over the zoom and draws it at the zoom, so every part
-// (the text, and every length given with it) grows and the rest of the
-// window takes the room left; the zoom is kept by window
-// (services/Zoom.qml).
+// What the window holds zooms as a browser zooms a page: Ctrl and plus,
+// minus or 0 lays it out at the window's size over the zoom and draws it
+// at the zoom, so every part (the text, and every length given with it)
+// grows and the rest of the window takes the room left; the zoom is kept
+// by window (services/Zoom.qml). A touchpad pinch is the other of a
+// browser's zooms: it magnifies the picture about the pointer, with
+// nothing laid out again (components/PinchLens.qml), and is not kept.
 FloatingWindow {
     id: frame
 
@@ -91,6 +92,9 @@ FloatingWindow {
     // the stage the content is on, and the pinch over it: for the rig,
     // which drives the pinch's handler as a touchpad would
     readonly property Item zoomStage: stage
+    readonly property PinchLens lens: glass
+    // a pinch has magnified it (Zoom.renderType asks)
+    readonly property bool magnified: glass.on
     // The size the content is laid out at: the window's over the zoom.
     // What sizes itself by the window reads these, not the window's own
     // width and height, which are the zoom times larger than its room.
@@ -116,12 +120,14 @@ FloatingWindow {
         window: frame
         plate: frame.shapePlate
         zoom: frame.appZoom
+        ground: stage
     }
-    // (blur too stays behind the plate, not the clear room round it)
+    // (blur too stays behind the plate, not the clear room round it; the
+    // plate's fill has its place in the window, whatever a pinch does)
     Region {
         id: plateRegion
 
-        item: frame.shapePlate
+        item: plateFill
     }
     HyprlandWindow.visibleMask: shaper.active ? plateRegion : null
     // The plate's own fill is see-through with appearance.transparency,
@@ -147,6 +153,16 @@ FloatingWindow {
         borderWidth: 0
     }
 
+    // what the content is seen through: the pinch's
+    PinchLens {
+        id: glass
+
+        anchors.fill: parent
+        plate: shaper.active ? plateFill : null
+        rim: frame.shapePlate?.borderColor ?? "transparent"
+        rimWidth: frame.shapePlate?.borderWidth ?? 0
+    }
+
     // The content, laid out at the window's size over the zoom and drawn
     // scaled up by it from the top left corner: the same layout a window
     // that much smaller would have, magnified to fill this one. A focus
@@ -154,26 +170,26 @@ FloatingWindow {
     FocusScope {
         id: stage
 
+        parent: glass.pane
+        x: glass.shiftX
+        y: glass.shiftY
         width: frame.width / frame.appZoom
         height: frame.height / frame.appZoom
-        scale: frame.appZoom
+        scale: frame.appZoom * glass.power
         transformOrigin: Item.TopLeft
         focus: true
 
         // A pinch the content does not take for itself (the graph's, a
-        // PDF's page take theirs), followed live: the factor is the one
-        // the pinch started at times how far the fingers have spread.
+        // PDF's page take theirs), followed live, about the pointer
+        // (its place in the window: the stage moves under it).
         PinchHandler {
             id: pincher
 
-            property real from: 1
-
             target: null
-            onActiveChanged: if (active)
-                from = frame.appZoom
+            onActiveChanged: if (!active)
+                glass.settle()
             onScaleChanged: delta => {
-                from = (active ? from : frame.appZoom) * delta;
-                Zoom.set(frame.zoomKey, from);
+                glass.by(delta, centroid.scenePosition);
                 readout.show();
             }
         }
@@ -187,9 +203,10 @@ FloatingWindow {
                 Zoom.step(frame.zoomKey, 1);
             else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
                 Zoom.step(frame.zoomKey, -1);
-            else if (k === Qt.Key_0 && !(e.modifiers & Qt.ShiftModifier))
+            else if (k === Qt.Key_0 && !(e.modifiers & Qt.ShiftModifier)) {
+                glass.reset();
                 Zoom.set(frame.zoomKey, 1);
-            else
+            } else
                 return;
             e.accepted = true;
             readout.show();
@@ -201,7 +218,8 @@ FloatingWindow {
     ZoomReadout {
         id: readout
 
-        zoom: frame.appZoom
+        // (both together: how much larger than life it is drawn)
+        zoom: frame.appZoom * glass.power
         held: pincher.active
     }
 
@@ -280,6 +298,7 @@ FloatingWindow {
         stir();
     }
     onBackingWindowVisibleChanged: {
+        glass.reset();
         report();
         rest();
     }

@@ -2432,12 +2432,14 @@ FocusScope {
                 cursorShape: Qt.SizeHorCursor
                 onPressed: mouse => {
                     Sounds.play("tick");
-                    fromX = mapToItem(null, mouse.x, mouse.y).x;
+                    // (on the pane, not the window, which is not at its
+                    // scale while it is zoomed)
+                    fromX = mapToItem(pane, mouse.x, mouse.y).x;
                     fromW = treeColumn.width;
                 }
                 onPositionChanged: mouse => {
                     if (pressed)
-                        pane.treeWidth = Math.max(Tokens.t(160), Math.min(body.width * 0.4, fromW + mapToItem(null, mouse.x, mouse.y).x - fromX));
+                        pane.treeWidth = Math.max(Tokens.t(160), Math.min(body.width * 0.4, fromW + mapToItem(pane, mouse.x, mouse.y).x - fromX));
                 }
             }
         }

@@ -25,6 +25,9 @@ Scope {
     // the window's zoom (AppWindow's): the plate is drawn that much larger
     // than its own size says
     property real zoom: 1
+    // what the zoom scales: the plate's place is read on it, where a pinch
+    // (components/PinchLens.qml), which moves all of it, changes nothing
+    property Item ground: null
 
     // The plate's outline in hyprshapes' shape language, in the window's
     // logical px: a polygon round the plate with its cut corners. The right
@@ -45,13 +48,18 @@ Scope {
         const z = zoom;
         spec = plate && window ? outline(window.width, window.height, plate.width * z, plate.height * z, plate.tl * z, plate.tr * z, plate.br * z, plate.bl * z) : "";
         if (spec)
-            at = plate.mapToItem(null, 0, 0);
+            at = place();
+    }
+
+    function place(): point {
+        const p = plate.mapToItem(ground, 0, 0);
+        return ground ? Qt.point(p.x * zoom, p.y * zoom) : p;
     }
 
     function outline(winW: real, winH: real, w: real, h: real, tl: real, tr: real, br: real, bl: real): string {
         if (w <= 0 || h <= 0 || winW <= 0 || winH <= 0)
             return "";
-        const at = plate.mapToItem(null, 0, 0);
+        const at = place();
         const n = v => String(Math.round(Math.max(0, v) * 100) / 100);
         const l = n(at.x), t = n(at.y);
         const r = Math.max(0, winW - at.x - w), b = Math.max(0, winH - at.y - h);

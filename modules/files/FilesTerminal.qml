@@ -103,13 +103,15 @@ Item {
             cursorShape: Qt.SizeVerCursor
             onPressed: mouse => {
                 Sounds.play("tick");
-                fromY = mapToItem(null, mouse.x, mouse.y).y;
+                // (on what holds the dock, not the window, which is not at
+                // its scale while it is zoomed)
+                fromY = mapToItem(root.parent, mouse.x, mouse.y).y;
                 fromH = root.height;
             }
             onPositionChanged: mouse => {
                 if (!pressed)
                     return;
-                const y = mapToItem(null, mouse.x, mouse.y).y;
+                const y = mapToItem(root.parent, mouse.x, mouse.y).y;
                 root.dockHeight = Math.max(root.minHeight, Math.min(root.maxHeight, fromH + fromY - y));
             }
         }

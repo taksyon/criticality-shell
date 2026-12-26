@@ -150,7 +150,8 @@ flicker of bad signal before they lock on.
 - **Windows of the apps**: one of each, it follows you between workspaces
   and keeps the size you gave it; each goes down to a quarter of the
   screen at large text, scrolling what does not fit, and zooms like a
-  browser with a touchpad pinch or Ctrl+plus, minus and 0, kept by window.
+  browser: a touchpad pinch magnifies it about the pointer, and Ctrl+plus,
+  minus and 0 lay it out larger, kept by window.
   The heavy ones (the editor, the assistant, the shift log, the grapher)
   can hold their text while you resize them and fade into it re-wrapped
   once you stop.

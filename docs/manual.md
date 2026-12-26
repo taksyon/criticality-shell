@@ -1448,17 +1448,25 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   room rather than lie over the rest: the network window's keys go
   under its title and wrap, the alarm history's filter box gets
   narrower.
-- **It zooms like a browser.** A two-finger pinch on the touchpad over
-  a window, or Ctrl and plus (or =), minus or 0 in it, zooms what it holds as a
+- **It zooms like a browser**, both ways a browser does. A two-finger
+  pinch on the touchpad over a window magnifies the picture of what it
+  holds, about the pointer, up to 500%: nothing in it changes size or
+  moves about, no line wraps anew, you only look closer. Magnified, two
+  fingers (or the wheel) move you about in it, and a scroll begun with
+  the picture at its edge scrolls the list under it as always; clicks,
+  drags, selecting and menus land where you see them. Drawing the
+  fingers together ends at 100%, never under it, and the pinch is not
+  kept: a window opens at 100%. A window drawn in its plate's shape
+  keeps that outline, with the picture inside it.
+  Ctrl and plus (or =), minus or 0 in a window zooms what it holds as a
   browser zooms a page: the window's content is laid out as it would be
   in a window that much smaller, and drawn magnified to fill this one,
   so the text and everything sized with it grow while the lines and
   columns take the room left. Ctrl+plus and Ctrl+minus go along a
   browser's stops (50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250
-  and 300%), Ctrl+0 is 100% again; a pinch follows the fingers smoothly
-  between 50 and 300%, and stops at 100% on the way through. A small
-  readout over the top right corner says how far while it changes. The
-  zoom is kept for each window, in
+  and 300%), and Ctrl+0 is 100% again (and ends a pinch). A small
+  readout over the top right corner says how far while either changes.
+  This zoom is kept for each window, in
   `$XDG_STATE_HOME/criticality/zoom.json` (`{"settings": 1.25}`), so the
   window opens at it again, after a restart too; the tool rack's windows
   keep theirs by title. While a window is zoomed its text is drawn from

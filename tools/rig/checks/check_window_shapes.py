@@ -282,6 +282,39 @@ def check_plate_stays_opaque_with_transparency(rig):
         rig.ipc("instruments", "close")
 
 
+def check_a_pinch_leaves_the_outline_alone(rig):
+    """Magnified by a pinch, a shaped window keeps its outline: the spec
+    measured anew is the same and nothing is sent, the plate's fill and
+    the place its picture is cut to are where the plate is at rest, and
+    moved about in, the picture never leaves an edge of the plate bare."""
+    address = _open(rig, "Instruments.archiveOpen = true", TITLE, ARCHIVE)
+    rig.probe("Hypr.shapeLoaded = true")
+    try:
+        rig.wait_probe("(() => { Hypr.shapeLoaded = true; return %s.shape.active; })()" % ARCHIVE, True)
+        spec = rig.wait_probe(ARCHIVE + ".shape.spec", _expected(rig))
+        rest = "(w => { const p = w.shapePlate, a = p.mapToItem(null, 0, 0); return [a.x, a.y, p.width, p.height]; })(%s)" % ARCHIVE
+        fill = "(f => [f.x, f.y, f.width, f.height])(%s.shapeFill)" % ARCHIVE
+        port = "(r => [r.x, r.y, r.width, r.height])(%s.lens.port)" % ARCHIVE
+        at = rig.probe(rest)
+        assert rig.probe(fill) == at and rig.probe(port) == at, (at, rig.probe(fill), rig.probe(port))
+        since = len(_sets(rig, address))
+        rig.probe("(w => { w.lens.by(2, Qt.point(300, 200)); w.shape.measure(); return true; })(%s)" % ARCHIVE)
+        rig.settle(0.5)
+        assert rig.probe(rest)[2:] == at[2:], "the plate was laid out anew"
+        assert rig.probe(ARCHIVE + ".shape.spec") == spec == _expected(rig), rig.probe(ARCHIVE + ".shape.spec")
+        assert len(_sets(rig, address)) == since, "the outline was sent again"
+        assert rig.probe(fill) == at and rig.probe(port) == at, (at, rig.probe(fill), rig.probe(port))
+        rig.shot("pinch-shaped")
+        for far in (-1e6, 1e6):
+            rig.probe("%s.lens.move(%r, %r)" % (ARCHIVE, far, far))
+            x, y = rig.probe(rest)[:2]
+            assert x <= at[0] + 0.5 and y <= at[1] + 0.5 and x + at[2] * 2 >= at[0] + at[2] - 0.5 and y + at[3] * 2 >= at[1] + at[3] - 0.5, (far, x, y, at)
+        rig.probe(ARCHIVE + ".lens.reset()")
+        assert rig.probe(rest) == at
+    finally:
+        rig.ipc("instruments", "close")
+
+
 def check_a_plate_window_can_go_clear(rig):
     """A plate window opens solid and goes clear round its plate later,
     which only a surface asked for as not solid can do (Quickshell fixes it

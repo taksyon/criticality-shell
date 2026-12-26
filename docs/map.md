@@ -171,6 +171,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Markdown.qml`: Markdown laid out to be read: the assistant's replies, the document reader's pages and the shift log's notes
 - `OperatorBadge.qml`: The operator on shift: a hexagonal photo (or their initial), full name from the passwd entry, and the login name as their ID
 - `Panel.qml`: A control-board panel: a cut-corner plate (square at the top left, where the coloured tab sits), a wide-tracked title, a dim tag on the right, a pair ...
+- `PinchLens.qml`: The glass an app window's content is seen through (components/AppWindow.qml, whose stage goes on its `pane`): a touchpad pinch magnifies the picture ...
 - `PlainKey.qml`: Key in the plain look: a flat rounded button, filled with the active colour while it is lit
 - `PlainMark.qml`: The round mark at the left of a control in the plain look: its icon on a disc, filled with the active colour while the control is on
 - `PlainRing.qml`: The plain look's focus ring: round the control the keyboard is on, clear of it by a little
