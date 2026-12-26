@@ -86,7 +86,10 @@ PSS. `check_app_memory_and_start` prints these numbers on each run.
   `CoreLink.unsaved`, nor while something runs in it (`CoreLink.busy`, a
   function the root may set, asked at the end and every ten seconds from
   then). `CoreLink.ending` is the moment to write what waits. One started
-  after another in the same core is told so (`CoreLink.given.again`).
+  after another in the same core is told so (`CoreLink.given.again`), and
+  one whose window was open under the core before this one, and is put up
+  again after a restart, by `CoreLink.given.back`: the editor then takes
+  its session and its unsaved edits back unasked.
 - `app-host stop NAME` refuses one with unsaved work; `app-host kill NAME`
   does not, and is for one that does not answer. Both are a SIGTERM.
 - It dies with its window open: started again after 0.25 s, 0.5 s, 0.75 s.

@@ -687,16 +687,18 @@ The fake Hyprland and the stand-ins:
 - `rig.ctl("workspace", 3)`: `fake-hyprland.py ctl ...`; `rig.hyprctl(...)`.
   The fake Hyprland does not see sway's windows: a check that needs the
   shell's window in Hyprland's list adds it with `rig.ctl("client", ws,
-  class, title, pid)` (it floats; `"tiled"` after the pid tiles it),
-  on top of the z order. It has no ctl to close one. `rig.ctl("focus",
+  class, title, pid)` (it floats; `"tiled"` after the pid tiles it, and
+  `"new"` gives it the keyboard as a new window gets it),
+  on top of the z order; `rig.ctl("shut", address)` closes one. `rig.ctl("focus",
   address)` is a click on a window: the keyboard, and raised. `rig.ctl(
   "stack")` is the windows on view as Hyprland draws them, the one in
   front last: the tiles under the floating windows, these in z order,
   a scratchpad open over the workspace after it. With a Lua config it
-  takes the one window rule the shell makes over `hyprctl eval` (to put
-  its window back as it maps after a restart) and applies it to a window
-  added so; `rig.ctl("rule")` prints that rule as JSON, and
-  `rig.ctl("evaldelay", 0.5)` makes the eval that makes it that slow;
+  takes the window rules the shell makes over `hyprctl eval` (to put
+  its windows back as they map after a restart) and applies them to a window
+  added so; `rig.ctl("rule")` prints them as JSON (`rule` the last made,
+  `rules` all by app), and
+  `rig.ctl("evaldelay", 0.5)` makes the eval that makes them that slow;
   `rig.ctl("evalhold")` holds it after that too, until `rig.ctl("evalgo")`
   (a minute at most). Every other eval is refused, and kept: `rig.ctl(
   "evals")` prints each one the shell sent as JSON, for a check of what

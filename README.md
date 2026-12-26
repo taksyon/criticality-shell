@@ -206,6 +206,9 @@ flicker of bad signal before they lock on.
 
 ### Apps
 
+- **A restart leaves them as they were**: every app window open when the
+  shell restarts comes back where it was, showing what it showed.
+  ([manual](docs/manual.md#windows-after-a-restart))
 - **Graphing calculator**: typeset equations, implicit curves, sliders,
   derivatives and integrals. ([manual](docs/manual.md#graphing-calculator))
 - **Reactor training simulator**: hold k<sub>eff</sub> at 1 while faults

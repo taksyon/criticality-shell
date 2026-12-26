@@ -1512,11 +1512,10 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   while the window is unseen. In the rig a held step
   costs the shell's main thread about 2 ms, against 10 ms (the editor,
   the shift log) to 55 ms (the grapher with a circle drawn) when not held.
-- **Only the assistant's comes back.** Left open when the shell restarts,
-  the [assistant's window](#in-a-window-of-its-own) is put up again
-  where it was. With a Lua config (Hyprland 0.57+) it comes up straight
-  into its place, with no moment floating in front of you first. The
-  others start shut.
+- **It comes back.** A window left open when the shell restarts (its
+  restart key, `crit-shell-restart`, a rebuild, a crash) is open again
+  when the shell is, where it was, showing what it showed. See
+  [after a restart](#windows-after-a-restart).
 
 The seven windows of the [tool rack](#tool-rack) (the archive, the two
 trimmers, the checksum, QR, regex and scratch pad windows) stand on the
@@ -1524,6 +1523,61 @@ same frame and keep to the Escape rule, but they do not follow you and keep no s
 each opens where you are, at its own size.
 The plates of the frame, the fuel map and the screenshot preview are not
 such windows, and keep their own keys.
+
+#### Windows after a restart
+
+With `windows.comeBack` (on by default; Settings, Window layout and focus, "Windows
+come back") every app window that was open as the shell stopped is put up
+again: on its workspace, at its place if it floated or among the tiles if
+it did not, pinned if it was, with the floating windows over one another
+as they were, those of other programs among them. The keyboard goes to the
+window that had it, and to no other, and the workspace in front of you
+stays. The bar comes first, then the windows one after another, those in
+front of you before the rest. Off, only the
+[assistant's window](#in-a-window-of-its-own) comes back.
+
+What each shows again:
+
+| Window | What is there again |
+| --- | --- |
+| Fuel handling | both panes' folders and the row each was on, and which has the keys; not the terminal under them, whose shell went with the old one |
+| Procedures (the editor) | its files, tree and vty, whatever `editor.restore` says, and with `editor.recovery` the unsaved edits as they were, with no question; [in a process of its own](#the-editor-in-a-process-of-its-own) too |
+| Document control | the file, READ or EDIT, how far down, and what was typed and not saved (up to 256 KiB) |
+| Channel check | the two sides, or the file and its revision, one column or two, and how far down |
+| Records room | the document, the page and how far into it, the fit, the zoom and the colours |
+| Settings | the section, the page, the search and how far down |
+| Graphing calculator | its sheet and view (in `grapher.json` as ever) |
+| Shift calendar | the day, and an entry being written |
+| Shift log | the page, its tab, the rack's tab and search, the order being changed or summed up, what was typed and not hung or logged, and how far down |
+| Alarm history | the book, its filters and the entry read |
+| Processes | the order, the tree, the search and the process picked, if it still runs |
+| Effluent monitor | the tab, the order, the filters and what was picked |
+| Units | the unit, the search and the filters |
+| Spent fuel pool | the directory and the sizes last read; it is not measured again until you ask |
+| Sequence of events | the unit, the priority and the search |
+| Penetrations, Plant room, Displays | what was picked |
+| Configuration control | the repository, the page, the file or commit picked and a message being written |
+| Network settings | the profile and its tab, never what was typed in it |
+| Bluetooth settings | the adapter, and whether nameless devices show; no scan is started |
+| Parameter display | its tab, live |
+
+Nothing you did is done again: no scan, commit, deletion or download.
+Nothing secret is kept (a passphrase, the address of a feed being typed).
+What is gone since, a file or a folder, is left out, and its window opens
+as it does with nothing to show. A window you shut stays shut.
+
+The mimic panel and the cheatsheet do not come back: they lie over the
+whole screen and take the keyboard. Nor do the file picker and the
+polkit plate (what asked is gone or asks again), the darkroom (for the
+shot of the moment) and the tool rack's windows, which keep no place.
+
+None comes back in a new login session. Nor do they if the shell goes
+down twice within 15 seconds of bringing them back: the next start brings
+none, says so in the log and in a toast that names them, and you open
+them again by hand. (A shell that was stopped, which its log says, did not go
+down; with `logging.enabled` off any end so soon counts.) A window's
+fullscreen is not put back, and Hyprland's layout decides which tile a
+tiled one gets.
 
 
 ### Vigilance device
@@ -3964,12 +4018,14 @@ at, while every other window but the shift log's (a clipboard's
 again) keeps the size you gave it from one session to the next. (A
 session is told by a file in `$XDG_RUNTIME_DIR`, which the system makes
 anew at each login, holding the Hyprland instance's name, so a new
-Hyprland is a new session too: the window, if it was left open
-under the Hyprland before, comes back where it was but at a phone's size.)
+Hyprland is a new session too, in which no window left open under the
+one before comes back.)
 One you never resized keeps to a phone's size, and so
 fits a changed screen. Open
 when the shell restarts
-(an update, a crash), it is open again at once on its tab, and on Hyprland
+(an update, a crash), it is open again on its tab, as
+[every window is](#windows-after-a-restart) (this one with
+`windows.comeBack` off too), and on Hyprland
 it goes back where it was: its workspace, its place if it floated or back
 among the tiles if it didn't, pinned if it was. With a Lua config it maps
 there: just before it puts the window up, the shell makes a window rule
@@ -4579,7 +4635,9 @@ as they are. The table:
 **Sessions and recovery.** With `editor.restore`, the next start reopens
 the last session's folder, files, tree and vty. With `editor.recovery`,
 unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
-type; after a crash or a restart the file comes back with them and the
+type. A restart or a crash of the shell with the window open
+[brings it back](#windows-after-a-restart) with them as they were;
+otherwise the file comes back with them and the
 prompt offers KEEP (the edits stay, still unsaved) or DISCARD (back to the
 file on disk). A new file not saved yet (NEW FILE) is kept the same way.
 A file changed on disk while it has no edits here is read again; with
@@ -4740,7 +4798,8 @@ call editor`. What differs:
   and, with `editor.recovery`, the unsaved edits up to two seconds before.
 - A restart of the shell ends it, and so does a crash of the shell: with
   `editor.recovery` it writes the recovery copies of your unsaved edits
-  first, and the editor you open next has them.
+  first. If its window was open the new shell starts it again, with its
+  files and those edits; if not, the editor you open next has them.
 - Open and Save as bring up the shell's [file picker](#file-picker), as
   ever. While one is out the editor does not end by itself, closed or not.
 - Files copied, moved and trashed in its tree are its own jobs, not Fuel
@@ -6658,13 +6717,16 @@ HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
 The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
 `title <text>`, `fullscreen 1|0 [<address>]` (with an address, that window
 alone), `layout <name>`, `client <workspace> <class>
-<title> [pid]` (one window more; prints its address), `where <address>`,
+<title> [pid] [tiled] [new]` (one window more; prints its address; `new`:
+it takes the keyboard, as a new window does), `shut <address>` (that
+window closed), `where <address>`,
 and for a window by its address `place <address> <x> <y> [<w> <h>]` (a
 floating one dragged there), `float` and `pin <address> on|off|toggle`,
 and `focus <address>` (the window clicked); `rule` prints the window
-rule the shell made to put its window back after a restart, and every
-eval that named it, as JSON; `evaldelay <seconds>` makes the eval that
-makes that rule answer that much later (0 for at once), and `evalhold`
+rules the shell made to put its windows back after a restart (the last
+one, and all by app), and every
+eval that named one, as JSON; `evaldelay <seconds>` makes the eval that
+makes those rules answer that much later (0 for at once), and `evalhold`
 holds it after that too, until `evalgo` (a minute at most); `evals`
 prints every `hyprctl eval` it was sent, refused or not, as JSON;
 `group <address> on|off|into|outof` groups a window or takes it out, with
@@ -6676,8 +6738,8 @@ is loaded "ok" (that much later), `shapes off` refuses it again.
 dispatch that moves a window by its address (to a workspace, to a place,
 to a size), floats, tiles or pins it, or gives it the keyboard is carried
 out, in either syntax, and `hyprctl clients -j` says where each window is.
-`hyprctl eval` is refused, but with a Lua config it takes that one rule
-(`Hypr.comeBackRule`): a window added over `ctl client` that it matches
+`hyprctl eval` is refused, but with a Lua config it takes those rules
+(`Hypr.comeBackRule`): a window added over `ctl client` that one matches
 comes up as it says. Linked as `hyprctl` somewhere on `PATH`, it answers `hyprctl` too,
 including `hyprctl --batch "dispatch a; dispatch b"`.
 It won't serve where a Hyprland already answers on the socket (run from inside
@@ -6794,11 +6856,22 @@ What is checked of the apps' windows, and where:
 | `check_assistant_focus.check_focus_folds_a_stretch_and_gives_it_back` | focus mode on a code tab: its FOCUS key (code tabs only) turns `assistant.focus` and writes it to shell.json; each stretch of tool rows is one summary row ("Read 2 files, ran 1 command, edited 1 file"), a failed call stays a row, a stretch opens to its calls and folds again, and off draws every row again from an unchanged log |
 | `check_assistant.check_turned_off_while_open_still_comes_back` | the assistant turned off with its window open comes back with it once it is on again |
 | `check_assistant.check_restart_restores_*` | the assistant's window is put back where it was |
-| `check_assistant.check_only_the_assistant_comes_back` | no other window comes back, and no file is kept for one |
+| `check_windows_back.check_every_window_comes_back` | all 23 windows left open are open again after a restart with no error in the log; those shut stay shut, after a kill too |
+| `check_windows_back.check_every_app_with_a_window_was_thought_of` | an app new in `ShellApps.qml` with a window and a title is in the check's list, or says it does not come back |
+| `check_windows_back.check_windows_come_back_showing_what_they_showed`, `..._after_a_kill` | folders, files, pages, filters, picks, half-written words and how far down, after a stop and after a kill; a directory's sizes with no new scan |
+| `check_windows_back.check_a_draft_in_the_reader_comes_back`, `check_the_editor_comes_back_with_an_unsaved_edit` | what was typed and not saved is there, still unsaved, and the file is as it was |
+| `check_windows_back.check_what_is_gone_is_left_out` | the files deleted meanwhile: each window opens as with nothing to show, with no error and no toast |
+| `check_windows_back.check_nothing_secret_is_kept` | a passphrase and a feed's address being typed are in none of the kept files |
+| `check_windows_back.check_places_and_keyboard`, `check_places_with_the_classic_syntax` | floating, tiled and pinned on several workspaces: mapped where they were by one eval, with nothing sent after (sent back, in the classic syntax); the keyboard and the workspace in front as they were |
+| `check_windows_back.check_the_keyboard_stays_with_another_programs_window` | no window that comes back takes the keyboard from the terminal that had it, by the rule and with the rule late |
+| `check_windows_back.check_floating_windows_keep_their_order` | which floating window is over which, another program's among them |
+| `check_windows_back.check_setting_off_brings_only_the_assistant` | `windows.comeBack` off: the assistant's alone, and nothing kept of the others |
+| `check_windows_back.check_a_new_login_starts_with_none` | another Hyprland's name in the session file: no window comes, nor at the restart after |
+| `check_windows_back.check_not_a_third_time_after_two_falls` | killed twice just after its windows came back, the shell starts with none and says so; stopped, or up a while, it counts anew |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
 | `check_assistant.check_window_editor_beside_the_conversation` | the window's EDITOR key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
 | `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
-| `check_assistant.check_window_left_open_in_a_session_before_comes_back_at_a_phone_size` | left open under another Hyprland, the window comes back at 440 x 956 and keeps nothing of the old size |
+| `check_assistant.check_window_left_open_in_a_session_before_stays_shut` | left open under another Hyprland, the window stays shut, and opened it is 440 x 956 and keeps nothing of the old size |
 | `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |
 | `check_assistant.check_window_first_size_fits_a_short_screen` | on a short screen that first size is held to the room left, in a phone's shape |
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
@@ -6942,8 +7015,10 @@ read as the shell starts and written a moment after a window is
 resized and as it shuts. The
 place of a window that is to come back after a restart is in
 `$XDG_RUNTIME_DIR/criticality-window-<key>` (the assistant's is
-`criticality-assistant-window`), written as it changes and `{}` while
-the window is shut. An entry that says `sessionSize` (the assistant's
+`criticality-assistant-window`), with what the app carries, written as it
+changes and `{}` while the window is shut; which floating window is over
+which is in `criticality-windows-order` there, and how often the shell
+went down as they came back in `criticality-windows-falls`. An entry that says `sessionSize` (the assistant's
 and the shift log's) takes no size from `windows.json` in the first
 shell of a login session, and its window opens at its first size (`firstWidth`, `firstHeight`;
 `fitted(w, h)` holds a size of a fixed shape to what the bar and the frame
@@ -6954,8 +7029,8 @@ first of its session (`services/Login.qml` reads and writes it, once, as
 the shell starts: `Login.restarted`, `Login.before`; keep awake reads it
 too). Nor is one that finds no such file but a window's
 kept file there (`WindowKeep.kept()`), which a shell of this login session
-left (one from before the session file came in). A window such an entry
-left open in a session before comes back to its place, at its first size.
+left (one from before the session file came in). No window left open in a
+session before comes back.
 
 Besides the entry:
 
@@ -6990,13 +7065,24 @@ that its `OFF_RACK` doesn't name, with why). And for its
 window: `follows: false` for one that stays on its workspace when asked
 for; `grabs: true` for one that must take the keyboard through Hyprland
 as it comes up (the grapher, opened from a plate); `keepsSize: false`
-for one that always opens at its own size; `comesBack: true` for one
-that is put up again where it was after a restart of the shell (with
-a Lua config Hyprland maps it there, by a rule from `Hypr.comeBackRule`;
-the assistant alone, since a window that came back empty of what it showed
-would be a surprise), with `keptAs` for the name of its file, `carries`
-for what is kept with its place and `resumes` for that given back
-before the window is put up. Its own settings
+for one that always opens at its own size. An app with a window and a
+title is [put up again](#windows-after-a-restart) after a restart of the
+shell with nothing said (with a Lua config Hyprland maps it where it was,
+by a rule from `Hypr.comeBackRule`); `comesBack: false` is for one where
+that makes no sense, and then say why. What it shows has to come with it,
+or a window that came back empty would be a surprise: `carries` gives an
+object of what its service holds, kept with the window's place as it
+changes, and `resumes` takes that back before the window is put up; what
+its pane holds goes the same way through the window's `shows`
+(`components/AppWindow.qml`), the pane, whose `leaves()` gives an object
+and whose `takes(c)` takes it once it is made. (`ScrollBack` keeps how far
+down a view is.) Carry only what is not on disk
+already, nothing secret, and nothing whose return does again what you
+did; and leave out a file that is gone (`FileFacts.exists`). Add the app
+to `check_windows_back.py`: to its list, and to `_show` with what it
+shows. `alwaysBack: true` is for one that comes back with
+`windows.comeBack` off too (the assistant), and `keptAs` the name of its
+file. Its own settings
 are made as any setting is ([adding a setting](#adding-a-setting)).
 
 A big app can have its window in a process of its own, so that it can't
