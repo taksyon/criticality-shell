@@ -568,14 +568,26 @@ Scope {
     property bool arriving: false
     // one is there
     readonly property bool held: arriving && Hyprland.toplevels.values.some(t => Hypr.standsIn(t.title) && t.title.replace(/\u2060+$/, "") === app.title)
-    onHeldChanged: {
-        if (held || !up)
+    onHeldChanged: if (!held)
+        Qt.callLater(released)
+    function released(): void {
+        if (held || !up || !arriving)
             return;
         // it has its place now, and the size it has there is no size you
         // gave it
         arriving = false;
         settling.restart();
         hub.ask();
+        placeLater.restart();
+    }
+    // (Hyprland's answer may be the one it gave meanwhile, which was not
+    // taken and is no change now: taken once this asking is answered. Not
+    // before: a fullscreen one gets its place only as its stand-in goes.)
+    Timer {
+        id: placeLater
+
+        interval: 1000
+        onTriggered: root.placeNow()
     }
     // The window has drawn itself once more (components/AppWindow says).
     // Its first pictures may be of the size it opened at, stretched to the

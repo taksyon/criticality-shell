@@ -563,7 +563,7 @@ def _places(rig, classic=False):
                 # one eval for all of them, before any is mapped; nothing
                 # is left for the shell to send after, and each rule is
                 # off again
-                assert len(evals) == 1 and evals[0].count("hl.window_rule(") == 4, evals
+                assert len(evals) == 1 and evals[0].count("] = hl.window_rule(") == 4, evals
                 moved = [d for d in rig.dispatches(sent) if re.search(r"window\.(move|float|pin|resize)", d)]
                 assert moved == [], moved
                 rig.wait_for(lambda: not any(r["enabled"] for r in _made(rig)[0].values()), 5, what="the rules turned off")
@@ -666,6 +666,101 @@ def check_floating_windows_keep_their_order(rig):
             rig.ctl("shut", other)
             if more:
                 rig.ctl("shut", more)
+            desk.shut()
+
+
+# ---- behind their stand-ins (hypr/standins/) -----------------------------------------
+
+
+def _said(rig, since, what):
+    """What the shell told the stand-ins by the function `what`."""
+    sent = json.loads(rig.ctl("evals"))[since:]
+    return [a for e in sent for a in re.findall(r"_G\.criticalityStandIns\.%s\((.*?)\) end" % what, e)]
+
+
+def check_the_stand_ins_are_told(rig):
+    """The stand-ins hear which windows are coming, each after its own rule
+    and that after the rule for every window of the shell's; that no other
+    is; and, once each window has drawn itself, that it has. With nothing
+    left open they hear that none is coming."""
+    with _scene(rig):
+        desk = Desk(rig)
+        try:
+            _open(rig, "units", "journal")
+            desk.look()
+            _placed(rig, "units", floating=True)
+            _placed(rig, "journal", floating=True)
+            rig.stop_shell()
+            desk.shut()
+            since, made = len(json.loads(rig.ctl("evals"))), _evals(rig)
+            rig.start_shell()
+            _back(rig, desk, ["units", "journal"])
+            one = _made(rig, made)[1]
+            assert len(one) == 1, one
+            at = [one[0].index(s) for s in ("_G.criticalityTiles =", '_G.criticalityComeBack["units"] = ', 'expect("Units", { tells = true })',
+                                            '_G.criticalityComeBack["journal"] = ', 'expect("Sequence of events", { tells = true })',
+                                            'only({ "Units", "Sequence of events" })')]
+            assert at == sorted(at), one[0]
+            want = sorted(json.dumps(desk.address(k)) for k in ("units", "journal"))
+            rig.wait_for(lambda: sorted(_said(rig, since, "settled")) == want, 8, what="both windows said to have drawn themselves")
+            _shut_all(rig)
+            desk.shut()
+            rig.stop_shell()
+            since = len(json.loads(rig.ctl("evals")))
+            rig.start_shell()
+            rig.wait_for(lambda: _said(rig, since, "only") == ["{  }"], 8, what="none said to be coming")
+            assert _said(rig, since, "settled") == []
+        finally:
+            desk.shut()
+
+
+def check_a_window_behind_its_stand_in_is_let_be(rig):
+    """While a stand-in is up the shell gives the keyboard to nobody, puts
+    no window over another, and keeps the place the window had, not the one
+    it is seen at meanwhile; once it has gone the window's place is kept as
+    before."""
+    with _scene(rig):
+        desk = Desk(rig)
+        other = rig.ctl("client", 3, "foot", "a terminal", 999999)
+        behind = None
+        try:
+            rig.ctl("workspace", 3)
+            rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+            _open(rig, "units", "journal")
+            desk.look()
+            rig.settle(0.5)
+            for key, place in (("units", (140, 90, 640, 520)), ("journal", (300, 200, 700, 600))):
+                rig.ctl("place", desk.address(key), *place)
+                rig.ctl("focus", desk.address(key))
+            rig.ctl("focus", other)
+            _placed(rig, "units", x=140, y=90, focus=False)
+            _placed(rig, "journal", x=300, y=200, focus=False)
+            rig.wait_for(lambda: json.loads(_text(rig, ORDER) or "[]")[-3:] == ["units", "journal", other], 12, what="the order kept")
+            rig.stop_shell()
+            desk.shut()
+            behind = rig.ctl("client", 3, "org.quickshell", "Units\u2060", 999998)
+            rig.ctl("focus", behind)
+            # (the rules held up, so that a new window takes the keyboard)
+            rig.ctl("evaldelay", 0.1)
+            rig.ctl("evalhold")
+            sent = len(rig.dispatches())
+            rig.start_shell()
+            _back(rig, desk, ["units", "journal"])
+            rig.ctl("place", desk.address("units"), 500, 400)
+            rig.ctl("focus", other)
+            rig.settle(2)
+            assert (_kept(rig, "units")["x"], _kept(rig, "units")["y"]) == (140, 90), _kept(rig, "units")
+            hands = [d for d in rig.dispatches(sent) if re.search(r"dsp\.focus|zorder", d)]
+            assert hands == [], hands
+            rig.ctl("shut", behind)
+            behind = None
+            _placed(rig, "units", x=500, y=400)
+        finally:
+            rig.ctl("evalgo")
+            rig.ctl("evaldelay", 0)
+            for a in (other, behind):
+                if a:
+                    rig.ctl("shut", a)
             desk.shut()
 
 
