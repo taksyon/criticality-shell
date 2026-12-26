@@ -17,7 +17,8 @@
 # its picture holds its place, so that no window beside it moves
 # (hypr/standins/, a small process of its own, started here). The setting
 # windows.standIns turns that off; so does CRITICALITY_STAND_INS=0 here, for
-# once. No restart waits for them longer than a second and a half.
+# once. They take about half a second; one that has not got them after three
+# (CRITICALITY_STAND_INS_WAIT) goes on without.
 #
 # Anywhere that can't be done (another compositor, a hyprland.conf config,
 # animations off, no shell running), it is a plain stop and start.
@@ -144,12 +145,11 @@ stand() {
 }
 ready() {
     [ -n "$standins" ] || return
-    i=0
-    while [ $i -lt 90 ]; do
+    late=$(($(date +%s) + ${CRITICALITY_STAND_INS_WAIT:-3}))
+    while [ "$(date +%s)" -lt $late ]; do
         ! lua 'assert(_G.criticalityStandIns and _G.criticalityStandIns.ready())' || return
         kill -0 "$standins" 2>/dev/null || break
         sleep 0.04
-        i=$((i + 1))
     done
     # none, or not in time: without them
     kill "$standins" 2>/dev/null

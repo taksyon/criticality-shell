@@ -43,6 +43,10 @@ local AWAY_BEFORE = -15000
 local SETTLE = 500
 -- the tag that keeps it from being seen meanwhile
 local VEILED = "criticality-veiled"
+-- and the one that keeps a window beside it from being animated: the
+-- keyboard may leave that for an instant and come back, and its border would
+-- fade out and in for it
+local STILL = "criticality-still"
 
 local function marks(title)
     local _, n = title:gsub(MARK, "")
@@ -122,7 +126,8 @@ function S.list(pids)
 end
 
 -- The slots { pid = the process, pids = the old shells', life = ms, locked =
--- the screen is, drawn = the slots whose stand-in shows its picture already,
+-- the screen is, settle = ms in place of SETTLE, drawn = the slots whose
+-- stand-in shows its picture already,
 -- slots = the list } held from here on.
 function S.hold(o)
     local before = _G.criticalityStandIns
@@ -136,6 +141,7 @@ function S.hold(o)
     local drawn = {}
     for _, n in ipairs(o.drawn) do drawn[n] = true end
     local veil = hl.window_rule({ match = { tag = VEILED }, opacity = "0 override 0 override 0 override", opaque = false })
+    local still = hl.window_rule({ match = { tag = STILL }, no_anim = true })
     local subs = {}
     local slots = o.slots
     local shells = {}
@@ -206,6 +212,19 @@ function S.hold(o)
         end
     end
 
+    -- another program's window is not animated for a moment. (It is looked
+    -- up again at the end of that: it may have closed, and Hyprland shows
+    -- an error for asking anything of it then, caught or not.)
+    local function calm(address)
+        local function tag(how)
+            for _, w in ipairs(windows()) do
+                if w.address == address then run(hl.dsp.window.tag({ tag = how .. STILL, window = w })) end
+            end
+        end
+        tag("+")
+        hl.timer(function() tag("-") end, { timeout = 100, type = "oneshot" })
+    end
+
     -- `new` where `was` is: `was` floats out of the way (or is still in the
     -- group beside it) afterwards. `stays`: the keyboard stays with it
     local function change(was, new, stays)
@@ -213,6 +232,9 @@ function S.hold(o)
         -- under the pointer: the keyboard goes back to who had it)
         local keys = hl.get_active_window()
         if same(keys, was) and not stays then keys = new end
+        if keys and keys.pid ~= o.pid and not shells[keys.pid] and not same(keys, new) then
+            calm(keys.address)
+        end
         local internal, client = was.fullscreen or 0, was.fullscreen_client or 0
         if internal ~= 0 or client ~= 0 then fullscreen(was, 0, 0) end
         local group = was.group
@@ -367,7 +389,7 @@ function S.hold(o)
             if new.pinned then run(hl.dsp.window.pin({ window = s, action = "enable" })) end
         end)
         if ok and seen then
-            hl.timer(function() pcall(unveil, slot) end, { timeout = SETTLE, type = "oneshot" })
+            hl.timer(function() pcall(unveil, slot) end, { timeout = o.settle or SETTLE, type = "oneshot" })
         else
             unveil(slot)
         end
@@ -396,6 +418,7 @@ function S.hold(o)
             slot.rule = nil
         end
         veil:set_enabled(false)
+        still:set_enabled(false)
         if _G.criticalityStandIns == M then _G.criticalityStandIns = nil end
     end
     -- any of the stand-ins still a window
