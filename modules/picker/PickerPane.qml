@@ -143,6 +143,8 @@ Item {
     // the file clicked, whose name is in the field: it is saved over under
     // the name it has, spaces, ending and all ("" once the name is typed in)
     property string clicked: ""
+    // the row clicked last: clicked again, it leaves a name typed since
+    property string lastClicked: ""
     // describe()'s tickets: of the path itself, then of the folder it is in
     property int fileTicket: 0
     property int dirTicket: 0
@@ -204,6 +206,7 @@ Item {
         said = "";
         pane.submitPath(dir);
         clicked = "";
+        lastClicked = "";
         nameField.text = request.name;
         pickStem();
     }
@@ -259,7 +262,8 @@ Item {
             }
         }
     }
-    // a file clicked: its name is the one to save under
+    // a file clicked: its name is the one to save under (a folder's is not,
+    // and a click on the same file again is no new pick)
     Connections {
         target: pane
 
@@ -267,15 +271,22 @@ Item {
             if (!root.saving || !pane.clickMarked)
                 return;
             const r = pane.rowOf(Object.keys(pane.chosen)[0]);
-            if (r && !r.dir) {
-                nameField.text = r.raw;
-                root.clicked = r.path;
-                root.said = "";
-                root.replacing = "";
-            }
+            if (!r)
+                return;
+            const again = r.path === root.lastClicked;
+            root.lastClicked = r.path;
+            if (r.dir)
+                return;
+            root.said = "";
+            root.replacing = "";
+            if (again && nameField.text.trim() !== "")
+                return;
+            nameField.text = r.raw;
+            root.clicked = r.path;
         }
         function onPathChanged(): void {
             root.clicked = "";
+            root.lastClicked = "";
             root.said = "";
             root.replacing = "";
         }

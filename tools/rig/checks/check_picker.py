@@ -287,6 +287,61 @@ def check_picker_save_over_as_named(rig):
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
+def check_picker_save_keeps_a_typed_name(rig):
+    """Save: a name typed stays through a click on a folder, and through one
+    on the file clicked before it was typed (the list's empty part clicked
+    between, or by touch); a click on another file takes that one's name, and
+    with the field emptied so does one on the same file."""
+    mark = rig.mark()
+    d = folder(rig)
+    a, note = os.path.join(d, "a.png"), os.path.join(d, "note.txt")
+    asker = Asker(rig)
+    asker.ask(caller="rig-typed", mode="save", folder=d, name="shot.png")
+    text = item("pickerName") + ".text"
+
+    def typed(name):
+        press(rig, "pickerName")
+        rig.key("ctrl+a")
+        rig.type(name) if name else rig.key("Delete")
+        rig.wait_probe(text, name, 5)
+
+    def beside():
+        # under the last row
+        x, y = row(rig, os.path.join(d, names(rig)[-1]))
+        rig.click(x, y + 120)
+        rig.wait_probe(PANE + ".nChosen", 0, 5)
+
+    typed("mine")
+    rig.click(*row(rig, os.path.join(d, "sub")))
+    rig.wait_probe(PANE + ".currentPath", os.path.join(d, "sub"), 5)
+    assert rig.probe(text) == "mine", "a folder clicked took the name's place"
+    rig.click(*row(rig, a))
+    rig.wait_probe(text, "a.png", 5)
+
+    typed("mine")
+    rig.click(*row(rig, a))
+    rig.settle(0.3)
+    assert rig.probe(text) == "mine", "a click on the marked file took the name's place"
+    beside()
+    rig.click(*row(rig, a))
+    rig.wait_probe(PANE + ".nChosen", 1, 5)
+    assert rig.probe(text) == "mine", "a second click on the file took the name's place"
+    # (what a tap on the marked row does)
+    rig.probe("%s.clickMark(%s)" % (PANE, json.dumps(a)))
+    assert rig.probe(text) == "mine", "a tap on the marked file took the name's place"
+    assert rig.probe(item("pickerSaid") + ".text") == "Saves as ~/Pictures/pick/mine.png"
+
+    rig.click(*row(rig, note))
+    rig.wait_probe(text, "note.txt", 5)
+    typed("")
+    beside()
+    rig.click(*row(rig, note))
+    rig.wait_probe(text, "note.txt", 5)
+    press(rig, "pickerCancel")
+    asker.answer(1)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
 def check_picker_answers_once(rig):
     """CANCEL, Ctrl+W, cancel(ticket), the window closed by the compositor
     and a second ask from the same asker each answer once, with a cancel;
