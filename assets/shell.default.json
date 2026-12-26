@@ -496,6 +496,7 @@
     },
     "editor": {
         "enabled": true,
+        "ownProcess": false,
         "bench": true,
         "font": "",
         "fontSize": 13,

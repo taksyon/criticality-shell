@@ -2018,7 +2018,7 @@ Item {
 
             SetTip {
                 want: benchKey.hovered && !benchKey.pressed
-                text: root.place === "window" ? (root.benchOut ? "Put the editor away" : "PROCEDURES, the text editor, beside the conversation") : root.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
+                text: Procedures.apart ? "PROCEDURES, the text editor, in its window" : root.place === "window" ? (root.benchOut ? "Put the editor away" : "PROCEDURES, the text editor, beside the conversation") : root.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
             }
         }
     }

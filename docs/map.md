@@ -582,6 +582,10 @@ Roots of app processes: an app as a Quickshell instance of its own (docs/dev/app
 - `WindowKeep.qml`: What an app process keeps of its window, in place of services/WindowKeep.qml: the size the core gave for it to open at, and the window's own size ...
 - `Windows.qml`: The keeper of an app process's one window, in place of services/Windows.qml, whose keepers (and their file) are the core's
 
+### apps/editor
+
+- `shell.qml`: PROCEDURES AS A PROCESS OF ITS OWN (editor.ownProcess): the text editor's window and the one editor in it, which holds the open files, their recovery ...
+
 ### apps/grapher
 
 - `shell.qml`: THE GRAPHER AS A PROCESS OF ITS OWN: what the ground for app processes is tried on (check_app_process.py)

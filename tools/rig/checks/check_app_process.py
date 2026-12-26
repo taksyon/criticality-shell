@@ -34,12 +34,12 @@ PLUGIN = "root.make('import QtQml\\nimport Criticality\\nQtObject { readonly pro
 # ---- helpers ----------------------------------------------------------------
 
 
-def _attach(rig):
+def _attach(rig, name=APP):
     """A Rig on the same rig whose ipc() and probe() reach the app, by its
     path, and whose log is the app's own."""
-    wrapper = os.path.join(rig.dir, "crit-shell-" + APP)
+    wrapper = os.path.join(rig.dir, "crit-shell-" + name)
     with open(wrapper, "w") as f:
-        f.write('#!/bin/sh\nexec "%s" app %s "$@"\n' % (rig.wrapper, APP))
+        f.write('#!/bin/sh\nexec "%s" app %s "$@"\n' % (rig.wrapper, name))
     os.chmod(wrapper, 0o755)
     app = Rig(attach=rig.dir)
     app.wrapper = wrapper

@@ -30,6 +30,15 @@ import qs.config
 // the same key, and the same request while that window is where the
 // assistant is. Of all the hosts, the last one opened holds the editor.
 //
+// With editor.ownProcess on as the shell starts, the editor is a process
+// of its own (`apart`; apps/editor/shell.qml, docs/dev/app-processes.md),
+// and all of the above but the bench is there: both load this file. The
+// core's half then makes no editor and writes none of its files. It keeps
+// the way in (the IPC target, the shortcuts, show(), open(), reveal()),
+// passes each request on, and has a copy of what the editor says of its
+// open files. One editor still: a bench can't show another process's, so
+// what brings the bench out opens the window instead.
+//
 // open() asks the editor for a file or a folder; show() does that in the
 // window. A folder becomes the project folder; a file outside the project
 // folder moves it to the file's own project (the nearest folder above it
@@ -41,6 +50,11 @@ Singleton {
     id: proc
 
     readonly property string home: Quickshell.env("HOME")
+    // The editor is another process's, and this is the core's half. Settled
+    // as the shell starts, not followed: the editor of this run stays where
+    // it is, so its files never have two writers.
+    property bool apart: false
+    Component.onCompleted: apart = Role.core && Config.editor.ownProcess
     // the window is wanted
     property bool windowOpen: false
     // the editor has been wanted at all (it is made then, and kept)
@@ -130,6 +144,7 @@ Singleton {
         return info.exists === true && !info.dir && info.text === true;
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     // a file at a line (from 1), where the editor is: on the bench or
     // beside the assistant's conversation if it is there, else in its
     // window (a link in the assistant's reply: Markdown.qml)
@@ -165,6 +180,7 @@ Singleton {
     function close(): void {
         windowOpen = false;
     }
+    //@ endif
 
     // a file (at a line, 0-based) or a folder, in whichever host has the
     // editor; it is made if need be
@@ -175,6 +191,15 @@ Singleton {
         path = expand(path);
         if (!path)
             return;
+        if (apart) {
+            // (it waits until the editor's process is up)
+            tell("open", {
+                path: path,
+                line: line ?? -1,
+                column: column ?? 0
+            });
+            return;
+        }
         if (!paneReady) {
             pending = pending.concat([
                 {
@@ -257,10 +282,24 @@ Singleton {
     }
     // the editor's state, written a second after the last change
     function remember(state: var): void {
+        if (apart)
+            return;
         keep = state;
         if (state)
             sessionFile.save(state);
     }
+
+    // it goes between the editor's process and the core as one word of a
+    // command line, which can't be longer than this
+    function fits(data: var): bool {
+        return encodeURIComponent(JSON.stringify(data)).length < 120000;
+    }
+    // what waits to be written, now: the editor's process is to end
+    function settle(): void {
+        settling();
+        sessionFile.flush();
+    }
+    signal settling
 
     // (the shell's own: read at the start only)
     StateFile {
@@ -274,13 +313,83 @@ Singleton {
         delay: 1000
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
+    // ---- the editor's own process ------------------------------------------
+    // a word for it (services/AppProcess.qml); `open` waits for it to be up
+    function tell(what: string, data: var): void {
+        AppProcesses.find("editor")?.tell(what, data);
+    }
+    // it is there to be told
+    function running(): bool {
+        return (AppProcesses.find("editor")?.pid ?? 0) > 0;
+    }
+    // What it says (ShellApp.hears):
+    //   ready                 up, and to be given what it shares with here
+    //   files {files, unsaved}  its open files, for `editor unsaved`
+    //   clip {paths, cut}     files cut or copied in its tree
+    //   textSize {px}         the code zoomed, kept till the shell restarts
+    function hear(what: string, data: var): void {
+        if (what === "ready") {
+            openFiles = [];
+            unsaved = 0;
+            clipTold = "";
+            if (Files.clip.paths.length > 0)
+                tellClip();
+            if (zoom !== 0)
+                tell("textSize", {
+                    px: zoom
+                });
+        } else if (what === "files") {
+            openFiles = data.files ?? [];
+            unsaved = data.unsaved ?? 0;
+        } else if (what === "clip") {
+            clipTold = JSON.stringify(data);
+            Files.clip = data;
+        } else if (what === "textSize")
+            zoom = data.px ?? 0;
+    }
+    // the clipboard of files is one, in Fuel handling and in the editor's
+    // tree: each end tells the other of a change of its own
+    property string clipTold: ""
+    function tellClip(): void {
+        const clip = Files.clip;
+        const text = JSON.stringify(clip);
+        if (text === clipTold || !running())
+            return;
+        clipTold = text;
+        tell("clip", fits(clip) ? clip : {
+            paths: [],
+            cut: false
+        });
+    }
+    Connections {
+        target: proc.apart ? Files : null
+
+        function onClipChanged(): void {
+            proc.tellClip();
+        }
+        // a file open there renamed or moved in Fuel handling: its buffer
+        // goes with it (only those are told, not a job's every path)
+        function onFinished(words: string, cmd: var, code: int): void {
+            if (code !== 0 || !proc.running())
+                return;
+            for (const [from, to] of Files.moves(cmd))
+                if (proc.openFiles.some(f => proc.inside(f.path, from)))
+                    proc.tell("moved", {
+                        from: from,
+                        to: to
+                    });
+        }
+    }
+
     // the bench: out of the assistant plate on the focused screen (on a
     // file or a folder if given; without one, in or out). With the
-    // assistant off there is no plate: the window instead.
+    // assistant off there is no plate, and with the editor in a process of
+    // its own the bench can't hold it: the window instead.
     function bench(path: string): void {
         if (!Config.editor.enabled)
             return;
-        if (!Config.assistant.enabled) {
+        if (!Config.assistant.enabled || apart) {
             if (path)
                 show(path);
             else
@@ -357,6 +466,8 @@ Singleton {
         }
         // paths with unsaved edits, one per line
         function unsaved(): string {
+            if (proc.apart && !proc.running())
+                return "";
             return proc.openFiles.filter(f => f.modified).map(f => f.path).join("\n");
         }
     }
@@ -373,4 +484,5 @@ Singleton {
         description: "The text editor (Procedures) out of the assistant plate, or back"
         onPressed: proc.bench("")
     }
+    //@ endif
 }

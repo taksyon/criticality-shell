@@ -12,12 +12,16 @@ AppWindow {
     id: win
 
     app: "editor"
+    // hidden, not gone, as a process of its own hides it: the editor is
+    // parked as it is when the window goes
+    property bool parked: false
+
     minimumSize: Qt.size(Tokens.t(1100), Tokens.t(380))
 
     EditorSeat {
         anchors.fill: parent
         objectName: "window"
-        wanted: true
+        wanted: !win.parked
         host: win
     }
 }

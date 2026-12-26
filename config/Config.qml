@@ -617,8 +617,8 @@ Singleton {
                 // its own stays loaded once its window is closed, in
                 // minutes, so that it opens again at once: then it ends,
                 // and its memory with it. Never while it has unsaved work.
-                // `0` ends it as its window closes, `-1` never does. (No
-                // app has a process of its own yet.)
+                // `0` ends it as its window closes, `-1` never does. (Today
+                // that is the text editor, with `editor.ownProcess` on.)
                 property int keepAlive: 60
                 // windows of other shapes than a rectangle (the shell's
                 // Hyprland plugin, crit_shape: a window rule or
@@ -2036,6 +2036,15 @@ Singleton {
                 // `false` leaves it out: no launcher or rack entry, no EDIT key
                 // in Fuel handling, and the shortcut and IPC do nothing.
                 property bool enabled: true
+                // The editor runs as a process of its own, started the first
+                // time it is opened: what it does can't hold the bar up, and
+                // its memory goes when it ends (`windows.keepAlive`). Read
+                // once, as the shell starts: a change waits for the next
+                // start. The bench can't hold it then: the EDITOR keys, the
+                // bench's shortcut and its IPC call open the window instead.
+                // Off while it is new. See [the
+                // manual](manual.md#the-editor-in-a-process-of-its-own).
+                property bool ownProcess: false
                 // The EDITOR key beside the assistant plate's tabs, which
                 // slides the editor out from under it, as tall as the plate and
                 // across the rest of the screen ([the

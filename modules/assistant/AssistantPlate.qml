@@ -187,8 +187,13 @@ Item {
 
     // the bench out or back in, by its key; back in,
     // the keys go to the box to type in again (a press on the plate is
-    // asking for it, locked or not)
+    // asking for it, locked or not). The editor in a process of its own
+    // can't come out here: its window
     function toggleBench(): void {
+        if (Procedures.apart) {
+            Procedures.toggle();
+            return;
+        }
         benchOut = !benchOut;
         if (!benchOut)
             engage();

@@ -784,17 +784,9 @@ FocusScope {
         target: Files
 
         function onFinished(words: string, cmd: var, code: int): void {
-            if (code !== 0 || !cmd || cmd[0] !== "mv")
-                return;
-            const args = Array.from(cmd);
-            const at = args.indexOf("--");
-            const t = args.indexOf("-t");
-            if (t >= 0) {
-                const dest = args[t + 1];
-                for (const p of args.slice(at + 1))
-                    pane.follow(p, dest + "/" + pane.base(p));
-            } else if (args.includes("-T"))
-                pane.follow(args[at + 1], args[at + 2]);
+            if (code === 0)
+                for (const [from, to] of Files.moves(cmd))
+                    pane.follow(from, to);
         }
     }
     function follow(from: string, to: string): void {
@@ -1807,6 +1799,12 @@ FocusScope {
         onActivated: pane.cycle(-1)
     }
 
+    // something runs in it that would end with the editor: a program in the
+    // vty (a shell at its prompt is none) or an engine's tab
+    function busy(): bool {
+        return dock.busy() || terms.some(t => !t.over);
+    }
+
     // ---- the session ----------------------------------------------------------
     function share(): void {
         Procedures.unsaved = buffers.filter(b => b.dirty).length + terms.reduce((n, t) => n + t.modified, 0);
@@ -1837,9 +1835,12 @@ FocusScope {
         id: keepTimer
 
         interval: 400
-        // the files open, and new ones not on disk yet (fresh: their text
-        // comes back from the recovery copy)
-        onTriggered: Procedures.remember({
+        onTriggered: pane.remember()
+    }
+    // the files open, and new ones not on disk yet (fresh: their text
+    // comes back from the recovery copy)
+    function remember(): void {
+        Procedures.remember({
             root: Procedures.root,
             rootChosen: Procedures.rootChosen,
             files: pane.buffers.filter(b => b.path !== "" && (b.doc.status === "ready" || b.doc.status === "empty")).map(b => ({
@@ -1867,7 +1868,7 @@ FocusScope {
             treeWidth: pane.treeWidth,
             vtyHeight: dock.dockHeight,
             expanded: Object.keys(tree.expanded)
-        })
+        });
     }
     // where the cursor is, now and then
     Timer {
@@ -1881,6 +1882,12 @@ FocusScope {
 
         function onRootChanged(): void {
             pane.keep();
+        }
+        // the editor's process is to end: the session as it is now
+        function onSettling(): void {
+            keepTimer.stop();
+            if (pane.restored)
+                pane.remember();
         }
     }
     // the last session back (or the config's first look)

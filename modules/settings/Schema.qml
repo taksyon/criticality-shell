@@ -158,7 +158,7 @@ QtObject {
                             fields: [
                                 ck("windows.tile", "Shell windows tile", "The shell's app windows (settings, files, the assistant, the shift log and the rest) take a tile as they open. Off, they float, centred, at the size they ask for or the one you last gave them. Windows open now follow at once; the darkroom always floats. Needs Hyprland's Lua config."),
                                 ck("windows.unfocusOnLeave", "Floating windows let go", "A focused floating window loses focus, and shows as inactive, when the pointer leaves it for the bare desktop; coming back over it focuses it again. Only a pointer that was over the window and left: one focused from the keyboard keeps focus until then. Needs the shell's Hyprland plugin and Hyprland's follow_mouse at 1."),
-                                sp("windows.keepAlive", "Keep apps loaded", "How long an app that runs as a process of its own stays loaded after its window is closed, so that it opens again at once. Then it ends and gives its memory back, but never with unsaved work. 0 ends it as the window closes, -1 keeps it. No app has a process of its own yet.", -1, 1440, 5, "min")
+                                sp("windows.keepAlive", "Keep apps loaded", "How long an app that runs as a process of its own stays loaded after its window is closed, so that it opens again at once. Then it ends and gives its memory back, but never with unsaved work. 0 ends it as the window closes, -1 keeps it. Today that is the text editor, with its own process on.", -1, 1440, 5, "min")
                             ]
                         },
                         {
@@ -1047,6 +1047,7 @@ QtObject {
                             title: "Procedures",
                             fields: [
                                 sw("editor.enabled", "Text editor", "PROCEDURES: a text editor with syntax colours, language servers and formatters, the file tree down its left and a vty along its bottom. From the launcher (:edit), the apparatus rack, Fuel handling's EDIT key or crit-shell ipc call editor."),
+                                ck("editor.ownProcess", "In its own process", "The editor runs beside the shell instead of in it, so it can't hold the bar up, and gives its memory back a while after it is closed (Keep apps loaded, under Windows). The bench can't hold it then: the EDITOR keys open its window. Takes effect when the shell next starts."),
                                 ck("editor.bench", "Bench key", "The EDITOR key beside the assistant plate's tabs, which slides the editor out from under it, across the rest of the screen: the bench. Its shortcut and crit-shell ipc call editor bench work without it. The bench needs the assistant: with it off, they open the window."),
                                 tx("editor.directory", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home", root.aFolder),
                                 ck("editor.restore", "Reopen the last session", "The folder, the open files and where you were in each, and whether the tree and the vty were out."),

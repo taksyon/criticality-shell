@@ -65,8 +65,19 @@ Singleton {
         function status(): string {
             return keepers.instances.map(k => `${k.app.process}: ${k.pid === 0 ? "not running" : "pid " + k.pid + (k.up ? "" : ", starting") + (k.showing ? ", on show" : ", hidden") + (k.unsaved ? ", unsaved work" : "")}`).join("\n") || "no app runs as a process of its own";
         }
-        // end one by its name (it is started again if its window is open)
+        // end one by its name (it is started again if its window is open),
+        // but not with unsaved work
         function stop(name: string): string {
+            const k = root.find(name);
+            if (!k || k.pid === 0)
+                return "not running: " + name;
+            if (k.unsaved)
+                return `${name} has unsaved work: save it, or app-host kill ${name}`;
+            k.stop();
+            return "ok";
+        }
+        // the same whatever it holds, or if it does not answer
+        function kill(name: string): string {
             const k = root.find(name);
             if (!k || k.pid === 0)
                 return "not running: " + name;

@@ -38,6 +38,11 @@ Item {
         tray.item?.grabKeys();
     }
 
+    // a program runs in it: its shell is there, and not at its prompt
+    function busy(): bool {
+        return tray.item?.busy() ?? false;
+    }
+
     implicitHeight: open ? upHeight : 0
     clip: true
     visible: height > 0

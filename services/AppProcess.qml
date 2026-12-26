@@ -71,15 +71,16 @@ Scope {
         }
     }
 
-    // a word of the app's own for it; it is started for one if it is not
-    // running, and the word waits until it is up
+    // A word of the app's own for it. It waits until the app is up, and does
+    // not start it: open its window for that
     function tell(what: string, data: var): void {
         queue.send({
             what: what,
             data: data ?? {}
         });
     }
-    // end it (it is started again if its window is to be open)
+    // end it, whatever it holds (it is started again if its window is to be
+    // open)
     function stop(): void {
         run.signal(15);
     }
@@ -89,6 +90,9 @@ Scope {
         const k = Windows.keeper(app.key);
         return [k?.openW ?? 0, k?.openH ?? 0];
     }
+
+    // this core has had one of it before
+    property bool ran: false
 
     function start(): void {
         const s = size();
@@ -105,12 +109,14 @@ Scope {
                 title: app.title,
                 turn: turn,
                 w: s[0],
-                h: s[1]
+                h: s[1],
+                again: ran
             }),
             // it is started again from here: Quickshell doing so as well,
             // as it does after a crash, would make two of it
             QS_DISABLE_CRASH_HANDLER: "1"
         };
+        ran = true;
         run.running = true;
     }
 
@@ -203,7 +209,7 @@ Scope {
             if (!root.up)
                 return;
             Logger.warn("apps", `${root.app.process} did not take "${m.what}"`);
-            Toasts.show(root.app.title + " does not answer", `crit-shell ipc call app-host stop ${root.app.process} ends it.`, "error", "warn", -1);
+            Toasts.show(root.app.title + " does not answer", `crit-shell ipc call app-host kill ${root.app.process} ends it.`, "error", "warn", -1);
         }
     }
 }

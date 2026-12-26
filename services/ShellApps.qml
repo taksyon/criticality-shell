@@ -68,6 +68,9 @@ Singleton {
             isOpen: Procedures.windowOpen && Config.editor.enabled
             opens: () => Procedures.show("")
             window: "qs.modules.editor.EditorWindow"
+            // (editor.ownProcess)
+            process: Procedures.apart ? "editor" : ""
+            hears: (what, data) => Procedures.hear(what, data)
             title: "Procedures"
             command: "edit"
             detail: "Procedures: the text editor"

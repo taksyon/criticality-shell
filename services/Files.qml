@@ -20,6 +20,9 @@ import qs.config
 // the window here when files.inShell is on, xdg-open (the desktop's own
 // file manager) when it is off.
 //   crit-shell ipc call files toggle | open [dir] | close
+// The editor's own process (editor.ownProcess) loads this too, for its
+// tree's jobs and its clipboard: what the window keeps (files.json) and the
+// IPC target are the core's alone.
 Singleton {
     id: root
 
@@ -258,6 +261,19 @@ Singleton {
         }
     }
 
+    // what a job moved, from `finished`: [[from, to], ...]
+    function moves(cmd: var): var {
+        if (!cmd || cmd[0] !== "mv")
+            return [];
+        const args = Array.from(cmd);
+        const at = args.indexOf("--");
+        const t = args.indexOf("-t");
+        if (t >= 0)
+            return args.slice(at + 1).map(p => [p, args[t + 1] + "/" + base(p)]);
+        return args.includes("-T") ? [[args[at + 1], args[at + 2]]] : [];
+    }
+
+    //@ if env("CRITICALITY_ROLE") !== "app"
     // ---- what the window remembers -----------------------------------------
     // Hidden files, list or grid, the sort and the folder of each pane, the
     // terminal's height and the last folders visited, kept in
@@ -300,6 +316,7 @@ Singleton {
                 };
         }
     }
+    //@ endif
 
     // a file: the editor, for a text file when editor.openText is on;
     // otherwise (and for anything else) the desktop's own app. Whether it is
@@ -386,6 +403,7 @@ Singleton {
         onLoadFailed: root.bookmarks = []
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     IpcHandler {
         target: "files"
 
@@ -404,4 +422,5 @@ Singleton {
             root.show(path);
         }
     }
+    //@ endif
 }

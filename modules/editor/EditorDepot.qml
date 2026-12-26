@@ -12,6 +12,10 @@ import qs.services
 Scope {
     id: depot
 
+    // the last session comes back whatever editor.restore says: the editor
+    // is a process of its own, and one before it had this shell's session
+    property bool resumes: false
+
     Component.onDestruction: if (Procedures.pane === pane)
         Procedures.pane = null
 
@@ -41,7 +45,7 @@ Scope {
 
     Component.onCompleted: {
         Procedures.pane = pane;
-        pane.restore(Config.editor.restore ? Procedures.session() : null);
+        pane.restore(resumes || Config.editor.restore ? Procedures.session() : null);
         Procedures.paneReady = true;
         Procedures.drain();
         if (Procedures.seat)

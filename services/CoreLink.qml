@@ -17,7 +17,8 @@ import qs.config
 // work as for a window of the core's own. The app shows and hides by
 // `shown` and says when its window was shut by hand. Hidden, it stays
 // loaded, so that it opens again at once, and ends after
-// windows.keepAlive minutes, but never with `unsaved` work.
+// windows.keepAlive minutes, but never with `unsaved` work or while
+// something runs in it (`busy`).
 //
 // Told to the core (tell(what, data)):
 //   up                    loaded, and answering
@@ -37,7 +38,8 @@ Singleton {
     // started by the core; by hand (`crit-shell app <name>`) an app is on
     // its own: it tells nobody, and its window shut ends it
     readonly property bool supervised: (Quickshell.env("CRITICALITY_CORE") ?? "") !== ""
-    // what the core gave as it started this: {title, turn, w, h}
+    // what the core gave as it started this: {title, turn, w, h, again}
+    // (again: this core has had one of it before)
     readonly property var given: {
         try {
             return JSON.parse(Quickshell.env("CRITICALITY_GIVEN") || "{}") ?? {};
@@ -54,11 +56,16 @@ Singleton {
     property int turn: given.turn ?? 0
     // Work that ending the process would lose. The app's root binds it.
     property bool unsaved: false
+    // Something runs in it that would be cut off: a function saying so,
+    // asked as the app is about to end by itself. The app's root sets it.
+    property var busy: null
 
     // the core says something of the app's own
     signal asked(string what, var data)
     // about to be shown at that size (0: its own first size)
     signal showing(real w, real h)
+    // about to end by itself: what waits to be written is written now
+    signal ending
 
     function tell(what: string, data: var): void {
         if (supervised)
@@ -105,11 +112,31 @@ Singleton {
             asked(m.what, data);
     }
 
-    // hidden a long time, with nothing to lose
+    // Hidden a long time, with nothing to lose (and the core told all there
+    // was to tell: a "closed" it never had would be a death to it).
+    readonly property bool idle: supervised && !shown && !unsaved && Config.windows.keepAlive >= 0 && queue.count === 0
+    onIdleChanged: if (!idle)
+        askAgain.stop()
+    function finish(): void {
+        if (!idle)
+            return;
+        if (busy && busy()) {
+            askAgain.restart();
+            return;
+        }
+        ending();
+        Qt.quit();
+    }
     Timer {
         interval: Math.max(0, Config.windows.keepAlive) * 60000
-        running: root.supervised && !root.shown && !root.unsaved && Config.windows.keepAlive >= 0
-        onTriggered: Qt.quit()
+        running: root.idle
+        onTriggered: root.finish()
+    }
+    Timer {
+        id: askAgain
+
+        interval: 10000
+        onTriggered: root.finish()
     }
 
     IpcQueue {

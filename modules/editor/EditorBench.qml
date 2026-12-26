@@ -44,7 +44,7 @@ Item {
     // stands fully out, so the editor never resizes as it slides)
     readonly property real benchW: Math.max(0, freeEdgeOpen - farEdge - clear)
     // out only once the plate is all the way out
-    readonly property bool out: Config.editor.enabled && assistant.benchOut && assistant.isOpen && assistant.reveal > 0.99 && benchW > Tokens.s(200)
+    readonly property bool out: Config.editor.enabled && !Procedures.apart && assistant.benchOut && assistant.isOpen && assistant.reveal > 0.99 && benchW > Tokens.s(200)
     // 0 in .. 1 out
     property real reveal: out ? 1 : 0
     // how far out it is drawn. The plate goes back in sooner than the bench

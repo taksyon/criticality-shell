@@ -75,6 +75,11 @@ Item {
         term.forceActiveFocus();
     }
 
+    // a program runs in it: the shell is not at its prompt
+    function busy(): bool {
+        return term.running && !term.idle();
+    }
+
     // the shell to dir, if it is at its prompt; false if it is busy
     function cd(dir: string): bool {
         if (!term.running || !term.idle())

@@ -40,13 +40,18 @@ AppWindow {
     // conversation and the editor each a working width; in a narrower
     // window (the phone's size it first floats at) the editor goes under
     // the conversation instead, rather than squeezing either.
-    readonly property bool benchOut: Config.editor.enabled && Assistant.windowBench
+    readonly property bool benchOut: Config.editor.enabled && !Procedures.apart && Assistant.windowBench
     readonly property bool side: width - room * 3 >= Tokens.s(360) + Tokens.s(480)
     // the editor's own window shortcuts (F4, Ctrl+`, ...) only while it was
     // the last of the two clicked, so typing to Claude never sets them off
     property bool editorEngaged: false
 
     function toggleBench(): void {
+        // the editor is another process's: its window
+        if (Procedures.apart) {
+            Procedures.toggle();
+            return;
+        }
         Assistant.windowBench = !Assistant.windowBench;
     }
     onBenchOutChanged: {

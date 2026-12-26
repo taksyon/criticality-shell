@@ -218,9 +218,10 @@ ShellRoot {
     }
 
     // the text editor: made the first time it is wanted and kept (its
-    // files and its vty with it), and its window
+    // files and its vty with it), and its window; none here with a process
+    // of its own (editor.ownProcess)
     LazyLoader {
-        active: Procedures.started
+        active: Procedures.started && !Procedures.apart
 
         EditorDepot {}
     }
