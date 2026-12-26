@@ -20,8 +20,11 @@ import qs.config
 // It ticks fast (10 Hz) while something with the speaker shows it
 // (`listeners`, counted up and down by whatever displays it), once a second
 // while a page shows only the figures (`watchers`), and not at all
-// otherwise: then the alarm level follows the true rate straight away, and
+// otherwise (nor behind the lock, nor with the screens off, whatever was
+// left open): then the alarm level follows the true rate straight away, and
 // the dose and the trend are made up in one step when a view comes back.
+// The figures change once a second either way, as a survey meter's do: each
+// change of one has the whole frame window drawn again.
 Singleton {
     id: root
 
@@ -33,7 +36,7 @@ Singleton {
 
     property int listeners: 0
     property int watchers: 0
-    readonly property bool ticking: listeners > 0 || watchers > 0
+    readonly property bool ticking: (listeners > 0 || watchers > 0) && Idle.watched
 
     property int lastLevel: 0
     onLevelChanged: {
@@ -45,8 +48,13 @@ Singleton {
     // what the tube is exposed to, µSv/h
     readonly property real trueRate: background + 0.55 * Plant.activity * Plant.activity + (Plant.overTemp ? 8 : 0)
 
-    // the reading: counts smoothed with the meter's time constant
+    // the reading: counts smoothed with the meter's time constant, as it
+    // was last shown, and as the tube has it now
     property real cps: trueRate * sensitivity
+    property real tube: 0
+    property real shownAt: 0
+    // the dose since the last reading was shown, µSv
+    property real owed: 0
     readonly property real cpm: cps * 60
     readonly property real doseRate: cps / sensitivity // µSv/h
     // unseen, the meter is not stepped, and the alarm goes on what the tube
@@ -124,16 +132,28 @@ Singleton {
             trace = t;
         }
         cps = trueRate * sensitivity;
+        tube = cps;
+        shownAt = now;
+    }
+    // the figures brought up to the tube
+    function show(now: real): void {
+        shownAt = now;
+        cps = tube;
+        shiftDose += owed;
+        owed = 0;
     }
     // (Unseen, the meter reads its mean again, as it did before the first
     // view: left at what it last read, the alarm would be taken from that
     // old reading for a moment as the next view opened, and sound for a
     // rise that never was.)
     onTickingChanged: {
-        if (ticking)
+        if (ticking) {
             catchUp();
-        else
-            cps = Qt.binding(() => trueRate * sensitivity);
+            return;
+        }
+        shiftDose += owed;
+        owed = 0;
+        cps = Qt.binding(() => trueRate * sensitivity);
     }
 
     Timer {
@@ -157,9 +177,12 @@ Singleton {
             }
             // a survey meter's time constant: slow near background, where
             // the counts are sparse, quicker once the rate climbs
-            const tau = root.cps < 5 ? 18 : root.cps < 50 ? 6 : 2;
-            root.cps += (n / dt - root.cps) * Math.min(1, dt / tau);
-            root.shiftDose += root.doseRate * dt / 3600;
+            const tau = root.tube < 5 ? 18 : root.tube < 50 ? 6 : 2;
+            root.tube += (n / dt - root.tube) * Math.min(1, dt / tau);
+            root.owed += root.tube / root.sensitivity * dt / 3600;
+            // (a step short of a second will do: the ticks are not exact)
+            if (now - root.shownAt >= 950)
+                root.show(now);
 
             if (now - root.lastTrace >= 2000) {
                 root.lastTrace = now;

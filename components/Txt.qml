@@ -16,6 +16,10 @@ Text {
 
     property bool label: false
     property bool panelTitle: false
+    // A change of colour fades. Off where the colour goes with a reading
+    // that is always changing, or flashes: each fade is a run of full-rate
+    // frames over the whole window.
+    property bool fades: true
     readonly property LookSet look: Look.of(txt)
 
     textFormat: Text.PlainText
@@ -32,7 +36,7 @@ Text {
 
     Behavior on color {
         // only while shown: hidden, it would still redraw the window
-        enabled: txt.visible
+        enabled: txt.visible && txt.fades
         CAnim {}
     }
 }

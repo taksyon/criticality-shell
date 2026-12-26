@@ -80,7 +80,7 @@ Item {
                     OverviewCore {
                         objectName: "popoutCore"
                         plate: "popouts"
-                        turning: root.settled && Config.appearance.animateCore && !ShellState.sessionLocked && !Idle.screensOff
+                        turning: root.settled && Config.appearance.animateCore && Idle.watched
                         Layout.preferredWidth: Tokens.s(118)
                         Layout.preferredHeight: Tokens.s(118)
                         activity: Plant.activity
@@ -126,6 +126,7 @@ Item {
                         }
                         Txt {
                             text: Plant.keff.toFixed(3)
+                            fades: false
                             color: Plant.regimeColour
                             font.pixelSize: Tokens.font.px(34)
                             font.weight: Font.Bold
@@ -136,6 +137,9 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Tokens.s(6)
                         cells: 24
+                        // (no fade a cell: that is a run of full-rate
+                        // frames over the whole window at each sample)
+                        animate: false
                         value: Plant.power
                         colour: Plant.regimeColour
                     }
@@ -144,6 +148,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.topMargin: Tokens.s(4)
                         text: Plant.regimeName
+                        fades: false
                         color: Plant.regimeColour
                         font.pixelSize: Tokens.font.small
                         font.weight: Font.Bold
@@ -336,6 +341,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: Tokens.s(8)
                             cells: 32
+                            animate: false
                             value: (Math.log10(Math.max(0.01, Radiation.doseRate)) + 2) / 4
                             colour: [Colours.uranium, Colours.hazard, Colours.accent][Radiation.level]
                         }
@@ -445,14 +451,34 @@ Item {
         property string unit
         property string label
         property color colour: Colours.coolant
-        property real shown: value
+        property real shown: 0
 
         Layout.fillWidth: true
         implicitHeight: Tokens.s(128)
 
-        Behavior on shown {
-            Anim {
-                duration: 900
+        // The needle is eased to a new reading in a few steps, not every
+        // display frame: this is drawn in the frame window, the whole of
+        // which is drawn again each time, and three needles easing all the
+        // way from sample to sample had it redrawn half the time. (All
+        // three start at the same sample, so they step in the same frame.)
+        Component.onCompleted: shown = value
+        onValueChanged: if (Tokens.anim.speed > 0 && Idle.watched)
+            needle.start()
+        else
+            shown = value
+        Timer {
+            id: needle
+
+            interval: 100
+            repeat: true
+            onTriggered: {
+                const left = g.value - g.shown;
+                if (Math.abs(left) < g.to * 0.004) {
+                    g.shown = g.value;
+                    stop();
+                } else {
+                    g.shown += left * 0.5;
+                }
             }
         }
 
@@ -480,6 +506,7 @@ Item {
 
             Txt {
                 text: g.readout
+                fades: false
                 color: dial.hot ? Colours.hazard : Colours.bright
                 font.pixelSize: Tokens.font.px(17)
                 font.weight: Font.Bold
@@ -520,6 +547,8 @@ Item {
             anchors.centerIn: parent
             text: parent.text
             label: true
+            // (DET flashes at every count, shorter than a fade is)
+            fades: false
             color: parent.lit ? parent.colour : Colours.engraving
             font.pixelSize: Tokens.font.tiny - 1
             font.letterSpacing: 1
