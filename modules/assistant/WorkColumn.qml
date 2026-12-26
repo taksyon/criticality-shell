@@ -70,8 +70,9 @@ Item {
             });
         rows = out;
     }
-    // the files Claude edited or wrote in this conversation: {path, n (how
-    // many times), wrote (it was written whole, last), bad (it could not)}
+    // the files Claude edited or wrote in this conversation, but for what
+    // failed or was refused: {path, n (how many times), wrote (written
+    // whole, the last time), at (its last row)}
     function changed(log: var): var {
         const by = ({});
         for (let i = 0; i < log.count; i++) {

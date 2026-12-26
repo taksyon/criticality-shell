@@ -10,6 +10,7 @@ and forth at the width it comes at. The plate never has it. The pictures
 (in the results dir's shots/) are each size, at two text sizes."""
 
 import json
+import os
 
 from check_assistant_bank_menu import _click
 from check_assistant_header import WINDOW, box, overlap, seen
@@ -212,7 +213,7 @@ def check_the_change_keeps_what_you_were_at(rig):
         _tidy(rig)
 
 
-def _row(rig, name, words):
+def _row(rig, name, words, button="left"):
     """A press on the item of that name with those words in it."""
     x, y = rig.wait_for(lambda: rig.probe("""(function(p) { let at = null;
         const said = i => typeof i.text === 'string' && i.text.includes(%s) || Array.from(i.children || []).some(k => k.visible && said(k));
@@ -221,7 +222,7 @@ def _row(rig, name, words):
             for (const k of (i.children || [])) walk(k); })(p);
         return at; })(%s)""" % (json.dumps(words), json.dumps(name), WINDOW)), 5, what="%s: %s" % (name, words))
     ox, oy = [w for w in rig.windows() if w["title"] == "Assistant"][0]["rect"][:2]
-    rig.click(round(ox + x), round(oy + y))
+    rig.click(round(ox + x), round(oy + y), button)
     rig.settle(0.5)
 
 
@@ -277,16 +278,31 @@ def check_what_is_under_way(rig):
     each once with the last first; the AGENTS key puts it away and out
     again, and it does nothing while the window is out of sight."""
     mark = rig.mark()
+    proj = os.path.join(rig.home, "proj")
+    os.makedirs(proj, exist_ok=True)
+    for f in "abc":
+        with open(os.path.join(proj, f + ".py"), "w") as out:
+            out.write("pass\n")
     try:
-        rig.probe("""(function(c) { c.clear(); c.add('you', 'Do it');
-            for (const [f, t] of [['a', 'Edit'], ['b', 'Write'], ['a', 'Edit']]) c.add('tool', '/tmp/proj/' + f + '.py', t, 'ok', 'u' + f + t);
-            c.add('tool', '/tmp/proj/c.py', 'Read', 'ok', 'ur'); })(Assistant.code)""")
+        rig.probe("""(function(c, dir) { c.clear(); c.add('you', 'Do it');
+            for (const [f, t] of [['a', 'Edit'], ['b', 'Write'], ['a', 'Edit']]) c.add('tool', dir + '/' + f + '.py', t, 'ok', 'u' + f + t);
+            c.add('tool', dir + '/c.py', 'Read', 'ok', 'ur'); })(Assistant.code, %s)""" % json.dumps(proj))
         _open(rig, 1500, 900)
         flow(rig, "survey")
         names = lambda: seen(rig, "workName", WINDOW)
         rig.wait_for(lambda: names() == ["survey", "a.py", "b.py"] or None, 5, what="what is under way, not %r" % names())
         assert "×2" in rig.probe("(function(p) { const o = []; (function w(i) { if (!i || !i.visible) return; if (typeof i.text === 'string') o.push(i.text); for (const k of (i.children || [])) w(k); })(p); return o; })(root.find(%s, 'objectName', 'workColumn'))" % WINDOW)
         assert not box(rig, "workflowBar", WINDOW), "the workflow said twice"
+        # a press opens a file that is there, a right click has a link's menu
+        _row(rig, "workRow", "a.py", "right")
+        rig.wait_for(lambda: rig.probe("(Array.from(%s.resources).find(r => r.objectName === 'linkMenu') ?? null)?.visible" % WINDOW) or None, 5, what="the file's menu")
+        rig.shot("desk-work-menu")
+        rig.key("Escape")
+        rig.settle(0.4)
+        n = len(rig.stub_calls("xdg-open"))
+        _row(rig, "workRow", "a.py")
+        rig.wait_for(lambda: len(rig.stub_calls("xdg-open")) > n or None, 5, what="the file opened")
+        assert rig.stub_calls("xdg-open")[-1]["args"][0].endswith("/a.py"), rig.stub_calls("xdg-open")[-1]
         rig.shot("desk-work")
         _click(rig, "agentKey")
         rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column away")

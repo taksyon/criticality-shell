@@ -3900,7 +3900,7 @@ had typed, what was selected and the list that was up, and the change has
 some give, so a window's edge held at that width does not throw it back
 and forth. The plate keeps its own layout however wide you make it.
 
-**Low** (tiled with another window over or under it), nearly all of the
+**Low** (tiled with another window over or under it), most of the
 height is for reading: the tabs go up into the header where they fit, one
 workflow has a line, with how many more there are beside the status, and
 the row of keys over the box is gone. In its place is one key at the left

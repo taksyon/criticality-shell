@@ -181,7 +181,7 @@ flicker of bad signal before they lock on.
   made wide, is laid out as a desk: tabs, past conversations by day with
   a search and the plan's use in a column at the left, a box of one piece
   under the conversation, the workflows, agents and changed files at the
-  right. Tiled low, its keys go behind one chevron, so nearly all of the
+  right. Tiled low, its keys go behind one chevron, so most of the
   height is for reading. Under the last
   reply, COPY and RETRY keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each
