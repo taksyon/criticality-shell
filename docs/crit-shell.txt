@@ -59,7 +59,7 @@ THE STAND-INS
     crit-shell standins
         What crit-shell-restart runs while the shell is away: a window
         with its picture in the place of each of the shell's, until it
-        is back. By hand it finds nothing to stand in for and ends.
+        is back. Run by hand, it finds none to stand in for and ends.
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines. Every
