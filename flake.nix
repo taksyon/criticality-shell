@@ -3,9 +3,19 @@
   description = "Criticality: a reactor-control-room status bar for Hyprland, built on Quickshell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # the Hyprland plugin that gives windows their shapes; the same commit as
+  # nix/hyprshapes.nix pins for configs that don't see these inputs
+  inputs.hyprshapes = {
+    url = "github:taksyon/hyprshapes";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      hyprshapes,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -16,11 +26,13 @@
     {
       packages = forAll (pkgs: {
         default = pkgs.callPackage ./nix/local.nix { };
-        # the shell's Hyprland plugin (SCRAM close, shaped windows); loads
-        # only into the Hyprland it was built against, so a NixOS config
-        # should build it from its own pkgs
+        # the shell's Hyprland plugin (SCRAM close, focus and palm guards)
+        # and hyprshapes (window shapes); each loads only into the Hyprland
+        # it was built against, so a NixOS config should build them from
+        # its own pkgs
         # (the Home Manager module does: hyprland.plugin.enable)
         hyprland-plugin = pkgs.callPackage ./nix/hyprland-plugin.nix { };
+        hyprshapes = pkgs.callPackage ./nix/hyprshapes.nix { hyprshapesSource = hyprshapes; };
       });
 
       homeManagerModules.default = import ./nix/hm-module.nix self;
