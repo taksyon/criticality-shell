@@ -30,6 +30,10 @@ ListView {
     // another width than they were read at), as a reply grows under them
     // and as the window is resized, until the view is moved by hand.
     property var held: null
+    // Where this view was last noted to be read (`note`), its tab named in
+    // it: null at the end. Assistant.readings has the tab's, which is that
+    // of whichever pane was moved last.
+    property var last: null
     // held there, but the end comes first: there is not that much under it
     property bool short: false
     // the rows just changed (another tab, the pane shown): the view
@@ -79,7 +83,7 @@ ListView {
     // tab (the window for the plate, this one again) opens there
     function note(): void {
         if (ready())
-            Assistant.readings[view.pane.tab] = held ?? (stick ? null : spot());
+            Assistant.readings[view.pane.tab] = last = held ?? (stick ? null : spot());
     }
 
     // Go where the tab was last read, and stay there: called as the pane
@@ -297,10 +301,11 @@ ListView {
     }
     // Laid out at another width (the window made wider, a column of the desk
     // folded): the words at the top stay there. They are read as they were
-    // last noted, before the rows are laid out again.
+    // last noted, before the rows are laid out again, and noted here: the
+    // other pane, open on the same tab, may have been scrolled since.
     onColumnWidthChanged: {
-        if (held === null && !stick && ready())
-            held = Assistant.readings[view.pane.tab] ?? null;
+        if (held === null && !stick && ready() && last?.tab === view.pane.tab)
+            held = last;
         if (held !== null)
             Qt.callLater(follow);
     }

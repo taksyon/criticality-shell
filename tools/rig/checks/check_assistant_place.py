@@ -7,7 +7,9 @@ does while rows and words come in under it, for a place near the end that
 the taller window has not enough under, for each tab by itself, and when
 the plate is put away and the window opened by its own key. Read at its
 end, it is at the end there too, and follows the reply. A scroll lets go
-of the place: nothing pulls the view back after it."""
+of the place: nothing pulls the view back after it. With both open, each
+has its own: a window made another width stays where it was read, wherever
+the plate was scrolled to since."""
 
 import json
 
@@ -273,6 +275,31 @@ def check_a_scroll_lets_go_of_the_place(rig):
         rig.probe("Assistant.code.add('claude', 'And more')")
         rig.settle(0.5)
         assert _still(rig, PANE) == was
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def check_each_pane_keeps_its_own_place(rig):
+    """The plate and the window both open on a tab, the plate scrolled last:
+    the window made narrower and wider again stays where it was read."""
+    mark = rig.mark()
+    rig.probe(FILL % ("code", "code"))
+    try:
+        rig.ipc("assistant-window", "code")
+        rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")
+        rig.swaymsg('[title="^Assistant$"] floating enable, resize set 900 900, move position 20 60')
+        _plate(rig, "code")
+        rig.wait_for(lambda: abs(rig.probe(WINDOW + ".width") - 900) < 60 or None, 5, what="the window 900 px wide")
+        was = _scroll(rig, WINDOW, -10, _corner(rig))
+        plate = _scroll(rig, PANE, -20)
+        assert plate["row"] < was["row"] - 1, "the plate is where the window is: nothing to tell: %s, %s" % (was, plate)
+        for w in (700, 560, 900):
+            rig.swaymsg('[title="^Assistant$"] resize set %d 900' % w)
+            rig.wait_for(lambda: abs(rig.probe(WINDOW + ".width") - w) < 60 or None, 5, what="the window %d px wide" % w)
+            rig.settle(0.6)
+            _same_words(was, _still(rig, WINDOW))
+        assert _still(rig, PANE) == plate
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _tidy(rig)
