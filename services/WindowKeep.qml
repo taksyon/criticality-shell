@@ -131,10 +131,16 @@ Scope {
     // focus: it has the keyboard.
     property var place: null
 
-    // the window's own size, as it changes (the frame says)
+    // The window's own size, as it changes (the frame says). Not one it has
+    // fullscreen or maximised, by Hyprland's word where it has given it.
     function sized(w: real, h: real): void {
         if (!up || !tracks || w < 1 || h < 1)
             return;
+        const said = toplevel?.lastIpcObject;
+        if (Number(said?.fullscreen) > 0) {
+            hub.ask();
+            return;
+        }
         if (!came) {
             settling.restart();
             if (window && !place?.fw) {
@@ -152,11 +158,16 @@ Scope {
         // (yet to change places with its stand-in, it is not where it goes)
         if (held)
             return;
-        place = Object.assign({}, place ?? {}, {
-            w: Math.round(w),
-            h: Math.round(h)
-        });
-        keep();
+        // (listed by Hyprland it is asked (placeNow): the window may have
+        // been maximised that moment, which only Hyprland can tell it)
+        if (!said?.size) {
+            place = Object.assign({}, place ?? {}, {
+                w: Math.round(w),
+                h: Math.round(h)
+            });
+            // (a moment later: a resize is a step at a time)
+            stirred();
+        }
         hub.ask();
         if (app.keepsSize)
             hub.note();
@@ -584,7 +595,7 @@ Scope {
     // up for the first time since the restart: a stand-in is looked for
     property bool arriving: false
     // one is there
-    readonly property bool held: arriving && Hyprland.toplevels.values.some(t => Hypr.standsIn(t.title) && t.title.replace(/\u2060+$/, "") === app.title)
+    readonly property bool held: arriving && Hyprland.toplevels.values.some(t => Hypr.standsFor(t) === app.title)
     onHeldChanged: if (!held)
         Qt.callLater(released)
     function released(): void {

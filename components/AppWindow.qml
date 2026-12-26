@@ -255,7 +255,9 @@ FloatingWindow {
     // The window's size, as it changes: its keeper's to know. Not the
     // whole screen's while it is fullscreen or maximised, which is no
     // size you gave it (said a moment later: the size changes before
-    // the window knows it is fullscreen).
+    // the window knows it is fullscreen). On Hyprland `maximized` is no
+    // word on it: it tells every window that it is, so that none draws a
+    // title bar, and the keeper goes by what it says itself.
     function report(): void {
         Qt.callLater(tell);
     }
@@ -287,7 +289,7 @@ FloatingWindow {
     readonly property bool holds: Config.windows.holdTextOnResize
     onHoldsChanged: rest()
     function tell(): void {
-        if (backingWindowVisible && !fullscreen && !maximized)
+        if (backingWindowVisible && !fullscreen && (Hypr.available || !maximized))
             keeper?.sized(width, height);
     }
 

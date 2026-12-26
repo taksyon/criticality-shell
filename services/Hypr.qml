@@ -533,10 +533,21 @@ Singleton {
     }
 
     // A stand-in: over a restart it holds the place of one of the shell's
-    // windows (hypr/standins/), with that window's title and a mark after
-    // it that has no width. No window of anybody's, so no list has it.
-    function standsIn(title: var): bool {
-        return String(title ?? "").endsWith("\u2060");
+    // windows (hypr/standins/), a window of Quickshell's as that was, with
+    // that window's title and a mark after it that has no width. No window
+    // of anybody's, so no list has it. `w` is a window as `hyprctl clients`
+    // has it, or a HyprlandToplevel. (Any program may put that mark after a
+    // title of its own, a web page too: it is a stand-in by its class as
+    // well, and one Hyprland has not said the class of yet is not one: the
+    // stand-ins are there before the shell is.)
+    function standsIn(w: var): bool {
+        return standsFor(w) !== "";
+    }
+    // the title of the window it stands in for, "" where it is no stand-in
+    function standsFor(w: var): string {
+        const title = String(w?.title ?? "");
+        const cls = w?.class ?? w?.lastIpcObject?.class;
+        return cls === "org.quickshell" && title.endsWith("\u2060") ? title.replace(/\u2060+$/, "") : "";
     }
 
     // The windows that came back after a restart and that you have not been

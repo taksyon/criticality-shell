@@ -76,12 +76,13 @@ Singleton {
     // Hyprland says nothing of a window dragged about, so while one that
     // is to come back has the keyboard (which one being moved does) it is
     // asked now and then: a shell that goes with no warning has a place
-    // that recent
+    // that recent. (The places alone: a drag puts no window over another
+    // that the keyboard coming to it had not.)
     Timer {
         interval: 4000
         repeat: true
         running: keepers.instances.some(k => k.returns && (k.toplevel?.activated ?? false))
-        onTriggered: root.look()
+        onTriggered: Hyprland.refreshToplevels()
     }
 
     // the most a side of a kept size can be
@@ -198,7 +199,7 @@ Singleton {
             return;
         going = true;
         had = Hyprland.activeToplevel?.address ?? "";
-        stoodIn = Hyprland.toplevels.values.some(t => Hypr.standsIn(t.title));
+        stoodIn = Hyprland.toplevels.values.some(t => holds(t));
         // Those in front of you first; of a workspace the tiles, from the
         // left and the top as they are most often laid, then the floating
         // ones from the lowest up.
@@ -309,7 +310,7 @@ Singleton {
         printErrors: false
     }
     // Stopped, not fallen: what each shows now is kept, before any window
-    // goes.
+    // goes (LastCall), and a size you gave a moment ago.
     Connections {
         target: ShellApps
 
@@ -318,6 +319,8 @@ Singleton {
                 return;
             for (const k of keepers.instances)
                 k.last();
+            if (sizesLater.running)
+                root.saveSizes();
             orderFile.waitForJob();
             root.fell(0);
         }
@@ -379,6 +382,12 @@ Singleton {
             }
         }
     }
+    // a stand-in for one of the windows that come back (not one of another
+    // shell's, or for a window with no keeper, which is not waited for)
+    function holds(w: var): bool {
+        const title = Hypr.standsFor(w);
+        return title !== "" && keepers.instances.some(k => k.app.title === title);
+    }
     function ordered(text: string): void {
         let now = [];
         try {
@@ -386,7 +395,7 @@ Singleton {
             // Over a restart with stand-ins those keep the order, and one is
             // over its window until that has drawn itself: nothing is moved
             // under them, and nothing written down till they have gone.
-            if (all.some(c => Hypr.standsIn(c.title))) {
+            if (all.some(c => root.holds(c))) {
                 if (restacks)
                     coming = [];
                 restacks = false;
