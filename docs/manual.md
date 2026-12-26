@@ -1205,12 +1205,14 @@ frame until it goes. `controls.showOnHover` and `apps.showOnHover` set to
 
 The auxiliary bus comes out of its [hot corner](#hot-corners) (top right
 with the bar on the left), or with `crit-shell ipc call controls toggle` or
-the global shortcut `criticality:controls`. On it:
+the global shortcut `criticality:controls`.
 
 With `appearance.look` `"plain"` it is a rounded sheet beside the corner, with
 the same controls ([The plain look](#the-plain-look)). Tab then goes from one
-control to the next, Space or Return presses it and the arrow keys move a
-level.
+control to the next, Space or Return presses it, and the left and right arrows
+move a level.
+
+On it:
 
 - **Toggle switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
   airplane mode (every radio, through rfkill): a chrome bat-handle lever through
