@@ -336,8 +336,8 @@ Column {
         // takes the click meant for the link)
         x: Math.max(0, (words?.pointer.x ?? 0) - root.u(8))
         y: (words?.pointer.y ?? 0) + root.u(22)
+        // (no timeout: it stays while the pointer is on the link)
         delay: 450
-        timeout: 12000
         padding: root.u(6)
         leftPadding: root.u(8)
         rightPadding: root.u(8)

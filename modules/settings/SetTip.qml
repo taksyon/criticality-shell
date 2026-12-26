@@ -5,7 +5,8 @@ import qs.config
 import qs.services
 import qs.components
 
-// A tooltip: a small plate under the pointer's control.
+// A tooltip: a small plate under the pointer's control. It stays open until
+// the pointer leaves, however long it is read.
 T.ToolTip {
     id: tip
 
@@ -55,8 +56,7 @@ T.ToolTip {
     }
 
     delay: 0
-    // and never for long
-    timeout: 12000
+    // (no timeout: it stays for as long as the pointer does)
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
     margins: Tokens.t(6)
 
