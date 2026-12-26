@@ -965,11 +965,14 @@ def check_plates_size_by_their_edges(rig):
     rig.drag((x + w / 2, y + 2), (x + w / 2, y + 40), steps=10)
     rig.wait_for(lambda: _size(rig, "assistant")[1] <= h0 - 60, what="the plate shorter by the drag")
     rig.wait_for(lambda: (rig.read_state("plates.json") or {}).get("assistant", {}).get("w") is not None, what="plates.json written")
-    kept = rig.read_state("plates.json")["assistant"]
+    # (as it stands, written yet or not: a stop writes what was waiting)
+    kept = rig.probe("PlateSizes.sizes.assistant")
+    assert kept.get("w") and kept.get("h"), kept
     rig.restart_shell()
     rig.ipc("assistant", "open")
     rig.wait_probe("%s.plateItems.assistant.reveal" % FRAME, 1, timeout=10)
-    assert rig.probe("PlateSizes.sizes.assistant") == kept
+    now = rig.probe("PlateSizes.sizes.assistant")
+    assert now == kept, "after a restart %s, %s before" % (now, kept)
     assert abs(_size(rig, "assistant")[0] - w1) <= 2, "after a restart %s wide, %s before" % (_size(rig, "assistant")[0], w1)
     # a double click on the free edge: the default width again
     x, y, w, h = _box(rig, "assistant")
