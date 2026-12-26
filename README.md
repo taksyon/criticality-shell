@@ -219,6 +219,12 @@ flicker of bad signal before they lock on.
   opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.
   ([manual](docs/manual.md#fuel-handling))
+- **File picker**: opening and saving in a window made of the file
+  manager's own parts, for the shell's editor, darkroom, trimmers, readers,
+  settings and assistant: kinds of file to list, several at once, a new
+  folder, a question before anything is replaced, and the last folder kept
+  for each purpose.
+  ([manual](docs/manual.md#file-picker))
 - **Procedures**: a text editor with your language servers (started only in
   a folder you have trusted), Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or

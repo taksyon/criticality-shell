@@ -141,7 +141,7 @@ Item {
         objectName: "readerPath"
         x: header.x
         y: header.y + header.height + Tokens.t(12)
-        width: header.width
+        width: header.width - browse.width - Tokens.t(6)
         value: Reader.path
         hint: "Path to a Markdown file (Enter opens it)"
         // Enter alone opens: a path half typed is not opened by a click
@@ -151,6 +151,22 @@ Item {
             if (Reader.refused === "")
                 sync();
         }
+    }
+    BrowseKey {
+        id: browse
+
+        objectName: "readerBrowse"
+        anchors.right: header.right
+        y: where.y
+        height: where.height
+        want: ({
+                caller: "reader",
+                title: "Open a page",
+                path: Reader.path,
+                kinds: ["md", "markdown", "txt"],
+                kindsName: "Markdown and text"
+            })
+        onGot: answer => Reader.show(answer.path)
     }
 
     // ---- the page ----------------------------------------------------

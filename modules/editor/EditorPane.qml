@@ -30,7 +30,8 @@ import qs.modules.settings
 //   prompt     its questions (PromptStrip.qml)
 //
 // Keys (from the text, the tree, or the keys): Ctrl+S save, Ctrl+Shift+S
-// save as, Ctrl+N new file, Ctrl+O the tree, Ctrl+W close, Ctrl+Tab and
+// save as, Ctrl+Shift+O open a file (both in the file picker), Ctrl+N new
+// file, Ctrl+O the tree, Ctrl+W close, Ctrl+Tab and
 // Ctrl+PgDn/PgUp the next and previous tab, Ctrl+B the tree out or away,
 // Ctrl+F find, Ctrl+H replace, Ctrl+G go to a line, F3 the next match,
 // Ctrl+Shift+I format, Ctrl+Shift+M the faults, F8 the next fault (and
@@ -1417,6 +1418,42 @@ FocusScope {
         asking = "";
         focusEditor();
     }
+    // asked of the file picker (services/FilePicker.qml): files or the
+    // project folder to open, and the name to save a file under
+    function pickOpen(folder: bool): void {
+        FilePicker.ask({
+            caller: folder ? "editor:folder" : "editor",
+            owner: pane,
+            mode: folder ? "folder" : "many",
+            title: folder ? "Open a folder" : "Open files",
+            start: tree.here
+        }, answer => {
+            for (const p of answer.ok ? answer.paths : [])
+                Procedures.open(p, -1, 0);
+        });
+    }
+    function saveAs(b: var): void {
+        // (an engine's tab saves by its own commands)
+        if (!b?.doc)
+            return;
+        FilePicker.ask({
+            caller: "editor",
+            owner: b,
+            mode: "save",
+            title: "Save " + (b.name || "untitled") + " as",
+            path: b.path || Procedures.root.replace(/\/$/, "") + "/untitled"
+        }, answer => {
+            if (!answer.ok)
+                return;
+            // over a file open in a tab of its own, two tabs would hold one
+            // file and the last saved win
+            if (answer.path !== b.path && buffers.some(o => o.path === answer.path))
+                Toasts.show("Can't save as " + base(answer.path), "It is open in another tab", "block", "warn", -1, Procedures.toastFrom);
+            else
+                b.doc.saveAs(answer.path, answer.replace);
+            focusEditor();
+        });
+    }
     function answered(what: string, choice: string, text: string): void {
         const b = what === "disk" || what === "recovered" ? buffer : askBuffer;
         const dir = askPaths[0] ?? Procedures.root;
@@ -1426,11 +1463,7 @@ FocusScope {
             newFile(text.startsWith("/") || text.startsWith("~") ? Procedures.expand(text) : dir.replace(/\/$/, "") + "/" + text);
         else if (what === "mkdir")
             Files.mkdir(dir, text);
-        else if (what === "saveas" && b) {
-            const from = b.path || Procedures.root + "/untitled";
-            const to = text.startsWith("/") || text.startsWith("~") ? Procedures.expand(text) : from.slice(0, from.lastIndexOf("/")) + "/" + text;
-            b.doc.saveAs(to, false);
-        } else if (what === "delete")
+        else if (what === "delete")
             Files.remove(askPaths);
         else if (what === "close" && b && b.external) {
             // an engine's tab: nvim writes, or quits without
@@ -1668,13 +1701,13 @@ FocusScope {
         if (ctrl && !alt) {
             if (k === Qt.Key_S) {
                 if (shift)
-                    ask("saveas", [buffer?.path ?? ""], buffer);
+                    saveAs(buffer);
                 else
                     save(buffer);
             } else if (k === Qt.Key_N)
                 ask(shift ? "mkdir" : "newfile", [tree.here]);
-            else if (k === Qt.Key_O && !shift)
-                showTree();
+            else if (k === Qt.Key_O)
+                shift ? pickOpen(false) : showTree();
             else if (k === Qt.Key_W && !shift)
                 closeTab(tabShown);
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
@@ -2054,6 +2087,23 @@ FocusScope {
                             pane.menuThen = () => pane.showTree();
                         }
                     }
+                    Act {
+                        text: "Open files…"
+                        keys: "Ctrl+Shift+O"
+                        glyph: "file_open"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.pickOpen(false);
+                        }
+                    }
+                    Act {
+                        text: "Open a folder…"
+                        glyph: "drive_folder_upload"
+                        onTriggered: {
+                            pane.menuTaken();
+                            pane.pickOpen(true);
+                        }
+                    }
                     SetMenuSeparator {}
                     Act {
                         text: "Save"
@@ -2073,7 +2123,7 @@ FocusScope {
                         enabled: !!pane.buffer
                         onTriggered: {
                             pane.menuTaken();
-                            pane.ask("saveas", [pane.buffer?.path ?? ""], pane.buffer);
+                            pane.saveAs(pane.buffer);
                         }
                     }
                     SetMenuSeparator {}

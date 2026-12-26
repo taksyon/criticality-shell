@@ -873,16 +873,39 @@ Item {
                         onAccepted: subFrom.input.forceActiveFocus()
                         onCancelled: root.endImport()
                     }
-                    Entry {
-                        id: subFrom
-
+                    Row {
                         width: parent.width
-                        prompt: "FROM ▸"
-                        hint: "HTTPS://… OR ~/FILE.ICS"
-                        limit: 2000
-                        next: subName.input
-                        onAccepted: root.commitImport()
-                        onCancelled: root.endImport()
+                        spacing: Tokens.s(8)
+
+                        Entry {
+                            id: subFrom
+
+                            width: parent.width - fromKey.width - parent.spacing
+                            prompt: "FROM ▸"
+                            hint: "HTTPS://… OR ~/FILE.ICS"
+                            limit: 2000
+                            next: subName.input
+                            onAccepted: root.commitImport()
+                            onCancelled: root.endImport()
+                        }
+                        Key {
+                            id: fromKey
+
+                            objectName: "plannerBrowse"
+                            width: Tokens.s(76)
+                            height: subFrom.height
+                            text: "File"
+                            onClicked: FilePicker.ask({
+                                caller: "calendar",
+                                owner: subFrom,
+                                title: "Subscribe to a calendar file",
+                                kinds: ["ics"],
+                                kindsName: "Calendars"
+                            }, answer => {
+                                if (answer.ok)
+                                    subFrom.text = FilePicker.tilde(answer.path);
+                            })
+                        }
                     }
                     Txt {
                         visible: root.fault !== ""

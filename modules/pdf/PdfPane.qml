@@ -594,7 +594,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: PdfReader.toolsMissing ? "The PDF reader draws pages with poppler's pdfinfo, pdftocairo and pdftotext, and none of them is on PATH. Install poppler (poppler-utils) and open the document again." : PdfReader.phase === "error" ? PdfReader.error : "Type a path here, open a .pdf from FUEL HANDLING (Shift+Enter, then Records room), or crit-shell ipc call pdf open <path>."
+                text: PdfReader.toolsMissing ? "The PDF reader draws pages with poppler's pdfinfo, pdftocairo and pdftotext, and none of them is on PATH. Install poppler (poppler-utils) and open the document again." : PdfReader.phase === "error" ? PdfReader.error : "Type a path here, BROWSE for one, open a .pdf from FUEL HANDLING (Shift+Enter, then Records room), or crit-shell ipc call pdf open <path>."
                 color: Colours.text
                 font.pixelSize: Tokens.font.small
             }
@@ -617,6 +617,21 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "OPEN"
                     onClicked: PdfReader.load(openLine.text)
+                }
+                Key {
+                    objectName: "pdfBrowse"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "BROWSE"
+                    onClicked: FilePicker.ask({
+                        caller: "pdf",
+                        owner: openLine,
+                        title: "Open a document",
+                        kinds: ["pdf"],
+                        kindsName: "PDF documents"
+                    }, answer => {
+                        if (answer.ok)
+                            PdfReader.load(answer.path);
+                    })
                 }
             }
         }

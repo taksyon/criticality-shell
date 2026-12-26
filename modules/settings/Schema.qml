@@ -20,7 +20,8 @@ import qs.services
 //   spin                a number: min, max, step, decimals (0: an int)
 //   slider, dial        a number: min, max, step; settle (a slider that
 //                       is set when let go, not along the drag)
-//   text                a string: hint (the placeholder)
+//   text                a string: hint (the placeholder), pick (a path:
+//                       what the file picker is asked for)
 //   combo               a string or number: opts (values, or { v, l }),
 //                       free (true: any text may be typed too)
 //   radio               a string: opts
@@ -30,7 +31,7 @@ import qs.services
 //   ints                a list of ints
 //   map                 an object of strings: keyLabel, valueLabel
 //   records             a list of objects, a row of fields to each: columns
-//                       ([{ k, l: heading, hint, kind: "colour" }])
+//                       ([{ k, l: heading, hint, kind: "colour", pick }])
 //   json                anything else (a list of objects), typed as JSON:
 //                       hint
 QtObject {
@@ -68,11 +69,25 @@ QtObject {
             percent: percent ?? false
         }, more ?? {}));
     }
-    function tx(k: string, label: string, tip: string, hint): var {
+    // pick: what the file picker is asked for by the key beside the field
+    // (services/FilePicker.qml), for a setting that is a path
+    function tx(k: string, label: string, tip: string, hint, pick): var {
         return f("text", k, label, tip, {
-            hint: hint ?? ""
+            hint: hint ?? "",
+            pick: pick ?? null
         });
     }
+    readonly property var aFolder: ({
+            mode: "folder"
+        })
+    readonly property var aFile: ({
+            mode: "open"
+        })
+    readonly property var aPicture: ({
+            mode: "open",
+            kinds: ["image/*"],
+            kindsName: "Pictures"
+        })
     function ls(k: string, label: string, tip: string, more: var): var {
         return f("list", k, label, tip, Object.assign({
             ordered: true
@@ -229,7 +244,7 @@ QtObject {
                             title: "Wallpaper",
                             fields: [
                                 sw("wallpaper.enabled", "Draw the wallpaper", "Off: the background is left to another program."),
-                                tx("wallpaper.directory", "Image directory", "Where the launcher's :wallpaper looks for images (and its subfolders). Empty: Wallpapers/ in your XDG pictures directory.", "Pictures/Wallpapers"),
+                                tx("wallpaper.directory", "Image directory", "Where the launcher's :wallpaper looks for images (and its subfolders). Empty: Wallpapers/ in your XDG pictures directory.", "Pictures/Wallpapers", root.aFolder),
                                 tx("wallpaper.colour", "Flat colour", "One flat colour in place of the image: #1a1b26, or \"scheme\" for the scheme's background colour. Empty: the image. A later pick in :wallpaper wins until this changes.", "#rrggbb or scheme"),
                                 ck("wallpaper.live", "Live core", "Draw the reactor core in place of the image: assemblies glow with CPU load, coolant flows with memory. Holds still while locked, with the screens off or under a fullscreen window."),
                                 ck("colours.fromWallpaper", "Scheme from wallpaper", "Draw the colour scheme from the wallpaper image and switch to it whenever the wallpaper changes.")
@@ -497,7 +512,7 @@ QtObject {
                             title: "Update status",
                             fields: [
                                 sw("updates.enabled", "Update status", "NixOS built from a flake: the flake's inputs' ages, and whether the running system is behind its source (the bar's updates lamp)."),
-                                tx("updates.flake", "Flake", "The flake's directory. Empty: where the flake.lock below is (/etc/nixos when that is unset). Takes a leading ~.", "/etc/nixos"),
+                                tx("updates.flake", "Flake", "The flake's directory. Empty: where the flake.lock below is (/etc/nixos when that is unset). Takes a leading ~.", "/etc/nixos", root.aFolder),
                                 tx("updates.rebuild", "Rebuild", "The REBUILD key's command, run in a terminal (Launcher › Terminal). {flake} is the directory above."),
                                 tx("updates.update", "Update", "The UPDATE key's: the flake's inputs brought up to date."),
                                 sp("updates.interval", "Check every", "Minutes between checks; also when flake.lock changes and when the panel opens.", 1, 240, 1, "min")
@@ -568,7 +583,7 @@ QtObject {
                                     ordered: false,
                                     hint: "sound name"
                                 }),
-                                tx("sounds.directory", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files"),
+                                tx("sounds.directory", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files", root.aFolder),
                                 f("map", "sounds.own", "Sound by sound", "A file of your own for one sound, by its name: any format ffmpeg reads. The Your sounds page lists every name, with PLAY and a file picker.", {
                                     keyLabel: "Sound",
                                     valueLabel: "File"
@@ -641,7 +656,7 @@ QtObject {
                                     hint: "player name"
                                 }),
                                 tx("dashboard.media.workspace", "App workspace", "The special workspace a music app opens on when SOURCE starts it (Hyprland), so it takes no tile where you are; the view goes to it once it is up. Empty starts it on the current workspace.", "special workspace name"),
-                                tx("dashboard.media.ciderToken", "Cider token file", "Optional: a file holding a Cider app token, for the deck's playlists of Cider. Without it the first token made in Cider is used (Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file")
+                                tx("dashboard.media.ciderToken", "Cider token file", "Optional: a file holding a Cider app token, for the deck's playlists of Cider. Without it the first token made in Cider is used (Settings, Connectivity, Manage External Application Access). Players with the standard playlists interface need none.", "path to a file", root.aFile)
                             ]
                         },
                         {
@@ -653,7 +668,7 @@ QtObject {
                                 f("records", "calendar.subscriptions", "Subscriptions", "Read-only ICS feeds shown beside your own entries: a name, the feed's URL and the colour its entries take. webcal:// is read as https://; CalDAV through its ICS export URL.", {
                                     columns: [
                                         { k: "name", l: "Name", hint: "Work" },
-                                        { k: "url", l: "URL or file", hint: "https://… .ics or ~/file.ics" },
+                                        { k: "url", l: "URL or file", hint: "https://… .ics or ~/file.ics", pick: { mode: "open", kinds: ["ics"], kindsName: "Calendars" } },
                                         { k: "colour", l: "Colour", kind: "colour", hint: "#4fd8c4" }
                                     ]
                                 }),
@@ -670,7 +685,7 @@ QtObject {
                                     ordered: true,
                                     hint: "title prefix"
                                 }),
-                                tx("shiftlog.sync", "Sync file", "A file in a git checkout the work orders are carried between machines through: the SYNC key merges them both ways, then commits and pushes that file alone. Empty: off.", "~/notes/shiftlog.json")
+                                tx("shiftlog.sync", "Sync file", "A file in a git checkout the work orders are carried between machines through: the SYNC key merges them both ways, then commits and pushes that file alone. Empty: off.", "~/notes/shiftlog.json", root.aFile)
                             ]
                         }
                     ]
@@ -722,7 +737,7 @@ QtObject {
                                 tx("assistant.codeModel", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tabs."),
                                 tx("assistant.nameModel", "Model, names", "Names a conversation put away with a few words on what it was about. One short turn on your account. Empty: its first message is its name."),
                                 sp("assistant.outsideSessions", "Claude Code's own", "How many of the conversations Claude Code keeps itself (in a terminal, or on another machine whose ~/.claude is synced here) the history lists beside the panel's own. 0: only the panel's.", 0, 200, 10, ""),
-                                tx("assistant.directory", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory. A code tab given a folder of its own on the plate works there instead."),
+                                tx("assistant.directory", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory. A code tab given a folder of its own on the plate works there instead.", "", root.aFolder),
                                 ck("assistant.notify", "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
                                 ck("assistant.focus", "Focus mode", "On the CLAUDE CODE tabs, each stretch of tool calls is one summary row that opens to the calls. What Claude says, failures and its questions always show. The FOCUS key in the header does the same."),
                                 ck("assistant.detached", "Outlive the shell", "Claude runs apart from the shell: a turn under way, and agents at work, carry on through a restart, a crash or a rebuild of the shell, which takes them up again. Not through a logout or a reboot. Off: Claude is the shell's own child and stops with it."),
@@ -831,7 +846,7 @@ QtObject {
                                     max: 65535,
                                     unit: ""
                                 }),
-                                tx("netmon.blocklist", "Blocklist", "A file of IP addresses and CIDR ranges to mark red, one a line, # for comments. Nothing is downloaded.", "~/.config/criticality/blocklist.txt"),
+                                tx("netmon.blocklist", "Blocklist", "A file of IP addresses and CIDR ranges to mark red, one a line, # for comments. Nothing is downloaded.", "~/.config/criticality/blocklist.txt", root.aFile),
                                 sp("netmon.fanout", "Hosts a minute", "Internet hosts one program may reach in a minute before it is marked as scanning or beaconing. 0: never.", 0, 1000, 5, ""),
                                 ck("netmon.resolve", "Look up host names", "Show internet hosts by name (a reverse DNS lookup through getent), while the window is open.")
                             ]
@@ -1031,7 +1046,7 @@ QtObject {
                             fields: [
                                 sw("editor.enabled", "Text editor", "PROCEDURES: a text editor with syntax colours, language servers and formatters, the file tree down its left and a vty along its bottom. From the launcher (:edit), the apparatus rack, Fuel handling's EDIT key or crit-shell ipc call editor."),
                                 ck("editor.bench", "Bench key", "The EDITOR key beside the assistant plate's tabs, which slides the editor out from under it, across the rest of the screen: the bench. Its shortcut and crit-shell ipc call editor bench work without it. The bench needs the assistant: with it off, they open the window."),
-                                tx("editor.directory", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home"),
+                                tx("editor.directory", "Opens on", "The folder it opens on with nothing else to go on. Empty: the home directory. Takes a leading ~.", "home", root.aFolder),
                                 ck("editor.restore", "Reopen the last session", "The folder, the open files and where you were in each, and whether the tree and the vty were out."),
                                 ck("editor.recovery", "Recovery copies", "Unsaved edits are copied aside two seconds after you stop typing, and offered back when the file is next opened after a crash."),
                                 ck("editor.openText", "Open text files here", "Text files opened from Fuel handling (Enter) and from the launcher's file results go to the editor instead of the desktop's own app.")
@@ -1115,7 +1130,7 @@ QtObject {
                                 tx("lock.fingerprintPamService", "Fingerprint PAM service", "Empty uses the bundled assets/pam.d/criticality-fingerprint; a name one from /etc/pam.d.", "bundled"),
                                 ck("lock.face", "Face", "Unlock with your face too, where Howdy is installed: one look when the lock goes up, on waking, and on a key after a while."),
                                 tx("lock.facePamService", "Face PAM service", "Empty uses the bundled assets/pam.d/criticality-face; a name one from /etc/pam.d.", "bundled"),
-                                tx("lock.avatar", "Operator photo", "Empty tries ~/.face, then AccountsService's icon.", "~/.face"),
+                                tx("lock.avatar", "Operator photo", "Empty tries ~/.face, then AccountsService's icon.", "~/.face", root.aPicture),
                                 tx("lock.consoleScreen", "Console screen", "The output that gets the operator console (DP-3). Empty uses the focused monitor; other screens get the core.", "the focused monitor")
                             ]
                         },
@@ -1201,7 +1216,7 @@ QtObject {
                         {
                             title: "Screenshots",
                             fields: [
-                                tx("screenshot.directory", "Directory", "Where shots are saved. Empty: Screenshots/ in the XDG pictures directory. Takes a leading ~.", "Pictures/Screenshots"),
+                                tx("screenshot.directory", "Directory", "Where shots are saved. Empty: Screenshots/ in the XDG pictures directory. Takes a leading ~.", "Pictures/Screenshots", root.aFolder),
                                 ck("screenshot.autoSave", "Save every shot", "Every shot is saved as soon as it's taken. Off: shots are kept in memory until you save one from the preview."),
                                 tx("screenshot.textLanguages", "Text grab languages", "For tesseract's -l: eng, eng+deu, ... (each needs its tesseract language data)."),
                                 ck("screenshot.smartShapes", "Smart shapes", "In the editor, a pen stroke held still at its end becomes the line, arrow (straight or curved), rectangle, ellipse, triangle or star it was drawn as."),
@@ -1213,7 +1228,7 @@ QtObject {
                         {
                             title: "Screen recording",
                             fields: [
-                                tx("recording.directory", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings"),
+                                tx("recording.directory", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings", root.aFolder),
                                 ck("recording.hardware", "Encode on the GPU", "VA-API when it can; software if not."),
                                 ck("recording.trimAfter", "Trim after recording", "A finished recording opens in TRIM VIDEO, to cut off its ends. Off: only the notification.")
                             ]
@@ -1361,7 +1376,7 @@ QtObject {
                                 tx("osk.layout", "Layout", "The XKB layout of the keys it sends: match the keyboard's."),
                                 ck("osk.preview", "Key preview", "A magnified key over the finger while it's down (never in a password field)."),
                                 ck("osk.swipe", "Swipe typing", "Draw a finger across a word's letters without lifting: the word goes in when the finger lifts, with the runners-up in the keyboard's header. Never in a password field."),
-                                tx("osk.words", "Swipe word list", "A file of words for swipe typing, one a line as \"word frequency\" (the frequency optional), commonest first. Empty: the English list the package builds.", "assets/words/en.txt"),
+                                tx("osk.words", "Swipe word list", "A file of words for swipe typing, one a line as \"word frequency\" (the frequency optional), commonest first. Empty: the English list the package builds.", "assets/words/en.txt", root.aFile),
                                 tx("osk.inputFile", "Input file", "A file holding \"touch\" or \"keys\", whichever was used last, written by a touchscreen gesture daemon. Empty: $XDG_RUNTIME_DIR/criticality-input.", "$XDG_RUNTIME_DIR/criticality-input")
                             ]
                         }

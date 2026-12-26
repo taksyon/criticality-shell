@@ -9,7 +9,8 @@ import qs.components
 // A list of objects edited as rows of fields, one field to a column
 // (calendar.subscriptions: name, URL, colour), so nobody types JSON. A
 // column: { k, l: its heading, hint, kind: "colour" for a swatch and a
-// field that takes #rrggbb }. Keys a row has that no column shows are kept.
+// field that takes #rrggbb, pick: what the file picker is asked for, where
+// it may be a file }. Keys a row has that no column shows are kept.
 Item {
     id: root
 
@@ -163,7 +164,7 @@ Item {
                                 id: field
 
                                 x: cell.colour ? swatch.width + root.gap : 0
-                                width: cell.width - x
+                                width: cell.width - x - (browse.visible ? browse.width + root.gap : 0)
                                 enabled: !root.locked
                                 hint: cell.modelData.hint ?? cell.modelData.l.toLowerCase()
                                 value: cell.held
@@ -175,6 +176,19 @@ Item {
                                     else
                                         root.put(rec.index, cell.modelData.k, t);
                                 }
+                            }
+                            BrowseKey {
+                                id: browse
+
+                                visible: !!cell.modelData.pick
+                                enabled: !root.locked
+                                anchors.right: parent.right
+                                height: field.height
+                                want: Object.assign({
+                                    caller: "settings:" + cell.modelData.k,
+                                    path: cell.held
+                                }, cell.modelData.pick ?? {})
+                                onGot: answer => root.put(rec.index, cell.modelData.k, FilePicker.tilde(answer.path))
                             }
                         }
                     }

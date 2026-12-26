@@ -41,6 +41,8 @@ Item {
         property alias label: tag.text
         property string value: ""
         property string hint: ""
+        // a path: a key beside it asks the file picker
+        property bool path: false
         signal picked(string text)
 
         spacing: Tokens.t(4)
@@ -51,11 +53,30 @@ Item {
             label: true
             font.pixelSize: Tokens.font.tiny
         }
-        SetField {
+        Row {
+            id: line
+
             width: parent.width
-            value: parent.value
-            hint: parent.hint
-            onPicked: t => parent.picked(t)
+            spacing: Tokens.t(6)
+
+            SetField {
+                width: line.width - (browse.visible ? browse.width + line.spacing : 0)
+                value: line.parent.value
+                hint: line.parent.hint
+                onPicked: t => line.parent.picked(t)
+            }
+            BrowseKey {
+                id: browse
+
+                objectName: "browse " + line.parent.label
+                visible: line.parent.path
+                want: ({
+                        caller: "diff",
+                        title: "A file for " + line.parent.label.toLowerCase(),
+                        path: line.parent.value
+                    })
+                onGot: answer => line.parent.picked(answer.path)
+            }
         }
     }
 
@@ -235,6 +256,7 @@ Item {
             Channel {
                 width: fields.fieldWidth
                 label: "CHANNEL A"
+                path: true
                 value: ChannelCheck.left
                 hint: "a file or folder"
                 onPicked: t => ChannelCheck.left = ChannelCheck.plain(t)
@@ -242,6 +264,7 @@ Item {
             Channel {
                 width: fields.fieldWidth
                 label: "CHANNEL B"
+                path: true
                 value: ChannelCheck.right
                 hint: "a second one, or empty to read A against git"
                 onPicked: t => ChannelCheck.right = ChannelCheck.plain(t)

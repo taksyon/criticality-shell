@@ -271,10 +271,26 @@ Item {
                     }
                 }
             }
+            BrowseKey {
+                id: browseKey
+
+                objectName: "gitBrowse"
+                anchors.left: folder.right
+                anchors.leftMargin: Tokens.t(6)
+                anchors.verticalCenter: parent.verticalCenter
+                height: folder.height
+                want: ({
+                        caller: "git",
+                        mode: "folder",
+                        title: "A folder in a repository",
+                        path: GitConsole.repo
+                    })
+                onGot: answer => GitConsole.go(answer.path)
+            }
             Key {
                 id: openKey
 
-                anchors.left: folder.right
+                anchors.left: browseKey.right
                 anchors.leftMargin: Tokens.t(6)
                 anchors.verticalCenter: parent.verticalCenter
                 width: Tokens.t(64)

@@ -304,6 +304,17 @@ Item {
                 hint: "Path to a .conf (WireGuard) or .ovpn (OpenVPN) file"
                 onAccepted: importVpn.clicked()
             }
+            BrowseKey {
+                objectName: "vpnBrowse"
+                visible: win.importOpen
+                want: ({
+                        caller: "vpn",
+                        title: "Import a VPN",
+                        kinds: ["conf", "ovpn"],
+                        kindsName: "VPN files"
+                    })
+                onGot: answer => vpnFile.text = answer.path
+            }
             SetButton {
                 id: importVpn
 

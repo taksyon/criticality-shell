@@ -831,7 +831,7 @@ def check_folder_picked_in_the_tabs_list(rig):
         keep(rig, "assistant-tabs-folder")
         labels = lambda: rig.probe("(function(p) { const find = (i, test) => { if (!i) return null; if (test(i)) return i; for (const k of (i.children || [])) { const f = find(k, test); if (f) return f; } return null; }; "
                                    "const s = find(p, i => i.items !== undefined && i.visible && i.title !== undefined && String(i.title).startsWith('FOLDER')); return s ? s.items.map(r => r.label) : null; })(" + PANE + ")")
-        assert labels() == ["WORK IN THIS FOLDER", "THE SETTINGS' FOLDER", "..", ".hidden", "one", "two"], labels()
+        assert labels() == ["WORK IN THIS FOLDER", "FILE PICKER…", "THE SETTINGS' FOLDER", "..", ".hidden", "one", "two"], labels()
         rig.probe(PANE + ".browseFolders(%s)" % json.dumps(os.path.join(top, "two")))
         rig.wait_probe(PANE + ".folderList", [], 5)
         rig.probe(PANE + ".useFolder(%s.folderDir)" % PANE)

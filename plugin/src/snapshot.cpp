@@ -11,6 +11,7 @@
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
 #include <QQuickWindow>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QTimer>
@@ -72,23 +73,22 @@ QString Snapshot::keep(const QString &from, const QString &dir)
     return to;
 }
 
-QString Snapshot::keepAs(const QString &from, const QString &to)
+QString Snapshot::keepAs(const QString &from, const QString &to, bool replace)
 {
-    if (!QFileInfo::exists(from) || to.isEmpty() || QFileInfo::exists(to))
+    const QFileInfo there(to);
+    if (!QFileInfo::exists(from) || to.isEmpty() || there.isDir() || (there.exists() && !replace))
         return {};
-    if (!QDir().mkpath(QFileInfo(to).absolutePath()) || !QFile::copy(from, to))
+    const QString path = there.absoluteFilePath();
+    // (over itself: it is there already)
+    if (there.exists() && there.canonicalFilePath() == QFileInfo(from).canonicalFilePath())
+        return path;
+    if (!QDir().mkpath(there.absolutePath()))
         return {};
-    return QFileInfo(to).absoluteFilePath();
-}
-
-bool Snapshot::exists(const QString &path)
-{
-    return !path.isEmpty() && QFileInfo::exists(path);
-}
-
-QStringList Snapshot::folders(const QString &dir)
-{
-    return QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name | QDir::IgnoreCase);
+    QFile in(from);
+    QSaveFile out(path);
+    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly) || out.write(in.readAll()) < 0 || !out.commit())
+        return {};
+    return path;
 }
 
 bool Snapshot::discard(const QString &path)

@@ -20,10 +20,14 @@ state (picked up, revision, undo) through the probe."""
 import json
 import os
 import struct
+import sys
 import time
 import zlib
 
 from rig import RigError, on_rig
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_picker as picker  # noqa: E402
 
 RIG = {"group": "darkroom"}
 
@@ -737,17 +741,33 @@ def check_fits_a_small_window(rig):
 
 
 def check_save_as(rig):
-    """SAVE AS (Shift+S) brings up a card over the shot at the
-    screenshots' folder: a click on a folder in its list goes into it,
-    the name typed over the one offered gets .png, and Enter saves the
-    shot there (the header then says where); the same name again is
-    refused on the card, nothing written over, and Esc puts the card
-    away with the preview still up. A name with another ending still gets
-    .png (a PNG is what is written). With the desk out, the card up holds
-    the keys and the shot behind it is out of reach."""
+    """SAVE AS (its key, or Shift+S) asks the file picker, at the
+    screenshots' folder with a new shot's name; the shot is saved where it
+    says, .png whatever ending is typed, and the header says where. The
+    same name again is replaced only once REPLACE is pressed. Esc on the
+    preview, or the key again, puts the picker away and leaves the preview;
+    the preview shut takes the picker with it. With marks on the shot, it
+    is not saved over the shot itself."""
     path = os.path.join(rig.work_dir, "rig-darkroom-as.png")
     _png(path, SIZE, GROUND)
     mark = rig.mark()
+
+    def answer(name, folder=None):
+        """The picker's name field filled, and its key pressed."""
+        picker.up(rig)
+        if folder:
+            rig.probe("%s.go(%s)" % (picker.PANE, json.dumps(folder)))
+            rig.wait_probe("%s.path" % picker.PANE, folder, 5)
+        picker.press(rig, "pickerName")
+        rig.key("ctrl+a")
+        rig.type(name)
+        rig.key("Return")
+
+    def shift_s(why):
+        rig.click(*rest)
+        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S " + why)
+        picker.up(rig)
+
     try:
         rig.ipc("screenshot", "open", path)
         _window(rig)
@@ -755,72 +775,84 @@ def check_save_as(rig):
         rig.settle(0.8)
         win = _window(rig)
         title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
-        rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
-        # the key: the card up at the screenshots' folder; a folder made
-        # there, and the card brought up again to list it
+        rest = (round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+        rig.click(*rest)
         _press(rig, win, "saveAsKey")
         rig.wait_probe(PREVIEW + ".asking", True)
-        start = rig.probe(PREVIEW + ".askDir")
-        assert start, "the card shows no folder"
-        rig.key("Escape")
+        picker.up(rig)
+        start = rig.probe(picker.PANE + ".path")
+        assert start.startswith(rig.home), start
+        chosen = os.path.join(start, "rig-chosen")
+        os.makedirs(chosen, exist_ok=True)
+        rig.probe("FilePicker.cancel(%s.asked)" % PREVIEW)
         rig.wait_probe(PREVIEW + ".asking", False)
-        assert rig.probe(PREVIEW + ".showing") is True, "Esc on the card closed the preview"
-        os.makedirs(os.path.join(start, "rig-chosen"), exist_ok=True)
-        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S to bring up the card")
-        assert rig.probe(PREVIEW + ".askDir") == start
-        rig.settle(0.4)
-        _press(rig, win, "folder:rig-chosen")
-        rig.wait_probe(PREVIEW + ".askDir", os.path.join(start, "rig-chosen"))
-        rig.type("my-shot")
-        rig.key("Return")
-        want = os.path.join(start, "rig-chosen", "my-shot.png")
+        picker.gone(rig)
+        assert rig.probe(PREVIEW + ".showing") is True
+
+        win = _window(rig)
+        shift_s("to ask")
+        answer("my-shot", chosen)
+        want = os.path.join(chosen, "my-shot.png")
         rig.wait_for(lambda: os.path.exists(want), 5, what="the shot saved as %s" % want)
+        picker.gone(rig)
         assert rig.probe(PREVIEW + ".asking") is False
         assert rig.probe(PREVIEW + ".savedPath") == want, rig.probe(PREVIEW + ".savedPath")
         with open(want, "rb") as f:
             assert f.read(8) == b"\x89PNG\r\n\x1a\n"
-        # again, the same name: refused, the file left as it is
-        stamp = os.path.getmtime(want)
-        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S again")
-        assert rig.probe(PREVIEW + ".askDir") == os.path.join(start, "rig-chosen"), "the card is not at the folder saved to last"
-        rig.type("my-shot")
-        rig.key("Return")
-        rig.wait_probe(PREVIEW + ".askSaid", "THERE IS A FILE OF THAT NAME")
-        assert rig.probe(PREVIEW + ".asking") is True and os.path.getmtime(want) == stamp
-        rig.key("Escape")
-        rig.wait_probe(PREVIEW + ".asking", False)
-        assert rig.probe(PREVIEW + ".showing") is True
 
-        # another ending typed: a PNG is what is written, and the name says so
-        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S a third time")
-        rig.key("ctrl+a")
-        rig.type("plain.jpg")
-        rig.key("Return")
-        png = os.path.join(start, "rig-chosen", "plain.jpg.png")
-        rig.wait_for(lambda: os.path.exists(png), 5, what="plain.jpg saved as %s" % png)
-        assert not os.path.exists(png[:-4]), "a PNG was written under the name plain.jpg"
-        rig.wait_probe(PREVIEW + ".asking", False)
+        # another file's name: asked about, and replaced once told to; the
+        # picker is back at the folder saved to last. Another ending typed
+        # is not the one written
+        other = os.path.join(chosen, "plain.jpg.png")
+        with open(other, "w") as f:
+            f.write("not a picture")
+        shift_s("again")
+        assert rig.probe(picker.PANE + ".path") == chosen, "not at the folder saved to last"
+        answer("plain.jpg")
+        rig.wait_probe(picker.item("pickerReplace") + " !== null", True, 5)
+        with open(other) as f:
+            assert f.read() == "not a picture", "replaced before it was said"
+        picker.press(rig, "pickerReplace")
+        picker.gone(rig)
+        rig.wait_probe(PREVIEW + ".savedPath", other, 5)
+        with open(other, "rb") as f:
+            assert f.read(8) == b"\x89PNG\r\n\x1a\n"
+        assert not os.path.exists(other[:-4]), "a PNG was written under the name plain.jpg"
 
-        # the desk out and the card up: the keys are the name's (Ctrl+= does
-        # not zoom the shot behind it), the shot is out of reach (a right
-        # click beside the card brings up no mark menu, which would take the
-        # keys), and Esc puts the card away and nothing else
+        # Esc back on the preview: the picker goes, the preview stays
+        shift_s("a third time")
+        rig.click(*rest)
+        rig.key_until("Escape", lambda: rig.probe(PREVIEW + ".asking") is False, what="Esc to put the picker away")
+        picker.gone(rig)
+        assert rig.probe(PREVIEW + ".showing") is True, "Esc closed the preview with the picker"
+
+        # marks on it: never over the shot they are on, but anywhere else
+        rig.click(*rest)
         rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
         rig.settle(0.8)
         desk = Desk(rig)
-        rig.key_until("shift+s", lambda: rig.probe(PREVIEW + ".asking") is True, what="Shift+S with the desk out")
-        rig.settle(0.4)
-        card = rig.probe("(function (c) { const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.width, c.height]; })(root.find(%s, 'objectName', 'saveAsCard'))" % TOP)
-        beside = desk.at((6, 200))
-        assert beside[0] < desk.win["rect"][0] + card[0] - 2, "the card covers the whole shot: no shot beside it to click (%r, %r)" % (card, beside)
-        rig.key("ctrl+equal")
-        rig.click(*beside, button="right")
-        rig.settle(0.4)
-        assert rig.probe(MENU_UP_JS) is False, "a right click on the shot beside the SAVE AS card brought up the mark menu"
-        rig.key("Escape")
-        rig.wait_probe(PREVIEW + ".asking", False)
-        got = rig.probe("[%s.showing, %s.editing, %s.zoom, %s.revision]" % (PREVIEW, PREVIEW, DESK, DESK))
-        assert got == [True, True, 1, 0], "with the SAVE AS card up a key or a click got through to the shot (showing, editing, zoom, revision): %r" % (got,)
+        rig.key("r")
+        rig.wait_probe(DESK + ".tool", "rect")
+        rig.drag(desk.at(RECT[0]), desk.at(RECT[1]))
+        rig.wait_probe(PREVIEW + ".edited", True, 5)
+        with open(other, "rb") as f:
+            before = f.read()
+        rig.probe("%s.saveAs()" % PREVIEW)
+        answer("plain.jpg")
+        picker.press(rig, "pickerReplace")
+        picker.gone(rig)
+        assert rig.probe(PREVIEW + ".saveFault").startswith("THAT IS THE SHOT"), rig.probe(PREVIEW + ".saveFault")
+        with open(other, "rb") as f:
+            assert f.read() == before, "saved over the shot being marked"
+        rig.probe("%s.saveAs()" % PREVIEW)
+        answer("marked")
+        rig.wait_probe(PREVIEW + ".savedPath", os.path.join(chosen, "marked.png"), 5)
+        assert rig.probe(PREVIEW + ".saveFault") == "" and os.path.getsize(os.path.join(chosen, "marked.png")) > 0
+
+        # shut with the picker out: both go
+        shift_s("a last time")
+        rig.ipc("screenshot", "close")
+        picker.gone(rig)
     finally:
         rig.ipc("screenshot", "close")
         if os.path.exists(path):

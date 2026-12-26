@@ -14,7 +14,7 @@ Item {
 
     readonly property string user: Quickshell.env("USER") ?? ""
     property string realName: ""
-    readonly property list<string> photos: [Config.lock.avatar, (Quickshell.env("HOME") ?? "") + "/.face", "/var/lib/AccountsService/icons/" + user].filter(p => p.length > 0)
+    readonly property list<string> photos: [Config.lock.avatar.replace(/^~(?=\/)/, Quickshell.env("HOME") ?? ""), (Quickshell.env("HOME") ?? "") + "/.face", "/var/lib/AccountsService/icons/" + user].filter(p => p.length > 0)
     property int photo: 0
 
     implicitWidth: Tokens.s(520)

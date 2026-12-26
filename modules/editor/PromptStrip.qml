@@ -8,13 +8,12 @@ import qs.components
 import qs.modules.settings
 
 // The editor's questions, along its foot (Fuel handling's prompt strip):
-//   rename, newfile, mkdir, saveas   a name or a path to type
-//   delete                           for good, held
-//   close                            unsaved: SAVE, DISCARD (held), CANCEL
-//   disk                             changed on disk under unsaved edits:
-//                                    RELOAD or KEEP MINE
-//   recovered                        edits from before a restart: KEEP or
-//                                    DISCARD
+//   rename, newfile, mkdir   a name or a path to type
+//   delete                   for good, held
+//   close                    unsaved: SAVE, DISCARD (held), CANCEL
+//   disk                     changed on disk under unsaved edits: RELOAD
+//                            or KEEP MINE
+//   recovered                edits from before a restart: KEEP or DISCARD
 // It says what was answered with answered(what, choice, text), or
 // cancelled() for Escape and CANCEL.
 Item {
@@ -30,7 +29,7 @@ Item {
     signal answered(string what, string choice, string text)
     signal cancelled
 
-    readonly property bool typing: ["rename", "newfile", "mkdir", "saveas"].includes(what)
+    readonly property bool typing: ["rename", "newfile", "mkdir"].includes(what)
     readonly property string fileName: buffer ? (buffer.askName || buffer.name || "untitled") : ""
 
     // Where the keys leave the question (or, asking a name, the field)
@@ -48,7 +47,7 @@ Item {
     function ready(): void {
         if (typing) {
             const p = paths[0] ?? "";
-            field.text = what === "rename" ? p.slice(p.lastIndexOf("/") + 1) : what === "saveas" ? Procedures.tilde(p) : "";
+            field.text = what === "rename" ? p.slice(p.lastIndexOf("/") + 1) : "";
             field.forceActiveFocus();
             if (what === "rename") {
                 const dot = field.text.lastIndexOf(".");
@@ -97,8 +96,6 @@ Item {
                 return "New file";
             case "mkdir":
                 return "New folder";
-            case "saveas":
-                return "Save as";
             case "delete":
                 return "Delete for good: " + (prompt.paths.length === 1 ? prompt.paths[0].slice(prompt.paths[0].lastIndexOf("/") + 1) : prompt.paths.length + " items, not to the trash");
             case "close":

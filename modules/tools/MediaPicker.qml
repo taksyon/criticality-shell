@@ -10,7 +10,8 @@ import qs.components
 
 // The trimmers' list of files (TrimWindow, SoundTrimWindow): the files of
 // some kinds found in some places, newest first, under a line that takes
-// a path typed or pasted in. Enter or a second click opens one (opened);
+// a path typed or pasted in, with a key that asks the file picker for one
+// from anywhere else. Enter or a second click opens one (opened);
 // the arrows pick in the list while the line has the keys, and Escape
 // empties the line.
 //
@@ -117,7 +118,7 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list
         spacing: Tokens.s(8)
 
         Rectangle {
-            width: parent.width - openKey.width - reloadKey.width - Tokens.s(8) * 2
+            width: parent.width - openKey.width - browseKey.width - reloadKey.width - Tokens.s(8) * 3
             height: openKey.height
             color: Colours.crust
             border.color: pathField.activeFocus ? Colours.alpha(root.accent, 0.6) : Colours.edgeStrong
@@ -175,6 +176,21 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list
             enabled: pathField.text.trim().length > 0 || !!root.files[root.picked]
             text: root.openText
             onClicked: root.open()
+        }
+        Key {
+            id: browseKey
+
+            objectName: "mediaBrowse"
+            text: "BROWSE"
+            onClicked: FilePicker.ask({
+                caller: "media:" + root.kinds.join(" "),
+                owner: root,
+                title: "Pick a recording",
+                kinds: root.kinds
+            }, answer => {
+                if (answer.ok)
+                    root.opened(answer.path);
+            })
         }
         Key {
             id: reloadKey

@@ -60,7 +60,9 @@ Scope {
     // where the shot with its marks was saved, and which marks those were
     property string markedPath: ""
     property int markedRevision: -1
-    property bool saveFailed: false
+    // why the last save wasn't made; "" if it was
+    property string saveFault: ""
+    readonly property bool saveFailed: saveFault !== ""
     // WORK ORDER couldn't copy the shot to the shift log's pictures
     property bool orderFailed: false
     // the revision that went to the shift log last (-1: none yet)
@@ -381,7 +383,8 @@ Scope {
         markedPath = "";
         markedRevision = -1;
         orderedRevision = -1;
-        saveFailed = orderFailed = copied = handedOff = editing = touched = asking = false;
+        saveFault = "";
+        orderFailed = copied = handedOff = editing = touched = false;
         root.screen = screen ?? Quickshell.screens[0] ?? null;
         showing = true;
     }
@@ -391,7 +394,7 @@ Scope {
             return;
         showing = false;
         editing = false;
-        asking = false;
+        FilePicker.cancel(asked);
         if (path !== plainPath && !handedOff)
             files.discard(path);
         path = plainPath = markedPath = "";
@@ -416,6 +419,9 @@ Scope {
         copiedLamp.restart();
     }
 
+    function couldNot(to: string): string {
+        return "COULDN'T SAVE TO " + tilde(to.replace(/\/[^\/]*$/, "") || "/");
+    }
     function save(): void {
         if (desk)
             desk.commit();
@@ -423,7 +429,7 @@ Scope {
             return;
         if (edited) {
             const to = files.newPath(Config.screenshot.directory);
-            saveFailed = !desk.save(to);
+            saveFault = desk.save(to) ? "" : couldNot(to);
             if (!saveFailed) {
                 markedPath = to;
                 markedRevision = revision;
@@ -431,72 +437,61 @@ Scope {
             return;
         }
         const kept = files.keep(path, Config.screenshot.directory);
-        saveFailed = kept === "";
+        saveFault = kept !== "" ? "" : couldNot(files.newPath(Config.screenshot.directory));
         if (kept !== "")
             plainPath = kept;
     }
 
-    // SAVE AS: the card up (`asking`), at the folder saved to by it last
-    // or screenshot.directory, the name a new one's
-    property bool asking: false
-    property string askDir: ""
-    property var askFolders: []
-    property string askSaid: ""
-    property string lastAskDir: ""
-    property string askName: ""
+    // SAVE AS: the file picker, asking where (0: it isn't out). Asked for
+    // again, it is put away.
+    property int asked: 0
+    readonly property bool asking: asked !== 0
 
     function saveAs(): void {
+        if (asking) {
+            FilePicker.cancel(asked);
+            return;
+        }
         if (desk)
             desk.commit();
-        askSaid = "";
-        askName = files.newPath(Config.screenshot.directory).split("/").pop();
-        browse(lastAskDir !== "" && files.exists(lastAskDir) ? lastAskDir : files.directory(Config.screenshot.directory));
-        asking = true;
+        const dir = files.directory(Config.screenshot.directory);
+        asked = FilePicker.ask({
+            caller: "darkroom",
+            mode: "save",
+            title: "Save the shot",
+            // (a PNG is what is written, whatever ending is typed)
+            ending: "png",
+            forced: true,
+            name: files.newPath(Config.screenshot.directory).split("/").pop(),
+            start: dir
+        }, answer => {
+            asked = 0;
+            if (answer.ok)
+                saveTo(answer.path, answer.replace);
+        });
     }
-    function browse(dir: string): void {
-        askDir = dir.replace(/\/+$/, "") || "/";
-        askFolders = files.folders(askDir);
-    }
-    // the shot as it is on show to the folder on show under `name` (".png"
-    // added unless it ends with it); a name with a / in it is a path, from the
-    // folder on show or, from / or ~, from there. false, and said on the
-    // card, if it is not written
-    function saveTo(name: string): bool {
-        name = name.trim();
-        if (name === "" || name.endsWith("/")) {
-            askSaid = "NAME IT FIRST";
-            return false;
-        }
-        const home = Quickshell.env("HOME");
-        let to = name.startsWith("/") ? name : name === "~" || name.startsWith("~/") ? home + name.slice(1) : askDir.replace(/\/$/, "") + "/" + name;
-        // (a PNG is what is written, whatever ending is typed)
-        if (!/\.png$/i.test(to))
-            to += ".png";
-        if (files.exists(to)) {
-            askSaid = "THERE IS A FILE OF THAT NAME";
-            return false;
-        }
-        let ok = false;
-        if (edited) {
-            ok = desk.save(to);
-            if (ok) {
-                markedPath = to;
-                markedRevision = revision;
-            }
-        } else {
-            const kept = files.keepAs(plainPath || path, to);
-            ok = kept !== "";
-            if (ok)
+    // the shot as it is on show to `to`, over what is there if `replace`
+    function saveTo(to: string, replace: bool): void {
+        if (desk)
+            desk.commit();
+        if (!edited) {
+            const kept = files.keepAs(plainPath || path, to, replace);
+            saveFault = kept !== "" ? "" : couldNot(to);
+            if (kept !== "")
                 plainPath = kept;
+            return;
         }
-        if (!ok) {
-            askSaid = "COULDN'T SAVE THERE";
-            return false;
+        // (the desk still reads the shot its marks are on, and an undo
+        // would bring back one that is no longer there)
+        if (to === path || to === plainPath) {
+            saveFault = "THAT IS THE SHOT BEING MARKED: SAVE IT UNDER ANOTHER NAME";
+            return;
         }
-        saveFailed = false;
-        lastAskDir = to.replace(/\/[^\/]*$/, "") || "/";
-        asking = false;
-        return true;
+        saveFault = desk.save(to) ? "" : couldNot(to);
+        if (!saveFailed) {
+            markedPath = to;
+            markedRevision = revision;
+        }
     }
 
     // The shot as it is on show onto a work order: a copy of it among the
@@ -1704,15 +1699,10 @@ Scope {
                     const k = event.key;
                     const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
                     const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
-                    // SAVE AS is up: the keys are its name's. One that comes
-                    // here all the same (the field did not take it, Ctrl+0
-                    // say) does nothing to the shot behind the card; Esc
-                    // puts the card away, never the preview with it.
-                    if (root.asking) {
-                        if (k === Qt.Key_Escape)
-                            root.asking = false;
-                        else
-                            nameField.forceActiveFocus();
+                    // SAVE AS is out: Esc back here puts that away, never the
+                    // preview with it
+                    if (root.asking && k === Qt.Key_Escape) {
+                        FilePicker.cancel(root.asked);
                         event.accepted = true;
                         return;
                     }
@@ -1902,7 +1892,7 @@ Scope {
                         y: title.height + Tokens.s(4)
                         width: keysChip.x - Tokens.s(10) - x
                         elide: Text.ElideMiddle
-                        text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? "COULDN'T SAVE TO " + root.tilde(files.directory(Config.screenshot.directory)) : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
+                        text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? root.saveFault : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
                         color: root.saveFailed || root.orderFailed ? Colours.error : root.saved ? Colours.coolant : Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -2156,7 +2146,7 @@ Scope {
                         led: true
                         latch: true
                         lit: root.asking
-                        onClicked: root.asking ? root.asking = false : root.saveAs()
+                        onClicked: root.saveAs()
                     }
                     Key {
                         width: Tokens.s(108)
@@ -2182,218 +2172,6 @@ Scope {
                         text: "CLOSE"
                         led: true
                         onClicked: root.close()
-                    }
-                }
-
-                // ---- SAVE AS: where, and under what name ----------------
-                // A card over the shot: the folder on show and the
-                // folders in it to go into (.. up), the name, SAVE HERE.
-                // Enter saves, Esc puts the card away (the preview stays).
-                // The shot is out of reach meanwhile, and dimmed to say so:
-                // a drag beside the card would draw on it, and a right
-                // click bring up the mark menu, which takes the keys.
-                MouseArea {
-                    objectName: "saveAsScrim"
-                    visible: root.asking
-                    x: frame.x
-                    y: frame.y
-                    width: frame.width
-                    height: frame.height
-                    acceptedButtons: Qt.AllButtons
-                    // (and the pointer no tool's cross over it)
-                    hoverEnabled: true
-                    onWheel: wheel => wheel.accepted = true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Colours.alpha(Colours.crust, 0.6)
-                    }
-                }
-                Item {
-                    id: askCard
-
-                    objectName: "saveAsCard"
-                    visible: root.asking
-                    x: Math.round((plate.width - width) / 2)
-                    y: Math.round(stage.y)
-                    width: Math.min(plate.width - plate.pad * 2, Tokens.s(560))
-                    height: Math.max(Tokens.s(260), Math.min(stage.height, Tokens.s(440)))
-                    onVisibleChanged: {
-                        if (visible) {
-                            nameField.text = root.askName;
-                            nameField.select(0, nameField.text.replace(/\.png$/, "").length);
-                            nameField.forceActiveFocus();
-                        } else {
-                            plate.forceActiveFocus();
-                        }
-                    }
-
-                    // clicks on the card stay on it, off the shot
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    }
-                    CutBox {
-                        anchors.fill: parent
-                        tl: Tokens.s(10)
-                        br: Tokens.s(10)
-                        color: Colours.alpha(Colours.crust, 0.97)
-                        borderColor: Colours.accent
-                    }
-                    // a scan line down its left edge, lit
-                    Rectangle {
-                        x: Tokens.s(10)
-                        y: Tokens.s(14)
-                        width: Tokens.s(3)
-                        height: Tokens.s(18)
-                        color: Colours.accent
-                    }
-                    Txt {
-                        id: askTitle
-
-                        x: Tokens.s(22)
-                        y: Tokens.s(14)
-                        text: "SAVE AS"
-                        label: true
-                        color: Colours.bright
-                        font.letterSpacing: Tokens.font.trackingWide
-                    }
-                    Txt {
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(16)
-                        anchors.left: askTitle.right
-                        anchors.leftMargin: Tokens.s(14)
-                        anchors.baseline: askTitle.baseline
-                        horizontalAlignment: Text.AlignRight
-                        // a long path cut from the left keeps its end
-                        elide: Text.ElideLeft
-                        text: root.tilde(root.askDir)
-                        color: Colours.coolant
-                        font.pixelSize: Tokens.font.small
-                    }
-
-                    ListView {
-                        id: askList
-
-                        objectName: "saveAsFolders"
-                        x: Tokens.s(14)
-                        y: askTitle.y + askTitle.height + Tokens.s(10)
-                        width: parent.width - Tokens.s(28)
-                        height: nameBox.y - y - Tokens.s(10)
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: (root.askDir === "/" ? [] : [".."]).concat(root.askFolders)
-
-                        delegate: ListRow {
-                            required property string modelData
-
-                            objectName: "folder:" + modelData
-                            width: askList.width
-                            icon: modelData === ".." ? "arrow_upward" : "folder"
-                            text: modelData
-                            accent: Colours.accent
-                            onClicked: root.browse(modelData === ".." ? (root.askDir.replace(/\/[^\/]*$/, "") || "/") : (root.askDir === "/" ? "" : root.askDir) + "/" + modelData)
-                        }
-
-                        Coast {
-                            target: askList
-                        }
-                    }
-
-                    // the name: typed, Enter saves
-                    Item {
-                        id: nameBox
-
-                        x: Tokens.s(14)
-                        y: askKeys.y - height - Tokens.s(8)
-                        width: parent.width - Tokens.s(28)
-                        height: Tokens.s(34)
-
-                        CutBox {
-                            anchors.fill: parent
-                            tl: Tokens.s(5)
-                            br: Tokens.s(5)
-                            color: Colours.plate
-                            borderColor: nameField.activeFocus ? Colours.accent : Colours.edge
-                        }
-                        Txt {
-                            id: nameLabel
-
-                            x: Tokens.s(10)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "NAME"
-                            label: true
-                            color: Colours.label
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        TextInput {
-                            id: nameField
-
-                            objectName: "saveAsName"
-
-                            Keys.forwardTo: [nameFieldVim]
-
-                            VimField {
-                                id: nameFieldVim
-                            }
-
-                            anchors.left: nameLabel.right
-                            anchors.leftMargin: Tokens.s(10)
-                            anchors.right: parent.right
-                            anchors.rightMargin: Tokens.s(10)
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: Colours.bright
-                            selectionColor: Colours.alpha(Colours.accent, 0.4)
-                            selectedTextColor: Colours.bright
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.body
-                            clip: true
-                            selectByMouse: true
-                            onTextEdited: root.askSaid = ""
-                            Keys.onPressed: event => {
-                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    root.saveTo(text);
-                                    event.accepted = true;
-                                } else if (event.key === Qt.Key_Escape) {
-                                    root.asking = false;
-                                    event.accepted = true;
-                                }
-                            }
-                        }
-                    }
-
-                    Row {
-                        id: askKeys
-
-                        x: Tokens.s(14)
-                        y: parent.height - height - Tokens.s(14)
-                        spacing: Tokens.s(10)
-
-                        Key {
-                            objectName: "saveHere"
-                            width: Math.max(Tokens.s(124), implicitWidth)
-                            text: "SAVE HERE"
-                            led: true
-                            lamp: Colours.coolant
-                            onClicked: root.saveTo(nameField.text)
-                        }
-                        Key {
-                            width: Math.max(Tokens.s(108), implicitWidth)
-                            text: "CANCEL"
-                            onClicked: root.asking = false
-                        }
-                    }
-                    Txt {
-                        anchors.left: askKeys.right
-                        anchors.leftMargin: Tokens.s(12)
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.s(14)
-                        anchors.verticalCenter: askKeys.verticalCenter
-                        elide: Text.ElideRight
-                        text: root.askSaid
-                        label: true
-                        color: Colours.error
-                        font.pixelSize: Tokens.font.tiny
                     }
                 }
 

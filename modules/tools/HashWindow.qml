@@ -115,6 +115,21 @@ AppWindow {
                             textBox.paste();
                         }
                     }
+                    Key {
+                        objectName: "hashBrowse"
+                        visible: win.onFile
+                        width: Tokens.s(110)
+                        text: "BROWSE"
+                        onClicked: FilePicker.ask({
+                            caller: "checksum",
+                            owner: win,
+                            title: "Checksum of a file",
+                            path: Instruments.hashPath
+                        }, answer => {
+                            if (answer.ok)
+                                Instruments.sumFile(answer.path);
+                        })
+                    }
                 }
 
                 // the text

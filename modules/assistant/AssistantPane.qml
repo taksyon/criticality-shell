@@ -479,6 +479,44 @@ Item {
         sheet = "tabs";
     }
 
+    // The same two asked of the file picker, a window of its own: the plate
+    // may be shut by the time it answers, so what is picked goes to the
+    // conversation, or the tab, it was asked for.
+    function askFolder(): void {
+        const key = folderTab;
+        FilePicker.ask({
+            caller: "assistant:folder",
+            owner: root,
+            mode: "folder",
+            title: "The folder this tab works in",
+            folder: folderDir
+        }, answer => {
+            if (!answer.ok)
+                return;
+            const said = Assistant.setFolder(key, answer.path);
+            if (sheet !== "folder" || folderTab !== key)
+                return;
+            if (said.startsWith("set"))
+                sheet = "tabs";
+            else
+                folderSaid = said;
+        });
+    }
+    function askFiles(): void {
+        const talk = root.talk;
+        sheet = "";
+        FilePicker.ask({
+            caller: "assistant",
+            owner: talk,
+            mode: "many",
+            title: "Attach files",
+            accept: "ATTACH"
+        }, answer => {
+            for (const p of answer.ok ? answer.paths : [])
+                talk.attach(p);
+        });
+    }
+
     Process {
         id: folderLister
 
@@ -3245,6 +3283,11 @@ Item {
                     warn: root.folderSaid !== "",
                     lit: root.folderDir === folderSheet.its.directory,
                     here: true
+                },
+                {
+                    label: "FILE PICKER…",
+                    icon: "folder_open",
+                    picker: true
                 }
             ].concat(folderSheet.its.folder !== "" ? [
                 {
@@ -3275,6 +3318,8 @@ Item {
                 const it = folderSheet.choices[index];
                 if (it.here)
                     root.useFolder(root.folderDir);
+                else if (it.picker)
+                    root.askFolder();
                 else if (it.reset)
                     root.useFolder("");
                 else if (it.up)
@@ -3293,13 +3338,19 @@ Item {
         Sheet {
             id: fileSheet
 
-            readonly property var choices: (root.browseDir === "/" ? [] : [
-                    {
-                        label: "..",
-                        icon: "arrow_upward",
-                        up: true
-                    }
-                ]).concat(root.browseList.map(n => ({
+            readonly property var choices: [
+                {
+                    label: "FILE PICKER…",
+                    icon: "folder_open",
+                    picker: true
+                }
+            ].concat(root.browseDir === "/" ? [] : [
+                {
+                    label: "..",
+                    icon: "arrow_upward",
+                    up: true
+                }
+            ], root.browseList.map(n => ({
                         label: n.replace(/\/$/, ""),
                         icon: n.endsWith("/") ? "folder" : "draft",
                         dir: n.endsWith("/")
@@ -3310,7 +3361,9 @@ Item {
             items: fileSheet.choices
             onPicked: index => {
                 const it = fileSheet.choices[index];
-                if (it.up) {
+                if (it.picker) {
+                    root.askFiles();
+                } else if (it.up) {
                     root.browse(root.browseDir.replace(/\/[^\/]*$/, "") || "/");
                 } else if (it.dir) {
                     root.browse((root.browseDir === "/" ? "" : root.browseDir) + "/" + it.label);

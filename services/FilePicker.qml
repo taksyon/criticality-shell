@@ -63,6 +63,11 @@ Singleton {
             p = Files.home + p.slice(1);
         return p.length > 1 ? p.replace(/\/+$/, "") || "/" : p;
     }
+    // a path under home as ~/…, for a setting (shell.json goes between
+    // machines, whose homes may differ)
+    function tilde(p: string): string {
+        return p === Files.home ? "~" : p.startsWith(Files.home + "/") ? "~" + p.slice(Files.home.length) : p;
+    }
     // an ending ("png", ".png") as a pattern; a pattern or a type as it is
     function pattern(kind: string): string {
         return /[*?\/\[]/.test(kind) ? kind : "*." + kind.replace(/^\./, "");

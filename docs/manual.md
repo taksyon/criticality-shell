@@ -1075,8 +1075,8 @@ To add one:
    - a feed's address: `https://…/basic.ics` or `webcal://…` (read as
      https). It is fetched again every `calendar.refresh` minutes (30),
      and a copy is kept, so it still shows offline;
-   - an `.ics` file's path: `/home/you/cal.ics` or `~/cal.ics`. The file
-     is read where it is, again at every refresh, so a changed file shows
+   - an `.ics` file's path: `/home/you/cal.ics` or `~/cal.ics`, typed or
+     picked with the FILE key ([file picker](#file-picker)). The file is read where it is, again at every refresh, so a changed file shows
      without importing it again. It isn't copied: move or delete it and
      its events go.
 4. Pick a **colour** and press SUBSCRIBE (or Enter in FROM). Its events
@@ -1643,7 +1643,7 @@ crit-shell ipc call displays reset    # forget the kept layouts
   lever for NetworkManager's WireGuard, OpenVPN and Proton profiles on the
   network panel and control panel, always there (red with the reason when
   thrown on with no VPN to bring up), IMPORT VPN in Network settings for a
-  WireGuard `.conf` or OpenVPN `.ovpn` file (for Proton, kept while its app runs and
+  WireGuard `.conf` or OpenVPN `.ovpn` file, typed or picked (for Proton, kept while its app runs and
   worked through its tray menu; a warning when the packet detector sees
   only ciphertext), the profiles to pick from where there are several, and the
   CONTAINMENT VPN LOST window when one drops without the lever
@@ -1675,7 +1675,8 @@ crit-shell ipc call displays reset    # forget the kept layouts
 RECORDS ROOM (PDF on the apparatus rack, `:pdf` in the launcher,
 Open with… in FUEL HANDLING for a `.pdf`, `crit-shell ipc call pdf
 toggle|open <path>|close`) shows a PDF on a light table, its pages one
-under another. Type a path in its open line (Ctrl+O brings it back over an
+under another. Type a path in its open line, or pick one with BROWSE
+(the [file picker](#file-picker); Ctrl+O brings the line back over an
 open document), or hand it one from the file manager or over IPC.
 
 - **Pages** are drawn only when they come into view (and a screen either
@@ -1860,7 +1861,8 @@ Compare in [fuel handling](#fuel-handling)'s menu) puts two files side by
 side, as an operator reads two redundant channels against each other, the
 lines that disagree tinted (red taken out of A, green put into B) and the
 words that changed inside a changed line lit brighter. Put a path on
-CHANNEL A and one on CHANNEL B; leave B empty to read A against git, at
+CHANNEL A and one on CHANNEL B, typed or with the folder key beside each
+(the [file picker](#file-picker)); leave B empty to read A against git, at
 REVISION (HEAD when that is empty too) in the repository A is in. Two
 folders work as well, a title row before each file in them.
 
@@ -1920,7 +1922,8 @@ git work in one repository, as a plant keeps every change to its design
 under control.
 
 - **The repository**: type a folder in it (`~/` is your home) and press
-  Enter or OPEN; the console works at the repository's top. The last six
+  Enter or OPEN, or pick one with the folder key
+  ([file picker](#file-picker)); the console works at the repository's top. The last six
   opened are keys beside the field, and the window opens on the last one.
   `gitconsole open PATH` opens it straight on a folder.
 - **CHANGES**: what is staged, changed and untracked, each file with its
@@ -2620,6 +2623,41 @@ opens the [spent fuel pool](#units-storage-and-processes) on it, to see
 what fills it. It is read as it shows, every half a minute while it does,
 and as each job ends; reading it starts no scan.
 
+### File picker
+
+Where the shell wants a file, a folder or a place to save, it asks in a
+window of its own: the file manager's list, places, search, sorting, previews
+and [keys](#fuel-handling) (Vim's too, with `files.vimKeys` on), with a key to
+take what you picked. Asking are the editor (Save as, Open files, Open a
+folder), the darkroom's SAVE AS, the assistant (Attach, and a code tab's
+folder), the PDF reader, the Markdown reader, the channel check, the git
+console, the checksum, both trimmers, a calendar to subscribe to, IMPORT VPN,
+and the folder key beside every setting that is a path. A path can still be
+typed in each of their fields.
+
+- **To open**: Enter or a double click takes the file under the cursor, and
+  goes into a folder. Where several may be taken, mark them as in the file
+  manager (Space, Shift, Ctrl+A). The line at the foot says what will be taken.
+- **A folder**: only folders are listed. Enter goes into one; Ctrl+Enter, or
+  PICK, takes the one marked, or the one on show.
+- **To save**: the name is in the field at the foot, picked up to its ending.
+  A name typed with no ending gets the one it had, and the line under the
+  field says where that comes to. A file of that name is asked about first:
+  REPLACE, or BACK (which is what Enter does).
+- **NEW FOLDER** (Ctrl+Shift+N) makes one where you are.
+- **Ctrl+L** takes a path typed or pasted; so does the name field (from `/`
+  or `~`, or with a `/` in it).
+- The kinds of file it lists are a key at the foot, with *Any file* among
+  them. Files are told by their ending or, with none, by what is in them.
+- **CANCEL**, Ctrl+W or closing the window takes nothing. Escape never closes
+  it: it puts away what is up and gives the list the keys. F1 lists the keys.
+
+It opens in the folder last taken from for the same purpose (a shot saved in
+one folder leaves the editor's alone), kept with its sort and size in
+`$XDG_STATE_HOME/criticality/picker.json`. It floats, whatever
+`windows.tile` says. If what asked is closed meanwhile, the picker goes
+with it.
+
 ### Night light
 
 The screen warms toward `nightLight.night` (3400 K) in the evening and back
@@ -3130,7 +3168,8 @@ does the same (`""` for its number again).
 Each code tab works in `assistant.directory` unless you give it a folder
 of its own: the folder key on its row of the list of tabs opens a list
 of folders (hidden ones too), starting from the one it works in. Go
-through them and pick WORK IN THIS FOLDER for the one on show, or THE
+through them and pick WORK IN THIS FOLDER for the one on show, FILE
+PICKER… to pick it in the [file picker](#file-picker), or THE
 SETTINGS' FOLDER to go back to `assistant.directory`. It takes effect
 from the tab's next message: a conversation under way goes on in a new
 Claude Code session there (a session can only be resumed in the folder
@@ -3216,7 +3255,9 @@ adds none.
 Under the conversation is a row of keys:
 
 - **Attach** (the paperclip) lists the files of the working directory on
-  the plate: click through the folders and pick one. Pictures (PNG, JPEG,
+  the plate: click through the folders and pick one, or press FILE
+  PICKER… at the top for the [file picker](#file-picker), which takes
+  several from anywhere. Pictures (PNG, JPEG,
   GIF, WebP, up to 4.5 MB) and PDFs go to Claude as they are, and so do
   text files on the CLAUDE tab (up to 300 kB); on the CLAUDE CODE tab any
   other file is named by its path, for Claude Code to read itself. What is
@@ -3748,7 +3789,8 @@ as what it means, since the file is your own:
   only for the comparison. Another file asked for meanwhile (the path
   line, Open with, the IPC call) is not opened: the header says UNSAVED:
   SAVE OR REVERT BEFORE ANOTHER FILE.
-- The line under the header is the file's path: type another and press
+- The line under the header is the file's path: pick another with the
+  folder key beside it ([file picker](#file-picker)), or type one and press
   Enter to open it (`~` is your home folder, and a path that does not
   start with `/` is taken from there). Only Enter opens: a path half
   typed waits, marked amber at its end, and Escape takes it back.
@@ -3957,7 +3999,8 @@ server's lamp, in that order, as it needs the room.
 
 **Layout.** The header has the reactor core at the top left, beside the
 menu key (☰). The key slides the menu bar out to its right: FILE (new
-file and folder, open from the tree, save, save as, close the tab), EDIT
+file and folder, open from the tree, open files or a folder in the
+[file picker](#file-picker), save, save as, close the tab), EDIT
 (find, replace, go to a line, format, and *Format on save*, ticked while
 files are formatted as they are saved: it flips `editor.formatOnSave` in
 shell.json), VIEW (the file tree, the terminal (VTY) and the faults list,
@@ -4023,7 +4066,8 @@ few below that work from anywhere.
 
 | Key | What it does |
 |---|---|
-| Ctrl+S / Ctrl+Shift+S | Save / save as |
+| Ctrl+S / Ctrl+Shift+S | Save / save as, in the [file picker](#file-picker) |
+| Ctrl+Shift+O | Open files, in the file picker |
 | Ctrl+N / Ctrl+O | A new file (named in the tree's current folder) / the keys to the tree |
 | Ctrl+W | Close the tab (asks first when it has unsaved edits: SAVE, CANCEL, or hold DISCARD) |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDn / Ctrl+PgUp | The next / previous tab |
@@ -4499,8 +4543,8 @@ The rest, with no number keys:
   recording to [TRIM VIDEO](#trim-video). The list is read when the window opens and
   on RELOAD (at most 6,000 files, newest kept).
 - **Checksum**: the MD5, SHA-1, SHA-256 and SHA-512 sums of a text you
-  type or paste, or of a file (FILE, then its path, or drop the file on
-  the window), each with a COPY key. Paste the sum it should have on the
+  type or paste, or of a file (FILE, then its path, BROWSE for the
+  [file picker](#file-picker), or drop the file on the window), each with a COPY key. Paste the sum it should have on the
   EXPECT line and the window says which one it matches, or NO MATCH (case,
   spaces and a file name after the sum don't count). Needs `md5sum` and
   the `sha*sum` tools (coreutils).
@@ -4588,7 +4632,8 @@ crit-shell ipc call instruments trimfile ~/Videos/clip.mp4
 
 With no file it lists your videos, newest first (the recordings directory,
 then your XDG videos directory), and takes a path typed or pasted into the
-field above the list. Enter or a second click opens one.
+field above the list, or one picked with BROWSE beside it
+([file picker](#file-picker)). Enter or a second click opens one.
 
 The video plays over a strip of its frames with a green handle at each end.
 What lies between the handles is kept, and plays round and round; the rest
@@ -4641,7 +4686,8 @@ own sounds (`sounds.directory`) and your XDG downloads directory (a few
 levels deep, hidden folders left out), and the screen recordings (MP4, MKV
 and WebM from the recordings directory), whose sound it cuts. Enter
 or a second click opens one; so does Enter on a path typed or pasted into
-the field above the list, and a file dropped on the window.
+the field above the list, one picked with BROWSE
+([file picker](#file-picker)), and a file dropped on the window.
 
 The file shows as its waveform, with a handle at each end. What lies
 between the handles is kept; the rest is dimmed. Drag a handle (press on
@@ -4950,7 +4996,9 @@ it is centred there; on the same screen it keeps where you left it.
   and the **Plant room**. They still open as windows of their own from
   their panels and the launcher.
 - Each setting has the control that suits it: a switch or a tick box, a
-  spin box, a slider or a dial, a text field, a combo box (the fonts are
+  spin box, a slider or a dial, a text field (with a folder key beside one
+  that takes a path: the [file picker](#file-picker), which sets it with
+  `~` for your home directory), a combo box (the fonts are
   listed in their own faces), radio buttons, and for a list a list view with
   keys to add, remove and reorder. An amber diamond marks one that is off
   its default; right-click it to put it back, or to copy its key.
@@ -5774,16 +5822,14 @@ Until you save it the
 shot is only in memory (the runtime directory) and goes when the preview
 closes; set `screenshot.autoSave` to save every shot as it's taken.
 
-**Save as.** **Shift+S** (or the SAVE AS key) asks where first: a card over
-the shot lists the folders in `screenshot.directory` (or in the folder you
-last saved to this way, while the shell runs); a click goes into one, `..`
-up. Type the name over the one offered (a PNG is what is written, so
-`.png` is added unless the name ends with it; a name with a `/` in it is a
-path, from the folder on show, or from `/` or `~`) and press Enter or SAVE
-HERE. Nothing is written over: a name that is taken is refused on the
-card. Esc or CANCEL puts the card away and leaves the preview up. The shot
-is saved with its marks. While the card is up the keys are the name's and
-the shot behind it is dimmed and out of reach.
+**Save as.** **Shift+S** (or the SAVE AS key) asks the
+[file picker](#file-picker) where first: it opens at
+`screenshot.directory`, or in the folder you last saved a shot to this way,
+with a new shot's name in the field. A PNG is what is written, so `.png` is
+added unless the name ends with it. The shot is saved with its marks, as it
+is when you press SAVE. A shot with marks on it can't be saved over the
+very file it was opened from. The key again, or Esc back on the preview,
+puts the picker away and leaves the preview up.
 
 **The retouching desk.** With **E** (or the EDIT key) two trays slide out of
 the preview's sides: tools, undo, redo and CLEAR on the left; colours, line

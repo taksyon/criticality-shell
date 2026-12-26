@@ -7,7 +7,6 @@
 #include <QSharedPointer>
 #include <QSize>
 #include <QString>
-#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
 class QQuickItem;
@@ -43,12 +42,9 @@ public:
     Q_INVOKABLE static QString keep(const QString &from, const QString &dir);
     // copy a shot to `to` as it is (SAVE AS: a folder and a name chosen),
     // its folder made if need be; "" if it couldn't, or if `to` is there
-    // already (nothing is written over)
-    Q_INVOKABLE static QString keepAs(const QString &from, const QString &to);
-    Q_INVOKABLE static bool exists(const QString &path);
-    // the folders in `dir` (hidden ones too, links to folders followed),
-    // by name, case aside; none for a folder that can't be read
-    Q_INVOKABLE static QStringList folders(const QString &dir);
+    // already and `replace` is not set. What is there is only gone once the
+    // whole of the new one is written
+    Q_INVOKABLE static QString keepAs(const QString &from, const QString &to, bool replace = false);
     // delete a scratch shot; anything outside the scratch directory is
     // left alone
     Q_INVOKABLE static bool discard(const QString &path);

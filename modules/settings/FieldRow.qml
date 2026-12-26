@@ -333,11 +333,28 @@ FocusScope {
                 id: field
 
                 focus: true
-                width: Math.min(Tokens.t(380), parent.width)
+                width: Math.min(Tokens.t(380), parent.width - (browse.visible ? browse.width + Tokens.t(6) : 0))
                 enabled: !root.locked
                 hint: root.fd.hint
                 value: String(root.value ?? "")
                 onPicked: text => root.set(text)
+            }
+            // a path: the file picker's key, starting from the one held
+            BrowseKey {
+                id: browse
+
+                objectName: "browse " + root.fd.k
+                anchors.left: field.right
+                anchors.leftMargin: Tokens.t(6)
+                anchors.verticalCenter: field.verticalCenter
+                visible: !!root.fd.pick
+                enabled: !root.locked
+                want: Object.assign({
+                    caller: "settings:" + root.fd.k,
+                    title: root.fd.label,
+                    path: String(root.value ?? "")
+                }, root.fd.pick ?? {})
+                onGot: answer => root.set(FilePicker.tilde(answer.path))
             }
         }
     }
