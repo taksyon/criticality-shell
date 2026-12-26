@@ -604,10 +604,13 @@ AppWindow {
                     // too narrow for the title and the page tabs side by
                     // side: the tabs go on a row of their own under it
                     readonly property bool stacked: pages.visible && headline.x + headline.implicitWidth + Tokens.t(12) + pages.natural + Tokens.t(16) > width
+                    // the same for the table's tick and its filter, which
+                    // then take a row each where one has no room for both
+                    readonly property bool toolsUnder: desk.all && counted.x + counted.implicitWidth + Tokens.t(16) + tools.natural + Tokens.t(16) > width
 
                     y: banner.height
                     width: parent.width
-                    height: Tokens.t(44) + (stacked ? pages.height + Tokens.t(4) : 0)
+                    height: Tokens.t(44) + (stacked ? pages.height + Tokens.t(4) : toolsUnder ? tools.height + Tokens.t(10) : 0)
 
                     Txt {
                         id: headline
@@ -624,9 +627,12 @@ AppWindow {
                         font.letterSpacing: Tokens.font.trackingWide
                     }
                     Txt {
+                        id: counted
+
+                        objectName: "tableCount"
                         anchors.left: headline.right
                         anchors.leftMargin: Tokens.t(14)
-                        height: parent.height
+                        height: headline.height
                         visible: desk.searching || desk.all
                         text: desk.all ? table.rows.length + " of " + plan.fields.length : desk.groups.reduce((n, g) => n + g.fields.length, 0) + " for \"" + desk.query.trim() + "\""
                         color: Colours.label
@@ -690,24 +696,38 @@ AppWindow {
                             }
                         }
                     }
-                    // the table's own filter
-                    Row {
+                    // the table's own filter: at the right of the title,
+                    // or under it from its left edge, the field then as
+                    // wide as is left (or under the tick, too narrow even
+                    // for that)
+                    Item {
+                        id: tools
+
+                        readonly property real gap: Tokens.t(12)
+                        readonly property real natural: changedOnly.implicitWidth + gap + Tokens.t(180)
+                        readonly property bool twoRows: heading.toolsUnder && width < changedOnly.implicitWidth + gap + Tokens.t(110)
+
                         visible: desk.all
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(16)
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.t(12)
+                        x: heading.toolsUnder ? headline.x : parent.width - width - Tokens.t(16)
+                        y: heading.toolsUnder ? headline.height : Math.round((headline.height - height) / 2)
+                        width: heading.toolsUnder ? parent.width - x - Tokens.t(16) : natural
+                        height: twoRows ? changedOnly.height + Tokens.t(6) + tableFilter.height : Math.max(changedOnly.height, tableFilter.height)
 
                         SetCheck {
                             id: changedOnly
 
-                            anchors.verticalCenter: parent.verticalCenter
+                            objectName: "tableChangedOnly"
+                            y: tools.twoRows ? 0 : Math.round((parent.height - height) / 2)
+                            width: Math.min(implicitWidth, parent.width)
                             text: "Only what is off its default"
                         }
                         SetField {
                             id: tableFilter
 
-                            width: Tokens.t(180)
+                            objectName: "tableFilter"
+                            x: tools.twoRows ? 0 : parent.width - width
+                            y: parent.height - height
+                            width: !heading.toolsUnder ? Tokens.t(180) : tools.twoRows ? parent.width : parent.width - changedOnly.width - tools.gap
                             scratch: true
                             hint: "filter"
                             Keys.onEscapePressed: text = ""

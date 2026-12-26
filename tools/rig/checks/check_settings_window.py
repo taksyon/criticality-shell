@@ -70,6 +70,43 @@ def _apart(a, b):
     return a[0] + a[2] <= b[0] + 0.5 or b[0] + b[2] <= a[0] + 0.5 or a[1] + a[3] <= b[1] + 0.5 or b[1] + b[3] <= a[1] + 0.5
 
 
+def check_table_tools_reflow(rig):
+    """"Only what is off its default" and the filter beside it stand clear
+    of the title and of each other, and inside the window, from a wide
+    window to the narrowest, at text scale 1 and 1.2: beside the title
+    where there is room, else under it."""
+    mark = rig.mark()
+    rows = set()
+    try:
+        for scale in (1, 1.2):
+            for size in ((1500, 900), (980, 760), (820, 700), (620, 620)):
+                rect = _open(rig, "all", size, scale)
+                what = "%s (given %s) at text scale %s" % (size, rect[2:], scale)
+                rig.wait_for(lambda: _box(rig, "tableChangedOnly"), 5, what="the table's tick")
+                rig.settle(0.3)
+                got = {n: _box(rig, n) for n in ("tableCount", "tableChangedOnly", "tableFilter")}
+                assert all(got.values()), (what, got)
+                # (the words as they are, not the room the tick was given)
+                need = rig.probe(_item("tableChangedOnly") + ".implicitWidth")
+                assert got["tableChangedOnly"][2] >= need - 0.5, "%s: the tick's words are cut: %s of %s" % (what, got["tableChangedOnly"], need)
+                assert got["tableFilter"][2] >= 100, (what, got)
+                names = list(got)
+                for i, a in enumerate(names):
+                    for b in names[i + 1:]:
+                        assert _apart(got[a], got[b]), "%s: %s lies over %s: %s" % (what, a, b, got)
+                for n, b in got.items():
+                    assert b[0] >= 0 and b[0] + b[2] <= rect[2] + 0.5, "%s: %s runs out of the window: %s" % (what, n, b)
+                rows.add(got["tableChangedOnly"][1] > got["tableCount"][1] + got["tableCount"][3] - 1)
+                _keep(rig, "settings-all-%dx%d-%s" % (size[0], size[1], scale))
+                _shut(rig)
+        assert rows == {True, False}, "never both beside the title and under it: %s" % rows
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
 def check_tip_stays_while_the_pointer_rests(rig):
     """A tip over a setting's name is still up long after it came (it used
     to go after 12 s), and goes as the pointer leaves."""
