@@ -343,6 +343,44 @@ def check_smart_holds_nothing_up_and_is_the_drives_own(rig):
         t.done()
 
 
+def check_smart_of_a_drive_put_in_soon_after_a_boot(rig):
+    """A drive that comes is asked of at once, and again ten seconds on (UDisks
+    takes a moment to read it), not before, though the machine is up for less
+    than the five minutes between two askings."""
+    said, asked = (os.path.join(rig.dir, "udisks-soon-" + n) for n in ("said.json", "asked"))
+    with open(said, "w") as f:
+        json.dump({"type": "a{oa{sa{sv}}}", "data": [{}]}, f)
+
+    def times():
+        with open(asked) as f:
+            return len(f.readlines())
+
+    stub = _program(rig, "busctl", 'echo >> "%s"\ncat "%s"' % (asked, said))
+    t = Tree(rig, "smart-soon", "disks")
+    try:
+        def drive(name, ata):
+            t.files("sys/block/%s/" % name, size=2097152, stat=_stat())
+            t.link("sys/block/%s/device" % name, "sys/devices/%s/0:0:0:0" % ata)
+            t.write("sys/block/%s/device/model" % name, "DRIVE " + name)
+
+        t.clock(40)
+        drive("sda", "ata1")
+        t.read()
+        rig.wait_for(lambda: times() == 1, 5, what="busctl asked")
+        rig.settle(0.5)
+        t.clock(42)
+        drive("sdb", "ata2")
+        for clock, n in ((42, 2), (46, 2), (53, 3), (60, 3)):
+            t.clock(clock)
+            t.read()
+            rig.wait_for(lambda: times() >= n, 5, what="busctl asked %d times" % n)
+            rig.settle(0.5)
+            assert times() == n, "asked %d times by %d s up, not %d" % (times(), clock, n)
+    finally:
+        os.remove(stub)
+        t.done()
+
+
 def _net(rows):
     return "Inter-| Receive | Transmit\n face |bytes\n" + "\n".join(
         "%6s: %d %d %d %d 0 0 0 0 %d %d 0 0 0 0 0 0" % ((name,) + tuple(v)) for name, v in rows.items())
@@ -670,6 +708,31 @@ def check_paused_a_new_tab_has_its_rates(rig):
         rig.probe("Sysmon.tab = 'memory'")
         rig.probe("Sysmon.tab = 'cpu'")
         assert _reads(rig, 1) == 0, "a tab that has its rates is read again while paused"
+    finally:
+        _shut(rig)
+    assert not rig.log_errors(since=mark)
+
+
+def check_paused_too_soon_it_still_has_its_rates(rig):
+    """Paused between a tab's first read and its second, which is what gives
+    the rates, it reads that one all the same, and no more."""
+    mark = rig.mark()
+    try:
+        _open(rig, "memory")
+        rig.wait_probe(MONITOR + ".reads > 2", True, 10)
+        rig.key("space")
+        rig.wait_probe("[Sysmon.paused, Sysmon.sampling]", [True, False])
+        rig.settle(0.6)
+        # (all in the shell's own time, a round trip being as long as the
+        # wait for the second read: paused as the first read comes in)
+        before = rig.probe(MONITOR + ".reads")
+        rig.probe("(m => { const once = () => { m.sampled.disconnect(once); Sysmon.paused = true; }; m.sampled.connect(once);"
+                  " Sysmon.tab = 'cpu'; m.clear(); Sysmon.paused = false; })(%s) ?? 0" % MONITOR)
+        rig.wait_probe("Sysmon.paused && %s.reads > %d" % (MONITOR, before), True, 5)
+        rig.wait_for(lambda: plates(rig)["INTERRUPTS"], 5, what="the CPU tab")
+        rig.wait_for(lambda: all(row[1] != WAIT for row in plates(rig)["INTERRUPTS"].values()), 5, what="the CPU tab's rates")
+        rig.settle(0.6)
+        assert _reads(rig, 1.5) == 0, "it goes on reading while paused"
     finally:
         _shut(rig)
     assert not rig.log_errors(since=mark)

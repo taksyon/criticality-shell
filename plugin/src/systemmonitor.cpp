@@ -182,8 +182,12 @@ void SystemMonitor::apply()
         m_soon.start(std::min(400, m_timer.interval()));
     } else if (!go) {
         m_timer.stop();
-        m_soon.stop();
         m_again = false;
+        // (paused before the tab had its second read, no timer brings it)
+        if (wanting())
+            m_soon.start(std::min(400, m_timer.interval()));
+        else
+            m_soon.stop();
     }
     Q_EMIT runningChanged();
 }
@@ -244,7 +248,7 @@ void SystemMonitor::clear()
     m_readAt.clear();
     m_shown.clear();
     m_history.clear();
-    m_askedAt = -1;
+    m_everAsked = false;
     m_smart = {};
     m_disks.clear();
     m_drives.clear();
@@ -367,10 +371,11 @@ void SystemMonitor::askForSmart()
     // now and then, and at once for a drive it was not asked of; and then
     // soon again, as UDisks takes a moment to read a drive that came
     const bool fresh = m_smart.asked.size() != m_drives.size();
-    if (m_askedAt >= 0 && m_at - m_askedAt < SmartSeconds && !fresh)
+    if (m_everAsked && m_at - m_askedAt < SmartSeconds && !fresh)
         return;
     m_asking = true;
-    m_askedAt = m_askedAt >= 0 && fresh ? m_at - SmartSeconds + 10 : m_at;
+    m_askedAt = m_everAsked && fresh ? m_at - SmartSeconds + 10 : m_at;
+    m_everAsked = true;
     const QPointer<SystemMonitor> self(this);
     fileutil::pool()->start([self, life = m_life, drives = m_drives] {
         const Smart smart = askSmart(drives);

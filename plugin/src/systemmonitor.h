@@ -101,8 +101,8 @@ private:
 //            histories alone. The overview reads them all as often, power
 //            and the sensors every three seconds at most (a battery's and a
 //            fan's readings go through the machine's slow controller).
-//   paused   nothing is read and the charts stand still (but a tab not yet
-//            read is, twice for its rates, as it is put on show)
+//   paused   nothing is read and the charts stand still (but the tab on show
+//            is until it was read twice, for its rates)
 //   plates   the tab's SystemPlates; the list changes only when a plate
 //            comes or goes
 //   history  the points of a trace, kept for `span` seconds, NaN where the
@@ -209,7 +209,8 @@ private:
     // one up, one asking at a time, and put with the disks' plates here. A
     // record is the drive's it was asked of, not the device name's.
     bool m_asking = false;
-    double m_askedAt = -1; // on the reader's clock
+    bool m_everAsked = false;
+    double m_askedAt = 0; // on the reader's clock; below 0 soon after a boot
     sysread::Smart m_smart;
     QList<sysread::Group> m_disks;    // the last read of them, without it
     QHash<QString, QString> m_drives; // and which drives they were
