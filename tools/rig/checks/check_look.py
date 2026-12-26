@@ -5,7 +5,9 @@ shell.json with the panel out, it changes there and then, and back again to
 the same picture; the rest of the shell does not change at all.
 In the plain look nothing in it is cut off or too small to press, at every
 text size and in both corners; its words are legible in every bundled
-scheme; and it is worked by pointer and by keyboard as the other is."""
+scheme; and it is worked by pointer and by keyboard: a key held down counts
+once, the control it is on is in sight, and none is left with the keyboard
+once the panel is shut."""
 
 import json
 
@@ -160,7 +162,9 @@ def check_plain_panel_fits(rig):
     mark = rig.mark()
     try:
         for side in ("left", "top"):
-            rig.write_config({"bar": {"side": side}, "appearance": {"look": "plain"}})
+            # (the longer hours in one of them; the rows for turning the
+            # screen: with a sensor in one, by hand in the other)
+            rig.write_config({"bar": {"side": side, "clock": {"twentyFourHour": side == "left"}}, "tablet": {"output": "HEADLESS-1", "autoRotate": "never"}, "appearance": {"look": "plain"}})
             rig.wait_probe("Config.bar.side", side, 15)
             for scale in (0.85, 1, 1.35, 1.8):
                 rig.write_config({"appearance": {"fontScale": scale}})
@@ -170,17 +174,17 @@ def check_plain_panel_fits(rig):
                 rig.settle(0.6)
                 label = "%s bar, text %s: " % (side, scale)
                 faults += [label + f for f in rig.probe(FAULTS)]
-                rig.probe("(() => { KeepAwake.set(-1); NightLight.setMode('on'); Network.vpnError = 'refused'; Notifs.setSilenced(true); return true; })()")
+                rig.probe("(() => { Tablet.hasAccel = %s; Tablet.tabletMode = Tablet.locked = true; KeepAwake.set(-1); NightLight.setMode('on'); Network.vpnError = 'refused'; Notifs.setSilenced(true); return true; })()" % ("true" if side == "left" else "false"))
                 for name in ("Keep awake", "Night light"):
                     rig.probe("(() => { root.find(%s, 'label', %s).expanded = true; return true; })()" % (PANEL, json.dumps(name)))
                 rig.settle(0.6)
                 faults += [label + "all lit: " + f for f in rig.probe(FAULTS)]
-                rig.probe("(() => { KeepAwake.set(0); NightLight.setMode('auto'); Network.vpnError = ''; Notifs.setSilenced(false); return true; })()")
+                rig.probe("(() => { Tablet.hasAccel = Tablet.tabletMode = Tablet.locked = false; KeepAwake.set(0); NightLight.setMode('auto'); Network.vpnError = ''; Notifs.setSilenced(false); return true; })()")
                 _shut(rig)
         assert not faults, "\n".join(faults)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
-        rig.write_config({"bar": {"side": "left"}, "appearance": {"look": "reactor", "fontScale": 1}})
+        rig.write_config({"bar": {"side": "left", "clock": {"twentyFourHour": True}}, "tablet": {"output": "", "autoRotate": "tablet"}, "appearance": {"look": "reactor", "fontScale": 1}})
         rig.wait_probe("[Config.bar.side, Config.appearance.look, Config.appearance.fontScale]", ["left", "reactor", 1], 15)
 
 
@@ -210,7 +214,15 @@ def check_plain_colours_are_legible_in_every_scheme(rig):
 FOCUS = ("(() => { let hit = null; const walk = i => { if (!i || i.visible === false) return; if (i.activeFocusOnTab && i.focus) hit = i;"
          " for (const k of (i.children || [])) walk(k);"
          " if (i.contentItem && !Array.prototype.includes.call(i.children || [], i.contentItem)) walk(i.contentItem); };"
-         " walk(" + PANEL + "); return hit ? (hit.label || hit.text || hit.icon || hit.widest || 'a slider') : ''; })()")
+         " walk(" + PANEL + "); return hit ? (hit.label || hit.text || hit.icon || hit.objectName || hit.widest || 'a slider') : ''; })()")
+
+
+def _tab_to(rig, name):
+    for _ in range(26):
+        if rig.probe(FOCUS) == name:
+            return
+        rig.key("Tab")
+    raise AssertionError("Tab never came to " + name)
 
 
 def check_plain_panel_works(rig):
@@ -241,13 +253,10 @@ def check_plain_panel_works(rig):
                 break
             seen.append(now)
         assert "" not in seen, "Tab left the panel: %r" % seen
-        for name in ("settings", "Wi-Fi", "VPN", "Microphone", "Notifications", "Keep awake", "Night light"):
+        for name in ("settings", "Wi-Fi", "VPN", "Microphone", "Notifications", "recordKey", "Keep awake", "Night light"):
             assert name in seen, "Tab never came to %s: %r" % (name, seen)
         assert "Bluetooth" not in seen, "Tab stopped at a switch that is off for good"
-        for _ in range(20):
-            if rig.probe(FOCUS) == "Notifications":
-                break
-            rig.key("Tab")
+        _tab_to(rig, "Notifications")
         rig.key("space")
         rig.wait_probe("Notifs.silenced", True, 5)
         rig.key("Return")
@@ -256,5 +265,86 @@ def check_plain_panel_works(rig):
         rig.wait_plate("controls", False, 5)
     finally:
         rig.probe("(() => { KeepAwake.set(0); Notifs.setSilenced(false); return true; })()")
+        _shut(rig)
+        _look(rig, "reactor")
+
+
+def check_plain_keyboard_leaves_nothing_behind(rig):
+    """A key held down throws a switch once and not at every repeat; a
+    choice made in a row that shuts gives the keyboard back to the row; and
+    the panel, once shut, keeps no control that a key could still press."""
+    _look(rig, "plain")
+    rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(
+        "import QtQml\nimport qs.services\nConnections { objectName: 'lookFlips'; target: Notifs; property int n: 0\n"
+        "function onSilencedChanged() { n++ } }"))
+    _open(rig)
+    try:
+        rig.settle(0.5)
+        rig.click(*rig.spot("text", "Controls"))
+        _tab_to(rig, "Notifications")
+        rig._wtype(["-P", "space", "-s", "1500", "-p", "space"])
+        rig.settle(0.3)
+        flips = rig.probe("root.made.find(o => o.objectName === 'lookFlips').n")
+        assert flips == 1, "Space held down threw the switch %d times" % flips
+        rig.probe("(() => { Notifs.setSilenced(false); return true; })()")
+        _tab_to(rig, "Keep awake")
+        rig.key("Return")
+        rig.settle(0.5)
+        _tab_to(rig, "30m")
+        rig.key("space")
+        rig.wait_probe("KeepAwake.minutes", 30, 5)
+        rig.settle(0.5)
+        assert rig.probe(FOCUS) == "Keep awake", "after a choice the keyboard is on %r" % rig.probe(FOCUS)
+        _tab_to(rig, "Notifications")
+        rig.key("Escape")
+        rig.wait_plate("controls", False, 5)
+        # (a panel that has the keyboard and takes no key of its own)
+        rig.ipc("bar", "open", "audio")
+        rig.wait_plate("audio")
+        rig.key("space")
+        rig.settle(0.3)
+        assert rig.probe("Notifs.silenced") is False, "Space on the audio panel threw a switch of the panel that is shut"
+    finally:
+        rig.ipc("panels", "dismiss")
+        rig.probe("(() => { KeepAwake.set(0); Notifs.setSilenced(false); return true; })()")
+        _shut(rig)
+        _look(rig, "reactor")
+
+
+# where the control the keyboard is on lies, and the sheet's two ends
+IN_SIGHT = """(() => {
+    let hit = null, sheet = null;
+    const walk = i => {
+        if (!i || i.visible === false) return;
+        if (i.activeFocusOnTab && i.focus) hit = i;
+        if (i.objectName === 'plainSheet') sheet = i;
+        for (const k of (i.children || [])) walk(k);
+        if (i.contentItem && !Array.prototype.includes.call(i.children || [], i.contentItem)) walk(i.contentItem);
+    };
+    walk(%s);
+    const y = i => i.mapToItem(null, 0, 0).y;
+    return [y(hit), y(hit) + Math.min(hit.height, Tokens.s(60)), y(sheet), y(sheet) + sheet.height];
+})()""" % PANEL
+
+
+def check_plain_keyboard_scrolls_the_panel(rig):
+    """Where the rows are taller than the screen, the control Tab comes to
+    is brought into sight, both on the way down and back at the top."""
+    rig.write_config({"appearance": {"look": "plain", "fontScale": 1.8}})
+    rig.wait_probe("[Config.appearance.look, Config.appearance.fontScale]", ["plain", 1.8], 15)
+    _open(rig)
+    try:
+        for name in ("Keep awake", "Night light"):
+            rig.probe("(() => { root.find(%s, 'label', %s).expanded = true; return true; })()" % (PANEL, json.dumps(name)))
+        rig.settle(0.6)
+        assert rig.probe(PANEL + ".bodyHeight") < 760, "the panel fits: this shows nothing"
+        rig.click(*rig.spot("text", "Controls"))
+        for n in range(26):
+            rig.key("Tab")
+            top, bottom, start, end = rig.probe(IN_SIGHT)
+            assert start <= top and bottom <= end, "%s (Tab %d) is at %d to %d, the sheet at %d to %d" % (rig.probe(FOCUS), n + 1, top, bottom, start, end)
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
         _shut(rig)
         _look(rig, "reactor")
