@@ -99,6 +99,7 @@ def check_portal_opens(rig):
     assert req == ["Pick it", "Take", "Asked for by org.example.Rig", "many", "portal:org.example.Rig", 2], req
     rig.click(*picker.row(rig, os.path.join(d, "note.txt")))
     rig.key("ctrl+a")
+    rig.shot("portal-choices")
     rig.wait_probe(picker.item("pickerSummary") + ".text", "2 files", 5)
     picker.press(rig, "pickerAccept")
     code, got = answered(p)
