@@ -157,15 +157,20 @@ Singleton {
             // you gave it)
             sessionSize: true
             // (left open when the shell restarts, it is put up again
-            // where it was, on its tab, whatever windows.comeBack says)
+            // where it was, on its tab, whatever windows.comeBack says;
+            // what is typed on each tab is its pane's, and is never sent by
+            // itself)
             alwaysBack: true
             keptAs: "criticality-assistant-window"
             carries: () => ({
-                        tab: Assistant.windowTab
+                        tab: Assistant.windowTab,
+                        bench: Assistant.windowBench
                     })
             resumes: c => {
                 if (Assistant.tabFor(String(c?.tab ?? "")) !== "")
                     Assistant.windowTab = Assistant.tabFor(c.tab);
+                if (c?.bench === true && Config.editor.enabled && !Procedures.apart)
+                    Assistant.windowBench = Assistant.benchBack = true;
                 Assistant.check();
             }
             window: "qs.modules.assistant.AssistantWindow"

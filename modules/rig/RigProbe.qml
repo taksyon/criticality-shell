@@ -41,6 +41,10 @@ Scope {
     // the loader of modules/lock/Lock.qml in shell.qml (a rig has no
     // logind to put the machine to sleep and wake it)
     property var lock: null
+    // the loaders of modules/switcher/Switcher.qml and of
+    // modules/fuelmap/FuelMapWindow.qml in shell.qml
+    property var switcher: null
+    property var fuelMap: null
 
     // the live wallpaper (modules/background/Core.qml) of the first
     // screen, or null while it is off

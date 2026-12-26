@@ -688,11 +688,16 @@ Singleton {
     property string windowTab: "chat"
     // The editor (Procedures) laid beside the conversation in the window:
     // its EDITOR key, or `editor bench` while the window is where the
-    // assistant is (Procedures.bench). It goes with the window: a window
-    // put up again opens without it.
+    // assistant is (Procedures.bench). It goes with the window: one shut
+    // and opened again is without it, one put up again after a restart of
+    // the shell has it (`benchBack`: the editor in it is then one that came
+    // back, with its session and its unsaved edits as they were).
     property bool windowBench: false
+    property bool benchBack: false
     onWindowOpenChanged: if (!windowOpen)
         windowBench = false
+    onWindowBenchChanged: if (!windowBench)
+        benchBack = false
     // The columns of the window laid out as a desk (modules/assistant,
     // PaneState `desk`): the tabs and past conversations at the left and
     // what is under way at the right, each unless folded away by its key.
@@ -813,10 +818,12 @@ Singleton {
     onWindowTabChanged: Windows.keeper("assistant")?.keep()
 
     Connections {
-        target: Qt.application
+        target: LastCall
 
-        function onAboutToQuit(): void {
+        function onCalled(): void {
             root.leaving = true;
+            // (written whole, or as it was: a write under way is let end)
+            store.waitForJob();
         }
     }
 

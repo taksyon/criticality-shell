@@ -18,7 +18,9 @@ import qs.modules.editor
 // It follows you as every window of an app does (Assistant.summonWindow
 // turns its tab first), and one left open when the shell restarts is put
 // up again where it was (its entry says `comesBack`; its keeper,
-// services/WindowKeep.qml): its size here, its place through Hyprland.
+// services/WindowKeep.qml): its size here, its place through Hyprland, with
+// what was typed on each tab (AssistantPane `leaves`) and the editor beside
+// the conversation if it was there.
 AppWindow {
     id: win
 
@@ -68,7 +70,63 @@ AppWindow {
         }
         Assistant.windowBench = !Assistant.windowBench;
     }
+    // what comes back with it after a restart of the shell: the words typed
+    // on each tab, and which of the two had the keys
+    shows: QtObject {
+        function leaves(): var {
+            return Object.assign({
+                editing: win.benchOut && win.editorEngaged
+            }, pane.leaves());
+        }
+        function takes(c: var): void {
+            pane.takes(c);
+            win.toEditor = c.editing === true;
+            win.keysBack();
+        }
+    }
+    // (up again with the editor beside it: not slid out now)
+    property bool made: false
+    Component.onCompleted: {
+        made = true;
+        if (!benchOut)
+            return;
+        Procedures.started = true;
+        settling = Assistant.benchBack;
+    }
+    // Both the box, as the window comes up, and the editor, as it is made
+    // and comes to its seat, take the keys: once all that is over they go
+    // to the one that had them.
+    property bool settling: false
+    property bool toEditor: false
+    function keysBack(): void {
+        if (settling && benchOut && backingWindowVisible && seat.holds && Procedures.paneReady)
+            Qt.callLater(() => Qt.callLater(settleKeys));
+    }
+    function settleKeys(): void {
+        if (!settling)
+            return;
+        settling = false;
+        if (!toEditor) {
+            pane.focusEntry();
+            return;
+        }
+        editorEngaged = true;
+        Procedures.pane?.focusEditor();
+    }
+    Connections {
+        target: Procedures
+        enabled: win.settling
+
+        function onPaneReadyChanged(): void {
+            win.keysBack();
+        }
+        function onSeatChanged(): void {
+            win.keysBack();
+        }
+    }
     onBenchOutChanged: {
+        if (!made)
+            return;
         if (benchOut) {
             // (the desk's left column makes way for it: the keys are out of
             // there first, or the box would have them back from the editor)
@@ -83,8 +141,10 @@ AppWindow {
     }
 
     // up: the keys go to the box to type in
-    onBackingWindowVisibleChanged: if (backingWindowVisible)
-        pane.engage()
+    onBackingWindowVisibleChanged: if (backingWindowVisible) {
+        pane.engage();
+        keysBack();
+    }
 
     AssistantPane {
         id: pane

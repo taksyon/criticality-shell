@@ -189,6 +189,8 @@ ShellRoot {
             shutter: camera
             wallpaper: backdrop
             lock: containment
+            switcher: picking
+            fuelMap: mapped
         }
     }
 
@@ -209,12 +211,16 @@ ShellRoot {
     }
 
     LazyLoader {
+        id: picking
+
         active: ShellState.switcherOpen
 
         Switcher {}
     }
 
     LazyLoader {
+        id: mapped
+
         active: FuelMap.open
 
         FuelMapWindow {}
@@ -226,10 +232,11 @@ ShellRoot {
     LazyLoader {
         active: Procedures.started && !Procedures.apart
 
-        // (its window left open at a restart: with the files it had)
+        // (its window left open at a restart, or the assistant's with the
+        // editor beside the conversation: with the files it had)
         EditorDepot {
             resumes: cameBack
-            cameBack: Windows.keeper("editor")?.cameBack ?? false
+            cameBack: Assistant.benchBack || (Windows.keeper("editor")?.cameBack ?? false)
         }
     }
 

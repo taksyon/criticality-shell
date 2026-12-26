@@ -251,6 +251,43 @@ PaneState {
         foot.entry.text = drafts[tab] ?? "";
         foot.entry.cursorPosition = foot.entry.length;
     }
+    // What comes back with the window after a restart of the shell
+    // (AppWindow.shows): the words typed on each tab, back in its box and
+    // not sent. Not what is attached to them, which is held in memory only.
+    readonly property int mostDraft: 256 * 1024
+    function leaves(): var {
+        const all = {};
+        if (draftTab === "")
+            return {};
+        const here = foot.entry.text;
+        for (const k of Object.keys(drafts))
+            if (k !== draftTab && drafts[k])
+                all[k] = drafts[k];
+        if (here !== "")
+            all[draftTab] = here;
+        return Object.values(all).reduce((n, t) => n + t.length, 0) > mostDraft ? {
+            long: true
+        } : {
+            drafts: all
+        };
+    }
+    // (a tab closed since loses its own: stayOnOpenTab)
+    function takes(c: var): void {
+        const all = c.drafts ?? {};
+        for (const k of Object.keys(all)) {
+            const words = String(all[k] ?? "");
+            if (k !== draftTab) {
+                drafts[k] = words;
+                continue;
+            }
+            // (typed since, or handed over from the plate: after these)
+            const since = foot.entry.text;
+            foot.entry.text = since === "" ? words : words + (/\s$/.test(words) ? "" : " ") + since;
+            foot.entry.cursorPosition = foot.entry.length;
+        }
+        if (c.long === true)
+            Toasts.show("Draft not kept", `What was typed to Claude and not sent was over ${mostDraft / 1024} KiB, more than is kept over a restart of the shell.`, "edit_off", "warn", -1);
+    }
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
     readonly property bool sees: root.inView && root.listed === "" && root.talk.unseen
