@@ -22,7 +22,8 @@ import qs.modules.settings
 //                Ctrl+Shift+N makes a folder
 // A path can be typed at the top in every mode (Ctrl+L), and the file
 // manager's keys work, vim's too with files.vimKeys: the table is its own
-// (FileActions.qml), less what changes files. Escape backs out of what is
+// (FileActions.qml), less what changes files but for the trash
+// (PickerTrash.qml). Escape backs out of what is
 // open here and never closes the window: CANCEL and Ctrl+W do.
 Item {
     id: root
@@ -50,7 +51,7 @@ Item {
         else if (!one && pane.chosen[path])
             accept();
         else
-            answer([path], false);
+            keeper.hand([path]);
     }
 
     // ---- what FileActions, FilePane and FilesPlaces ask of their window -----
@@ -96,12 +97,24 @@ Item {
     function unmount(place: var, eject: bool): void {
         placesView.unmount(place, eject);
     }
+    // to the trash and back (PickerTrash.qml): out of what is picked at once
+    readonly property bool mayUndo: keeper.mayUndo
+    function trash(paths: var): void {
+        if (paths.includes(clicked)) {
+            clicked = "";
+            lastClicked = "";
+        }
+        keeper.trash(paths);
+    }
+    function undo(): void {
+        keeper.undo();
+    }
 
     FileActions {
         id: actions
 
         win: root
-        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "toStation", "namePlace", "offStation", "forget", "station", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
+        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "trash", "undo", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "toStation", "namePlace", "offStation", "forget", "station", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
     }
     FilesMenu {
         id: menu
@@ -116,7 +129,7 @@ Item {
         pane.count;
         if (saving)
             return [];
-        const rows = (foldersOnly ? Object.keys(pane.chosen) : pane.picked).map(p => pane.rowOf(p)).filter(r => r && !r.broken && r.dir === foldersOnly);
+        const rows = (foldersOnly ? Object.keys(pane.chosen) : pane.picked).map(p => pane.rowOf(p)).filter(r => r && !r.broken && r.dir === foldersOnly && !Files.isLeaving(r.path));
         if (foldersOnly && rows.length === 0)
             return pane.model.status === "ready" ? [pane.path] : [];
         return rows.map(r => r.path);
@@ -132,10 +145,14 @@ Item {
     }
     // the key under it all, or Ctrl+Enter from anywhere
     function accept(): void {
+        if (keeper.asking)
+            return;
         if (saving)
             submit();
         else if (picks.length > 0)
-            answer(one ? [picks[0]] : picks, false);
+            keeper.hand(one ? [picks[0]] : picks);
+        else if (keeper.going(pane.currentPath))
+            return;
         else if (pane.rowAt(pane.current)?.dir)
             // (a folder under the cursor, and files wanted: into it)
             pane.go(pane.currentPath, false, "");
@@ -211,7 +228,7 @@ Item {
             return;
         }
         said = Files.nameFault(Files.base(to));
-        if (said !== "")
+        if (said !== "" || keeper.going(to))
             return;
         wanted = to;
         dirTicket = 0;
@@ -400,6 +417,15 @@ Item {
                 spacing: Tokens.t(6)
 
                 SetButton {
+                    objectName: "pickerUndo"
+                    visible: root.mayUndo
+                    implicitHeight: Tokens.t(30)
+                    glyph: "undo"
+                    text: root.slim ? "" : "UNDO"
+                    tip: Files.ops.undoWords + " (Ctrl+Z)"
+                    onClicked: root.undo()
+                }
+                SetButton {
                     objectName: "pickerNewFolder"
                     implicitHeight: Tokens.t(30)
                     glyph: "create_new_folder"
@@ -503,6 +529,27 @@ Item {
                 onClosed: root.sheet = ""
             }
             onLoaded: item.forceActiveFocus()
+        }
+
+        PickerTrash {
+            id: keeper
+
+            anchors.fill: pane
+            z: 8
+            pane: pane
+            onThere: paths => root.answer(paths, false)
+            onSaid: words => {
+                root.said = words;
+                saidFor.restart();
+            }
+        }
+        // (beside a list, where nothing typed would clear it)
+        Timer {
+            id: saidFor
+
+            interval: 6000
+            onTriggered: if (!root.saving)
+                root.said = ""
         }
 
         // ---- the foot ----------------------------------------------------------
@@ -661,7 +708,8 @@ Item {
                         glyph: "warning"
                         text: "REPLACE"
                         tone: Colours.hazard
-                        onClicked: root.answer([root.replacing], true)
+                        onClicked: if (!keeper.going(root.replacing))
+                            root.answer([root.replacing], true)
                         Keys.onReturnPressed: clicked()
                         Keys.onEnterPressed: clicked()
                     }

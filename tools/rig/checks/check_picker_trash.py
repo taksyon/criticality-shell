@@ -53,7 +53,7 @@ def check_picker_trash_and_undo(rig):
     _take(rig, a, "Move to trash")
     _there(rig, a, False)
     rig.wait_probe(PANE + ".model.indexOfPath(%s)" % json.dumps(a), -1, 5)
-    assert os.path.exists(os.path.join(rig.data_dir, "..", "Trash", "files", "a.png")) or rig.probe("Files.ops.undoWords") == "Undo trash of a.png"
+    assert rig.probe("Files.ops.undoWords") == "Undo trash of a.png", "it went, but not to the trash"
     assert asker.got() == [], "the asker was answered"
     picker.press(rig, "pickerUndo")
     _there(rig, a, True)

@@ -215,15 +215,17 @@ flicker of bad signal before they lock on.
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
   trash, a menu bar, a terminal docked below, a preview of the picture,
   video or PDF (page by page) under the cursor, a search inside files that opens each
-  match in the editor at its line, a deck that plays the sound under it or
+  match in the editor at its line, places of your own choice in a side bar
+  you can drag wider, two fingers across the touchpad for back and forward,
+  its settings a key away, a deck that plays the sound under it or
   opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.
   ([manual](docs/manual.md#fuel-handling))
 - **File picker**: opening and saving in a window made of the file
   manager's own parts, for the shell's editor, darkroom, trimmers, readers,
   settings and assistant: kinds of file to list, several at once, a new
-  folder, a question before anything is replaced, and the last folder kept
-  for each purpose. Other applications can have it as their dialog, through
+  folder, a question before anything is replaced, the trash (and back), and
+  the last folder kept for each purpose. Other applications can have it as their dialog, through
   xdg-desktop-portal (off by default).
   ([manual](docs/manual.md#file-picker))
 - **Procedures**: a text editor with your language servers (started only in

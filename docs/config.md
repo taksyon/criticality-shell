@@ -480,8 +480,9 @@ The shell's own file manager, FUEL HANDLING (`crit-shell ipc call files
 toggle | open [dir] | close`): two panes, places, drag to copy, a
 right-click menu, the trash, jobs that ask before replacing anything
 ([manual](manual.md#fuel-handling)). What the window was showing (each
-pane's folder, list or grid, the sort, hidden files) and the recent
-folders are kept in `$XDG_STATE_HOME/criticality/files.json`, not here.
+pane's folder, list or grid, the sort, hidden files), the recent folders,
+the station's places and the side bar's width are kept in
+`$XDG_STATE_HOME/criticality/files.json`, not here.
 
 <!-- keys files -->
 | Key | Default | What it does |

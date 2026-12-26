@@ -2729,6 +2729,13 @@ typed in each of their fields.
   typed. A file of that name is asked about first: REPLACE, or BACK (which is
   what Enter does). The old file goes only once the new one is written whole.
 - **NEW FOLDER** (Ctrl+Shift+N) makes one where you are.
+- **Move to trash**, in the right-click menu (or Delete), sends what is picked
+  to the trash as the file manager does. **UNDO** (Ctrl+Z) fetches it back as
+  long as nothing else has been done with files since, and asks if the name has
+  been taken. A file on its way to the trash is faint and out of what is
+  picked, and one that has gone by the time you take it is not handed over:
+  the line at the foot says so. On a volume with no trash nothing happens to
+  it.
 - **Ctrl+L** takes a path typed or pasted; so does the name field (from `/`
   or `~`, or with a `/` in it).
 - The kinds of file it lists are a key at the foot, with *Any file* among

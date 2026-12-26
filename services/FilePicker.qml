@@ -41,6 +41,10 @@ Singleton {
     readonly property bool open: requests.length > 0
     property int lastTicket: 0
 
+    // the latest trash jobs made from a picker (PickerTrash.qml): its own to
+    // speak for, not the file manager's
+    property var trashJobs: []
+
     // a request ended: { ok, path, paths, replace, filter, choices }
     signal answered(int ticket, var answer)
 

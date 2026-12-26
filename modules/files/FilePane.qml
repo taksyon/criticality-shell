@@ -1049,7 +1049,8 @@ Item {
                 required property var deleted
                 required property bool odd
                 readonly property bool isChosen: pane.chosen[path] === true
-                readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path)
+                // (or on its way to the trash)
+                readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path) || Files.leaving[path] !== undefined
 
                 width: ListView.view.width
                 height: pane.rowH
@@ -1173,7 +1174,7 @@ Item {
                 required property bool hidden
                 required property bool special
                 readonly property bool isChosen: pane.chosen[path] === true
-                readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path)
+                readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path) || Files.leaving[path] !== undefined
 
                 width: GridView.view.cellWidth
                 height: GridView.view.cellHeight

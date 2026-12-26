@@ -150,8 +150,9 @@ Item {
             root.here.go(Files.startPath, false, "");
             Files.startPath = "";
         }
-        function onTrashRefused(paths: var): void {
-            root.ask("notrash", paths);
+        function onTrashRefused(paths: var, id: int): void {
+            if (!FilePicker.trashJobs.includes(id))
+                root.ask("notrash", paths);
         }
     }
 

@@ -144,8 +144,26 @@ Singleton {
     // pane showing their folder puts its cursor on the first
     signal placed(var paths)
     // a volume with no trash refused these: the window offers to delete
-    // them for good instead
-    signal trashRefused(var paths)
+    // them for good instead. `id` is the job's
+    signal trashRefused(var paths, int id)
+
+    // what is on its way to the trash or being deleted, each path with its
+    // job: drawn faint, and never what the file picker hands over
+    property var leaving: ({})
+    // a path, or a folder it is in
+    function isLeaving(path: string): bool {
+        for (const p in leaving)
+            if (path === p || path.startsWith(p + "/"))
+                return true;
+        return false;
+    }
+    function leave(paths: var, id: int): int {
+        const now = Object.assign({}, leaving);
+        for (const p of paths)
+            now[p] = id;
+        leaving = now;
+        return id;
+    }
 
     readonly property alias ops: ops
     // the job running, as words for a status line, or ""
@@ -223,12 +241,12 @@ Singleton {
         if (nameFault(name) === "")
             ops.touch(dir.replace(/\/$/, "") + "/" + name);
     }
-    function trash(paths: var): void {
-        ops.trash(paths);
+    function trash(paths: var): int {
+        return leave(paths, ops.trash(paths));
     }
     // for good: the pane asks for a hold first
     function remove(paths: var): void {
-        ops.remove(paths);
+        leave(paths, ops.remove(paths));
     }
     // files in a trash: back where they were, or gone for good
     function restore(trashFiles: var): void {
@@ -240,13 +258,16 @@ Singleton {
     function emptyTrash(): void {
         ops.emptyTrash(trashScope);
     }
-    function undo(): void {
-        ops.undo();
+    function undo(): int {
+        return ops.undo();
     }
 
     FileOps {
         id: ops
 
+        // (a job cancelled before its turn never says it ended)
+        onActiveChanged: if (active.id === undefined && pending === 0 && Object.keys(root.leaving).length > 0)
+            root.leaving = {}
         onFinished: (id, kind, words, cmd, code, failures, result) => {
             if (id === root.cutJob) {
                 root.cutJob = 0;
@@ -257,6 +278,11 @@ Singleton {
                     cut: left.length > 0
                 };
             }
+            const staying = {};
+            for (const p in root.leaving)
+                if (root.leaving[p] !== id)
+                    staying[p] = root.leaving[p];
+            root.leaving = staying;
             // one toast a job, naming the first thing that failed; the rest
             // are in the window's job list (the editor's own process has
             // none, and its jobs are not in the window's)
@@ -268,7 +294,7 @@ Singleton {
             } else if (code === 130)
                 Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1, from);
             if ((result.noTrash ?? []).length > 0)
-                root.trashRefused(result.noTrash);
+                root.trashRefused(result.noTrash, id);
             if (["copy", "move", "mkdir", "touch", "rename", "unmove", "restore", "extract", "compress"].includes(kind) && (result.to ?? []).length > 0)
                 root.placed(result.to);
             root.finished(words, cmd, code);

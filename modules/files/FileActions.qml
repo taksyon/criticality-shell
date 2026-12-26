@@ -456,7 +456,8 @@ QtObject {
             vim: "D",
             group: "gone",
             where: root.picked,
-            run: c => Files.trash(c.paths)
+            // (the file picker keeps an eye on what it sends there)
+            run: c => root.win.trash ? root.win.trash(c.paths) : Files.trash(c.paths)
         },
         {
             id: "delete",
@@ -488,8 +489,9 @@ QtObject {
             vim: "u",
             group: "gone",
             where: ["background", "trashbg"],
-            enabled: c => Files.ops.undoWords !== "",
-            run: c => Files.undo()
+            // (the file picker takes back only what was trashed from it)
+            enabled: c => root.win.mayUndo ?? Files.ops.undoWords !== "",
+            run: c => root.win.undo ? root.win.undo() : Files.undo()
         },
         // ---- picking --------------------------------------------------------
         {
