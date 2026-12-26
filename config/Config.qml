@@ -586,9 +586,10 @@ Singleton {
                 // layout as they open. `false`: they float instead, centred,
                 // at the size they ask for or the size you last gave them.
                 // Changed, the ones open now are tiled or floated to match.
-                // The darkroom always floats. Needs Hyprland's Lua config
-                // with the shell's `setup()`; with hyprland.conf, write the
-                // window rule for class `org.quickshell` yourself.
+                // The darkroom and the file picker always float. Needs
+                // Hyprland's Lua config with the shell's `setup()`; with
+                // hyprland.conf, write the window rule for class
+                // `org.quickshell` yourself.
                 property bool tile: true
                 // While a heavy window (the editor, the assistant, the shift
                 // log, the grapher) is being resized, its text (the

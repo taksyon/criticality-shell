@@ -281,8 +281,9 @@ log and the rest) take a tile in Hyprland's layout as they open
 (`windows.tile`, on by default; Settings, Appearance, "Shell windows
 tile"). Turned off, they float, centred, at the size they ask for or the
 size you last gave them, and the ones open at the time are tiled or
-floated at once. The darkroom always floats, and a window put back after
-a restart comes back tiled or floating as it was left. `setup()` floats
+floated at once. The darkroom and the [file picker](#file-picker) always
+float, and a window put back after a restart comes back tiled or floating
+as it was left. `setup()` floats
 them until the shell says otherwise; the shell switches that rule over
 `hyprctl eval`, as it starts and again after each config reload, so it
 needs the Lua config (with hyprland.conf, write a `windowrule` for class

@@ -156,7 +156,7 @@ QtObject {
                         {
                             title: "Window layout and focus",
                             fields: [
-                                ck("windows.tile", "Shell windows tile", "The shell's app windows (settings, files, the assistant, the shift log and the rest) take a tile as they open. Off, they float, centred, at the size they ask for or the one you last gave them. Windows open now follow at once; the darkroom always floats. Needs Hyprland's Lua config."),
+                                ck("windows.tile", "Shell windows tile", "The shell's app windows (settings, files, the assistant, the shift log and the rest) take a tile as they open. Off, they float, centred, at the size they ask for or the one you last gave them. Windows open now follow at once; the darkroom and the file picker always float. Needs Hyprland's Lua config."),
                                 ck("windows.unfocusOnLeave", "Floating windows let go", "A focused floating window loses focus, and shows as inactive, when the pointer leaves it for the bare desktop; coming back over it focuses it again. Only a pointer that was over the window and left: one focused from the keyboard keeps focus until then. Needs the shell's Hyprland plugin and Hyprland's follow_mouse at 1."),
                                 sp("windows.keepAlive", "Keep apps loaded", "How long an app that runs as a process of its own stays loaded after its window is closed, so that it opens again at once. Then it ends and gives its memory back, but never with unsaved work. 0 ends it as the window closes, -1 keeps it. Today that is the text editor, with its own process on.", -1, 1440, 5, "min")
                             ]
