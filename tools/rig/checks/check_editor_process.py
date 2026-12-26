@@ -20,6 +20,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 from rig import REPO, Skip, netns_prefix, on_rig, static
@@ -553,6 +554,118 @@ def check_a_name_taken_is_asked_about_there(rig):
     finally:
         rig.probe("(Toasts.toasts = [])")
         app.probe("Files.copy([], false)")
+        _end(rig)
+
+
+def _clash(rig, folder):
+    """The editor on b/x.txt with its folder the tree's, a/x.txt to be pasted
+    over it: the app, the taken path, what reads it, what pastes, and the
+    prompt as an expression."""
+    src, taken = _file(rig, folder + "/a/x.txt", "AAA\n"), _file(rig, folder + "/b/x.txt", "BBB\n")
+    asks = "root.find(Procedures.pane, 'objectName', 'editorClash')?.item"
+    _, app = _open(rig, taken)
+    rig.ipc("editor", "open", os.path.dirname(taken))
+    app.wait_probe("Procedures.root", os.path.dirname(taken), 10)
+
+    def text():
+        with open(taken) as f:
+            return f.read()
+
+    def paste():
+        app.probe("(Files.copy([%s], false), Files.paste(%s))" % (json.dumps(src), json.dumps(os.path.dirname(taken))))
+        app.wait_probe("%s?.open ?? false" % asks, True, 10)
+
+    return app, taken, text, paste, asks
+
+
+def check_a_path_typed_answers_no_clash(rig):
+    """A name taken is asked about while a folder is typed in the field over
+    the tree: the letters answer nothing, REPLACE's R least of all, and once
+    it is answered the field is back with what was typed, and the keys."""
+    field = "root.find(Procedures.pane, 'objectName', 'treePath')"
+    app = None
+    try:
+        app, taken, text, paste, asks = _clash(rig, "typed")
+        app.probe("Procedures.pane.showTree()")
+        # (all in one run of keys: between two the window has no keyboard,
+        # and the field goes as it loses the focus)
+        typing = threading.Thread(target=rig._wtype, args=(["-M", "ctrl", "-s", "25", "-k", "l", "-s", "25", "-m", "ctrl", "-s", "300", "-d", "60", "r" * 60],))
+        typing.start()
+        try:
+            app.wait_probe("%s?.text ?? ''" % field, lambda t: t.startswith("rr"), 5)
+            paste()
+        finally:
+            typing.join()
+        assert app.probe("%s.open" % asks) is True and text() == "BBB\n", "a path being typed answered it"
+        time.sleep(1)
+        typing = threading.Thread(target=rig._wtype, args=(["-k", "s", "-s", "600", "q", "-s", "2500"],))
+        typing.start()
+        try:
+            app.wait_probe("%s?.text ?? ''" % field, lambda t: re.fullmatch("r{2,59}q", t), 5)
+        finally:
+            typing.join()
+        assert app.probe("%s.open" % asks) is False and text() == "BBB\n"
+    finally:
+        if app:
+            app.probe("Files.copy([], false)")
+        _end(rig)
+
+
+def check_a_clash_gives_the_keys_back(rig):
+    """The keys go back to what had them: the text, after a name taken was
+    asked about and after the tree's job line was clicked, so a Delete then
+    is the text's and not the tree's, which would trash the file; and the
+    tree, when it was the tree."""
+    tree = "root.find(Procedures.pane, 'objectName', 'editorTree')"
+    strip = "root.find(Procedures.pane, 'objectName', 'editorJobs')"
+    app = None
+    try:
+        app, taken, text, paste, asks = _clash(rig, "back")
+
+        def skip():
+            time.sleep(1)
+            rig.key("s")
+            app.wait_probe("%s?.open ?? false" % asks, False, 10)
+
+        def deleted(want, after):
+            rig.key("Delete")
+            app.wait_probe(BUF + ".edit.text", want, 5)
+            assert os.path.exists(taken), "Delete after %s trashed the open file" % after
+
+        # (the tree lights the file open: what its Delete would take)
+        app.wait_probe("%s.rows[%s.current]?.path ?? ''" % (tree, tree), taken, 10)
+        app.probe("(%s.goTo(0, 0), Procedures.pane.focusEditor())" % BUF)
+        rig.type("z")
+        app.wait_probe(BUF + ".edit.text", "zBBB\n", 5)
+        paste()
+        skip()
+        deleted("zBB\n", "the prompt")
+        # the job line: UNDO, clicked
+        side = _file(rig, "back/side.txt")
+        moved = os.path.join(os.path.dirname(side), "moved.txt")
+        app.probe("Files.rename(%s, 'moved.txt')" % json.dumps(side))
+        rig.wait_for(lambda: os.path.exists(moved), 10, what="renamed")
+        app.wait_probe("%s?.shown && !%s.busy" % (strip, strip), True, 10)
+        rig.settle(0.5)
+        x, y = app.spot("objectName", "editorJobKey", top=strip)
+        wx, wy = _windows(rig)[0]["rect"][:2]
+        rig.click(wx + x, wy + y)
+        rig.wait_for(lambda: os.path.exists(side) and not os.path.exists(moved), 10, what="the rename undone")
+        deleted("zB\n", "the job line")
+        # and from the tree, to the tree
+        _file(rig, "back/b/y.txt")
+        app.wait_probe("%s.rows.length" % tree, 2, 10)
+        app.probe("(%s.setCurrent(0), Procedures.pane.showTree())" % tree)
+        rig.key("Down")
+        app.wait_probe("%s.current" % tree, 1, 5)
+        paste()
+        skip()
+        rig.key("Up")
+        app.wait_probe("%s.current" % tree, 0, 5)
+        assert text() == "BBB\n"
+    finally:
+        if app:
+            app.probe("Files.copy([], false)")
         _end(rig)
 
 

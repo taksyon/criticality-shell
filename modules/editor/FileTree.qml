@@ -88,8 +88,20 @@ FocusScope {
     // the editor's prompts: "rename", "newfile", "mkdir", "delete"
     signal ask(string what, var paths)
 
+    // the rows themselves have the keys, not a field in the head
+    readonly property bool listFocus: view.activeFocus
+
     function focusView(): void {
         view.forceActiveFocus();
+    }
+    // The keys back to a field in the head, which hid as it lost them (what
+    // was typed is still in it). False: it is neither of them.
+    function resume(item: var): bool {
+        if (item !== pathField && item !== seekField)
+            return false;
+        item.visible = true;
+        item.forceActiveFocus();
+        return true;
     }
     function url(p: string): string {
         return "file://" + p.split("/").map(encodeURIComponent).join("/");
@@ -670,6 +682,7 @@ FocusScope {
         SetField {
             id: pathField
 
+            objectName: "treePath"
             visible: false
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)

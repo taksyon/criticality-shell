@@ -412,6 +412,37 @@ FocusScope {
         else
             tree.focusView();
     }
+    // What has the keys, and what had them before the clash prompt or the
+    // tree's job line took them: those two give them back. (Both are there
+    // only while the editor is a process of its own.)
+    readonly property Item keysAt: Role.app ? Window.activeFocusItem : null
+    property Item keysBefore: null
+    onKeysAtChanged: if (!passing(keysAt))
+        keysBefore = keysAt
+    function within(top: var, item: var): bool {
+        for (let i = item; i; i = i.parent)
+            if (i === top)
+                return true;
+        return false;
+    }
+    // nothing to go back to: one of the two, or no more than a scope they
+    // are in
+    function passing(item: var): bool {
+        return !item || within(clash, item) || within(jobStrip, item) || within(item, clash);
+    }
+    function giveKeysBack(): void {
+        // (still being asked, or something else has taken the keys)
+        if (clash.item?.open || !passing(keysAt))
+            return;
+        const to = keysBefore;
+        if (to && tree.visible && tree.resume(to))
+            return;
+        // (gone since: its tab closed, say)
+        if (to?.visible)
+            to.forceActiveFocus();
+        else
+            focusEditor();
+    }
     // the tree out with the keys, in place of the search if that was there
     function showTree(): void {
         side = "tree";
@@ -2425,6 +2456,7 @@ FocusScope {
             FileTree {
                 id: tree
 
+                objectName: "editorTree"
                 visible: pane.side === "tree"
                 x: 1
                 y: 1
@@ -2457,7 +2489,7 @@ FocusScope {
                 x: 1
                 y: parent.height - 1 - height
                 width: body.treeRoom - 2
-                onDone: pane.focusSide()
+                onDone: pane.giveKeysBack()
             }
         }
         // drag for a wider tree
@@ -2737,7 +2769,9 @@ FocusScope {
         active: Role.app
 
         sourceComponent: ClashPrompt {
-            quiet: tree.activeFocus ? 0 : 700
+            // (not tree.activeFocus: that is true of the field a path is
+            // typed in too)
+            quiet: tree.listFocus ? 0 : 700
             fmt: QtObject {
                 function shortDir(p: string): string {
                     return Procedures.tilde(p);
@@ -2746,7 +2780,9 @@ FocusScope {
                     return Files.size(n);
                 }
             }
-            onAnswered: pane.focusSide()
+            // (answered, or its job cancelled some other way)
+            onOpenChanged: if (!open)
+                pane.giveKeysBack()
         }
     }
 

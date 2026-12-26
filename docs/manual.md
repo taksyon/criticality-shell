@@ -4500,8 +4500,11 @@ call editor`. What differs:
 - Files copied, moved and trashed in its tree are its own jobs, not Fuel
   handling's: a name that is already taken is asked about in the editor's
   window, and the line under the tree says what the job is doing, with
-  CANCEL while it runs and UNDO after. They are not in Fuel handling's job
-  list, and its UNDO does not take them back.
+  CANCEL while it runs and UNDO after. The keyboard then goes back to what
+  had it, the text or the tree; and asked while you type, the question takes
+  no letter for an answer until the keys have rested a moment. The
+  jobs are not in Fuel handling's job list, and its UNDO does not take them
+  back.
 
 `crit-shell ipc call app-host status` says whether it is running and has
 unsaved work, `crit-shell ipc call app-host stop editor` ends it (not with
