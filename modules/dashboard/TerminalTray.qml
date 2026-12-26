@@ -151,8 +151,10 @@ Item {
         Terminal {
             id: term
 
+            objectName: "trayTerm"
             width: Math.ceil(cellSize.width * root.columns)
             height: cellSize.height * root.rows
+            textureSize: Zoom.texture(term)
             font.family: root.face
             font.pixelSize: Math.max(6, Math.round(Config.terminal.fontSize * Tokens.font.scale))
             program: root.program

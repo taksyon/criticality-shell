@@ -7,7 +7,9 @@ zoom is kept by window in zoom.json across a restart. A pinch is the
 other of a browser's zooms (components/PinchLens.qml): it magnifies the
 picture about the pointer with nothing laid out again, never under life
 size, moved about in by two fingers, clicked, dragged and typed in where
-it is seen, and not kept. A Ctrl+plus the content takes for
+it is seen, and not kept; text is drawn at the size it is seen at, which
+is read off the pixels (the editor with its line numbers and terminal, the
+assistant, the reader). A Ctrl+plus the content takes for
 itself (the editor's text size) is not the window's; a tool window sized
 by the window keeps its content inside the zoomed stage; every text item
 of a zoomed window (a field, a combo, a spin box, a list's word, a
@@ -406,6 +408,158 @@ def check_a_magnified_window_is_worked_where_it_is_seen(rig):
     finally:
         _no_sheet(rig)
         rig.ipc("settings", "close")
+
+
+def _window_of(rig, key, title):
+    """The probe's word for an app's window, and where its picture starts
+    on the screen."""
+    win = "Zoom.open[%r]" % key
+    r = rig.wait_for(lambda: _rect(rig, title), 10, what="the window %r" % title)
+    rig.wait_probe("(%s ?? null) !== null" % win, True)
+    rig.move(4, rig.image().height - 4)
+    # (sway's border of 2 px, left of what the window draws)
+    return win, (r[0] + 2, r[1])
+
+
+def _patch(rig, win, item, at=(0, 0), size=(220, 90)):
+    """A piece of the item, in whole px of the window's stage at life size:
+    left, top, width, height."""
+    x, y, w, h = rig.probe("((s, i) => { const p = i.mapToItem(s, %d, %d); return [p.x, p.y, i.width - %d, i.height - %d]; })(%s.zoomStage, %s)"
+                           % (at[0], at[1], at[0], at[1], win, item))
+    return int(x), int(y), int(min(w, size[0])), int(min(h, size[1]))
+
+
+def _drawn(rig, win, corner, patch, power):
+    """The patch as it is on the screen, the window magnified `power` (a
+    whole number) times and moved to show it."""
+    x, y, w, h = patch
+    rig.probe("(w => { w.lens.by(%d / w.lens.power, Qt.point(0, 0)); w.lens.move(%d, %d); return true; })(%s)" % (power, power * (x - 10), power * (y - 10), win))
+    pan = rig.probe("(l => [l.power, l.panX, l.panY])(%s.lens)" % win)
+    assert pan[0] == power, pan
+    rig.settle(0.5)
+    left, top = corner[0] + power * x - round(pan[1]), corner[1] + power * y - round(pan[2])
+    got = rig.image((left, top, power * w, power * h))
+    assert (got.width, got.height) == (power * w, power * h), "the patch %r is not all on the screen at %d times" % (patch, power)
+    return got
+
+
+def _blown_up(small, large):
+    """How much of `large` is only `small` drawn 3 times as large: of the
+    pixels where a letter's edge is in `small`, the share whose block of
+    3 by 3 in `large` has the very same colour in its middle. A picture
+    stretched has it in all of them, whether it was smoothed or not;
+    letters drawn at that size have an edge a pixel wide, and it is seldom
+    there."""
+    edges = same = 0
+    for y in range(small.height - 1):
+        for x in range(small.width - 1):
+            p, right, below = small.pixel(x, y), small.pixel(x + 1, y), small.pixel(x, y + 1)
+            if max(abs(p[i] - q[i]) for q in (right, below) for i in range(3)) < 24:
+                continue
+            edges += 1
+            q = large.pixel(3 * x + 1, 3 * y + 1)
+            same += max(abs(p[i] - q[i]) for i in range(3)) <= 6
+    assert edges > 150, "no letters in the patch (%d edges)" % edges
+    return same / edges
+
+
+def _sharp(rig, win, corner, patches):
+    """Each patch ({its name: (left, top, width, height)}) magnified 3
+    times is drawn at that size, and is the picture it was once the pinch
+    is over. All are looked at before anything is said."""
+    was = {n: _drawn(rig, win, corner, p, 1) for n, p in patches.items()}
+    shares = {n: round(_blown_up(was[n], _drawn(rig, win, corner, p, 3)), 2) for n, p in patches.items()}
+    rig.shot("sharp-%s" % "-".join(sorted(patches)).replace(" ", "-"))
+    soft = {n: v for n, v in shares.items() if v > 0.8}
+    assert not soft, "blown up as a picture, not drawn larger (the share of its letters' edges): %r of %r" % (soft, shares)
+    left = {n: was[n].diff(_drawn(rig, win, corner, p, 1), 8) for n, p in patches.items()}
+    assert not any(left.values()), "not as they were once the pinch is over (pixels that differ): %r" % left
+    return ", ".join("%s %.2f" % kv for kv in shares.items())
+
+
+def check_a_pinched_editors_text_is_drawn_larger(rig):
+    """The editor's text, its line numbers and its terminal at three times
+    the size are drawn at that size, compared pixel by pixel with what
+    was there before the pinch: a TextEdit keeps the letters it has when
+    only its render type changes, and what C++ paints keeps its picture."""
+    path = os.path.join(rig.home, "sharp.py")
+    with open(path, "w") as f:
+        f.write("".join("def rod_%d(depth): return depth * %d + pumps[%d]\n" % (i, i, i) for i in range(1, 60)))
+    rig.write_state("zoom.json", {})
+    mark = rig.mark()
+    rig.ipc("editor", "open", path)
+    try:
+        rig.wait_probe("Procedures.pane !== null && Procedures.windowOpen", True, 8)
+        rig.probe("(Procedures.pane.vty.open = true)")
+        win, corner = _window_of(rig, "editor", "Procedures")
+        term = "root.find(Procedures.pane.vty, 'objectName', 'trayTerm')"
+        rig.wait_probe("(%s?.running ?? false)" % term, True, 10)
+        # (its cursor, which blinks, hidden)
+        rig.probe("%s.send(%s)" % (term, json.dumps("PS1=; clear; printf '\\033[?25l'; echo the rods go in; echo before the pumps stop\n")))
+        rig.settle(1.5)
+        edit, gutter = "Procedures.pane.buffer.edit", "root.find(%s.zoomStage, 'currentLine', 0)" % win
+        # (below the first line, whose tint and cursor are another matter)
+        return _sharp(rig, win, corner, {
+            "text": _patch(rig, win, edit, (4, 60)),
+            "line numbers": _patch(rig, win, gutter, (0, 60)),
+            "terminal": _patch(rig, win, term, (0, 0), (220, 40)),
+        })
+    finally:
+        rig.probe("(Procedures.pane.vty.open = false)")
+        rig.ipc("editor", "close")
+        assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
+
+
+def check_a_pinched_conversations_text_is_drawn_larger(rig):
+    """The same in the assistant's window: your own words, Claude's (the
+    Markdown), and a block of code in them."""
+    rig.write_state("zoom.json", {})
+    rig.probe("Assistant.chat.add('you', 'why do the rods go in before the pumps stop?')")
+    rig.probe("Assistant.chat.add('claude', %s)" % json.dumps("So that **the core** is cold `first`, and the pumps after.\n\n```python\nfor rod in rods: rod.insert(depth=100)\n```\n"))
+    mark = rig.mark()
+    rig.ipc("assistant-window", "open")
+    try:
+        rig.wait_probe("(Windows.keeper('assistant').window ?? null) !== null", True, 10)
+        win, corner = _window_of(rig, "assistant", rig.probe("Assistant.windowTitle"))
+        top = "%s.zoomStage" % win
+        rig.wait_for(lambda: rig.probe("root.find(%s, 'objectName', 'replyCode').height > 5" % top), 10, what="the reply laid out")
+        rig.settle(1)
+        return _sharp(rig, win, corner, {
+            "yours": _patch(rig, win, "root.find(%s, 'text', 'why do the rods go in before the pumps stop?')" % top),
+            "reply": _patch(rig, win, "root.find(%s, 'objectName', 'replyProse')" % top),
+            "code": _patch(rig, win, "root.find(%s, 'objectName', 'replyCode')" % top),
+        })
+    finally:
+        rig.ipc("assistant-window", "close")
+        rig.probe("Assistant.chat.reset()")
+        assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
+
+
+def check_a_pinched_readers_text_is_drawn_larger(rig):
+    """The same in the reader: the page, and the box the file is written
+    in."""
+    path = os.path.join(rig.home, "sharp.md")
+    with open(path, "w") as f:
+        f.write("The rods go in before the pumps stop.\n\nThe core is cold first, and the pumps go after it.\n")
+    rig.write_state("zoom.json", {})
+    mark = rig.mark()
+    rig.ipc("reader", "file", path)
+    try:
+        win, corner = _window_of(rig, "reader", "Document control")
+        top = "%s.zoomStage" % win
+        rig.wait_for(lambda: rig.probe("root.find(%s, 'objectName', 'replyProse').height > 5" % top), 10, what="the page laid out")
+        rig.settle(1)
+        said = _sharp(rig, win, corner, {"page": _patch(rig, win, "root.find(%s, 'objectName', 'replyProse')" % top)})
+        rig.probe("(Reader.editing = true)")
+        box = "root.find(%s, 'objectName', 'readerBox')" % top
+        rig.wait_probe("%s.visible" % box, True)
+        rig.settle(1)
+        # (the lines after the first, where the cursor is)
+        return said + ", " + _sharp(rig, win, corner, {"box": _patch(rig, win, box, (0, 0), (260, 70))})
+    finally:
+        rig.probe("(Reader.editing = false)")
+        rig.ipc("reader", "close")
+        assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
 
 
 @on_rig(config={"appearance": {"fontScale": 1.2}}, size=(1000, 700))

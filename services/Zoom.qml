@@ -51,6 +51,33 @@ Singleton {
         const w = item.QsWindow.window;
         return (w?.appZoom ?? 1) !== 1 || w?.magnified === true ? Text.CurveRendering : Text.NativeRendering;
     }
+    // The colour of a TextEdit's text, wherever its renderType is from here
+    // (`color: Zoom.ink(id, ...)`). A TextEdit keeps the letters it has
+    // drawn when only its render type changes, and a pinch, which lays
+    // nothing out again, changes nothing else: they were magnified as a
+    // picture until something was typed. A colour of its own makes it draw
+    // all of them again, so text from outlines has one, a hair (nothing a
+    // screen can show) less than solid. A TextInput and a Text draw theirs
+    // again by themselves.
+    function ink(edit: Item, colour: color): color {
+        return edit.renderType === TextEdit.NativeRendering ? colour : Qt.rgba(colour.r, colour.g, colour.b, colour.a * 0.9999);
+    }
+    // How large the picture of an item C++ paints (line numbers, a
+    // terminal) is where `item` is (`textureSize: Zoom.texture(id)`): as
+    // large as it is seen, or it would be magnified as it is. Nothing asked
+    // (its own size) while no window is zoomed. A pinch goes by a few steps
+    // of it, each painted once and drawn a little smaller, and a large item
+    // stops at some megapixels: a terminal paints all of itself each time.
+    function texture(item: Item): size {
+        const w = any && item ? item.QsWindow.window : null;
+        const power = w?.lens?.power ?? 1;
+        const larger = (w?.appZoom ?? 1) * ([1, 1.5, 2, 3, 4].find(s => s >= power) ?? 5);
+        const width = item?.width ?? 0, height = item?.height ?? 0;
+        if (larger === 1 || width < 1 || height < 1)
+            return Qt.size(0, 0);
+        const drawn = Math.min(larger, Math.max(1, Math.sqrt(6e6 / (width * height))));
+        return Qt.size(Math.round(width * drawn), Math.round(height * drawn));
+    }
     function factor(key: string): real {
         return factors[key] ?? 1;
     }

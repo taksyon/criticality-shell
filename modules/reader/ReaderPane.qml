@@ -303,7 +303,7 @@ Item {
                 height: Math.max(implicitHeight, editing.height - Tokens.t(32))
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
-                color: Colours.displayText
+                color: Zoom.ink(box, Colours.displayText)
                 selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                 selectedTextColor: Colours.displayText
                 font.family: Tokens.font.mono

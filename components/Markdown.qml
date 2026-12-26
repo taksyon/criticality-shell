@@ -203,7 +203,7 @@ Column {
             // (its words come from MarkdownInk below, never through
             // `text`: Qt's own way in takes HTML and fetches pictures)
             wrapMode: prose.part?.long ? TextEdit.WrapAnywhere : TextEdit.Wrap
-            color: root.ink
+            color: Zoom.ink(prose, root.ink)
             palette.link: root.elementInk.link
             font.family: root.face
             font.pixelSize: root.px
@@ -269,7 +269,7 @@ Column {
                 textFormat: TextEdit.RichText
                 text: !glass.part ? "" : lone.href !== "" ? "<div style=\"white-space:pre-wrap\"><a href=\"" + lone.href + "\">" + Highlight.esc(glass.part.text.trim()) + "</a></div>" : Highlight.html(glass.part.text, glass.part.lang, root.codeInk)
                 wrapMode: TextEdit.WrapAnywhere
-                color: Colours.displayText
+                color: Zoom.ink(codeText, Colours.displayText)
                 font.family: root.codeFace
                 font.pixelSize: root.codePx
                 renderType: Zoom.renderType(codeText)

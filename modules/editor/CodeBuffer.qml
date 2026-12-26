@@ -673,6 +673,7 @@ Item {
                 x: Tokens.t(4)
                 width: implicitWidth
                 height: parent.height
+                textureSize: Zoom.texture(gutter)
                 document: doc
                 contentY: flick.contentY
                 topPadding: edit.topPadding
@@ -823,7 +824,7 @@ Item {
                     font.family: Procedures.face
                     font.pixelSize: buffer.codePx
                     font.weight: Font.Normal
-                    color: Colours.displayText
+                    color: Zoom.ink(edit, Colours.displayText)
                     selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                     selectedTextColor: Colours.displayText
                     cursorDelegate: Rectangle {

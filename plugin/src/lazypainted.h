@@ -12,13 +12,21 @@
 // drawer full of charts cost a long frame at every sample. refresh() takes
 // update()'s place: hidden, it only notes that the picture is stale, and
 // the item repaints once when it is next shown.
+//
+// It paints again too when it is given another textureSize (a magnified
+// window's: Zoom.texture), which Qt alone would only take at the next
+// change.
 class LazyPaintedItem : public QQuickPaintedItem
 {
     Q_OBJECT
     QML_ANONYMOUS
 
 public:
-    using QQuickPaintedItem::QQuickPaintedItem;
+    explicit LazyPaintedItem(QQuickItem *parent = nullptr)
+        : QQuickPaintedItem(parent)
+    {
+        connect(this, &QQuickPaintedItem::textureSizeChanged, this, &LazyPaintedItem::refresh);
+    }
 
 protected:
     void refresh()

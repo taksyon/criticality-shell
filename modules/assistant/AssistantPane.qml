@@ -2593,7 +2593,7 @@ Item {
                         textFormat: TextEdit.PlainText
                         text: row.role === "you" ? row.body : ""
                         wrapMode: TextEdit.Wrap
-                        color: Colours.bright
+                        color: Zoom.ink(said, Colours.bright)
                         font.family: root.messageFace
                         font.pixelSize: root.messagePx
                         font.weight: Font.Medium
