@@ -241,19 +241,22 @@ printf '%s' "$out"`
     // kept, are the [from, to] seconds (from `start`) that stay: they are
     // joined end to end with no crossfade, so the copy is exactly as long
     // as they are, and each side of a join fades over 5 ms so that it
-    // does not click ([] keeps all of `length`).
-    function cutSound(file: string, start: real, length: real, fade: bool, mode: string, pieces: var): void {
+    // does not click ([] keeps all of `length`). `gain` turns the sound
+    // down, 0 (silence) to 1 (its own level, which no filter touches);
+    // it is worked out finer than any file is, and written back at the
+    // depth the file has.
+    function cutSound(file: string, start: real, length: real, fade: bool, mode: string, pieces: var, gain: real): void {
         if (soundCutter.running || !file || length <= 0)
             return;
         soundCutSource = file;
         const kept = (pieces ?? []).filter(p => p[1] > p[0]).map(p => p[0].toFixed(3) + ":" + p[1].toFixed(3)).join(" ");
-        soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask", kept];
+        soundCutter.command = ["sh", "-c", soundCutScript, "sound-trim", file, start.toFixed(3), length.toFixed(3), fade ? "1" : "0", mode || "ask", kept, gain >= 0 && gain < 1 ? gain.toFixed(6) : ""];
         soundCutter.running = true;
     }
 
     readonly property string soundCutScript: `
 command -v ffmpeg >/dev/null || exit 127
-src=$1 start=$2 len=$3 fade=$4 mode=$5 pieces=$6
+src=$1 start=$2 len=$3 fade=$4 mode=$5 pieces=$6 gain=$7
 [ -f "$src" ] || exit 2
 shown=$src
 [ "$mode" = self ] && src=$(readlink -f -- "$src")
@@ -322,11 +325,18 @@ case $rate in
 "" | *[!0-9]*) ;;
 *) enc="$enc -b:a $rate" ;;
 esac
-af=
+af= vol=
+if [ -n "$gain" ]; then
+    # (in the sound's own sample format after it: a 16 bit FLAC would come
+    # out at 24 bits)
+    fmt=$(ffprobe -v error -select_streams a:0 -show_entries stream=sample_fmt -of default=nw=1:nk=1 -i "$src" 2>/dev/null | head -n 1)
+    vol="volume=$gain:precision=double\${fmt:+,aformat=sample_fmts=$fmt}"
+    af="-af $vol"
+fi
 if [ "$fade" = 1 ]; then
     f=$(awk -v l="$len" 'BEGIN { f = l / 4; if (f > 0.5) f = 0.5; printf "%.3f", f }')
     at=$(awk -v l="$len" -v f="$f" 'BEGIN { printf "%.3f", l - f }')
-    af="-af afade=t=in:d=$f,afade=t=out:st=$at:d=$f"
+    af="-af \${vol:+$vol,}afade=t=in:d=$f,afade=t=out:st=$at:d=$f"
 fi
 tmp="$dir/.$stem-trim.$$$ext"
 pid=
@@ -337,7 +347,7 @@ if [ -n "$pieces" ]; then
     # the pieces that stay, each trimmed from its own copy of the sound
     # (atrim is exact to the sample), faded 5 ms at the joins, then end
     # to end, and FADE over the whole
-    graph=$(awk -v p="$pieces" -v fade="$fade" 'BEGIN {
+    graph=$(awk -v p="$pieces" -v fade="$fade" -v vol="$vol" 'BEGIN {
         n = split(p, s, " "); j = 0.005; total = 0
         g = "[0:a:0]asplit=" n
         for (i = 1; i <= n; i++) g = g "[s" i "]"
@@ -351,6 +361,7 @@ if [ -n "$pieces" ]; then
         g = g ";"
         for (i = 1; i <= n; i++) g = g "[p" i "]"
         g = g "concat=n=" n ":v=0:a=1"
+        if (vol != "") g = g "," vol
         if (fade == 1) {
             f = total / 4; if (f > 0.5) f = 0.5
             g = g sprintf(",afade=t=in:d=%.3f,afade=t=out:st=%.3f:d=%.3f", f, total - f, f)

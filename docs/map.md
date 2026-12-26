@@ -585,6 +585,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `RegexWindow.qml`: The regex tester: a regular expression (JavaScript's kind: the shell's own) tried on a text as either is typed
 - `ScratchWindow.qml`: The scratch pad: a text turned to or from base64 and URL encoding, or a piece of JSON laid out or packed (Instruments.convert)
 - `SoundTrimDeck.qml`: The sound trimmer's deck (SoundTrimWindow.qml): a sound file's waveform with a handle at each end
+- `SoundTrimLevel.qml`: The sound trimmer's volume slide (SoundTrimDeck.qml): a fader standing beside the waveform, its cap at the top for the sound's own level and at the ...
 - `SoundTrimPlayer.qml`: The sound trimmer's player (SoundTrimDeck.qml)
 - `SoundTrimWindow.qml`: THE SOUND TRIMMER: a sound file with its two ends cut off, and spans cut out of the middle if wanted
 - `Toolbox.qml`: The tool rack: a plate that floats up in the middle of the screen with the desk's small instruments on it, a key each: 1 SCREENSHOT the frozen ...

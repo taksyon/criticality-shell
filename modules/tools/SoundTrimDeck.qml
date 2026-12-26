@@ -19,7 +19,8 @@ import qs.components
 // SAVE writes <name>-trim beside the file and asks before it replaces one
 // (Instruments.cutSound). SAVE OVER cuts the file itself, once it has
 // asked, and then shows what is left of it. FADE fades the two ends in
-// and out.
+// and out. The slide beside the waveform (SoundTrimLevel.qml) turns the
+// sound down, from its own level to silence; the waveform sinks with it.
 //
 // The waveform is read once, by ffprobe and ffmpeg in a process of their
 // own, as the peaks of some hundreds of slices of the sound, so a long
@@ -27,7 +28,7 @@ import qs.components
 // (SoundTrimPlayer.qml): without Qt Multimedia only PLAY is missing.
 //   Space play, stop · Tab the other handle · ←/→ move it a tenth of a
 //   second (Shift: a second) · C clear the spans · R reset · F fade ·
-//   L loop · Ctrl+S save · Escape stops playing, or the question
+//   L loop · ↑/↓ the level · 0 its own level · Ctrl+S save · Escape stops playing, or the question
 Item {
     id: root
 
@@ -50,6 +51,12 @@ Item {
     // a loop's round to the start handle is asked for: positions at the
     // end handle until its seek takes are the old round's, not a new one
     property bool rounding: false
+    // How far the sound is turned down, in dB: 0 is its own level, and
+    // `silence` and under none at all. Never over 0: the player can't
+    // play a sound louder than it is, so a boost could not be heard here.
+    property real level: 0
+    readonly property real silence: -60
+    readonly property real gain: level <= silence ? 0 : Math.pow(10, level / 20)
     readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
     // the spans marked to be cut out, [from, to] in milliseconds, as they
     // were drawn (in any order, over each other, past the handles)
@@ -72,9 +79,9 @@ Item {
     readonly property real keptLength: outAt - inAt - cutLength
     // where playing ends: the end handle, or the start of a span up to it
     readonly property real playEnd: spans.length && spans[spans.length - 1][1] >= outAt ? spans[spans.length - 1][0] : outAt
-    // something to save: the ends cut, a span cut out, or a fade, and
-    // enough left
-    readonly property bool changed: (trimmed || fade || spans.length > 0) && keptLength >= least
+    // something to save: the ends cut, a span cut out, a fade, or the
+    // level turned down, and enough left
+    readonly property bool changed: (trimmed || fade || level < 0 || spans.length > 0) && keptLength >= least
     // the end of the last span skipped in this round of play: a seek that
     // lands short of it, as one in a compressed file may, plays on rather
     // than seeking again
@@ -106,6 +113,12 @@ Item {
 
     // (the question was about the cut as it then was)
     onFadeChanged: asking = false
+    onLevelChanged: {
+        clash = "";
+        asking = false;
+    }
+    // (heard at once, playing or not)
+    onGainChanged: sound()
     onCutsChanged: {
         clash = "";
         asking = false;
@@ -135,10 +148,35 @@ Item {
             setOut(outAt + ms);
     }
 
+    function setLevel(db: real): void {
+        level = db <= silence ? silence : Math.min(0, Math.round(db * 10) / 10);
+    }
+
+    // one step up or down: a dB, or three where the sound is faint and
+    // one would hardly be heard (`far`, 6)
+    function stepLevel(dir: int, far: bool): void {
+        const step = far ? 6 : level + (dir > 0 ? 0.5 : -0.5) > -24 ? 1 : 3;
+        setLevel(level + dir * step);
+    }
+
+    // the level as it is read: "-6 dB · 50%"
+    function levelText(): string {
+        return gain === 0 ? "SILENT" : (level === 0 ? "0" : level.toFixed(level % 1 ? 1 : 0)) + " dB · " + (gain < 0.1 ? (gain * 100).toFixed(1) : Math.round(gain * 100)) + "%";
+    }
+
+    // the player at the level and as far into the fade as it has come
+    function sound(): void {
+        if (!canPlay)
+            return;
+        const f = fadeLength, t = heard(at);
+        player.item.volume = gain * (fade && f > 0 ? Math.max(0, Math.min(1, t / f, (keptLength - t) / f)) : 1);
+    }
+
     function reset(): void {
         inAt = 0;
         outAt = total;
         cuts = [];
+        level = 0;
         clash = "";
         asking = false;
     }
@@ -169,7 +207,7 @@ Item {
         }
         passed = from;
         // (faded in, it begins silent)
-        player.item.volume = fade && fadeLength > 0 ? 0 : 1;
+        player.item.volume = fade && fadeLength > 0 ? 0 : gain;
         player.item.play(from);
     }
 
@@ -227,13 +265,14 @@ Item {
         clash = "";
         asking = false;
         saved = "";
-        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode, pieces());
+        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode, pieces(), gain);
     }
 
     // the file itself was cut: what is left of it is read and played, the
-    // handles at its ends, and no fade, which it now has
+    // handles at its ends, and no fade, which it now has, nor a level
     function again(): void {
         fade = false;
+        level = 0;
         held = "in";
         total = 0;
         peaks = [];
@@ -259,6 +298,10 @@ Item {
             nudge(shift ? -1000 : -100);
         else if (k === Qt.Key_Right && ready)
             nudge(shift ? 1000 : 100);
+        else if ((k === Qt.Key_Up || k === Qt.Key_Down) && ready)
+            stepLevel(k === Qt.Key_Up ? 1 : -1, shift);
+        else if (k === Qt.Key_0 && !(event.modifiers & Qt.ControlModifier) && ready)
+            level = 0;
         else if (k === Qt.Key_R && ready)
             reset();
         else if (k === Qt.Key_C && !(event.modifiers & Qt.ControlModifier) && cuts.length)
@@ -333,6 +376,7 @@ Item {
         saved = "";
         held = "in";
         cuts = [];
+        level = 0;
         inAt = 0;
         outAt = 0;
         look();
@@ -385,8 +429,7 @@ Item {
                 Qt.callLater(root.skip);
                 return;
             }
-            const f = root.fadeLength, t = root.heard(root.at);
-            player.item.volume = root.fade && f > 0 ? Math.max(0, Math.min(1, t / f, (root.keptLength - t) / f)) : 1;
+            root.sound();
         }
         // the end of the file, with the end handle there: round again
         function onEnded(): void {
@@ -463,7 +506,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 return root.total > 0 ? ms / root.total * width : 0;
             }
 
-            width: parent.width
+            width: parent.width - slide.width - Tokens.s(12)
             height: Math.max(Tokens.s(120), root.height - below.height - parent.spacing)
 
             Rectangle {
@@ -475,10 +518,14 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 id: wave
 
                 readonly property color tint: Colours.coolant
+                // the sound's own level, behind what is left of it
+                readonly property color under: Colours.alpha(Colours.coolant, 0.28)
+                readonly property real gain: root.gain
 
                 anchors.fill: parent
                 anchors.margins: Tokens.s(4)
                 onTintChanged: requestPaint()
+                onGainChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onPaint: {
@@ -490,13 +537,18 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     const step = Tokens.s(3), bar = Math.max(1, step - 1);
                     const n = Math.max(1, Math.floor(width / step));
                     const mid = height / 2;
-                    ctx.fillStyle = tint;
                     for (let i = 0; i < n; i++) {
                         const a = Math.floor(i * p.length / n), b = Math.max(a + 1, Math.floor((i + 1) * p.length / n));
                         let v = 0;
                         for (let j = a; j < b && j < p.length; j++)
                             v = Math.max(v, p[j]);
-                        const h = Math.max(1, v * height);
+                        if (gain < 1) {
+                            const own = Math.max(1, v * height);
+                            ctx.fillStyle = under;
+                            ctx.fillRect(i * step, mid - own / 2, bar, own);
+                        }
+                        const h = Math.max(1, v * height * gain);
+                        ctx.fillStyle = tint;
                         ctx.fillRect(i * step, mid - h / 2, bar, h);
                     }
                 }
@@ -679,6 +731,20 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     doing = "";
                 }
             }
+
+            // ---- the level ---------------------------------------------
+            SoundTrimLevel {
+                id: slide
+
+                anchors.left: parent.right
+                anchors.leftMargin: Tokens.s(12)
+                height: parent.height
+                enabled: root.ready && !Instruments.soundTrimBusy
+                level: root.level
+                silence: root.silence
+                onPicked: db => root.setLevel(db)
+                onStepped: dir => root.stepLevel(dir, false)
+            }
         }
 
         Column {
@@ -693,7 +759,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 spacing: Tokens.s(18)
 
                 Repeater {
-                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["CUT OUT", root.cutLength, "spans"], ["KEPT", root.keptLength, ""], ["OF", root.total, ""], ["AT", root.at, "playing"]]
+                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["CUT OUT", root.cutLength, "spans"], ["KEPT", root.keptLength, ""], ["OF", root.total, ""], ["LEVEL", root.levelText(), "level"], ["AT", root.at, "playing"]]
 
                     Row {
                         id: reading
@@ -713,8 +779,8 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                         Txt {
                             id: value
 
-                            text: root.ready ? Instruments.clock(reading.modelData[1]) : "--:--.-"
-                            color: reading.handle === "in" || reading.handle === "out" ? Colours.coolant : Colours.text
+                            text: !root.ready ? (reading.handle === "level" ? "--" : "--:--.-") : reading.handle === "level" ? reading.modelData[1] : Instruments.clock(reading.modelData[1])
+                            color: reading.handle === "level" && root.level < 0 || reading.handle === "in" || reading.handle === "out" ? Colours.coolant : Colours.text
                             font.family: Tokens.font.mono
 
                             MouseArea {
@@ -759,7 +825,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.fade = !root.fade
                 }
                 Key {
-                    enabled: root.trimmed || root.cuts.length > 0
+                    enabled: root.trimmed || root.cuts.length > 0 || root.level < 0
                     text: "RESET"
                     onClicked: root.reset()
                 }
@@ -822,7 +888,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 wrapMode: Text.WordWrap
                 label: true
                 color: root.clash || root.asking ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? WHAT IS CUT OFF CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · DRAG BETWEEN THE HANDLES CUTS A SPAN OUT (SHIFT: ONE MORE) · C CLEARS · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
+                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? " + (root.trimmed || root.cuts.length > 0 ? "WHAT IS CUT OFF" : "THE LEVEL IT HAS NOW") + " CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · DRAG BETWEEN THE HANDLES CUTS A SPAN OUT (SHIFT: ONE MORE) · C CLEARS · ↑ ↓ THE LEVEL · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
             }
         }
     }

@@ -4912,6 +4912,16 @@ START or END, lights the other. The readings give both ends, what is
 kept and the whole length. PLAY plays what is kept, from the start
 handle, with a playhead, and stops at the end handle.
 
+The upright slide to the right of the waveform is the volume: at the top
+the sound is at its own level, further down it is quieter, and at the
+bottom (OFF) silent. Drag it, press where you want it, turn the wheel
+over it or use the up and down arrows; a double click, or `0`, puts it
+back at the top. LEVEL reads how far down it is, in decibels and as a
+share (-6 dB · 50%). What plays is turned down at once, the waveform
+sinks with it (its own level stays behind, dim), and SAVE and SAVE OVER
+write the sound at that level, as finely as the file can hold. It only
+turns a sound down: left at the top, the sound is written as it is.
+
 To take something out of the middle as well, drag across it between the
 handles: the span is dimmed and struck through in amber, and is cut out
 when you save. A plain drag marks a span in place of the ones there
@@ -4936,8 +4946,10 @@ while it plays and it plays on to the end handle and stops.
 | ← → | move the lit handle a tenth of a second (with Shift, a second) |
 | L | LOOP on or off |
 | F | FADE on or off |
+| ↑ ↓ | the volume up, down by a decibel (three where it is faint; with Shift, six) |
+| 0 | the volume back at the sound's own level |
 | C | take back every span marked to cut out |
-| R | both handles back to the ends, and no spans |
+| R | both handles back to the ends, no spans, and the sound's own level |
 | Ctrl+S | SAVE |
 | Escape | stop playing, or put the question away |
 

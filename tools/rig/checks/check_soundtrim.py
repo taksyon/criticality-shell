@@ -10,7 +10,8 @@ said of another, the recordings' sound, a name with no ending, a folder
 it can't write in, and a relative path.
 
 The test sound is a tone made with ffmpeg in the rig's home: six seconds,
-loud but for a quiet second from 2 s to 3 s. The rig has no sound, so
+loud but for a quiet second from 2 s to 3 s. The volume slide is dragged
+and its level read back out of what is saved. The rig has no sound, so
 playing is checked by its state alone (the player runs, its position
 goes on, it stops at the end handle, or goes round with LOOP lit, and
 skips the spans cut out between the handles)."""
@@ -24,7 +25,7 @@ import subprocess
 import threading
 import time
 
-from rig import RigError, Skip
+from rig import RigError, Skip, on_rig
 
 RIG = {"group": "soundtrim"}
 
@@ -862,6 +863,159 @@ def check_play_skips_the_spans(rig):
             rig.probe("(d => { if (d) { d.loop = false; d.cuts = []; } })(%s)" % DECK)
         except RigError:
             pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def _slide_point(rig, db):
+    """Where on the screen the volume slide's cap is at `db`."""
+    at = rig.probe("(s => { const p = s.mapToItem(null, s.width / 4, s.yOf(%g)); return [p.x, p.y]; })(root.find(%s, 'objectName', 'soundTrimLevel'))" % (db, PANE))
+    x, y = _rect(rig)[:2]
+    return round(x + at[0]), round(y + at[1])
+
+
+def _kind(rig, path):
+    """The codec, sample format and bit depth of the file's sound."""
+    out = subprocess.run([_media_tool(rig, "ffprobe"), "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name,sample_fmt,bits_per_raw_sample",
+                          "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, timeout=20)
+    return out.stdout.split()
+
+
+def _saved_at(rig, path, level, start=1250):
+    """A copy of `path` from `start` ms, saved at `level` dB: its path."""
+    stem, ext = os.path.splitext(path)
+    out = stem + "-trim" + ext
+    if os.path.exists(out):
+        os.remove(out)
+    _deck(rig, "[d.setIn(%d), d.setLevel(%g), d.saved = '', d.save('ask')]" % (start, level))
+    rig.wait_for(lambda: _deck(rig, "d.saved") == out, 15, what="the copy at %g dB" % level)
+    return out
+
+
+def check_level_slide_turns_it_down(rig):
+    """The slide beside the waveform: dragged, stepped by the wheel and by
+    Up and Down, back at the top by a double click, 0 and RESET, and never
+    over the sound's own level. The player is turned down with it at once,
+    in the fade as well, the waveform sinks, and the readings say how far."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        assert _deck(rig, "[d.level, d.gain, d.changed]") == [0, 1, False]
+        rig.drag(_slide_point(rig, 0), _slide_point(rig, -12))
+        rig.wait_for(lambda: abs(_deck(rig, "d.level") + 12) < 0.6, 5, what="the slide dragged to -12 dB")
+        assert _deck(rig, "[d.changed, d.trimmed, d.inAt, d.cuts.length]") == [True, False, 0, 0], "the drag moved more than the level"
+        # the rail pressed brings the cap there, and the bottom is silence
+        rig.click(*_slide_point(rig, -60))
+        rig.wait_for(lambda: _deck(rig, "[d.level, d.gain]") == [-60, 0], 5, what="silence at the bottom")
+        assert rig.spot("text", "SILENT", top=PANE), "LEVEL does not read SILENT"
+        time.sleep(0.6)
+        x, y = _slide_point(rig, -24)
+        rig.click(x, y)
+        rig.pointer.click(x, y)
+        rig.wait_for(lambda: _deck(rig, "d.level") == 0, 5, what="a double click to put it back")
+        # the wheel, a dB a notch
+        rig.wheel(3)
+        rig.wait_for(lambda: _deck(rig, "d.level") == -3, 5, what="three notches down")
+        rig.wheel(-5)
+        rig.wait_for(lambda: _deck(rig, "d.level") == 0, 5, what="the wheel up, held at the sound's own level")
+        # the keys
+        _click_in(rig, win)
+        rig.key_until("Down", lambda: _deck(rig, "d.level") == -1, what="Down to take a dB off")
+        rig.key("shift+Down", "Up")
+        rig.wait_for(lambda: _deck(rig, "d.level") == -6, 5, what="Shift+Down and Up")
+        assert rig.spot("text", "-6 dB · 50%", top=PANE), "LEVEL does not read -6 dB"
+        assert _deck(rig, "d.inAt") == 0, "Down moved a handle"
+        rig.shot("soundtrim-level")
+        if _deck(rig, "d.canPlay"):
+            volume = PLAYER + "?.item?.volume"
+            assert abs(rig.probe(volume) - 0.501) < 0.01, "the player is at %r" % rig.probe(volume)
+            _deck(rig, "d.toggle()")
+            rig.wait_for(lambda: _deck(rig, "d.at > 300"), 10, what="it playing")
+            assert abs(rig.probe(volume) - 0.501) < 0.01, "playing, the player is at %r" % rig.probe(volume)
+            _deck(rig, "d.setLevel(-20)")
+            assert abs(rig.probe(volume) - 0.1) < 0.001, "the player did not follow at once: %r" % rig.probe(volume)
+            _deck(rig, "d.stop()")
+        rig.key("0")
+        rig.wait_for(lambda: _deck(rig, "d.level") == 0, 5, what="0 to put it back")
+        _deck(rig, "d.setLevel(-9)")
+        _press(rig, "RESET", lambda: _deck(rig, "d.level") == 0, "RESET to put it back")
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_level_is_written(rig):
+    """SAVE writes the sound at the slide's level, with a span cut out and
+    with FADE too, at the depth the file has; silence is silent; at its
+    own level the copy is the very one a cut made before the slide was
+    there; and SAVE OVER writes it in the file itself, the slide then back
+    at the top."""
+    path = _tone(rig)
+    _clear(path)
+    before = _sum(path)
+    ffmpeg = _media_tool(rig, "ffmpeg")
+    flac = os.path.join(_home(rig), "Music", "rig-level", "tone.flac")
+    os.makedirs(os.path.dirname(flac), exist_ok=True)
+    subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-y", "-i", path, "-sample_fmt", "s16", flac], check=True, timeout=30)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        _open_on(rig, path)
+        own = _peak(rig, path, 4, 1)
+        out = _saved_at(rig, path, 0)
+        plain = os.path.join(_home(rig), "plain.wav")
+        subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-y", "-ss", "1.250", "-i", path, "-t", "4.750", "-map", "0:a:0", "-map_metadata", "0", "-c:a", "pcm_s16le", plain], check=True, timeout=30)
+        assert _sum(out) == _sum(plain), "at its own level the copy is not the plain cut"
+        out = _saved_at(rig, path, -12)
+        assert abs(_peak(rig, out, 3, 1) - (own - 12)) < 0.1, (own, _peak(rig, out, 3, 1))
+        assert abs(_length(rig, out) - 4.75) < 0.01, _length(rig, out)
+        out = _saved_at(rig, path, -60)
+        assert _peak(rig, out, 0, 4) < -90, "silence reads %r dB" % _peak(rig, out, 0, 4)
+        _deck(rig, "[d.cuts = [[3000, 4000]], d.fade = true]")
+        out = _saved_at(rig, path, -6)
+        assert abs(_length(rig, out) - 3.75) < 0.01, _length(rig, out)
+        assert abs(_peak(rig, out, 2.2, 0.6) - (own - 6)) < 0.1, "with a span and a fade: %r" % _peak(rig, out, 2.2, 0.6)
+        assert _peak(rig, out, 3.72, 0.03) < own - 18, "no fade with the level"
+        assert _sum(path) == before, "the tone changed"
+
+        _open_on(rig, flac)
+        assert _deck(rig, "d.level") == 0, "the last file's level went on to this one"
+        out = _saved_at(rig, flac, -6, 0)
+        assert _kind(rig, out) == _kind(rig, flac), (_kind(rig, out), _kind(rig, flac))
+        _deck(rig, "[d.setLevel(-6), d.save('self')]")
+        rig.wait_for(lambda: _deck(rig, "d.saved") == flac and _deck(rig, "d.ready"), 20, what="the file saved over")
+        assert _deck(rig, "[d.level, d.changed]") == [0, False], _deck(rig, "[d.level, d.changed]")
+        assert abs(_peak(rig, flac, 4, 1) - (own - 6)) < 0.1, _peak(rig, flac, 4, 1)
+    finally:
+        _shut(rig)
+        _clear(path)
+        shutil.rmtree(os.path.dirname(flac), ignore_errors=True)
+    _errors(rig, mark)
+
+
+@on_rig(config={"appearance": {"fontScale": 1.2}}, size=(1000, 700))
+def check_level_slide_fits_a_small_window(rig):
+    """On a small screen at text scale 1.2 the slide and its marks stand
+    inside the window, clear of the waveform's end and of each other, and
+    a press on the rail lands on the level drawn there."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        _click_in(rig, win)
+        slide = "root.find(%s, 'objectName', 'soundTrimLevel')" % PANE
+        right, wide, wave = rig.probe("(s => { const p = s.mapToItem(null, s.width, 0), w = s.parent.mapToItem(null, s.parent.width, 0); return [p.x, %s.width, p.x - s.width - w.x]; })(%s)" % (PANE, slide))
+        assert right <= wide and wave > 4, "the slide ends at %r of %r, %r from the waveform" % (right, wide, wave)
+        marks = rig.probe("(s => { const out = []; for (const c of s.children) if (c.modelData !== undefined) { const t = c.children[1], p = t.mapToItem(s, 0, 0); out.push([p.x + t.width, p.y, p.y + t.height]); } return [s.width, out]; })(%s)" % slide)
+        assert len(marks[1]) == 6 and all(m[0] <= marks[0] + 0.5 for m in marks[1]), marks
+        assert all(a[2] <= b[1] + 6 for a, b in zip(marks[1], marks[1][1:])), "marks over each other: %r" % marks
+        rig.click(*_slide_point(rig, -12))
+        rig.wait_for(lambda: abs(_deck(rig, "d.level") + 12) < 0.6, 5, what="the rail pressed at -12 dB")
+        rig.shot("soundtrim-level-small")
+    finally:
         _shut(rig)
     _errors(rig, mark)
 
