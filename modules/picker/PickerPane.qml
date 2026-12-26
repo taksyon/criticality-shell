@@ -408,7 +408,7 @@ Item {
 
             x: Tokens.t(20)
             y: header.y + header.height + Tokens.t(14)
-            width: root.slim ? Tokens.t(46) : Tokens.t(190)
+            width: root.slim ? Tokens.t(46) : sideEdge.drawn
             height: foot.y - y - Tokens.t(12)
             color: Colours.display
             border.color: Colours.displayEdge
@@ -434,6 +434,22 @@ Item {
                 visible: !root.slim && preview.wanted && parent.height >= height + Tokens.t(120)
                 pane: root.here
             }
+        }
+
+        // its edge, to drag: a width of the picker's own
+        SideEdge {
+            id: sideEdge
+
+            visible: !root.slim
+            x: side.x + side.width
+            y: side.y
+            width: Tokens.t(12)
+            height: side.height
+            kept: Number(FilePicker.view.side) || 0
+            room: Math.min(Tokens.t(480), root.width - Tokens.t(52) - Tokens.t(380))
+            onChosen: width => FilePicker.keepView({
+                    side: width
+                })
         }
 
         // ---- the directory ---------------------------------------------------

@@ -290,28 +290,38 @@ Singleton {
     //@ if env("CRITICALITY_ROLE") !== "app"
     // ---- what the window remembers -----------------------------------------
     // Hidden files, list or grid, the sort and the folder of each pane, the
-    // terminal's height and the last folders visited, kept in
+    // terminal's height, the last folders visited and the places' width
+    // (`side`, in design px; 0 as it comes), kept in
     // $XDG_STATE_HOME/criticality/files.json. For all folders, not each.
     property var view: ({
             panes: [
                 {},
                 {}
             ],
-            recent: []
+            recent: [],
+            side: 0
         })
     readonly property int recentMost: Math.max(0, Math.min(20, Config.files?.recent ?? 8))
     function remember(side: int, what: var): void {
-        const v = {
+        const v = Object.assign({}, view, {
             panes: [Object.assign({}, view.panes?.[0] ?? {}), Object.assign({}, view.panes?.[1] ?? {})],
             recent: (view.recent ?? []).slice()
-        };
+        });
         Object.assign(v.panes[side], what);
         if (what.path && what.path !== "trash:" && what.path !== home)
             v.recent = [what.path].concat(v.recent.filter(p => p !== what.path)).slice(0, recentMost);
+        keep(v);
+    }
+    function keep(v: var): void {
         if (JSON.stringify(v) === JSON.stringify(view))
             return;
         view = v;
         viewFile.save(v);
+    }
+    function keepSide(width: real): void {
+        keep(Object.assign({}, view, {
+            side: width
+        }));
     }
     // (the shell's own: read at the start only, so an open pane doesn't
     // jump; written half a second after the last change)
@@ -327,7 +337,8 @@ Singleton {
             if (j && Array.isArray(j.panes))
                 root.view = {
                     panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
-                    recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 20) : []
+                    recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 20) : [],
+                    side: Number(j.side) > 0 ? Number(j.side) : 0
                 };
         }
     }

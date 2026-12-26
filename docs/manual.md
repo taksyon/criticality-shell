@@ -2425,9 +2425,11 @@ count), the XDG folders, the drives (**Casks**: every USB volume; a click on an 
 one mounts it and goes there, the eject key at the right of a mounted one
 unmounts it), GTK bookmarks (**Marked**) and the last folders visited
 (**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
+Drag the edge between the places and the panes to make them wider or narrower
+(a double click there puts them back); the width is kept.
 Under about 1000 (text-sized) pixels the places shrink to icons, and under
 about 640 only the pane the keys are in shows (Tab swaps). The window
-remembers each pane's folder, list or grid, the sort and hidden files
+remembers each pane's folder, list or grid, the sort, hidden files and that width
 (`$XDG_STATE_HOME/criticality/files.json`).
 
 A pane reads its folder off the shell's main thread, so a folder of tens of
@@ -2715,6 +2717,9 @@ typed in each of their fields.
   them. Files are told by their ending or, with none, by what is in them.
 - **CANCEL**, Ctrl+W or closing the window takes nothing. Escape never closes
   it: it puts away what is up and gives the list the keys. F1 lists the keys.
+
+The edge of the places is dragged as in the file manager, to a width the picker
+keeps for itself.
 
 It opens in the folder last taken from for the same purpose (a shot saved in
 one folder leaves the editor's alone), kept with its sort and size in

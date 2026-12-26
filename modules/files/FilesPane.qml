@@ -340,7 +340,7 @@ Item {
 
             x: root.margin
             y: header.y + header.height + Tokens.t(10)
-            width: root.slim ? Tokens.t(46) : Tokens.t(190)
+            width: root.slim ? Tokens.t(46) : sideEdge.drawn
             height: parent.height - y - prompt.height - dock.height - root.margin
             color: Colours.display
             border.color: Colours.displayEdge
@@ -380,6 +380,21 @@ Item {
                 visible: !root.slim && preview.wanted && parent.height >= height + (deck.visible ? deck.height : 0) + Tokens.t(120)
                 pane: root.here
             }
+        }
+
+        // its edge, to drag (not while it is icons). The panes keep some
+        // 300 of text-sized room each
+        SideEdge {
+            id: sideEdge
+
+            visible: !root.slim
+            x: side.x + side.width
+            y: side.y
+            width: Tokens.t(12)
+            height: side.height + dock.height
+            kept: Files.view.side ?? 0
+            room: Math.min(Tokens.t(480), root.width - root.margin * 2 - Tokens.t(620))
+            onChosen: width => Files.keepSide(width)
         }
 
         // ---- the two directories -------------------------------------------
