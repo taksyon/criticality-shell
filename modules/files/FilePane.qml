@@ -1613,8 +1613,9 @@ Item {
                         pane.setChosen({});
                     pane.anchor = i;
                 }
-                // (with Ctrl the row is marked or let go, the cursor on it or not)
-                if (pane.current !== i || (m & Qt.ControlModifier))
+                // (with Ctrl, and by a click in the picker, the row is marked
+                // or let go, the cursor on it or not)
+                if (pane.current !== i || (m & Qt.ControlModifier) || (pane.picker && !wasChosen))
                     Sounds.play("tick");
                 pane.current = i;
                 pane.sync();
@@ -1729,11 +1730,14 @@ Item {
                         pane.setChosen({});
                         return;
                     }
+                    // the picker: a tap marks the row as a click does
+                    const clicks = pane.picker && (pane.nChosen === 0 || pane.clickMarked);
+                    const marks = clicks ? pane.chosen[r.path] !== true : pane.nChosen > 0;
                     // (once anything is marked a tap marks the row or lets it
                     // go; the second of a double tap sounds below)
-                    if (pane.current !== i || (pane.nChosen > 0 && touchTap.tapCount < 2))
+                    if (pane.current !== i || (marks && touchTap.tapCount < 2))
                         Sounds.play("tick");
-                    if (pane.picker && (pane.nChosen === 0 || pane.clickMarked))
+                    if (clicks)
                         pane.clickMark(r.path);
                     else if (pane.nChosen > 0)
                         pane.toggle(r.path);

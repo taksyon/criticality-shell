@@ -12,10 +12,14 @@ import json
 import os
 import re
 import shutil
+import sys
 import threading
 import wave
 
 from rig import REPO, on_rig
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_picker as picker  # noqa: E402
 
 RIG = {"group": "sounds", "config": {"bar": {"side": "left", "persistent": True}, "osk": {"enabled": True}, "timer": {"enabled": True}}}
 
@@ -492,6 +496,30 @@ def check_files_presses(rig):
         _expect(rig, ["tick", "tick"], "a folder opened by a double click")
     finally:
         rig.ipc("files", "close")
+
+
+def check_picker_presses(rig):
+    """The file picker on the file manager's rows: a click marks the row, the
+    one the cursor is on already too, and each sounds once; the row that is
+    marked says nothing again."""
+    _ready(rig)
+    d = picker.folder(rig)
+    asker = picker.Asker(rig)
+    asker.ask(caller="pressed", folder=d)
+    _clear(rig)
+    here = rig.probe(picker.PANE + ".currentPath")
+    assert here and rig.probe(picker.PANE + ".nChosen") == 0, here
+    at = picker.row(rig, here)
+    rig.click(*at)
+    assert rig.probe(picker.PANE + ".chosen") == {here: True}
+    _expect(rig, ["tick"], "the row under the cursor marked", 0.5)
+    rig.click(*at)
+    _expect(rig, [], "the same row", 0.5)
+    rig.click(*picker.row(rig, os.path.join(d, "note.txt")))
+    _expect(rig, ["tick"], "another row", 0.5)
+    picker.press(rig, "pickerAccept")
+    assert asker.answer(1)["path"] == os.path.join(d, "note.txt")
+    _expect(rig, ["key-down"], "the key that takes it")
 
 
 def check_editor_presses(rig):
