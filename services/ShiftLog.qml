@@ -17,7 +17,7 @@ import qs.config
 //     "orders": [ { "id": "…", "title": "Replace the fan",
 //                   "description": "the bearing is gone",
 //                   "priority": "high", "estimate": "2 h",
-//                   "open": true,
+//                   "spent": "40 min", "open": true,
 //                   "created": 1797600000000, "closed": 0,
 //                   "changed": 1797600000000,
 //                   "summary": "",
@@ -55,8 +55,10 @@ import qs.config
 // "2 h" or "half a day"); all of them and its priority can be changed while
 // it hangs (the card's EDIT key). A cleared order can carry a summary,
 // what was done (written as it is cleared over IPC, or on the card's
-// REPORT afterwards): the report shows it with the time the order took,
-// from hung to cleared.
+// REPORT afterwards): the report shows it with the time the order hung
+// for, from hung to cleared, and its time to clear ("spent"): how long the
+// work itself took, which nothing here can know, so it is written in, free
+// text as the estimate is.
 //
 // Beside the dated log there is a page of free-form notes, kept as plain
 // text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
@@ -89,8 +91,13 @@ import qs.config
 //   crit-shell ipc call shiftlog summary <which> <text>
 //                                              an order's summary, cleared
 //                                              ones too ("" for none)
-//   crit-shell ipc call shiftlog report <which> its title, times, time
-//                                              taken and summary
+//   crit-shell ipc call shiftlog spent <which> <time>
+//                                              its time to clear: how long
+//                                              the work took ("40 min"; ""
+//                                              for none), cleared ones too
+//   crit-shell ipc call shiftlog report <which> its title, times, how long
+//                                              it hung, its time to clear
+//                                              and summary
 //   crit-shell ipc call shiftlog attach <which> <file>
 //                                              a picture file onto an open
 //                                              order (named as for clear)
@@ -139,8 +146,8 @@ Singleton {
 
     // { "2026-12-18": [ { id, at, text } ] }
     property var log: ({})
-    // [ { id, title, description, priority, estimate, open, created, closed,
-    //     changed, summary, shots } ]
+    // [ { id, title, description, priority, estimate, spent, open, created,
+    //     closed, changed, summary, shots } ]
     property var orders: []
     // the orders scrapped for good: [ { id, at } ], kept so a sync does not
     // bring one back from a machine that still has it
@@ -336,6 +343,7 @@ Singleton {
             description: String(description ?? "").trim(),
             priority: priorities.some(x => x.key === p) ? p : "normal",
             estimate: "",
+            spent: "",
             open: true,
             created: Date.now(),
             closed: 0,
@@ -366,8 +374,12 @@ Singleton {
             }));
         save();
     }
-    // the longest estimate kept ("2 h", "half a day")
+    // the longest estimate kept ("2 h", "half a day"), and time to clear
     readonly property int estimateLength: 24
+    // a time as it is kept: one line, no longer than that
+    function timeText(said: string): string {
+        return String(said ?? "").replace(/\s+/g, " ").trim().slice(0, estimateLength);
+    }
 
     // What an order's card can have changed: its title (an empty one is
     // not taken), its description, its priority, its estimate. `changes`
@@ -387,7 +399,7 @@ Singleton {
         if (priorities.some(x => x.key === changes?.priority) && changes.priority !== o.priority)
             next.priority = changes.priority;
         if (typeof changes?.estimate === "string") {
-            const e = changes.estimate.replace(/\s+/g, " ").trim().slice(0, estimateLength);
+            const e = timeText(changes.estimate);
             if (e !== (o.estimate ?? ""))
                 next.estimate = e;
         }
@@ -511,10 +523,22 @@ Singleton {
         });
         return true;
     }
-    // How long a cleared order took, from hung to cleared, as a plant's
+    // How long the work took, written on the order ("" takes it off);
+    // false as for setSummary
+    function setSpent(id: string, time: string): bool {
+        const o = orders.find(x => x.id === id);
+        const said = timeText(time);
+        if (!o || !changeable() || said === (o.spent ?? ""))
+            return false;
+        changeOrder(id, {
+            spent: said
+        });
+        return true;
+    }
+    // How long a cleared order hung, from hung to cleared, as a plant's
     // log would put it ("3 D 4 H", "2 H 10 MIN", "40 MIN"); "" for an
     // open one or one with no times.
-    function took(o: var): string {
+    function hungFor(o: var): string {
         if (!o || o.open || !(o.created > 0) || !(o.closed >= o.created))
             return "";
         const min = Math.floor((o.closed - o.created) / 60000);
@@ -816,6 +840,8 @@ Singleton {
                 description: typeof o.description === "string" ? o.description : "",
                 priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
                 estimate: typeof o.estimate === "string" ? o.estimate.slice(0, estimateLength) : "",
+                // (none in a file from before it was kept)
+                spent: typeof o.spent === "string" ? timeText(o.spent) : "",
                 open: o.open !== false,
                 created: created,
                 closed: closed,
@@ -1303,9 +1329,23 @@ Singleton {
             root.setSummary(found.order.id, text);
             return ((text ?? "").trim() === "" ? "summary taken off: " : "summary written: ") + found.order.title;
         }
-        // an order's report: its line, when it was hung and cleared, the
-        // time it took and its summary (a cleared one is named as for
-        // summary)
+        // an order's time to clear, how long the work itself took, as free
+        // text ("40 min", "2 h"; "" takes it off), shown on its cleared
+        // card's report; named as for summary
+        function spent(which: string, time: string): string {
+            const no = root.unread() || root.refused();
+            if (no)
+                return no;
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            root.setSpent(found.order.id, time);
+            const t = root.timeText(time);
+            return (t === "" ? "time to clear taken off: " : "time to clear " + t + ": ") + found.order.title;
+        }
+        // an order's report: its line, when it was hung and cleared, how
+        // long it hung for, its time to clear and its summary (a cleared one
+        // is named as for summary)
         function report(which: string): string {
             if (root.unread())
                 return root.unread();
@@ -1316,7 +1356,9 @@ Singleton {
             const at = ms => ms > 0 ? Qt.formatDateTime(new Date(ms), "yyyy-MM-dd hh:mm") : "-";
             const lines = [root.orderLine(o), "hung    " + at(o.created)];
             if (!o.open)
-                lines.push("cleared " + at(o.closed), "took    " + (root.took(o).toLowerCase() || "-"));
+                lines.push("cleared " + at(o.closed), "hung for " + (root.hungFor(o).toLowerCase() || "-"));
+            if (!o.open || o.spent)
+                lines.push("time to clear " + (o.spent || "-"));
             lines.push("", o.summary || "no summary");
             return lines.join("\n");
         }

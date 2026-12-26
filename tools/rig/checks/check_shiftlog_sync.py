@@ -66,7 +66,7 @@ def _world(rig, tag):
 
 
 def _order(oid, title, at, **more):
-    o = {"id": oid, "title": title, "description": "", "priority": "normal", "estimate": "", "open": True,
+    o = {"id": oid, "title": title, "description": "", "priority": "normal", "estimate": "", "spent": "", "open": True,
          "created": at, "closed": 0, "changed": at, "summary": "", "shots": []}
     o.update(more)
     return o
@@ -177,8 +177,8 @@ def check_sync_merges_two_machines_both_ways(rig):
     # the repo's file: the state file's format, keys in a fixed order
     text = _git(rig, w["bare"], "show", "main:" + FILE)
     assert text.endswith("}\n") and text == json.dumps(there, indent=1, ensure_ascii=False) + "\n", text
-    assert list(there["orders"][0]) == ["id", "title", "description", "priority", "estimate", "open", "created",
-                                        "closed", "changed", "summary", "shots"], there["orders"][0]
+    assert list(there["orders"][0]) == ["id", "title", "description", "priority", "estimate", "spent", "open",
+                                        "created", "closed", "changed", "summary", "shots"], there["orders"][0]
     subject = _git(rig, w["bare"], "log", "-1", "--format=%s", "main").strip()
     assert subject.startswith("shift log: sync from "), subject
     touched = _git(rig, w["bare"], "show", "--format=", "--name-only", "main").split()

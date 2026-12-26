@@ -41,7 +41,7 @@ import qs.modules.settings
 //     there is a title), with the description box under it
 //     (Ctrl+Enter there hangs it too; Tab goes between them). CLEAR TAG closes one and stamps
 //     when; a cleared card can be hung again, or held to scrap it for
-//     good, and its REPORT key opens what was done and how long it took
+//     good, and its REPORT key opens what was done and how long it hung
 //     (from hung to cleared), with a pencil to write that summary. A hanging card has a small SCRAP of its own, held too, for
 //     one hung by mistake.
 // Over the cards, TAGS and OVERVIEW: the overview has every order as a
@@ -123,6 +123,7 @@ Item {
             description: "",
             priority: "normal",
             estimate: "",
+            spent: "",
             open: true,
             created: 0,
             closed: 0,
@@ -238,14 +239,19 @@ Item {
     // in groups by what its title is about (ShiftLog.groupsOf)
     property string rackTab: "tags"
     // A cleared card's report, opened by its REPORT key (one at a time):
-    // what was done and how long it took. `summing`: the card whose
-    // summary is being written, kept here as `changing` is.
+    // what was done, how long it hung and how long the work took.
+    // `summing`: the card whose summary is being written, `timing` the one
+    // whose time to clear is, kept here as `changing` is.
     property string reading: ""
     property string summing: ""
     property string draftSummary: ""
+    property string timing: ""
+    property string draftSpent: ""
     function readReport(id: string): void {
         if (summing !== "")
             endSummary(false);
+        if (timing !== "")
+            endSpent(true, true);
         reading = reading === id ? "" : id;
         Sounds.play("tick");
     }
@@ -261,6 +267,20 @@ Item {
         if (save && id !== "" && ShiftLog.setSummary(id, draftSummary))
             Sounds.play("key-up");
         still.forceActiveFocus();
+    }
+    function beginSpent(o: var): void {
+        draftSpent = o.spent ?? "";
+        timing = o.id;
+        Sounds.play("tick");
+    }
+    // (`left`: for something else in the window, which keeps the keyboard)
+    function endSpent(save: bool, left: bool): void {
+        const id = timing;
+        timing = "";
+        if (save && id !== "" && ShiftLog.setSpent(id, draftSpent))
+            Sounds.play("key-up");
+        if (!left)
+            still.forceActiveFocus();
     }
     // the shot bar (a shot in hand) into view: it is part of the page
     function showShotBar(): void {
@@ -2287,9 +2307,10 @@ Item {
                         ShiftLog.removeOrder(card.job.id);
                     }
                 }
-                // a cleared one's report: what was done and the time it
-                // took (lit when a summary is written; a key with no word,
-                // to keep the row on one line in the narrowest card)
+                // a cleared one's report: what was done, the time it hung
+                // and the time the work took (lit when a summary is written;
+                // a key with no word, to keep the row on one line in the
+                // narrowest card)
                 SetButton {
                     objectName: "cardReport"
                     visible: !card.job.open
@@ -2297,7 +2318,7 @@ Item {
                     Accessible.name: "REPORT"
                     glyph: win.reading === card.job.id ? "expand_less" : "assignment_turned_in"
                     tone: (card.job.summary ?? "") !== "" ? Colours.coolant : Colours.label
-                    tip: "REPORT: what was done, and how long it took"
+                    tip: "REPORT: what was done, how long it hung and how long the work took"
                     onClicked: win.readReport(card.job.id)
                 }
                 // scrapping a cleared one is held, so a slip doesn't lose it
@@ -2314,8 +2335,8 @@ Item {
                 }
             }
             // ---- the report, under the keys: a readout on the glass, the
-            // time from hung to cleared and the summary, which its pencil
-            // opens to write
+            // time from hung to cleared, the summary, which its pencil
+            // opens to write, and the time to clear at the foot
             Loader {
                 active: !card.job.open && win.reading === card.job.id
                 visible: active
@@ -2336,14 +2357,14 @@ Item {
                         width: report.width - report.padX * 2
                         spacing: Tokens.t(6)
 
-                        // COMPLETION REPORT ........ TOOK 3 D 4 H  [pencil]
+                        // COMPLETION REPORT .... HUNG FOR 3 D 4 H  [pencil]
                         Item {
                             id: reportHead
 
                             // The time is what is read here: in a card too
                             // narrow for both, the heading gives way (REPORT)
                             // and the time is whole.
-                            readonly property bool tight: reportFull.implicitWidth + reportTook.implicitWidth + reportPen.width + Tokens.t(32) > width
+                            readonly property bool tight: reportFull.implicitWidth + reportAll.implicitWidth + reportPen.width + Tokens.t(32) > width
 
                             width: parent.width
                             height: Math.max(reportName.implicitHeight, reportPen.height)
@@ -2353,7 +2374,18 @@ Item {
                                 height: parent.height
                                 color: Colours.displayCoolant
                             }
-                            // (the long heading, only to measure it)
+                            // (the long heading and the time spread out,
+                            // only to measure them)
+                            Txt {
+                                id: reportAll
+
+                                visible: false
+                                text: reportHung.text
+                                label: true
+                                font.family: Tokens.font.mono
+                                font.pixelSize: Tokens.font.tiny
+                                font.letterSpacing: Tokens.font.tracking
+                            }
                             Txt {
                                 id: reportFull
 
@@ -2376,19 +2408,21 @@ Item {
                                 font.letterSpacing: Tokens.font.tracking
                             }
                             Txt {
-                                id: reportTook
+                                id: reportHung
 
-                                objectName: "cardTook"
+                                objectName: "cardHungFor"
                                 anchors.right: reportPen.left
                                 anchors.rightMargin: Tokens.t(8)
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.min(implicitWidth, reportPen.x - reportName.x - reportName.width - Tokens.t(24))
                                 elide: Text.ElideRight
-                                text: "TOOK " + (ShiftLog.took(card.job) || "-")
+                                text: "HUNG FOR " + (ShiftLog.hungFor(card.job) || "-")
                                 label: true
                                 color: Colours.displayHazard
                                 font.family: Tokens.font.mono
                                 font.pixelSize: Tokens.font.tiny
+                                // (closer set in the narrowest card: whole)
+                                font.letterSpacing: reportHead.tight ? 0 : Tokens.font.tracking
                             }
                             SetButton {
                                 id: reportPen
@@ -2506,6 +2540,16 @@ Item {
                                 tone: Colours.label
                                 onClicked: win.endSummary(false)
                             }
+                        }
+                        ClearTime {
+                            objectName: "cardClearTime"
+                            width: parent.width
+                            value: card.job.spent ?? ""
+                            writing: win.timing === card.job.id
+                            draft: win.draftSpent
+                            onBegin: win.beginSpent(card.job)
+                            onEdited: text => win.draftSpent = text
+                            onEnd: (save, left) => win.endSpent(save, left)
                         }
                     }
                 }

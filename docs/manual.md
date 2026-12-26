@@ -2141,7 +2141,7 @@ ringing.
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
   today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
   search <words> | clear <which> | done <which> <summary> | summary
-  <which> <text> | report <which> | sync | synced`, `:log <text>` and `:wo <text>` in the
+  <which> <text> | spent <which> <time> | report <which> | sync | synced`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
@@ -2161,14 +2161,20 @@ ringing.
   finished an order says what it fixed or built), and `summary <which>
   <text>` writes or changes it afterwards, on a cleared order too (`""`
   takes it off). `report <which>` prints its line, when it was hung and
-  cleared, the time it took and the summary. On a cleared card the
+  cleared, how long it hung for, its time to clear and the summary. On a
+  cleared card the
   **REPORT** key (a clipboard with a tick beside HANG TAG, lit cyan once
-  a summary is written) opens a COMPLETION REPORT under its keys: the
-  time it took from hung to cleared (TOOK 3 D 4 H), worked out from the
-  order's own times, and the summary. In a card too narrow for both the
-  heading is REPORT, and the time is whole. Its pencil opens the summary
-  to write: Ctrl+Enter or SAVE keeps it, Escape or CANCEL leaves it as
-  it was.
+  a summary is written) opens a COMPLETION REPORT under its keys: how
+  long the tag hung, from hung to cleared (HUNG FOR 3 D 4 H), worked out
+  from the order's own times, and the summary. In a card too narrow for
+  both the heading is REPORT, and the time is whole. Its pencil opens the
+  summary to write: Ctrl+Enter or SAVE keeps it, Escape or CANCEL leaves
+  it as it was. At the report's bottom right is the order's **TIME TO
+  CLEAR**, how long the work itself took, which only you know: click it
+  and write it (free text such as `40 min`). Enter keeps it, and so does
+  a click elsewhere in the window; Escape leaves it as it was. From a
+  terminal, `shiftlog spent <which> <time>` (`""` takes it off). It goes
+  with the order through a sync.
 
   Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
   broad view of every order as one line (its priority's colour, the
@@ -6621,8 +6627,9 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
 | `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least width and the clipboard's height, on the screen; on a 900 x 1440 one held to the width left, in the same shape |
 | `check_shiftlog.check_tabs_one_at_a_time` | WORK ORDERS, LOG and NOTES lie on one line in that order and one shows at a time, the work orders' boxes over the log's place and the cards where they were; a tab gives its box the keys, and another tab puts a search away |
-| `check_shiftlog.check_card_layout` | at the clipboard size, at 1130 x 810, at 900 x 600 and at the least size, the WORK ORDERS tab over the log's place and never beside it, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it took (whole, never cut) and the pencil one after another on a line of the readout |
-| `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it took; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
+| `check_shiftlog.check_card_layout` | at the clipboard size, at 1130 x 810, at 900 x 600 and at the least size, the WORK ORDERS tab over the log's place and never beside it, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it hung (whole, never cut) and the pencil one after another on a line of the readout |
+| `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
+| `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |
 | `check_shiftlog.check_one_page_and_groups_by_urgency` | the pane is one page (a wheel over a card takes the header and the log up with it, a sought card comes into view); the log's side is one height at every window size; lying down the cards hang in groups by urgency one under another, each a heading the page's width and its cards in rows (four to a row at 1700 wide, three at 1130, a row's cards one height), each heading with how many hang, a cleared card last in its group; standing up one to a row with no headings; a card's description in the labels' grey |

@@ -386,7 +386,7 @@ def check_order_scrap_held(rig):
 
 def check_order_summary(rig):
     """A cleared order's summary: written as it is cleared (`done`), changed
-    on a cleared order (`summary`), read with the time it took (`report`);
+    on a cleared order (`summary`), read with the time it hung (`report`);
     on the card its REPORT key opens a report with the time from hung to
     cleared and the summary, whose pencil writes it (Ctrl+Enter keeps it,
     Escape leaves it and the window)."""
@@ -397,10 +397,10 @@ def check_order_summary(rig):
         assert rig.ipc("shiftlog", "done", "o0", "new bearing, fan quiet") == "tag cleared: Replace the fan"
         rig.wait_probe("ShiftLog.orders.find(o => o.id === 'o0').open", False)
         assert rig.probe("ShiftLog.orders.find(o => o.id === 'o0').summary") == "new bearing, fan quiet"
-        # (the time it took is the order's own: closed set to 2 h 10 min on)
+        # (the time it hung for is the order's own: closed set to 2 h 10 min on)
         rig.probe("ShiftLog.changeOrder('o0', {closed: %d})" % (hung + (2 * 60 + 10) * 60000))
         out = rig.ipc("shiftlog", "report", "o0")
-        assert "took    2 h 10 min" in out and out.endswith("new bearing, fan quiet"), out
+        assert "hung for 2 h 10 min" in out and "time to clear -" in out and "took" not in out and out.endswith("new bearing, fan quiet"), out
         # cleared: no clearing again, but its summary can be written
         assert "no open work order" in rig.ipc("shiftlog", "done", "o0", "again")
         assert rig.ipc("shiftlog", "summary", "fan", "bearing replaced") == "summary written: Replace the fan"
@@ -411,7 +411,7 @@ def check_order_summary(rig):
         assert rig.probe("root.find(%s, 'objectName', 'cardReportBox')" % card) is None
         rig.click(*_at(rig, win, "cardReport", top=card))
         rig.wait_probe(PANE + ".reading", "o0")
-        rig.wait_probe("root.find(%s, 'objectName', 'cardTook').text" % card, "TOOK 2 H 10 MIN")
+        rig.wait_probe("root.find(%s, 'objectName', 'cardHungFor').text" % card, "HUNG FOR 2 H 10 MIN")
         assert rig.probe("root.find(%s, 'objectName', 'cardSummary').text" % card) == "bearing replaced"
         rig.click(*_at(rig, win, "cardSummaryEdit", top=card))
         rig.wait_probe(PANE + ".summing", "o0")
@@ -441,6 +441,84 @@ def check_order_summary(rig):
         rig.click(*_at(rig, win, "cardReport", top="root.find(%s, 'objectName', 'card-o0')" % PANE))
         rig.wait_probe(PANE + ".reading", "")
         assert rig.probe("ShiftLog.windowOpen") is True
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe(PANE + " && (%s.reading = '')" % PANE)
+        _shut(rig)
+
+
+def check_order_time_to_clear(rig):
+    """A cleared order's time to clear, how long the work took, apart from
+    how long the tag hung: at the report's bottom right, a click writes it
+    (Enter keeps it, Escape does not, leaving the line does), kept in the
+    file, set and taken off over IPC and in what `report` prints."""
+    hung = 1797900000000
+    _fresh(rig, [{"title": "Replace the fan", "created": hung, "closed": hung + 7800000, "open": False, "summary": "new bearing"},
+                 {"title": "Oil the door"}])
+    mark = rig.mark()
+    card = "root.find(%s, 'objectName', 'card-o0')" % PANE
+    spent = "ShiftLog.orders.find(o => o.id === 'o0').spent"
+    try:
+        # an order from before there was one reads as none
+        rig.wait_probe(spent, "")
+        win = _open(rig)
+        rig.click(*_at(rig, win, "cardReport", top=card))
+        rig.wait_probe(PANE + ".reading", "o0")
+        rig.wait_probe("root.find(%s, 'objectName', 'cardSpent').text" % card, "NOT WRITTEN")
+        got = _still(rig, lambda: rig.probe(BOXES_JS % (PANE, json.dumps(["cardReportBox", "cardSpentBox", "cardSummary", "cardHungFor"]), json.dumps("card-o0"))), "the report")
+        box, at = got["cardReportBox"], got["cardSpentBox"]
+        # its bottom right corner, under the summary
+        assert at[1] >= _bottom(got["cardSummary"]) and 0 <= box[0] + box[2] - (at[0] + at[2]) <= 20 and 0 <= _bottom(box) - _bottom(at) <= 20, got
+        rig.click(*_at(rig, win, "cardSpentBox", top=card))
+        rig.wait_probe(PANE + ".timing", "o0")
+        rig.settle(0.3)
+        rig.type("40 min")
+        rig.wait_probe(PANE + ".draftSpent", "40 min")
+        # another order changes under the writing (the cards made again)
+        rig.probe("ShiftLog.changeOrder('o1', {priority: 'high'})")
+        rig.settle(0.3)
+        rig.type("s")
+        rig.wait_probe(PANE + ".draftSpent", "40 mins")
+        rig.key("Return")
+        rig.wait_probe(PANE + ".timing", "")
+        rig.wait_probe(spent, "40 mins")
+        rig.wait_probe("root.find(%s, 'objectName', 'cardSpent').text" % card, "40 MINS")
+        rig.wait_for(lambda: [o.get("spent") for o in (rig.read_state("shiftlog.json") or {}).get("orders", []) if o["id"] == "o0"] == ["40 mins"], 5, what="the time to clear in the file")
+        # the time it hung is as it was
+        assert rig.probe("root.find(%s, 'objectName', 'cardHungFor').text" % card) == "HUNG FOR 2 H 10 MIN"
+        _keep(rig, "shiftlog-time-to-clear")
+        # Escape: as it was, and the window stays
+        rig.click(*_at(rig, win, "cardSpentBox", top=card))
+        rig.wait_probe(PANE + ".timing", "o0")
+        rig.settle(0.3)
+        rig.type("zzz")
+        rig.wait_probe(PANE + ".draftSpent", "40 minszzz")
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".timing", "")
+        assert rig.probe(spent) == "40 mins" and rig.probe("ShiftLog.windowOpen") is True
+        # left for something else in the window: kept
+        rig.click(*_at(rig, win, "cardSpentBox", top=card))
+        rig.wait_probe(PANE + ".timing", "o0")
+        rig.settle(0.3)
+        rig.key("ctrl+a")
+        rig.type("1 h")
+        rig.wait_probe(PANE + ".draftSpent", "1 h")
+        rig.click(*_at(rig, win, "cardSummaryEdit", top=card))
+        # (between two runs of wtype the window has no keyboard: it is seen
+        # to be left as the next key comes)
+        rig.settle(0.3)
+        rig.type("x")
+        rig.wait_probe(spent, "1 h")
+        rig.wait_probe("[%s.timing, %s.summing]" % (PANE, PANE), ["", "o0"])
+        rig.key("Escape")
+        # over IPC: on a cleared order, cut to its longest, taken off
+        assert rig.ipc("shiftlog", "spent", "fan", "half  a day") == "time to clear half a day: Replace the fan"
+        out = rig.ipc("shiftlog", "report", "o0")
+        assert "hung for 2 h 10 min\ntime to clear half a day\n" in out, out
+        rig.ipc("shiftlog", "spent", "o0", "x" * 40)
+        rig.wait_probe(spent + ".length", rig.probe("ShiftLog.estimateLength"))
+        assert rig.ipc("shiftlog", "spent", "o0", "") == "time to clear taken off: Replace the fan"
+        rig.wait_probe(spent, "")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe(PANE + " && (%s.reading = '')" % PANE)
@@ -1097,7 +1175,7 @@ def _layout(rig, size, scale):
     what = "%s at text scale %s" % (size or "the default size", scale)
     rig.write_config({"appearance": {"fontScale": scale}})
     rig.wait_probe("Config.appearance.fontScale", scale, 15)
-    # (the cleared one took 23 h 59 min: about the longest its report says)
+    # (the cleared one hung 23 h 59 min: about the longest its report says)
     _fresh(rig, [LONG, dict(CLEARED, closed=1797900000000 + (23 * 60 + 59) * 60000 + 5000)])
     rig.probe("Windows.forget('shiftlog')")
     if size:
@@ -1147,16 +1225,18 @@ def _layout(rig, size, scale):
     # order on one line of the readout
     rig.probe(PANE + ".readReport('o1')")
     rig.wait_probe(PANE + ".reading", "o1")
-    head = ["cardReportName", "cardTook", "cardSummaryEdit"]
+    head = ["cardReportName", "cardHungFor", "cardSummaryEdit"]
     got = _still(rig, lambda: _boxes(rig, head + ["cardReportBox"], "card-o1"), "the report")
     box = got["cardReportBox"]
     assert box and all(got[n] for n in head), (what, got)
     for a, b in zip(head, head[1:]):
         assert got[a][0] + got[a][2] <= got[b][0], "%s, the report: %s runs into %s: %s" % (what, a, b, got)
     assert got[head[0]][0] >= box[0] and got[head[-1]][0] + got[head[-1]][2] <= box[0] + box[2], (what, got)
-    took = "root.find(root.find(%s, 'objectName', 'card-o1'), 'objectName', 'cardTook')" % PANE
-    assert rig.probe("[%s.text, %s.width >= %s.implicitWidth - 0.5]" % (took, took, took)) == ["TOOK 23 H 59 MIN", True], \
+    took = "root.find(root.find(%s, 'objectName', 'card-o1'), 'objectName', 'cardHungFor')" % PANE
+    assert rig.probe("[%s.text, %s.width >= %s.implicitWidth - 0.5]" % (took, took, took)) == ["HUNG FOR 23 H 59 MIN", True], \
         "%s: the report's time is cut: %s" % (what, rig.probe("[%s.text, %s.width, %s.implicitWidth]" % (took, took, took)))
+    foot = _still(rig, lambda: _boxes(rig, ["cardReportBox", "cardSpentBox"], "card-o1"), "the report's foot")
+    assert foot["cardSpentBox"][0] >= box[0] and foot["cardSpentBox"][0] + foot["cardSpentBox"][2] <= box[0] + box[2], (what, foot)
     _keep(rig, "shiftlog-report-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
     rig.probe(PANE + ".readReport('o1')")
     rig.wait_probe(PANE + ".reading", "")
