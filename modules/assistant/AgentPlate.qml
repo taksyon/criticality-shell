@@ -23,12 +23,20 @@ Item {
     required property Item box
 
     objectName: "agentPop"
-    // where the key is, in the plate's space (read again as it
-    // opens, or as the pane changes size)
+    // counted on once the pane is laid out another way under it
+    property int laid: 0
+
+    function settle(): void {
+        laid++;
+    }
+
+    // where the key is, in the plate's space (read again as it opens, as
+    // the pane changes size, and once its keys have their new places)
     readonly property point at: {
         visible;
         width;
         height;
+        laid;
         return agentPop.key.mapToItem(agentPop, 0, 0);
     }
     readonly property real gap: Tokens.s(6)
@@ -36,6 +44,24 @@ Item {
     anchors.fill: parent
     visible: agentPop.pane.agentsOut && agentPop.pane.shown && !agentPop.pane.low
     z: 20
+
+    onHeightChanged: Qt.callLater(settle)
+    onWidthChanged: Qt.callLater(settle)
+    Connections {
+        target: agentPop.pane
+
+        function onDeskChanged(): void {
+            Qt.callLater(agentPop.settle);
+        }
+        function onLowChanged(): void {
+            Qt.callLater(agentPop.settle);
+        }
+        // (the column at the right has them now)
+        function onWorkShownChanged(): void {
+            if (agentPop.pane.workShown)
+                agentPop.pane.agentsOut = false;
+        }
+    }
 
     MouseArea {
         anchors.fill: parent

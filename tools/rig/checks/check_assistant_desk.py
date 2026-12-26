@@ -298,6 +298,31 @@ def check_the_left_column(rig):
         _tidy(rig)
 
 
+def check_the_agents_plate_follows_its_key(rig):
+    """The agents up in a low window's menu, and the window made taller:
+    their plate stands over its key, not over the box; where the right
+    column has them, the plate is gone."""
+    mark = rig.mark()
+    try:
+        flow(rig, "survey")
+        for w in (1000, 640):
+            _open(rig, 875, 510)
+            rig.probe("%s.toggleAgents()" % WINDOW)
+            assert _is(rig, "keysPage") == "agents", _is(rig, "keysPage")
+            sized(rig, w, 1000)
+            plate, key = box(rig, "agentPlate", WINDOW), box(rig, "agentKey", WINDOW)
+            assert plate and key, (w, plate, key)
+            assert 0 <= key["y"] - plate["y"] - plate["h"] < 12 and abs(plate["x"] - key["x"]) < 12, "%d: the plate %r is not over its key %r" % (w, plate, key)
+            rig.probe("%s.agentsOut = false" % WINDOW)
+        _open(rig, 875, 510)
+        rig.probe("%s.toggleAgents()" % WINDOW)
+        sized(rig, 1500, 900)
+        assert box(rig, "workColumn", WINDOW) and not box(rig, "agentPlate", WINDOW), "the agents said twice"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
 def check_what_is_under_way(rig):
     """The right column: the workflow with its stage, the files changed,
     each once with the last first; the AGENTS key puts it away and out
