@@ -2597,14 +2597,17 @@ Singleton {
             root.save();
         }
 
-        // one record of a job's journal, as the relay prints it:
-        // `<kind> <epoch ms> <text>` (services/assistant-host.py)
+        // One line of what the process prints: a record of a job's journal,
+        // or claude's own words where it is the shell's child. Timed.
         function record(line: string): void {
             const past = replaying;
             const from = Date.now();
             root.timing = true;
             try {
-                takeRecord(line);
+                if (proc.framed)
+                    takeRecord(line);
+                else
+                    take(line);
             } finally {
                 root.timing = false;
                 spent += Date.now() - from;
@@ -2629,6 +2632,8 @@ Singleton {
             spending = false;
             root.tellHeld((past ? "catching up (" : "taking the reply (") + key + ")", ms);
         }
+        // a record as the relay prints it: `<kind> <epoch ms> <text>`
+        // (services/assistant-host.py)
         function takeRecord(line: string): void {
             const b = line.indexOf(" ", 2);
             if (line[1] !== " " || b < 0)
@@ -3458,7 +3463,7 @@ Singleton {
                 // it is not for the conversation, which may be a new one)
                 onRead: line => {
                     if (!proc.ended)
-                        proc.framed ? ch.record(line) : ch.take(line);
+                        ch.record(line);
                 }
             }
             stderr: SplitParser {
@@ -4000,6 +4005,10 @@ Singleton {
         // (the shell alone keeps it, and what it holds is the truth: also
         // over one that could not be read and was mended)
         follow: false
+        // (written by flushLive, which says how long it took: with no wait
+        // here the file's own timer comes before it, unseen. The timer is
+        // for a write that has to be tried again.)
+        delay: 100
         onTaken: (value, outside) => outside ? root.saveLive() : root.start()
     }
 

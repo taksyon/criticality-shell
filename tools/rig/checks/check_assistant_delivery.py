@@ -859,6 +859,18 @@ def check_hold_is_logged(rig):
             times = [int(line.split(" ms: ")[0]) for line in lines]
             # (the same again only when it was longer than the last told)
             assert times[0] > 50 and times == sorted(set(times)), lines
+            # The small file as well, though nobody waits for it: written
+            # as any call from outside ends, before a timer can get to it
+            rig.probe("Assistant.heldTold = {}")
+            mark = len(rig.log_file())
+            rig.probe("""(function(c) {
+                c.job = {id: "slow", base: 0, first: "", sent: [], results: 0, seen: 0};
+                c.later = [{id: "u-1", shown: "zebra", said: "", pics: "", line: "z".repeat(3e7)}];
+                Assistant.saveLive();
+            })(Assistant.channel('codee'))""")
+            rig.wait_for(lambda: [line for line in held(rig, mark) if line.endswith(" ms: keeping what is under way")], 5, what="a line in the log: %s" % held(rig, mark))
+            rig.probe("(function(c) { c.job = null; c.later = []; Assistant.saveLive(); })(Assistant.channel('codee'))")
+            time.sleep(1)
             # Records are counted together, and what is within them is theirs
             rig.probe("Assistant.heldTold = {}")
             mark = len(rig.log_file())
@@ -869,4 +881,4 @@ def check_hold_is_logged(rig):
             assert len(held(rig, mark)) == 1 and held(rig, mark)[0].endswith(" ms: taking the reply (chat)"), held(rig, mark)
             assert "zebra" not in rig.log_file()
         finally:
-            rig.probe("(function(c) { c.clear(); c.opened = false; Assistant.save(); })(Assistant.channel('codee'))")
+            rig.probe("(function(c) { c.job = null; c.clear(); c.opened = false; Assistant.save(); })(Assistant.channel('codee'))")
