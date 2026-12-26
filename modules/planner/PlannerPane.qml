@@ -77,11 +77,12 @@ Item {
     }
 
     // what comes back with the window after a restart (AppWindow.shows):
-    // the day, the subscriptions' side, and an entry being written (not
-    // a feed's address, which can hold a key)
+    // the day (none for today, which it then goes on following past
+    // midnight), the subscriptions' side, and an entry being written (not a
+    // feed's address, which can hold a key)
     function leaves(): var {
         const c = {
-            day: selKey,
+            day: selKey === Agenda.todayKey ? "" : selKey,
             importing: importing
         };
         if (editing !== "")

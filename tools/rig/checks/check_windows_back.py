@@ -287,7 +287,7 @@ def _show(rig, g):
     set_("diff", ["ChannelCheck.show(%s, %s, '')" % (js(g["a"]), js(g["b"])), "ChannelCheck.unified = true"],
          ("[ChannelCheck.left, ChannelCheck.right, ChannelCheck.unified]", [g["a"], g["b"], True]))
     set_("pdf", ["PdfReader.show(%s)" % js(g["pdf"])], ("PdfReader.path", g["pdf"]), ("PdfReader.phase", "ready"))
-    set_("settings", [p["settings"] + ".go('sounds')"], (p["settings"] + ".here.id", "sounds"))
+    set_("settings", [p["settings"] + ".go('appearance')", p["settings"] + ".details = false"], ("(x => [x.here.id, x.details])(%s)" % p["settings"], ["appearance", False]))
     set_("calendar", ["%s.pick(%s)" % (p["calendar"], js(day)), "%s.begin('')" % p["calendar"], "%s.takes(Object.assign(%s.leaves(), { form: { id: 'new', day: %s, title: 'Outage, week 2', time: '08:30', repeat: 'weekly', remind: 60 } }))" % (p["calendar"], p["calendar"], js(day))],
          (p["calendar"] + ".selKey", day), ("(f => [f.id, f.title, f.time, f.repeat, f.remind])(%s.leaves().form)" % p["calendar"], ["new", "Outage, week 2", "08:30", "weekly", 60]))
     set_("shiftlog", ["ShiftLog.show(ShiftLog.shift(%s, -3), 'orders')" % js(today), "%s.beginOrder(ShiftLog.orders.find(o => o.id === %s))" % (p["shiftlog"], js(order)),
@@ -320,6 +320,8 @@ def _show(rig, g):
     rig.probe("(%s.takes({ down: 0.4, along: 0 }), 1)" % p["diff"])
     rig.probe("(%s.takes({ page: 4, into: 0.25, fit: 'free', zoomed: 1.5 }), 1)" % p["pdf"])
     want["reader"].append(("Math.abs(%s.leaves().read - 0.5) < 0.03" % p["reader"], True))
+    rig.probe("(%s.takes(Object.assign(%s.leaves(), { down: 0.3 })), 1)" % (p["settings"], p["settings"]))
+    want["settings"].append(("Math.abs(%s.leaves().down - 0.3) < 0.03" % p["settings"], True))
     want["diff"].append(("Math.abs(%s.leaves().down - 0.4) < 0.03" % p["diff"], True))
     want["pdf"] += [(p["pdf"] + ".topAt.page", 4), ("Math.abs(%s.topAt.into - 0.25) < 0.05" % p["pdf"], True), ("[%s.fit, %s.zoomed]" % (p["pdf"], p["pdf"]), ["free", 1.5])]
     rig.wait_probe(p["pdf"] + ".wanted", None, 5)

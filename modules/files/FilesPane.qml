@@ -219,11 +219,11 @@ Item {
             const to = String(c.panes?.[i]?.path ?? "");
             if (to === "trash:" || (to.startsWith("/") && FileFacts.exists(to)))
                 p.go(to, true, String(c.panes[i].at ?? ""));
-            else
-            // (gone since: not an empty pane on nothing)
-            if (!FileFacts.exists(p.path))
-                p.go(Files.home, false, "");
         }
+        // (gone since: not an empty pane on nothing)
+        for (const p of panes)
+            if (p.path !== "trash:" && !FileFacts.exists(p.path))
+                p.go(Files.home, false, "");
         activeSide = c.side === 1 ? 1 : 0;
         here.focusView();
     }

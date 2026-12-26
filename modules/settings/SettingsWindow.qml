@@ -130,12 +130,13 @@ AppWindow {
 
         // what comes back with the window after a restart (AppWindow.shows):
         // the page and how far down it is, by the section's name, as a new
-        // build may have others
+        // build may have others, and whether the details are out
         function leaves(): var {
             return {
                 section: all ? "all" : here.id,
                 page: page,
                 query: query,
+                details: details,
                 down: downAt.at
             };
         }
@@ -143,6 +144,7 @@ AppWindow {
             go(String(c.section ?? ""));
             page = all ? 0 : Math.max(0, Math.min(here.pages.length - 1, Number(c.page) || 0));
             search.text = String(c.query ?? "");
+            details = c.details !== false;
             downAt.go(Number(c.down));
         }
         ScrollBack {
