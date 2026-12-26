@@ -97,17 +97,17 @@ Singleton {
     }
 
     function label(m: int): string {
-        return m === 0 ? "OFF" : m < 0 ? "∞" : m < 60 ? m + "M" : (m / 60) + "H";
+        return m === 0 ? "Off" : m < 0 ? "∞" : m < 60 ? m + "m" : (m / 60) + "h";
     }
 
-    // what's left, e.g. "1:24" (h:mm) or "12M"
+    // what's left, e.g. "1:24 left" (h:mm) or "12m left"
     function remaining(now: real): string {
         if (minutes === 0)
-            return "OFF";
+            return "Off";
         if (minutes < 0)
-            return "UNTIL OFF";
+            return "Until off";
         const left = Math.max(0, Math.ceil((until - now) / 60000));
-        return left >= 60 ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " LEFT" : left + "M LEFT";
+        return left >= 60 ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : left + "m left";
     }
 
     // (its interval set by arm())
