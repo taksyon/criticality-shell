@@ -182,7 +182,8 @@ private:
     QList<Chip> m_chips;
     double m_chipsAt = -1;
     QHash<QString, double> m_touched;        // a resting card, when read
-    QHash<QString, QPair<Group, QString>> m_cards; // what it said then
+    QHash<QString, QVariantMap> m_told; // m_helpers as each card's last read had it
+    QHash<QString, QPair<QList<Group>, QString>> m_cards; // what it said then
     QHash<QString, QList<Sensor>> m_chipKept;
     QHash<QString, QPair<double, double>> m_seen; // a sensor's lowest and highest
     QHash<QString, QVariantMap> m_helpers;

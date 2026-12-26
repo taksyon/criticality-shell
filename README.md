@@ -265,6 +265,10 @@ flicker of bad signal before they lock on.
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do.
   ([manual](docs/manual.md#penetrations-the-hardware-window))
+- **Parameter display**: a system monitor with a tab each for CPU, memory,
+  GPU, disks, network, power and sensors: every figure the kernel gives, with
+  its history. A sleeping GPU is left asleep.
+  ([manual](docs/manual.md#parameter-display-the-system-monitor))
 - **Sequence of events**: the system journal live, filtered by unit,
   priority or text, with a hold.
   ([manual](docs/manual.md#sequence-of-events-the-journal))

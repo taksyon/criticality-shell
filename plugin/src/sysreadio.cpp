@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace sysread {
 
@@ -23,6 +24,17 @@ static const QString Degrees = QStringLiteral("°C");
 static QString linkName(const QString &path)
 {
     return QFileInfo(QFileInfo(path).symLinkTarget()).fileName();
+}
+
+// why an Intel GPU is held back, in words (xe's reason_*)
+static QString heldBy(const QString &reason)
+{
+    static const QHash<QString, QString> words{
+        {QStringLiteral("pl1"), QStringLiteral("long-term power limit")},     {QStringLiteral("pl2"), QStringLiteral("short-term power limit")},
+        {QStringLiteral("pl4"), QStringLiteral("peak power limit")},          {QStringLiteral("thermal"), QStringLiteral("heat")},
+        {QStringLiteral("prochot"), QStringLiteral("processor hot")},         {QStringLiteral("ratl"), QStringLiteral("average heat")},
+        {QStringLiteral("vr_thermalert"), QStringLiteral("regulator's heat")}, {QStringLiteral("vr_tdc"), QStringLiteral("regulator's current")}};
+    return words.value(reason, reason);
 }
 
 // ---- GPUs -------------------------------------------------------------------
@@ -50,6 +62,9 @@ void Reader::gpu()
         Group g{.key = key, .title = name + QStringLiteral(" · ") + id, .unit = Pct, .top = 100};
         const QString driver = linkName(dir + QStringLiteral("/driver"));
         g.tag = driver.isEmpty() ? QStringLiteral("NO DRIVER") : driver.toUpper();
+        Group clocks{.key = key + QStringLiteral(".clocks"), .title = QStringLiteral("CLOCKS"), .tag = id, .unit = Hertz};
+        Group parts{.key = key + QStringLiteral(".parts"), .title = QStringLiteral("ENGINES"), .tag = id, .unit = Pct, .top = 100};
+        Group facts{.key = key + QStringLiteral(".facts"), .title = QStringLiteral("SENSORS AND LINK"), .tag = id, .unit = Degrees, .top = 100};
 
         if (asleep(dir)) {
             g.note = QStringLiteral("Asleep. It is not read, as reading would wake it");
@@ -58,25 +73,36 @@ void Reader::gpu()
             put(g);
             continue;
         }
-        if (!due(device)) {
+        // (what nvidia-smi has said since is shown at once: it is had
+        // without another look at the card)
+        const QVariantMap told = m_helpers.value(id);
+        const bool news = nvidia && m_told.value(id) != told;
+        m_told.insert(id, told);
+        if (!due(device) && !news) {
             // read a moment ago, and it may want to sleep: as it was then
             m_keep.insert(key);
             const auto kept = m_cards.constFind(id);
             if (kept != m_cards.constEnd()) {
                 over.add(id, name, kept->second);
                 over.traces.append({busyKey, name.toLower()});
-                put(kept->first);
+                for (const Group &was : kept->first)
+                    put(was);
             }
             continue;
         }
 
         double busy = qQNaN();
-        const auto count = [&](const QString &row, const QString &label, const QString &file, const QString &unit, double scale = 1) {
-            bool ok = false;
-            const double v = number(file, &ok) * scale;
-            if (ok)
-                g.add(row, label, say(v, unit));
-            return ok ? v : qQNaN();
+        // a clock: in the chart too, unless it is only a limit
+        const auto clock = [&](const QString &row, const QString &label, double mhz, bool limit = false) {
+            if (std::isnan(mhz))
+                return;
+            const QString k = key + QLatin1Char('.') + row;
+            // (a part powered down has no clock)
+            clocks.add(row, label, mhz > 0 ? say(mhz, Hertz) : QStringLiteral("asleep"));
+            if (limit)
+                return;
+            point(k, mhz);
+            clocks.traces.append({k, label.toLower()});
         };
         const auto filled = [&](const QString &row, const QString &label, double held, double all) {
             if (all > 0) {
@@ -103,11 +129,11 @@ void Reader::gpu()
             for (const auto &[file, label] : {std::pair{"pp_dpm_sclk", "CORE CLOCK"}, std::pair{"pp_dpm_mclk", "MEMORY CLOCK"}, std::pair{"pp_dpm_fclk", "FABRIC CLOCK"}}) {
                 for (const QByteArray &line : slurp(dir + QLatin1Char('/') + QLatin1String(file)).split('\n'))
                     if (line.trimmed().endsWith('*'))
-                        g.add(QLatin1String(file), QLatin1String(label), QString::fromLatin1(line.mid(line.indexOf(':') + 1).simplified()).remove(QLatin1Char('*')).trimmed().replace(QStringLiteral("Mhz"), QStringLiteral(" MHz")));
+                        clock(QLatin1String(file), QLatin1String(label), line.mid(line.indexOf(':') + 1).simplified().split('M').first().toDouble());
             }
             const QString level = word(dir + QStringLiteral("/power_dpm_force_performance_level"));
             if (!level.isEmpty())
-                g.add(QStringLiteral("level"), QStringLiteral("CLOCKS SET BY"), level);
+                clocks.add(QStringLiteral("level"), QStringLiteral("SET BY"), level);
         } else if (intel) {
             // xe: each GT's clock and the time it slept
             for (const QString &tile : dirs(dir, QStringLiteral("tile*"))) {
@@ -125,16 +151,15 @@ void Reader::gpu()
                         }
                     }
                     // (not cur_freq, which holds the GT awake to answer)
-                    const double now = count(row + QStringLiteral(".mhz"), label + QStringLiteral(" CLOCK"), d + QStringLiteral("/freq0/act_freq"), Hertz);
-                    if (!std::isnan(now))
-                        count(row + QStringLiteral(".max"), label + QStringLiteral(" UP TO"), d + QStringLiteral("/freq0/max_freq"), Hertz);
+                    clock(row + QStringLiteral(".mhz"), label, number(d + QStringLiteral("/freq0/act_freq")));
+                    clock(row + QStringLiteral(".max"), label + QStringLiteral(" UP TO"), number(d + QStringLiteral("/freq0/max_freq")), true);
                     const QString held = word(d + QStringLiteral("/freq0/throttle/status"));
                     if (!held.isEmpty()) {
                         QStringList why;
                         if (held != QLatin1String("0"))
                             for (const QString &f : QDir(d + QStringLiteral("/freq0/throttle")).entryList({QStringLiteral("reason_*")}, QDir::Files))
                                 if (word(d + QStringLiteral("/freq0/throttle/") + f) == QLatin1String("1"))
-                                    why.append(f.mid(7));
+                                    why.append(heldBy(f.mid(7)));
                         g.add(row + QStringLiteral(".held"), label + QStringLiteral(" HELD BACK"), held == QLatin1String("0") ? QStringLiteral("no") : why.isEmpty() ? QStringLiteral("yes") : why.join(QStringLiteral(", ")), held == QLatin1String("0") ? 0 : 1);
                     }
                 }
@@ -151,14 +176,13 @@ void Reader::gpu()
                         if (!std::isnan(v))
                             busy = std::isnan(busy) ? v : std::max(busy, v);
                     }
-                    count(gt + QStringLiteral(".mhz"), gt.toUpper() + QStringLiteral(" CLOCK"), d + QStringLiteral("/rps_act_freq_mhz"), Hertz);
-                    count(gt + QStringLiteral(".max"), gt.toUpper() + QStringLiteral(" UP TO"), d + QStringLiteral("/rps_max_freq_mhz"), Hertz);
+                    clock(gt + QStringLiteral(".mhz"), gt.toUpper(), number(d + QStringLiteral("/rps_act_freq_mhz")));
+                    clock(gt + QStringLiteral(".max"), gt.toUpper() + QStringLiteral(" UP TO"), number(d + QStringLiteral("/rps_max_freq_mhz")), true);
                 }
             }
         }
 
         // ---- what a program of the driver's says (Telemetry runs them)
-        const QVariantMap told = m_helpers.value(id);
         const auto from = [&](const char *k) {
             bool ok = false;
             const double v = told.value(QLatin1String(k), -1.0).toDouble(&ok);
@@ -167,29 +191,38 @@ void Reader::gpu()
         if (nvidia) {
             if (std::isnan(from("busy"))) {
                 g.add(QStringLiteral("state"), QStringLiteral("STATE"), QStringLiteral("awake"));
-                g.note = QStringLiteral("nvidia-smi has said nothing of it yet");
+                g.note = driver == QLatin1String("nvidia") ? QStringLiteral("nvidia-smi has said nothing of it yet") : QStringLiteral("Only NVIDIA's own driver tells more of it");
             } else {
                 share(QStringLiteral("busy"), QStringLiteral("BUSY"), busy = from("busy"));
                 if (!std::isnan(from("memBusy")))
                     share(QStringLiteral("membusy"), QStringLiteral("MEMORY BUSY"), from("memBusy"));
                 filled(QStringLiteral("vram"), QStringLiteral("ITS MEMORY"), from("vramUsed"), from("vramTotal"));
                 g.title = told.value(QStringLiteral("name")).toString() + QStringLiteral(" · ") + id;
-                const struct {
-                    const char *k, *label, *unit;
-                } facts[] = {{"mhz", "CORE CLOCK", "MHz"}, {"memMhz", "MEMORY CLOCK", "MHz"}, {"temp", "TEMPERATURE", "°C"}, {"watts", "POWER", "W"}, {"fan", "FAN", "%"}};
-                for (const auto &f : facts)
-                    if (!std::isnan(from(f.k)))
-                        g.add(QLatin1String(f.k), QLatin1String(f.label), say(from(f.k), QString::fromUtf8(f.unit)));
+                clock(QStringLiteral("mhz"), QStringLiteral("CORE CLOCK"), from("mhz"));
+                clock(QStringLiteral("memmhz"), QStringLiteral("MEMORY CLOCK"), from("memMhz"));
+                if (!std::isnan(from("temp"))) {
+                    facts.add(QStringLiteral("temp"), QStringLiteral("TEMPERATURE"), say(from("temp"), Degrees));
+                    point(key + QStringLiteral(".temp"), from("temp"));
+                    facts.traces.append({key + QStringLiteral(".temp"), QStringLiteral("temperature")});
+                }
+                if (!std::isnan(from("watts")))
+                    facts.add(QStringLiteral("watts"), QStringLiteral("POWER"), say(from("watts"), QStringLiteral("W")));
+                if (!std::isnan(from("fan")))
+                    facts.add(QStringLiteral("fan"), QStringLiteral("FAN"), say(from("fan"), Pct));
             }
         } else if (intel) {
             const QVariantMap engines = told.value(QStringLiteral("engines")).toMap();
             for (const auto &[k, label] : {std::pair{"render", "RENDER"}, std::pair{"compute", "COMPUTE"}, std::pair{"copy", "COPY"}, std::pair{"video", "VIDEO"}, std::pair{"enhance", "VIDEO ENHANCE"}}) {
                 const double v = engines.value(QLatin1String(k), -1.0).toDouble();
-                if (v >= 0)
-                    share(QStringLiteral("engine.") + QLatin1String(k), QLatin1String(label) + QStringLiteral(" ENGINE"), v);
+                if (v < 0)
+                    continue;
+                const QString ek = key + QStringLiteral(".engine.") + QLatin1String(k);
+                point(ek, v);
+                parts.traces.append({ek, QString::fromLatin1(label).toLower()});
+                parts.rows.append(Row{QLatin1String(k), QLatin1String(label), say(v, Pct), 0, std::clamp(v / 100, 0.0, 1.0), {}});
             }
             if (!std::isnan(from("offCoreWatts")))
-                g.add(QStringLiteral("watts"), QStringLiteral("POWER, WITH THE UNCORE"), say(from("offCoreWatts"), QStringLiteral("W")));
+                facts.add(QStringLiteral("watts"), QStringLiteral("POWER, WITH THE UNCORE"), say(from("offCoreWatts"), QStringLiteral("W")));
         }
 
         // ---- its own sensors, and its place on the bus
@@ -198,12 +231,16 @@ void Reader::gpu()
                 continue;
             for (const Sensor &s : sense(chip)) {
                 const int level = s.alarm || (s.crit > 0 && s.value >= s.crit) ? 2 : s.max > 0 && s.value >= s.max ? 1 : 0;
-                g.add(QStringLiteral("hw.") + s.key, s.label.toUpper(), say(s.value, s.unit), level);
+                facts.add(QStringLiteral("hw.") + s.key, s.label.toUpper(), say(s.value, s.unit), level);
+                if (s.unit == Degrees) {
+                    point(key + QStringLiteral(".hw.") + s.key, s.value);
+                    facts.traces.append({key + QStringLiteral(".hw.") + s.key, s.label});
+                }
             }
         }
         const QString speed = word(dir + QStringLiteral("/current_link_speed")), width = word(dir + QStringLiteral("/current_link_width"));
         if (!speed.isEmpty() && !speed.startsWith(QLatin1String("Unknown")) && width != QLatin1String("0") && width != QLatin1String("255"))
-            g.add(QStringLiteral("link"), QStringLiteral("PCIE LINK"), speed.section(QLatin1Char(' '), 0, 1) + QStringLiteral(", ") + width + QStringLiteral(" lanes"));
+            facts.add(QStringLiteral("link"), QStringLiteral("PCIE LINK"), speed.section(QLatin1Char(' '), 0, 1) + QStringLiteral(", ") + width + QStringLiteral(" lanes"));
         if (rests(device))
             g.add(QStringLiteral("rest"), QStringLiteral("READ EVERY"), QStringLiteral("10 s, so that it can sleep"));
 
@@ -213,8 +250,13 @@ void Reader::gpu()
         const QString said = std::isnan(busy) ? QStringLiteral("awake") : say(busy, Pct);
         over.rows.append(Row{id, name, said, 0, std::isnan(busy) ? -1 : busy / 100, {}});
         over.traces.append({busyKey, name.toLower()});
-        m_cards.insert(id, {g, said});
-        put(g);
+        QList<Group> all{g};
+        for (const Group *more : {&clocks, &parts, &facts})
+            if (!more->rows.isEmpty())
+                all.append(*more);
+        m_cards.insert(id, {all, said});
+        for (const Group &one : std::as_const(all))
+            put(one);
     }
     if (cards == 0) {
         over.note = QStringLiteral("No graphics card on the PCI bus");
@@ -257,7 +299,7 @@ void Reader::disks()
             bool known = false;
         };
         QHash<int, Moved> d;
-        for (int i : {0, 2, 3, 4, 6, 7, 9, 10, 11, 13, 15, 16}) {
+        for (int i : {0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 16}) {
             if (i >= f.size())
                 continue;
             Moved m;
@@ -266,9 +308,11 @@ void Reader::disks()
         }
         const auto per = [&](int i, double scale = 1) { const Moved m = d.value(i); return m.known ? m.by * scale / m.seconds : qQNaN(); };
         // how long one of them took: the time spent over how many there were
-        const auto each = [&](int time, int ops) {
+        const auto each = [&](int time, int ops, const char *trace) {
             const Moved t = d.value(time), o = d.value(ops);
-            return !t.known || !o.known ? Wait : o.by > 0 ? say(t.by / o.by, Ms) : QStringLiteral("none made");
+            const bool any = t.known && o.known && o.by > 0;
+            point(key + QLatin1String(trace), any ? t.by / o.by : qQNaN());
+            return !t.known || !o.known ? Wait : any ? say(t.by / o.by, Ms) : QStringLiteral("none made");
         };
         const double read = per(2, 512), written = per(6, 512), busy = std::min(per(9, 0.1), 100.0);
         const bool physical = QFileInfo::exists(dir + QStringLiteral("/device"));
@@ -302,12 +346,6 @@ void Reader::disks()
         g.traces = {{key + QStringLiteral("read"), QStringLiteral("read")}, {key + QStringLiteral("write"), QStringLiteral("written")}};
         g.add(QStringLiteral("read"), QStringLiteral("READ"), say(read, Bs));
         g.add(QStringLiteral("write"), QStringLiteral("WRITTEN"), say(written, Bs));
-        g.add(QStringLiteral("riops"), QStringLiteral("READS"), say(per(0), Ps));
-        g.add(QStringLiteral("wiops"), QStringLiteral("WRITES"), say(per(4), Ps));
-        g.add(QStringLiteral("rlat"), QStringLiteral("A READ TAKES"), each(3, 0));
-        g.add(QStringLiteral("wlat"), QStringLiteral("A WRITE TAKES"), each(7, 4));
-        if (f.size() >= 17)
-            g.add(QStringLiteral("flat"), QStringLiteral("A FLUSH TAKES"), each(16, 15));
         g.rows.append(Row{QStringLiteral("busy"), QStringLiteral("BUSY"), say(busy, QStringLiteral("%")), busy >= 95 ? 1 : 0, std::isnan(busy) ? -1 : busy / 100, {}});
         const double queue = per(10, 1e-3);
         g.add(QStringLiteral("queue"), QStringLiteral("QUEUE, MEAN"), std::isnan(queue) ? Wait : QString::number(queue, 'f', 2));
@@ -316,6 +354,32 @@ void Reader::disks()
             g.add(QStringLiteral("trim"), QStringLiteral("DISCARDED"), say(per(13, 512), Bs));
         g.add(QStringLiteral("total"), QStringLiteral("SINCE BOOT"), QStringLiteral("%1 read, %2 written").arg(say(double(n(2)) * 512, QStringLiteral("B")), say(double(n(6)) * 512, QStringLiteral("B"))));
 
+        put(g);
+
+        Group ops{.key = dev + QStringLiteral(".ops"), .title = QStringLiteral("OPERATIONS"), .tag = dev, .unit = Ps};
+        for (const auto &[i, k, label] : {std::tuple{0, "reads", "READS"}, std::tuple{4, "writes", "WRITES"}, std::tuple{15, "flushes", "FLUSHES"}}) {
+            if (i >= f.size())
+                continue;
+            const double v = per(i);
+            if (!std::isnan(v))
+                point(key + QLatin1String(k), v);
+            ops.add(QLatin1String(k), QLatin1String(label), say(v, Ps));
+            ops.traces.append({key + QLatin1String(k), QString::fromLatin1(label).toLower()});
+        }
+        ops.add(QStringLiteral("merged"), QStringLiteral("JOINED TO OTHERS"), say(per(1) + per(5), Ps));
+        put(ops);
+
+        Group wait{.key = dev + QStringLiteral(".wait"), .title = QStringLiteral("LATENCY"), .tag = dev, .unit = Ms};
+        wait.add(QStringLiteral("rlat"), QStringLiteral("A READ TAKES"), each(3, 0, "rlat"));
+        wait.add(QStringLiteral("wlat"), QStringLiteral("A WRITE TAKES"), each(7, 4, "wlat"));
+        wait.traces = {{key + QStringLiteral("rlat"), QStringLiteral("read")}, {key + QStringLiteral("wlat"), QStringLiteral("write")}};
+        if (f.size() >= 17) {
+            wait.add(QStringLiteral("flat"), QStringLiteral("A FLUSH TAKES"), each(16, 15, "flat"));
+            wait.traces.append({key + QStringLiteral("flat"), QStringLiteral("flush")});
+        }
+        put(wait);
+
+        g = Group{.key = dev + QStringLiteral(".facts"), .title = QStringLiteral("THE DRIVE"), .tag = dev, .unit = Degrees, .top = 100};
         // its temperature: a sensor of the drive itself, or of its controller
         const QString own = QFileInfo(dir + QStringLiteral("/device")).canonicalFilePath();
         bool warm = false;
@@ -330,6 +394,8 @@ void Reader::disks()
             for (const Sensor &s : sense(chip)) {
                 g.add(QStringLiteral("temp.") + s.key, s.label.startsWith(QLatin1String("temp")) ? QStringLiteral("TEMPERATURE") : QStringLiteral("TEMP, ") + s.label.toUpper(), say(s.value, s.unit),
                       s.alarm || (s.crit > 0 && s.value >= s.crit) ? 2 : s.max > 0 && s.value >= s.max ? 1 : 0);
+                point(key + s.key, s.value);
+                g.traces.append({key + s.key, s.label});
                 warm = true;
             }
         }
@@ -519,7 +585,7 @@ void Reader::network()
             out += tx;
             settled = true;
         }
-        const double rxp = per("rxp", 1), txp = per("txp", 9);
+        const double rxp = per("rxp", 1, true), txp = per("txp", 9, true);
         double e[4];
         int i = 0;
         for (const auto &[what, at] : {std::pair{"rxe", 2}, std::pair{"txe", 10}, std::pair{"rxd", 3}, std::pair{"txd", 11}})
@@ -531,10 +597,14 @@ void Reader::network()
         g.traces = {{key + QStringLiteral("rx"), QStringLiteral("in")}, {key + QStringLiteral("tx"), QStringLiteral("out")}};
         g.add(QStringLiteral("rx"), QStringLiteral("IN"), say(rx, Bs));
         g.add(QStringLiteral("tx"), QStringLiteral("OUT"), say(tx, Bs));
-        g.add(QStringLiteral("rxp"), QStringLiteral("PACKETS IN"), say(rxp, Ps));
-        g.add(QStringLiteral("txp"), QStringLiteral("PACKETS OUT"), say(txp, Ps));
+        Group packets{.key = name + QStringLiteral(".packets"), .title = QStringLiteral("PACKETS"), .tag = name, .unit = Ps};
+        packets.traces = {{key + QStringLiteral("rxp"), QStringLiteral("in")}, {key + QStringLiteral("txp"), QStringLiteral("out")}};
+        packets.add(QStringLiteral("rxp"), QStringLiteral("IN"), say(rxp, Ps));
+        packets.add(QStringLiteral("txp"), QStringLiteral("OUT"), say(txp, Ps));
+        if (rxp > 0)
+            packets.add(QStringLiteral("size"), QStringLiteral("MEAN SIZE IN"), say(rx / rxp, QStringLiteral("B")));
         const auto since = [&](const QString &row, const QString &label, double now, quint64 all) {
-            g.add(row, label, QStringLiteral("%1, %2 since boot").arg(say(now, Ps)).arg(all), now > 0 ? 1 : 0);
+            packets.add(row, label, QStringLiteral("%1, %2 since boot").arg(say(now, Ps)).arg(all), now > 0 ? 1 : 0);
         };
         since(QStringLiteral("rxe"), QStringLiteral("ERRORS IN"), e[0], n(2));
         since(QStringLiteral("txe"), QStringLiteral("ERRORS OUT"), e[1], n(10));
@@ -559,6 +629,7 @@ void Reader::network()
                 g.add(QStringLiteral("signal"), QStringLiteral("SIGNAL"), QStringLiteral("%1 dBm, quality %2").arg(QString::fromLatin1(q[3]).remove(QLatin1Char('.')), QString::fromLatin1(q[2]).remove(QLatin1Char('.'))));
         }
         put(g);
+        put(packets);
     }
 
     over.tag = adapters == 1 ? QStringLiteral("1 ADAPTER") : QStringLiteral("%1 ADAPTERS").arg(adapters);

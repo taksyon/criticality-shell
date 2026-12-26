@@ -72,6 +72,7 @@ Item {
             Txt {
                 id: name
 
+                objectName: "sysmonName-" + plate.facts.key
                 width: Math.min(implicitWidth, parent.width - Tokens.t(16))
                 text: plate.facts.title
                 color: headArea.containsMouse ? Colours.coolant : Colours.bright

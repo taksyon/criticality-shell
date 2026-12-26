@@ -89,7 +89,8 @@ void Reader::cpu()
     }
     m_ticks = ticks;
     const QString online = word(path(Cpus + QStringLiteral("online"))), present = word(path(Cpus + QStringLiteral("present")));
-    load.tag = QStringLiteral("%1 PROCESSORS").arg(cores.size());
+    if (!cores.isEmpty())
+        load.tag = cores.size() == 1 ? QStringLiteral("1 PROCESSOR") : QStringLiteral("%1 PROCESSORS").arg(cores.size());
     if (cores.isEmpty())
         load.note = QStringLiteral("The kernel gives no processor counters here");
     else if (load.rows.isEmpty())

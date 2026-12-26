@@ -1753,6 +1753,71 @@ and when udev sees a device come or go while it is open. Nothing is read
 while it is shut. Checks: `check_hardware.py`, and the window's lines in
 `check_windows.py`.
 
+### Parameter display: the system monitor
+
+PARAMETER DISPLAY (SYSTEM on the apparatus rack, `:system` in the launcher,
+`crit-shell ipc call sysmon toggle | open [tab] | close`) shows every
+figure the machine gives of its own work, a tab a kind of hardware, each a
+board of plates with a chart and rows under it:
+
+- **Overview**: a plate for each of the others; a click on its name opens
+  that tab.
+- **CPU**: load and where it went (programs, kernel, I/O wait,
+  interrupts), each processor's load over time, clock and temperature, who
+  sets the clock (driver, governor, energy preference, turbo, platform
+  profile), the time in each idle state, how long it was held back for
+  heat, interrupts by source, context switches, load average, and pressure
+  stall: the share of the time that something waited for the CPU.
+- **Memory**: what holds it, swap by area, zram and zswap and what they
+  pack, page faults and reclaim, pressure stall, and the error counts of
+  ECC memory.
+- **GPU**: load, memory, clocks, engines, temperatures, power, fans and
+  the PCIe link, from sysfs for AMD and Intel (xe, i915) cards; an Intel
+  card's engines are `crit-gpu-sampler`'s and an NVIDIA card's figures
+  `nvidia-smi`'s. **A card the kernel has put to sleep is never read**, on
+  any tab, as reading it would wake it: it says "asleep". One that is
+  awake and may sleep again is read every ten seconds, which leaves it
+  room to.
+- **Disks**: throughput, operations, how long a read, a write and a flush
+  take, the queue, temperature, scheduler and cache, and the drive's SMART
+  record as UDisks keeps it (`services.udisks2.enable` on NixOS; reading
+  the drive itself takes root).
+- **Network**: throughput, packets, errors and drops of each adapter, the
+  virtual interfaces apart, TCP's connections and what it sent again.
+- **Power**: what the battery gives or takes, its health and how long is
+  left, each supply, the processor's own meters (RAPL) and its power
+  limits, and how the machine slept. RAPL's counters are root's alone on
+  most systems, which the plate says.
+- **Sensors**: every chip in hwmon with the lowest and highest since the
+  window opened and its limit, the kernel's thermal zones and what it
+  cools them with.
+
+What a machine has not got, or does not let you read, is said in words
+("No battery in this machine"), never shown as a nought. `…` stands for a
+rate that needs a second reading.
+
+| Key | Does |
+|---|---|
+| `1` to `8`, Left, Right | the tabs |
+| Space or P | PAUSE: nothing is read, and the charts stand still |
+| R | RATE: 0.5, 1, 2 or 5 s between readings (`sysmon.interval`) |
+| S | SPAN: 1, 2, 5, 15 or 30 min of history (`sysmon.span`) |
+| C | COPY: the whole tab as text, its columns set apart by tabs |
+| Up, Down, PageUp, PageDown | scroll |
+
+A click on a row copies its value. The pointer on a chart says what it was
+then. The keys at the foot open the window that goes deeper: PROCESSES,
+EFFLUENT, HARDWARE and the others.
+
+It reads `/proc` and `/sys` without root, on a thread of its own, and only
+while it is open and seen: shut, on a workspace out of sight, paused or
+with the screens off, it reads nothing, and shut, it lets go of what it
+had. The tab on show is read at the rate set, the others every ten seconds
+so that their charts have something to show; the header says how long a
+reading takes. The settings are `sysmon.*` ([config](config.md#sysmon)).
+Checks: `check_sysmon.py`, which gives the reader a `/proc` and a `/sys` of
+its own (`Sysmon.tree`), and the window's lines in `check_windows.py`.
+
 ### Sequence of events: the journal
 
 SEQUENCE OF EVENTS (JOURNAL on the apparatus rack, `:journal` in the
@@ -6728,6 +6793,8 @@ awkward at:
 | `ZoneClock` | Time zones for the converter: a wall time in one zone shown in others, from Qt's zone data, summer time included. |
 | `FileFacts` | What a path is, asked without opening it: the size of a regular file, or that it is none (a pipe, a device, a folder), for paths another program chose. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
+| `SystemMonitor` | The parameter display's reading: `/proc` and `/sys`, a tab at a time, on a worker thread, as plates of rows changed in place, with their histories. It reads a tree of files in place of the machine's when given one (`tree`). |
+| `TraceChart` | The parameter display's charts: lines, or a heat map, drawn from `SystemMonitor`'s histories, with the readings under the pointer. |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |
 | `HexCell` | A hexagon with ring, inner core and glow. |

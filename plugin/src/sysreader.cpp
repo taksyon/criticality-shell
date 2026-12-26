@@ -35,6 +35,8 @@ QString say(double v, const QString &unit)
     static const char *const Counts[] = {"", " k", " M", " G", " T"};
     if (std::isnan(v))
         return QStringLiteral("…");
+    if (unit == QLatin1String("RPM") && v == 0)
+        return QStringLiteral("stopped");
     if (unit == QLatin1String("B") || unit == QLatin1String("B/s"))
         return scaled(v, 1024, Bytes, 6) + (unit.size() > 1 ? QStringLiteral("/s") : QString());
     if (unit == QLatin1String("/s"))

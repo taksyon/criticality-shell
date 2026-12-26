@@ -178,7 +178,7 @@ void Reader::sensors()
                     hotName = chip.name + QLatin1Char(' ') + s.label;
                 }
             } else if (s.unit == QLatin1String("RPM")) {
-                fans.append(s.value > 0 ? say(s.value, s.unit) : QStringLiteral("stopped"));
+                fans.append(say(s.value, s.unit));
             }
         }
         if (!g.traces.isEmpty()) {
@@ -232,16 +232,28 @@ void Reader::sensors()
     if (zones.rows.isEmpty())
         zones.note = QStringLiteral("The kernel has no thermal zones here");
     put(zones);
+    // (one for each processor, often: those of a kind in one row, by the
+    // one furthest up)
     Group cool{.key = QStringLiteral("cooling"), .title = QStringLiteral("COOLING"), .tag = QStringLiteral("STEPS TAKEN")};
-    cool.heads = {QStringLiteral("DEVICE"), QStringLiteral("STEP"), QStringLiteral("OF")};
+    cool.heads = {QStringLiteral("DEVICE"), QStringLiteral("HOW MANY"), QStringLiteral("STEP"), QStringLiteral("OF")};
+    struct Kind {
+        int count = 0;
+        double now = 0, top = 0;
+    };
+    QMap<QString, Kind> kinds;
     for (const QString &z : dirs(base, QStringLiteral("cooling_device*"))) {
         bool ok = false, most = false;
         const double now = number(base + z + QStringLiteral("/cur_state"), &ok), top = number(base + z + QStringLiteral("/max_state"), &most);
         if (!ok || !most)
             continue;
-        const QString type = word(base + z + QStringLiteral("/type"));
-        cool.rows.append(Row{z, type, {}, 0, top > 0 ? std::clamp(now / top, 0.0, 1.0) : -1, {type, QString::number(now), QString::number(top)}});
+        Kind &k = kinds[word(base + z + QStringLiteral("/type"))];
+        ++k.count;
+        k.now = std::max(k.now, now);
+        k.top = std::max(k.top, top);
     }
+    for (auto it = kinds.cbegin(); it != kinds.cend(); ++it)
+        cool.rows.append(Row{it.key(), it.key(), {}, 0, it->top > 0 ? std::clamp(it->now / it->top, 0.0, 1.0) : -1,
+                             {it.key(), QString::number(it->count), it->now > 0 ? QString::number(it->now) : QStringLiteral("none"), QString::number(it->top)}});
     if (!cool.rows.isEmpty())
         put(cool);
     if (!silent.isEmpty())
