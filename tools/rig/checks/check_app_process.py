@@ -441,7 +441,9 @@ def check_core_opens_shows_and_hides_it(rig):
 
 def check_open_and_shut_faster_than_it_starts(rig):
     """Opened and shut again before the app is up, it comes up hidden;
-    opened, shut and opened again, it is on show: the last word counts."""
+    opened, shut and opened again, it is on show: the last word counts. A
+    "closed" that crossed a new "show" on its way is of the showing before,
+    and does not shut this one."""
     _move(rig)
     try:
         rig.probe("(%s.open(), %s.close())" % (ENTRY, ENTRY))
@@ -451,6 +453,10 @@ def check_open_and_shut_faster_than_it_starts(rig):
         rig.wait_for(lambda: _windows(rig), 10, what="the window")
         time.sleep(1)
         assert _windows(rig) and rig.probe(ENTRY + ".isOpen") is True
+        rig.probe("%s.hear('closed', { turn: %s.turn - 1 })" % (KEEP, KEEP))
+        assert rig.probe(ENTRY + ".isOpen") is True, "an old showing's end shut this one"
+        rig.probe("%s.hear('closed', { turn: %s.turn })" % (KEEP, KEEP))
+        assert rig.probe(ENTRY + ".isOpen") is False
     finally:
         _shut(rig)
 
