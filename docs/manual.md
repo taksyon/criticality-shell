@@ -2450,8 +2450,9 @@ size of the picked files) and the room left on the volume.
 The path along the top is crumbs: a click goes to that folder (the cursor
 lands on the one you came from), a click on the bare part or Ctrl+L types a
 path (`~` works, Tab completes folders, one after another); one that is not
-there stays in the field, marked. Right-click or hold the back key for
-where the pane has been.
+there stays in the field, marked. Before the crumbs are two keys, back and
+forward; right-click or hold one for the whole way there. (The crumbs go up a
+folder, and so do Backspace and Alt+Up.)
 
 **The menu.** A right click (a long press with a finger; the Menu key or
 Shift+F10 from the keys, `m` with vim keys) opens a menu of what can be done

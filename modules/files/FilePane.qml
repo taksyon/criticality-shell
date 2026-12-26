@@ -10,8 +10,8 @@ import qs.components
 import qs.modules.settings
 
 // One directory in the fuel handling window (FilesPane.qml has two): the
-// path along the top, as crumbs to click or a field to type into, and what
-// is in the directory as a list (name, size, when changed) or a grid.
+// path along the top (PathBar.qml), and what is in the directory as a list
+// (name, size, when changed) or a grid.
 //
 // The plugin's DirModel reads the directory, sorts it and watches it, all
 // off the GUI thread, and the views take the model as it is: only the rows
@@ -270,16 +270,17 @@ Item {
         forward = forward.slice(1);
         go(p, true, "");
     }
-    // where it has been, newest first, as a menu under `item`
-    function historyMenu(item: Item): void {
-        const list = back.slice().reverse().slice(0, 14).map((p, i) => ({
+    // where it has been, newest first (or what is ahead, the next one
+    // first), as a menu under `item`
+    function historyMenu(item: Item, ahead: bool): void {
+        const list = (ahead ? forward : back.slice().reverse()).slice(0, 14).map((p, i) => ({
                     text: shortDir(p),
                     glyph: "history",
                     where: [],
                     run: c => {
-                        // back that many steps
+                        // that many steps
                         for (let k = 0; k <= i; k++)
-                            goBack();
+                            ahead ? goForward() : goBack();
                     }
                 }));
         if (list.length > 0)
@@ -455,8 +456,7 @@ Item {
             if (search !== "")
                 seek.restart();
         }
-        searchField.forceActiveFocus();
-        searchField.selectAll();
+        bar.toSearch();
     }
     // the search inside files: the field asks, the lines show over the list
     function startInside(): void {
@@ -468,8 +468,7 @@ Item {
             inside = true;
             dir.filter = "";
         }
-        searchField.forceActiveFocus();
-        searchField.selectAll();
+        bar.toSearch();
     }
     function endSearch(): void {
         inside = false;
@@ -840,9 +839,7 @@ Item {
             // (done)
         } else if (!actions.vim && !ctrl && !alt && event.text.length === 1 && event.text > " ") {
             // typing narrows the pane
-            search = search + event.text;
-            searchField.forceActiveFocus();
-            searchField.cursorPosition = searchField.text.length;
+            bar.typeSearch(event.text);
         } else
             event.accepted = false;
     }
@@ -860,361 +857,24 @@ Item {
         color: pane.active ? Colours.coolant : "transparent"
     }
 
-    // ---- the path, and search ---------------------------------------------
-    // the path is crumbs to click until it is typed into (Ctrl+L, or a
-    // click on the bare part of the bar)
-    property bool typing: false
-    property string pathFault: ""
-    property string probing: ""
+    // ---- the path, and search (PathBar.qml) ---------------------------------
+    property alias typing: bar.typing
     function typePath(): void {
-        typing = true;
-        pathFault = "";
-        pathField.text = inTrash ? "" : path;
-        pathField.forceActiveFocus();
-        pathField.selectAll();
+        bar.typePath();
     }
     function submitPath(text: string): void {
-        const t = tidy(text.trim());
-        if (t === "" || t === path) {
-            typing = false;
-            focusView();
-            return;
-        }
-        // looked at first, off the GUI thread: a path that is not there
-        // stays in the field, marked
-        pathFault = "";
-        if (picker && t === "trash:") {
-            pathFault = "Nothing is picked out of the trash";
-            return;
-        }
-        probing = t;
-        if (probe.path === t)
-            probe.refresh();
-        else
-            probe.path = t;
+        bar.submit(text);
     }
-    DirModel {
-        id: probe
-
-        showHidden: true
-        onStatusChanged: {
-            if (pane.probing === "" || status === "reading" || path !== pane.probing)
-                return;
-            const t = pane.probing;
-            pane.probing = "";
-            if (status === "ready") {
-                pane.go(t, false, "");
-                pane.focusView();
-            } else if (status === "notdir") {
-                pane.go(Files.dirOf(t), false, t);
-                pane.focusView();
-            } else
-                pane.pathFault = status === "missing" ? "No such folder" : status === "denied" ? "Not readable: permission denied" : "Cannot be read: " + error;
-        }
-    }
-    // Tab in the typed path: the folders that begin with what is typed,
-    // one after another
-    property var tabList: []
-    property int tabAt: -1
-    property string tabDir: ""
-    property bool tabWaiting: false
-    function complete(): void {
-        const t = pathField.text.replace(/^~(?=\/|$)/, Files.home);
-        if (tabAt >= 0 && tabList.length > 0 && t === (tabDir === "/" ? "" : tabDir) + "/" + tabList[tabAt]) {
-            tabAt = (tabAt + 1) % tabList.length;
-            pathField.text = (tabDir === "/" ? "" : tabDir) + "/" + tabList[tabAt];
-            return;
-        }
-        const cut = t.lastIndexOf("/");
-        if (cut < 0)
-            return;
-        tabDir = t.slice(0, cut) || "/";
-        tabAt = -1;
-        tabWaiting = true;
-        completer.prefix = t.slice(cut + 1);
-        if (completer.path === tabDir) {
-            if (completer.status === "ready" && !completer.working)
-                completer.offer();
-        } else
-            completer.path = tabDir;
-    }
-    DirModel {
-        id: completer
-
-        property string prefix: ""
-
-        showHidden: true
-        function offer(): void {
-            if (!pane.tabWaiting)
-                return;
-            pane.tabWaiting = false;
-            pane.tabList = completions(prefix, true);
-            if (pane.tabList.length === 0)
-                return;
-            pane.tabAt = 0;
-            pathField.text = (pane.tabDir === "/" ? "" : pane.tabDir) + "/" + pane.tabList[0];
-        }
-        onRevisionChanged: if (status === "ready")
-            offer()
-    }
-
-    Item {
+    PathBar {
         id: bar
 
         x: Tokens.t(8)
         y: Tokens.t(8)
-        width: parent.width - Tokens.t(16)
-        height: backKey.height
-
-        SetButton {
-            id: backKey
-
-            glyph: "arrow_back"
-            text: ""
-            implicitWidth: Tokens.t(30)
-            implicitHeight: Tokens.t(28)
-            enabled: pane.back.length > 0
-            tip: "Back (Alt+Left); hold or right-click for where it has been"
-            onClicked: pane.goBack()
-
-            // where the pane has been, as a menu
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                onTapped: pane.historyMenu(backKey)
-            }
-            TapHandler {
-                acceptedDevices: PointerDevice.TouchScreen
-                onLongPressed: pane.historyMenu(backKey)
-            }
-        }
-        SetButton {
-            id: upKey
-
-            x: backKey.width + Tokens.t(4)
-            glyph: "arrow_upward"
-            text: ""
-            implicitWidth: Tokens.t(30)
-            implicitHeight: Tokens.t(28)
-            enabled: pane.path !== "/"
-            tip: "Up a folder (Backspace)"
-            onClicked: pane.up()
-        }
-
-        // the crumbs: one key a folder, the end of the path kept in sight
-        Rectangle {
-            id: crumbBox
-
-            x: upKey.x + upKey.width + Tokens.t(4)
-            width: searchField.x - x - Tokens.t(4)
-            height: parent.height
-            color: Colours.display
-            border.width: 1
-            border.color: pane.pathFault !== "" ? Colours.accent : Colours.displayEdge
-            clip: true
-            visible: !pane.typing
-
-            readonly property var parts: {
-                if (pane.inTrash)
-                    return [
-                        {
-                            name: "Spent fuel (the trash)",
-                            path: "trash:"
-                        }
-                    ];
-                const out = [
-                    {
-                        name: "/",
-                        path: "/"
-                    }
-                ];
-                let at = "";
-                for (const s of pane.path.split("/").filter(x => x !== "")) {
-                    at += "/" + s;
-                    out.push({
-                        name: s,
-                        path: at
-                    });
-                }
-                // home as one crumb
-                const h = out.findIndex(p => p.path === Files.home);
-                if (h > 0) {
-                    out.splice(0, h + 1, {
-                        name: "~",
-                        path: Files.home
-                    });
-                }
-                return out;
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton
-                onClicked: {
-                    Sounds.play("tick");
-                    pane.typePath();
-                }
-            }
-            Row {
-                id: crumbs
-
-                x: Math.min(Tokens.t(4), parent.width - width - Tokens.t(4))
-                height: parent.height
-
-                Repeater {
-                    model: crumbBox.parts
-
-                    Item {
-                        id: crumb
-
-                        required property var modelData
-                        required property int index
-                        readonly property bool last: index === crumbBox.parts.length - 1
-
-                        width: crumbTxt.implicitWidth + Tokens.t(16)
-                        height: crumbs.height
-
-                        Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: Tokens.t(3)
-                            color: crumbHit.containsMouse ? Colours.surface1 : "transparent"
-                        }
-                        Txt {
-                            id: crumbTxt
-
-                            x: Tokens.t(4)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: crumb.modelData.name
-                            font.pixelSize: Tokens.font.small
-                            font.family: Tokens.font.mono
-                            color: crumb.last ? Colours.displayText : Colours.displayLabel
-                        }
-                        Txt {
-                            visible: !crumb.last && crumb.modelData.name !== "/"
-                            x: parent.width - Tokens.t(8)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "/"
-                            font.pixelSize: Tokens.font.small
-                            color: Colours.displayLabel
-                            opacity: 0.6
-                        }
-                        MouseArea {
-                            id: crumbHit
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => {
-                                Sounds.play("tick");
-                                pane.activated();
-                                if (mouse.button === Qt.RightButton) {
-                                    const p = crumb.mapToItem(pane.stackItem, 0, crumb.height);
-                                    pane.win.placeMenu(pane, {
-                                        name: crumb.modelData.name,
-                                        path: crumb.modelData.path,
-                                        icon: "folder"
-                                    }, pane.stackItem, p.x, p.y, false);
-                                } else if (crumb.last)
-                                    pane.typePath();
-                                else {
-                                    pane.go(crumb.modelData.path, false, "");
-                                    pane.focusView();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        SetField {
-            id: pathField
-
-            x: crumbBox.x
-            width: crumbBox.width
-            height: parent.height
-            visible: pane.typing
-            scratch: true
-            hint: "A path · Tab completes"
-            onActiveFocusChanged: {
-                if (activeFocus)
-                    pane.activated();
-                else if (pane.typing && pane.pathFault === "" && pane.probing === "")
-                    pane.typing = false;
-            }
-            onTextEdited: {
-                pane.pathFault = "";
-                pane.tabAt = -1;
-            }
-            Keys.onReturnPressed: pane.submitPath(text)
-            Keys.onEnterPressed: pane.submitPath(text)
-            Keys.onTabPressed: pane.complete()
-            Keys.onDownPressed: {
-                pane.typing = false;
-                pane.focusView();
-            }
-            Keys.onEscapePressed: {
-                pane.typing = false;
-                pane.pathFault = "";
-                pane.focusView();
-            }
-
-            Rectangle {
-                visible: pane.pathFault !== ""
-                anchors.fill: parent
-                color: "transparent"
-                border.width: 1
-                border.color: Colours.accent
-            }
-        }
-        SetField {
-            id: searchField
-
-            x: bar.width - width
-            width: Math.round(bar.width * 0.28)
-            height: parent.height
-            scratch: true
-            hint: pane.inside ? "Search inside files" : pane.finding ? "Search under here" : "Search here"
-            text: pane.search
-            onTextChanged: if (pane.search !== text)
-                pane.search = text
-            onActiveFocusChanged: if (activeFocus)
-                pane.activated()
-            Keys.onDownPressed: pane.inside ? hits.focusList() : pane.focusView()
-            Keys.onReturnPressed: pane.inside ? hits.focusList() : pane.focusView()
-            Keys.onEnterPressed: pane.inside ? hits.focusList() : pane.focusView()
-            Keys.onEscapePressed: {
-                pane.endSearch();
-                pane.focusView();
-            }
-
-            Rectangle {
-                visible: pane.finding || pane.inside
-                anchors.fill: parent
-                color: "transparent"
-                border.width: 1
-                border.color: pane.inside ? Colours.uranium : Colours.hazard
-            }
-        }
-    }
-    // why the typed path will not do
-    Rectangle {
-        visible: pane.typing && pane.pathFault !== ""
+        // (over the rows: why a path will not do hangs under it)
         z: 30
-        x: bar.x + crumbBox.x
-        y: bar.y + bar.height + Tokens.t(2)
-        width: faultTxt.implicitWidth + Tokens.t(16)
-        height: faultTxt.implicitHeight + Tokens.t(8)
-        color: Colours.crust
-        border.width: 1
-        border.color: Colours.accent
-
-        Txt {
-            id: faultTxt
-
-            anchors.centerIn: parent
-            text: pane.pathFault
-            color: Colours.accent
-            font.pixelSize: Tokens.font.tiny
-        }
+        width: parent.width - Tokens.t(16)
+        height: implicitHeight
+        pane: pane
     }
 
     // ---- column heads (the list) ------------------------------------------
