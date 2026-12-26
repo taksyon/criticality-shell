@@ -29,6 +29,10 @@ Singleton {
     property real windowFactor: 1
     // the windows' is only known once one of them has been asked
     property bool windowKnown: false
+    // the touchpad scrolls the page along with the fingers
+    // (input:touchpad:natural_scroll): what a swipe needs, to know which
+    // way they went (modules/files/SwipeNav.qml)
+    property bool natural: false
 
     readonly property bool onHyprland: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
 
@@ -106,7 +110,7 @@ Singleton {
     Process {
         id: options
 
-        command: ["sh", "-c", "hyprctl -j getoption input:touchpad:scroll_factor | tr -d '\\n'; echo; hyprctl -j getoption input:scroll_factor | tr -d '\\n'; echo"]
+        command: ["sh", "-c", "hyprctl -j getoption input:touchpad:scroll_factor | tr -d '\\n'; echo; hyprctl -j getoption input:scroll_factor | tr -d '\\n'; echo; hyprctl -j getoption input:touchpad:natural_scroll | tr -d '\\n'; echo"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.trim().split("\n");
@@ -114,6 +118,11 @@ Singleton {
                     const pad = JSON.parse(lines[0]);
                     if (pad.float > 0)
                         root.layerFactor = pad.float;
+                } catch (e) {}
+                // (a yes or no is an int, or a bool by its own name)
+                try {
+                    const way = JSON.parse(lines[2]);
+                    root.natural = !!(way.bool ?? way.int);
                 } catch (e) {}
             }
         }
@@ -170,7 +179,7 @@ Singleton {
         // Hyprland's touchpad scroll factors, as the shell reads and undoes
         // them
         function status(): string {
-            return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}`;
+            return `layers: factor ${root.layerFactor}, gain ${root.gain(false).toFixed(2)}\nwindows: factor ${root.windowKnown ? root.windowFactor : "(not asked yet)"}, gain ${root.gain(true).toFixed(2)}\nspeed ${Config.scroll.speed}, coast ${Config.scroll.coast}, followHyprland ${Config.scroll.followHyprland}, natural ${root.natural}`;
         }
         // read the factors from Hyprland again
         function refresh(): void {

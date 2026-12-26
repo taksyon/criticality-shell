@@ -2040,6 +2040,10 @@ Singleton {
                 // manual](manual.md#other-applications-file-dialogs). With the
                 // shell stopped, or this off, they get another portal's.
                 property bool portal: false
+                // Two fingers across the touchpad, over a directory, go back
+                // (to the right) and forward (to the left), in the file manager
+                // and the file picker: one step a swipe, as the fingers lift.
+                property bool swipe: true
                 // The folder the file manager opens in (its left pane), `~`
                 // for home. Empty: where each pane was left.
                 property string startIn: ""

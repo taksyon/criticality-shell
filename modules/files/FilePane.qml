@@ -29,7 +29,8 @@ import qs.modules.settings
 // click opens, the right button opens the menu, a drag carries what is
 // picked to the other pane or a place. A finger scrolls; a tap moves the
 // cursor (and picks, once anything is picked), a double tap opens, a long
-// press picks the row and opens the menu.
+// press picks the row and opens the menu. Two fingers across the touchpad go
+// back and forward (SwipeNav.qml).
 // Nothing here runs while the window is closed: the window, and so the
 // model and its watch, is not made.
 Item {
@@ -1419,6 +1420,17 @@ Item {
                 }
                 onLongPressed: pane.menuAt(pane.indexAtPoint(downAt.x, downAt.y), downAt.x, downAt.y, true, false)
             }
+        }
+
+        // two fingers across the touchpad: back, or forward
+        SwipeNav {
+            id: swipe
+
+            anchors.fill: parent
+            z: 16
+            pane: pane
+            view: pane.view
+            on: Config.files.swipe && pane.editing === "" && !(pane.win?.menu?.visible ?? false)
         }
 
         // the name being typed: over its row for a rename, along the foot

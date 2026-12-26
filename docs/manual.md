@@ -2566,7 +2566,12 @@ folder opens a terminal there; drag what is picked onto the other pane, a
 folder in it or a place to copy it (Shift as you let go moves it; onto
 Spent fuel trashes it). A finger scrolls the list (it never drags files),
 a tap moves the cursor (or picks, once something is picked), a double tap
-opens, a long press picks the row and opens the menu.
+opens, a long press picks the row and opens the menu. On a touchpad, two
+fingers to the right go back and to the left forward, a step a swipe, as they
+lift: a sign at the side says where it leads and lights once they have come
+far enough, so going back the way they came takes it back. A scroll up or down
+that wanders sideways is never one (`files.swipe` turns it off). The [file
+picker](#file-picker) has it too.
 
 **Opening.** Enter opens a folder, and a file with the desktop's own app
 (`xdg-open`), or in [Procedures](#procedures-text-editor) when

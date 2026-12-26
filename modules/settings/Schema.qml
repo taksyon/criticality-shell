@@ -829,6 +829,7 @@ QtObject {
                                 ck("files.inShell", "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's."),
                                 tx("files.startIn", "Opens in", "The folder the file manager opens in. Empty: where each pane was left.", "where it was left", root.aFolder),
                                 ck("files.vimKeys", "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all."),
+                                ck("files.swipe", "Two-finger swipe", "Two fingers across the touchpad go back (to the right) and forward (to the left), in the file manager and the file picker: one step a swipe, as the fingers lift."),
                                 ck("files.foldersFirst", "Folders first", "Folders before files, whatever the sort."),
                                 ck("files.fullDates", "Whole dates", "The Changed column with the whole date and time. Off: the time for today, the day for this year, the date before that."),
                                 f("combo", "files.rows", "Rows", "How tall the rows of the list are.", {

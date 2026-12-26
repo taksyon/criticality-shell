@@ -494,6 +494,7 @@
         "vimKeys": false,
         "preview": true,
         "portal": false,
+        "swipe": true,
         "startIn": "",
         "recent": 8,
         "foldersFirst": true,
