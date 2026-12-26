@@ -367,13 +367,13 @@ Item {
                 onClicked: root.close()
             }
             SetButton {
-                glyph: "star"
+                glyph: box.narrow ? "" : "star"
                 text: box.narrow ? "ALWAYS" : "ALWAYS  CTRL+ENTER"
                 enabled: root.rows.length > 0 && root.mime !== "" && !root.rows[root.at]?.editor
                 onClicked: root.launch(root.rows[root.at]?.entry, true)
             }
             SetButton {
-                glyph: "open_in_new"
+                glyph: box.narrow ? "" : "open_in_new"
                 text: box.narrow ? "OPEN" : "OPEN  ENTER"
                 enabled: root.rows.length > 0
                 onClicked: root.launch(root.rows[root.at]?.entry, false)
