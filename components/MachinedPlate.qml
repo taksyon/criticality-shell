@@ -9,6 +9,8 @@ import qs.services
 // outer edge, an inset bevel line, hex bolts, and an accent stripe marking
 // what it holds. The fill darkens to the frame's black where it joins, so
 // plate and frame read as one piece of metal. Geometry: Geom.plate().
+// In the plain look it is a rounded sheet (PlainSheet) on the same ground,
+// short of the frame by LookSet's `clear`.
 Item {
     id: root
 
@@ -50,13 +52,33 @@ Item {
         bevel: relief > 0 ? relief : Tokens.s(5)
     })
 
+    readonly property LookSet look: Look.of(root)
+
     readonly property real length: along + gusset * (corner ? 1 : 2)
     readonly property real depth: out + (corner ? gusset : 0)
 
     width: horizontal ? length : depth
     height: horizontal ? depth : length
 
+    Loader {
+        // where the body lies along the frame and out from it, less what
+        // is kept clear of the frame edges it would have been joined to
+        readonly property real clear: root.look.clear
+        readonly property real start: root.corner ? (root.reversed ? root.gusset : clear) : root.gusset
+        readonly property real run: root.along - (root.corner ? clear : 0)
+        readonly property real rise: root.edge === "bottom" || root.edge === "right" ? root.depth - root.out : clear
+        readonly property real reach: root.out - clear
+
+        active: root.look.plain
+        x: root.horizontal ? start : rise
+        y: root.horizontal ? rise : start
+        width: root.horizontal ? run : reach
+        height: root.horizontal ? reach : run
+        sourceComponent: PlainSheet {}
+    }
+
     Shape {
+        visible: !root.look.plain
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 

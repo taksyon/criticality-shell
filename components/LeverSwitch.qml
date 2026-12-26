@@ -10,7 +10,8 @@ import qs.services
 // mounting block, a red ON plate above it and a black OFF plate below. The
 // lever throws up for ON (the red plate lights) and down for OFF, and is
 // foreshortened on the way through, as it points at you. The whole tile is
-// the hit area. `busy` dims it while a change is under way.
+// the hit area. `busy` dims it while a change is under way. In the plain
+// look it is a tile that is itself the switch (PlainToggle).
 Item {
     id: root
 
@@ -18,8 +19,8 @@ Item {
     property bool busy: false
     property string icon
     property string label
-    property string onText: "ON"
-    property string offText: "OFF"
+    property string onText: "On"
+    property string offText: "Off"
     property color colour: Colours.coolant
     // the tile lit while on: plain, so a row of switches doesn't glare
     // (the icon and the legend's state carry `colour`)
@@ -30,14 +31,45 @@ Item {
     // switches (the network panel's VPN row)
     property bool bare: false
 
+    readonly property LookSet look: Look.of(root)
+
     signal toggled(bool checked)
 
-    implicitWidth: bare ? lever.width + Tokens.s(24) : Tokens.s(170)
+    function throwOver(): void {
+        Sounds.play(checked ? "lever-off" : "lever-on");
+        toggled(!checked);
+    }
+
+    // the keyboard's way to it, in the plain look
+    activeFocusOnTab: look.plain && enabled
+    Keys.enabled: look.plain
+    Keys.onSpacePressed: throwOver()
+    Keys.onReturnPressed: throwOver()
+
+    implicitWidth: look.plain ? (bare ? Tokens.s(44) : look.tile) : bare ? lever.width + Tokens.s(24) : Tokens.s(170)
     // the icon on a line of its own, the legend under it: they never meet
-    implicitHeight: bare ? lever.height + Tokens.s(14) : inline ? Math.max(lever.height + Tokens.s(14), legend.height + Tokens.s(24)) : Math.max(lever.height + Tokens.s(18), glyph.y + glyph.height + Tokens.s(8) + legend.height + Tokens.s(12))
+    implicitHeight: look.plain ? (bare ? look.touch : look.tileRise) : bare ? lever.height + Tokens.s(14) : inline ? Math.max(lever.height + Tokens.s(14), legend.height + Tokens.s(24)) : Math.max(lever.height + Tokens.s(18), Tokens.s(12) + glyph.height + Tokens.s(8) + legend.height + Tokens.s(12))
     opacity: enabled ? (busy ? 0.7 : 1) : 0.4
 
+    Loader {
+        active: root.look.plain
+        anchors.fill: parent
+        sourceComponent: PlainToggle {
+            checked: root.checked
+            alarm: root.checked && Qt.colorEqual(root.colour, Colours.accent)
+            hovered: mouse.containsMouse
+            pressed: mouse.pressed
+            focused: root.activeFocus
+            inline: root.inline
+            bare: root.bare
+            icon: root.icon
+            label: root.label
+            status: root.checked ? root.onText : root.offText
+        }
+    }
+
     CutBox {
+        visible: !root.look.plain
         anchors.fill: parent
         tl: Tokens.s(8)
         br: Tokens.s(8)
@@ -48,7 +80,7 @@ Item {
     Icon {
         id: glyph
 
-        visible: !root.bare
+        visible: !root.bare && !root.look.plain
         x: Tokens.s(14)
         y: root.inline ? (root.height - height) / 2 : Tokens.s(12)
         text: root.icon
@@ -59,7 +91,7 @@ Item {
     Column {
         id: legend
 
-        visible: !root.bare
+        visible: !root.bare && !root.look.plain
         x: root.inline ? glyph.x + glyph.width + Tokens.s(14) : Tokens.s(14)
         y: root.inline ? (root.height - height) / 2 : root.height - height - Tokens.s(12)
         width: lever.x - x - Tokens.s(4)
@@ -87,6 +119,7 @@ Item {
     Item {
         id: lever
 
+        visible: !root.look.plain
         // -1 thrown down (OFF) .. 1 thrown up (ON); in between it points
         // out of the panel at you
         property real throwPos: root.checked ? 1 : -1
@@ -278,10 +311,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            Sounds.play(root.checked ? "lever-off" : "lever-on");
-            root.toggled(!root.checked);
-        }
+        onClicked: root.throwOver()
     }
 
     // a small label plate with a rivet at each end

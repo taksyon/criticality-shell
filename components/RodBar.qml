@@ -32,6 +32,12 @@ Item {
     // a tick for each twentieth of the way as it is moved by hand. Not for
     // the volume or the backlight, whose own steps sound (services/Sounds)
     property bool detents: false
+    // the level counts for nothing now (the volume while muted)
+    property bool dormant: false
+    readonly property LookSet look: Look.of(root)
+    // how far in from its ends 0 and 1 are: the plain look's round knob
+    // stays within the track
+    readonly property real knobEnds: plainFace.item?.ends ?? 0
 
     function move(to: real): void {
         if (detents && Math.round(to * 20) !== Math.round(value * 20))
@@ -45,8 +51,28 @@ Item {
     implicitWidth: vertical ? Tokens.s(10) : Tokens.s(240)
     implicitHeight: vertical ? Tokens.s(120) : Tokens.s(10)
 
+    activeFocusOnTab: look.plain && interactive
+    Keys.enabled: look.plain
+    Keys.onLeftPressed: move(Math.max(0, value - step))
+    Keys.onRightPressed: move(Math.min(1, value + step))
+
+    Loader {
+        id: plainFace
+
+        active: root.look.plain && !root.vertical
+        anchors.fill: parent
+        sourceComponent: PlainSlider {
+            value: root.value
+            overFrom: root.overFrom
+            idle: root.dormant
+            hovered: wheelArea.containsMouse
+            pressed: wheelArea.pressed
+            focused: root.activeFocus
+        }
+    }
+
     Repeater {
-        model: root.cells
+        model: plainFace.active ? 0 : root.cells
 
         Rectangle {
             required property int index
@@ -71,7 +97,7 @@ Item {
     }
 
     Rectangle {
-        visible: root.marker
+        visible: root.marker && !plainFace.active
         readonly property real at: Math.max(0, Math.min(1, root.value))
 
         x: root.vertical ? -Tokens.s(3) : Math.round(at * (root.width - width))
@@ -95,11 +121,15 @@ Item {
         id: wheelArea
 
         anchors.fill: parent
+        // a thin track is easier to take hold of than to see
+        anchors.topMargin: plainFace.active ? Math.min(0, (root.height - root.look.touch) / 2) : 0
+        anchors.bottomMargin: anchors.topMargin
+        hoverEnabled: plainFace.active
         enabled: root.interactive
         cursorShape: root.interactive ? Qt.PointingHandCursor : Qt.ArrowCursor
 
         function valueAt(m): real {
-            const f = root.vertical ? 1 - m.y / root.height : m.x / root.width;
+            const f = root.vertical ? 1 - m.y / root.height : (m.x - root.knobEnds) / (root.width - root.knobEnds * 2);
             return Math.max(0, Math.min(1, f));
         }
 

@@ -120,6 +120,8 @@ RULES = [
     # what anything can feed: another program over D-Bus, the assistant,
     # a check's own notify-send, every Hyprland event and every panel
     ("modules/notifications/*", FULL, "the notifications, which any program or part can post"),
+    ("services/Look.qml", FULL, "the two looks, which every shared component asks"),
+    ("services/LookSet.qml", FULL, "what a look says, which every shared component asks"),
     ("services/Notifs.qml", FULL, "the notifications, which any program or part can post"),
     ("services/Logging.qml", FULL, "the shell's log, fed by every Hyprland event and every panel asked for"),
     ("assets/shell.default.json", FULL, "the defaults of every setting"),

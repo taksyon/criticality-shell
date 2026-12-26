@@ -13,9 +13,10 @@ Text {
     property real fill: 0
     property int size: 18
     readonly property int px: Tokens.s(size)
+    readonly property LookSet look: Look.of(glyph)
 
     color: Colours.text
-    font.family: Tokens.font.icon
+    font.family: look.iconFace
     font.pixelSize: px
     font.variableAxes: ({
             "FILL": fill,

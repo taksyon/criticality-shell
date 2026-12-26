@@ -35,19 +35,48 @@ Item {
 
     readonly property bool both: icon.length > 0 && text.length > 0
     readonly property real glyphGap: Tokens.s(6)
+    readonly property LookSet look: Look.of(root)
+
     // room kept clear at the cap's right end, for a mark of the caller's
     // there (a caret): the legend and glyph are centred in the rest
     property real rightRoom: 0
 
     signal clicked
 
+    // the keyboard's way to it, in the plain look
+    activeFocusOnTab: look.plain && enabled
+    Keys.enabled: look.plain
+    Keys.onSpacePressed: byHand()
+    Keys.onReturnPressed: byHand()
+    function byHand(): void {
+        Sounds.play("key-down");
+        clicked();
+    }
+
     // a text key is as wide and tall as its legend needs, at any font scale
     implicitWidth: text.length > 0 ? Math.max(Tokens.s(48), Math.ceil(legend.implicitWidth) + Tokens.s(16) + (both ? glyph.width + glyphGap : 0)) : Tokens.s(48)
     implicitHeight: text.length > 0 ? Math.max(Tokens.s(40), Math.ceil(legend.implicitHeight) + Tokens.s(14) + skirt) : Tokens.s(40)
     opacity: enabled ? 1 : strong ? 0.5 : 0.35
 
+    Loader {
+        active: root.look.plain
+        anchors.fill: parent
+        sourceComponent: PlainKey {
+            icon: root.icon
+            text: root.text
+            iconSize: root.iconSize
+            lit: root.lit
+            alarm: Qt.colorEqual(root.lamp, Colours.accent)
+            hovered: root.hovered
+            pressed: root.pressed
+            focused: root.activeFocus
+            rightRoom: root.rightRoom
+        }
+    }
+
     // the skirt the cap sits on
     CutBox {
+        visible: !root.look.plain
         y: root.skirt
         width: parent.width
         height: parent.height - root.skirt
@@ -60,6 +89,7 @@ Item {
     Item {
         id: cap
 
+        visible: !root.look.plain
         width: parent.width
         height: parent.height - root.skirt
         y: root.travel

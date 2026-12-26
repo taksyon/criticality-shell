@@ -4,7 +4,9 @@ import qs.config
 import qs.services
 
 // Text in the control-room face. `label: true` gives the small, wide-tracked
-// capitals used for engraved panel legends.
+// capitals used for engraved panel legends, and `panelTitle: true` those of a
+// panel's own name. Write both as a sentence is written ("Keep awake"): the
+// capitals are the look's, and the plain look (services/Look) has none.
 // Always plain text. Much of what the shell shows was written by something
 // else (a window's title, a network's name, a track, a calendar entry), and
 // Text's own default would take any of it that looks like HTML as HTML:
@@ -13,15 +15,17 @@ Text {
     id: txt
 
     property bool label: false
+    property bool panelTitle: false
+    readonly property LookSet look: Look.of(txt)
 
     textFormat: Text.PlainText
 
-    color: label ? Colours.label : Colours.text
-    font.family: Tokens.font.mono
-    font.pixelSize: label ? Tokens.font.small : Tokens.font.body
-    font.weight: Font.Medium
-    font.letterSpacing: label ? Tokens.font.tracking : 0
-    font.capitalization: label ? Font.AllUppercase : Font.MixedCase
+    color: label && !panelTitle ? Colours.label : look.text
+    font.family: look.face
+    font.pixelSize: panelTitle ? look.title : label ? look.label : Tokens.font.body
+    font.weight: panelTitle && !look.engraved ? Font.DemiBold : Font.Medium
+    font.letterSpacing: !look.engraved ? 0 : panelTitle ? Tokens.font.trackingWide : label ? Tokens.font.tracking : 0
+    font.capitalization: look.engraved && (label || panelTitle) ? Font.AllUppercase : Font.MixedCase
     // drawn for the screen's pixels; from outlines in a zoomed app window
     renderType: Zoom.renderType(txt)
     verticalAlignment: Text.AlignVCenter
