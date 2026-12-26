@@ -289,10 +289,22 @@ function S.hold(o)
         tag("+")
         hl.timer(function() tag("-") end, { timeout = 100, type = "oneshot" })
     end
+    -- Whichever window Hyprland gives the keyboard to for an instant in all
+    -- that `f` does (the one under the pointer, mostly): none is animated
+    -- for it. (An animation begun just now is over at once too.)
+    local touched
+    local function unseen(f)
+        local mine = {}
+        touched = mine
+        local ok, err = quietly(f)
+        touched = nil
+        for address in pairs(mine) do calm(address) end
+        return ok, err
+    end
 
-    -- With input.focus_on_close = 1 the keyboard goes to the window under the
-    -- pointer as the one that has it closes, after the event it is given to
-    -- the stand-in in: so it is the next one's, which is that, until just
+    -- As the window with the keyboard closes, Hyprland gives that to the last
+    -- one that had it, which the stand-in is by then; but to the window under
+    -- the pointer with input.focus_on_close = 1. So that is 0 until just
     -- after. (More may close before then: the first value read is yours.)
     local on_close
     local function keep_keys()
@@ -315,9 +327,6 @@ function S.hold(o)
         -- under the pointer: the keyboard goes back to who had it)
         local keys = hl.get_active_window()
         if same(keys, was) and not stays then keys = new end
-        if keys and keys.pid ~= o.pid and not shells[keys.pid] and not same(keys, new) then
-            calm(keys.address)
-        end
         local hidden = beneath(was)
         -- (what lies over a fullscreen window is hidden by its going and
         -- coming back)
@@ -404,7 +413,7 @@ function S.hold(o)
     local function unveil(slot)
         local new, s = slot.new, slot.window
         slot.new = nil
-        quietly(function()
+        unseen(function()
             if new and new.mapped then
                 if slot.later then change(s, new) end
                 run(hl.dsp.window.tag({ tag = "-" .. VEILED, window = new }))
@@ -454,7 +463,7 @@ function S.hold(o)
         end
         slot.held = true
         if same(hl.get_active_window(), old) then keep_keys() end
-        local ok = quietly(function()
+        local ok = unseen(function()
             -- (as it stands now: you may have moved it since)
             slot.workspace = selector(old.workspace) or slot.workspace
             local x, y, w, h = old.at.x, old.at.y, old.size.x, old.size.y
@@ -478,7 +487,7 @@ function S.hold(o)
         local s = slot.window
         local seen = not s.hidden and not beneath(s)
         slot.new = new
-        local ok = quietly(function()
+        local ok = unseen(function()
             local there = again and s.floating and not new.floating
             if seen then run(hl.dsp.window.tag({ tag = "+" .. VEILED, window = new })) end
             -- (one that is fullscreen or in a group is drawn as no other is,
@@ -649,6 +658,9 @@ function S.hold(o)
         -- (an error in a callback would be shown as one of the config's)
         subs[#subs + 1] = hl.on(event, function(w) if w then pcall(f, w) end end)
     end
+    on("window.active", function(w)
+        if touched and w.pid ~= o.pid and not shells[w.pid] then touched[w.address] = true end
+    end)
     -- As one of these windows is given its first place Hyprland would fit it
     -- on the screen, or put it in the group in front. It is not to: that is
     -- off from just before to just after, inside the one opening.
