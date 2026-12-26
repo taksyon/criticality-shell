@@ -18,7 +18,8 @@
 # (hypr/standins/, a small process of its own, started here). The setting
 # windows.standIns turns that off; so does CRITICALITY_STAND_INS=0 here, for
 # once. They take about half a second; one that has not got them after three
-# (CRITICALITY_STAND_INS_WAIT) goes on without.
+# (CRITICALITY_STAND_INS_WAIT, a part of a second counted as a whole one)
+# goes on without.
 #
 # Anywhere that can't be done (another compositor, a hyprland.conf config,
 # animations off, no shell running), it is a plain stop and start.
@@ -65,6 +66,19 @@ done
 trap mine EXIT
 trap 'exit 1' INT TERM HUP
 
+lua() { [ "$(hyprctl eval "$1" 2>/dev/null)" = ok ]; }
+
+# The stand-ins of a restart just before this one may be up yet, with some of
+# its windows still to come: they are let finish, as no others can be put up
+# beside them. After 6 s the places nothing came for are given up.
+i=0
+while [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && [ $i -lt 48 ] &&
+    lua 'assert(_G.criticalityStandIns and _G.criticalityStandIns.alive())'; do
+    [ $i -ne 24 ] || lua '_G.criticalityStandIns.finish(0)'
+    sleep 0.25
+    i=$((i + 1))
+done
+
 shells=$(pids | tr '\n' ' ')
 old="$shells$(apps | tr '\n' ' ')"
 # any of those still there
@@ -96,7 +110,6 @@ plain() {
     back
     exit $came
 }
-lua() { [ "$(hyprctl eval "$1" 2>/dev/null)" = ok ]; }
 
 # the new shell's frame on screen, or not within 10 s: `up` says. The
 # stand-ins no window has come for by a while after are closed
@@ -118,6 +131,7 @@ back() {
 # is their process, empty without: turned off, no window open, a Hyprland
 # without the Lua config, or no such command (`crit-shell standins`).
 standins=
+wait=$(echo "${CRITICALITY_STAND_INS_WAIT:-3}" | awk '{ w = $1 + 0; print (w > 0 ? int(w + 0.999) : 3) }')
 wanted() {
     case ${CRITICALITY_STAND_INS:-} in
         0 | off | false) return 1 ;;
@@ -139,13 +153,13 @@ stand() {
     locked=
     [ "$(hyprctl locked 2>/dev/null)" != true ] || locked=1
     # (they watch over this script, and go with it whatever becomes of it)
-    CRITICALITY_STANDINS=$old CRITICALITY_STANDINS_FOR=$$ CRITICALITY_STANDINS_LOCKED=$locked QS_DISABLE_CRASH_HANDLER=1 \
+    CRITICALITY_STANDINS=$old CRITICALITY_STANDINS_FOR=$$ CRITICALITY_STANDINS_LOCKED=$locked CRITICALITY_STAND_INS_WAIT=$wait QS_DISABLE_CRASH_HANDLER=1 \
         crit-shell standins > /dev/null 2>&1 &
     standins=$!
 }
 ready() {
     [ -n "$standins" ] || return
-    late=$(($(date +%s) + ${CRITICALITY_STAND_INS_WAIT:-3}))
+    late=$(($(date +%s) + wait))
     while [ "$(date +%s)" -lt $late ]; do
         ! lua 'assert(_G.criticalityStandIns and _G.criticalityStandIns.ready())' || return
         kill -0 "$standins" 2>/dev/null || break
@@ -164,7 +178,9 @@ case $(hyprctl getoption animations:enabled 2>/dev/null | head -n 1) in
 esac
 
 # What an animation is set to now, as the Lua that puts it back: its own
-# setting, or the nearest one above it in the animation tree ($2...)
+# setting, or the nearest one above it in the animation tree ($2...).
+# (Hyprland can set one but not unset it: one that went by those above it
+# has their values for its own from then on, until a config reload.)
 setting() {
     leaf=$1
     hyprctl animations 2>/dev/null | awk -v leaf="$leaf" -v chain="$*" '

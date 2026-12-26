@@ -12,10 +12,11 @@ import subprocess
 import tempfile
 import time
 
-from rig import REPO, static
+from rig import NIX, REPO, Skip, pkgs_expr, static
 
 # the fakes; $T is the check's own folder. Files in it say how things are:
-# nolua (every eval fails), nowindow, stuck (the stand-ins never get ready)
+# nolua (every eval fails), nowindow, stuck (the stand-ins never get ready),
+# left (another restart's stand-ins are up yet: how often that is still said)
 FAKES = {
     "hyprctl": r'''
 echo "hyprctl $*" >> "$T/log"
@@ -23,6 +24,11 @@ case "$1 $2" in
     "eval "*)
         [ ! -e "$T/nolua" ] || { echo "error: no Lua here"; exit 1; }
         case $2 in
+            *.alive*)
+                n=$(cat "$T/left" 2>/dev/null || echo 0)
+                [ "$n" -gt 0 ] || { echo "error: none up"; exit 1; }
+                echo $((n - 1)) > "$T/left" ;;
+            *".finish(0)") echo 0 > "$T/left" ;;
             *ready*)
                 [ -e "$T/standing" ] && [ ! -e "$T/stuck" ] || { echo "error: not yet"; exit 1; }
                 # the old shell is to be there still
@@ -39,7 +45,9 @@ esac''',
 echo "crit-shell $*" >> "$T/log"
 case $1 in
     list) for p in $(cat "$T/shells"); do kill -0 "$p" 2>/dev/null && printf 'Instance x:\n  Process ID: %s\n  Shell ID: criticality\n' "$p"; done ;;
-    standins) echo "standins for $CRITICALITY_STANDINS" >> "$T/log"; echo $$ >> "$T/started"; touch "$T/standing"; exec sleep 20 ;;
+    standins)
+        [ "$(cat "$T/left" 2>/dev/null || echo 0)" = 0 ] || echo "beside another restart's stand-ins" >> "$T/log"
+        echo "standins for $CRITICALITY_STANDINS, $CRITICALITY_STAND_INS_WAIT s" >> "$T/log"; echo $$ >> "$T/started"; touch "$T/standing"; exec sleep 20 ;;
     -d)
         ! kill -0 "$(cat "$T/old")" 2>/dev/null || echo "started beside the old shell" >> "$T/log"
         sleep 60 > /dev/null 2>&1 &
@@ -190,3 +198,40 @@ def check_restarts_take_turns():
         gone.wait()
         os.symlink(str(gone.pid), d.path("criticality-restart"))
         d.restart()
+
+
+@static
+def check_restart_waits_for_the_stand_ins_before_it():
+    """The restart just before has ended, and its stand-ins are up yet: this
+    one puts up its own once they have gone, or once they were told to give
+    up the places no window has come for."""
+    for left, told in ((3, False), (999, True)):
+        with _Desk() as d:
+            d.put("left", str(left))
+            log = d.restart()
+            assert "beside another restart's stand-ins" not in log, log
+            at = [i for i, l in enumerate(log) if l.startswith("standins for")]
+            assert len(at) == 1 and d.read("left").strip() == "0", (left, log)
+            assert any("finish(0)" in l for l in log[:at[0]]) == told, (left, log)
+
+
+@static
+def check_stand_ins_wait_may_be_any_number():
+    """CRITICALITY_STAND_INS_WAIT with a part of a second, or with what is no
+    number: the shell is restarted, stand-ins and all."""
+    for said, want in (("0.5", 1), ("2.5", 3), ("08", 8), ("soon", 3), ("0", 3), ("", 3)):
+        with _Desk() as d:
+            log = d.restart(CRITICALITY_STAND_INS_WAIT=said)
+            assert "standins for %d , %d s" % (d.old, want) in log and any("StandIns.finish" in l for l in log), (said, log)
+
+
+@static
+def check_the_package_is_not_made_of_the_vm_tests():
+    """An edit to hypr/tests builds no new package: nix/local.nix leaves
+    them out of what it is made from, and takes the rest of hypr/."""
+    if not shutil.which("nix"):
+        raise Skip("no nix")
+    expr = '(p: builtins.concatStringsSep " " (builtins.attrNames (builtins.readDir "${p.src}/hypr"))) ((%s).callPackage %s {})' % (
+        pkgs_expr(), os.path.join(REPO, "nix", "local.nix"))
+    out = subprocess.run(NIX + ["eval", "--impure", "--raw", "--expr", expr], stdout=subprocess.PIPE, text=True, check=True, timeout=120).stdout.split()
+    assert "tests" not in out and {"criticality.lua", "restart.sh", "standins"} <= set(out), out

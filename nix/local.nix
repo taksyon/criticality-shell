@@ -15,7 +15,8 @@
       ../assets
       ../components
       ../config
-      ../hypr
+      # (not its VM suite, which the package has no use for)
+      (lib.fileset.difference ../hypr ../hypr/tests)
       ../modules
       ../services
       ../tools/gen-schemes.py
