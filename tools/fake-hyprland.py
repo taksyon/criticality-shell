@@ -45,7 +45,7 @@ Drive it from another shell:
                                            moveoutofgroup)
     ./fake-hyprland.py ctl shapes on [SECONDS] | off
                                            (the shell's question whether the
-                                           plugin has shapes answered "ok",
+                                           hyprshapes plugin is there answered "ok",
                                            that many seconds late; off: refused)
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
@@ -583,7 +583,7 @@ def is_come_back_rule(req):
 
 
 def is_shape_probe(req):
-    """The shell's question whether the plugin has shapes (Hypr.shapeProbe)."""
+    """The shell's question whether hyprshapes is there (Hypr.shapeProbe)."""
     return req.startswith("eval ") and 'error("no shape")' in req
 
 

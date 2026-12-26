@@ -22,12 +22,17 @@
 --              false when the shell runs as a systemd service.
 --   command    how to start it (default "crit-shell -d").
 --   plugin     the shell's Hyprland plugin (hyprland-plugin/: the SCRAM
---              close, window shapes and more): a path
---              to its .so, or false to leave it unloaded. By default the
---              path in ~/.config/hypr/criticality-plugin.lua, which the Home
+--              close and more): a path to its .so, or false to load neither
+--              it nor hyprshapes. By default the path in
+--              ~/.config/hypr/criticality-plugin.lua, which the Home
 --              Manager module writes (hyprland.plugin.enable); with neither,
 --              nothing is loaded. Close windows with M.close() to have it
 --              play over the window before it goes.
+--   hyprshapes the hyprshapes plugin (github.com/taksyon/hyprshapes: window
+--              shapes): a path to its .so, or false to leave it to you, if
+--              something else loads it (hyprpm, a hl.plugin.load of your
+--              own: never load it twice). By default the second path in
+--              that same file.
 
 local M = {}
 
@@ -119,14 +124,21 @@ M.running = '[ -n "$(' .. M.pids .. ')" ]'
 M.stop = "kill $(" .. M.all_pids .. ") 2>/dev/null; "
     .. 'i=0; while [ -n "$(' .. M.all_pids .. ')" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done'
 
--- The SCRAM plugin's path: setup()'s `plugin`, else the Home Manager note
+-- The two plugins' paths: setup()'s `plugin` and `hyprshapes`, else the
+-- Home Manager note, which returns the one, then the other (one from before
+-- hyprshapes returns only the first)
 M.pluginNote = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/criticality-plugin.lua"
 
-local function plugin_path(opt)
-    if opt == false then return nil end
-    if type(opt) == "string" and opt ~= "" then return opt end
-    local ok, path = pcall(dofile, M.pluginNote)
-    return ok and type(path) == "string" and path ~= "" and path or nil
+local function plugin_paths(opts)
+    if opts.plugin == false and type(opts.hyprshapes) ~= "string" then return nil, nil end
+    local ok, scram, shapes = pcall(dofile, M.pluginNote)
+    if not ok then scram, shapes = nil, nil end
+    local function pick(opt, noted)
+        if opt == false then return nil end
+        if type(opt) == "string" and opt ~= "" then return opt end
+        return type(noted) == "string" and noted ~= "" and noted or nil
+    end
+    return pick(opts.plugin, scram), pick(opts.hyprshapes, shapes)
 end
 
 -- Close a window: with the plugin loaded, the SCRAM plays over it while it
@@ -144,20 +156,20 @@ function M.close(window)
     end
 end
 
--- Give windows a shape (the plugin's crit_shape, hyprland-plugin/README.md):
--- `match` as hl.window_rule takes it, `spec` in the plugin's shape language
+-- Give windows a shape (the hyprshapes plugin, whose README has it all):
+-- `match` as hl.window_rule takes it, `spec` in its shape language
 -- ("rect cut:14", "cross:60%,40% cut:12", "input nodraw", ...). Hyprland's
 -- own border, shadow and rounding are hidden for those windows, since the
 -- plugin draws the outline itself. Returns false (and adds nothing) while
--- the plugin isn't loaded, or is one from before shapes: at login the
--- config is read once before any plugin loads, and a rule naming crit_shape
--- then would be an "unknown field" error. Call it after setup(), and after
+-- hyprshapes isn't loaded: at login the config is read once before any
+-- plugin loads, and a rule naming hyprshapes then would be an "unknown
+-- field" error. Call it after setup(), and after
 -- rules of your own that set rounding, border colours or shadows.
 function M.shaped_rule(match, spec)
-    if not (hl.plugin and hl.plugin.shape and hl.plugin.shape.set) then return false end
+    if not (hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.set) then return false end
     hl.window_rule({
         match = match,
-        crit_shape = spec,
+        hyprshapes = spec,
         rounding = 0,
         border_color = "rgba(00000000) rgba(00000000)",
         no_shadow = true,
@@ -224,13 +236,17 @@ end
 function M.setup(opts)
     opts = opts or {}
     for _, rule in ipairs(edges()) do hl.monitor(rule) end
-    -- every load of the config names it again, or Hyprland unloads it; a new
-    -- path (a rebuild) swaps the old one out for it
-    local plugin = plugin_path(opts.plugin)
-    local found = plugin and io.open(plugin)
-    if found then
-        found:close()
-        hl.plugin.load(plugin)
+    -- Every load of the config names each plugin again, or Hyprland unloads
+    -- it; a new path (a rebuild) swaps the old one out for it. So never ask
+    -- first whether one is loaded: the read that finds it there would leave
+    -- it out, Hyprland would unload it and read the config again, for ever.
+    local scram, shapes = plugin_paths(opts)
+    for _, path in ipairs({ scram or false, shapes or false }) do
+        local found = path and io.open(path)
+        if found then
+            found:close()
+            hl.plugin.load(path)
+        end
     end
     local keys = {}
     for name, key in pairs(M.keys) do keys[name] = key end
@@ -340,12 +356,12 @@ function M.setup(opts)
     -- focused border), so no second frame is drawn round it (the border's
     -- width is kept, so it doesn't jump as it opens), and nothing is
     -- shadowed or dimmed behind the empty room round the plates.
-    -- With the plugin, the window takes its shape from its own input region
+    -- With hyprshapes, the window takes its shape from its own input region
     -- (the plates and trays: modules/shutter/Preview.qml), so the pointer
     -- reaches what is underneath the empty room, and blur stays behind the
     -- plates (the window's visible region clips it). The plates keep their
-    -- own lines: the plugin draws nothing for it (nodraw). Without the
-    -- plugin, nothing is blurred behind it at all.
+    -- own lines: hyprshapes draws nothing for it (nodraw). Without it,
+    -- nothing is blurred behind it at all.
     local exposure = { class = "^(org\\.quickshell)$", title = "^(Exposure)$" }
     if not M.shaped_rule(exposure, "input nodraw") then
         hl.window_rule({
@@ -357,13 +373,13 @@ function M.setup(opts)
     end
     hl.window_rule({ match = exposure, no_dim = true })
     -- The shell's windows drawn as one cut-corner plate (the archive, the
-    -- tools) tag themselves `criticality-plate` while the plugin draws them
+    -- tools) tag themselves `criticality-plate` while hyprshapes draws them
     -- in their plate's shape (components/WindowShape.qml), and then lose
     -- Hyprland's own border, shadow and rounding round their box, as
     -- shaped_rule's windows do. Made here, not by the shell at run time:
     -- Hyprland re-reads a window's rules when its tags change, so it holds
     -- for a window already open and after every reload. It names no plugin
-    -- field, so it is safe before the plugin loads; without the plugin
+    -- field, so it is safe before hyprshapes loads; without it
     -- nothing is tagged and it never applies.
     hl.window_rule({
         match = { class = "^(org\\.quickshell)$", tag = "criticality-plate" },

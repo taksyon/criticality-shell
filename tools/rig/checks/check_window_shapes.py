@@ -1,10 +1,10 @@
 # tools/rig/checks/check_window_shapes.py
 """The shell's windows drawn as one cut-corner plate (the archive, checksum,
-converter, QR code, regex, scratch pad and both trimmers) and the shell's
+converter, QR code, regex, scratch pad and both trimmers) and the hyprshapes
 Hyprland plugin (components/WindowShape.qml): each has the outline of its
 plate, corners where the panel cuts them, at the UI scale, written from
 the far edges so it fits any size; without the plugin (the fake Hyprland
-refuses every eval, as a Hyprland without it has no hl.plugin.shape)
+refuses every eval, as a Hyprland without it has no hl.plugin.hyprshapes)
 nothing is sent and the window is drawn on its rectangle as before; with
 the plugin taken as there, each window sends its outline and tags itself
 for the rule (hypr/criticality.lua) that hides Hyprland's own border, and
@@ -13,14 +13,19 @@ grouped, tiled with windows.shapes.tiled off and windows.shapes.plates off
 take the shape back; a second question whether the plugin is there, asked
 while one is out, never reads as no plugin. Real clipping, the tag's rule
 and what Hyprland draws (Hyprland, the plugin) are not tested here: the
-rig has neither."""
+rig has neither (hyprland-plugin/tests/vm does it in a VM). Without a rig:
+hypr/criticality.lua read as Hyprland does, over and over, against a
+stand-in for `hl` (which plugins it names, what it leaves out while
+hyprshapes isn't there), and the two pins of hyprshapes agree."""
 
 import json
 import os
 import re
+import subprocess
+import tempfile
 import time
 
-from rig import REPO, static
+from rig import REPO, Skip, static, tool
 
 RIG = {"group": "window_shapes"}
 
@@ -78,11 +83,11 @@ def _evals(rig, since=0):
 
 
 def _sets(rig, address, since=0):
-    return [x for x in _evals(rig, since) if 'hl.plugin.shape.set("address:%s"' % address in x]
+    return [x for x in _evals(rig, since) if 'hl.plugin.hyprshapes.set("address:%s"' % address in x]
 
 
 def _clears(rig, address, since=0):
-    return [x for x in _evals(rig, since) if 'hl.plugin.shape.clear("address:%s"' % address in x]
+    return [x for x in _evals(rig, since) if 'hl.plugin.hyprshapes.clear("address:%s"' % address in x]
 
 
 def _open(rig, expr, title, top):
@@ -130,11 +135,11 @@ def check_with_the_plugin_the_outline_is_sent(rig):
     since = len(_evals(rig))
     rig.probe("Hypr.shapeLoaded = true")
     spec = _expected(rig)
-    want = 'hl.plugin.shape.set("address:%s", "%s")' % (address, spec)
+    want = 'hl.plugin.hyprshapes.set("address:%s", "%s")' % (address, spec)
     rig.wait_for(lambda: any(want in x for x in _sets(rig, address, since)), 10, what="the archive's outline sent")
     sent = _sets(rig, address, since)[-1]
     assert TAG_ON % address in sent, sent
-    assert sent.startswith("if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then"), sent
+    assert sent.startswith("if hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.set then"), sent
     rig.wait_probe(ARCHIVE + ".color.a", 0)
     # once: a resize sends nothing more (the outline is the same at any size)
     n = len(_sets(rig, address, since))
@@ -180,7 +185,7 @@ def check_every_plate_window_sends_its_outline(rig):
         for expr, title in WINDOWS:
             since = len(_evals(rig))
             address = _open(rig, expr, title, None)
-            want = 'hl.plugin.shape.set("address:%s", "%s")' % (address, spec)
+            want = 'hl.plugin.hyprshapes.set("address:%s", "%s")' % (address, spec)
             rig.wait_for(lambda: (rig.probe("Hypr.shapeLoaded = true") or True) and any(want in x for x in _sets(rig, address, since)),
                          10, what="the %s window's outline sent" % title)
     finally:
@@ -200,7 +205,7 @@ def check_outline_follows_the_ui_scale(rig):
         big = _expected(rig)
         assert big != small, (big, small)
         since = 0
-        want = 'hl.plugin.shape.set("address:%s", "%s")' % (address, big)
+        want = 'hl.plugin.hyprshapes.set("address:%s", "%s")' % (address, big)
         rig.wait_for(lambda: (rig.probe("Hypr.shapeLoaded = true") or True) and any(want in x for x in _sets(rig, address, since)),
                      10, what="the outline at the larger scale sent")
         assert rig.probe(ARCHIVE + ".shape.spec") == _from_geometry(rig)
@@ -305,4 +310,114 @@ def check_criticality_lua_hides_the_border_of_a_tagged_plate():
     body = m.group(1)
     for want in ("rounding = 0", 'border_color = "rgba(00000000) rgba(00000000)"', "no_shadow = true"):
         assert want in body, (want, body)
-    assert "crit_shape" not in body, body
+    assert "hyprshapes" not in body, body
+
+
+# A stand-in for Hyprland's `hl`: every call into it noted, criticality.lua
+# read `reads` times as a config, each in a Lua state of its own, with the
+# plugins named by one read loaded for the next, as Hyprland does. `there`:
+# plugin namespaces that are there from the start, whatever is named.
+FAKE_HL = r"""
+local lua_file, note, reads, opts, there = arg[1], arg[2], tonumber(arg[3]), arg[4], arg[5]
+local loaded = {}
+for read = 1, reads do
+    local named, rules = {}, {}
+    local any
+    any = setmetatable({}, { __index = function() return any end, __call = function() return any end })
+    local plugin = { load = function(path) named[#named + 1] = path end }
+    for ns in there:gmatch("%S+") do plugin[ns] = { set = function() end, close = function() end } end
+    for _, path in ipairs(loaded) do
+        if path:find("hyprshapes") then plugin.hyprshapes = { set = function() end } end
+        if path:find("scram") then plugin.scram = { close = function() end } end
+    end
+    hl = setmetatable({ plugin = plugin, window_rule = function(r) rules[#rules + 1] = r; return any end,
+        get_monitors = function() return {} end }, { __index = function() return any end })
+    local crit = dofile(lua_file)
+    crit.pluginNote = note
+    crit.edges = "/nonexistent"
+    crit.setup(load("return " .. opts)())
+    local said = tostring(crit.shaped_rule({ class = "^(mine)$" }, "rect cut:14"))
+    local shapes, old, quiet = 0, 0, 0
+    for _, r in ipairs(rules) do
+        if r.hyprshapes then shapes = shapes + 1 end
+        if r.crit_shape then old = old + 1 end
+        if r.match.title == "^(Exposure)$" and r.no_blur then quiet = quiet + 1 end
+    end
+    for i, path in ipairs(named) do named[i] = path:match("[^/]+$") end
+    print(table.concat(named, ",") .. "|" .. said .. "|" .. shapes .. "|" .. old .. "|" .. quiet)
+    loaded = named
+end
+"""
+
+
+def _config_reads(opts="{ autostart = false }", reads=4, there="", note='return "@/libcriticality-scram.so", "@/libhyprshapes.so"', files=("libcriticality-scram.so", "libhyprshapes.so")):
+    """What each read of the config did: (the plugins it named, what
+    shaped_rule returned, rules with a hyprshapes field, rules with
+    crit_shape, the darkroom's rule for no plugin)."""
+    try:
+        lua = tool("lua")
+    except Exception as e:
+        raise Skip(str(e))
+    with tempfile.TemporaryDirectory(prefix="crit-lua-") as d:
+        for f in files:
+            open(os.path.join(d, f), "w").close()
+        with open(os.path.join(d, "note.lua"), "w") as f:
+            f.write(note.replace("@", d))
+        with open(os.path.join(d, "fake.lua"), "w") as f:
+            f.write(FAKE_HL)
+        r = subprocess.run([lua, os.path.join(d, "fake.lua"), os.path.join(REPO, "hypr", "criticality.lua"), os.path.join(d, "note.lua"), str(reads), opts.replace("@", d), there],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    return [tuple(x.split("|")) for x in r.stdout.splitlines()]
+
+
+BOTH = "libcriticality-scram.so,libhyprshapes.so"
+SCRAM = "libcriticality-scram.so"
+
+
+@static
+def check_both_plugins_are_named_on_every_read():
+    """setup() names the shell's plugin and hyprshapes on every read of the
+    config, loaded or not: one left out because it is already there would
+    be unloaded by Hyprland, which reads the config again, for ever. The
+    first read, before any plugin is in, names no hyprshapes field."""
+    reads = _config_reads()
+    assert [r[0] for r in reads] == [BOTH] * 4, reads
+    # the first read: shaped_rule adds nothing, the darkroom has the rule
+    # for no plugin; from the second on it has its shape
+    assert reads[0][1:] == ("false", "0", "0", "1"), reads
+    assert all(r[1:] == ("true", "2", "0", "0") for r in reads[1:]), reads
+
+
+@static
+def check_plugin_paths_out_of_step():
+    """criticality-plugin.lua from before hyprshapes (one path), or none; a
+    path that is gone; the options that leave one out; and the shell's old
+    plugin, which had crit_shape, still loaded: never an error, and no
+    shape's rule without hyprshapes."""
+    none = ("false", "0", "0", "1")
+    # (the rule field of the old plugin is not used, only left alone)
+    for there in ("", "scram shape"):
+        reads = _config_reads(note='return "@/libcriticality-scram.so"', there=there)
+        assert reads == [(SCRAM,) + none] * 4, (there, reads)
+        assert _config_reads(note="error('no note')", there=there) == [("",) + none] * 4
+    assert _config_reads(files=("libcriticality-scram.so",)) == [(SCRAM,) + none] * 4
+    assert _config_reads(opts="{ autostart = false, plugin = false }") == [("",) + none] * 4
+    assert _config_reads(opts="{ autostart = false, hyprshapes = false }") == [(SCRAM,) + none] * 4
+    # loaded by something else: not named here, its rules made all the same
+    assert _config_reads(opts="{ autostart = false, hyprshapes = false }", there="hyprshapes") == [(SCRAM, "true", "2", "0", "0")] * 4
+    # only hyprshapes, by hand
+    reads = _config_reads(opts='{ autostart = false, plugin = false, hyprshapes = "@/libhyprshapes.so" }')
+    assert [r[0] for r in reads] == ["libhyprshapes.so"] * 4 and reads[-1][1] == "true", reads
+
+
+@static
+def check_hyprshapes_pins_agree():
+    """nix/hyprshapes.nix (for a config that imports the module from a
+    checkout) and flake.lock name the same commit of hyprshapes."""
+    with open(os.path.join(REPO, "nix", "hyprshapes.nix")) as f:
+        nix = f.read()
+    with open(os.path.join(REPO, "flake.lock")) as f:
+        locked = json.load(f)["nodes"]["hyprshapes"]["locked"]
+    assert re.search(r'rev = "([0-9a-f]+)"', nix).group(1) == locked["rev"], locked
+    assert re.search(r'hash = "([^"]+)"', nix).group(1) == locked["narHash"], locked

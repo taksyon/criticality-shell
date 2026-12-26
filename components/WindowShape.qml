@@ -6,14 +6,14 @@ import qs.config
 import qs.services
 
 // A window's outline for Hyprland: the cut-corner plate the window is drawn
-// as (a CutBox, a Panel's `plate`), given to the shell's Hyprland plugin
-// (crit_shape, hl.plugin.shape.set) so that the border, the shadow and,
+// as (a CutBox, a Panel's `plate`), given to the hyprshapes Hyprland plugin
+// (hl.plugin.hyprshapes.set) so that the border, the shadow and,
 // with pointer pass-through, the clicks follow the plate's corners instead
 // of the window's box. AppWindow makes one for every window and it does
 // nothing until the window names its plate. While `active`, the window is
 // to be see-through round the plate (AppWindow does that), since the plugin
-// never cuts a window's picture itself. Without the plugin, with the
-// setting off, or where the plugin leaves a window a rectangle
+// never cuts a window's picture itself. Without it, with the
+// setting off, or where it leaves a window a rectangle
 // (fullscreen, maximised, grouped, tiled with windows.shapes.tiled off),
 // nothing is sent and the window is drawn as it always was.
 Scope {
@@ -26,7 +26,7 @@ Scope {
     // than its own size says
     property real zoom: 1
 
-    // The plate's outline in the plugin's shape language, in the window's
+    // The plate's outline in hyprshapes' shape language, in the window's
     // logical px: a polygon round the plate with its cut corners. The right
     // and bottom ones are written from the far edge (-N), so the outline
     // fits the window at any size and Hyprland's resize, which shows the
@@ -82,7 +82,7 @@ Scope {
     }
 
     // Whether the plugin draws the window in its shape now: what it leaves
-    // a rectangle (README "What is drawn, and where not") stays the window
+    // a rectangle (its README "What is drawn, and where not") stays the window
     // it was, as does one Hyprland has not yet said it floats or tiles.
     readonly property bool active: {
         const s = Config.windows.shapes;

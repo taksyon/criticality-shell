@@ -629,14 +629,15 @@ Singleton {
                 // `0` ends it as its window closes, `-1` never does. (Today
                 // that is the text editor, with `editor.ownProcess` on.)
                 property int keepAlive: 60
-                // windows of other shapes than a rectangle (the shell's
-                // Hyprland plugin, crit_shape: a window rule or
-                // hl.plugin.shape.set gives a window its shape)
+                // windows of other shapes than a rectangle (the hyprshapes
+                // Hyprland plugin: a window rule or hl.plugin.hyprshapes.set
+                // gives a window its shape)
                 property JsonObject shapes: JsonObject {
-                    // Windows given a shape (a `crit_shape` window rule,
-                    // `require("criticality").shaped_rule(...)`, or
-                    // `hl.plugin.shape.set`) have it, as their border and
-                    // pointer area: [the manual](manual.md#window-shapes). It
+                    // Windows given a shape
+                    // (`require("criticality").shaped_rule(...)`, a
+                    // `hyprshapes` window rule, or `hl.plugin.hyprshapes.set`)
+                    // have it, as their border and pointer area:
+                    // [the manual](manual.md#window-shapes). It
                     // is for windows that draw themselves in that shape; a
                     // window's picture is never cut. `false`: every window is a
                     // rectangle again, at once.
@@ -682,8 +683,8 @@ Singleton {
                     // corners. `false`: they are drawn on their rectangle, as
                     // without the plugin.
                     property bool plates: true
-                    // Shaped windows keep their shape in a tile too (the
-                    // plugin's `on_tiled`), as the shell's own windows take a
+                    // Shaped windows keep their shape in a tile too (hyprshapes'
+                    // `on_tiled`), as the shell's own windows take a
                     // tile while `windows.tile` is on; your own `shaped_rule`
                     // windows as well, since it is one option for all. `false`:
                     // a tiled window is a rectangle, and only floating ones are

@@ -186,12 +186,13 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "eval", focusLua]);
     }
 
-    // windows.shapes: the plugin's crit_shape. Guarded by the plugin's
-    // shape functions (an older plugin has none), and re-sent after every
-    // reload, which puts the plugin's defaults back: pass-through (input)
-    // is 0 there until this sends it again. With the darkroom's own shape
-    // off, its window has no visible region to clip blur to, so a runtime
-    // rule keeps blur from behind it (kept in a Lua global like the blur's)
+    // windows.shapes: hyprshapes, a Hyprland plugin of its own that
+    // criticality.lua loads beside the shell's. Guarded by its functions,
+    // and re-sent after every reload, which puts its defaults back:
+    // pass-through (input) is 0 there until this sends it again. With the
+    // darkroom's own shape off, its window has no visible region to clip
+    // blur to, so a runtime rule keeps blur from behind it (kept in a Lua
+    // global like the blur's)
     readonly property string shapeLua: {
         const s = Config.windows.shapes;
         const opts = [
@@ -201,8 +202,8 @@ Singleton {
             `input = ${s.enabled && s.passThrough ? 1 : 0}`,
             `on_tiled = ${s.enabled && s.tiled ? 1 : 0}`
         ];
-        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then `
-            + `hl.config({ plugin = { crit_shape = { ${opts.join(", ")} } } }); `
+        return `if hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.set then `
+            + `hl.config({ plugin = { hyprshapes = { ${opts.join(", ")} } } }); `
             + `_G.criticalityExposureBlur = _G.criticalityExposureBlur or hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = "^(Exposure)$" }, no_blur = true }); `
             + `_G.criticalityExposureBlur:set_enabled(${s.enabled && s.darkroom ? "false" : "true"}) end`;
     }
@@ -221,11 +222,10 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "eval", shapeLua]);
     }
 
-    // Whether the plugin's window shapes are there, asked with every
-    // applyShape (the start, a setting, a reload). shapeRound counts the
-    // yeses: a window with a shape (components/WindowShape.qml) sends it
-    // again on each, since a plugin loaded anew (as a reload may do) knows
-    // no shape
+    // Whether hyprshapes is there, asked with every applyShape (the start,
+    // a setting, a reload). shapeRound counts the yeses: a window with a
+    // shape (components/WindowShape.qml) sends it again on each, since a
+    // plugin loaded anew (as a reload may do) knows no shape
     property bool shapeLoaded: false
     property int shapeRound: 0
     // a newer question waits for the one out: only the newest answer counts.
@@ -237,7 +237,7 @@ Singleton {
     Process {
         id: shapeProbe
 
-        command: ["hyprctl", "eval", "if not (hl.plugin and hl.plugin.shape and hl.plugin.shape.set) then error(\"no shape\") end"]
+        command: ["hyprctl", "eval", "if not (hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.set) then error(\"no shape\") end"]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (root.shapeProbeAgain)
@@ -256,13 +256,13 @@ Singleton {
     }
 
     // A shell window drawn as a cut-corner plate given the plate's outline
-    // (`spec`, the plugin's shape language) and the tag `criticality-plate`,
+    // (`spec`, hyprshapes' shape language) and the tag `criticality-plate`,
     // which a rule criticality.lua makes at config load turns into what
     // shaped_rule gives a window: no border colour, shadow or rounding of
     // Hyprland's own round its box (set() alone leaves them). A tag, not a
     // rule made now: Hyprland re-reads the rules of a window whose tags
     // change (Actions::tag), so it holds for a window already open, the rule
-    // is there again after every reload, and without the plugin nothing is
+    // is there again after every reload, and without hyprshapes nothing is
     // ever tagged, so nothing looks different.
     readonly property string plateTag: "criticality-plate"
 
@@ -270,14 +270,14 @@ Singleton {
         return `hl.dispatch(hl.dsp.window.tag({ tag = ${lua((on ? "+" : "-") + plateTag)}, window = ${lua("address:" + address)} }))`;
     }
     function plateShapeLua(address: string, spec: string): string {
-        return `if hl.plugin and hl.plugin.shape and hl.plugin.shape.set then `
-            + `hl.plugin.shape.set(${lua("address:" + address)}, ${lua(spec)}); ${plateTagLua(address, true)} end`;
+        return `if hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.set then `
+            + `hl.plugin.hyprshapes.set(${lua("address:" + address)}, ${lua(spec)}); ${plateTagLua(address, true)} end`;
     }
     // back to a rectangle: the tag off (plugin or not: one unloaded since
     // leaves it on) and the shape cleared
     function plateClearLua(address: string): string {
-        return `${plateTagLua(address, false)}; if hl.plugin and hl.plugin.shape and hl.plugin.shape.clear then `
-            + `hl.plugin.shape.clear(${lua("address:" + address)}) end`;
+        return `${plateTagLua(address, false)}; if hl.plugin and hl.plugin.hyprshapes and hl.plugin.hyprshapes.clear then `
+            + `hl.plugin.hyprshapes.clear(${lua("address:" + address)}) end`;
     }
     function setPlateShape(address: string, spec: string): void {
         if (available)
