@@ -90,11 +90,7 @@ Row {
         lit: tabs.pane.tab === "chat"
         ledLit: its.ask !== null || its.busy || its.unseen
         lamp: its.ask !== null ? Colours.accent : its.busy ? Colours.hazard : Colours.peach
-        onClicked: {
-            tabs.pane.tab = "chat";
-            tabs.pane.view.stick = true;
-            tabs.pane.engage();
-        }
+        onClicked: tabs.pane.goToTab("chat")
     }
     // The Claude Code tabs: named for the one on show here (or last
     // on show), its lamp for all of them. On a code tab it opens the
@@ -133,9 +129,7 @@ Row {
                 tabs.pane.toggleSheet("tabs");
                 return;
             }
-            tabs.pane.tab = tabs.pane.codeTab;
-            tabs.pane.view.stick = true;
-            tabs.pane.engage();
+            tabs.pane.goToTab(tabs.pane.codeTab);
         }
 
         Icon {

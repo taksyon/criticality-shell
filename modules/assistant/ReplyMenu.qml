@@ -41,7 +41,7 @@ Plate {
     }
     readonly property real gap: Tokens.s(6)
 
-    visible: span !== null && chosenMenu.pane.sheet === ""
+    visible: span !== null && chosenMenu.pane.listed === ""
     z: 5
     width: chosenKeys.width + Tokens.s(12)
     height: chosenKeys.height + Tokens.s(10)

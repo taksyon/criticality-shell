@@ -693,6 +693,22 @@ Singleton {
     property bool windowBench: false
     onWindowOpenChanged: if (!windowOpen)
         windowBench = false
+    // The columns of the window laid out as a desk (modules/assistant,
+    // PaneState `desk`): the tabs and past conversations at the left and
+    // what is under way at the right, each unless folded away by its key.
+    // Kept with the conversations.
+    property bool deskSide: true
+    property bool deskWork: true
+
+    // one of them ("side" or "work") folded away, or out again
+    function foldDesk(which: string, away: bool): void {
+        if (which === "side")
+            deskSide = !away;
+        else
+            deskWork = !away;
+        Sounds.move(away ? "tray-in" : "tray-out");
+        save();
+    }
     // The tab last on show, on a plate or in the window: where either
     // opens when it isn't asked for one. Kept with the conversations, so
     // it outlives the shell.
@@ -3668,6 +3684,10 @@ Singleton {
         const out = {
             tabs: openTabs,
             tab: lastTab,
+            desk: {
+                side: deskSide,
+                work: deskWork
+            },
             scopes: scopeNames
         };
         // (asked now: called as archiveStore.pending changes, before the
@@ -4045,6 +4065,8 @@ Singleton {
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
                 root.archiveWaiting = j.archiveWaiting === true;
+                root.deskSide = j.desk?.side !== false;
+                root.deskWork = j.desk?.work !== false;
                 // the models' own limits, by scope, as requests claimed
                 // them (one claimed before this file was read is newer)
                 if (j.scopes && typeof j.scopes === "object") {

@@ -71,66 +71,30 @@ Item {
         font.pixelSize: Tokens.font.body
         font.letterSpacing: Tokens.font.trackingWide
     }
-    // how much of the plan's five hours and week is used, each in the
-    // colour of whether it will last at this pace (Assistant.pace):
-    // teal, green, amber, red. One whose time to start over is past
-    // is not shown: nothing is known of the new one yet.
+    // how much of the plan's five hours and week is used (UsageFigures)
     Row {
         id: usage
 
-        // now, for the pace: looked at again each minute it is on
-        // show, and at each word on the use
-        property real at: Date.now()
-        readonly property var hues: [Colours.coolant, Colours.uranium, Colours.hazard, Colours.accent]
-        readonly property bool has5h: Assistant.used5h >= 0 && !(Assistant.resets5h > 0 && Assistant.resets5h * 1000 <= at)
-        readonly property bool has7d: Assistant.used7d >= 0 && !(Assistant.resets7d > 0 && Assistant.resets7d * 1000 <= at)
-        readonly property bool hasOwn: Assistant.usedOwn >= 0 && !(Assistant.resetsOwn > 0 && Assistant.resetsOwn * 1000 <= at)
-
-        function hue(used: real, level: int): color {
-            return level >= 0 ? hues[level] : used >= 0.9 ? Colours.accent : Colours.engraving;
-        }
-        function tip(used: real, resets: real, span: real, since: real, name: string): string {
-            const level = Assistant.pace(used, resets, span, at, since);
-            let t = `${Math.round(used * 100)}% of ${name} allowance is used.`;
-            if (level < 0)
-                return t;
-            t += ` It starts over in ${Time.duration(Math.max(0, resets - at / 1000))}.`;
-            if (used >= 1)
-                return t;
-            const end = Math.round(Assistant.paceEnd(used, resets, span, at, since) * 100);
-            return t + ` At this pace it comes to ${end}% by then: ` + ["there is no way it runs out.", "it should last.", "more likely than not it runs out first.", "it will very likely run out first."][level];
+        readonly property UsageFigures its: UsageFigures {
+            shown: usage.visible
         }
 
         anchors.right: headKeys.left
         anchors.rightMargin: Tokens.s(10)
         anchors.verticalCenter: parent.verticalCenter
-        // (on show while there is a figure at all, so that the clock
-        // below runs until the last of them is out of date)
-        visible: Assistant.used5h >= 0 || Assistant.used7d >= 0 || Assistant.usedOwn >= 0
+        // (on show while there is a figure at all, so that the clock of the
+        // figures runs until the last of them is out of date)
+        visible: !header.pane.desk && its.any
         spacing: Tokens.s(5)
 
-        Timer {
-            interval: 60000
-            repeat: true
-            triggeredOnStart: true
-            running: usage.visible
-            onTriggered: usage.at = Date.now()
-        }
-        Connections {
-            target: Assistant
-
-            function onUsedAtChanged(): void {
-                usage.at = Date.now();
-            }
-        }
         Txt {
             id: usage5h
 
             objectName: "usage5h"
-            visible: usage.has5h
-            text: `5H ${Math.round(Assistant.used5h * 100)}%`
+            visible: usage.its.five.on
+            text: usage.its.five.words
             label: true
-            color: usage.hue(Assistant.used5h, Assistant.pace(Assistant.used5h, Assistant.resets5h, 5 * 3600, usage.at, Assistant.since5h))
+            color: usage.its.five.hue
             font.pixelSize: Tokens.font.tiny
 
             HoverHandler {
@@ -138,7 +102,7 @@ Item {
             }
             SetTip {
                 want: over5h.hovered
-                text: usage.tip(Assistant.used5h, Assistant.resets5h, 5 * 3600, Assistant.since5h, "the five hours'")
+                text: usage.its.five.tip
             }
         }
         Txt {
@@ -152,10 +116,10 @@ Item {
             id: usage7d
 
             objectName: "usage7d"
-            visible: usage.has7d
-            text: `7D ${Math.round(Assistant.used7d * 100)}%`
+            visible: usage.its.week.on
+            text: usage.its.week.words
             label: true
-            color: usage.hue(Assistant.used7d, Assistant.pace(Assistant.used7d, Assistant.resets7d, 7 * 86400, usage.at, Assistant.since7d))
+            color: usage.its.week.hue
             font.pixelSize: Tokens.font.tiny
 
             HoverHandler {
@@ -163,7 +127,7 @@ Item {
             }
             SetTip {
                 want: over7d.hovered
-                text: usage.tip(Assistant.used7d, Assistant.resets7d, 7 * 86400, Assistant.since7d, "the week's")
+                text: usage.its.week.tip
             }
         }
         Txt {
@@ -180,13 +144,13 @@ Item {
             id: usageOwn
 
             // (the rig reads it here)
-            readonly property string tip: usage.tip(Assistant.usedOwn, Assistant.resetsOwn, 7 * 86400, Assistant.sinceOwn, Assistant.ownName ? `${Assistant.ownName}'s own weekly` : "a separate weekly") + " The whole week's is a separate figure (7D), the one the plan's page shows."
+            readonly property string tip: usage.its.own.tip
 
             objectName: "usageOwn"
-            visible: usage.hasOwn
-            text: `${Assistant.ownName || "LIMIT"} ${Math.round(Assistant.usedOwn * 100)}%`
+            visible: usage.its.own.on
+            text: usage.its.own.words
             label: true
-            color: usage.hue(Assistant.usedOwn, Assistant.pace(Assistant.usedOwn, Assistant.resetsOwn, 7 * 86400, usage.at, Assistant.sinceOwn))
+            color: usage.its.own.hue
             font.pixelSize: Tokens.font.tiny
 
             HoverHandler {
@@ -231,11 +195,7 @@ Item {
             icon: "add_comment"
             iconSize: 16
             enabled: header.pane.talk.log.count > 0
-            onClicked: {
-                header.pane.talk.reset();
-                header.pane.sheet = "";
-                header.pane.engage();
-            }
+            onClicked: header.pane.startAfresh()
         }
         // the rest of the header's keys, on a small plate under it
         // (headMenu; Ctrl+O from the box)

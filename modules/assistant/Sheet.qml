@@ -39,6 +39,12 @@ Item {
     // on a plate of its own (the agents'): its close key says
     // `closed`, and no list in the conversation's place goes
     property bool own: false
+    // in something that says its title and has the way out of it (the low
+    // pane's menu): the rows alone
+    property bool bare: false
+    // the row the keyboard is on (-1: none), where what holds the list
+    // hands its keys on: `step`, and `enter` to take the row
+    property int current: -1
     // how tall it would be with every row in sight
     readonly property real fullHeight: sheetView.y + (items.length > 0 ? sheetRows.height : Tokens.s(60))
     signal closed
@@ -46,6 +52,32 @@ Item {
     signal removed(int index)
     signal acted(int index)
     signal named(int index, string name)
+
+    // a row the keyboard can go to: one to pick, or with a key to press
+    function reachable(i: int): bool {
+        const it = shown[i];
+        return !!it && !it.head && (pickable || !!it.act);
+    }
+    function step(by: int): void {
+        for (let i = current + by; i >= 0 && i < shown.length; i += by)
+            if (reachable(i)) {
+                current = i;
+                break;
+            }
+        const r = rowsOf.itemAt(current);
+        if (!r)
+            return;
+        sheetView.contentY = Math.max(0, Math.min(r.y, Math.max(sheetView.contentY, r.y + r.height - sheetView.height)));
+    }
+    function enter(): void {
+        if (!reachable(current))
+            return;
+        Sounds.play("tick");
+        if (pickable)
+            picked(current);
+        else
+            acted(current);
+    }
 
     function keysOf(list: var): string {
         return list.map(i => String(i.key ?? "")).join("\n");
@@ -61,7 +93,16 @@ Item {
     }
     onNamingKeyChanged: if (namingKey === "")
         shown = items
-    onVisibleChanged: namingKey = ""
+    onVisibleChanged: {
+        namingKey = "";
+        current = -1;
+    }
+    // (another folder's rows: from the first again)
+    onShownChanged: if (current >= 0 && pickable) {
+        current = -1;
+        sheetView.contentY = 0;
+        Qt.callLater(step, 1);
+    }
 
     Connections {
         target: sheetRoot.pane
@@ -73,6 +114,7 @@ Item {
     }
 
     Txt {
+        visible: !sheetRoot.bare
         width: parent.width - shut.width - Tokens.s(8)
         height: shut.height
         elide: Text.ElideLeft
@@ -86,6 +128,7 @@ Item {
     Key {
         id: shut
 
+        visible: !sheetRoot.bare
         anchors.right: parent.right
         width: Tokens.s(30)
         height: Tokens.s(26)
@@ -105,7 +148,7 @@ Item {
     Flickable {
         id: sheetView
 
-        y: shut.height + Tokens.s(8)
+        y: sheetRoot.bare ? 0 : shut.height + Tokens.s(8)
         width: parent.width
         height: parent.height - y
         clip: true
@@ -119,6 +162,8 @@ Item {
             width: sheetView.width - Tokens.s(8)
 
             Repeater {
+                id: rowsOf
+
                 model: sheetRoot.shown
 
                 Item {
@@ -138,8 +183,10 @@ Item {
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
-                        visible: !line.head && (lineArea.containsMouse || !!line.modelData.lit)
+                        visible: !line.head && (lineArea.containsMouse || !!line.modelData.lit || sheetRoot.current === line.index)
                         color: Colours.alpha(Colours.peach, line.modelData.lit ? 0.16 : 0.08)
+                        border.width: sheetRoot.current === line.index ? 1 : 0
+                        border.color: Colours.alpha(Colours.peach, 0.6)
                     }
                     Rectangle {
                         visible: !!line.modelData.lit
@@ -181,60 +228,20 @@ Item {
                         width: name.width
                         height: name.height + Tokens.s(4)
                         active: line.naming
-                        sourceComponent: Rectangle {
-                            color: Colours.display
-                            border.width: 1
-                            border.color: Colours.peach
-
-                            // (a press on its edge stays in it: under
-                            // it the row's own click picks the tab)
-                            MouseArea {
-                                anchors.fill: parent
-                                onPressed: mouse => {
-                                    nameField.forceActiveFocus();
-                                    nameField.cursorPosition = mouse.x < nameField.x ? 0 : nameField.length;
-                                }
+                        sourceComponent: NameField {
+                            objectName: "sheetNameBox"
+                            from: line.modelData.rename ?? ""
+                            // (the list is made again by a new name, and
+                            // this field with it: last)
+                            onNamed: name => {
+                                const i = line.index;
+                                sheetRoot.namingKey = "";
+                                sheetRoot.pane.engage();
+                                sheetRoot.named(i, name);
                             }
-                            TextInput {
-                                id: nameField
-
-                                objectName: "sheetNameField"
-
-                                Keys.forwardTo: [nameFieldVim]
-
-                                VimField {
-                                    id: nameFieldVim
-                                }
-
-                                anchors.fill: parent
-                                anchors.leftMargin: Tokens.s(4)
-                                anchors.rightMargin: Tokens.s(4)
-                                verticalAlignment: TextInput.AlignVCenter
-                                clip: true
-                                maximumLength: Assistant.labelLength
-                                color: Colours.displayText
-                                selectionColor: Colours.peach
-                                selectedTextColor: Colours.crust
-                                selectByMouse: true
-                                font.family: Tokens.font.mono
-                                font.pixelSize: Tokens.font.small
-                                Component.onCompleted: {
-                                    text = line.modelData.rename ?? "";
-                                    forceActiveFocus();
-                                    selectAll();
-                                }
-                                // (the list is made again by a new
-                                // name, and this field with it: last)
-                                onAccepted: {
-                                    const i = line.index, to = text;
-                                    sheetRoot.namingKey = "";
-                                    sheetRoot.pane.engage();
-                                    sheetRoot.named(i, to);
-                                }
-                                Keys.onEscapePressed: {
-                                    sheetRoot.namingKey = "";
-                                    sheetRoot.pane.engage();
-                                }
+                            onGivenUp: {
+                                sheetRoot.namingKey = "";
+                                sheetRoot.pane.engage();
                             }
                         }
                     }

@@ -26,7 +26,7 @@ SetMenu {
     signal openWith(string what, bool dir)
 
     // the rows are for a conversation in sight
-    readonly property bool inPlace: pane.shown && pane.sheet === ""
+    readonly property bool inPlace: pane.shown && pane.listed === ""
     // the rows made for the link it was last opened on
     property var made: []
 

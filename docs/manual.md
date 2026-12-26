@@ -3411,7 +3411,8 @@ it opens the plate on the question, and it goes once leave is given or
 refused. The notification's sound is the event log's own: the assistant
 adds none.
 
-Under the conversation is a row of keys:
+Under the conversation is a row of keys (in a [low
+window](#in-a-window-of-its-own) in a menu behind a chevron):
 
 - **Attach** (the paperclip) lists the files of the working directory on
   the plate: click through the folders and pick one, or press FILE
@@ -3656,6 +3657,7 @@ included.
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
 | Ctrl+H | The past conversations |
 | Ctrl+O | The header's more key: its plate of keys (FOCUS MODE, the other place) |
+| Ctrl+M | In a low window: the menu of keys, up or down |
 | Ctrl+V | Paste: a picture or copied files as attachments, words as words |
 | Ctrl+D | Dictate; again to stop and have it typed in |
 | Ctrl+Tab | The next tab (CLAUDE, then each code tab open, round again) |
@@ -3856,19 +3858,29 @@ crit-shell ipc call assistant-window toggle   # or open, close, chat, code
 It is a normal window, tiled as it opens or floating with `windows.tile`
 off ([Hyprland](#hyprland)): move it, size it, float or tile it, pin it or
 send it to another workspace as any other. In a wide
-one the conversation keeps to a column down the middle. In a low one
-(tiled with another window over or under it) what stands round the
-conversation draws in, so most of the height is still for reading: the
-tabs go up into the header where they fit, the keys are shorter, and one
-workflow has a line, with how many more there are beside the status.
-There is one of it,
-and it follows you as every [window of an app](#windows-of-the-apps) does:
+one the conversation keeps to a column down the middle. There is one of
+it, and it follows you as every [window of an app](#windows-of-the-apps) does:
 asked for
 while it is open on another workspace, it comes to the one in front of you
 and takes the keyboard; its key and `toggle` put it away only once it is in
 front of you (and with a reply waiting on another tab they go over to
 that tab instead). `chat` and `code` turn it to that tab, `tab KEY` to
 any tab open.
+
+**Low** (tiled with another window over or under it), nearly all of the
+height is for reading: the tabs go up into the header where they fit, one
+workflow has a line, with how many more there are beside the status, and
+the row of keys over the box is gone. In its place is one key at the left
+of the box, a chevron to the right. Press it (or **Ctrl+M**) and it turns
+up, with a menu over the conversation: ATTACH, COMMANDS, AGENTS, MODEL,
+EFFORT, MODE and DICTATE as words, left to right, the last few with what
+they are at now. One with something to choose from turns the menu into
+its choices, with BACK at the top left. The arrows and Tab go along it,
+Enter presses, Escape goes back a page and then puts the menu down, as do
+the chevron and a press anywhere else. In a mode that is not MANUAL, the
+mode's name stands in its colour on the status line (AUTO in red) and the
+chevron has a lit strip, so it is seen with the menu down; a press on the
+name goes to the modes. The plate has the same menu while it is that low.
 
 ONTO THE PLATE, behind the more key in its header, where the plate has
 the one that sent it out, sends it back: the plate comes out on the same tab with what you were typing, and
@@ -3878,8 +3890,9 @@ the line at the top of the one is at the top of the other, however wide
 each is, and stays there while a reply comes in below, until you scroll.
 Read at its end, it stays at its end. Each tab keeps its own place, also
 when you shut the one and open the other by its key. Escape does what it does on the plate but never shuts the window.
-It has no lock key, being a window, and no EDITOR key: the
-[bench](#the-bench) slides out from under the plate only.
+It has no lock key, being a window, and its EDITOR key lays the editor
+[beside the conversation](#in-the-assistants-window) and not on the
+plate's bench.
 
 The plate's own slot, key, shortcut and `assistant toggle` still work the
 plate, and the two can be up at once. What is about a conversation rather

@@ -3,8 +3,8 @@
 what stands round the conversation draws in (AssistantPane `low`), so
 that more than half of the height is still for reading with workflows at
 work. The tabs go up into the header where they fit, and keep a row of
-their own in a narrow window; every key is still on show, inside the
-window and clear of the others. A window of an ordinary height is laid
+their own in a narrow window, and the keys over the box go behind one;
+every key is still on show, inside the window and clear of the others. A window of an ordinary height is laid
 out as it was. The pictures (in the results dir's shots/) are each size."""
 
 import json
@@ -19,8 +19,8 @@ RIG = {
 }
 
 WINDOW = '(Assistant.panes.find(p => p.place === "window") ?? null)'
-KEYS = ["chatKey", "codeKey", "benchKey", "historyKey", "newKey", "headMoreKey", "attachKey", "commandKey", "agentKey",
-        "modelKey", "modeKey", "dictateKey", "sendKey"]
+HEAD = ["chatKey", "codeKey", "benchKey", "historyKey", "newKey", "headMoreKey"]
+BANK = ["attachKey", "commandKey", "agentKey", "modelKey", "modeKey", "dictateKey"]
 # the parts on show, each a box in the pane's space, and how the pane is laid out
 LAID = """(function(p, names) {
     const out = {};
@@ -35,7 +35,7 @@ LAID = """(function(p, names) {
         for (const k of (i.children || [])) walk(k); })(p);
     return {low: p.low, w: p.width, h: p.height, parts: out, rows: rows,
             more: root.find(p, 'text', '+1 MORE · AGENTS') !== null};
-})(%s, %s)""" % (WINDOW, json.dumps(KEYS + ["headTitle", "usage5h", "talkView", "workflowBar"]))
+})(%s, %s)""" % (WINDOW, json.dumps(HEAD + BANK + ["bankMenuKey", "sendKey", "messageBox", "headTitle", "usage5h", "talkView", "workflowBar"]))
 
 
 def flow(rig, task):
@@ -70,7 +70,8 @@ def overlap(a, b):
 def holds(what, laid):
     """Every key on show, inside the pane, and nothing over anything."""
     parts = laid["parts"]
-    missing = [k for k in KEYS if k not in parts]
+    # (a low one's bank is behind one key: check_assistant_bank_menu)
+    missing = [k for k in HEAD + ["sendKey"] + (["bankMenuKey"] if laid["low"] else BANK) if k not in parts]
     assert not missing, "%s: not on show: %r" % (what, missing)
     for n, b in parts.items():
         assert b["w"] > 0 and b["h"] > 0 and b["x"] >= -0.5 and b["x"] + b["w"] <= laid["w"] + 0.5, "%s: %s %r" % (what, n, b)
@@ -85,7 +86,7 @@ def check_low_window_keeps_room_to_read(rig):
     """875 x 510 with two workflows at work: over half of the pane is the
     conversation, the tabs are in the header, one workflow has a line and
     the other is counted; 440 x 510: the tabs under the header, shorter;
-    875 x 900: as it always was. Low and back again leaves it the same."""
+    640 x 900: as it always was. Low and back again leaves it the same."""
     mark = rig.mark()
     try:
         rig.probe("(Assistant.used5h = 0.42, Assistant.used7d = 0.18, Assistant.resets5h = 0, Assistant.resets7d = 0)")
@@ -93,7 +94,7 @@ def check_low_window_keeps_room_to_read(rig):
         rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")
         for t in ("survey", "review"):
             flow(rig, t)
-        tall = sized(rig, 875, 900)
+        tall = sized(rig, 640, 900)
         holds("tall", tall)
         assert not tall["low"] and "headTitle" in tall["parts"] and tall["rows"] == 2, tall
         assert tall["parts"]["chatKey"]["h"] == rig.probe("Tokens.s(38)"), tall
@@ -105,7 +106,7 @@ def check_low_window_keeps_room_to_read(rig):
         assert abs((p["chatKey"]["y"] + p["chatKey"]["h"] / 2) - (p["historyKey"]["y"] + p["historyKey"]["h"] / 2)) <= 1, p
         share = p["talkView"]["h"] / low["h"]
         print("low 875x510: %d of %d px to read (%d%%)" % (p["talkView"]["h"], low["h"], share * 100))
-        assert share > 0.55, "only %d%% of a low window is for reading: %r" % (share * 100, low)
+        assert share > 0.7, "only %d%% of a low window is for reading: %r" % (share * 100, low)
 
         narrow = sized(rig, 440, 510)
         holds("narrow", narrow)
@@ -114,9 +115,9 @@ def check_low_window_keeps_room_to_read(rig):
         assert n["chatKey"]["h"] < tall["parts"]["chatKey"]["h"], narrow
         share = n["talkView"]["h"] / narrow["h"]
         print("low 440x510: %d of %d px to read (%d%%)" % (n["talkView"]["h"], narrow["h"], share * 100))
-        assert share > 0.5, "only %d%% of a low, narrow window is for reading: %r" % (share * 100, narrow)
+        assert share > 0.6, "only %d%% of a low, narrow window is for reading: %r" % (share * 100, narrow)
 
-        again = sized(rig, 875, 900)
+        again = sized(rig, 640, 900)
         assert again == tall, "not as it was: %r, then %r" % (tall, again)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:

@@ -16,8 +16,11 @@ Column {
     // the menus over the pane, whose arrows the box hands on
     required property BankMenu bankMenu
     required property HeadMenu headMenu
-    readonly property alias entry: messageBox.entry
-    readonly property alias bank: bank
+    required property LowMenu lowMenu
+    readonly property alias entry: composer.entry
+    readonly property alias bank: composer.bank
+    readonly property alias menuKey: composer.menuKey
+    readonly property alias composer: composer
 
     y: parent.height - height
     width: parent.width
@@ -26,13 +29,13 @@ Column {
     // "Are you sure?": agents at work would be cut short (confirming)
     SureBar {
         pane: foot.pane
-        tall: bank.tall
+        tall: composer.bank.tall
     }
 
     // Claude Code wants to use a tool
     LeaveBar {
         pane: foot.pane
-        tall: bank.tall
+        tall: composer.bank.tall
     }
 
     Item {
@@ -51,7 +54,7 @@ Column {
             width: Math.max(0, hint.x - x - Tokens.s(8))
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
-            text: Assistant.dictating === "rec" ? "LISTENING · THE MIC KEY STOPS" : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : foot.pane.talk.busy ? foot.pane.talk.status : foot.pane.talk.lingering ? (foot.pane.talk.ask !== null ? "WAITING FOR LEAVE" : foot.pane.talk.agentsRunning > 0 ? "AGENTS AT WORK" : "BACKGROUND TASKS AT WORK") : foot.pane.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
+            text: Assistant.dictating === "rec" ? (foot.pane.low ? "LISTENING · ^D STOPS" : "LISTENING · THE MIC KEY STOPS") : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : foot.pane.talk.busy ? foot.pane.talk.status : foot.pane.talk.lingering ? (foot.pane.talk.ask !== null ? "WAITING FOR LEAVE" : foot.pane.talk.agentsRunning > 0 ? "AGENTS AT WORK" : "BACKGROUND TASKS AT WORK") : foot.pane.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
             label: true
             color: foot.pane.talk.busy || foot.pane.talk.lingering || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
             font.pixelSize: Tokens.font.tiny
@@ -63,7 +66,8 @@ Column {
         Txt {
             id: hint
 
-            anchors.right: parent.right
+            anchors.right: modeTag.visible ? modeTag.left : parent.right
+            anchors.rightMargin: modeTag.visible ? Tokens.s(8) : 0
             anchors.verticalCenter: parent.verticalCenter
             // (a low pane shows one workflow: how many more there are
             // goes here, not on a line of its own)
@@ -72,11 +76,53 @@ Column {
             color: Colours.surface2
             font.pixelSize: Tokens.font.tiny
         }
+        // A low pane's mode key is in its menu, and Claude acting by itself
+        // must be seen with that shut: the mode, unless it is manual, on a
+        // lamp of its colour. A press on it opens the menu on the modes.
+        Rectangle {
+            id: modeTag
+
+            readonly property color hue: foot.pane.modeHue(foot.pane.talk.mode)
+
+            objectName: "modeTag"
+            visible: foot.pane.low && foot.pane.talk.tools && foot.pane.talk.mode !== "manual"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: modeWord.implicitWidth + Tokens.s(12)
+            height: modeWord.implicitHeight + Tokens.s(2)
+            color: Colours.alpha(hue, modeArea.containsMouse ? 0.4 : 0.22)
+            border.width: 1
+            border.color: hue
+
+            Txt {
+                id: modeWord
+
+                anchors.centerIn: parent
+                text: foot.pane.talk.mode
+                label: true
+                color: Qt.lighter(modeTag.hue, 1.2)
+                font.pixelSize: Tokens.font.tiny
+                font.weight: Font.Bold
+            }
+            MouseArea {
+                id: modeArea
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    Sounds.play("tick");
+                    foot.pane.toggleMenu("mode");
+                }
+            }
+        }
     }
 
-    // the workflows at work, a line each
+    // the workflows at work, a line each (but where the desk's column has
+    // them)
     WorkflowBar {
         pane: foot.pane
+        visible: foot.pane.workflows.length > 0 && !foot.pane.workShown
     }
 
     // sent on while Claude was at work, and not read yet
@@ -125,23 +171,13 @@ Column {
         }
     }
 
-    // what goes with the next message
-    AttachmentChips {
-        pane: foot.pane
-    }
-
-    // attach · commands · agents · model and effort · mode · dictate
-    KeyBank {
-        id: bank
-
-        pane: foot.pane
-    }
-
-    MessageBox {
-        id: messageBox
+    // the attachments, the keys and the box to type in
+    Composer {
+        id: composer
 
         pane: foot.pane
         bankMenu: foot.bankMenu
         headMenu: foot.headMenu
+        lowMenu: foot.lowMenu
     }
 }

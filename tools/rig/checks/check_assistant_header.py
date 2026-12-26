@@ -135,6 +135,9 @@ def check_header_has_the_lock_left_and_two_keys_right(rig):
         # the window: a window stays where it is put, so no lock
         rig.ipc("assistant-window", "open")
         rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")
+        # (one as narrow as the plate: a wide one is a desk, with no header)
+        rig.swaymsg('[title="^Assistant$"] floating enable, resize set 640 900')
+        rig.wait_probe(WINDOW + ".desk", False, 5)
         rig.settle(0.6)
         parts = header_parts(rig, WINDOW)
         assert "lockKey" not in parts, "a lock in the window: %r" % parts

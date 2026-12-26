@@ -9,10 +9,14 @@ import qs.modules.settings
 
 // The keys under the assistant's conversation:
 // attach · commands · agents · model and effort · mode · dictate.
+// (In a low pane they are a menu instead: LowMenu.)
 Row {
     id: bank
 
     required property PaneState pane
+    // in the box to type in, on a desk (Composer): each key as wide as its
+    // words, dictation at the far end by the send key
+    property bool natural: false
     // (what the menus rise from: BankMenu, AgentPlate)
     readonly property alias commandKey: commandKey
     readonly property alias agentKey: agentKey
@@ -20,8 +24,8 @@ Row {
     readonly property alias effortKey: effortKey
     readonly property alias modeKey: modeKey
 
-    readonly property real small: Tokens.s(42)
-    readonly property real tall: bank.pane.low ? Tokens.s(28) : Tokens.s(34)
+    readonly property real small: bank.natural ? Tokens.s(34) : Tokens.s(42)
+    readonly property real tall: bank.pane.low ? Tokens.s(28) : bank.natural ? Tokens.s(30) : Tokens.s(34)
     // the effort key of its own only where the model key keeps
     // room for its name; narrower (the floated window), effort is
     // a part of the model menu
@@ -33,6 +37,8 @@ Row {
     readonly property real agentsFull: Math.ceil(agentsWide.implicitWidth) + Tokens.s(16)
     readonly property real modeFull: Math.ceil(modeWide.implicitWidth) + Tokens.s(16)
     readonly property bool compact: width - small * 3 - agentsFull - modeFull - (roomy ? effortKey.width + spacing : 0) - spacing * 5 < Tokens.s(100)
+    // what the other keys leave the model key
+    readonly property real modelRoom: Math.max(0, width - small * 3 - agentKey.width - (effortKey.visible ? effortKey.width + spacing : 0) - modeKey.width - spacing * (natural ? 6 : 5))
 
     // Whether the pointer is over a key of the bank. A key that
     // can't be pressed hears no hover of its own, and a glyph
@@ -82,6 +88,8 @@ Row {
     }
 
     Key {
+        id: attachKey
+
         objectName: "attachKey"
         width: bank.small
         height: bank.tall
@@ -93,6 +101,11 @@ Row {
         lit: bank.pane.sheet === "files"
         lamp: Colours.peach
         onClicked: bank.pane.toggleSheet("files")
+
+        SetTip {
+            want: bank.natural && attachKey.hovered && !attachKey.pressed && !attachKey.lit
+            text: "Attach files to the next message"
+        }
     }
     // slash commands: Claude Code's (the other tab has none)
     Key {
@@ -110,6 +123,11 @@ Row {
         lit: bank.pane.menu === "commands"
         lamp: Colours.peach
         onClicked: bank.pane.toggleMenu("commands")
+
+        SetTip {
+            want: bank.natural && commandKey.hovered && !commandKey.pressed && !commandKey.lit
+            text: "Claude Code's slash commands"
+        }
     }
     // the agents Claude has set going (Claude Code's), and
     // how many are at work (compact: the count in the glyph's
@@ -132,8 +150,9 @@ Row {
         latch: true
         led: bank.pane.talk.tools
         ledLit: bank.pane.talk.agentsRunning > 0
-        lit: bank.pane.agentsOut
-        lamp: bank.pane.agentsOut ? Colours.peach : Colours.hazard
+        // (its list is a column of the desk's where that has room)
+        lit: bank.pane.agentsOut || bank.pane.workShown
+        lamp: lit ? Colours.peach : Colours.hazard
         onClicked: bank.pane.toggleAgents()
 
         SetTip {
@@ -146,7 +165,7 @@ Row {
         id: modelKey
 
         objectName: "modelKey"
-        width: Math.max(0, bank.width - bank.small * 3 - agentKey.width - (effortKey.visible ? effortKey.width + bank.spacing : 0) - modeKey.width - bank.spacing * 5)
+        width: bank.natural ? Math.min(implicitWidth, bank.modelRoom) : bank.modelRoom
         height: bank.tall
         cut: Tokens.s(4)
         strong: true
@@ -197,7 +216,7 @@ Row {
         enabled: bank.pane.talk.tools
         led: bank.pane.talk.tools
         lit: bank.pane.talk.tools && bank.pane.talk.mode !== "manual"
-        lamp: bank.pane.talk.mode === "plan" ? Colours.coolant : bank.pane.talk.mode === "auto" ? Colours.accent : Colours.hazard
+        lamp: bank.pane.modeHue(bank.pane.talk.mode)
         latch: true
         onClicked: bank.pane.toggleMenu("mode")
 
@@ -207,7 +226,15 @@ Row {
             text: bank.pane.talk.tools ? "Permission mode: " + bank.pane.talk.mode : "No tools on this tab, so no permission mode"
         }
     }
+    // (what is left over, on a desk: dictation keeps to the far end)
+    Item {
+        visible: bank.natural
+        width: Math.max(0, bank.modelRoom - modelKey.width)
+        height: 1
+    }
     Key {
+        id: dictateKey
+
         objectName: "dictateKey"
         width: bank.small
         height: bank.tall
@@ -221,6 +248,11 @@ Row {
         onClicked: {
             Assistant.dictate();
             bank.pane.engage();
+        }
+
+        SetTip {
+            want: bank.natural && dictateKey.hovered && !dictateKey.pressed
+            text: Assistant.dictating === "rec" ? "Stop, and write out what was said (Ctrl+D)" : "Dictate (Ctrl+D)"
         }
     }
 }

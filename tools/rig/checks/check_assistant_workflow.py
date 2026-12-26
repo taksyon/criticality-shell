@@ -68,7 +68,7 @@ def plate_on_code(rig):
 def tidy(rig):
     rig.probe("(function(c) { if (c.lingering || c.busy) c.stop(); })(Assistant.code)")
     rig.wait_probe("Assistant.code.lingering || Assistant.code.busy", False, 15)
-    rig.probe("Assistant.code.clear()")
+    rig.probe("(Assistant.code.clear(), Assistant.deskWork = true)")
     rig.ipc("assistant-window", "close")
     rig.wait_probe("Assistant.windowOpen", False)
     rig.ipc("assistant", "close")
@@ -365,7 +365,9 @@ def check_bar_says_minutes_and_counts_down(rig):
         foot = rig.probe("(function(i) { const a = i.mapToItem(null, 0, 0); return [a.x, a.y, i.width, i.height]; })(%s)" % item("workflowBar"))
         keep_shot(rig, "workflow-plate-close", (foot[0] - 8, foot[1] - 40, foot[2] + 16, foot[3] + 120))
 
-        # the window shows the same
+        # the window shows the same (its right column, which would have
+        # them, folded away)
+        rig.probe("Assistant.deskWork = false")
         rig.ipc("assistant-window", "code")
         rig.wait_probe("Assistant.windowOpen", True)
         win = rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Assistant"], 15, what="the window")[0]
@@ -416,6 +418,7 @@ def check_stage_is_in_the_names_tip(rig):
         for top, name in ((PANE, "plate"), (WINDOW, "window")):
             if top is WINDOW:
                 rig.probe("Assistant.code.clear()")
+                rig.probe("Assistant.deskWork = false")
                 rig.ipc("assistant", "close")
                 rig.ipc("assistant-window", "code")
                 rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")

@@ -746,7 +746,7 @@ def check_usage_is_read_by_its_pace(rig):
         told({"seven_day": {"utilization": 0.62, "resetsAt": when}}, [None, ["7D 62%", "accent"], None])
         told({"seven_day": {"utilization": 0.12, "resetsAt": when}}, [None, ["7D 12%", "hazard"], None])
         # the tip says when it starts over and what the pace comes to
-        tip = rig.probe("(function(u) { return u.tip(0.4, Date.now() / 1000 + 3.5 * 86400, 7 * 86400, 0, \"the week's\"); })(root.find(%s, 'objectName', 'usage7d').parent)" % (PANE % "plate"))
+        tip = rig.probe("(function(u) { return u.tip(0.4, Date.now() / 1000 + 3.5 * 86400, 7 * 86400, 0, \"the week's\"); })(root.find(%s, 'objectName', 'usage7d').parent.its)" % (PANE % "plate"))
         assert tip.startswith("40% of the week's allowance is used. It starts over in 3d 1") and "comes to 80% by then: it should last." in tip, tip
         # its time is up: last week's figure is not this week's
         told({"seven_day": {"utilization": 0.95, "left": -300}}, [None, None, None])

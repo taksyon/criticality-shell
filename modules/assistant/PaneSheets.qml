@@ -8,7 +8,7 @@ import qs.components
 
 // The lists that stand in for the assistant's conversation (`sheet`): the
 // past conversations, the Claude Code tabs, the folder a tab works in,
-// the tab a reply is passed on to, and the files to attach.
+// the tab a reply is passed on to, and the files to attach (FileSheet).
 Item {
     id: sheets
 
@@ -127,43 +127,9 @@ Item {
         items: sheets.pane.passRows
         onPicked: index => sheets.pane.passTo(index)
     }
-    Sheet {
-        id: fileSheet
+    // (in a low pane, a page of its menu: LowMenu)
+    FileSheet {
         pane: sheets.pane
-
-        readonly property var choices: [
-            {
-                label: "FILE PICKER…",
-                icon: "folder_open",
-                picker: true
-            }
-        ].concat(sheets.pane.browseDir === "/" ? [] : [
-            {
-                label: "..",
-                icon: "arrow_upward",
-                up: true
-            }
-        ], sheets.pane.browseList.map(n => ({
-                    label: n.replace(/\/$/, ""),
-                    icon: n.endsWith("/") ? "folder" : "draft",
-                    dir: n.endsWith("/")
-                })))
-
-        visible: sheets.pane.sheet === "files"
-        title: "ATTACH · " + sheets.pane.browseDir.replace(Assistant.home, "~")
-        items: fileSheet.choices
-        onPicked: index => {
-            const it = fileSheet.choices[index];
-            if (it.picker) {
-                sheets.pane.askFiles();
-            } else if (it.up) {
-                sheets.pane.browse(sheets.pane.browseDir.replace(/\/[^\/]*$/, "") || "/");
-            } else if (it.dir) {
-                sheets.pane.browse((sheets.pane.browseDir === "/" ? "" : sheets.pane.browseDir) + "/" + it.label);
-            } else {
-                sheets.pane.talk.attach((sheets.pane.browseDir === "/" ? "" : sheets.pane.browseDir) + "/" + it.label);
-                sheets.pane.sheet = "";
-            }
-        }
+        visible: sheets.pane.listed === "files"
     }
 }

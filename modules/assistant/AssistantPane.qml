@@ -63,7 +63,8 @@ import qs.modules.settings
 // under the conversation goes back down (endKey). The keys are `strong` ones, to be
 // found at a glance; on the narrowest plate the agents and mode keys keep
 // only a glyph (`bank.compact`), and in a low pane all of this draws in
-// (`low`), so most of the height is still for the conversation.
+// (`low`), so most of the height is still for the conversation: the row of
+// keys is a menu there, behind one key by the box (LowMenu, Ctrl+M).
 //
 // A reply finished on another tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
@@ -157,9 +158,8 @@ PaneState {
 
     onTabChanged: {
         sheet = "";
-        menu = "";
+        shutKeys();
         headOpen = false;
-        agentsOut = false;
         lightbox = null;
         confirming = "";
         // (`talk` may not have followed `tab` yet)
@@ -213,7 +213,7 @@ PaneState {
     }
     // this tab's reply is on show: it is no longer new (cleared after
     // this binding has settled, not inside it)
-    readonly property bool sees: root.inView && root.sheet === "" && root.talk.unseen
+    readonly property bool sees: root.inView && root.listed === "" && root.talk.unseen
     onSeesChanged: if (sees)
         Qt.callLater(root.seen)
 
@@ -223,7 +223,7 @@ PaneState {
     }
     // the tab whose conversation is on show, for the notifications (none
     // for a tab in view)
-    readonly property string looking: inView && sheet === "" ? tab : ""
+    readonly property string looking: inView && listed === "" ? tab : ""
     onLookingChanged: Assistant.look(root, looking)
     Component.onDestruction: {
         Assistant.look(root, "");
@@ -300,6 +300,7 @@ PaneState {
         pane: root
         bankMenu: bankMenu
         headMenu: headMenu
+        lowMenu: lowMenu
     }
 
     // over it all
@@ -312,6 +313,15 @@ PaneState {
 
         pane: root
         bank: foot.bank
+    }
+    // the same for a low pane, with the keys themselves
+    LowMenu {
+        id: lowMenu
+
+        pane: root
+        key: foot.menuKey
+        composer: foot.composer
+        ceiling: listBox.y
     }
     HeadMenu {
         id: headMenu

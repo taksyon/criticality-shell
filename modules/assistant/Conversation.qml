@@ -46,7 +46,7 @@ Item {
 
     // how far down the conversation you are
     Rectangle {
-        visible: listBox.pane.sheet === "" && view.contentHeight > view.height
+        visible: listBox.pane.listed === "" && view.contentHeight > view.height
         x: parent.width - 2
         y: view.visibleArea.yPosition * parent.height
         width: 2
@@ -65,7 +65,7 @@ Item {
         id: endKey
 
         objectName: "endKey"
-        visible: listBox.pane.sheet === "" && view.count > 0 && !view.stick && !view.short && view.contentHeight > listBox.height
+        visible: listBox.pane.listed === "" && view.count > 0 && !view.stick && !view.short && view.contentHeight > listBox.height
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         height: listBox.pane.low ? Tokens.s(26) : Tokens.s(32)
@@ -110,7 +110,7 @@ Item {
     Column {
         anchors.centerIn: parent
         width: parent.width - Tokens.s(40)
-        visible: listBox.pane.sheet === "" && listBox.pane.talk.log.count === 0
+        visible: listBox.pane.listed === "" && listBox.pane.talk.log.count === 0
         spacing: Tokens.s(10)
 
         Icon {

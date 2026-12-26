@@ -22,9 +22,39 @@ PaneWords {
     // over the editor): what stands round the conversation draws in, so
     // most of the height is still for reading. The tabs go up into the
     // header where they fit beside its keys (`tabs.inHead`), the keys and
-    // the gaps are shorter, and the workflows have one line. Judged by the
-    // pane's own height alone, which nothing in it changes.
-    readonly property bool low: height > 0 && height < Tokens.s(560)
+    // the gaps are shorter, the workflows have one line, and the bank of
+    // keys is a menu by the box (LowMenu). Judged by the pane's own height
+    // alone, which nothing in it changes.
+    readonly property bool low: height > 0 && !tall.over
+    readonly property Latch tall: Latch {
+        value: root.height
+        at: Tokens.s(568)
+        slack: Tokens.s(8)
+    }
+    // A wide window (AssistantWindow says; never the plate): laid out as a
+    // desk. A column at the left has the tabs, the past conversations and
+    // how much of the plan is used (SideColumn; a rail of keys, SideRail,
+    // folded or where the column would leave the conversation too little),
+    // the conversation is in the middle under a strip of its own (DeskBar),
+    // the box to type in is one piece with its keys in it (Composer), and
+    // wider still, a column at the right has what is under way (WorkColumn).
+    property bool desk: false
+    readonly property bool sideOpen: desk && Assistant.deskSide && sideFits.over
+    readonly property Latch sideFits: Latch {
+        value: root.width
+        at: Tokens.s(770)
+        slack: Tokens.s(20)
+    }
+    readonly property Latch workFits: Latch {
+        value: root.width
+        at: Tokens.s(1180)
+        slack: Tokens.s(30)
+    }
+    // the right column has its place (kept on the CLAUDE tab too, which has
+    // no tools and nothing under way: the conversation stays where it is
+    // from tab to tab), and what is under way is in it
+    readonly property bool workRoom: desk && Assistant.deskWork && workFits.over
+    readonly property bool workShown: workRoom && talk.tools
     // the window it is in, whose resize holds the conversation's column
     // at its width till it rests (AppWindow.resizing; none on the plate)
     property AppWindow host: null
@@ -53,7 +83,7 @@ PaneWords {
     // the header's key: to the assistant's other place
     signal popRequested
     // a right click on a link in what is said, at a point of `words`
-    signal linkAsked(string link, TextEdit words, point at)
+    signal linkAsked(string link, Item words, point at)
 
     // a tab's key: "chat", "code", "codeb" ... (Assistant.pool)
     property string tab: "chat"
@@ -153,14 +183,63 @@ PaneWords {
     // a list in the conversation's place: "" | history | files | tabs |
     // folder | pass
     property string sheet: ""
-    // the history on show: Claude Code's own past conversations are
-    // looked for again, each time and only then (Assistant.lookOutside)
-    readonly property bool historyShown: shown && sheet === "history"
-    onHistoryShownChanged: if (historyShown)
+    // that list as it stands there (in a low pane the files are a page of
+    // the menu, and the conversation stays on show)
+    readonly property string listed: low && sheet === "files" ? "" : sheet
+    // the history on show, by whose it is (the code tabs' is one): Claude
+    // Code's own past conversations are looked for again, each time and
+    // only then (Assistant.lookOutside)
+    readonly property string pastOf: (shown && sheet === "history") || (sideOpen && inView) ? talk.shelf.key : ""
+    onPastOfChanged: if (pastOf !== "")
         talk.lookOutside()
+    // Ctrl+H with the left column open: its search line has the history
+    signal searchAsked
     // a menu rising from its key in the bank, over the conversation:
-    // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`)
+    // "" | model | effort | mode | commands (one PlateMenu, `bankMenu`; a
+    // page of the low pane's menu there)
     property string menu: ""
+    // the left column folded to its rail, or out again (Ctrl+B; not where
+    // it has no room)
+    function foldSide(): void {
+        if (sideFits.over)
+            Assistant.foldDesk("side", Assistant.deskSide);
+        engage();
+    }
+    // A low pane's keys are behind one by the box, whose menu rises over the
+    // conversation: `bankOut`, its first page, the keys; else the page of
+    // one of them, which is the menu, list or plate that key brings up in a
+    // taller pane (so that a pane made taller or lower keeps it).
+    property bool bankOut: false
+    readonly property string keysPage: !low ? "" : menu !== "" ? menu : sheet === "files" ? "files" : agentsOut ? "agents" : ""
+    readonly property bool keysUp: low && (bankOut || keysPage !== "")
+    onLowChanged: if (!low)
+        bankOut = false
+
+    function toggleKeys(): void {
+        const up = keysUp;
+        shutKeys();
+        if (!up) {
+            headOpen = false;
+            bankOut = true;
+        }
+        engage();
+    }
+    // back to the first page (never down between the two: the menu knows
+    // which key it came back from)
+    function backKeys(): void {
+        bankOut = low;
+        shutPage();
+    }
+    function shutKeys(): void {
+        bankOut = false;
+        shutPage();
+    }
+    function shutPage(): void {
+        menu = "";
+        agentsOut = false;
+        if (sheet === "files")
+            sheet = "";
+    }
     // the header's more key's plate is down (headMenu: focus mode, the
     // other place)
     property bool headOpen: false
@@ -177,6 +256,21 @@ PaneWords {
         const at = open.indexOf(tab);
         tab = open[((at < 0 ? 0 : at) + by + open.length) % open.length];
         view.stick = true;
+    }
+    // to a tab, at its conversation's end (a press on it)
+    function goToTab(key: string): void {
+        if (key === "")
+            return;
+        tab = key;
+        sheet = "";
+        view.stick = true;
+        engage();
+    }
+    // a new conversation on this tab; this one goes to the past ones
+    function startAfresh(): void {
+        talk.reset();
+        sheet = "";
+        engage();
     }
     // the Claude Code tabs open, and the tabs list's rows: one a tab, with
     // what it is doing, its folder (then, in amber, a warning with another
@@ -218,6 +312,8 @@ PaneWords {
     // why a tab's new name was not taken (Assistant.renameTab), said in
     // the tabs list's heading until the list is shut or a name is taken
     property string nameSaid: ""
+    // the tab whose name is being typed over on the desk's column (SideTab)
+    property string namingTab: ""
     function nameTab(key: string, name: string): void {
         const said = Assistant.renameTab(key, name);
         nameSaid = said === "named" || said === "unnamed" ? "" : said;
@@ -236,6 +332,8 @@ PaneWords {
     // its next message. A refusal (gone, the tab at work) is said on that
     // row; picked, the tabs list is back.
     property string folderTab: ""
+    // (on a desk the tabs are on show anyway: the conversation is back)
+    readonly property string folderBack: desk ? "" : "tabs"
     property string folderDir: ""
     property var folderList: []
     property string folderSaid: ""
@@ -263,7 +361,7 @@ PaneWords {
             folderSaid = said;
             return;
         }
-        sheet = "tabs";
+        sheet = folderBack;
     }
 
     // The same two asked of the file picker, a window of its own: the plate
@@ -284,14 +382,14 @@ PaneWords {
             if (sheet !== "folder" || folderTab !== key)
                 return;
             if (said.startsWith("set"))
-                sheet = "tabs";
+                sheet = folderBack;
             else
                 folderSaid = said;
         });
     }
     function askFiles(): void {
         const talk = root.talk;
-        sheet = "";
+        shutKeys();
         FilePicker.ask({
             caller: "assistant",
             owner: talk,
@@ -522,6 +620,8 @@ PaneWords {
 
     function toggleSheet(name: string): void {
         sheet = sheet === name ? "" : name;
+        if (name !== "files")
+            bankOut = false;
         headOpen = false;
         agentsOut = false;
         if (sheet === "files")
@@ -540,18 +640,35 @@ PaneWords {
         engage();
     }
 
+    // focus mode on or off, kept in shell.json as the setting is
+    function toggleFocus(): void {
+        const on = !Config.assistant.focus;
+        // (at once; the file's change follows and says the same)
+        Config.assistant.focus = on;
+        const why = ShellJson.put("assistant.focus", on);
+        if (why)
+            Toasts.show("Focus mode not saved", why, "error", "error", -1);
+        engage();
+    }
+
     // The header's more key: its plate down, or back up. One plate at a
     // time: the bank's menu and the agents' go.
     function toggleHead(): void {
         headOpen = !headOpen;
-        menu = "";
-        agentsOut = false;
+        shutKeys();
         engage();
     }
     // The AGENTS key: the agents' plate up over the conversation, or
     // down again. The conversation is what it stands over: a list in its
-    // place goes.
+    // place goes. On a desk wide enough for the column that has them, the
+    // key folds that away, or out again.
     function toggleAgents(): void {
+        if (desk && workFits.over) {
+            Assistant.foldDesk("work", Assistant.deskWork);
+            menu = "";
+            engage();
+            return;
+        }
         agentsOut = !agentsOut;
         menu = "";
         headOpen = false;
@@ -567,7 +684,7 @@ PaneWords {
         for (let i = l.count - 1; i >= 0; i--) {
             const r = l.get(i);
             if (r.role === "tool" && r.ref === ref) {
-                agentsOut = false;
+                shutKeys();
                 view.stick = false;
                 // (a call folded into its stretch has no height: the
                 // view would land on the row after it, so the stretch
@@ -586,7 +703,7 @@ PaneWords {
 
     // (and for the workflows' lines in the foot, while the pane is up)
     Timer {
-        running: root.talk.agentsRunning > 0 && ((root.agentsOut && root.shown) || (root.shown && root.workflows.length > 0))
+        running: root.talk.agentsRunning > 0 && root.shown && (root.agentsOut || root.workflows.length > 0 || (root.workShown && root.inView))
         interval: 1000
         repeat: true
         onTriggered: root.now = Date.now()
@@ -613,7 +730,7 @@ PaneWords {
     }
 
     function openShot(shot: var): void {
-        menu = "";
+        shutKeys();
         lightbox = {
             path: String(shot.path),
             name: String(shot.name ?? String(shot.path).split("/").pop())

@@ -18,6 +18,7 @@ Item {
     id: headMenu
 
     required property PaneState pane
+    // the header it drops from (on a desk, the strip over the conversation)
     required property Item header
 
     // the keys on show, top to bottom, and the one the keyboard is on
@@ -72,7 +73,7 @@ Item {
         id: headPlate
 
         objectName: "headMenu"
-        x: Math.max(0, parent.width - width)
+        x: Math.max(0, headMenu.header.x + headMenu.header.width - width)
         y: headMenu.header.height + Tokens.s(6)
         width: headCol.width + Tokens.s(12)
         height: headCol.height + Tokens.s(14)
@@ -132,14 +133,8 @@ Item {
                 onHoveredChanged: if (hovered)
                     headMenu.current = headMenu.keys.indexOf(focusKey)
                 onClicked: {
-                    const on = !Config.assistant.focus;
-                    // (at once; the file's change follows and says the same)
-                    Config.assistant.focus = on;
-                    const why = ShellJson.put("assistant.focus", on);
-                    if (why)
-                        Toasts.show("Focus mode not saved", why, "error", "error", -1);
                     headMenu.pane.headOpen = false;
-                    headMenu.pane.engage();
+                    headMenu.pane.toggleFocus();
                 }
 
                 SetTip {
