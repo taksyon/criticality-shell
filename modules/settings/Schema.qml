@@ -112,6 +112,9 @@ QtObject {
                                     opts: Object.keys(Colours.builtins).concat(Colours.saved),
                                     free: true
                                 }),
+                                f("combo", "appearance.look", "Look", "Reactor: the control room. Plain: modern and quiet, without the theme. Plain is unfinished: only the control panel follows it yet.", {
+                                    opts: ["reactor", "plain"]
+                                }),
                                 f("font", "appearance.font", "Panel font", "The face of every legend and readout. Pick one with digits of one width, so readouts don't shift as they change."),
                                 f("font", "appearance.sansFont", "Launcher font", "App names in the launcher."),
                                 f("font", "appearance.iconFont", "Icon font", "The Material Symbols face the glyphs are drawn from."),

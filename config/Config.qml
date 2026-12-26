@@ -452,6 +452,14 @@ Singleton {
                 // there; a scheme picked there wins over this one until you
                 // pick another.
                 property string scheme: "dark"
+                // The shell's look: `"reactor"`, the control room it was drawn
+                // as, or `"plain"`: modern and quiet, with rounded corners, a
+                // sans face and everyday names, and the same controls in the
+                // same colour scheme. Changes at once. The plain look is
+                // unfinished: only the control panel follows it yet, and the
+                // rest of the shell stays as it is. It is set in `sansFont` if
+                // you have chosen one, else in the system's own sans.
+                property string look: "reactor"
                 // The main font. Every label, readout and number uses it. A
                 // font with digits of one width keeps the readouts from jumping
                 // as they change. Any installed font works, such as `"JetBrains
