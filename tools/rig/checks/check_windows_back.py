@@ -613,6 +613,9 @@ def check_the_keyboard_stays_with_another_programs_window(rig):
                 rig.start_shell()
                 _back(rig, desk, ["units", "journal"])
                 _focus_and_workspace(rig, other, 3)
+                if not late:
+                    rules = _made(rig)[0]
+                    assert [rules[k]["unfocused"] for k in ("units", "journal")] == [True, True], rules
                 if late:
                     rig.ctl("evalgo")
                     # (the rules made after all are off again)
