@@ -1,0 +1,261 @@
+# assets/docs/words.tsv
+# Written by hand, the shell's own (GPL-3.0-only): the keywords and constants the
+# language servers say nothing about. A line: languages:word, value, the version that
+# has it (or nothing), how it is written, what it does.
+c,cpp:if	value		if (condition) statement else statement	Runs one statement when the condition is true and, with `else`, another when it is not.
+cpp:constexpr	value	C++11	constexpr int n = 4;	The value or the function's result can be worked out while compiling. A `constexpr` variable is a constant; a `constexpr` function may be used in constant expressions when its arguments are constants.
+cpp:consteval	value	C++20	consteval int f(int n);	A function every call of which is worked out while compiling.
+cpp:constinit	value	C++20	constinit static int n = f();	The variable is set while compiling, never at run time. It may still be changed later.
+c,cpp:else	value		if (condition) statement else statement	The statement run when the `if` before it was false.
+c,cpp:for	value		for (init; condition; step) statement	Loops while the condition is true, running the step after each turn. In C++ also `for (auto &x : range)`: once for each element.
+c,cpp:while	value		while (condition) statement	Loops while the condition is true, which is tested before each turn.
+c,cpp:do	value		do statement while (condition);	Loops while the condition is true, which is tested after each turn, so the statement runs at least once.
+c,cpp:switch	value		switch (value) { case 1: ...; break; default: ...; }	Jumps to the `case` whose constant equals an integer or enumeration value. A case runs on into the next one unless it ends with `break`.
+c,cpp:case	value		case constant:	A place `switch` jumps to when its value equals this constant.
+c,cpp:default	value		default:	In a `switch`, where it jumps when no `case` fits. In C++ also `= default`: the compiler writes this special member function.
+c,cpp:break	value		break;	Leaves the innermost loop or `switch`.
+c,cpp:continue	value		continue;	Goes on with the next turn of the innermost loop.
+c,cpp:goto	value		goto label;	Jumps to a label in the same function.
+c,cpp:return	value		return value;	Ends the function and gives the value to its caller.
+c,cpp:void	value		void f(void);	No value: the type of a function that returns nothing. A `void *` points at memory of no stated type.
+c,cpp:int	value		int	A signed integer of at least 16 bits (32 on the usual platforms).
+c,cpp:char	value		char	A character of one byte. Whether it is signed is up to the platform.
+c,cpp:short	value		short int	A signed integer of at least 16 bits.
+c,cpp:long	value		long int, long long int	A signed integer of at least 32 bits (`long`) or 64 bits (`long long`). `long` is 64 bits on 64-bit Linux and 32 on Windows.
+c,cpp:float	value		float	A floating point number of single precision (32 bits, about 7 digits).
+c,cpp:double	value		double	A floating point number of double precision (64 bits, about 15 digits).
+c,cpp:signed	value		signed T	The integer type has negative values too.
+c,cpp:unsigned	value		unsigned T	The integer type has no negative values, and wraps round to 0 past its largest.
+cpp:bool	value		bool	`true` or `false`.
+c:bool	value	C23	bool	`true` or `false`. Before C23 it is a macro of `<stdbool.h>` for `_Bool`.
+c,cpp:const	value		const T x = value;	The object can't be changed through this name.
+c,cpp:volatile	value		volatile T x;	Every read and write really happens and in order, as something outside the program may change the object. It does not make access from several threads safe.
+c:restrict	value	C99	T *restrict p	For as long as the pointer lives, the object is reached only through it, which lets the compiler reorder reads and writes.
+c,cpp:static	value		static T x;	In a function: the variable is kept between calls. At file scope: the name is not seen by other files. In a C++ class: the member belongs to the class, not to an object.
+c,cpp:extern	value		extern T x;	The name is defined in another file. In C++ `extern "C"` gives C linkage.
+c,cpp:register	value		register T x;	An old hint to keep the variable in a register. C++17 took it out.
+c,cpp:inline	value		inline T f();	The function (in C++17 also a variable) may be defined in several files, all alike. It does not force inlining.
+c,cpp:struct	value		struct Name { members };	A type made of members. In C++ it is a class whose members are public unless said otherwise.
+c,cpp:union	value		union Name { members };	A type whose members share the same memory: one of them holds a value at a time.
+c,cpp:enum	value		enum Name { A, B };	A type with named integer constants. In C++ `enum class` keeps the names in its scope and does not convert to int by itself.
+c,cpp:typedef	value		typedef T Name;	Another name for a type. C++ code mostly writes `using Name = T;`.
+c,cpp:sizeof	value		sizeof(T), sizeof expression	The size of a type or of an expression's type in bytes, as a `size_t`. The expression is not run.
+cpp:auto	value	C++11	auto x = value;	The type is taken from the value the variable is set to. As a return type it is taken from the `return`.
+c:auto	value		auto x = value;	From C23 the type is taken from the value. Before, a storage class every local variable has anyway.
+cpp:alignas	value	C++11	alignas(16) T x;	The object or the type starts at a multiple of this many bytes.
+cpp:alignof	value	C++11	alignof(T)	The alignment a type asks for, in bytes.
+cpp:asm	value		asm("...");	Puts assembly in the program.
+cpp:catch	value		catch (const T &e) { }	Runs when the `try` block before it threw something of this type. `catch (...)` takes anything.
+cpp:try	value		try { } catch (const T &e) { }	A block whose exceptions the `catch` blocks after it handle.
+cpp:throw	value		throw value;	Throws an exception, which the nearest fitting `catch` up the calls takes. Alone in a `catch`, throws the same one on.
+cpp:noexcept	value	C++11	void f() noexcept;	The function throws nothing: if it does, the program ends with `std::terminate`. `noexcept(expression)` says whether an expression may throw.
+cpp:class	value		class Name : public Base { };	A type with members, private unless said otherwise. In a template's parameters, the same as `typename`.
+cpp:namespace	value		namespace name { }	A scope that keeps names apart: `name::x`. One with no name keeps them to this file.
+cpp:using	value		using Name = T; using ns::name;	Names a type, or brings a name (`using namespace`: all of them) into this scope.
+cpp:public	value		public:	The members after it can be used anywhere.
+cpp:private	value		private:	The members after it can be used only in the class and its friends.
+cpp:protected	value		protected:	The members after it can be used in the class, its friends and classes derived from it.
+cpp:friend	value		friend class Name;	Lets a function or class use the private members.
+cpp:virtual	value		virtual void f();	A member function a derived class can override: a call through a base pointer or reference runs the object's own. `= 0` makes it one that must be.
+cpp:override	value	C++11	void f() override;	The function overrides a virtual one of a base class, and it is an error if there is none.
+cpp:final	value	C++11	void f() final;	The virtual function can't be overridden, or the class can't be derived from.
+cpp:explicit	value		explicit Name(int n);	The constructor or conversion is used only when asked for, never as an implicit conversion.
+cpp:mutable	value		mutable T x;	The member may be changed in a `const` object. On a lambda: its copies of captured values may be changed.
+cpp:operator	value		T operator+(const T &a, const T &b);	Defines what an operator does for a type, or a conversion to another type.
+cpp:new	value		T *p = new T(args);	Makes an object on the heap and gives a pointer to it, which `delete` must free. `std::make_unique` does both.
+cpp:delete	value		delete p; delete[] array;	Ends an object made with `new` and frees it. On a function, `= delete`: it can't be called.
+cpp:this	value		this	In a member function, a pointer to the object it was called on.
+cpp:nullptr	value	C++11	nullptr	The null pointer constant, of type `std::nullptr_t`. It converts to any pointer type and never to an integer, as `NULL` may.
+c:nullptr	value	C23	nullptr	The null pointer constant, of type `nullptr_t`.
+c,cpp:NULL	value		NULL	The null pointer, a macro. In C++ `nullptr` is meant for this.
+c,cpp:true	value		true	The boolean value true. As a number, 1.
+c,cpp:false	value		false	The boolean value false. As a number, 0.
+cpp:template	value		template <typename T> T f(T x);	A pattern for functions, classes or variables, made for each set of arguments it is used with.
+cpp:typename	value		typename T::type	In a template: a parameter that is a type, or a name that depends on a parameter and is a type.
+cpp:concept	value	C++20	template <typename T> concept Name = condition;	A named condition on a template's arguments, true or false while compiling.
+cpp:requires	value	C++20	requires condition	A condition a template's arguments must meet, or an expression that tests whether some code compiles.
+cpp:decltype	value	C++11	decltype(expression)	The type of a name or an expression, which is not run.
+cpp:typeid	value		typeid(value)	A `std::type_info` for the type; for an object with virtual functions, of its real type.
+cpp:static_assert	value	C++11	static_assert(condition, "message");	Stops the compiling with the message when a constant condition is false.
+c:_Static_assert	value	C11	_Static_assert(condition, "message");	Stops the compiling with the message when a constant condition is false.
+cpp:static_cast	value		static_cast<T>(value)	A conversion between related types, checked while compiling.
+cpp:dynamic_cast	value		dynamic_cast<T *>(pointer)	A conversion down or across a class hierarchy, checked at run time: a null pointer (for a reference, `std::bad_cast`) when the object is not one.
+cpp:reinterpret_cast	value		reinterpret_cast<T>(value)	Reads the bits as another type. Most uses break the aliasing rules: `std::bit_cast` is the safe way for values.
+cpp:const_cast	value		const_cast<T>(value)	Adds or takes off `const`. Changing an object that is really const is undefined.
+cpp:thread_local	value	C++11	thread_local T x;	Each thread has a copy of the variable of its own.
+cpp:co_await	value	C++20	co_await expression	Suspends the coroutine until the awaited thing is ready, and gives its result.
+cpp:co_yield	value	C++20	co_yield value;	Gives a value to the coroutine's caller and suspends it.
+cpp:co_return	value	C++20	co_return value;	Ends a coroutine, with its result.
+java:abstract	value		abstract class Name { }	A class no object can be made of, or a method with no body that a subclass must write.
+java:assert	value		assert condition : message;	Throws an `AssertionError` when the condition is false. Off unless the program runs with `-ea`.
+java:boolean	value		boolean	`true` or `false`. Its object type is `Boolean`.
+java:break	value		break;	Leaves the innermost loop or `switch`, or with a label the one named.
+java:byte	value		byte	A signed integer of 8 bits, -128 to 127.
+java:case	value		case constant ->	A value `switch` looks for. With `:` it runs on into the next case unless it ends with `break`; with `->` it does not.
+java:catch	value		catch (IOException e) { }	Runs when the `try` block before it threw an exception of this type.
+java:char	value		char	A UTF-16 code unit of 16 bits, 0 to 65535.
+java:class	value		class Name extends Base implements Type { }	A type with fields and methods.
+java:continue	value		continue;	Goes on with the next turn of the innermost loop, or with a label of the one named.
+java:default	value		default ->	What `switch` does when no `case` fits. In an interface, a method with a body.
+java:do	value		do { } while (condition);	Loops while the condition is true, which is tested after each turn.
+java:double	value		double	A floating point number of 64 bits, about 15 digits.
+java:else	value		if (condition) { } else { }	What runs when the `if` before it was false.
+java:enum	value		enum Name { A, B }	A class with a fixed set of objects, each named.
+java:extends	value		class Name extends Base	The class or interface this one is built on.
+java:final	value		final T x = value;	A variable set once, a method no subclass can override, or a class none can extend.
+java:finally	value		try { } finally { }	Runs after `try` and `catch` whether or not something was thrown.
+java:float	value		float	A floating point number of 32 bits, about 7 digits.
+java:for	value		for (T x : items) { }	Loops over each element, or `for (init; condition; step)` while the condition is true.
+java:if	value		if (condition) { } else { }	Runs a block when the condition is true.
+java:implements	value		class Name implements Type	The interfaces whose methods the class has.
+java:import	value		import java.util.List;	Lets the file use a class by its short name. `import static` does it for static members.
+java:instanceof	value		value instanceof Type name	Whether the object is of the type (false for `null`). With a name, the object as that type.
+java:int	value		int	A signed integer of 32 bits. Its object type is `Integer`.
+java:interface	value		interface Name { }	A type that says which methods a class has.
+java:long	value		long	A signed integer of 64 bits. A literal ends in `L`.
+java:native	value		native void f();	A method written in another language, reached through JNI.
+java:new	value		new Name(args)	Makes an object of the class and runs its constructor.
+java:null	value		null	The reference to no object. Using a member of it throws a `NullPointerException`.
+java:package	value		package name.of.it;	The package the file's classes are in.
+java:permits	value	Java 17	sealed interface A permits B, C	The only classes that may extend a `sealed` one.
+java:private	value		private	Seen only in this class.
+java:protected	value		protected	Seen in this package and in subclasses.
+java:public	value		public	Seen everywhere.
+java:record	value	Java 16	record Point(int x, int y) { }	A class that is its fields, which can't change: the constructor, the accessors, `equals`, `hashCode` and `toString` are made for it.
+java:return	value		return value;	Ends the method and gives the value to its caller.
+java:sealed	value	Java 17	sealed interface A permits B, C	Only the classes named may extend it.
+java:short	value		short	A signed integer of 16 bits.
+java:static	value		static	Belongs to the class, not to an object of it.
+java:super	value		super(args); super.method()	The superclass: its constructor, or its version of a method.
+java:switch	value		switch (value) { case 1 -> a; default -> b; }	Picks what to run by a value. As an expression it gives a value.
+java:synchronized	value		synchronized (lock) { }	One thread at a time holds the object's lock and runs the block. On a method the lock is the object (for a static one, the class).
+java:this	value		this	The object the method was called on. `this(args)` calls another constructor.
+java:throw	value		throw new Name(message);	Throws an exception, which the nearest fitting `catch` up the calls takes.
+java:throws	value		void f() throws IOException	The checked exceptions the method may throw.
+java:transient	value		transient T x;	The field is left out when the object is serialised.
+java:true	value		true	The boolean value true.
+java:false	value		false	The boolean value false.
+java:try	value		try (T r = open()) { } catch (E e) { }	A block whose exceptions are handled. What is opened in the brackets is closed at its end.
+java:var	value	Java 10	var x = value;	A local variable whose type is taken from its value.
+java:void	value		void f()	The method returns nothing.
+java:volatile	value		volatile T x;	A write to the field is seen at once by every other thread that reads it. It does not make `x++` one step.
+java:while	value		while (condition) { }	Loops while the condition is true.
+java:yield	value	Java 14	yield value;	The value of a `switch` expression's block.
+js:NaN	value		NaN	Not a number: what arithmetic gives when it has no result, such as `0 / 0`. It equals nothing, itself included: ask `Number.isNaN(x)`.
+js:Infinity	value		Infinity	A number larger than any other: what `1 / 0` gives.
+js:undefined	value		undefined	No value: a variable not set, a property that is not there, or a function that returned nothing.
+js:null	value		null	No object, set on purpose. `typeof null` is `"object"`.
+js:true	value		true	The boolean value true.
+js:false	value		false	The boolean value false.
+js:this	value		this	In a method, the object it was called on. An arrow function has the `this` of where it was written.
+js:arguments	value		arguments	In a function (not an arrow function), all it was called with, as an array-like object. Newer code writes `(...args)`.
+js:async	value	ES2017	async function f() { }	A function that returns a promise, in which `await` can be used.
+js:await	value	ES2017	await promise	Waits for a promise and gives its result, or throws what it was rejected with. The rest of the program goes on meanwhile.
+js:break	value		break;	Leaves the innermost loop or `switch`, or with a label the one named.
+js:case	value		case value:	A value `switch` looks for (with `===`). It runs on into the next case unless it ends with `break`.
+js:catch	value		catch (error) { }	Runs when the `try` block before it threw something.
+js:class	value	ES2015	class Name extends Base { constructor() { } }	A template for objects, with a constructor and methods.
+js:const	value	ES2015	const x = value;	A variable of this block that can't be set again. An object in it can still be changed.
+js:continue	value		continue;	Goes on with the next turn of the innermost loop.
+js:debugger	value		debugger;	Stops here when a debugger is attached.
+js:default	value		default:	What `switch` does when no `case` fits; with `export`, a module's main export.
+js:delete	value		delete object.name	Takes a property off an object. True unless it could not.
+js:do	value		do { } while (condition);	Loops while the condition is true, which is tested after each turn.
+js:else	value		if (condition) { } else { }	What runs when the `if` before it was false.
+js:export	value	ES2015	export { name };	Makes a name of this module one that others can import.
+js:extends	value	ES2015	class Name extends Base { }	The class this one is built on.
+js:finally	value		try { } finally { }	Runs after `try` and `catch` whether or not something was thrown.
+js:for	value		for (const x of items) { }	Loops: `of` over the values of an iterable, `in` over an object's keys (as strings), or `for (init; condition; step)`.
+js:function	value		function name(a, b) { }	A function. Declared with a name, it can be called before the line it is on.
+js:get	value		get name() { }	A property worked out by a function each time it is read.
+js:if	value		if (condition) { } else { }	Runs a block when the condition is truthy: not `false`, `0`, `""`, `null`, `undefined` or `NaN`.
+js:import	value	ES2015	import { name } from "module";	Brings in what another module exports. `import(module)` does it at run time and gives a promise.
+js:in	value		name in object	Whether an object, or what it inherits from, has a property. In a `for`, over an object's keys.
+js:instanceof	value		value instanceof Name	Whether an object was made by this constructor or one that extends it.
+js:let	value	ES2015	let x = value;	A variable of this block, which can be set again.
+js:new	value		new Name(args)	Makes an object with a constructor.
+js:of	value	ES2015	for (const x of items)	Over the values of an iterable: an array, a string, a map, a set.
+js:return	value		return value;	Ends the function and gives the value to its caller.
+js:set	value		set name(value) { }	A function called when the property is written.
+js:static	value	ES2015	static name() { }	Belongs to the class, not to its objects.
+js:super	value	ES2015	super(args); super.method()	The class this one extends: its constructor, or its version of a method.
+js:switch	value		switch (value) { case 1: ...; break; default: ...; }	Jumps to the `case` equal (`===`) to a value.
+js:throw	value		throw new Error(message);	Throws a value, which the nearest `catch` up the calls takes.
+js:try	value		try { } catch (error) { } finally { }	A block whose errors are handled.
+js:typeof	value		typeof value	The kind of a value, as a string: `"undefined"`, `"boolean"`, `"number"`, `"bigint"`, `"string"`, `"symbol"`, `"function"` or `"object"` (`null` too). A name that does not exist gives `"undefined"`, not an error.
+js:var	value		var x = value;	A variable of the whole function, seen (as `undefined`) before its line too. Newer code writes `let` and `const`.
+js:void	value		void expression	Runs the expression and gives `undefined`.
+js:while	value		while (condition) { }	Loops while the condition is true.
+js:yield	value	ES2015	yield value	In a generator, gives a value to the caller and waits to be asked for the next. `yield*` gives all of another's.
+js:console	value		console	Writes to the log: `log`, `info`, `warn`, `error`, and `time`, `count`, `trace` and `assert` for finding faults.
+js:console.log	value		log(...data: any[]): void	Writes its arguments to the log.
+js:console.info	value		info(...data: any[]): void	Writes its arguments to the log, as information.
+js:console.warn	value		warn(...data: any[]): void	Writes its arguments to the log, as a warning.
+js:console.error	value		error(...data: any[]): void	Writes its arguments to the log, as an error.
+js:console.debug	value		debug(...data: any[]): void	Writes its arguments to the log, as debug output.
+js:console.assert	value		assert(condition: boolean, ...data: any[]): void	Writes to the log when the condition is false.
+js:console.trace	value		trace(...data: any[]): void	Writes where the call is, with the calls that led to it.
+js:console.time	value		time(label: string): void	Starts a timer, which `timeEnd` with the same label writes to the log.
+js:console.timeEnd	value		timeEnd(label: string): void	Writes the milliseconds since `time` was called with this label.
+js:console.count	value		count(label: string): void	Writes how many times it was called with this label.
+js:console.exception	value		exception(...data: any[]): void	Writes an error with where it came from. QML's own.
+js:setTimeout	value		setTimeout(callback: () => void, delay?: number): number	Calls the function once after so many milliseconds.
+js:setInterval	value		setInterval(callback: () => void, delay?: number): number	Calls the function every so many milliseconds, until `clearInterval`.
+js:clearTimeout	value		clearTimeout(id: number): void	Calls off a `setTimeout`.
+js:clearInterval	value		clearInterval(id: number): void	Stops a `setInterval`.
+js:queueMicrotask	value		queueMicrotask(callback: () => void): void	Calls the function once the code running now is done, before anything else.
+js:structuredClone	value		structuredClone(value: any): any	A deep copy of a value.
+js:fetch	value		fetch(url: string, options?: object): Promise<Response>	Asks for a web address, and gives a promise of the answer.
+js:globalThis	value	ES2020	globalThis	The global object, whatever the program runs in.
+python:None	value		None	The one value of type `NoneType`: no value. What a function returns that returns nothing. Ask with `is None`.
+python:True	value		True	The true value of `bool`. As a number, 1.
+python:False	value		False	The false value of `bool`. As a number, 0.
+python:and	value		a and b	`a` when it is falsy, else `b`, which is only then worked out.
+python:or	value		a or b	`a` when it is truthy, else `b`, which is only then worked out.
+python:not	value		not a	`True` when the value is falsy, else `False`.
+python:as	value		with open(p) as f	Gives a name to what is imported, opened, caught or matched.
+python:assert	value		assert condition, message	Raises an `AssertionError` when the condition is false. Left out when Python runs with `-O`.
+python:async	value		async def f():	A coroutine: calling it gives something to `await`. Also `async for` and `async with`.
+python:await	value		await thing	Waits for a coroutine or another awaitable and gives its result, letting others run.
+python:break	value		break	Leaves the innermost loop, and skips its `else`.
+python:case	value		case pattern:	A pattern `match` tries, in order. `_` takes anything.
+python:class	value		class Name(Base):	Defines a class.
+python:continue	value		continue	Goes on with the next turn of the innermost loop.
+python:def	value		def name(a, b=1, *args, **kwargs):	Defines a function. Default values are made once, when it is defined.
+python:del	value		del name, items[0]	Takes away a name, an item or an attribute.
+python:elif	value		elif condition:	Another condition, tried when those before it were false.
+python:else	value		else:	What runs when no condition was true; after a loop, when it was not left with `break`; after `try`, when nothing was raised.
+python:except	value		except ValueError as e:	Runs when the `try` block raised an exception of this type. `except*` takes them out of a group.
+python:finally	value		finally:	Runs after `try` whether or not something was raised.
+python:for	value		for x in items:	Runs the block for each item.
+python:from	value		from module import name	Imports names from a module. In `raise ... from e`: the cause. In `yield from`: another generator.
+python:global	value		global name	Setting the name in this function sets the module's.
+python:if	value		if condition:	Runs the block when the condition is truthy: not `False`, `None`, zero or empty.
+python:import	value		import module as name	Loads a module and names it here.
+python:in	value		x in items	Whether a container has the value. In a `for`, what is looped over.
+python:is	value		a is b	Whether both are the very same object. For equal values, `==`.
+python:lambda	value		lambda a, b: expression	A small function with no name, which gives the expression's value.
+python:match	value		match value:	Tries the patterns of its `case` blocks in order (Python 3.10).
+python:nonlocal	value		nonlocal name	Setting the name in this function sets the one of the function round it.
+python:pass	value		pass	Does nothing, where a statement is needed.
+python:raise	value		raise ValueError(message) from cause	Raises an exception. Alone in an `except`, raises the same one again.
+python:return	value		return value	Ends the function and gives the value (`None` without one) to its caller.
+python:try	value		try:	A block whose exceptions the `except` blocks after it handle.
+python:type	value		type Name = int | str	Before a name and `=`: a type alias (Python 3.12). Called, `type(x)` is an object's type.
+python:while	value		while condition:	Loops while the condition is truthy.
+python:with	value		with open(path) as f:	Runs the block with something set up, and cleans it up after, whatever happens in it.
+python:yield	value		yield value	Gives a value to the caller and waits there: the function is a generator. `yield from` gives all of another's.
+python:self	value		self	By custom, a method's first parameter: the object it was called on.
+qml:property	value		property int count: 0	Declares a property of this object. Bindings that read it are worked out again when it changes, and `on<Name>Changed` is called.
+qml:readonly	value		readonly property int twice: count * 2	The property can't be set from outside; its binding may still change it.
+qml:required	value		required property int index	The property must be given when the object is made. In a delegate, it is filled from the model's role of that name.
+qml:alias	value		property alias text: label.text	Another name for a property of an object inside this one.
+qml:default	value		default property list<Item> kids	The property that takes the objects written inside this one with no name before them.
+qml:signal	value		signal picked(index: int)	Declares a signal. It is sent by calling it, and handled in `on<Name>`.
+qml:component	value		component Name: Item { }	A type of its own inside this file.
+qml:enum	value		enum Kind { One, Two }	Declares an enumeration in the file's type: `Type.One`.
+qml:id	value		id: name	A name for this object that the rest of the file can use. It is not a property, and can't be read from outside.
+qml:import	value		import QtQuick as Name	Brings in a module's types, a folder's or a JavaScript file's.
+qml:pragma	value		pragma ComponentBehavior: Bound	A setting of the whole file: `Singleton`, `ComponentBehavior`, `ValueTypeBehavior` and others.
+qml:on	value		Behavior on x { }	Puts a value source or interceptor (an animation, a `Behavior`) on a property.
+qml:parent	value		parent : Item	The item this one is in, which its position is measured from.

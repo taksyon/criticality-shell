@@ -58,7 +58,7 @@ COMMENT_BY_END = {
 # Files that cannot carry a comment: pictures, sounds, compiled shaders,
 # JSON, and data
 # read a line at a time by the shell or by other programs (the scheme
-# and word lists, the emoji tables, the man page, the licence, makepkg's
+# and word lists, the emoji tables, the man page, the licences, makepkg's
 # .SRCINFO). Regular expressions on the repo-relative path.
 NO_COMMENT = (
     r"\.(png|wav|json|lock|tsv|qsb)$",
@@ -66,6 +66,7 @@ NO_COMMENT = (
     r"^LICENSE$",
     r"^assets/scheme/[\w-]+\.txt$",
     r"^assets/words/[\w-]+\.txt$",
+    r"^assets/docs/[\w.-]+\.txt$",
     r"^docs/crit-shell\.txt$",
 )
 

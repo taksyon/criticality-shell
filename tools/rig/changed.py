@@ -165,6 +165,7 @@ RULES = [
     ("packaging/*", NAMED, "packaging, not used by the rig"),
     ("hyprland-plugin/*", NAMED, "the shell's Hyprland plugin, which the rig has no Hyprland for"),
     ("assets/words/README.md", NAMED, "docs"),
+    ("assets/docs/*", NAMED, "what the editor's hover card says of a word", ["assets/docs", "hoverCard"]),
     # there is no sound in a rig: only the static check of their names
     ("assets/sounds/*", NAMED, "a sound, and the rig has none"),
     # a colour scheme other than the default: the checks of the schemes
