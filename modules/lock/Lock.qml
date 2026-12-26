@@ -59,7 +59,7 @@ Scope {
     property real slamAt: 0
 
     // Somebody at the lock: a key, a click, a touch or the pointer moving on
-    // any of its screens (LockSurface). For a while after, what moves on it
+    // any of its screens (LockSurface), or a finger turned away. For a while after, what moves on it
     // moves at its full rate; left alone it steps once a second, and with
     // the screens off not at all (services/Pulse.qml).
     function touched(): void {
@@ -163,6 +163,9 @@ Scope {
 
         // a beat on ACCESS GRANTED before the doors move
         onSucceeded: grant.restart()
+        // (a finger not known is somebody at the lock too: its fault lamp
+        // lights at once)
+        onRejected: root.touched()
     }
 
     Timer {

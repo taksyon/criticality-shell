@@ -408,6 +408,11 @@ def check_lock_rests(rig):
     attended = _commits(rig, wire, "the lock", 3)
     assert attended > 3, "with somebody at it the lock commits %.1f times a second" % attended
     rig.wait_probe("Pulse.resting", True, 20)
+    # so does a finger that is not known (no key goes with one): its lamp
+    # lights at once, not at the next second
+    rig.probe("(() => { root.lock.item.auth.rejected(); return true; })()")
+    assert rig.probe("Pulse.resting") is False, "the lock does not wake to a rejected finger"
+    rig.wait_probe("Pulse.resting", True, 20)
     with screens_off(rig):
         rig.wait_probe("[Pulse.ticking, Time.ticking]", [False, False], 5)
         time.sleep(1)
