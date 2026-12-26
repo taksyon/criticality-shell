@@ -672,7 +672,9 @@ def check_hold_is_logged(rig):
             rig.probe("Assistant.heldTold = {}")
             mark = len(rig.log_file())
             rig.probe("(function(c) { const t = Date.now(); for (let i = 0; i < 3; i++) { c.record('N ' + t + ' zebra'); c.spent += 30; } })(Assistant.chat)")
-            time.sleep(0.3)
+            # (told on the next turn of the event loop, which the saves
+            # before this can hold up)
+            rig.wait_for(lambda: held(rig, mark), 10, what="a line in the log")
             assert len(held(rig, mark)) == 1 and held(rig, mark)[0].endswith(" ms: taking the reply (chat)"), held(rig, mark)
             assert "zebra" not in rig.log_file()
         finally:

@@ -117,7 +117,8 @@ def check_put_away_goes_to_its_own_file(rig):
         os.remove(rig.state_path(ARCHIVE))
         rig.wait_probe("Assistant.archiveHome", False, 5)
         rig.probe("Assistant.save()")
-        assert [a["title"] for a in rig.read_state(STATE)["chat"]["archive"]] == ["why is the fan loud"]
+        # (this file is written while the shell goes on)
+        rig.wait_for(lambda: [a["title"] for a in rig.read_state(STATE)["chat"]["archive"]] == ["why is the fan loud"], 5, what="the old place written")
 
 
 def check_old_place_moves_over_once(rig):
