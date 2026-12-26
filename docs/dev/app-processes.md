@@ -65,7 +65,8 @@ the app alone. "Muted" is every service linked and only silenced by role:
 
 A bare Quickshell root with one window takes 0.21 s and 122 MB PSS, so
 little is left to take off. Hidden and shown again a window is up in 0.07
-to 0.08 s; the grapher in the core takes 0.10 to 0.14 s and 70 to 90 MB
+to 0.08 s (up to 0.5 s with other rigs running, when the first start takes
+up to 1.2 s); the grapher in the core takes 0.10 to 0.14 s and 70 to 90 MB
 PSS. `check_app_memory_and_start` prints these numbers on each run.
 
 ## A window opened, closed, and after
