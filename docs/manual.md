@@ -6598,6 +6598,9 @@ is back. `criticality.lua`'s restart key uses it when it is on `PATH`;
 anywhere it can't work (animations off, another compositor), it is the
 plain stop and start above.
 
+The shell's own app windows keep their places too:
+[the windows over a restart](#the-windows-over-a-restart).
+
 `criticality:controls` opens the control panel and `criticality:apps` the
 apparatus rack (every app of the shell's, as keys). The control panel has
 no default key; the apparatus rack has Super+A.
@@ -6607,6 +6610,37 @@ screen with sound, or a region (and `criticality:recordWindow`, with no
 key, a window picked in the switcher).
 
 In a Lua config, `hypr/criticality.lua` binds them for you ([Hyprland](#hyprland)).
+
+### The windows over a restart
+
+The shell's own app windows have to close and open again, and a tile that
+closes has its neighbours grow into the gap and shrink back. So before the
+old shell is stopped, `crit-shell-restart` starts `crit-shell standins`: a small
+process that takes a picture of each open window of the shell's and, as
+the window goes, puts one of its own with that picture in its very place
+(tile, floating, pinned, fullscreen, in a group, on whichever workspace).
+The new shell's window changes places with it once it is up. Nothing on
+the screen moves, the other programs are told of nothing, and the keyboard
+goes back to the window that had it; what you type meanwhile goes nowhere.
+A place no window comes back to is given up about three seconds after the
+new shell is on screen, and all of them if it never comes.
+
+- `windows.standIns` turns it off (Settings, Appearance, "Places held over
+  a restart"); `CRITICALITY_STAND_INS=0 crit-shell-restart` does for once.
+- The pictures are of the windows alone, are held in that process's memory
+  and go with it. None are taken while the screen is locked (a plain
+  surface holds the place then), or where Hyprland would ask you about it
+  (`ecosystem.enforce_permissions`).
+- It makes the restart longer by the time the pictures take. Not ready
+  after three seconds (`CRITICALITY_STAND_INS_WAIT`), the restart goes on
+  without them.
+- A window gets none where it could not wait out of sight
+  (`misc.float_force_onscreen` set), and the darkroom never does.
+- With animations off the bar and wallpaper are gone for a moment, but the
+  windows' places are held all the same.
+- Two restarts asked for at once are done one after the other.
+
+How it is tried on a real Hyprland is in `hypr/tests/README.md`.
 
 ## Logs
 
