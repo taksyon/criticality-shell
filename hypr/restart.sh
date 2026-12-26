@@ -13,6 +13,12 @@
 # shell's services/Reserved.qml), so they stay and no window is resized. Then
 # a toast says it is back.
 #
+# The shell's app windows come back too, and until each has, a stand-in with
+# its picture holds its place, so that no window beside it moves
+# (hypr/standins/, a small process of its own, started here). The setting
+# windows.standIns turns that off; so does CRITICALITY_STAND_INS=0 here, for
+# once. No restart waits for them longer than a second and a half.
+#
 # Anywhere that can't be done (another compositor, a hyprland.conf config,
 # animations off, no shell running), it is a plain stop and start.
 
@@ -40,6 +46,24 @@ apps() {
         pgrep -u "$uid" -f "$pattern/apps/"
     } | sort -u
 }
+# One restart at a time: another under way is let finish first (its shell
+# may be an older build's, so this one still has to be). Two at once would
+# each start a shell.
+turn=${XDG_RUNTIME_DIR:-/run/user/$uid}/criticality-restart
+mine() { [ "$(readlink "$turn" 2>/dev/null)" != $$ ] || rm -f "$turn"; }
+i=0
+while ! ln -s $$ "$turn" 2>/dev/null && [ $i -lt 100 ]; do
+    other=$(readlink "$turn" 2>/dev/null)
+    if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+        sleep 0.2
+    else
+        rm -f "$turn"
+    fi
+    i=$((i + 1))
+done
+trap mine EXIT
+trap 'exit 1' INT TERM HUP
+
 shells=$(pids | tr '\n' ' ')
 old="$shells$(apps | tr '\n' ' ')"
 # any of those still there
@@ -60,12 +84,80 @@ stop() {
     done
 }
 plain() {
+    ready
     stop
-    exec "$@"
+    if [ -z "$standins" ]; then
+        mine
+        exec "$@"
+    fi
+    "$@" > /dev/null 2>&1
+    came=$?
+    back
+    exit $came
 }
 lua() { [ "$(hyprctl eval "$1" 2>/dev/null)" = ok ]; }
 
+# the new shell's frame on screen, or not within 10 s: `up` says. The
+# stand-ins no window has come for by a while after are closed
+back() {
+    late=$(($(date +%s) + 10))
+    up=
+    while [ "$(date +%s)" -lt $late ]; do
+        new=$(pids | head -n 1)
+        if [ -n "$new" ] && hyprctl layers 2>/dev/null | grep -q "namespace: criticality-shell, pid: $new\$"; then
+            up=1
+            break
+        fi
+        sleep 0.1
+    done
+    [ -z "$standins" ] || lua "if _G.criticalityStandIns then _G.criticalityStandIns.finish(${up:+300}0) end"
+}
+
+# The stand-ins, started and seen up before the old shell goes. `standins`
+# is their process, empty without: turned off, no window open, a Hyprland
+# without the Lua config, or no such command (`crit-shell standins`).
+standins=
+wanted() {
+    case ${CRITICALITY_STAND_INS:-} in
+        0 | off | false) return 1 ;;
+        1 | on | true) return 0 ;;
+    esac
+    # the settings in force, or your file where the old shell wrote none
+    for f in "${XDG_RUNTIME_DIR:-/run/user/$uid}/criticality/shell.in-force.json" "${XDG_CONFIG_HOME:-$HOME/.config}/criticality/shell.json"; do
+        [ -r "$f" ] || continue
+        ! tr -d ' \t\r\n' < "$f" | grep -q '"standIns":false'
+        return
+    done
+}
+stand() {
+    wanted && lua 'return' || return
+    hyprctl clients 2>/dev/null | awk -v old="$old" '
+        BEGIN { split(old, p, " "); for (i in p) of[p[i]] = 1 }
+        $1 == "pid:" && ($2 in of) { found = 1 }
+        END { exit !found }' || return
+    locked=
+    [ "$(hyprctl locked 2>/dev/null)" != true ] || locked=1
+    # (they watch over this script, and go with it whatever becomes of it)
+    CRITICALITY_STANDINS=$old CRITICALITY_STANDINS_FOR=$$ CRITICALITY_STANDINS_LOCKED=$locked QS_DISABLE_CRASH_HANDLER=1 \
+        crit-shell standins > /dev/null 2>&1 &
+    standins=$!
+}
+ready() {
+    [ -n "$standins" ] || return
+    i=0
+    while [ $i -lt 90 ]; do
+        ! lua 'assert(_G.criticalityStandIns and _G.criticalityStandIns.ready())' || return
+        kill -0 "$standins" 2>/dev/null || break
+        sleep 0.04
+        i=$((i + 1))
+    done
+    # none, or not in time: without them
+    kill "$standins" 2>/dev/null
+    standins=
+}
+
 [ -n "$shells" ] && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && command -v hyprctl >/dev/null 2>&1 || plain "$@"
+stand
 case $(hyprctl getoption animations:enabled 2>/dev/null | head -n 1) in
     *true | *1) ;;
     *) plain "$@" ;;
@@ -107,28 +199,16 @@ release() {
     sleep 0.1
     lua "hl.config({ animations = { enabled = true } }); $restore"
 }
-trap release EXIT
-trap 'exit 1' INT TERM HUP
+trap 'release; mine' EXIT
 
+ready
 stop
 "$@" > /dev/null 2>&1
-
-# the new shell's frame on screen
-i=0
-up=
-while [ $i -lt 85 ]; do
-    new=$(pids | head -n 1)
-    if [ -n "$new" ] && hyprctl layers 2>/dev/null | grep -q "namespace: criticality-shell, pid: $new\$"; then
-        up=1
-        break
-    fi
-    sleep 0.1
-    i=$((i + 1))
-done
+back
 # (and faded in)
 [ -z "$up" ] || sleep 0.8
 release
-trap - EXIT
+trap mine EXIT
 
 if [ -z "$up" ]; then
     hyprctl notify 3 10000 0 "criticality-shell didn't come back: start it with crit-shell -d" > /dev/null 2>&1

@@ -1,0 +1,84 @@
+//@ pragma ShellId criticality
+// hypr/tests/shell.qml
+// What the restart tests run in the shell's place: a bar on the layer
+// hypr/restart.sh waits for, and the app windows /tmp/q/windows.json lists:
+//   { title, w, h, color, delay }
+// each opened `delay` ms after the start, with something in it to tell a
+// picture of it by.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+    id: root
+
+    property var windows: JSON.parse(list.text())
+
+    FileView {
+        id: list
+        path: "/tmp/q/windows.json"
+        blockLoading: true
+    }
+
+    PanelWindow {
+        WlrLayershell.namespace: "criticality-shell"
+        anchors.top: true
+        anchors.left: true
+        anchors.right: true
+        exclusionMode: ExclusionMode.Ignore
+        implicitHeight: 16
+        color: "#202020"
+    }
+
+    Variants {
+        model: root.windows
+
+        LazyLoader {
+            id: loader
+
+            required property var modelData
+
+            property Timer wait: Timer {
+                interval: loader.modelData.delay ?? 0
+                running: true
+                onTriggered: loader.active = true
+            }
+
+            FloatingWindow {
+                title: loader.modelData.title
+                implicitWidth: loader.modelData.w ?? 400
+                implicitHeight: loader.modelData.h ?? 300
+                color: loader.modelData.color ?? "#103050"
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    color: "transparent"
+                    border.color: "white"
+                }
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 7
+
+                    Text {
+                        text: loader.modelData.title
+                        color: "white"
+                        font.pixelSize: 30
+                    }
+                    Repeater {
+                        model: 6
+
+                        Text {
+                            required property int index
+
+                            text: `line ${index}: iIl1 the quick brown fox`
+                            color: Qt.hsla(index / 6, 0.8, 0.6, 1)
+                            font.pixelSize: 11 + index
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

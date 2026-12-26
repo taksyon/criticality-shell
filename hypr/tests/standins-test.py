@@ -1,0 +1,576 @@
+# hypr/tests/standins-test.py
+# The sections of the restart's VM suite (standins-test.nix runs this as its
+# test script, with SECTIONS set).
+import json
+import shlex
+import time
+import traceback
+from pathlib import Path
+
+OUT = Path(machine.out_dir)
+SIG = None
+RESULTS = []
+
+
+def alice(cmd, check=True):
+    env = f"export HYPRLAND_INSTANCE_SIGNATURE={SIG} WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland; " if SIG else ""
+    full = "su - alice -c " + shlex.quote(env + cmd)
+    return machine.succeed(full) if check else machine.execute(full)[1]
+
+
+def bg(cmd, log="/dev/null"):
+    alice(f"({cmd}) >{log} 2>&1 </dev/null &")
+
+
+def ctl(cmd):
+    return alice("hyprctl " + cmd, False)
+
+
+def lua(code):
+    said = ctl("eval " + shlex.quote(code)).strip()
+    if said != "ok":
+        print("LUA", code[:200], "=>", said, flush=True)
+    return said
+
+
+def dsp(what):
+    return lua(f"hl.dispatch(hl.dsp.{what})")
+
+
+def clients():
+    return json.loads(ctl("-j clients"))
+
+
+def find(title, skip=(), wait=15):
+    end = time.time() + wait
+    while time.time() < end:
+        for c in clients():
+            if c["title"] == title and c["mapped"] and c["pid"] not in skip:
+                return c
+        time.sleep(0.1)
+    raise Exception(f"no window {title}: {[(c['title'], c['pid']) for c in clients()]}")
+
+
+def addr(title):
+    return f'"address:{find(title)["address"]}"'
+
+
+def check(name, ok, why=""):
+    RESULTS.append((name, bool(ok), str(why)))
+    print(f"CHECK {name}: {'PASS' if ok else 'FAIL'} {why}", flush=True)
+
+
+def note(name, what):
+    RESULTS.append((name, None, str(what)))
+    print(f"NOTE {name}: {what}", flush=True)
+
+
+def shot(name):
+    alice(f"grim /tmp/q/{name}.png")
+    machine.copy_from_machine(f"/tmp/q/{name}.png", "")
+
+
+def term(title):
+    """A neighbour, with every size it is ever told in its log."""
+    bg(f"WAYLAND_DEBUG=1 foot -o colors-dark.alpha=0.8 -T {title} sh -c 'exec sleep 9999'", f"/tmp/q/{title}.log")
+    return find(title)
+
+
+def told(title):
+    """Every size a neighbour was told, in turn."""
+    out = machine.execute(f"grep -aoP 'xdg_toplevel[^ ]*configure\\(\\K[0-9]+, [0-9]+' /tmp/q/{title}.log")[1].split("\n")
+    return [w for i, w in enumerate(out) if w and (i == 0 or out[i - 1] != w)]
+
+
+def windows(*list_):
+    machine.succeed(f"echo {shlex.quote(json.dumps(list_))} > /tmp/q/windows.json; chmod 666 /tmp/q/windows.json")
+
+
+def shell():
+    bg("crit-shell -d")
+
+
+def focus(title):
+    dsp(f"focus({{ window = {addr(title)} }})")
+
+
+def clear():
+    for c in clients():
+        machine.execute(f"kill {c['pid']}")
+    for _ in range(50):
+        machine.execute("pkill -u alice -x quickshell; pkill -u alice -x .quickshell-wra")
+        if not clients():
+            break
+        time.sleep(0.1)
+    machine.execute("rm -f /tmp/q/no-shell /tmp/q/slow /tmp/q/stop")
+    alice("hyprctl reload")
+    dsp('focus({ workspace = "1" })')
+    time.sleep(0.5)
+
+
+def state():
+    """Each window as it stands, without what a new process changes."""
+    return sorted(
+        [c["title"], c["at"], c["size"], c["floating"], c["pinned"], c["fullscreen"], c["fullscreenClient"], c["workspace"]["name"], len(c["grouped"]), c["hidden"]]
+        for c in clients()
+    )
+
+
+def order():
+    """The floating windows from the lowest up."""
+    said = ctl("repl " + shlex.quote('local t = {}; for _, w in ipairs(hl.get_windows()) do if w.floating then t[#t+1] = w.title end end; return table.concat(t, ",")'))
+    return said.strip()
+
+
+def active():
+    return json.loads(ctl("-j activewindow") or "{}").get("title")
+
+
+def standins():
+    return [c for c in clients() if "\u2060" in c["title"]]
+
+
+def restart(name, during=None, env="", ours=None, screen=True):
+    """Restart, watched. Gives what was seen: how long the script took, the
+    boxes over time and the pictures that differ."""
+    # the new shell opens its windows at the size they had, and so does the
+    # old one (a window that was resized draws itself a hair differently)
+    known = json.loads(machine.succeed("cat /tmp/q/windows.json"))
+    now = {c["title"]: c["size"] for c in clients()}
+    windows(*[w | {"w": now[w["title"]][0], "h": now[w["title"]][1]} for w in known if w["title"] in now])
+    if screen:
+        alice("crit-shell-restart")
+        time.sleep(3)
+    machine.execute("rm -f /tmp/q/stop")
+    bg(f"watch-it boxes /tmp/q/{name}.boxes")
+    if screen:
+        bg(f"watch-it screen /tmp/q/{name}.screen")
+    time.sleep(1.5)
+    old = {c["pid"] for c in clients()}
+    t0 = time.time()
+    bg(f"{env} crit-shell-restart; echo $? > /tmp/q/{name}.code", f"/tmp/q/{name}.out")
+    if during:
+        during(t0)
+    machine.wait_until_succeeds(f"test -s /tmp/q/{name}.code", timeout=40)
+    took = time.time() - t0
+    for _ in range(80):
+        if not standins() and not alice("pgrep -f '[q]uickshell.*hypr/standins'", False).strip():
+            break
+        time.sleep(0.1)
+    gone = time.time() - t0 - took
+    time.sleep(0.8)
+    machine.succeed("touch /tmp/q/stop")
+    machine.wait_until_fails("pgrep -f '[w]atch.py'", timeout=60)
+    code = machine.succeed(f"cat /tmp/q/{name}.code; rm /tmp/q/{name}.code").strip()
+    rows = [json.loads(l) for l in machine.succeed(f"cat /tmp/q/{name}.boxes").splitlines()]
+    pics = []
+    if screen:
+        pics = [json.loads(l) for l in machine.succeed(f"cat /tmp/q/{name}.screen").splitlines()]
+        machine.copy_from_machine(f"/tmp/q/{name}.screen.png", "")
+        for png in sorted({p["png"] for p in pics if "png" in p})[:12]:
+            machine.copy_from_machine(png, "")
+    machine.copy_from_machine(f"/tmp/q/{name}.boxes", "")
+    if screen:
+        machine.copy_from_machine(f"/tmp/q/{name}.screen", "")
+    left = standins()
+    check(f"{name}.no-standin-left", not left and "nil" in ctl("repl 'return tostring(_G.criticalityStandIns)'"), [c["title"] for c in left])
+    check(f"{name}.exit", code == "0", code)
+    errors = ctl("configerrors").strip()
+    check(f"{name}.no-errors", not errors, errors)
+    return {"took": took, "gone": gone, "rows": rows, "pics": pics, "old": old}
+
+
+def places(run, title):
+    """Every box a window of that title had on the screen, in turn, as
+    `title` is on it: the shell's own and the stand-ins are one."""
+    seen = []
+    for _, now in run["rows"]:
+        for w in now.values():
+            if w["title"].replace("\u2060", "") == title and w["at"][0] > -15000:
+                box = [w["at"], w["size"]]
+                if not seen or seen[-1] != box:
+                    seen.append(box)
+    return seen
+
+
+def still(name, run, titles, seen=True, bar=False):
+    for t in titles:
+        p = places(run, t)
+        check(f"{name}.{t}.one-place", len(p) == 1, p)
+    if seen:
+        # (the new shell's bar comes up over a fullscreen window for a
+        # moment, as any layer does there)
+        bad = [p for p in run["pics"] if "px" in p and not (bar and p["px"] < 26 * 1920 + 5)]
+        total = run["pics"][-1].get("pictures") if run["pics"] else 0
+        check(f"{name}.nothing-seen-to-change", total and not bad, f"{len(bad)} of {total} pictures differ: {bad[:4]}")
+        note(f"{name}.end", f"the last picture against the first: {run['pics'][-1]['end']}")
+
+
+def holes(name, run, title):
+    """There was one window of that title on screen at every time."""
+    gaps = [t for t, now in run["rows"] if not any(w["title"].replace("\u2060", "") == title and w["at"][0] > -15000 for w in now.values())]
+    check(f"{name}.{title}.never-away", not gaps, gaps[:4])
+
+
+def s_tiled():
+    windows({"title": "Assistant", "color": "#c0103050"})
+    term("One"); shell(); find("Assistant"); term("Two")
+    focus("Assistant"); time.sleep(1.5)
+    before = state(); n = told("One"), told("Two")
+    r = restart("tiled")
+    still("tiled", r, ["One", "Two", "Assistant"]); holes("tiled", r, "Assistant")
+    check("tiled.same-after", state() == before, (before, state()))
+    check("tiled.neighbours-told-nothing", (told("One"), told("Two")) == n, (n, told("One"), told("Two")))
+    check("tiled.focus-back", active() == "Assistant", active())
+    note("tiled.took", f"{r['took']:.2f} s, stand-ins gone {r['gone']:.2f} s later")
+    for t, now in r["rows"]:
+        print("ROW", round(t - r["rows"][0][0], 3), [(w["title"].encode("ascii", "replace").decode(), w["at"], w["size"], w["floating"]) for w in now.values()], flush=True)
+
+
+def s_several():
+    windows({"title": "Assistant"}, {"title": "Files", "color": "#502010", "delay": 400}, {"title": "Settings", "color": "#105020", "delay": 150})
+    term("One"); shell(); [find(t) for t in ("Assistant", "Files", "Settings")]; term("Two")
+    focus("Files"); time.sleep(1.5)
+    before = state(); n = told("One"), told("Two")
+    r = restart("several")
+    still("several", r, ["One", "Two", "Assistant", "Files", "Settings"])
+    check("several.same-after", state() == before, (before, state()))
+    check("several.neighbours-told-nothing", (told("One"), told("Two")) == n, (n, told("One"), told("Two")))
+    check("several.focus-back", active() == "Files", active())
+
+
+def s_float():
+    windows({"title": "Float A"}, {"title": "Float B", "color": "#502010"}, {"title": "Float P", "color": "#105020", "w": 200, "h": 150})
+    term("One"); shell(); [find(t) for t in ("Float A", "Float B", "Float P")]
+    term("Float-term"); term("Float-top")
+    dsp(f"window.move({{ window = {addr('Float A')}, x = 100, y = 60 }})")
+    dsp(f"window.move({{ window = {addr('Float B')}, x = 640, y = 300 }})")
+    dsp(f"window.move({{ window = {addr('Float P')}, x = 950, y = -40 }})")
+    dsp(f"window.pin({{ window = {addr('Float P')} }})")
+    dsp(f"window.move({{ window = {addr('Float-term')}, x = 300, y = 200 }})")
+    dsp(f"window.move({{ window = {addr('Float-top')}, x = 700, y = 100 }})")
+    # one of the shell's under a terminal, one between two
+    for t in ("Float P", "Float A", "Float-term", "Float B", "Float-top"):
+        dsp(f'window.alter_zorder({{ mode = "top", window = {addr(t)} }})')
+    focus("Float B")
+    dsp(f'window.alter_zorder({{ mode = "top", window = {addr("Float-top")} }})')
+    time.sleep(1.5)
+    before = state(); z = order()
+    r = restart("float")
+    still("float", r, ["One", "Float A", "Float B", "Float P", "Float-term", "Float-top"])
+    check("float.same-after", state() == before, (before, state()))
+    check("float.same-order", order() == z, (z, order()))
+    check("float.focus-back", active() == "Float B", active())
+
+
+def s_full():
+    for name, mode, title in (("full", "fullscreen", "Assistant"), ("maximised", "maximized", "Assistant"), ("full-float", "fullscreen", "Float A")):
+        windows({"title": title})
+        term("One"); shell(); find(title); term("Two")
+        focus(title)
+        dsp(f'window.fullscreen({{ mode = "{mode}", window = {addr(title)} }})'); time.sleep(1.5)
+        before = state()
+        r = restart(name)
+        still(name, r, ["One", "Two", title], bar=mode == "fullscreen")
+        check(f"{name}.same-after", state() == before, (before, state()))
+        check(f"{name}.focus-back", active() == title, active())
+        dsp(f'window.fullscreen({{ mode = "{mode}", window = {addr(title)} }})'); time.sleep(0.5)
+        note(f"{name}.out-of-it", state())
+        clear()
+
+
+def s_spaces():
+    ctl("output create headless"); time.sleep(1)
+    mons = json.loads(ctl("-j monitors")); note("spaces.monitors", [(m["name"], m["x"], m["y"], m["scale"]) for m in mons])
+    windows({"title": "Assistant"}, {"title": "Files", "color": "#502010"}, {"title": "Settings", "color": "#105020"}, {"title": "Float A"}, {"title": "Calendar"})
+    term("One"); shell(); [find(t) for t in ("Assistant", "Files", "Settings", "Float A", "Calendar")]; term("Two")
+    for t, ws in (("Assistant", "5"), ("Files", "special:tools"), ("Settings", "name:desk"), ("Two", "5")):
+        dsp(f'window.move({{ window = {addr(t)}, workspace = "{ws}", follow = false }})')
+    for t in ("Float A", "Calendar"):
+        dsp(f'window.move({{ window = {addr(t)}, monitor = "{mons[1]["name"]}", follow = false }})')
+    focus("One"); time.sleep(1.5)
+    before = state(); act = active()
+    where = [m["activeWorkspace"]["name"] for m in json.loads(ctl("-j monitors"))]
+    r = restart("spaces")
+    still("spaces", r, ["One", "Two", "Assistant", "Files", "Settings", "Float A", "Calendar"])
+    check("spaces.same-after", state() == before, (before, state()))
+    check("spaces.focus-kept", active() == act, (act, active()))
+    now = [m["activeWorkspace"]["name"] for m in json.loads(ctl("-j monitors"))]
+    check("spaces.same-workspaces-shown", now == where, (where, now))
+    # and with the special workspace open and the keyboard in it
+    dsp('workspace.toggle_special("tools")'); focus("Files"); time.sleep(1.5)
+    before = state()
+    r = restart("special")
+    still("special", r, ["One", "Two", "Assistant", "Files", "Settings", "Float A", "Calendar"])
+    check("special.same-after", state() == before, (before, state()))
+    check("special.focus-back", active() == "Files", active())
+    dsp('workspace.toggle_special("tools")')
+    clear()
+    ctl(f"output remove {mons[1]['name']}")
+
+
+def s_group():
+    for name, current, locked in (("group", "Assistant", False), ("group-behind", "Two", False), ("group-locked", "Assistant", True)):
+        windows({"title": "Assistant"})
+        term("One"); term("Two"); shell(); find("Assistant"); term("Three"); time.sleep(0.5)
+        lua(f"""hl.dispatch(hl.dsp.group.toggle({{ window = {addr("Two")} }}))
+            local g = hl.get_window({addr("Two")}).group
+            g:add(hl.get_window({addr("Assistant")})); g:add(hl.get_window({addr("Three")}))""")
+        lua(f"""local w = hl.get_window({addr(current)})
+            for i, m in ipairs(w.group.members) do if m.title == "{current}" then hl.dispatch(hl.dsp.group.active({{ index = i, window = w }})) end end""")
+        focus(current)
+        if locked:
+            dsp(f'group.lock({{ window = {addr(current)}, action = "enable" }})')
+        time.sleep(1.5)
+        tabs = "local t = {}; local g = hl.get_window(%s).group; for _, m in ipairs(g.members) do t[#t+1] = m.title end; return table.concat(t, ',') .. ' ' .. g.current.title .. ' ' .. tostring(g.locked)"
+        before = state(); was = ctl("repl " + shlex.quote(tabs % addr("Two")))
+        r = restart(name)
+        still(name, r, ["One", "Two", "Assistant", "Three"])
+        check(f"{name}.same-after", state() == before, (before, state()))
+        now = ctl("repl " + shlex.quote(tabs % addr("Two")))
+        check(f"{name}.same-tabs", now == was, (was, now))
+        check(f"{name}.focus-back", active() == current, active())
+        clear()
+
+
+def s_time():
+    windows({"title": "Assistant"})
+    term("One"); shell(); find("Assistant"); time.sleep(1)
+    for i in range(3):
+        for on in ("1", "0"):
+            t0 = time.time()
+            alice(f"CRITICALITY_STAND_INS={on} crit-shell-restart")
+            note(f"time.{'with' if on == '1' else 'without'}.{i}", f"{time.time() - t0:.2f} s")
+            time.sleep(4)
+
+
+def typed(title):
+    return machine.succeed(f"cat /tmp/q/{title}.typed").strip()
+
+
+def s_keys():
+    """What is typed while the shell is away goes nowhere."""
+    windows({"title": "Assistant"})
+    for t in ("One", "Two"):
+        bg(f"foot -T {t} sh -c 'exec cat > /tmp/q/{t}.typed'"); find(t)
+    shell(); find("Assistant")
+    dsp("cursor.move({ x = 300, y = 300 })")
+    focus("Assistant"); time.sleep(1)
+    machine.succeed("echo 1.5 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+    pos = ctl("cursorpos")
+
+    def typing(t0):
+        while time.time() - t0 < 5:
+            machine.execute("ydotool type --key-delay 10 'secret\\n'")
+            time.sleep(0.1)
+
+    r = restart("keys", during=typing, screen=False)
+    check("keys.nothing-typed-elsewhere", typed("One") == typed("Two") == "", (typed("One"), typed("Two")))
+    check("keys.focus-back", active() == "Assistant", active())
+    check("keys.pointer-still", ctl("cursorpos") == pos, (pos, ctl("cursorpos")))
+    # another window has the keyboard: it keeps it, under the same typing
+    focus("Two"); time.sleep(0.5)
+    machine.succeed("echo 1.5 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+    r = restart("keys-other", during=typing, screen=False)
+    check("keys-other.focus-kept", active() == "Two", active())
+    time.sleep(0.3)
+    got = typed("Two").split("\n")
+    check("keys-other.all-of-it-there", len(got) > 5 and set(got) == {"secret"}, got[:20])
+    check("keys-other.nothing-typed-elsewhere", typed("One") == "", typed("One"))
+
+
+def until(pred, wait=15):
+    end = time.time() + wait
+    while time.time() < end:
+        if pred():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def s_reload():
+    """hyprctl reload at each stage: it all comes right again."""
+    stages = {
+        "starting": lambda: until(lambda: "crit-shell-restart" in alice("pgrep -af crit-shell-restart", False)),
+        "waiting": lambda: until(standins),
+        "held": lambda: until(lambda: not any(c["title"] == "Assistant" for c in clients())),
+        "back": lambda: until(lambda: find("Assistant", skip=old)),
+    }
+    windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+    term("One"); shell(); find("Assistant"); find("Float A"); term("Two")
+    dsp(f"window.move({{ window = {addr('Float A')}, x = 100, y = 60 }})")
+    focus("Assistant"); time.sleep(1.5)
+    for stage, reached in stages.items():
+        machine.succeed("echo 1 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+        dsp(f"window.move({{ window = {addr('Float A')}, x = 100, y = 60 }})")
+        focus("Assistant"); time.sleep(0.5)
+        before = state()
+        old = {c["pid"] for c in clients()}
+
+        def during(t0):
+            check(f"reload-{stage}.reached", reached())
+            ctl("reload")
+
+        r = restart(f"reload-{stage}", during=during, screen=False)
+        still(f"reload-{stage}", r, ["One", "Two"] + (["Assistant", "Float A"] if stage != "back" else []), seen=False)
+        check(f"reload-{stage}.same-after", state() == before, (before, state()))
+        check(f"reload-{stage}.focus-back", active() == "Assistant", active())
+        time.sleep(1)
+
+
+def options():
+    """What a restart may have changed for a moment."""
+    names = ("cursor:no_warps", "misc:new_float_force_onscreen", "group:auto_group", "animations:enabled")
+    return [ctl(f"getoption {n}").strip().split("\n")[0] for n in names]
+
+
+def s_fail():
+    windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+
+    def desk():
+        term("One"); shell(); find("Assistant"); find("Float A"); term("Two")
+        focus("Assistant"); time.sleep(1.5)
+        return state()
+
+    was = options()
+
+    def gone(name, r, within):
+        check(f"{name}.standins-gone-in-time", r["gone"] < within, f"{r['gone']:.1f} s")
+        check(f"{name}.options-as-they-were", options() == was, "")
+
+    # the new shell does not come
+    before = desk()
+    machine.succeed("touch /tmp/q/no-shell")
+    machine.execute("rm -f /tmp/q/x.code")
+    t0 = time.time()
+    bg("crit-shell-restart; echo $? > /tmp/q/x.code")
+    until(standins); until(lambda: not standins(), 25)
+    machine.wait_until_succeeds("test -s /tmp/q/x.code", timeout=30)
+    check("no-shell.exit-1", machine.succeed("cat /tmp/q/x.code").strip() == "1")
+    time.sleep(1)
+    check("no-shell.no-standin-left", not standins(), standins())
+    check("no-shell.tiles-close-up", sum(c["size"][0] * c["size"][1] for c in clients()) > 0.85 * 1200 * 750, state())
+    check("no-shell.options-as-they-were", options() == was, (was, options()))
+    note("no-shell.took", f"{time.time() - t0:.1f} s")
+    clear()
+
+    # one of the windows does not come
+    before = desk()
+    known = {c["title"]: c["size"] for c in clients()}
+
+    def without(t0):
+        until(standins)
+        windows({"title": "Assistant", "w": known["Assistant"][0], "h": known["Assistant"][1]})
+
+    r = restart("one-missing", during=without, screen=False)
+    still("one-missing", r, ["One", "Two", "Assistant"], seen=False)
+    gone("one-missing", r, 4)
+    check("one-missing.the-rest-as-it-was", state() == [w for w in before if w[0] != "Float A"], state())
+    clear()
+
+    # the script killed outright, before and after the old shell has gone
+    for name, when in (("killed-early", lambda: until(standins)), ("killed-late", lambda: until(lambda: not any(c["title"] == "Assistant" for c in clients())))):
+        windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+        desk()
+        machine.succeed("echo 2 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+        bg("crit-shell-restart")
+        check(f"{name}.reached", when())
+        machine.succeed("pkill -9 -u alice -f 'hypr/[r]estart.sh'")
+        t0 = time.time()
+        until(lambda: not standins() and not alice("pgrep -f '[q]uickshell.*hypr/standins'", False).strip(), 20)
+        check(f"{name}.standins-gone-in-time", time.time() - t0 < 7, f"{time.time() - t0:.1f} s")
+        check(f"{name}.no-errors", not ctl("configerrors").strip(), ctl("configerrors"))
+        note(f"{name}.options", "as they were" if options() == was else "the closing layers' hold is left, as ever")
+        clear()
+
+    # the stand-ins killed while they hold the places
+    desk()
+    machine.succeed("echo 1 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+
+    def crash(t0):
+        until(lambda: not any(c["title"] == "Assistant" for c in clients()))
+        machine.execute("pkill -9 -u alice -f '[q]uickshell.*hypr/standins'")
+
+    r = restart("standins-killed", during=crash, screen=False)
+    gone("standins-killed", r, 1)
+    check("standins-killed.windows-back", {"Assistant", "Float A"} <= {c["title"] for c in clients()}, state())
+    clear()
+
+
+def s_plain():
+    """Where there is less to do, or it is asked not to."""
+    windows({"title": "Assistant"})
+    term("One"); shell(); find("Assistant"); term("Two"); focus("Assistant"); time.sleep(1.5)
+    before = state()
+    # twice at once
+    r = restart("twice", during=lambda t0: bg("crit-shell-restart"), screen=False)
+    time.sleep(4)
+    find("Assistant")
+    check("twice.one-shell", len(alice("crit-shell list --all", False).split("Shell ID: criticality\n")) == 2, alice("crit-shell list --all", False))
+    check("twice.no-standin-left", not standins(), standins())
+    note("twice.after", state() == before)
+    # animations off
+    ctl("eval 'hl.config({ animations = { enabled = false } })'")
+    r = restart("no-animations", screen=False)
+    still("no-animations", r, ["One", "Two", "Assistant"], seen=False)
+    check("no-animations.still-off", "false" in ctl("getoption animations:enabled") or ": 0" in ctl("getoption animations:enabled"), ctl("getoption animations:enabled"))
+    ctl("reload"); time.sleep(0.5)
+    # turned off: by the environment, by the settings
+    for name, env, file in (("off-env", "CRITICALITY_STAND_INS=0", None), ("off-setting", "", '{ "windows": {\n "standIns" : false } }')):
+        if file:
+            alice("mkdir -p ~/.config/criticality; echo " + shlex.quote(file) + " > ~/.config/criticality/shell.json")
+        before_ = state()
+        r = restart(name, env=env, screen=False)
+        check(f"{name}.none", not any("\u2060" in w["title"] for _, now in r["rows"] for w in now.values()))
+        machine.execute("rm -f /home/alice/.config/criticality/shell.json")
+        time.sleep(1)
+    # a config that has its floating windows kept on the screen
+    clear()
+    windows({"title": "Assistant"})
+    term("One"); shell(); find("Assistant"); term("Two"); focus("Assistant"); time.sleep(1)
+    ctl("eval 'hl.config({ misc = { float_force_onscreen = 1 } })'")
+    r = restart("kept-on-screen", screen=False)
+    check("kept-on-screen.none", not any("\u2060" in w["title"] for _, now in r["rows"] for w in now.values()))
+    ctl("reload")
+    # no window open, and no shell running
+    clear(); windows(); shell(); time.sleep(1.5)
+    r = restart("no-windows", screen=False)
+    note("no-windows.took", f"{r['took']:.2f} s")
+    clear()
+    r = restart("no-shell-running", screen=False)
+    check("no-shell-running.started", "Shell ID: criticality\n" in alice("crit-shell list --all", False))
+
+
+ALL = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}
+
+machine.wait_for_unit("multi-user.target")
+machine.succeed("mkdir -p /tmp/q; chmod 777 /tmp/q")
+machine.execute("su - alice -c 'Hyprland --config /etc/rig.lua >/tmp/hyprland.out 2>&1 &' >/dev/null 2>&1")
+machine.wait_until_succeeds("ls /tmp/hypr/*/.socket.sock", timeout=60)
+SIG = machine.succeed("ls /tmp/hypr").split()[0]
+time.sleep(3)
+print("CONFIG", ctl("configerrors"))
+
+for name in ALL if SECTIONS == "all" else SECTIONS.split(","):
+    print(f"### {name}", flush=True)
+    try:
+        ALL[name]()
+    except Exception as e:
+        traceback.print_exc()
+        check(f"{name}.ran", False, repr(e)[:600])
+        shot(f"{name}-broke")
+        print(ctl("clients"), flush=True)
+    clear()
+
+check("hyprland.alive", ctl("version"))
+check("hyprland.no-crash", "Hyprland" not in machine.execute("coredumpctl list --no-pager 2>/dev/null")[1])
+machine.execute("cp /tmp/hypr/*/hyprland.log /tmp/q/hyprland.log")
+machine.copy_from_machine("/tmp/q/hyprland.log", "")
+machine.execute("touch /tmp/q/standins.out")
+machine.copy_from_machine("/tmp/q/standins.out", "")
+fails = [r for r in RESULTS if r[1] is False]
+head = f"SUMMARY: {sum(r[1] is True for r in RESULTS)} passed, {len(fails)} failed"
+print(head, flush=True)
+(OUT / "results-summary.txt").write_text(
+    head + "\n" + "".join(f"{'NOTE' if ok is None else 'PASS' if ok else 'FAIL'} {n}: {w}\n" for n, ok, w in RESULTS)
+)
