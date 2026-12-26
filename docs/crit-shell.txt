@@ -27,9 +27,9 @@ STARTING AND STOPPING
     crit-shell-restart [command...]
         Restart it. On Hyprland with a Lua config the old bar, frame and
         wallpaper stay on screen until the new shell has drawn its own,
-        the windows stay where they are, and a toast says when it is
-        back. The command is what starts the shell (default:
-        crit-shell -d).
+        the windows stay where they are (the shell's own have stand-ins,
+        see below), and a toast says when it is back. The command is
+        what starts the shell (default: crit-shell -d).
 
     pkill -f '[q]uickshell.*/share/criticality-shell'
         Stop it. (Quickshell's own "crit-shell kill" finds a shell by
@@ -54,6 +54,12 @@ APPS IN A PROCESS OF THEIR OWN
         to end one). The text editor is one, with editor.ownProcess on
         ("crit-shell app editor log" is its log), and only the shell can
         start it: by hand it says so and ends.
+
+THE STAND-INS
+    crit-shell standins
+        What crit-shell-restart runs while the shell is away: a window
+        with its picture in the place of each of the shell's, until it
+        is back. By hand it finds nothing to stand in for and ends.
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines. Every
