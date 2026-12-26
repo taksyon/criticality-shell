@@ -1520,7 +1520,9 @@ def _pocket_closes(rig, names, lying):
     """Each panel named, out and back: the pocket shut under one that
     hangs across its mouth and open under one clear of it, and open again
     after. `lying`: the bar lies along the top, with the window's legend
-    in the pocket, which must stay as it is through all of it."""
+    in the pocket, which must stay as it is through all of it, and the
+    pocket shuts for the window's panel only (another too wide for its
+    side draws the mouth's end in: check_panels_keep_beside_the_pocket)."""
     win = "root.frame('')"
     pop = "root.panel('popouts', '')"
     bar = "root.find(null, 'objectName', 'barMenuArea').parent"
@@ -1549,9 +1551,11 @@ def _pocket_closes(rig, names, lying):
             seen.add(on)
             assert name != "window" or on, "the window's panel does not hang across the pocket: %s, %s" % (box, mouth)
             assert rig.probe(win + ".panelOnPocket") is on, (name, box, mouth)
-            rig.wait_probe(win + ".pocketShut", 1 if on else 0)
+            shuts = on and (not lying or name == "window")
+            assert rig.probe(win + ".panelShuts") is shuts, (name, box, mouth)
+            rig.wait_probe(win + ".pocketShut", 1 if shuts else 0)
             # the frame cuts no pocket under it
-            assert rig.probe("%s.pocketReach * (1 - %s.pocketShut) > 0.5" % (win, win)) is not on
+            assert rig.probe("%s.pocketReach * (1 - %s.pocketShut) > 0.5" % (win, win)) is not shuts
             if lying:
                 assert rig.probe(legend) == [1, True], "the window's legend went with the pocket under %s: %s" % (name, rig.probe(legend))
             rig.ipc("bar", "close")
@@ -1559,8 +1563,7 @@ def _pocket_closes(rig, names, lying):
             rig.wait_probe(win + ".pocketShut", 0)
     finally:
         rig.ipc("bar", "close")
-    # (along the top the panels are wide and the mouth is most of the bar:
-    # none hangs clear of it there)
+    # (along the top the lamps' panels keep to their side of the mouth)
     assert True in seen and (lying or False in seen), "no panel hangs clear of the pocket here, or none across it: %s" % seen
 
 
@@ -1580,6 +1583,88 @@ def check_panel_leaves_the_legend_in_the_pocket(rig):
     coming out fades it)."""
     _pocket_closes(rig, ("window", "notifs", "clock"), True)
     assert not rig.log_errors(), rig.log_errors()
+
+
+# the core at the far end, past the clock: at the head, where it stands by
+# default, its panel is wider than all there is before the pocket
+CORE_LAST = ["workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power", "logo"]
+
+
+def _beside(rig, side):
+    """With as many lamps on the bar as a laptop has, every lamp's panel
+    lies between the pocket and the screen's corner, the pocket as it was;
+    with few, the annunciator is too wide for that and the mouth's end
+    draws in to its plate, the rest of the pocket and its legend staying."""
+    win = "root.frame('')"
+    pop = "root.panel('popouts', '')"
+    bar = "root.find(null, 'objectName', 'barMenuArea').parent"
+    lamps = ["beside%d" % i for i in range(13)]
+    # the bar's pocket, the mouth the frame cuts, the plate along the bar,
+    # and how the pocket and the legend in it stand
+    look = """(function(w, p, b) {
+        const l = root.find(b, 'objectName', 'pocketLegend');
+        const f = root.find(w.contentItem, "pocketRun", w.pocketRun);
+        const h = p.hitbox, at = h.mapToItem(null, 0, 0);
+        return { bar: [b.pocketFrom, b.pocketTo], cut: [f.pocketFrom, f.pocketTo], plate: [at.x, at.x + h.width], shut: w.pocketShut, legend: [l.opacity, l.x, l.width], width: w.width };
+    })(%s, %s, %s)""" % (win, pop, bar)
+
+    def out(name):
+        rig.ipc("bar", "open", name)
+        rig.wait_probe(pop + ".current", name)
+        rig.wait_probe(pop + ".reveal", 1)
+        rig.settle(0.5)
+        return rig.probe(look)
+
+    def away():
+        rig.ipc("bar", "close")
+        rig.wait_probe(pop + ".current", "")
+        rig.wait_probe(pop + ".reveal", 0)
+
+    rig.wait_probe("Config.bar.side", side)
+    rig.wait_probe(win + ".pocketed", True)
+    few = rig.probe(bar + ".pocketTo")
+    try:
+        for lamp in lamps:
+            rig.ipc("lamps", "set", lamp, "star", "info", "for the rig")
+        rig.wait_for(lambda: rig.probe(bar + ".pocketTo") < few - 100, what="the lamps to take their room")
+        rig.settle(0.5)
+        rest = rig.probe(look)
+        assert rest["cut"] == rest["bar"], "the frame cuts another pocket at rest: %r" % rest
+        for name in ("alarms", "notifs", "updates", "clock", "core", "session"):
+            got = out(name)
+            assert got["bar"] == rest["bar"] and got["cut"] == rest["bar"] and got["shut"] == 0, "%s changed the pocket: %r, at rest %r" % (name, got, rest)
+            assert got["legend"] == rest["legend"], "%s moved the window's legend: %r, at rest %r" % (name, got, rest)
+            assert got["plate"][0] >= rest["bar"][1] - 1 and got["plate"][1] <= got["width"], "%s is not between the pocket and the corner: %r" % (name, got)
+            away()
+        for lamp in lamps:
+            rig.ipc("lamps", "clear", lamp)
+        rig.wait_probe(bar + ".pocketTo", few)
+        rig.settle(0.5)
+        rest = rig.probe(look)
+        got = out("alarms")
+        assert got["plate"][0] < rest["bar"][1] - 20, "the annunciator fits here, so this shows nothing: %r" % got
+        assert got["shut"] == 0 and got["legend"] == rest["legend"] and got["cut"][0] == rest["bar"][0], "the wide panel closed the pocket: %r, at rest %r" % (got, rest)
+        assert abs(got["cut"][1] - got["plate"][0]) <= 1, "the mouth does not end at the plate: %r" % got
+        away()
+        assert rig.probe(look)["cut"] == rest["bar"], "the mouth did not open out again"
+    finally:
+        for lamp in lamps:
+            rig.ipc("lamps", "clear", lamp)
+        rig.ipc("bar", "close")
+    assert not rig.log_errors(), rig.log_errors()
+
+
+@on_rig(config={"bar": {"side": "top", "entries": CORE_LAST}})
+def check_panels_keep_beside_the_pocket(rig):
+    """Under a top bar the lamps' panels keep between the pocket and the
+    corner, and leave the pocket its shape."""
+    _beside(rig, "top")
+
+
+@on_rig(config={"bar": {"side": "bottom", "entries": CORE_LAST}})
+def check_panels_keep_beside_a_bottom_bars_pocket(rig):
+    """The same over a bottom bar."""
+    _beside(rig, "bottom")
 
 
 def check_quiet_log(rig):

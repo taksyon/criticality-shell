@@ -63,6 +63,7 @@ right: fix the line in the same change.
 - All bar panels share one plate, `modules/popouts/Popouts.qml` (key `popouts`), one panel at a time (`current`). A new panel: a file rooted at `components/Panel.qml` (sized by its implicit size), a `Component` and a `case "<name>"` in the loader's `switch` in `Popouts.qml`.
 - The bar item opens it with `popouts.hoverOpen(Config.bar.clickToOpen ? "" : name, item)` on hover and `popouts.openPinned(name, item)` on click, and declares `readonly property string popoutName` so `ipc call bar open <name>` finds its anchor (`Bar.anchorFor`). A lamp inside `StatusLamps.qml` goes in that file's own `anchorFor` map instead.
 - Also update: the name list in the comment over `open` in `ShellState`'s `bar` handler (it is the docs line, then `tools/check-ipc.py --write`) and the panel tuple in `tools/rig/checks/check_windows.py`.
+- Along the top or bottom a panel keeps to its item's side of the bar's pocket (`beside` in `Popouts.qml`), so the frame's cut does not change. `panelRoom` is the widest content that fits there: a wide panel can take it and draw itself in (`AlarmPanel`'s `room`). One still too wide draws the mouth's end in (`mouthFrom`, `mouthTo` in `ContentWindow`); only one across the middle shuts the pocket (`panelShuts`).
 - Optional panel hooks read by `Popouts`: `overhang` (a tray past the plate), `termSlot`, `payloadChanged()`, `lockable`/`locked`/`lockRequested`, and a `go(name)` signal wired to `root.swap`.
 
 ## Generated files and their checks

@@ -79,12 +79,16 @@ other of the two keeps its usual place on the free edge: the launcher at
 the bottom middle under a top bar, the dashboard at the top middle over a
 bottom one. With too little room for a pocket (the bar crowded, or no
 `spacer` in `bar.entries`) there is none, and that drawer comes out on
-its shortcut or a finger only. One of the bar's own panels hangs from the
-bar's edge at its full width, so where it would hang across the pocket's
-mouth (the window's panel under its name, the bar's menu, a lamp's panel
-beside a slant) the pocket fills in for it too, on any edge, and the panel
-joins a straight edge; the window's name stays where it stands, on the bar
-meanwhile. The control panel and the apparatus rack
+its shortcut or a finger only. The bar's own panels
+leave the pocket its shape along the top or bottom: the panel of anything
+beside the pocket (a lamp, the clock, the core) keeps to that side of it,
+between the pocket and the screen's corner. The annunciator, the widest,
+draws its windows in a little to fit; a panel still too wide for the room
+there pushes that end of the pocket along, and the window's name stays put.
+A panel that hangs from the bar across the pocket's mouth (the window's
+under its name, the bar's menu there; up a side, a lamp's beside a slant)
+has the pocket fill in for it, so it joins a straight edge; the window's
+name stays where it stands, on the bar meanwhile. The control panel and the apparatus rack
 live in [hot corners](#hot-corners) away from the bar, wherever it
 stands.
 

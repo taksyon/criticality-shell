@@ -130,6 +130,8 @@ Item {
         font.weight: Font.Bold
     }
     readonly property bool legendInPocket: Config.bar.entries.includes("spacer") && Config.bar.entries.includes("activeWindow") && (horizontal || (wide && recess >= nameLine.height + Tokens.s(4)))
+    // how long the legend is, hanging in the pocket along the top or bottom
+    readonly property real legendLength: horizontal && legendInPocket ? pocketLegend.item?.anchor?.width ?? 0 : 0
     // and up a side, whether it is drawn there now (a short pocket may
     // leave it no room): the frame then moves the vent off the floor into
     // the bar beside it

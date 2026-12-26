@@ -164,16 +164,38 @@ PanelWindow {
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
     // A panel of the bar hangs from the bar's edge at its full width.
     // Where that is across the pocket's mouth (the window's panel under
-    // its legend, the bar's menu, a lamp's panel beside a slant) it would
-    // hang over a gap, so the pocket closes over while such a panel is
-    // out, as it does for the drawers, and the panel joins a straight
-    // edge. `panelOver` eases the change when an open panel moves along
+    // its legend, the bar's menu; up a side, a lamp's panel beside a
+    // slant) it would hang over a gap, so the pocket closes over while
+    // such a panel is out, as it does for the drawers, and the panel joins
+    // a straight edge. Along the top or bottom a lamp's panel keeps clear
+    // of the mouth (Popouts' `beside`). One too wide for the room there
+    // reaches over the mouth's end: that end draws in to the plate
+    // (`mouthFrom`, `mouthTo`: what the frame cuts) and the rest of the
+    // pocket stays as it is, as long as the window's legend and a drawer's
+    // floor still fit; else it closes over too (`panelShuts`).
+    // `panelOver` eases the change when an open panel moves along
     // the bar onto the mouth or off it. The window's legend stays where
     // it stands meanwhile, on the bar now and not in a cut (it is what
     // its own panel hangs from, and what puts it away): only a drawer
     // coming out fades it (`drawerShut`, which is what the bar is told).
     readonly property bool panelOnPocket: pocketed && popouts.alongTo > bar.pocketFrom && popouts.alongFrom < bar.pocketTo
-    property real panelOver: panelOnPocket ? 1 : 0
+    readonly property bool panelShuts: {
+        if (!panelOnPocket)
+            return false;
+        const head = popouts.alongFrom <= bar.pocketFrom;
+        if (!barHorizontal || head === popouts.alongTo >= bar.pocketTo)
+            return true;
+        const slant = pocketReach * pocketRun + pocketStep;
+        const from = (head ? popouts.alongTo : bar.pocketFrom) + slant;
+        const to = (head ? bar.pocketTo : popouts.alongFrom) - slant;
+        const half = bar.legendLength / 2 + Tokens.s(12);
+        return to - from < Tokens.s(160) || from > pocketCentre - half || to < pocketCentre + half;
+    }
+    // (by where the plate is now, so the end goes along with one gliding,
+    // and as the pocket shuts: well before the plate is out)
+    readonly property real mouthFrom: !barHorizontal || !pocketed || popouts.nowFrom > bar.pocketFrom || popouts.nowTo >= bar.pocketTo ? bar.pocketFrom : bar.pocketFrom + Math.max(0, popouts.nowTo - bar.pocketFrom) * Math.min(1, 2.5 * popouts.reveal)
+    readonly property real mouthTo: !barHorizontal || !pocketed || popouts.nowTo < bar.pocketTo || popouts.nowFrom <= bar.pocketFrom ? bar.pocketTo : bar.pocketTo - Math.max(0, bar.pocketTo - popouts.nowFrom) * Math.min(1, 2.5 * popouts.reveal)
+    property real panelOver: panelShuts ? 1 : 0
     readonly property real drawerShut: Math.min(1, 2.5 * Math.max(0, barSide === "top" ? dash.reveal : barSide === "bottom" ? launcher.reveal : 0))
     readonly property real pocketShut: Math.max(drawerShut, Math.min(1, panelOver * 2.5 * popouts.reveal))
 
@@ -982,8 +1004,8 @@ PanelWindow {
         bottomEdge: win.bottomEdge
         thickness: win.thickness
         pocket: win.pocketed ? win.barSide : ""
-        pocketFrom: bar.pocketFrom
-        pocketTo: bar.pocketTo
+        pocketFrom: win.mouthFrom
+        pocketTo: win.mouthTo
         pocketDepth: win.pocketReach * (1 - win.pocketShut)
         pocketDepthAtRest: win.pocketReach
         pocketFloorMin: bar.pocketFloorMin
@@ -1369,6 +1391,8 @@ PanelWindow {
         z: win.layer("popouts")
         barWidth: win.barWidth
         thickness: Math.max(win.thickness, Tokens.s(6))
+        mouthFrom: win.barHorizontal && win.pocketed ? bar.pocketFrom : 0
+        mouthTo: win.barHorizontal && win.pocketed ? bar.pocketTo : 0
         touched: win.barTouched
         screen: win.screen
         barHovered: barHover.hovered

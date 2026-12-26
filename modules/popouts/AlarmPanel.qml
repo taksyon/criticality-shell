@@ -44,6 +44,9 @@ Item {
     property bool trayLeft: false
     // the drawer's plate past the panel: Popouts' gap, which it passes in
     property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
+    // the widest it may be to stay clear of the bar's pocket (Popouts'
+    // panelRoom), 0 for any width: the board draws in as far as it can
+    property real room: 0
 
     Behavior on shown {
         Anim {
@@ -79,8 +82,42 @@ Item {
     readonly property bool fast: Alarms.fast
     readonly property bool slow: Alarms.slow
 
-    // a window is as wide as the longest line engraved on any of them needs
-    readonly property real tileWidth: Math.max(Tokens.s(112), Math.ceil(legendProbe.width) + Tokens.s(3) * 2 + 2)
+    // A window is as wide as the longest line engraved on any of them
+    // needs. Short of `room` they are narrower, down to that line in
+    // slightly smaller letters: only the legends that no longer fit are
+    // drawn in, closer first and then smaller (`engrave`).
+    readonly property real tilePad: Tokens.s(3) * 2 + 2
+    readonly property real tileFull: Math.max(Tokens.s(112), Math.ceil(legendProbe.width) + tilePad)
+    readonly property real tileLeast: Math.min(tileFull, Math.ceil(smallProbe.width) + tilePad)
+    readonly property real tileWidth: {
+        const n = Alarms.board.length;
+        if (room <= 0 || n === 0)
+            return tileFull;
+        return Math.max(tileLeast, Math.min(tileFull, Math.floor((room - main.padding * 2 - Tokens.s(5) * (n - 1)) / n)));
+    }
+    readonly property int smallLegend: Math.round(Tokens.font.tiny * 0.9)
+
+    // the letters of a legend on a window this wide: their size, and the
+    // space between them
+    function engrave(legend: string): var {
+        const n = legend.split("\n").reduce((a, l) => Math.max(a, l.length), 0);
+        const each = legendProbe.width / Math.max(1, legendProbe.text.length);
+        const spare = n === 0 ? 0 : (tileWidth - tilePad) / n - each;
+        if (spare >= 0)
+            return {
+                size: Tokens.font.tiny,
+                spacing: 0.4
+            };
+        if (spare >= -0.4)
+            return {
+                size: Tokens.font.tiny,
+                spacing: 0.4 + spare
+            };
+        return {
+            size: smallLegend,
+            spacing: 0
+        };
+    }
 
     TextMetrics {
         id: legendProbe
@@ -90,6 +127,15 @@ Item {
         font.weight: Font.Bold
         font.letterSpacing: 0.4
         text: Alarms.tiles.reduce((a, t) => t.legend.split("\n").reduce((b, l) => l.length > b.length ? l : b, a), "")
+    }
+
+    TextMetrics {
+        id: smallProbe
+
+        font.family: Tokens.font.mono
+        font.pixelSize: root.smallLegend
+        font.weight: Font.Bold
+        text: legendProbe.text
     }
 
     component Window: Item {
@@ -143,6 +189,8 @@ Item {
             }
         }
         Text {
+            readonly property var letters: root.engrave(text)
+
             anchors.fill: parent
             anchors.margins: Tokens.s(3)
             text: window.tile?.legend ?? ""
@@ -150,9 +198,9 @@ Item {
             textFormat: Text.PlainText
             color: window.lit ? Colours.crust : window.stage === 4 ? window.tone : Colours.engraving
             font.family: Tokens.font.mono
-            font.pixelSize: Tokens.font.tiny
+            font.pixelSize: letters.size
             font.weight: Font.Bold
-            font.letterSpacing: 0.4
+            font.letterSpacing: letters.spacing
             lineHeight: 1.1
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

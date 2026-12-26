@@ -37,6 +37,10 @@ Item {
     required property real thickness
     required property ShellScreen screen
     property bool barHovered
+    // the mouth of the pocket cut in a bar along the top or bottom
+    // (ContentWindow), from and to along the bar; both 0 with none
+    property real mouthFrom: 0
+    property real mouthTo: 0
     // the bar's side (bar.side): on the right the drawer comes out leftward;
     // from a bar along the top it drops down, from one along the bottom it
     // rises up, centred on its bar item
@@ -357,7 +361,19 @@ Item {
         anchorItem.width;
         return anchorItem.mapToItem(root, -(anchorItem.popoutLead ?? 0), 0).x;
     }
-    readonly property real wantX: anchorItem?.popoutAlign === "start" ? anchorLeft : anchorX - bodyWidth / 2
+    // A panel of an item beside the bar's pocket keeps to that item's side
+    // of it (`beside`), gussets and all: from the pocket's mouth to the
+    // screen's corner. So the pocket, with the window's name in it, keeps
+    // its shape while the lamps' panels come and go. One hung from the
+    // pocket itself (the window's, the bar's menu) stays where it is.
+    readonly property string beside: !horizontal || !anchorItem || mouthTo <= mouthFrom ? "" : anchorX >= mouthTo ? "after" : anchorX <= mouthFrom ? "before" : ""
+    // the widest a panel can be and fit there (0: as wide as it likes),
+    // for one that can draw itself in
+    readonly property real panelRoom: beside === "" ? 0 : Math.max(1, Math.floor((beside === "after" ? width - thickness + 1 - mouthTo : mouthFrom - thickness + 1) - rounding - gap * 2) - 1)
+    readonly property real wantX: {
+        const at = anchorItem?.popoutAlign === "start" ? anchorLeft : anchorX - bodyWidth / 2;
+        return beside === "after" ? Math.max(at, Math.ceil(mouthTo + rounding)) : beside === "before" ? Math.min(at, Math.floor(mouthFrom - rounding - bodyWidth)) : at;
+    }
     readonly property real snap: Tokens.s(120)
     readonly property string corner: !horizontal ? "" : wantX + bodyWidth > width - thickness - snap ? "right" : wantX < thickness + snap ? "left" : ""
     // the plate's lengths before and after the body (its gussets), and how
@@ -377,8 +393,8 @@ Item {
     }
     property real animatedX: bodyX
     // where the plate lies along the bar's edge, gussets and all, once it
-    // has come to rest: the frame closes the bar's pocket over under it
-    // (ContentWindow's panelOnPocket)
+    // has come to rest: the frame closes the bar's pocket over under it,
+    // or draws its mouth in (ContentWindow's panelShuts)
     readonly property real alongFrom: horizontal ? bodyX - leadPad : bodyY - rounding
     readonly property real alongTo: horizontal ? bodyX + bodyWidth + tailPad : bodyY + bodyHeight + rounding
 
@@ -388,6 +404,9 @@ Item {
             duration: Tokens.anim.normal
         }
     }
+    // and where it lies at this moment, gliding along a horizontal bar
+    readonly property real nowFrom: animatedX - leadPad
+    readonly property real nowTo: animatedX + bodyWidth + tailPad
     // what a side tray reaches past the plate, on its side
     readonly property real trayExtra: !overhangBox.out ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
 
@@ -681,6 +700,7 @@ Item {
 
         AlarmPanel {
             rim: root.gap
+            room: root.panelRoom
             trayLeft: root.trayLeft
         }
     }
