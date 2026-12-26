@@ -34,6 +34,9 @@ CASES = [
     # an app process's root and its stand-ins: the check that starts it,
     # not the shell's
     (["apps/grapher/shell.qml", "apps/common/Windows.qml"], ["check_app_process.*"], ["check_load.*", "check_windows.*"], False),
+    # the editor's, and a stand-in it asks through: its checks as well
+    (["apps/editor/shell.qml"], ["check_app_process.*", "check_editor_process.*", "check_compiled.check_an_app_uses_its_own_units"], ["check_load.*"], False),
+    (["apps/common/FilePicker.qml"], ["check_editor_process.*"], ["check_load.*", "check_picker.*"], False),
     # a singleton that only shared files read (the bar's logo, the
     # background's core): the check that names it, not the whole suite
     (["services/Pulse.qml"], ["check_unseen_ticks.check_pulse_stops_unseen"], ["check_assistant_sure.*"], False),

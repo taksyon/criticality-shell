@@ -142,9 +142,10 @@ RULES = [
     ("tools/rig/changed.py", NAMED, "this choice (its own check is static)"),
     ("tools/rig/*", FULL, "the rig itself"),
     # the root of an app process, its links and its stand-ins for the core's
-    # services: the core loads none of them, and the check that starts an
-    # app says so (their own names would pick half the suite: "Hypr")
-    ("apps/*", NAMED, "part of an app process, which the shell itself does not load", ["app process", "AppProcess"]),
+    # services: the core loads none of them, and the checks that start an
+    # app say so (their own names would pick half the suite: "Hypr"), the
+    # editor's by its setting
+    ("apps/*", NAMED, "part of an app process, which the shell itself does not load", ["app process", "AppProcess", "ownProcess"]),
     # what no rig check runs
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
     ("tools/check-settings.py", NAMED, "a static check's script"),
