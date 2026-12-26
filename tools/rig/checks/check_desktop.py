@@ -468,7 +468,9 @@ def check_shell_windows_tile(rig):
     darkroom = ('_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { %s, title = "^(Exposure)$" }, '
                 'float = true, center = true }); '
                 '_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { %s, title = "^(File picker( [0-9]+)?)$" }, '
-                'float = true, center = true })' % (shell, shell))
+                'float = true, center = true }); '
+                # (the stand-ins of a restart have the last word)
+                'if _G.criticalityStandIns then _G.criticalityStandIns.expect() end' % (shell, shell))
     on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom
     assert lua == on % ("true", "false"), lua
     # Hyprland has been told since the shell started: nothing before this

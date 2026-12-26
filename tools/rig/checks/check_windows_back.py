@@ -98,8 +98,10 @@ def _shut_all(rig):
 
 @contextlib.contextmanager
 def _scene(rig, allow=()):
-    """Nothing open before and after, and no error line in between."""
+    """Nothing open before and after, and no error line in between. (A shell
+    the check before this one killed is no fall of this one's.)"""
     _shut_all(rig)
+    rig.probe("(Windows.fell(0), 1)")
     mark = rig.mark()
     try:
         yield
