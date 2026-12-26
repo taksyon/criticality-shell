@@ -172,6 +172,8 @@ Scope {
         if (deaths.length > mostDeaths) {
             Logger.error("apps", `${app.process} ended ${deaths.length} times in a minute (${code} the last): left shut`);
             deaths = [];
+            // (what brings it down may be in what it was given back)
+            ran = false;
             queue.drop(m => true);
             app.close();
             Toasts.show(app.title + " keeps stopping", `It ended ${mostDeaths + 1} times in a minute and is left shut. Open it to try again; crit-shell app ${app.process} log shows why.`, "error", "error", -1);

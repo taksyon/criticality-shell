@@ -231,6 +231,26 @@ def check_app_folders_are_links_that_resolve():
 
 
 @static
+def check_app_links_hold_where_it_is_installed():
+    """Every link of a shipped app leads to something the package installs
+    too, from the same place beside it (CMakeLists.txt), and that the Nix
+    source holds (nix/local.nix)."""
+    with open(os.path.join(REPO, "CMakeLists.txt")) as f:
+        cmake = f.read()
+    with open(os.path.join(REPO, "nix", "local.nix")) as f:
+        source = set(re.findall(r"^\s+\.\./([\w./-]+)$", f.read(), re.M))
+    dirs = {d for m in re.findall(r"install\(DIRECTORY ([\w\s]+?)\s+DESTINATION \"\$\{INSTALL_QSCONFDIR\}\"", cmake) for d in m.split()}
+    assert {"apps", "services", "modules"} <= dirs and "tools/gen-schemes.py" in cmake, dirs
+    for name in _apps() + ["common"]:
+        for d, ds, fs in os.walk(os.path.join(REPO, "apps", name)):
+            for path in (os.path.join(d, f) for f in ds + fs):
+                if name == APP or not os.path.islink(path):
+                    continue
+                to = os.path.relpath(os.path.normpath(os.path.join(d, os.readlink(path))), REPO)
+                assert to == "tools" or to.split(os.sep)[0] in dirs & source, "%s leads to %s, which is not installed" % (path, to)
+
+
+@static
 def check_app_has_every_service_it_names():
     """No file an app loads names a service its folder has no link to: that
     is a ReferenceError the moment the line is reached."""
@@ -385,22 +405,20 @@ def check_app_takes_nothing_of_the_cores(rig):
 
 def check_wrapper_names_an_app(rig):
     """`crit-shell app NAME` is Quickshell on that app's root, and says so
-    when there is none; the package ships what every app stands on, and
-    not the grapher's root."""
+    when there is none; the package ships what every app stands on, its
+    links whole, and not the grapher's root."""
     for args, code, words in ((["app"], 2, "crit-shell app NAME"), (["app", "../x"], 2, "crit-shell app NAME"), (["app", "nosuch"], 1, "no app nosuch")):
         r = subprocess.run([rig.wrapper] + args, env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
         assert (r.returncode, words in r.stdout) == (code, True), (args, r.returncode, r.stdout)
     share = os.path.join(rig.pkg, "share", "criticality-shell", "apps")
-    here = {f for f in os.listdir(os.path.join(REPO, "apps", "common"))}
-    assert set(os.listdir(os.path.join(share, "common"))) == here, share
+    # (the rig's package is built anew only for the plugin and the build
+    # files, so its apps/ can be older than this tree's: what the tree's
+    # would be is check_app_links_hold_where_it_is_installed)
+    assert "ShellApps.qml" in os.listdir(os.path.join(share, "common")), share
     assert not os.path.exists(os.path.join(share, APP)), "the grapher's root is shipped"
-    for name in _apps():
-        if name != APP:
-            root = os.path.join(share, name)
-            assert os.path.isfile(os.path.join(root, "shell.qml")), root
-            for d, ds, fs in os.walk(root):
-                for f in ds + fs:
-                    assert os.path.exists(os.path.join(d, f)), "%s leads nowhere" % os.path.join(d, f)
+    for d, ds, fs in os.walk(share):
+        for f in ds + fs:
+            assert os.path.exists(os.path.join(d, f)), "%s leads nowhere" % os.path.join(d, f)
 
 
 # ---- the core and its app -----------------------------------------------------

@@ -116,15 +116,17 @@ def _no_editor_in_the_core(rig):
 
 @static
 def check_app_keeps_only_the_editors_files():
-    """The state files anything in the editor's process reads and writes are
-    the editor's (the session and the trusted folders), none of the core's."""
+    """The state files anything in the editor's process loads are the
+    editor's (the session and the trusted folders) and the two every app
+    follows and only the core writes (the window zoom, the scheme): not what
+    Fuel handling keeps, nor anything else."""
     names = set()
     for path, code in ground._reached(os.path.join(REPO, "apps", "editor")).items():
         with open(path) as f:
             text = ground._in_role(f.read())
         if os.path.basename(path) != "StateFile.qml":
             names |= set(re.findall(r'StateFile \{[^{}]*?\bname: "([^"]+)"', text))
-    assert names == {SESSION, "editortrust.json"}, names
+    assert names == {SESSION, "editortrust.json", "zoom.json", "scheme.json"}, names
 
 
 def check_only_the_shell_starts_it(rig):

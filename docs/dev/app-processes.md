@@ -214,7 +214,8 @@ Closed, the window is hidden and its seat lets go of the pane, as when the
 window goes in the core. After an end by itself or a crash the session comes
 back even with `editor.restore` off (`EditorDepot.resumes`), as in the core
 it would never have gone; the undo history, Vim's registers and the vty's
-shell do not.
+shell do not. Text copied from it goes with the process too, but for what
+the clipboard history has.
 
 Measured on the rig as the grapher was, on a file of 300 lines
 (`check_editor_memory_and_start`):
