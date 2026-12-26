@@ -1,6 +1,6 @@
 # hyprland-plugin/tests/vm/scram.py
-# Section scram of the test script (shapes-test.nix joins the parts; the
-# helpers are shapes-test.py's, the pixel checks pix.py's): the SCRAM close
+# Section scram of the test script (plugin-test.nix joins the parts; the
+# helpers are helpers.py's, the pixel checks pix.py's): the SCRAM close
 # is seamless. Nothing is drawn round or behind a closing window, no box,
 # no backdrop, no border or shadow of the real window: only the window's
 # own picture (its border and shadow in it, its rounded corners see-through,

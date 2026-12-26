@@ -1,11 +1,12 @@
-# hyprland-plugin/tests/vm/shapes-test.nix
+# hyprland-plugin/tests/vm/plugin-test.nix
 #
-# The crit_shape module of criticality-scram, live in a Hyprland inside a
-# NixOS test VM (QEMU, in the Nix build sandbox; nothing runs on the host).
+# The shell's two Hyprland plugins, criticality-scram and hyprshapes, live
+# in a Hyprland inside a NixOS test VM (QEMU, in the Nix build sandbox;
+# nothing runs on the host).
 # Building this derivation IS running the suite. run.sh does it and gathers
 # the results; README.md has what it proves. By hand:
 #   nix build --impure --no-link --print-out-paths --max-jobs 2 -L \
-#     --expr 'import ./shapes-test.nix { flakeRef = "..."; host = "..."; }'
+#     --expr 'import ./plugin-test.nix { flakeRef = "..."; host = "..."; }'
 #
 # flakeRef, host  the Hyprland to test against: the flake whose
 #                 nixosConfigurations.<host>.pkgs carries the Hyprland in
@@ -22,8 +23,10 @@
 #                 (default): the build succeeds whatever the checks say and
 #                 results.json in $out has them all.
 # sections        which sections run: "all" or a comma list (selftest, load,
-#                 outlines, redraw, frac, curves, polyround, shadow, pass,
-#                 life, darkroom, show, scram, fadelife, hostile).
+#                 shapes, scram, swap).
+# swapFrom        the commit whose plugin and criticality.lua section swap
+#                 starts from: the last one with the shapes in the shell's
+#                 own plugin. "": none, and no section swap.
 # nonce           any string: a different one makes Nix run the suite again
 #                 on an unchanged tree.
 {
@@ -32,6 +35,7 @@
   committed ? false,
   strict ? false,
   sections ? "all",
+  swapFrom ? "4776ced632240e030d646bf6f2096b3c1e99ca99",
   nonce ? "",
 }:
 let
@@ -40,22 +44,53 @@ let
   inherit (pkgs) lib;
 
   # the checkout these files are in, as a clean copy in the store
-  src = builtins.fetchGit ({ url = toString ../../..; } // lib.optionalAttrs committed { ref = "HEAD"; });
+  src = builtins.fetchGit (
+    { url = toString ../../..; } // lib.optionalAttrs committed { ref = "HEAD"; }
+  );
   here = "${src}/hyprland-plugin/tests/vm";
 
   hyprland = pkgs.hyprland;
   plugin = pkgs.callPackage "${src}/nix/hyprland-plugin.nix" { };
   pluginSo = "${plugin}/lib/libcriticality-scram.so";
+  hyprshapes = pkgs.callPackage "${src}/nix/hyprshapes.nix" { };
+  shapesSo = "${hyprshapes}/lib/libhyprshapes.so";
 
   # the shell's own Lua helper, as ~/.config/hypr/criticality.lua is linked
   critLua = "${src}/hypr/criticality.lua";
 
+  # the plugin and the helper from before hyprshapes (section swap)
+  oldSrc = builtins.fetchGit {
+    url = toString ../../..;
+    rev = swapFrom;
+  };
+  oldPlugin = pkgs.callPackage "${oldSrc}/nix/hyprland-plugin.nix" { };
+
+  # what the shell sends over `hyprctl eval` for its shaped windows, out of
+  # its own services/Hypr.qml (shell_lua.py)
+  shellLua =
+    pkgs.runCommand "shell-lua.json"
+      {
+        nativeBuildInputs = [
+          pkgs.python3
+          pkgs.quickjs
+        ];
+      }
+      ''
+        python3 ${here}/shell_lua.py ${src}/services/Hypr.qml > shell.js
+        qjs --std shell.js > $out
+      '';
+
   # As a user's config: package.path to the config dir, criticality.lua's
-  # setup() loads the plugin (so the config is read once before and once
-  # after the plugin is in), then shaped_rule for foot. In two pieces: all
-  # of it but the plugin (rigBase), and the plugin's lines (rigPlugin).
+  # setup() loads the plugins the note names (so the config is read once
+  # before and again after they are in), then shaped_rule for foot. The note
+  # is the Home Manager module's file, written by the test script (helpers.py
+  # note()). Every read of the config leaves a line in /tmp/q/reads.
   rigBase = ''
-    package.path = "/etc/hypr-crit/?.lua;" .. package.path
+    package.path = "@CONF@/?.lua;/etc/hypr-crit/?.lua;" .. package.path
+    do
+        local f = io.open("/tmp/q/reads", "a")
+        if f then f:write("read\n") f:close() end
+    end
     hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "1.6" })
     hl.config({
         animations = { enabled = false },
@@ -79,34 +114,18 @@ let
   rigPlugin = ''
 
     local crit = require("criticality")
-    crit.setup({ autostart = false, plugin = "${pluginSo}" })
+    crit.pluginNote = "/tmp/q/plugin-note.lua"
+    crit.setup({ autostart = false })
 
     hl.window_rule({ match = { class = "^(foot|wev)$" }, float = true })
     crit.shaped_rule({ class = "^(foot)$" }, "rect cut:14")
-    hl.window_rule({ match = { title = "^(Region)$" }, float = true })
-    hl.window_rule({ match = { title = "^(Glass [AB])$" }, float = true })
-    crit.shaped_rule({ title = "^(Glass [AB])$" }, "rect")
     hl.window_rule({ match = { class = "^(scram.*)$" }, float = true })
   '';
-  rigConfig = pkgs.writeText "rig.lua" (rigBase + rigPlugin);
-  # the same Hyprland without the plugin: what Hyprland does by itself
-  # (start_hypr("/etc/rig-stock.lua", plugin=False))
-  stockConfig = pkgs.writeText "rig-stock.lua" (
-    rigBase
-    + ''
-
-      hl.window_rule({ match = { class = "^(foot|wev)$" }, float = true })
-    ''
-  );
-  # render:cm_enabled off before anything is drawn (Hyprland compiles its
-  # shaders once, at start)
-  noCmConfig = pkgs.writeText "rig-nocm.lua" (
-    ''
-      hl.config({ render = { cm_enabled = false } })
-    ''
-    + rigBase
-    + rigPlugin
-  );
+  rig = conf: builtins.replaceStrings [ "@CONF@" ] [ conf ] (rigBase + rigPlugin);
+  rigConfig = pkgs.writeText "rig.lua" (rig "/etc/hypr-crit");
+  # the same with a criticality.lua that can be changed under it (section
+  # swap): /tmp/q/conf's
+  swapConfig = pkgs.writeText "rig-swap.lua" (rig "/tmp/q/conf");
 
   # the Lua side of the test: results written to files (eval prints only ok/error)
   shapeTestLua = pkgs.writeText "shapetest.lua" ''
@@ -118,12 +137,12 @@ let
     end
     T.w = w
     function T.status(path)
-        if not (hl.plugin and hl.plugin.shape) then return w(path, "NO API\n") end
-        w(path, hl.plugin.shape.status())
+        if not (hl.plugin and hl.plugin.hyprshapes) then return w(path, "NO API\n") end
+        w(path, hl.plugin.hyprshapes.status())
     end
     function T.get(sel, path)
-        if not (hl.plugin and hl.plugin.shape) then return w(path, "spec=NOAPI\n") end
-        local spec, o, why = hl.plugin.shape.get(sel)
+        if not (hl.plugin and hl.plugin.hyprshapes) then return w(path, "spec=NOAPI\n") end
+        local spec, o, why = hl.plugin.hyprshapes.get(sel)
         local lines = { "spec=" .. tostring(spec), "why=" .. tostring(why) }
         if o then
             for _, c in ipairs(o) do
@@ -135,11 +154,11 @@ let
         w(path, table.concat(lines, "\n") .. "\n")
     end
     function T.set(sel, spec, path)
-        local ok, err = hl.plugin.shape.set(sel, spec)
+        local ok, err = hl.plugin.hyprshapes.set(sel, spec)
         w(path, tostring(ok) .. "\n" .. tostring(err) .. "\n")
     end
     function T.clear(sel, path)
-        w(path, tostring(hl.plugin.shape.clear(sel)) .. "\n")
+        w(path, tostring(hl.plugin.hyprshapes.clear(sel)) .. "\n")
     end
     function T.notes(path)
         local out = {}
@@ -148,13 +167,6 @@ let
             out[#out + 1] = ok and tostring(t) or tostring(n)
         end
         w(path, table.concat(out, "\n") .. "\n")
-    end
-    function T.huge(sel, n, path)
-        local t = {}
-        for i = 0, n - 1 do t[#t + 1] = string.format("%d,%d,4,4", (i % 100) * 5, (i // 100) * 5) end
-        local spec = "rects:" .. table.concat(t, ";")
-        local ok, err = hl.plugin.shape.set(sel, spec)
-        w(path, tostring(ok) .. "\n" .. tostring(err) .. "\nlen=" .. #spec .. "\n")
     end
     return T
   '';
@@ -180,85 +192,37 @@ let
     }
   '';
 
-  # an `input` shape whose region changes 15 s after it starts (input=0 test):
-  # nothing visible changes, only the mask, so only the commit can redraw it
-  regionQml = pkgs.writeText "shell.qml" ''
+  # A plate window's stand-in: see-through, its content a plate inset as
+  # the shell's Panel is, of the class every window of the shell has. The
+  # shape and the tag come from what the shell sends (shellLua).
+  plateQml = pkgs.writeText "shell.qml" ''
     import QtQuick
     import Quickshell
     ShellRoot {
         FloatingWindow {
-            id: win
-            title: "Region"
+            title: "Plate"
             color: "transparent"
             implicitWidth: 400
             implicitHeight: 300
-            property bool narrow: false
-            Item { id: vbar; x: win.narrow ? 170 : 140; y: 0; width: win.narrow ? 60 : 120; height: 300 }
-            Item { id: hbar; x: 0; y: 100; width: 400; height: 100 }
-            Rectangle { x: 0; y: 100; width: 400; height: 100; color: "#c08000" }
-            mask: Region {
-                Region { item: vbar }
-                Region { item: hbar }
-            }
-            Timer { interval: 15000; running: true; onTriggered: win.narrow = true }
+            Rectangle { x: 40; y: 40; width: 320; height: 220; color: "#c08000" }
         }
     }
   '';
 
-  # Two windows that draw nothing at all (see-through from edge to edge),
-  # 300x200: what is on screen where they stand is the plugin's border and
-  # shadow and nothing else, so a shadow can be looked at in full (section
-  # "shadow").
-  glassQml = pkgs.writeText "shell.qml" ''
-    import QtQuick
-    import Quickshell
-    ShellRoot {
-        FloatingWindow {
-            title: "Glass A"
-            color: "transparent"
-            implicitWidth: 300
-            implicitHeight: 200
-        }
-        FloatingWindow {
-            title: "Glass B"
-            color: "transparent"
-            implicitWidth: 300
-            implicitHeight: 200
-        }
-    }
-  '';
-
-  # the test script's parts: the helpers and crit_shape's sections, then a
-  # file a later section, then the order they run in and the end
+  # the test script's parts: the helpers, then a file a section, then the
+  # order they run in and the end
   scriptParts = [
-    "shapes-test.py"
-    "fadelife.py"
-    "hostile.py"
+    "helpers.py"
     "scram.py"
+    "both.py"
+    "swap.py"
     "main.py"
   ];
 
   # pix.py and pix_selftest.py, importable by the test script
-  pixDir = pkgs.runCommand "shapes-pix" { } ''
+  pixDir = pkgs.runCommand "plugin-pix" { } ''
     mkdir -p $out
     cp ${here}/pix.py ${here}/pix_selftest.py $out/
-  '';
-
-  # plain pictures to look at (section "show"): foot terminals with some
-  # text in them
-  showFootIni = pkgs.writeText "foot.ini" ''
-    [main]
-    font=Hack Nerd Font Mono:size=10
-    pad=10x10
-  '';
-  showTerm = pkgs.writeText "term.sh" ''
-    printf '\033[?25l'
-    printf '\033[1;36malice@criticality\033[0m:\033[1;34m/etc\033[0m$ ls -la | head -n 22\n'
-    ls -la --color=always /etc | head -n 22
-    printf '\n\033[1;36malice@criticality\033[0m:\033[1;34m/etc\033[0m$ uname -sr\n'
-    uname -sr
-    printf '\n\033[1;36malice@criticality\033[0m:\033[1;34m/etc\033[0m$ '
-    exec sleep 100000
   '';
 
   hev = pkgs.writeShellScriptBin "hev" ''
@@ -267,7 +231,7 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = "criticality-shapes";
+  name = "criticality-plugins";
 
   skipTypeCheck = true;
   skipLint = true;
@@ -300,16 +264,14 @@ pkgs.testers.runNixOSTest {
       };
 
       environment.etc."rig.lua".source = rigConfig;
-      environment.etc."rig-stock.lua".source = stockConfig;
-      environment.etc."rig-nocm.lua".source = noCmConfig;
+      environment.etc."rig-swap.lua".source = swapConfig;
       environment.etc."hypr-crit/criticality.lua".source = critLua;
       environment.etc."hypr-crit/shapetest.lua".source = shapeTestLua;
       environment.etc."darkroom/shell.qml".source = darkroomQml;
-      environment.etc."region/shell.qml".source = regionQml;
-      environment.etc."glass/shell.qml".source = glassQml;
-      environment.etc."plugin-path".text = pluginSo;
-      environment.etc."show/foot.ini".source = showFootIni;
-      environment.etc."show/term.sh".source = showTerm;
+      environment.etc."plate/shell.qml".source = plateQml;
+      environment.etc."crit-old/criticality.lua" = lib.mkIf (swapFrom != "") {
+        source = "${oldSrc}/hypr/criticality.lua";
+      };
       fonts.packages = [ pkgs.nerd-fonts.hack ];
       programs.hyprland = {
         enable = true;
@@ -326,9 +288,9 @@ pkgs.testers.runNixOSTest {
       };
       system.stateVersion = "24.11";
 
-      # Room for the core of a Hyprland that a case brings down on purpose
-      # (section hostile): systemd-coredump writes it whole before it reads
-      # the stack out of it, and on the default 1 GB disk that failed.
+      # Room for the core of a Hyprland that a case brings down:
+      # systemd-coredump writes it whole before it reads the stack out of
+      # it, and on the default 1 GB disk that failed.
       systemd.coredump.settings.Coredump = {
         ProcessSizeMax = "6G";
         ExternalSizeMax = "6G";
@@ -351,7 +313,12 @@ pkgs.testers.runNixOSTest {
     STRICT = ${if strict then "True" else "False"}
     SECTIONS = "${sections}"
     PLUGIN = "${pluginSo}"
-    SOURCE = "${if committed then "commit ${src.rev}" else "working tree at ${src.dirtyRev or src.rev}"}"
+    SHAPES = "${shapesSo}"
+    OLD = "${lib.optionalString (swapFrom != "") "${oldPlugin}/lib/libcriticality-scram.so"}"
+    SHELL_LUA = "${shellLua}"
+    SOURCE = "${
+      if committed then "commit ${src.rev}" else "working tree at ${src.dirtyRev or src.rev}"
+    }"
     NONCE = "${nonce}"
     import sys
     sys.path.insert(0, "${pixDir}")
@@ -359,5 +326,7 @@ pkgs.testers.runNixOSTest {
     def PART(name):
         PARTS.append((sys._getframe(1).f_lineno, name))
   ''
-  + lib.concatMapStrings (f: "PART(${builtins.toJSON f})\n" + builtins.readFile "${here}/${f}") scriptParts;
+  + lib.concatMapStrings (
+    f: "PART(${builtins.toJSON f})\n" + builtins.readFile "${here}/${f}"
+  ) scriptParts;
 }

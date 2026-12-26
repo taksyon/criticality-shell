@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hyprland-plugin/tests/vm/run.sh
-# Runs the shapes VM suite (shapes-test.nix: a Hyprland with this checkout's
-# plugin inside a QEMU VM, in the Nix build sandbox) and gathers what it
+# Runs the plugins' VM suite (plugin-test.nix: a Hyprland with this checkout's
+# plugin and hyprshapes inside a QEMU VM, in the Nix build sandbox) and gathers what it
 # made. Nothing is started on the host but `nix build`. README.md has what
 # the suite proves.
 #
@@ -47,7 +47,7 @@ if ! git -C "$here" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if [ -z "$out" ]; then
-    out=$(mktemp -d "${TMPDIR:-/tmp}/crit-shapes-vm.XXXXXX") || exit 2
+    out=$(mktemp -d "${TMPDIR:-/tmp}/crit-plugins-vm.XXXXXX") || exit 2
 else
     mkdir -p "$out" || exit 2
     if [ -n "$(ls -A "$out")" ]; then
@@ -64,14 +64,14 @@ fi
 echo "run.sh: results in $out (the whole log: $out/run.log)" >&2
 # the checks as they come, the rest of the log only in the file
 nix build --impure --no-link --print-out-paths --max-jobs "$jobs" -L \
-    -f "$here/shapes-test.nix" \
+    -f "$here/plugin-test.nix" \
     --argstr flakeRef "$flake" --argstr host "$host" \
     --arg strict false --arg committed "$committed" \
     --argstr sections "$sections" --argstr nonce "$nonce" \
     2>&1 | tee "$out/run.log" | grep --line-buffered -aE '### |CHECK [^ ]+: (FAIL|NOT TESTED)|SUMMARY: |^error' >&2
 rc=${PIPESTATUS[0]}
 
-store=$(grep -aE '^/nix/store/[^ ]+-vm-test-run-criticality-shapes$' "$out/run.log" | tail -n 1)
+store=$(grep -aE '^/nix/store/[^ ]+-vm-test-run-criticality-plugins$' "$out/run.log" | tail -n 1)
 if [ "$rc" != 0 ] || [ -z "$store" ] || [ ! -f "$store/results-summary.txt" ]; then
     echo "run.sh: the suite did not run to its end (nix build: $rc). The last of $out/run.log:" >&2
     tail -n 30 "$out/run.log" | cut -c1-400 >&2
@@ -80,7 +80,7 @@ fi
 
 cp -r --no-preserve=mode,ownership "$store"/. "$out"/ || exit 2
 echo "$store" > "$out/store-path.txt"
-if ! grep -aq 'vm-test-run-criticality-shapes> ' "$out/run.log"; then
+if ! grep -aq 'vm-test-run-criticality-plugins> ' "$out/run.log"; then
     echo "run.sh: Nix had this run cached (same tree, same Hyprland, same sections): these are its results, the VM did not run again. --again runs it." >&2
 fi
 
