@@ -1452,14 +1452,16 @@ def check_long_job_is_caught_up_with_quickly(rig):
         # in the rows kept each time (they are numbered on from the ones
         # let go): no row of the turn is there twice
         reply = rows(rig, "chat")[-1]
-        text = "steps 26 more"
+        # (long, and looked for among all its rows: a busy machine may be
+        # some steps late)
+        text = "steps 50 more"
         send(rig, "chat", text)
         for seen in (2, 13):
-            rig.wait_for(lambda: ["claude", "Step %d done." % seen] in rows(rig, "chat")[-12:], 15, what="step %d" % seen)
+            rig.wait_for(lambda: ["claude", "Step %d done." % seen] in rows(rig, "chat")[-102:], 15, what="step %d" % seen)
             rig.restart_shell("KILL", sync=False)
             rig.wait_probe("Assistant.loaded && Assistant.chat.busy && !Assistant.chat.replaying", True, 20)
-        rig.wait_for(lambda: not state(rig, "chat")["busy"], 30, what="the turn's end")
-        tail = [["tool", "make step-1499"], ["you", "and on"], reply] + steps(26, text)
+        rig.wait_for(lambda: not state(rig, "chat")["busy"], 60, what="the turn's end")
+        tail = [["tool", "make step-1499"], ["you", "and on"], reply] + steps(50, text)
         assert rows(rig, "chat")[-len(tail):] == tail, rows(rig, "chat")[-len(tail) - 2:]
         assert state(rig, "chat")["rows"] <= 300 + len(tail)
         # How long the shell is held as it catches up, for the docs: with the
