@@ -436,6 +436,30 @@ def s_close():
         check(f"{name}.same-after", state() == before, (before, state()))
         check(f"{name}.setting-as-it-was", "int: 1" in ctl("getoption input:focus_on_close"), ctl("getoption input:focus_on_close"))
         clear()
+    # the stand-ins gone all at once while the new window draws itself behind
+    # its own: it has the place and the keyboard
+    for name, title, full in (("close-cut-short", "Assistant", False), ("close-cut-short-full", "Assistant", True)):
+        windows({"title": title})
+        term("One"); shell(); find(title); term("Two")
+        lua("hl.config({ input = { focus_on_close = 1 }, cursor = { no_warps = true } })")
+        c = find("Two")
+        dsp(f"cursor.move({{ x = {c['at'][0] + 30}, y = {c['at'][1] + 30} }})")
+        focus(title)
+        if full:
+            dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr(title)} }})')
+        time.sleep(1.5)
+        before = state()
+
+        def cut(t0):
+            until(lambda: standins() and not any(c["title"] == title for c in clients()))
+            check(f"{name}.reached", until(lambda: standins() and any(c["title"] == title for c in clients())))
+            machine.execute("pkill -9 -u alice -f '[q]uickshell.*hypr/standins'")
+
+        r = restart(name, during=cut, screen=False)
+        still(name, r, ["One", "Two", title], seen=False)
+        check(f"{name}.focus-back", active() == title, active())
+        check(f"{name}.same-after", state() == before, (before, state()))
+        clear()
 
 
 def fronts():

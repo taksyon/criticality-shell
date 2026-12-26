@@ -133,7 +133,7 @@ ShellRoot {
         onTriggered: Qt.quit()
     }
     // (the script gone, a window the new shell said would come may yet be on
-    // its way: `due`)
+    // its way, or drawing itself: `due`)
     Process {
         running: Number(Quickshell.env("CRITICALITY_STANDINS_FOR")) > 0
         command: ["sh", "-c", `while kill -0 ${Number(Quickshell.env("CRITICALITY_STANDINS_FOR"))} 2>/dev/null; do sleep 0.5; done; sleep 4; i=0; ` + `while [ $i -lt 16 ] && [ "$(hyprctl eval 'assert(_G.criticalityStandIns and _G.criticalityStandIns.due())' 2>/dev/null)" = ok ]; do sleep 0.5; i=$((i + 1)); done`]

@@ -34,7 +34,8 @@
 --   settled(address)  that new window has drawn itself: its stand-in goes
 --   has(address)   that window is being seen to its place: whoever else would
 --                  put it there leaves it alone
---   due()          one that was said to be about to open has not yet
+--   due()          one that was said to be about to open has not yet, or
+--                  one has and is drawing itself behind its stand-in
 --   finish(ms)     the ones no window has come for by then are closed, the
 --                  ones expected a good while later
 
@@ -393,15 +394,15 @@ function S.hold(o)
     -- The stand-in goes: off the screen first, since closing takes a moment,
     -- and a tile or a tab of its own (no window has come for it) with it.
     -- The rule for the new window goes a moment later: without it one that
-    -- has just opened would still fade in.
-    local function dismiss(slot)
+    -- has just opened would still fade in. `leaves`: it is closing by itself
+    local function dismiss(slot, leaves)
         local s, rule = slot.window, slot.rule
         slot.done = true
         slot.rule = nil
         if rule then
             hl.timer(function() pcall(rule.set_enabled, rule, false) end, { timeout = 400, type = "oneshot" })
         end
-        if s and s.mapped then
+        if s and s.mapped and not leaves then
             if (s.fullscreen or 0) ~= 0 then fullscreen(s, 0, 0) end
             loose(s)
             place(s, AWAY, 0)
@@ -410,7 +411,7 @@ function S.hold(o)
     end
 
     -- the new window is seen, and has the keyboard if its stand-in had it
-    local function unveil(slot)
+    local function unveil(slot, leaves)
         local new, s = slot.new, slot.window
         slot.new = nil
         unseen(function()
@@ -419,7 +420,7 @@ function S.hold(o)
                 run(hl.dsp.window.tag({ tag = "-" .. VEILED, window = new }))
                 if same(hl.get_active_window(), s) then run(hl.dsp.focus({ window = new })) end
             end
-            dismiss(slot)
+            dismiss(slot, leaves)
         end)
     end
 
@@ -592,7 +593,7 @@ function S.hold(o)
     end
     function M.due()
         for _, slot in ipairs(slots) do
-            if slot.due and waiting(slot) then return true end
+            if slot.new or (slot.due and waiting(slot)) then return true end
         end
         return false
     end
@@ -697,6 +698,12 @@ function S.hold(o)
         local left = false
         for _, slot in ipairs(slots) do
             if same(slot.window, w) then
+                -- (its process has gone while the new window was drawing
+                -- itself: that has its place and the keyboard now)
+                if slot.new then
+                    if same(hl.get_active_window(), w) then keep_keys() end
+                    unveil(slot, true)
+                end
                 slot.done = true
                 slot.window = nil
                 if slot.rule then slot.rule:set_enabled(false) end
