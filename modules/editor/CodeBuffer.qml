@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates as T
+import Quickshell
 import Criticality
 import qs.config
 import qs.services
@@ -619,10 +620,12 @@ Item {
 
         document: buffer.original ? null : doc
         client: !buffer.original && Config.editor.lsp && doc.status === "ready" && doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.clientFor(doc.languageId, doc.path)) : null
+        docsFolder: Quickshell.shellDir + "/assets/docs"
+        pythonHelper: Quickshell.shellDir + "/modules/editor/python_docs.py"
         formatter: !buffer.original && doc.languageId !== "" ? (Procedures.servers.revision, Procedures.servers.formatterFor(doc.languageId)) : ""
 
         onCompletions: (pos, items, incomplete) => buffer.pane.showCompletions(buffer.answerer(buffer.pane.buffer), pos, items, incomplete)
-        onHovered: (pos, text, markdown) => buffer.pane.showHover(buffer.answerer(buffer.pane.hoverBuffer), pos, text, markdown)
+        onHovered: (pos, answer) => buffer.pane.showHover(buffer.answerer(buffer.pane.hoverBuffer), pos, answer)
         onLocated: (path, line, column) => buffer.pane.jump(path, line, column)
         onNotFound: Toasts.show("Procedures", "No definition found there", "search_off", "info", 2500)
         // the view stays on the text it showed: where the cursor's line

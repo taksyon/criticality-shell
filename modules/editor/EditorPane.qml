@@ -116,6 +116,9 @@ FocusScope {
     // line when it is up for a gutter mark (-1: for a place in the text)
     property var hoverFaults: []
     property int hoverLine: -1
+    // the languages whose missing server a card has named: once each, kept
+    // with the session
+    property var hinted: []
     // back from a definition (and with the vim keys, from any jump):
     // [{path, pos}]; and forward again, after going back
     property var history: []
@@ -1146,9 +1149,14 @@ FocusScope {
 
     // ---- hover ---------------------------------------------------------------
     // What is at `pos`: the faults whose squiggle is there, at once, and
-    // the server's word on it when that comes (showHover). `keyed`: asked
-    // with a key, at the cursor, where a fault ending there counts too.
+    // what the server and the shell's own docs say of it when that comes
+    // (showHover). `keyed`: asked with a key, at the cursor, where a fault
+    // ending there counts too; asked again there, the card turns a page.
     function hoverAt(b: var, pos: int, keyed: bool): void {
+        if (keyed && card.visible && hoverKeyed && hoverBuffer === b && hoverPos === pos && hoverLine < 0) {
+            card.page();
+            return;
+        }
         if (hoverBuffer && hoverBuffer !== b)
             hoverBuffer.cardFault = -1;
         // (a card on its way out for the place left doesn't take this one)
@@ -1163,11 +1171,8 @@ FocusScope {
         hoverFaults = faults;
         b.cardFault = keyed && faults.length > 0 ? faults[0] : -1;
         if (faults.length > 0)
-            present(b, pos, "", false);
-        if (b.assist.connected)
-            b.assist.hover(pos);
-        else if (faults.length === 0)
-            showHover(b, pos, "", false);
+            present(b, pos, null);
+        b.assist.hover(pos, keyed);
     }
     // the faults a line's gutter mark stands for (the pointer rested on it)
     function faultsAtLine(b: var, line: int): void {
@@ -1182,34 +1187,63 @@ FocusScope {
         hoverFaults = faults;
         // its squiggle lit with the mark
         b.cardFault = faults[0];
-        present(b, hoverPos, "", false);
+        present(b, hoverPos, null);
     }
-    // the server's word on `pos`
-    function showHover(b: var, pos: int, text: string, markdown: bool): void {
+    // what is known of `pos` (CodeAssist's `hovered`; there may be more to
+    // come). A card with nothing to say is only for a key's asking.
+    function showHover(b: var, pos: int, answer: var): void {
         if (b !== buffer || b !== hoverBuffer || pos !== hoverPos || hoverLine >= 0)
             return;
-        if (text === "" && hoverFaults.length === 0) {
+        const note = hoverNote(b, answer);
+        if (answer.text === "" && note === "" && hoverFaults.length === 0 && !(hoverKeyed && answer.waits !== "")) {
             card.visible = false;
             return;
         }
-        present(b, pos, text, markdown);
+        present(b, pos, answer, note);
     }
-    function present(b: var, pos: int, text: string, markdown: bool): void {
-        card.faults = hoverFaults.map(i => b.faults[i]).filter(d => !!d);
-        card.markdown = markdown;
-        card.text = text;
+    // under the words: the server that would say more when it is not
+    // installed, and where it is had (once for a language, and whenever a
+    // key asks for what only it knows); to a key, that there is nothing
+    function hoverNote(b: var, answer: var): string {
+        if (answer.waits !== "" || !answer.word)
+            return "";
+        const id = b.doc.languageId;
+        const s = Procedures.servers.statusFor(id, b.path);
+        const silent = answer.text === "" && hoverFaults.length === 0;
+        if (s.state === "missing" && (!hinted.includes(id) || hoverKeyed && silent)) {
+            if (!hinted.includes(id)) {
+                hinted = hinted.concat([id]);
+                keep();
+            }
+            const where = Procedures.servers.packageFor(id);
+            return (b.doc.language || id) + "'s language server, " + s.serverName + ", would say more, but isn't installed." + (where !== "" ? "\n" + where : "");
+        }
+        return silent && hoverKeyed ? "Nothing is known about this one" : "";
+    }
+    function present(b: var, pos: int, answer: var, note = ""): void {
         const r = b.edit.positionToRectangle(pos);
         const p = b.edit.mapToItem(page, r.x, r.y);
         hoverPoint = Qt.point(p.x, p.y);
+        card.faults = hoverFaults.map(i => b.faults[i]).filter(d => !!d);
+        card.lang = b.doc.languageId;
+        card.markdown = answer?.markdown ?? false;
+        card.source = answer?.source ?? "";
+        card.waits = answer?.waits ?? "";
+        card.note = note;
+        card.text = answer?.text ?? "";
         Qt.callLater(placeHover);
         card.visible = true;
     }
+    // the room over the line and under it: a card is never taller than the
+    // larger, so it does not cover the word it is about
+    readonly property real hoverLineHeight: buffer ? buffer.edit.cursorRectangle.height : Tokens.t(18)
+    readonly property real hoverOver: hoverPoint.y - Tokens.t(4)
+    readonly property real hoverUnder: page.height - hoverPoint.y - hoverLineHeight - Tokens.t(4)
     // over the line if there is room, else under it; never off the page
     function placeHover(): void {
         const p = hoverPoint;
-        const lineH = buffer ? buffer.edit.cursorRectangle.height : Tokens.t(18);
         card.x = Math.max(0, Math.min(page.width - card.width, p.x - Tokens.t(16)));
-        card.y = p.y - card.height - Tokens.t(4) >= 0 ? p.y - card.height - Tokens.t(4) : Math.max(0, Math.min(page.height - card.height, p.y + lineH + Tokens.t(4)));
+        card.y = card.height <= hoverOver || hoverOver >= hoverUnder ? Math.max(0, hoverOver - card.height) : Math.max(0, Math.min(page.height - card.height, p.y + hoverLineHeight + Tokens.t(4)));
     }
     // the card is up for this fault of this buffer (asked by the pointer)
     function showsFault(b: var, fault: int): bool {
@@ -1219,8 +1253,16 @@ FocusScope {
     // off what the card is for, the card goes, unless the pointer goes onto
     // it
     function pointerAt(b: var, p: point, inside: bool, hot: int): void {
-        if (!card.visible || hoverKeyed || hoverBuffer !== b)
+        if (hoverKeyed || hoverBuffer !== b)
             return;
+        // asked, and no card yet: the pointer gone from the word, an answer
+        // that comes late is for nobody
+        if (!card.visible) {
+            const r = b.edit.positionToRectangle(hoverPos);
+            if (!inside || Math.abs(p.y - r.y - r.height / 2) > r.height || Math.abs(p.x - r.x) > Tokens.t(120))
+                closeHover();
+            return;
+        }
         if (inside && hoverLine < 0 && hot >= 0 && hoverFaults.includes(hot)) {
             hoverAway.stop();
             return;
@@ -1266,9 +1308,23 @@ FocusScope {
             b.pointFault = faults[0];
         card.faults = faults.map(i => b.faults[i]).filter(d => !!d);
     }
+    // a link of the card's clicked: a web page in the browser, a place in
+    // a file in the editor (jdtls names one so); anything else is a
+    // server's own and leads nowhere
+    function followDoc(link: string): void {
+        if (/^https?:\/\//i.test(link)) {
+            closeHover();
+            Qt.openUrlExternally(link);
+            return;
+        }
+        const m = /^file:\/\/(\/[^#]*)(?:#L?(\d+))?/.exec(link);
+        if (m) {
+            closeHover();
+            jump(decodeURIComponent(m[1]), Math.max(0, parseInt(m[2] ?? "1") - 1), 0);
+        }
+    }
     function closeHover(): void {
-        if (card.visible && hoverBuffer && !completing)
-            hoverBuffer.assist.cancel();
+        hoverBuffer?.assist.cancelHover();
         card.visible = false;
         hoverAway.stop();
         if (hoverBuffer)
@@ -1903,7 +1959,8 @@ FocusScope {
             vty: dock.open,
             treeWidth: pane.treeWidth,
             vtyHeight: dock.dockHeight,
-            expanded: Object.keys(tree.expanded)
+            expanded: Object.keys(tree.expanded),
+            hinted: pane.hinted
         });
     }
     // where the cursor is, now and then
@@ -1986,6 +2043,9 @@ FocusScope {
         }
         if (!Procedures.root)
             Procedures.root = Procedures.startDir();
+        // (kept with editor.restore off too)
+        const told = Procedures.session()?.hinted;
+        hinted = Array.isArray(told) ? told : [];
         restored = true;
     }
 
@@ -2575,8 +2635,10 @@ FocusScope {
                     visible: false
                     width: implicitWidth
                     height: implicitHeight
-                    maxWidth: Math.max(Tokens.t(120), Math.min(Tokens.t(560), page.width))
-                    maxHeight: Math.max(Tokens.t(60), Math.min(Tokens.t(320), page.height * 0.7))
+                    ink: pane.ink
+                    maxWidth: Math.max(Tokens.t(120), Math.min(Tokens.t(600), page.width))
+                    maxHeight: Math.max(Tokens.t(60), Math.min(Tokens.t(360), Math.max(pane.hoverOver, pane.hoverUnder)))
+                    onFollowed: link => pane.followDoc(link)
                     onWidthChanged: if (visible)
                         pane.placeHover()
                     onHeightChanged: if (visible)

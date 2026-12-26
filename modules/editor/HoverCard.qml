@@ -7,77 +7,46 @@ import qs.config
 import qs.services
 import qs.components
 
-// What is under the pointer (a rest on it) or the cursor (Ctrl+I, and F8 as
-// it lands on a fault): the faults there first, each with its severity's
-// lamp, what it says, and who says it (the source and its code); then what
-// the language server says of the word, its type and documentation.
-// Markdown is laid out as Markdown, with no HTML taken as HTML and no
-// picture fetched; links aren't followed. Code is in the code's face
-// (Procedures.face, editor.font): a fenced block, inline code, and a word
-// sent as plain text (a server's signature). Long words wrap, and a long
-// card scrolls. It never takes the keys. It goes when the pointer moves off, on
-// a key, when the text scrolls, or on Escape.
+// What is under the pointer (a rest on it) or the cursor (Ctrl+I, Vim's K,
+// and F8 as it lands on a fault): the faults there first, each with its
+// severity's lamp, what it says, and who says it (the source and its code);
+// then what the word is (HoverDoc): how it is written and its documentation,
+// from the language server or the shell's own docs. In small print under
+// them: where the words are from (`source`), what is still waited for
+// (`waits`), and a word of the editor's own (`note`: the server that would
+// say more). Long words wrap, and a long card scrolls: by the wheel, or a
+// page at a time by the key that brought it (page()). It never takes the
+// keys. It goes when the pointer moves off, on a key, when the text
+// scrolls, or on Escape.
 Item {
     id: card
 
     property string text: ""
     property bool markdown: false
+    // the language of the file (what code with no name is written in)
+    property string lang: ""
+    property string source: ""
+    property string waits: ""
+    property string note: ""
+    // the editor's inks, for the code
+    property var ink: ({})
     // [{severity (1 error .. 4 hint), message, source, code}]
     property var faults: []
     // the pointer is over the card itself
     readonly property bool hovered: over.hovered
     // the most it may take (the pane gives the room there is)
-    property real maxWidth: Tokens.t(560)
-    property real maxHeight: Tokens.t(320)
+    property real maxWidth: Tokens.t(600)
+    property real maxHeight: Tokens.t(360)
     readonly property real textRoom: Math.max(Tokens.t(40), maxWidth - Tokens.t(24))
+    // there is more of it than it shows
+    readonly property bool longer: flick.contentHeight > flick.height + 1
 
-    // what the server says, cut where code is laid out apart: each fenced
-    // block of code, and a word sent as plain text (a signature, as a
-    // server sends it), is set as written in the code's face, and the
-    // Markdown between as Markdown. [{code, text}]
-    readonly property var parts: text === "" ? [] : markdown ? split(text) : [
-        {
-            code: true,
-            text: text
-        }
-    ]
+    signal followed(string link)
 
-    // (the assistant's cut: a fence at the start of a line, to its end or
-    // the text's)
-    function split(md: string): var {
-        const out = [];
-        const prose = t => {
-            if (t.trim() !== "")
-                out.push({
-                    code: false,
-                    text: t.replace(/^\n+|\s+$/g, "")
-                });
-        };
-        const fence = /(^|\n)[ \t]*```([^\n`]*)\n([\s\S]*?)(?:\n[ \t]*```[ \t]*(?=\n|$)|$)/g;
-        let at = 0;
-        let m;
-        while ((m = fence.exec(md)) !== null) {
-            prose(md.slice(at, m.index));
-            if (m[3].trim() !== "")
-                out.push({
-                    code: true,
-                    text: m[3].replace(/\s+$/, "")
-                });
-            at = fence.lastIndex;
-        }
-        prose(md.slice(at));
-        return out;
-    }
-    // Markdown made safe: every `<` is spelt out, in code and out of it,
-    // and a picture becomes its link (every run of `!` before a `[` goes:
-    // taking one `!` from `!![` left a picture, which was fetched). Inline code goes in the
-    // code's face, as a span of HTML (Markdown's own code is in Qt's fixed
-    // font): its text spelt out as HTML, and its Markdown marks escaped so
-    // that `__init__` isn't taken as bold.
-    function safe(md: string): string {
-        const face = Procedures.face.replace(/['"<>&;]/g, "");
-        const code = c => "<span style=\"font-family:'" + face + "'\">" + c.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/([!-%'-/:=?@[-`{-~])/g, "\\$1") + "</span>";
-        return md.split(/(`[^`\n]*`)/).map((part, i) => i % 2 ? code(part.slice(1, -1)) : part.replace(/</g, "&lt;").replace(/!+\[/g, "[")).join("");
+    // on by a page, and from the end back to the top
+    function page(): void {
+        const end = Math.max(0, flick.contentHeight - flick.height);
+        flick.contentY = flick.contentY >= end - 1 ? 0 : Math.min(end, flick.contentY + flick.height * 0.85);
     }
     function severityName(s: int): string {
         return s === 1 ? "ERROR" : s === 2 ? "WARNING" : s === 3 ? "INFO" : "HINT";
@@ -94,8 +63,16 @@ Item {
     onTextChanged: flick.contentY = 0
     onFaultsChanged: flick.contentY = 0
 
+    // (blocking: the text under the card is not under the pointer)
     HoverHandler {
         id: over
+
+        blocking: true
+    }
+    // nor is a click or the wheel on it for the text
+    MouseArea {
+        anchors.fill: parent
+        onWheel: event => event.accepted = true
     }
 
     CutBox {
@@ -110,6 +87,8 @@ Item {
     Flickable {
         id: flick
 
+        objectName: "hoverText"
+
         x: Tokens.t(12)
         y: Tokens.t(8)
         width: parent.width - Tokens.t(24)
@@ -118,7 +97,12 @@ Item {
         contentWidth: width
         contentHeight: col.height
         boundsBehavior: Flickable.StopAtBounds
+        // (in the margin, beside the words)
         T.ScrollBar.vertical: T.ScrollBar {
+            parent: card
+            x: card.width - Tokens.t(4) - width
+            y: flick.y
+            height: flick.height
             visible: size < 1
             width: Tokens.t(5)
             contentItem: Rectangle {
@@ -135,7 +119,7 @@ Item {
             id: col
 
             // as wide as its widest line, up to the room
-            width: Math.min(card.textRoom, Math.max(body.visible ? body.wide : 0, faultsWide.width))
+            width: Math.min(card.textRoom, Math.max(body.visible ? body.wide : 0, small.visible ? small.wide : 0, faultsWide.width))
             spacing: Tokens.t(8)
 
             // (the faults' own widest, measured apart from `col` so its
@@ -213,61 +197,67 @@ Item {
                 }
             }
             Rectangle {
-                visible: card.faults.length > 0 && body.visible
+                visible: card.faults.length > 0 && (body.visible || small.visible)
                 width: col.width
                 height: 1
                 color: Colours.edge
             }
-            Column {
+            HoverDoc {
                 id: body
-
-                // the widest part on one line
-                readonly property real wide: {
-                    let w = 0;
-                    for (let i = 0; i < bodyParts.count; i++)
-                        w = Math.max(w, bodyParts.itemAt(i)?.wide ?? 0);
-                    return w;
-                }
 
                 visible: card.text !== ""
                 width: col.width
-                spacing: Tokens.t(6)
+                text: card.text
+                markdown: card.markdown
+                lang: card.lang
+                ink: card.ink
+                onFollowed: link => card.followed(link)
+            }
+            // the small print
+            Column {
+                id: small
 
-                Repeater {
-                    id: bodyParts
+                readonly property real wide: Math.max(from.visible ? from.implicitWidth : 0, waiting.visible ? waiting.implicitWidth : 0, noted.visible ? noted.implicitWidth : 0)
 
-                    model: card.parts
+                visible: card.source !== "" || card.waits !== "" || card.note !== ""
+                width: col.width
+                spacing: Tokens.t(4)
 
-                    Txt {
-                        id: part
+                Small {
+                    id: from
 
-                        required property var modelData
-                        // what it would take on one line (measured apart, so
-                        // that its width doesn't go round through `col`)
-                        readonly property real wide: natural.implicitWidth
+                    objectName: "hoverSource"
+                    visible: card.source !== ""
+                    text: card.source
+                }
+                Small {
+                    id: waiting
 
-                        objectName: modelData.code ? "wordCode" : "word"
-                        width: body.width
-                        text: modelData.code ? modelData.text : card.safe(modelData.text)
-                        textFormat: modelData.code ? Text.PlainText : Text.MarkdownText
-                        wrapMode: Text.Wrap
-                        verticalAlignment: Text.AlignTop
-                        font.family: modelData.code ? Procedures.face : Tokens.font.mono
-                        font.pixelSize: Tokens.font.small
-                        color: Colours.text
-                        linkColor: Colours.coolant
+                    objectName: "hoverWaits"
+                    visible: card.waits !== ""
+                    text: card.waits + " …"
+                    color: Colours.hazard
+                }
+                Small {
+                    id: noted
 
-                        Txt {
-                            id: natural
-
-                            visible: false
-                            text: part.text
-                            textFormat: part.textFormat
-                            font: part.font
-                        }
-                    }
+                    objectName: "hoverNote"
+                    // (a sentence)
+                    font.letterSpacing: 0
+                    visible: card.note !== ""
+                    text: card.note
                 }
             }
         }
+    }
+
+    // a line of the small print
+    component Small: Txt {
+        width: parent?.width ?? 0
+        label: true
+        // (names are read as they are written)
+        font.capitalization: Font.MixedCase
+        font.pixelSize: Tokens.font.tiny
+        wrapMode: Text.Wrap
     }
 }
