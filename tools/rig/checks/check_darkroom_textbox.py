@@ -16,7 +16,7 @@ the probe (typed(), typedBox())."""
 import os
 import sys
 
-from rig import on_rig
+from rig import RigError, on_rig
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_darkroom as dark  # noqa: E402
@@ -50,6 +50,26 @@ def _typed(rig):
     return rig.probe(DESK + ".typed()")
 
 
+def _type(rig, text, want):
+    """Letters typed into the box, which then holds `want`. A key sent with
+    wtype is lost once in some hundred (Rig.key_until): when nothing at
+    all came of them they are typed again."""
+    was = _typed(rig)
+    for _ in range(3):
+        rig.type(text)
+        try:
+            return rig.wait_for(lambda: _typed(rig) == want, 4, what="%r typed (%r)" % (text, _typed(rig)))
+        except RigError:
+            if _typed(rig) != was:
+                raise
+    raise AssertionError("%r was typed three times and the box holds %r" % (text, _typed(rig)))
+
+
+def _done(rig, key="Return"):
+    """The typing ended by a key."""
+    rig.key_until(key, lambda: rig.probe(DESK + ".typing") is False, what="%s to end the typing" % key)
+
+
 def _box(rig):
     """The box being typed in: left, top, right, bottom, picture pixels."""
     return rig.probe("(b => [b.x, b.y, b.x + b.width, b.y + b.height])(%s.typedBox())" % DESK)
@@ -67,8 +87,7 @@ def _draw(rig, desk, words, box=BOX):
     rig.type(words)
     rig.wait_for(lambda: _typed(rig) == words, 5, what="the words typed")
     at = _box(rig)
-    rig.key("Return")
-    rig.wait_probe(DESK + ".typing", False)
+    _done(rig)
     return at
 
 
@@ -114,9 +133,9 @@ def check_text_wraps_in_the_box(rig):
         # two lines at least: letters in the box's lower half as well
         half = inside.crop(0, inside.height // 2 + 2, inside.width, inside.height // 2)
         assert half.count(red, 40) > 30, "the text did not wrap"
-        rig.key("ctrl+z")
+        rig.key_until("ctrl+z", lambda: rig.probe(DESK + ".canRedo") is True, what="Ctrl+Z")
         dark._wait_gone(desk, drawn, red, "one Ctrl+Z to take the box off", most=0)
-        rig.key("ctrl+y")
+        rig.key_until("ctrl+y", lambda: rig.probe(DESK + ".canRedo") is False, what="Ctrl+Y")
         dark._wait_colour(desk, drawn, red, 150, "Ctrl+Y to bring it back")
         # a box with nothing typed in it leaves nothing, and a click makes
         # one of a line
@@ -125,8 +144,7 @@ def check_text_wraps_in_the_box(rig):
         rig.wait_probe(DESK + ".typing", True)
         at = _box(rig)
         assert at[2] - at[0] > 100 and at[3] - at[1] < 60, "a click's box: %r" % (at,)
-        rig.key("Return")
-        rig.wait_probe(DESK + ".typing", False)
+        _done(rig)
         assert rig.probe(DESK + ".revision") == revision, "an empty box was kept"
     finally:
         _end(rig, mark, path)
@@ -146,46 +164,40 @@ def check_opens_again_with_either_text_tool(rig):
         rig.click(*desk.at(end))
         rig.wait_probe(DESK + ".typing", True)
         assert _typed(rig) == "pump rods"
-        rig.type("!")
-        rig.key("Home", "Delete")
-        rig.type("P")
-        rig.key("End", "Left", "BackSpace")
-        rig.wait_for(lambda: _typed(rig) == "Pump rod!", 5, what="the keys to go about in it (%r)" % _typed(rig))
-        _changes(rig, lambda: rig.key("Return"), "the box kept")
-        rig.wait_probe(DESK + ".typing", False)
+        _type(rig, "!", "pump rods!")
+        rig.key_until(["Home", "Delete"], lambda: _typed(rig) == "ump rods!", what="Home and Delete")
+        _type(rig, "P", "Pump rods!")
+        rig.key_until(["End", "Left", "BackSpace"], lambda: _typed(rig) == "Pump rod!", what="End, Left and BackSpace")
+        _changes(rig, lambda: _done(rig), "the box kept")
         # the text tool, pressed at its start
         _take(rig, "t", "text")
         rig.click(*desk.at(start))
         rig.wait_probe(DESK + ".typing", True)
         assert _typed(rig) == "Pump rod!"
-        rig.type("A ")
-        rig.wait_for(lambda: _typed(rig) == "A Pump rod!", 5, what="typing where it was pressed (%r)" % _typed(rig))
-        rig.key("shift+Return", "Up")
-        assert _typed(rig) == "A \nPump rod!", _typed(rig)
-        rig.type("x")
-        assert _typed(rig) == "xA \nPump rod!", _typed(rig)
+        _type(rig, "A ", "A Pump rod!")
+        rig.key_until("shift+Return", lambda: _typed(rig) == "A \nPump rod!", what="Shift+Return")
+        rig.key("Up")
+        _type(rig, "x", "xA \nPump rod!")
         # Escape: as it was
-        rig.key("Escape")
-        rig.wait_probe(DESK + ".typing", False)
+        _done(rig, "Escape")
         # the select tool, a double click
         _take(rig, "v", "select")
         rig.click(*desk.at(start))
         rig.pointer.click(*desk.at(start))
         rig.wait_probe(DESK + ".typing", True)
         assert _typed(rig) == "Pump rod!", "Escape did not put it back: %r" % _typed(rig)
-        rig.key("Return")
+        _done(rig)
         # and the box tool opens a plain text, as the text tool does
         _take(rig, "t", "text")
         rig.click(*desk.at((60, 300)))
-        rig.type("plain")
-        rig.key("Return")
-        rig.wait_probe(DESK + ".typing", False)
+        rig.wait_probe(DESK + ".typing", True)
+        _type(rig, "plain", "plain")
+        _done(rig)
         _take(rig, "shift+t", "textbox")
         rig.click(*desk.at((75, 300)))
         rig.wait_for(lambda: _typed(rig) == "plain", 5, what="the box tool on a plain text")
-        rig.key("Return")
+        _done(rig)
         # undone one keep at a time
-        rig.wait_probe(DESK + ".typing", False)
         rig.key("ctrl+z", "ctrl+z")
         rig.click(*desk.at(end))
         rig.wait_for(lambda: _typed(rig) == "pump rods", 5, what="two undos to the first text (%r)" % _typed(rig))
@@ -219,8 +231,7 @@ def check_the_foot_of_the_box_stays_in_the_picture(rig):
         rig.wait_for(lambda: _typed(rig) == WORDS[:3], 5, what="most of it taken out again")
         assert _box(rig) == drawn, "with one line it is not where it was drawn: %r, not %r" % (_box(rig), drawn)
         rig.type(WORDS[3:])
-        rig.key("Return")
-        rig.wait_probe(DESK + ".typing", False)
+        _done(rig)
         # its last line is on the picture (clear of the frame's corner marks)
         dark._wait_colour(desk, ((at[0], foot - 24), (at[2], foot - 4)), red, 20, "the last line of it")
         # drawn from above the foot to well past it
@@ -281,13 +292,11 @@ def check_undo_while_typing_can_be_taken_back(rig):
             rig.key("ctrl+y")
             rig.wait_probe(DESK + ".canRedo", False)
             opened(on, less)
-            rig.key("Escape")
-            rig.wait_probe(DESK + ".typing", False)
+            _done(rig, "Escape")
             rig.key("ctrl+z")
             rig.settle(0.3)
             opened(on, WORDS)
-            rig.key("Escape")
-            rig.wait_probe(DESK + ".typing", False)
+            _done(rig, "Escape")
         # a new box with nothing in it: the texts already there stay
         _take(rig, "shift+t", "textbox")
         rig.drag(desk.at((330, 200)), desk.at((430, 240)))
@@ -327,8 +336,7 @@ def check_fill_and_the_rest_of_the_desk(rig):
         rig.drag(desk.at((box[2] + 4, (box[1] + box[3]) / 2)), desk.at((box[2] - 96, (box[1] + box[3]) / 2)))
         slim = rig.wait_for(lambda: (lambda b: b if b[2] < box[2] - 80 else None)(_box(rig)), 5, what="its side dragged in")
         assert slim[3] > box[3] + 5, "narrower, it is no taller: %r then %r" % (box, slim)
-        rig.key("Return")
-        rig.wait_probe(DESK + ".typing", False)
+        _done(rig)
         # picked up: a colour, FILL off and on, a weight
         _take(rig, "v", "select")
         middle = ((slim[0] + slim[2]) / 2, (slim[1] + slim[3]) / 2)
