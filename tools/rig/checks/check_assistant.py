@@ -1361,6 +1361,8 @@ def restarted(rig, how, late, old_pid, n, want, plate):
         rig.wait_probe(KEEPER + ".was", None, 10)
         assert come_back_rule(rig, since) is None, "the eval done too soon for the check"
         lua = ['hl.dispatch(hl.dsp.window.move({ window = %s, workspace = "5", follow = false }))' % w, 'hl.dispatch(hl.dsp.window.float({ window = %s, action = "disable" }))' % w]
+        # (but for a window a stand-in is still seeing back: hypr/standins/)
+        lua.insert(0, 'if _G.criticalityStandIns and _G.criticalityStandIns.has("%s") then return end' % new)
         expected = ["function() %s end" % "; ".join(lua)]
         rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
         rig.ctl("evalgo")
