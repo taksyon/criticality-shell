@@ -118,17 +118,39 @@ Item {
     function land(): void {
         if (!wanted || PdfReader.phase !== "ready")
             return;
-        go(Number(wanted.page) || 1);
-        const it = view.itemAtIndex(view.indexAt(view.width / 2, view.contentY + 1));
+        const page = Math.max(1, Math.min(PdfReader.pages, Number(wanted.page) || 1));
+        const into = Math.max(0, Math.min(1, Number(wanted.into) || 0));
+        // (the pages laid out at the size they have now, not at the next
+        // frame, which would move them from under it)
+        view.forceLayout();
+        go(page);
+        view.forceLayout();
+        const it = view.itemAtIndex(page - 1);
         if (it)
-            view.contentY += Math.max(0, Math.min(1, Number(wanted.into) || 0)) * it.height;
+            view.contentY = Math.max(view.originY, Math.min(it.y + into * it.height, view.originY + view.contentHeight - view.height));
+        landed.looks = 0;
         landed.restart();
     }
+    // It holds for a second; moved from under it meanwhile (the list
+    // guesses at the pages it has not made), it is put there again.
     Timer {
         id: landed
 
-        interval: 1000
-        onTriggered: pane.wanted = null
+        property int looks: 0
+
+        interval: 100
+        repeat: true
+        onTriggered: {
+            looks++;
+            if (!pane.wanted || looks > 10) {
+                pane.wanted = null;
+                stop();
+            } else if (pane.topAt.page !== pane.wanted.page && view.contentY < view.originY + view.contentHeight - view.height - 1) {
+                const was = looks;
+                pane.land();
+                looks = was;
+            }
+        }
     }
     Connections {
         target: pane.wanted ? view : null
