@@ -79,6 +79,17 @@ in
       switching it on
     '';
 
+    filePortal.enable = lib.mkEnableOption ''
+      the shell's file picker for other applications' open and save dialogs,
+      as xdg-desktop-portal's file chooser under Hyprland: adds the package to
+      `xdg.portal.extraPortals`, names it in `xdg.portal.config.hyprland`,
+      and turns `files.portal` on in `settings` (where there are any; a
+      {file}`shell.json` of your own needs it set by hand). This is for portals
+      that Home Manager sets up (`xdg.portal.enable`); with NixOS's
+      (`programs.hyprland` there), use the same option of the NixOS module.
+      Restart `xdg-desktop-portal` after switching it on
+    '';
+
     systemd = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -124,8 +135,31 @@ in
     };
 
     xdg.configFile."criticality/shell.json" = lib.mkIf (cfg.settings != { }) {
-      source = json.generate "criticality-shell.json" cfg.settings;
+      source = json.generate "criticality-shell.json" (
+        lib.recursiveUpdate (lib.optionalAttrs cfg.filePortal.enable { files.portal = true; }) cfg.settings
+      );
     };
+
+    # (a file of its own for Hyprland takes the place of the one Hyprland
+    # brings, so it says the rest as well)
+    xdg.portal = lib.mkIf cfg.filePortal.enable {
+      extraPortals = [ cfg.package ];
+      config.hyprland = {
+        default = lib.mkDefault [
+          "hyprland"
+          "gtk"
+        ];
+        "org.freedesktop.impl.portal.FileChooser" = [
+          "criticality"
+          "gtk"
+        ];
+      };
+    };
+    warnings = lib.optional (cfg.filePortal.enable && !config.xdg.portal.enable) ''
+      programs.criticality-shell.filePortal.enable does nothing without Home
+      Manager's xdg.portal.enable. Where NixOS sets up the portals, use
+      programs.criticality-shell.filePortal.enable in its configuration.
+    '';
 
     systemd.user.services.criticality-shell = lib.mkIf cfg.systemd.enable {
       Unit = {

@@ -200,6 +200,7 @@ Home Manager options:
 | `package` | the flake's | The package to use. |
 | `settings` | `{}` | Written to `$XDG_CONFIG_HOME/criticality/shell.json`, only when non-empty. |
 | `hyprland.enable` | `false` | Links `share/criticality-shell/hypr/criticality.lua` to `~/.config/hypr/criticality.lua`. |
+| `filePortal.enable` | `false` | The shell's file picker for other applications' dialogs, where Home Manager sets up the portals ([how](#other-applications-file-dialogs)). |
 | `systemd.enable` | `true` | A user service, `criticality-shell`, that starts the shell (`Restart=on-failure`). |
 | `systemd.target` | `config.wayland.systemd.target` | The target it's part of and wanted by. |
 
@@ -211,6 +212,7 @@ The NixOS module (in the system configuration) adds what needs root:
 | `chargeLimit.enable`, `.group` | Lets that group write the battery's charge sysfs files and Lenovo's always-on USB ([Switches](#switches-charge-limit-and-history)). |
 | `turbo.enable`, `.group` | Lets that group turn the processor's turbo boost on and off ([Switches](#switches-charge-limit-and-history)). |
 | `ddc.enable` | Turns on `hardware.i2c`; add your user to the `i2c` group ([Displays](#displays)). |
+| `filePortal.enable`, `.package` | The shell's file picker for other applications' dialogs, where NixOS sets up the portals ([how](#other-applications-file-dialogs)). |
 
 ### Hyprland
 
@@ -2657,6 +2659,42 @@ one folder leaves the editor's alone), kept with its sort and size in
 `$XDG_STATE_HOME/criticality/picker.json`. It floats, whatever
 `windows.tile` says. If what asked is closed meanwhile, the picker goes
 with it.
+
+#### Other applications' file dialogs
+
+Applications that open and save through xdg-desktop-portal (Flatpaks, and
+others where they are told to: Firefox with
+`widget.use-xdg-desktop-portal.file-picker` at 1, GTK apps with
+`GTK_USE_PORTAL=1`) can have this picker as their dialog too. It is off by
+default, and takes two things:
+
+1. `files.portal` on, in the settings (Panels, Drives and network, *Other
+   applications' file dialogs*).
+2. xdg-desktop-portal told to ask the shell. On NixOS, with its portals (the
+   usual case with `programs.hyprland`), that is
+   `programs.criticality-shell.filePortal.enable = true;` of the
+   shell's NixOS module; where Home Manager has the portals
+   (`xdg.portal.enable`), the same option of its module, which also sets
+   `files.portal` if `settings` is used. Elsewhere, the package has the files
+   in place, and `~/.config/xdg-desktop-portal/hyprland-portals.conf` says it:
+
+   ```ini
+   [preferred]
+   default=hyprland;gtk
+   org.freedesktop.impl.portal.FileChooser=criticality;gtk
+   ```
+
+Then `systemctl --user restart xdg-desktop-portal`.
+
+The picker says which application asks, when it says who it is, and lists
+the kinds of file it wants; what else it wants answered (an encoding, say) is
+under the list. Each application has its own last folder, unless it names one.
+With the shell stopped or `files.portal` off, nothing is lost: D-Bus starts
+a small relay (`libexec/crit-portal`) that hands the request to the next
+portal installed (GTK's, KDE's, LXQt's, GNOME's or XApp's, in that order), and
+the shell takes over again as it comes up. A request on show when the shell
+stops is a failed dialog in the application: ask again. The picker is a
+window of its own, not fixed to the application's.
 
 ### Night light
 

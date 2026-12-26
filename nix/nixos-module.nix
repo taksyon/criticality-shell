@@ -11,6 +11,7 @@ let
   charge = config.programs.criticality-shell.chargeLimit;
   ddc = config.programs.criticality-shell.ddc;
   turbo = config.programs.criticality-shell.turbo;
+  portal = config.programs.criticality-shell.filePortal;
 
   # Hand a battery's charge controls to a group: the shell writes them
   # itself, so it needs no root helper. Only the files a driver made.
@@ -29,8 +30,9 @@ in
   # do. The performance page's GPU sampler (helper/), which needs
   # CAP_PERFMON to read the xe driver's engine counters and RAPL's energy;
   # the power panel's charge limit, always-on USB and turbo switches, whose
-  # sysfs files are root's; and the
-  # I2C buses that DDC brightness for external screens goes over.
+  # sysfs files are root's; the
+  # I2C buses that DDC brightness for external screens goes over; and the
+  # shell as the system's file chooser portal.
   options.programs.criticality-shell.gpuSampler = {
     enable = lib.mkEnableOption ''
       the performance page's privileged GPU sampler: per-engine load of an
@@ -89,7 +91,40 @@ in
       your user to it'';
   };
 
+  options.programs.criticality-shell.filePortal = {
+    enable = lib.mkEnableOption ''
+      the shell's file picker for other applications' open and save dialogs,
+      as xdg-desktop-portal's file chooser under Hyprland. The shell answers
+      while its `files.portal` setting is on, and another portal (GTK's) does
+      otherwise. Restart `xdg-desktop-portal` after switching it on'';
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      defaultText = lib.literalExpression "criticality-shell.packages.\${system}.default";
+      description = "The criticality-shell package whose portal to use.";
+    };
+  };
+
   config = lib.mkMerge [
+    (lib.mkIf portal.enable {
+      # (a file of its own for Hyprland takes the place of the one Hyprland
+      # brings, so it says the rest as well)
+      xdg.portal = {
+        extraPortals = [ portal.package ];
+        config.hyprland = {
+          default = lib.mkDefault [
+            "hyprland"
+            "gtk"
+          ];
+          "org.freedesktop.impl.portal.FileChooser" = [
+            "criticality"
+            "gtk"
+          ];
+        };
+      };
+    })
+
     (lib.mkIf cfg.enable {
       security.wrappers.crit-gpu-sampler = {
         source = "${cfg.package}/libexec/crit-gpu-sampler";
