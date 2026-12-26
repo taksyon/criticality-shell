@@ -33,12 +33,16 @@ import qs.config
 //
 // Nothing sounds for the first moments after the shell starts, while every
 // service reports its state as if it had just changed.
+//
+// An app process (config/Role.qml) plays its own keys and strokes here by
+// the same settings; all that listens, claims or is asked is the core's.
 Singleton {
     id: root
 
     readonly property bool system: Config.sounds.source === "system"
     readonly property bool on: Config.sounds.enabled && Config.sounds.volume > 0 && !system
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     function claim(): void {
         floor.setText(`${system ? "system" : "shell"} ${Quickshell.processId}\n`);
         Quickshell.execDetached(["sh", "-c", "command -v gsettings >/dev/null && gsettings set org.gnome.desktop.sound event-sounds \"$1\" 2>/dev/null", "sh", system ? "true" : "false"]);
@@ -119,7 +123,10 @@ Singleton {
         printErrors: false
         blockLoading: true
     }
-    property bool armed: false
+    //@ endif
+
+    // (in an app there is no start to keep quiet for)
+    property bool armed: Role.app
     // motion sounds are cut to the strokes' lengths; with animations off
     // there is no stroke to go with
     readonly property bool moving: Tokens.anim.speed > 0
@@ -182,8 +189,14 @@ Singleton {
     Timer {
         id: makeOwn
 
-        interval: 300
+        // (an app reads what the core has made of them by then)
+        interval: Role.app ? 5000 : 300
         onTriggered: {
+            if (Role.app) {
+                mapped.directory = "";
+                mapped.directory = root.mappedDir;
+                return;
+            }
             converter.running = false;
             converter.command = ["sh", "-c", root.convertScript, "sh", root.mappedDir].concat(...root.mapping);
             converter.running = true;
@@ -255,6 +268,7 @@ done
             bundled.prime();
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     // Config.sounds.awake: the output held awake between sounds, so none
     // is lost to it waking. A board pauses its stream after two seconds
     // with nothing to play; primed each second, it never gets there. Not
@@ -276,6 +290,7 @@ done
                 mapped.prime();
         }
     }
+    //@ endif
 
     function loop(name, gain) {
         if (allowed(name)) {
@@ -303,7 +318,7 @@ done
     signal asked(what: string, name: string)
 
     function note(name: string): void {
-        if (unremarkable.some(u => name.startsWith(u)))
+        if (Role.app || unremarkable.some(u => name.startsWith(u)))
             return;
         const last = heard.length > 0 ? heard[heard.length - 1] : null;
         if (last && last.name === name && Date.now() - last.at < 2000) {
@@ -321,6 +336,7 @@ done
         keep.restart();
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     // kept through a restart of the shell (not a logout), so the list
     // doesn't begin again at each power-on
     readonly property string heardPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality-sounds-heard"
@@ -362,6 +378,7 @@ done
             return root.heard.slice(-Math.max(1, count)).map(h => `${Qt.formatDateTime(new Date(h.at), "HH:mm:ss")}  ${h.name}${h.times > 1 ? " ×" + h.times : ""}${h.own ? "  (your file)" : ""}`).join("\n");
         }
     }
+    //@ endif
 
     // `name` where a sound of that name is kept, else `fallback`
     function pick(name: string, fallback: string): string {
@@ -518,6 +535,7 @@ done
     SoundBoard {
         id: mapped
 
+        directory: Role.app && root.mapping.length > 0 ? root.mappedDir : ""
         volume: root.on ? Config.sounds.volume : 0
         speed: root.speed
     }
@@ -539,6 +557,7 @@ done
         }
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     Timer {
         running: true
         interval: 2500
@@ -637,4 +656,5 @@ done
                 root.over(UPower.onBattery ? "charger-out" : "charger-in");
         }
     }
+    //@ endif
 }

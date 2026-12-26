@@ -474,7 +474,8 @@ map is written there as a null. `$CRITICALITY_HOST` names the machine in place o
 `/etc/hostname`. The older `plant.hosts` and `idle.hosts` still work, and
 win over `hosts` for the keys they give. What the shell runs with, the
 entry laid over the file, is written to
-`$XDG_RUNTIME_DIR/criticality/shell.in-force.json`.
+`$XDG_RUNTIME_DIR/criticality/shell.in-force.json` (an app of the shell
+that is a process of its own writes one too, with its name in it).
 
 ### Colours
 
@@ -6624,6 +6625,13 @@ would be a surprise), with `keptAs` for the name of its file, `carries`
 for what is kept with its place and `resumes` for that given back
 before the window is put up. Its own settings
 are made as any setting is ([adding a setting](#adding-a-setting)).
+
+A big app can have its window in a process of its own, so that it can't
+hold up the frame: `process: "<name>"` in the entry, and a root for it in
+`apps/<name>/` (`crit-shell app <name>`, which the shell starts itself).
+Closed, such an app stays loaded for `windows.keepAlive` minutes so that
+it opens again at once, then ends, but never with unsaved work. No app of
+the shell does this yet; how it is done is in `docs/dev/app-processes.md`.
 
 A global shortcut isn't in the list: it is a `GlobalShortcut` in the QML
 and a name in `hypr/criticality.lua`'s `M.keys`, and `check_apps.py`

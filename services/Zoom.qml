@@ -3,6 +3,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.config
 
 // The zoom of each app window, as a browser zooms a page: a factor the
 // window's whole content is laid out at and drawn by (components/AppWindow.qml
@@ -64,7 +65,12 @@ Singleton {
         else
             all[key] = f;
         factors = all;
-        if (store.canWrite())
+        // (the file is the core's to write: an app's change comes back
+        // from there, the same)
+        if (Role.app) {
+            asked = key;
+            askLater.restart();
+        } else if (store.canWrite())
             store.save(factors);
     }
     // the next stop in (dir 1) or out (-1) from where the window is
@@ -96,6 +102,18 @@ Singleton {
                     out[k] = Math.round(f * 100) / 100;
             }
         factors = out;
+    }
+
+    // an app process's change handed to the core, once it rests (a pinch
+    // makes a hundred)
+    property string asked: ""
+    Timer {
+        id: askLater
+
+        interval: 400
+        onTriggered: CoreLink.tell("zoom", {
+            factor: root.factor(root.asked)
+        })
     }
 
     StateFile {

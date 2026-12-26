@@ -18,6 +18,8 @@ RIG = {"group": "load"}
 # shell that has just started need not list them. None today: every
 # handler sits in a singleton that shell.qml touches as it starts.
 LAZY_TARGETS = set()
+# made in an app, never in the core (services/CoreLink.qml)
+APP_TARGETS = {"app"}
 
 
 def source_targets():
@@ -147,7 +149,8 @@ def check_ipc_targets(rig):
     shown = rig.ipc_show()
     assert len(shown) > 20, "ipc show lists only %d targets" % len(shown)
     source = source_targets()
-    missing = sorted(t for t in source if t not in shown and t not in LAZY_TARGETS)
+    assert not APP_TARGETS & set(shown), "in the core, but only an app has it: %s" % sorted(APP_TARGETS & set(shown))
+    missing = sorted(t for t in source if t not in shown and t not in LAZY_TARGETS | APP_TARGETS)
     assert not missing, "in the source but not in ipc show: " + ", ".join("%s (%s)" % (t, source[t]) for t in missing)
     unknown = sorted(t for t in shown if t not in source)
     assert not unknown, "in ipc show but not found in the source: " + ", ".join(unknown)

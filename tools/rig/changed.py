@@ -141,9 +141,10 @@ RULES = [
     ("tools/rig/README.md", NAMED, "the rig's docs"),
     ("tools/rig/changed.py", NAMED, "this choice (its own check is static)"),
     ("tools/rig/*", FULL, "the rig itself"),
-    # the root of an app process (an experiment the shell does not load):
-    # the check that starts it names it
-    ("apps/*", NAMED, "an app process's root, which the shell itself does not load"),
+    # the root of an app process, its links and its stand-ins for the core's
+    # services: the core loads none of them, and the check that starts an
+    # app says so (their own names would pick half the suite: "Hypr")
+    ("apps/*", NAMED, "part of an app process, which the shell itself does not load", ["app process", "AppProcess"]),
     # what no rig check runs
     ("tools/gen-*.py", NAMED, "a generator, run by hand"),
     ("tools/check-settings.py", NAMED, "a static check's script"),
@@ -617,7 +618,8 @@ def select(paths, checks, repo=REPO, tree=None, texts=None):
             choice.files.append((path, kind, "%s of its own, %d on the same rig" % (checks_n(len(own)), len(mates)), names))
             continue
         if kind == NAMED:
-            kws = [(os.path.basename(path), "its name", False)]
+            # (apps/ has files named as the core's own: shell.qml, Hypr.qml)
+            kws = [(path if path.startswith("apps/") else os.path.basename(path), "its name", False)]
             kws += [(w, why, False) for w in more]
             hits = by_words(kws)
             for name in hits:

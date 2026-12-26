@@ -1,6 +1,7 @@
 // shell.qml
 //@ pragma UseQApplication
 //@ pragma ShellId criticality
+//@ pragma Env CRITICALITY_ROLE=core
 //@ pragma DefaultEnv QS_NO_RELOAD_POPUP=1
 //@ pragma DefaultEnv QSG_RENDER_LOOP=threaded
 
@@ -112,6 +113,8 @@ ShellRoot {
         // the keepers of the apps' windows (services/Windows.qml): the
         // sizes you gave, and a window left open is put up again
         Windows.begin();
+        // the apps that run as processes of their own, and their line here
+        AppProcesses.armed;
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters

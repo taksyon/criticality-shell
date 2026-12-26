@@ -19,6 +19,7 @@ Settings as read (Config), the design tokens (Tokens) and the defaults.
 
 - `Assets.qml`: one of the 40 seamless reactor-core frames (rendered by the boot theme)
 - `Config.qml`: User settings, read from $XDG_CONFIG_HOME/criticality/shell.json (or the path in $CRITICALITY_CONFIG)
+- `Role.qml`: What this process is: the core (the bar, the frame, the servers), or one app of the shell's run as a Quickshell of its own (apps/<name>/shell.qml ...
 - `Tokens.qml`: Design tokens: spacing, type sizes, motion
 
 ## services
@@ -27,6 +28,8 @@ Singletons: state, system access and the IPC, with nothing drawn.
 
 - `Agenda.qml`: The shift calendar's entries, and their reminders
 - `Alarms.qml`: The annunciator: alarm windows for what nothing else on the bar watches, run as a control room's are (ISA 18.1, manual reset with first-out)
+- `AppProcess.qml`: The keeper of one app that runs as a process of its own (a ShellApp with `process`): started the first time its window is opened, told to show and ...
+- `AppProcesses.qml`: The shell's apps that run as processes of their own (the entries of ShellApps with `process`), a keeper each (AppProcess.qml), and the core's end of ...
 - `Apps.qml`: The launcher's catalogue: installed applications (desktop entries), how often each has been launched (kept in $XDG_STATE_HOME/criticality), and the ...
 - `assistant-attach.sh`: What the assistant plate attaches to a message (services/Assistant.qml)
 - `assistant-host.py`: Keeps a `claude` of the assistant panel running while the shell is away
@@ -44,6 +47,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Chrono.qml`: The timer and the stopwatch (modules/chrono shows them, out of the right frame under the calculator)
 - `Clipboard.qml`: The clipboard history, as cliphist keeps it
 - `Colours.qml`: The Criticality palette
+- `CoreLink.qml`: An app process's end of its line to the core: whether its window is to be on show, what it tells the core and what the core tells it
 - `Displays.qml`: The screens as Hyprland has them, and changes to them (the displays window, modules/displays): mode, place, scale, rotation, mirroring, VRR, on or off
 - `Drives.qml`: Removable drives ("cask handling"): USB sticks, card readers, external disks, as UDisks sees them, less the system's own disks (UDisks' system hint) ...
 - `EditorTrust.qml`: The trust gate for the editor's language servers and formatters: the folders the user held TRUST FOLDER on, kept in editortrust.json and handed to ...
@@ -62,6 +66,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
 - `Idle.qml`: The vigilance device: the shell's own idle timeouts (idle.enabled), in place of hypridle
+- `IpcQueue.qml`: Messages to another Quickshell of the shell's (the core to an app, an app to the core), over its IPC, one call at a time: two calls made at once ...
 - `Journal.qml`: The sequence of events recorder, the live journal (modules/journal): `journalctl --follow --output=json` read into a bounded buffer (JournalModel ...
 - `KeepAwake.qml`: Keep awake: holds off the idle timeouts (dimming, locking, sleeping) for a while or until turned off
 - `Lamps.qml`: Lamps scripts light on the bar's status block (bar.status.lamps), below the shell's own: a VPN up, a build running, a backup overdue
@@ -131,6 +136,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Actuate.qml`: A drawer or door stroke: drive, catch on the detent, drive home into the stop (Tokens.anim.actuator)
 - `AmbientWindow.qml`: A small window laid over the frame window, for something that never stops moving (the bar's core)
 - `Anim.qml`: The default motion: a servo move (Tokens.anim.servo)
+- `AppFonts.qml`: The fonts an app process loads (shell.qml loads the core's): the symbols Hack has no glyph for, the mathematics and the icons, from where the package ...
 - `AppWindow.qml`: THE FRAME of the shell's own windows: a floating window in the shell's colour
 - `CAnim.qml`: The default animation of a colour: Tokens.anim.normal on the smooth curve (no overshoot, which would flash)
 - `Coast.qml`: Two-finger touchpad scrolling for a Flickable (a ListView, a GridView, a TableView): put one inside it, `Coast { target: list }`
@@ -564,9 +570,21 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 ## apps
 
-Roots of app processes: an app as a Quickshell instance of its own (an experiment, run only by the rig).
+Roots of app processes: an app as a Quickshell instance of its own (docs/dev/app-processes.md).
 
-- `grapher.qml`: THE GRAPHER AS A PROCESS OF ITS OWN: an experiment, run only by the rig (check_app_process.py)
+### apps/common
+
+- `Hypr.qml`: Hyprland as an app process needs it, in place of services/Hypr.qml: its own window, and nothing sent
+- `ShellApps.qml`: The apps as an app process has them, in place of services/ShellApps.qml: itself, and no other
+- `ShellJson.qml`: A setting changed from an app process, in place of services/ShellJson.qml: the core writes shell.json, the only one that does, and the change comes ...
+- `Toasts.qml`: Toasts raised in an app process, in place of services/Toasts.qml: handed to the core, on whose frame they show
+- `Wallpapers.qml`: No wallpaper, in place of services/Wallpapers.qml: an app process draws none, and the scheme made from the image on show (services/Colours.qml) is ...
+- `WindowKeep.qml`: What an app process keeps of its window, in place of services/WindowKeep.qml: the size the core gave for it to open at, and the window's own size ...
+- `Windows.qml`: The keeper of an app process's one window, in place of services/Windows.qml, whose keepers (and their file) are the core's
+
+### apps/grapher
+
+- `shell.qml`: THE GRAPHER AS A PROCESS OF ITS OWN: what the ground for app processes is tried on (check_app_process.py)
 
 ## plugin
 
@@ -758,7 +776,7 @@ Generators, the checks of the generated pages, the test rig.
 
 ### tools/rig/checks
 
-- `check_app_process.py`: The grapher as a Quickshell process of its own (apps/grapher.qml), the experiment of phase 3 stage 1: started beside the core as `crit-shell -p ...
+- `check_app_process.py`: The shell's apps as processes of their own, tried on the grapher (apps/grapher/shell.qml, which is not shipped): the core starts it, shows and hides ...
 - `check_apparatus.py`: The apparatus rack as a picker: what's typed puts the best answers first, the plate keeps its height while a search thins the keys, and the picked ...
 - `check_apps.py`: The shell's own apps, as services/ShellApps.qml lists them once: the list holds together (keys, windows, the modules shell.qml imports), the global ...
 - `check_archive.py`: The archive (modules/tools/ArchiveWindow.qml) as a picture viewer: it lists every picture under ~/Pictures of the rig's home, subfolders too and ...
@@ -865,9 +883,11 @@ function. Where each target is handled:
 - `modules/shutter/Shutter.qml`: screenshot
 - `modules/tools/Instruments.qml`: instruments
 - `services/Alarms.qml`: alarms
+- `services/AppProcesses.qml`: app-host
 - `services/ChannelCheck.qml`: diff
 - `services/ChargeLimit.qml`: charge
 - `services/Chrono.qml`: stopwatch, timer
+- `services/CoreLink.qml`: app
 - `services/Displays.qml`: displays
 - `services/Drives.qml`: drives
 - `services/Files.qml`: files

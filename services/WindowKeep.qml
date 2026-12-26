@@ -400,7 +400,7 @@ Scope {
         const w = was;
         if (!t || !w)
             return;
-        if (t.lastIpcObject?.pid !== Quickshell.processId) {
+        if (!Hypr.ours(t.lastIpcObject?.pid)) {
             Hyprland.refreshToplevels();
             return;
         }

@@ -27,6 +27,7 @@
         "tile": true,
         "holdTextOnResize": false,
         "vimFields": false,
+        "keepAlive": 60,
         "shapes": {
             "enabled": true,
             "border": true,

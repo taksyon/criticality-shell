@@ -1,0 +1,209 @@
+// services/AppProcess.qml
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Criticality
+
+// The keeper of one app that runs as a process of its own (a ShellApp with
+// `process`): started the first time its window is opened, told to show and
+// hide its window as the app's flag says, started again if it dies with
+// the window open, and let go when it ends by itself while hidden
+// (services/CoreLink.qml, windows.keepAlive).
+//
+// It is a child of the core and never outlives it (setpriv --pdeathsig: a
+// core that crashes takes it along too), so whatever restarts the shell, a
+// key, crit-shell-restart, a rebuild, restarts its apps with it, on the new
+// build. Its window is this shell's to every part that asks
+// (Hypr.ours).
+Scope {
+    id: root
+
+    required property ShellApp modelData
+    readonly property ShellApp app: modelData
+    // how this build is run (AppProcesses, still being made when its
+    // keepers are, hands it to them)
+    required property list<string> command
+    readonly property bool wanted: app.isOpen
+    // the process, 0 with none (the wrappers exec, so it is Quickshell's
+    // own from the start)
+    readonly property int pid: run.processId ?? 0
+    // it has said it is up: messages go from here
+    property bool up: false
+    // what its window was last told to be, and which showing that is
+    property bool showing: false
+    property int turn: 0
+    // it has work that stopping it would lose
+    property bool unsaved: false
+
+    // deaths with the window open, in the last minute: past the limit it
+    // is left shut, so that one that dies as it starts does not go round
+    property var deaths: []
+    readonly property int mostDeaths: 3
+
+    onWantedChanged: follow()
+    Component.onCompleted: follow()
+
+    function follow(): void {
+        if (!wanted) {
+            again.stop();
+            if (up && showing) {
+                showing = false;
+                queue.send({
+                    what: "hide"
+                });
+            }
+        } else if (!run.running) {
+            if (!again.running)
+                start();
+        } else if (up && !showing) {
+            const s = size();
+            showing = true;
+            turn++;
+            // (one not gone yet is overtaken by this one)
+            queue.send({
+                what: "show",
+                data: {
+                    turn: turn,
+                    w: s[0],
+                    h: s[1]
+                }
+            });
+        }
+    }
+
+    // a word of the app's own for it; it is started for one if it is not
+    // running, and the word waits until it is up
+    function tell(what: string, data: var): void {
+        queue.send({
+            what: what,
+            data: data ?? {}
+        });
+    }
+    // end it (it is started again if its window is to be open)
+    function stop(): void {
+        run.signal(15);
+    }
+
+    // the size kept for its window, [0, 0] for its own first size
+    function size(): var {
+        const k = Windows.keeper(app.key);
+        return [k?.openW ?? 0, k?.openH ?? 0];
+    }
+
+    function start(): void {
+        const s = size();
+        up = false;
+        unsaved = false;
+        ended = false;
+        // (it comes up with its window on show)
+        showing = true;
+        turn++;
+        run.command = ["setpriv", "--pdeathsig", "TERM", ...command, "app", app.process];
+        run.environment = {
+            CRITICALITY_CORE: String(Quickshell.processId),
+            CRITICALITY_GIVEN: JSON.stringify({
+                title: app.title,
+                turn: turn,
+                w: s[0],
+                h: s[1]
+            }),
+            // it is started again from here: Quickshell doing so as well,
+            // as it does after a crash, would make two of it
+            QS_DISABLE_CRASH_HANDLER: "1"
+        };
+        run.running = true;
+    }
+
+    function hear(what: string, data: var): void {
+        if (what === "up") {
+            up = true;
+            follow();
+        } else if (what === "closed") {
+            // (shut before it had the last "show": that one stands)
+            if (data.turn !== turn || !showing)
+                return;
+            showing = false;
+            app.close();
+        } else if (what === "sized")
+            Windows.keeper(app.key)?.sized(Number(data.w), Number(data.h));
+        else if (what === "unsaved")
+            unsaved = data.on === true;
+        else if (what === "zoom")
+            Zoom.set(app.key, Number(data.factor));
+        else if (what === "toast")
+            Toasts.show(String(data.title ?? ""), String(data.message ?? ""), String(data.icon ?? ""), String(data.level ?? ""), Number(data.timeout ?? -1), data.from);
+        else if (what === "set") {
+            const why = ShellJson.putAll(data.changes ?? {}, data.along);
+            if (why)
+                Toasts.show("Setting not saved", why, "error", "error", -1);
+        } else if (what === "open")
+            ShellApps.find(String(data.app ?? ""))?.open();
+        else if (app.hears)
+            app.hears(what, data);
+        else
+            Logger.warn("apps", `${app.process} says "${what}", which nothing here hears`);
+    }
+
+    // its end has been dealt with
+    property bool ended: true
+
+    function died(code: int): void {
+        if (ended)
+            return;
+        ended = true;
+        up = false;
+        showing = false;
+        unsaved = false;
+        // (what it was to be shown by is said anew as it starts; a word of
+        // the app's own not taken yet waits for the next one)
+        queue.drop(m => !wanted || m.what === "show" || m.what === "hide");
+        if (!wanted) {
+            Logger.info("apps", `${app.process} ended while hidden (${code})`);
+            return;
+        }
+        const now = Date.now();
+        deaths = deaths.filter(t => now - t < 60000).concat([now]);
+        if (deaths.length > mostDeaths) {
+            Logger.error("apps", `${app.process} ended ${deaths.length} times in a minute (${code} the last): left shut`);
+            deaths = [];
+            queue.drop(m => true);
+            app.close();
+            Toasts.show(app.title + " keeps stopping", `It ended ${mostDeaths + 1} times in a minute and is left shut. Open it to try again; crit-shell app ${app.process} log shows why.`, "error", "error", -1);
+            return;
+        }
+        Logger.warn("apps", `${app.process} ended with its window open (${code}): started again`);
+        again.interval = 250 * deaths.length;
+        again.restart();
+    }
+
+    Timer {
+        id: again
+
+        onTriggered: root.follow()
+    }
+
+    Process {
+        id: run
+
+        onExited: code => root.died(code)
+        // (a program that is not there never exits)
+        onRunningChanged: if (!running)
+            Qt.callLater(() => {
+                if (!running)
+                    root.died(-1);
+            })
+    }
+
+    IpcQueue {
+        id: queue
+
+        to: [...command, "app", root.app.process, "ipc", "call", "app", "say"]
+        held: !root.up
+        onRefused: m => {
+            if (!root.up)
+                return;
+            Logger.warn("apps", `${root.app.process} did not take "${m.what}"`);
+            Toasts.show(root.app.title + " does not answer", `crit-shell ipc call app-host stop ${root.app.process} ends it.`, "error", "warn", -1);
+        }
+    }
+}

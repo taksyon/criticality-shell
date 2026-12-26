@@ -45,6 +45,14 @@ QtObject {
     // its window, a type by its module and name
     // ("qs.modules.files.FilesWindow"): made while isOpen
     property string window: ""
+    // Its window is in a process of its own: the name of the app's root
+    // (apps/<process>/shell.qml, docs/dev/app-processes.md). The core then
+    // makes no window for it; its flag, its keeper and its key work as they
+    // do for the others (services/AppProcess.qml)
+    property string process: ""
+    // what it does with a word its process sends that is not one of
+    // CoreLink's (a function of the word and its data)
+    property var hears: null
     // its window's title: also how Hyprland and the rig find it, so one
     // app's only and never changed while it runs
     property string title: ""

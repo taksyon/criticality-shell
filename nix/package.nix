@@ -186,28 +186,37 @@ stdenv.mkDerivation (finalAttrs: {
       --set-default CRITICALITY_SYMBOL_FONT "${dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
       --set-default CRITICALITY_MATH_FONT "${stix-two}/share/fonts/opentype/STIXTwoMath-Regular.otf" \
       --set-default CRITICALITY_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
-      --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf" \
-      --add-flags "-p $out/share/criticality-shell"
+      --set-default CRITICALITY_ICON_FONT "${material-symbols}/share/fonts/truetype/MaterialSymbolsSharp[FILL,GRAD,opsz,wght].ttf"
 
     # `crit-shell help` (and --help, -h) prints the shell's own page, which
     # is also crit-shell(1); `crit-shell read FILE` opens a file in the
     # document reader of the running shell (from where it was called: the
     # shell's own folder is not the caller's), which is what the reader's
-    # .desktop entry runs; anything else goes to Quickshell as before
+    # .desktop entry runs; `crit-shell app NAME ...` is Quickshell on an
+    # app's root of its own (apps/NAME, docs/dev/app-processes.md), which
+    # the shell starts itself; anything else goes to Quickshell on the shell.
+    # CRITICALITY_COMMAND is this very command, for the shell to run
     install -Dm644 ../docs/crit-shell.txt $out/share/doc/criticality-shell/crit-shell.txt
     mkdir -p $out/libexec $out/share/man/man1
     mv $out/bin/crit-shell $out/libexec/crit-shell
     cat > $out/bin/crit-shell <<EOF
     #!${runtimeShell}
+    export CRITICALITY_COMMAND=$out/bin/crit-shell
     case \$1 in
       help | --help | -h) exec cat $out/share/doc/criticality-shell/crit-shell.txt ;;
       --quickshell-help) shift; exec $out/libexec/crit-shell --help "\$@" ;;
       read)
         f=\''${2:-}
         case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
-        exec $out/libexec/crit-shell ipc call reader file "\$f" ;;
+        exec $out/libexec/crit-shell -p $out/share/criticality-shell ipc call reader file "\$f" ;;
+      app)
+        a=\''${2:-}
+        case \$a in "" | *[!a-z0-9-]*) echo "crit-shell app NAME [...]" >&2; exit 2 ;; esac
+        [ -f "$out/share/criticality-shell/apps/\$a/shell.qml" ] || { echo "crit-shell: no app \$a" >&2; exit 1; }
+        shift 2
+        exec $out/libexec/crit-shell -p "$out/share/criticality-shell/apps/\$a" "\$@" ;;
     esac
-    exec $out/libexec/crit-shell "\$@"
+    exec $out/libexec/crit-shell -p $out/share/criticality-shell "\$@"
     EOF
     chmod +x $out/bin/crit-shell
     substituteInPlace $out/share/applications/criticality-reader.desktop \

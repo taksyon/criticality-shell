@@ -84,8 +84,9 @@ Singleton {
     // this machine's entry of `hosts` laid over it. Written here, not
     // applied key by key after the file is read, so a key the machine
     // overrides never stands for a moment at the shared value (a scheme
-    // or a font size changed twice at every save)
-    readonly property string inForcePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/shell.in-force.json"
+    // or a font size changed twice at every save). An app process
+    // (config/Role.qml) has a file of its own: one writer to a file
+    readonly property string inForcePath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/criticality/shell.in-force" + (Role.app ? "." + Role.name : "") + ".json"
 
     // The settings in force as they were last read (the file with this
     // machine's entry laid over it), for telling which keys have been
@@ -612,6 +613,13 @@ Singleton {
                 // in for these while they are on. See [the
                 // manual](manual.md#vim-keys-in-text-fields).
                 property bool vimFields: false
+                // How long an app of the shell that runs as a process of
+                // its own stays loaded once its window is closed, in
+                // minutes, so that it opens again at once: then it ends,
+                // and its memory with it. Never while it has unsaved work.
+                // `0` ends it as its window closes, `-1` never does. (No
+                // app has a process of its own yet.)
+                property int keepAlive: 60
                 // windows of other shapes than a rectangle (the shell's
                 // Hyprland plugin, crit_shape: a window rule or
                 // hl.plugin.shape.set gives a window its shape)

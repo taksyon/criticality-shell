@@ -130,7 +130,7 @@ Singleton {
                 try {
                     list = JSON.parse(text);
                 } catch (e) {}
-                const own = list.find(c => c.pid === Quickshell.processId);
+                const own = list.find(c => Hypr.ours(c.pid));
                 // a window that has just opened may not be listed yet: ask
                 // again shortly, a few times
                 if (!own) {
@@ -163,6 +163,7 @@ Singleton {
         }
     }
 
+    //@ if env("CRITICALITY_ROLE") !== "app"
     IpcHandler {
         target: "scroll"
 
@@ -176,4 +177,5 @@ Singleton {
             root.probe();
         }
     }
+    //@ endif
 }

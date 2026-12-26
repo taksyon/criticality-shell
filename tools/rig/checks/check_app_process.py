@@ -1,108 +1,108 @@
 # tools/rig/checks/check_app_process.py
-"""The grapher as a Quickshell process of its own (apps/grapher.qml), the
-experiment of phase 3 stage 1: started beside the core as
-`crit-shell -p apps/grapher.qml` would, it resolves the qs modules and the
-plugin only through links laid beside it, answers IPC by its own path,
-follows shell.json live, takes no D-Bus name of the core's and ends with
-its window. What it still pulls in of the core (the IPC targets and
-global shortcuts of ShellState and the rest) is a known bug until the
-role guard of stage 2. A measuring check prints memory and start time
-against the grapher opened in the core. Findings: docs/dev/app-processes.md."""
+"""The shell's apps as processes of their own, tried on the grapher
+(apps/grapher/shell.qml, which is not shipped): the core starts it, shows
+and hides its window, keeps it loaded, starts it again when it dies and
+takes it along when it goes; the app holds none of the core's IPC targets,
+global shortcuts, servers or files, and asks the core to write shell.json.
+Static checks hold every app's folder to what its files name, and the
+commands that kill and restart the shell to finding the apps too. A
+measuring check prints memory and start time. docs/dev/app-processes.md."""
 
+import json
 import os
-import shutil
+import re
+import signal
 import subprocess
+import sys
 import time
 
-from rig import REPO, KnownBug, Rig, RigError, known_bug, netns_prefix, static, tool
+from rig import REPO, Rig, Skip, netns_prefix, static, tool
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_settings import qml_code  # noqa: E402
 
 RIG = {"group": "app_process"}
 
-# what the app's root reaches through `qs.*`: Quickshell takes the root
-# file's own directory as the root of `qs`, so these are linked beside it
-# (and Quickshell.shellDir + "/assets", "/tools", "/services" are found
-# through them too)
-LINKS = ("config", "services", "components", "modules", "assets", "tools")
 TITLE = "Graphing calculator"
+APP = "grapher"
+ENTRY = "ShellApps.find('grapher')"
+KEEP = "AppProcesses.find('grapher')"
 # the Criticality plugin, seen from the app (the probe does not import it)
 PLUGIN = "root.make('import QtQml\\nimport Criticality\\nQtObject { readonly property bool ok: typeof Logger.warn === \\'function\\' }').ok"
-# IPC targets only the core should have: ShellState's, whose global
-# shortcuts come with them
-CORE_ONLY = ("launcher", "bar", "dashboard", "panels", "osd", "switcher", "settings")
 
 
-def _lay(rig, links=True):
-    """apps/ copied into the rig's copy of the tree (it is not in rig.py's
-    TREE: the shell itself never reads it), with or without the links."""
-    apps = os.path.join(rig.shell_dir, "apps")
-    shutil.rmtree(apps, ignore_errors=True)
-    shutil.copytree(os.path.join(REPO, "apps"), apps)
-    if links:
-        for name in LINKS:
-            os.symlink("../" + name, os.path.join(apps, name))
-    return apps
+# ---- helpers ----------------------------------------------------------------
 
 
-def _start(rig, links=True, wait=True):
-    """The grapher's process, started as the core is (the package's
-    wrapper, in the shell's sandbox), its root apps/grapher.qml. Returns
-    (the Popen, a Rig attached to the same rig whose ipc() and probe()
-    reach the app by its path, not the core)."""
-    apps = _lay(rig, links)
-    wrapper = os.path.join(rig.dir, "crit-shell-grapher")
-    with open(rig.wrapper) as f:
-        text = f.read()
-    if "-p " + rig.shell_dir not in text:
-        raise RigError("the rig's wrapper does not run `quickshell -p %s`" % rig.shell_dir)
+def _attach(rig):
+    """A Rig on the same rig whose ipc() and probe() reach the app, by its
+    path, and whose log is the app's own."""
+    wrapper = os.path.join(rig.dir, "crit-shell-" + APP)
     with open(wrapper, "w") as f:
-        f.write(text.replace("-p " + rig.shell_dir, "-p " + os.path.join(apps, "grapher.qml")))
+        f.write('#!/bin/sh\nexec "%s" app %s "$@"\n' % (rig.wrapper, APP))
     os.chmod(wrapper, 0o755)
-    log = os.path.join(rig.dir, "grapher.log")
-    if os.path.exists(log):
-        os.remove(log)
     app = Rig(attach=rig.dir)
     app.wrapper = wrapper
-    app.shell_log = log
-    app.spawned = time.monotonic()
-    proc = rig._spawn("grapher", netns_prefix() + [wrapper], rig.env(), "grapher.log")
-    if wait:
-        _wait_up(rig, proc, app)
-    return proc, app
+    app.shell_log = os.path.join(rig.dir, "app.log")
+    return app
 
 
-def _wait_up(rig, proc, app, timeout=30, interval=0.1):
-    """Waits for the app's window and for its IPC, each looked for on every
-    round until it is seen, so neither waits on the other. Returns (window,
-    ipc): seconds from the spawn to the first round that saw the window,
-    and to the end of the first IPC call that was answered."""
-    seen = {}
-
-    def up():
-        if "window" not in seen and _window(rig, proc.pid):
-            seen["window"] = time.monotonic() - app.spawned
-        if "ipc" not in seen and app._ipc_raw(["show"], check=False, timeout=5).returncode == 0:
-            seen["ipc"] = time.monotonic() - app.spawned
-        return len(seen) == 2
-
-    try:
-        rig.wait_for(up, timeout, interval, what="the app's window and its IPC", proc=proc)
-    except RigError as e:
-        raise RigError("%s (seen: %s)" % (e, ", ".join(sorted(seen)) or "neither"))
-    return seen["window"], seen["ipc"]
+def _app_log(rig, app):
+    """What the app's process has written, as Quickshell keeps it (the core
+    does not read its output)."""
+    r = subprocess.run([app.wrapper, "log"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+    with open(app.shell_log, "w") as f:
+        f.write(r.stdout)
+    return app.log()
 
 
-def _window(rig, pid):
-    return next((w for w in rig.windows() if w["pid"] == pid), None)
+def _windows(rig):
+    return [w for w in rig.windows() if w["title"] == TITLE]
 
 
-def _stop(proc):
-    if proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(15)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(10)
+def _pid(rig):
+    return rig.probe(KEEP + "?.pid ?? 0")
+
+
+def _move(rig):
+    """The grapher moved to a process of its own, as an entry of ShellApps
+    with `process` would be; everything as it was before any was started."""
+    rig.probe("(%s.process = 'grapher')" % ENTRY)
+    rig.wait_probe("!!%s" % KEEP)
+    rig.probe("(%s.deaths = [])" % KEEP)
+    return _attach(rig)
+
+
+def _open(rig, timeout=30):
+    """Opened over its IPC target; its window, once the app says it is up."""
+    rig.ipc("grapher", "open")
+    win = rig.wait_for(lambda: next(iter(_windows(rig)), None), timeout, what="the app's window")
+    rig.wait_probe(KEEP + ".up", True, timeout)
+    return win
+
+
+def _shut(rig):
+    """Shut, and its process ended: as if it had never been opened."""
+    rig.ipc("grapher", "close")
+    rig.wait_for(lambda: not _windows(rig), 20, what="the app's window gone")
+    pid = _pid(rig)
+    if pid:
+        rig.ipc("app-host", "stop", APP)
+        rig.wait_probe(KEEP + ".pid", 0)
+    rig.probe("(%s.process = '')" % ENTRY)
+    rig.wait_probe("%s === null" % KEEP)
+
+
+def _alive(pid):
+    return os.path.exists("/proc/%d/exe" % pid)
+
+
+def _children(pid):
+    out = []
+    for task in os.listdir("/proc/%d/task" % pid):
+        with open("/proc/%d/task/%s/children" % (pid, task)) as f:
+            out += [int(p) for p in f.read().split()]
+    return out
 
 
 def _memory(pid):
@@ -114,6 +114,25 @@ def _memory(pid):
             if parts[0] in ("Rss:", "Pss:"):
                 got[parts[0]] = int(parts[1]) // 1024
     return got["Rss:"], got["Pss:"]
+
+
+def _alone(rig, name="grapher"):
+    """The app started by hand, with no core to belong to."""
+    app = _attach(rig)
+    proc = rig._spawn("grapher", netns_prefix() + [app.wrapper], rig.env(), name + ".log")
+    app.shell_log = os.path.join(rig.dir, name + ".log")
+    rig.wait_for(lambda: [w for w in rig.windows() if w["pid"] == proc.pid], 30, what="the app's window", proc=proc)
+    return proc, app
+
+
+def _stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(10)
 
 
 def _bus_names(rig):
@@ -129,103 +148,233 @@ def _bus_names(rig):
     return {n: int(call("org.freedesktop.DBus.GetConnectionUnixProcessID", "string:" + n)[-1]) for n in names if n != "org.freedesktop.DBus"}
 
 
+def _stamps(rig):
+    """{path: (mtime, size)} of what the shell keeps, Quickshell's own run
+    files and sockets left out."""
+    out = {}
+    for top in (rig.state_dir, rig.run_dir, os.path.dirname(rig.config_path)):
+        for d, dirs, files in os.walk(top):
+            dirs[:] = [x for x in dirs if x not in ("quickshell", "hypr")]
+            for f in files:
+                path = os.path.join(d, f)
+                st = os.lstat(path)
+                out[os.path.relpath(path, rig.dir)] = (st.st_mtime_ns, st.st_size)
+    return out
+
+
+# ---- every app's folder (static) ----------------------------------------------
+
+
+def _apps():
+    top = os.path.join(REPO, "apps")
+    return sorted(d for d in os.listdir(top) if os.path.isfile(os.path.join(top, d, "shell.qml")))
+
+
+def _in_role(text, role="app"):
+    """QML text as Quickshell reads it in that role: what `//@ if` takes
+    out is gone (the rig's probe stays out)."""
+    out, off = [], []
+    for line in text.splitlines():
+        m = re.match(r"\s*//@ if (.*)", line)
+        if m:
+            cond = m.group(1).strip()
+            keep = {'env("CRITICALITY_ROLE") !== "app"': role != "app", 'env("CRITICALITY_RIG") === "1"': False}
+            assert cond in keep, "a condition this check does not know: " + cond
+            off.append(not keep[cond])
+        elif re.match(r"\s*//@ endif", line):
+            off.pop()
+        elif not any(off):
+            out.append(line)
+    assert not off, "an //@ if with no //@ endif"
+    return "\n".join(out)
+
+
+def _reached(root):
+    """{path: code} of the files an app at `root` loads: from its shell.qml,
+    each type a file names that its folder or its imports have, and every
+    file of services/ and config/ (importing a module of singletons reads
+    them all). Paths are the app's own, so a name its services/ does not
+    link is not found."""
+    got, todo = {}, [os.path.join(root, "shell.qml")]
+    todo += [os.path.join(root, d, f) for d in ("services", "config") for f in sorted(os.listdir(os.path.join(root, d))) if f.endswith(".qml")]
+    while todo:
+        path = todo.pop()
+        if path in got:
+            continue
+        with open(path) as f:
+            code = qml_code(_in_role(f.read()))
+        got[path] = code
+        dirs = [os.path.dirname(path)] + [os.path.join(root, *m.split(".")) for m in re.findall(r"^import qs\.([\w.]+)", code, re.M)]
+        for name in set(re.findall(r"\b[A-Z]\w*", code)):
+            for d in dirs:
+                if os.path.isfile(os.path.join(d, name + ".qml")):
+                    todo.append(os.path.join(d, name + ".qml"))
+    return got
+
+
 @static
-def check_start_times_are_each_from_the_spawn():
-    """_wait_up on a made-up clock: IPC answering in the first round and
-    the window seen in the third come out as 0.1 s and 0.3 s from the
-    spawn, neither held back by waiting for the other first."""
-    clock = [5.0]
+def check_app_folders_are_links_that_resolve():
+    """What is beside an app's root is relative links into the tree (so they
+    hold wherever it is installed), each with a file at its end."""
+    assert APP in _apps(), _apps()
+    for name in _apps():
+        root = os.path.join(REPO, "apps", name)
+        links = [os.path.join(d, f) for d, ds, fs in os.walk(root) for f in ds + fs if os.path.islink(os.path.join(d, f))]
+        assert {"config", "components", "modules", "assets"} <= {os.path.relpath(p, root) for p in links}, links
+        for path in links:
+            to = os.readlink(path)
+            assert not os.path.isabs(to), "%s is an absolute link" % path
+            assert os.path.exists(path), "%s leads nowhere (%s)" % (path, to)
+            assert os.path.realpath(path).startswith(os.path.realpath(REPO) + os.sep), path
+        for f in os.listdir(os.path.join(root, "services")):
+            assert os.path.islink(os.path.join(root, "services", f)), "apps/%s/services/%s is a copy" % (name, f)
 
-    class Fake:
-        spawned = 5.0
 
-        def wait_for(self, predicate, timeout, interval, what=None, proc=None):
-            for _ in range(10):
-                clock[0] += 0.1
-                if predicate():
-                    return True
-            raise RigError("never")
+@static
+def check_app_has_every_service_it_names():
+    """No file an app loads names a service its folder has no link to: that
+    is a ReferenceError the moment the line is reached."""
+    services = {f[:-4] for f in os.listdir(os.path.join(REPO, "services")) if f.endswith(".qml")}
+    for name in _apps():
+        root = os.path.join(REPO, "apps", name)
+        has = {f[:-4] for f in os.listdir(os.path.join(root, "services"))}
+        reached = _reached(root)
+        assert len(reached) > 30, sorted(reached)
+        missing = sorted({(n, os.path.relpath(p, root)) for p, code in reached.items() for n in re.findall(r"(?<![\w.])([A-Z]\w*)(?=\s*\.|\s*\{)", code) if n in services - has})
+        assert not missing, "apps/%s names services it does not link:\n%s" % (name, "\n".join("%s in %s" % m for m in missing))
 
-        def windows(self):
-            return [{"pid": 7}] if clock[0] >= 5.29 else []
 
-        def _ipc_raw(self, args, check=True, timeout=30):
-            return subprocess.CompletedProcess(args, 0 if clock[0] >= 5.09 else 1)
+@static
+def check_app_roots_say_what_they_are():
+    """Every app's root gives its role and its name by pragma, under a shell
+    ID the kill and restart commands know; the core's gives its own."""
+    for name in _apps():
+        with open(os.path.join(REPO, "apps", name, "shell.qml")) as f:
+            head = f.read().split("\nimport ")[0]
+        for pragma in ("ShellId criticality-" + name, "Env CRITICALITY_ROLE=app", "Env CRITICALITY_APP=" + name):
+            assert "//@ pragma %s\n" % pragma in head, "apps/%s/shell.qml has no pragma %s" % (name, pragma)
+    with open(os.path.join(REPO, "shell.qml")) as f:
+        assert "//@ pragma Env CRITICALITY_ROLE=core\n" in f.read().split("\nimport ")[0]
 
-    class Proc:
-        pid = 7
 
-    global time
-    real = time
-    time = type("Clock", (), {"monotonic": staticmethod(lambda: clock[0])})
+@static
+def check_app_reads_no_shortcut_or_server():
+    """Nothing an app loads makes a global shortcut (Hyprland ends a client
+    that asks for one already taken), a notification server, a tray or a
+    polkit agent, and its only IPC target is `app`."""
+    for name in _apps():
+        for path, code in _reached(os.path.join(REPO, "apps", name)).items():
+            made = re.findall(r"\b(GlobalShortcut|NotificationServer|PolkitAgent|SystemTray|IpcHandler)\s*\{", code)
+            if os.path.basename(path) == "CoreLink.qml":
+                assert made == ["IpcHandler"], made
+            else:
+                assert not made, "%s makes %s in an app" % (os.path.relpath(path, REPO), ", ".join(made))
+
+
+# an instance list of Quickshell's, and what pgrep -f has to match
+LISTED = (("11", "criticality"), ("12", "criticality-editor"), ("13", "some-other-shell"), ("14", "criticality"))
+COMMANDS = (("11", "/nix/store/a-quickshell/bin/.quickshell-wrapped -p /nix/store/b/share/criticality-shell -d"),
+            ("12", "/nix/store/a-quickshell/bin/.quickshell-wrapped -p /nix/store/b/share/criticality-shell/apps/editor"),
+            ("13", "/usr/bin/quickshell -p /etc/xdg/quickshell/other"),
+            ("15", "quickshell -p /usr/share/criticality-shell"),
+            ("16", "quickshell -p /usr/share/criticality-shell/apps/assistant"))
+
+
+def _pids_said(script):
+    """What a piece of shell script prints with `crit-shell list` and
+    `pgrep` standing in: only the two functions below are asked, and
+    nothing real is looked at."""
+    listing = "".join("Instance x:\n  Process ID: %s\n  Shell ID: %s\n" % row for row in LISTED)
+    fake = ("crit-shell() { cat <<'END'\n%sEND\n}\n" % listing
+            + "pgrep() { while [ $# -gt 1 ]; do shift; done; grep -E -- \"$1\" <<'END' | cut -d' ' -f1\n%s\nEND\n}\n" % "\n".join("%s %s" % row for row in COMMANDS)
+            + "kill() { echo \"kill $*\" >&2; }\n")
+    r = subprocess.run(["bash", "-c", fake + script], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+    assert r.returncode == 0 and not r.stderr, (r.returncode, r.stderr)
+    return r.stdout.split()
+
+
+@static
+def check_restart_script_finds_the_apps():
+    """hypr/restart.sh: the shells it waits for are the shell's alone, and
+    what it stops is those and every app process."""
+    with open(os.path.join(REPO, "hypr", "restart.sh")) as f:
+        text = f.read()
+    start, end = text.index("uid=$(id -u)"), text.index("# any of those still there")
+    head = text[start:end].replace('here=$(dirname "$(readlink -f "$0")")\n', "")
+    assert _pids_said(head + "echo $shells") == ["11", "14", "15"]
+    assert sorted(_pids_said(head + "echo $old")) == ["11", "12", "14", "15", "16"]
+
+
+@static
+def check_lua_kill_finds_the_apps():
+    """hypr/criticality.lua: M.pids (is the shell running?) is the shell's
+    alone, M.all_pids (what the kill and restart keys stop) the apps' too,
+    and M.stop goes by the second."""
     try:
-        fake = Fake()
-        window, ipc = _wait_up(fake, Proc(), fake)
+        lua = tool("lua")
+    except Exception as e:
+        raise Skip(str(e))
+    r = subprocess.run([lua, "-e", "local m = dofile(arg[1]); io.write(m.pids, '\\0', m.all_pids, '\\0', m.running, '\\0', m.stop)", os.path.join(REPO, "hypr", "criticality.lua")],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+    if r.returncode != 0:
+        # (an older lua gives -e no arguments)
+        r = subprocess.run([lua, "-e", "local m = dofile(%s); io.write(m.pids, '\\0', m.all_pids, '\\0', m.running, '\\0', m.stop)" % json.dumps(os.path.join(REPO, "hypr", "criticality.lua"))],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    pids, every, running, stop = r.stdout.split("\0")
+    assert _pids_said(pids) == ["11", "14", "15"]
+    assert _pids_said(every) == ["11", "12", "14", "15", "16"]
+    assert pids in running and every not in running
+    assert every in stop and pids not in stop
+
+
+# ---- what an app process is -----------------------------------------------------
+
+
+def check_app_holds_no_core_targets(rig):
+    """The app answers its own target and the probe's, and nothing of the
+    core's; it asks for no global shortcut, and once up it has no child
+    process."""
+    app = _move(rig)
+    try:
+        _open(rig)
+        assert sorted(app.ipc_show()) == ["app", "rig"], sorted(app.ipc_show())
+        log = _app_log(rig, app)
+        assert "GlobalShortcut" not in log, log[-3000:]
+        # (the grapher's own, on a start slowed by a busy machine: an empty
+        # field's hint, settled a turn later. The rest of its code is as it is)
+        errors = app.log_errors(allow=[r'QML MathField at .*Binding loop detected for property "blank"'])
+        assert not errors, errors
+        pid = _pid(rig)
+        rig.wait_for(lambda: not _children(pid), 10, what="no child process of the app's")
+        assert app.probe("Role.app && Role.name") == APP
+        assert rig.probe("Role.core && Role.name === ''") is True
     finally:
-        time = real
-    assert (round(window, 2), round(ipc, 2)) == (0.3, 0.1), (window, ipc)
+        _shut(rig)
 
 
-def check_app_root_needs_the_tree_beside_it(rig):
-    """Without the links the qs modules are looked for under apps/ and the
-    root does not load: what stage 2's package layout has to answer."""
-    proc, app = _start(rig, links=False, wait=False)
-    try:
-        proc.wait(30)
-    except subprocess.TimeoutExpired:
-        _stop(proc)
-        raise AssertionError("the app came up with no qs modules beside it")
-    with open(app.shell_log, errors="replace") as f:
-        log = f.read()
-    assert 'module "qs.modules.grapher" is not installed' in log, log[-2000:]
-
-
-def check_grapher_runs_as_its_own_process(rig):
-    """Its window is its own pid's, IPC by its path reaches it and not the
-    core, and the plugin and the qs singletons are there."""
-    proc, app = _start(rig)
-    try:
-        win = _window(rig, proc.pid)
-        assert win["title"] == TITLE, win
-        assert app.probe("Quickshell.processId") == proc.pid
-        assert rig.probe("Quickshell.processId") == rig.shell_pid()
-        # the plugin (Logger is C++) and a qs singleton, in the app
-        assert app.probe(PLUGIN) is True
-        assert app.probe("Colours.base + ''") == rig.probe("Colours.base + ''")
-        # the core's grapher stays shut: they are two processes
-        assert rig.probe("ShellState.grapherOpen") is False
-        assert not [w for w in rig.windows() if w["title"] == TITLE and w["pid"] != proc.pid]
-    finally:
-        _stop(proc)
-
-
-def check_app_follows_shell_json(rig):
-    """A setting written to shell.json reaches the app as it reaches the
-    core: both read the one file."""
-    proc, app = _start(rig)
-    try:
-        assert app.probe("Config.appearance.animationSpeed") == 1
-        rig.write_config({"appearance": {"animationSpeed": 0.5}})
-        app.wait_probe("Config.appearance.animationSpeed", 0.5)
-        rig.wait_probe("Config.appearance.animationSpeed", 0.5)
-    finally:
-        rig.write_config({"appearance": {"animationSpeed": 1}})
-        rig.wait_probe("Config.appearance.animationSpeed", 1)
-        _stop(proc)
-
-
-def check_app_takes_no_bus_name(rig):
-    """With the core down the app takes none of the core's D-Bus names
-    (notifications, the tray's watcher): the grapher never reaches
-    Notifs or the tray. The core comes back and takes them."""
+def check_app_takes_nothing_of_the_cores(rig):
+    """With the core down, the app (started by hand) takes none of its D-Bus
+    names and writes none of its files: only its own copy of the settings
+    in force and what the grapher keeps. Shut by hand it ends, since there
+    is no core to keep it for; and the core comes back and takes its
+    names."""
+    _move(rig)
     rig.stop_shell()
     proc = None
     try:
-        proc, app = _start(rig)
+        before = _stamps(rig)
+        proc, app = _alone(rig)
         time.sleep(2)
         names = _bus_names(rig)
         assert proc.pid not in names.values(), names
         assert "org.freedesktop.Notifications" not in names, names
+        after = _stamps(rig)
+        wrote = {p for p in after if after[p] != before.get(p)}
+        assert wrote <= {"run/criticality/shell.in-force.grapher.json", "state/criticality/grapher.json"}, wrote
+        assert "run/criticality/shell.in-force.grapher.json" in wrote, wrote
+        rig.swaymsg("[pid=%d] kill" % proc.pid)
+        assert proc.wait(15) == 0
     finally:
         if proc:
             _stop(proc)
@@ -234,64 +383,340 @@ def check_app_takes_no_bus_name(rig):
     assert names.get("org.freedesktop.Notifications") == rig.shell_pid(), names
 
 
-def check_app_ends_with_its_window(rig):
+def check_wrapper_names_an_app(rig):
+    """`crit-shell app NAME` is Quickshell on that app's root, and says so
+    when there is none; the package ships what every app stands on, and
+    not the grapher's root."""
+    for args, code, words in ((["app"], 2, "crit-shell app NAME"), (["app", "../x"], 2, "crit-shell app NAME"), (["app", "nosuch"], 1, "no app nosuch")):
+        r = subprocess.run([rig.wrapper] + args, env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=20)
+        assert (r.returncode, words in r.stdout) == (code, True), (args, r.returncode, r.stdout)
+    share = os.path.join(rig.pkg, "share", "criticality-shell", "apps")
+    here = {f for f in os.listdir(os.path.join(REPO, "apps", "common"))}
+    assert set(os.listdir(os.path.join(share, "common"))) == here, share
+    assert not os.path.exists(os.path.join(share, APP)), "the grapher's root is shipped"
+    for name in _apps():
+        if name != APP:
+            root = os.path.join(share, name)
+            assert os.path.isfile(os.path.join(root, "shell.qml")), root
+            for d, ds, fs in os.walk(root):
+                for f in ds + fs:
+                    assert os.path.exists(os.path.join(d, f)), "%s leads nowhere" % os.path.join(d, f)
+
+
+# ---- the core and its app -----------------------------------------------------
+
+
+def check_core_opens_shows_and_hides_it(rig):
+    """Opened by its IPC target, its window is another process's, a child of
+    the core's, and the core makes none; shut, the window goes and the
+    process stays; opened again it is the same process."""
+    app = _move(rig)
+    mark = rig.mark()
+    try:
+        win = _open(rig)
+        pid = _pid(rig)
+        core = rig.shell_pid()
+        assert win["pid"] == pid != core, (win, pid, core)
+        assert pid in _children(core)
+        assert len(_windows(rig)) == 1
+        assert app.probe("Quickshell.processId") == pid
+        assert app.probe(PLUGIN) is True
+        assert app.probe("Colours.base + ''") == rig.probe("Colours.base + ''")
+        assert rig.probe(ENTRY + ".isOpen") is True
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10, what="the window hidden")
+        assert _alive(pid) and _pid(rig) == pid
+        assert "hidden" in app.ipc("app", "status") and "hidden" in rig.ipc("app-host", "status")
+        for _ in range(3):
+            rig.ipc("grapher", "toggle")
+            rig.wait_for(lambda: _windows(rig), 10, what="the window back")
+            rig.ipc("grapher", "toggle")
+            rig.wait_for(lambda: not _windows(rig), 10, what="the window hidden")
+        rig.ipc("grapher", "open")
+        assert rig.wait_for(lambda: _windows(rig), 10)[0]["pid"] == pid
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_open_and_shut_faster_than_it_starts(rig):
+    """Opened and shut again before the app is up, it comes up hidden;
+    opened, shut and opened again, it is on show: the last word counts."""
+    _move(rig)
+    try:
+        rig.probe("(%s.open(), %s.close())" % (ENTRY, ENTRY))
+        rig.wait_probe(KEEP + ".up", True, 30)
+        rig.wait_for(lambda: not _windows(rig), 10, what="no window")
+        rig.probe("(%s.open(), %s.close(), %s.open(), %s.close(), %s.open())" % ((ENTRY,) * 5))
+        rig.wait_for(lambda: _windows(rig), 10, what="the window")
+        time.sleep(1)
+        assert _windows(rig) and rig.probe(ENTRY + ".isOpen") is True
+    finally:
+        _shut(rig)
+
+
+def check_shut_by_hand_the_core_knows(rig):
     """Its window shut from outside (as Hyprland's killactive would), the
-    process ends cleanly, and the core is not touched."""
-    proc, app = _start(rig)
+    core's flag goes with it, the process stays, and its key opens it
+    again."""
+    _move(rig)
     try:
-        rig.swaymsg("[pid=%d] kill" % proc.pid)
-        assert proc.wait(15) == 0
-        assert rig.probe("1 + 1") == 2
+        _open(rig)
+        pid = _pid(rig)
+        rig.swaymsg("[pid=%d] kill" % pid)
+        rig.wait_probe("ShellState.grapherOpen", False)
+        assert not _windows(rig) and _alive(pid)
+        rig.ipc("grapher", "toggle")
+        assert rig.wait_for(lambda: _windows(rig), 10, what="the window back")[0]["pid"] == pid
     finally:
-        _stop(proc)
+        _shut(rig)
 
 
-@known_bug("an app process makes the core's IPC targets and global shortcuts (the service graph; stage 2's role guard)")
-def check_app_holds_no_core_targets(rig):
-    """The app should offer its own targets, not ShellState's: today
-    AppWindow reaches ShellApps and Windows, which make most services."""
-    proc, app = _start(rig)
+def check_dead_it_is_started_again(rig):
+    """Killed with its window open it is started again (by the core alone: a
+    crash does not bring a second one up); killed while hidden it stays
+    gone until it is opened."""
+    _move(rig)
     try:
-        held = sorted(t for t in app.ipc_show() if t in CORE_ONLY)
-        if held:
-            raise KnownBug("the app process answers %s" % ", ".join(held))
+        _open(rig)
+        for sig in (signal.SIGSEGV, signal.SIGKILL):
+            pid = _pid(rig)
+            os.kill(pid, sig)
+            rig.wait_for(lambda: _pid(rig) not in (0, pid) and rig.probe(KEEP + ".up"), 30, what="the app started again")
+            time.sleep(1.5)
+            wins = _windows(rig)
+            assert [w["pid"] for w in wins] == [_pid(rig)], wins
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10)
+        os.kill(_pid(rig), signal.SIGKILL)
+        rig.wait_probe(KEEP + ".pid", 0)
+        time.sleep(1.5)
+        assert _pid(rig) == 0 and not _windows(rig)
+        _open(rig)
     finally:
-        _stop(proc)
+        _shut(rig)
+
+
+def check_crash_loop_stops(rig):
+    """One that dies as often as it is started is left shut after the fourth
+    time in a minute, with a toast; opened again it is tried again."""
+    _move(rig)
+    try:
+        _open(rig)
+        seen = set()
+        for _ in range(4):
+            pid = rig.wait_for(lambda: (lambda p: p if p and p not in seen else None)(_pid(rig)), 20, what="the app started again")
+            seen.add(pid)
+            os.kill(pid, signal.SIGKILL)
+        rig.wait_probe("ShellState.grapherOpen", False)
+        time.sleep(1.5)
+        assert _pid(rig) == 0 and not _windows(rig)
+        assert rig.probe("Toasts.toasts.some(t => t.title === '%s keeps stopping')" % TITLE)
+        rig.probe("Toasts.dismissTitled('%s keeps stopping')" % TITLE)
+        _open(rig)
+    finally:
+        _shut(rig)
+
+
+def check_idle_it_ends_but_not_with_unsaved_work(rig):
+    """Hidden past windows.keepAlive it ends by itself, and opens again; with
+    unsaved work it stays until that is saved. The time is the setting's:
+    at its default it is still there."""
+    app = _move(rig)
+    try:
+        _open(rig)
+        pid = _pid(rig)
+        assert app.probe("Config.windows.keepAlive") == 60
+        app.probe("(CoreLink.unsaved = true)")
+        rig.wait_probe(KEEP + ".unsaved", True)
+        rig.write_config({"windows": {"keepAlive": 0}})
+        app.wait_probe("Config.windows.keepAlive", 0)
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10)
+        time.sleep(1.5)
+        assert _pid(rig) == pid and "unsaved" in rig.ipc("app-host", "status")
+        app.probe("(CoreLink.unsaved = false)")
+        rig.wait_probe(KEEP + ".pid", 0)
+        assert rig.probe(ENTRY + ".isOpen") is False
+        assert _open(rig)["pid"] not in (0, pid)
+    finally:
+        rig.write_config({"windows": {"keepAlive": 60}})
+        _shut(rig)
+
+
+def check_app_goes_with_its_core(rig):
+    """However the core ends, stopped or killed outright, its app goes with
+    it: nothing of the old build is left for the new one to meet."""
+    for sig in ("TERM", "KILL"):
+        _move(rig)
+        _open(rig)
+        pid = _pid(rig)
+        rig.stop_shell(sig)
+        try:
+            rig.wait_for(lambda: not _alive(pid), 10, what="the app gone with the core (%s)" % sig)
+        finally:
+            rig.start_shell()
+    assert not _windows(rig)
+
+
+def check_core_knows_its_window_in_hyprland(rig):
+    """A window Hyprland lists under the app's pid is the shell's to the
+    core: its keeper, the switcher and what brings it here find it. One of
+    the same title under a stranger's pid is not."""
+    _move(rig)
+    try:
+        _open(rig)
+        pid = _pid(rig)
+        rig.ctl("client", 2, "org.quickshell", TITLE, 1)
+        rig.wait_probe("Hyprland.toplevels.values.some(t => t.title === '%s' && t.lastIpcObject?.pid === 1)" % TITLE)
+        assert rig.probe("Hypr.shellToplevel('%s') === null" % TITLE) is True
+        rig.ctl("client", 2, "org.quickshell", TITLE, pid)
+        rig.wait_probe("Hypr.shellToplevel('%s')?.lastIpcObject?.pid ?? 0" % TITLE, pid)
+        rig.wait_probe("Windows.keeper('grapher').toplevel?.lastIpcObject?.pid ?? 0", pid)
+        mark = len(rig.dispatches())
+        rig.probe("Windows.summon('grapher', false)")
+        rig.wait_for(lambda: len(rig.dispatches()) > mark, 10, what="the window asked for")
+    finally:
+        _shut(rig)
+        rig.restart_shell()
+
+
+def check_app_size_is_kept_by_the_core(rig):
+    """Resized, the size is the core's to keep (windows.json), and the window
+    opens at it again: hidden and shown, and in a new process."""
+    _move(rig)
+    try:
+        _open(rig)
+        pid = _pid(rig)
+        rig.swaymsg("[pid=%d] floating enable" % pid)
+        rig.wait_probe("Windows.keeper('grapher').came !== null")
+        # (a size within the first moment is not one you gave it)
+        time.sleep(1)
+        rig.swaymsg("[pid=%d] resize set 900 600" % pid)
+        rig.wait_probe("[Windows.keeper('grapher').place?.w, Windows.keeper('grapher').place?.h].join()", "%d,%d" % _inner(rig))
+        want = _inner(rig)
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10)
+        rig.wait_for(lambda: tuple(rig.read_state("windows.json", {}).get("grapher", [])) == want, 10, what="the size in windows.json")
+        app = _attach(rig)
+        rig.ipc("grapher", "open")
+        rig.wait_for(lambda: _windows(rig), 10)
+        assert app.probe("[Windows.keeper('grapher').window.implicitWidth, Windows.keeper('grapher').window.implicitHeight].join()") == "%d,%d" % want
+        # forgotten, it opens at its own first size again
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10)
+        rig.probe("Windows.forget('grapher')")
+        rig.ipc("grapher", "open")
+        rig.wait_for(lambda: _windows(rig), 10)
+        assert app.probe("(w => w.implicitWidth === Math.max(w.minimumSize.width, w.firstWidth))(Windows.keeper('grapher').window)") is True
+    finally:
+        _shut(rig)
+
+
+def _inner(rig):
+    app = _attach(rig)
+    w, h = app.probe("(w => [w.width, w.height])(Windows.keeper('grapher').window)")
+    return round(w), round(h)
+
+
+def check_only_the_core_writes_the_settings(rig):
+    """A setting changed in the app is written to shell.json by the core, and
+    followed by both; each has a copy of its own of the settings in force.
+    A zoom and a toast in the app are the core's too."""
+    app = _move(rig)
+    try:
+        _open(rig)
+        assert app.probe("ShellJson.put('appearance.animationSpeed', 0.5)") == ""
+        rig.wait_for(lambda: rig.read_config().get("appearance", {}).get("animationSpeed") == 0.5, 10, what="shell.json written")
+        for one in (rig, app):
+            one.wait_probe("Config.appearance.animationSpeed", 0.5)
+        run = os.path.join(rig.run_dir, "criticality")
+        for name in ("shell.in-force.json", "shell.in-force.grapher.json"):
+            with open(os.path.join(run, name)) as f:
+                assert json.load(f)["appearance"]["animationSpeed"] == 0.5, name
+        assert rig.probe("Config.inForcePath").endswith("/shell.in-force.json")
+        app.probe("Zoom.set('grapher', 1.25)")
+        rig.wait_probe("Zoom.factor('grapher')", 1.25)
+        rig.wait_for(lambda: rig.read_state("zoom.json", {}).get("grapher") == 1.25, 10, what="the zoom kept")
+        app.probe("Toasts.show('From the app', 'a word, [a list]', 'info', 'ok', -1, 'app:grapher').action")
+        rig.wait_probe("Toasts.toasts.find(t => t.title === 'From the app')?.message ?? ''", "a word, [a list]")
+        assert not rig.log_errors(), rig.log_errors()
+    finally:
+        rig.probe("(Toasts.toasts = [], Zoom.set('grapher', 1))")
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.wait_probe("Config.appearance.animationSpeed", 1)
+        _shut(rig)
+
+
+def check_words_of_the_apps_own(rig):
+    """A word the core has for the app waits until it is up and reaches it
+    as `asked`; one of the app's own reaches its entry (`hears`)."""
+    app = _move(rig)
+    try:
+        rig.probe("(o => %s.hears = (what, data) => { o.got = [...o.got, [what, data.n]]; })(root.make('import QtQml\\nQtObject { property var got: [] }'))" % ENTRY)
+        _open(rig)
+        app.probe("(o => CoreLink.asked.connect((what, data) => o.got.push([what, data.path])))(root.make('import QtQml\\nQtObject { property var got: [] }'))")
+        rig.probe("%s.tell('look', { path: '/a b/[c].txt' })" % KEEP)
+        app.wait_probe("root.made[root.made.length - 1].got", [["look", "/a b/[c].txt"]])
+        app.probe("(CoreLink.tell('one', { n: 1 }), CoreLink.tell('two', { n: 2 }), CoreLink.tell('three', { n: 3 }))")
+        rig.wait_probe("root.made[root.made.length - 1].got", [["one", 1], ["two", 2], ["three", 3]])
+    finally:
+        rig.probe("(%s.hears = null)" % ENTRY)
+        _shut(rig)
+
+
+def check_nothing_moved_yet(rig):
+    """The shell as it ships has no app process: every window is made in the
+    core, the grapher's too."""
+    rig.restart_shell()
+    assert rig.probe("ShellApps.all.filter(a => a.process !== '').map(a => a.key)") == []
+    assert rig.ipc("app-host", "status") == "no app runs as a process of its own"
+    rig.ipc("grapher", "open")
+    try:
+        assert rig.wait_for(lambda: _windows(rig), 20)[0]["pid"] == rig.shell_pid()
+    finally:
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 10)
 
 
 def check_app_memory_and_start(rig):
-    """Measures, for the docs: the grapher in the core (time from the IPC
-    call to its window, what the core grows by) against the grapher as its
-    own process (time from the spawn to its window and, apart, to its first
-    IPC answer; its RSS and PSS). Fails only when either never comes."""
+    """Measures, for the docs: the grapher in the core (from the IPC call to
+    its window, what the core grows by) against its own process (from the
+    IPC call to its window the first time and hidden and shown again; its
+    memory, and both together). Fails only when a window never comes."""
+
+    def opened():
+        t0 = time.monotonic()
+        rig.ipc("grapher", "open")
+        rig.wait_for(lambda: _windows(rig), 30, interval=0.01, what="the window")
+        return time.monotonic() - t0
+
+    def shut():
+        rig.ipc("grapher", "close")
+        rig.wait_for(lambda: not _windows(rig), 20, what="the window gone")
+
     core = rig.shell_pid()
     time.sleep(2)
     idle = _memory(core)
-    t0 = time.monotonic()
-    rig.ipc("grapher", "open")
-    rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == TITLE], 20, what="the core's grapher")
-    core_open = time.monotonic() - t0
-    time.sleep(3)
-    with_grapher = _memory(core)
-    rig.ipc("grapher", "close")
-    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 20, what="the core's grapher shut")
+    in_core = opened()
     time.sleep(2)
-    proc, app = _start(rig, wait=False)
+    grown = _memory(core)
+    shut()
+    _move(rig)
     try:
-        app_open, app_ipc = _wait_up(rig, proc, app, interval=0.02)
-        # what one answered call costs, so the IPC figure can be read
-        t0 = time.monotonic()
-        app._ipc_raw(["show"])
-        ipc_call = time.monotonic() - t0
-        time.sleep(3)
-        mine, beside = _memory(proc.pid), _memory(core)
-        targets = len(app.ipc_show())
-        with open(app.shell_log, errors="replace") as f:
-            shortcuts = f.read().count("GlobalShortcut will not work")
+        time.sleep(1)
+        first = opened()
+        time.sleep(2)
+        pid = _pid(rig)
+        mine, beside = _memory(pid), _memory(core)
+        shut()
+        time.sleep(1)
+        again = []
+        for _ in range(3):
+            again.append(opened())
+            shut()
     finally:
-        _stop(proc)
-    return ("in the core: window %.2f s, core +%d MB RSS +%d MB PSS; own process from its spawn: window %.2f s, "
-            "IPC answered %.2f s (one call takes %.2f s), RSS %d MB, PSS %d MB "
-            "(core PSS beside it %d MB, so +%d MB PSS together); app makes %d IPC targets, %d global shortcuts"
-            % (core_open, with_grapher[0] - idle[0], with_grapher[1] - idle[1], app_open, app_ipc, ipc_call, mine[0], mine[1],
-               beside[1], mine[1] + beside[1] - idle[1], targets, shortcuts))
+        _shut(rig)
+    return ("in the core: window %.2f s, core +%d MB RSS +%d MB PSS; own process: window %.2f s the first time, %s s hidden and shown again, "
+            "RSS %d MB, PSS %d MB (core PSS beside it %d MB, so +%d MB PSS together)"
+            % (in_core, grown[0] - idle[0], grown[1] - idle[1], first, "/".join("%.2f" % t for t in again), mine[0], mine[1], beside[1], mine[1] + beside[1] - idle[1]))

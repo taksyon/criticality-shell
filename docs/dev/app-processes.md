@@ -1,102 +1,170 @@
 <!-- docs/dev/app-processes.md -->
-# App processes: what the grapher experiment found
+# App processes
 
-Phase 3 stage 1 of the design plan (an app as a Quickshell instance of
-its own): `apps/grapher.qml` run beside the core in the rig, by
-`tools/rig/checks/check_app_process.py`. Nothing here is shipped: the
-package does not install `apps/`, and the shell's own grapher is the
-same as before. Measured on the rig (headless sway, software rendering,
-fake Hyprland) on 2026-12-25; numbers on a real Hyprland with a GPU will
-differ. Stage 2 starts from here.
+A big app of the shell can run as a Quickshell instance of its own beside
+the core (the bar, the frame, the servers). The core starts it the first
+time its window is opened, hides its window when you close it, and lets
+it end after a long idle. This page is for whoever moves an app, or
+changes the ground they stand on.
 
-## How it is started
+Nothing has moved yet: no entry of `services/ShellApps.qml` has a
+`process`. The grapher has a root (`apps/grapher/`) as the rig's test app
+(`tools/rig/checks/check_app_process.py`): the package leaves it out and
+the shell's own grapher is in the core. Only the big windows are to move
+(the editor, later the assistant's window); small tools stay in the core.
 
-- The app root is a `ShellRoot` with its own `//@ pragma ShellId
-  criticality-grapher` and the core's other pragmas, the rig's probe on
-  the core's terms, the fonts the grapher draws in, and `Grapher {}`. Its
-  window shut ends the process (`onClosed: Qt.quit()`).
-- Started as the core is: the package's wrapper with `-p` pointed at
-  `apps/grapher.qml`. The wrapper hard-codes `-p <share>` before `"$@"`,
-  so `crit-shell -p apps/grapher.qml` is not possible as it stands: the
-  rig writes a second wrapper. Stage 2 needs a way in the wrapper (a
-  subcommand or a variable) to name an app root, in `nix/package.nix` and
-  both PKGBUILDs.
+## The parts
 
-## What was measured
+| File | What it is |
+|---|---|
+| `apps/<name>/` | An app's root: `shell.qml`, links to the tree, and a `services/` folder of its own |
+| `apps/common/` | Thin stand-ins for services that are the core's |
+| `config/Role.qml` | `Role.app`, `Role.core`, `Role.name`: what this process is |
+| `services/CoreLink.qml` | The app's end of its line to the core |
+| `services/AppProcess.qml` | The core's keeper of one app; `services/AppProcesses.qml` has them all |
+| `services/IpcQueue.qml` | Messages one at a time, in order, over Quickshell's IPC (both ends use it) |
+| `ShellApp.process`, `ShellApp.hears` | The entry's app root, and what it does with the app's own words |
 
-- **qs.* and the plugin.** Quickshell takes the root file's own directory
-  as the root of `qs`: from `apps/grapher.qml`, `qs.modules.grapher` is
-  looked for in `apps/modules/` and the load fails ("module ... is not
-  installed"). With links `apps/{config,services,components,modules,
-  assets,tools}` to `../` every qs module, singleton and
-  `Quickshell.shellDir` path resolves, and so does `import Criticality`
-  (the wrapper's import path). There is no pragma for the qs root.
-  Stage 2 chooses: links shipped in `share/criticality-shell/apps/`, or
-  app roots at the top beside `shell.qml` (no links; the QML scanner
-  scans the same tree once).
-- **Start time.** The grapher in the core: window up 0.14 s after the
-  IPC call. As its own process, from the spawn: window 0.39 to 0.40 s,
-  IPC answered by 0.36 to 0.38 s (one call takes 0.03 to 0.04 s), so
-  IPC is up a little before the window, not after it. A bare Quickshell root with one
-  window takes 0.21 s; one with `Config`, `Colours` and a `Txt`, 0.31 s.
-- **Memory.** Opening the grapher grows the core by about 105 MB RSS,
-  90 MB PSS (given back on close). The app process: 333 MB RSS, 170 to
-  195 MB PSS; the core's PSS drops by 30 to 50 MB while it runs (shared
-  pages counted half), so both together are 130 to 165 MB PSS over the
-  idle core, against 90 MB in the core. A bare root is 257 MB RSS,
-  122 MB PSS; with Config and Colours 274 and 141: most of an app's cost
-  is Quickshell and Qt themselves, about 45 MB PSS the service graph and
-  the grapher.
-- **IPC by path.** `quickshell -p <root> ipc ...` reaches the app and not
-  the core, and the core's path reaches only the core (each its own
-  `Quickshell.processId`): the Path ID differs, the ShellId too. The
-  rig's `Rig(attach=DIR)` with `wrapper` and `shell_log` set to the app's
-  drives it with the usual `ipc`, `probe` and `wait_probe`.
-- **shell.json.** Followed live: a write reaches the app's `Config` in
-  about 0.2 s, as it reaches the core. Trap: every process that loads
-  `Config` writes `$XDG_RUNTIME_DIR/criticality/shell.in-force.json` on
-  each read. The two write the same text today; give an app its own path
-  or make it read only.
+## Why a folder of links
 
-## What it pulls in, and what breaks
+Quickshell takes the root file's folder as the root of `qs`, and there is
+no pragma to change that. So a root in `apps/` needs links either way, and
+a root beside `shell.qml` needs none. The links win for one reason: a
+service that is not linked does not exist in the app. `import qs.services`
+compiles every singleton of that folder, whether it is used or not, and
+`AppWindow` names `ShellApps`, whose entries name most of the rest. In
+`apps/<name>/services/` are links to the services the app does use, and
+for `ShellApps`, `Windows`, `WindowKeep`, `ShellJson`, `Toasts`, `Hypr` and
+`Wallpapers` links to the small files of the same names in `apps/common/`.
+`components/AppWindow.qml` is the same file in both, unchanged: it asks
+`ShellApps` and `Windows` as ever, and the app's have one entry, itself.
 
-- `AppWindow` reaches `ShellApps` and `Windows`; `ShellApps` reaches most
-  services through its entries' holders. The app makes 43 IPC targets
-  (the core 71): every one of `ShellState`'s (launcher, bar, dashboard,
-  settings, ...), every ShellApps toggle, and those of Files, Procedures,
-  GitConsole, ShiftLog, Storage, NetMon, Processes, Reader, PdfReader,
-  Units, Wallpapers, Mimic, Osk, Perimeter, Scroll. And 34
-  `GlobalShortcut`s (the core 44). Its own `grapher open/close` only sets
-  the app's copy of `ShellState.grapherOpen`: the window stays.
-  `check_app_holds_no_core_targets` is XFAIL until the role guard.
-- Not reached: `Notifs` and the tray (with the core stopped the app took
-  no D-Bus name; the core started after it took them all), `Polkit` (no
-  `polkit` target: no agent), `Logging` (the app writes nothing to
-  shell.log), `Toasts`, `Sounds`, `Idle`, `Lock`, `Session`, `Alarms`.
-  The design's fear of a second notification server and polkit agent
-  does not hold for the grapher; the global shortcuts do.
-- It starts no child process (the core starts `nmcli monitor` and
-  `udevadm monitor`), and no error line: one binding-loop warning from
-  `MathField` (not compared with the core's log) and the rig's usual missing-protocol warnings.
-- State files: none written by either in these checks. The grapher's own
-  `grapher.json` would have two writers if the core could also open its
-  grapher: once moved, the core must not.
+So most of the core's IPC targets, shortcuts, servers and timers are not
+muted in an app: they are not there. What is left in a service both load
+is taken out by Quickshell's own preprocessor as the file is read:
 
-## What the rig cannot say (Hyprland)
+    //@ if env("CRITICALITY_ROLE") !== "app"
+    IpcHandler { ... }
+    //@ endif
 
-- Global shortcuts: sway has no `hyprland_global_shortcuts_v1`. Hyprland
-  0.57.2 checks each `appid:name` (`CGlobalShortcutsProtocol::isTaken`,
-  "Name already taken" in the binary): an app making the core's
-  shortcuts would be refused, likely with a protocol error that ends its
-  Wayland connection. The role guard must make none outside the core.
-- Window rules: the app's window has class `org.quickshell`, as the
-  core's do, so `hypr/criticality.lua`'s float rule, the plate tag rule
-  and `Hypr.qml`'s tiling rule match it as they are. Not tested.
-- `Hypr.shellToplevel` in the core accepts only its own pid, so the core
-  does not see the app's window as its own (switcher, `isOpen`, the
-  come-back rule). Inside the app it is the app's own pid, so its
-  `WindowKeep` should find its own window. The fake Hyprland does not
-  see sway's windows, so neither is tested.
-- Kill and restart binds (`hypr/criticality.lua` `M.pids`,
-  `hypr/restart.sh`) and the rebuild restart go by the core's pattern and
-  ShellId: an app is outside them.
+Use that for every `GlobalShortcut`, `IpcHandler`, server and watcher
+(Hyprland refuses a client that asks for a shortcut already taken), and
+`if (Role.core)` for a line of script. The root file sets the role by a
+pragma, so it is known before any QML is read, and no child process
+inherits it.
+
+Measured on the rig (the grapher; headless sway, software rendering, a
+busy laptop, 2026-12-25), from the spawn to the window, and the memory of
+the app alone. "Muted" is every service linked and only silenced by role:
+
+| | Window | CPU | RSS | PSS | Private |
+|---|---|---|---|---|---|
+| Every service, no role (before) | 0.38 to 0.42 s | 510 ms | 300 MB | 190 MB | 152 MB |
+| Muted | 0.33 to 0.39 s | 470 ms | 293 MB | 177 MB | 145 MB |
+| Lean (as it is) | 0.24 to 0.27 s | 370 ms | 279 MB | 163 MB | 131 MB |
+
+A bare Quickshell root with one window takes 0.21 s and 122 MB PSS, so
+little is left to take off. Hidden and shown again a window is up in 0.07
+to 0.08 s; the grapher in the core takes 0.10 to 0.14 s and 70 to 90 MB
+PSS. `check_app_memory_and_start` prints these numbers on each run.
+
+## A window opened, closed, and after
+
+- The core's flag (`ShellApp.isOpen`) decides, as for every other app: its
+  key, the rack, the launcher, the IPC and the come-back after a restart
+  all set or read that flag and know nothing of processes.
+  `AppProcess.follow()` makes the process agree with it. The app shows its
+  window by `CoreLink.shown` and never decides by itself; a window shut by
+  hand is hidden and told (`closed`).
+- Each showing has a number (`turn`). A `closed` that crossed a new `show`
+  on its way has the old number and is dropped.
+- Hidden, the app stays loaded for `windows.keepAlive` minutes (60; 0 ends
+  it at once, -1 never does), then ends itself: never while
+  `CoreLink.unsaved`.
+- It dies with its window open: started again after 0.25 s, 0.5 s, 0.75 s.
+  A fourth death within a minute leaves it shut, with a toast. Quickshell's
+  own relaunch after a crash is off in it (`QS_DISABLE_CRASH_HANDLER`), or
+  there would be two. It dies hidden: nothing, until it is next opened.
+- It never outlives the core: it is the core's child and `setpriv
+  --pdeathsig TERM` ends it when the core goes, by a crash too. So the
+  restart key, `crit-shell-restart` and a rebuild's restart bring the apps
+  back on the new build with no code of their own: the core puts its open
+  windows up again (`Windows.begin()`) and that starts them. The kill and
+  restart keys and `hypr/restart.sh` also look for stray apps (shell IDs
+  `criticality-<name>`, paths under `share/criticality-shell/apps/`), and
+  wait for them to be gone.
+- A stop of the core is as sudden for the app as it is for the core
+  itself: Quickshell has no handler for SIGTERM. An app with unsaved work
+  must keep it on disk as it goes, as the editor does.
+
+## The line between them
+
+Each finds the other by path (`crit-shell app <name> ipc call app say`,
+`crit-shell ipc call app-host say`), and `CRITICALITY_COMMAND`, which the
+wrapper sets to itself, makes that the `crit-shell` of the same build. The
+argument is one word of percent-encoded JSON, as Quickshell reads a word
+that starts with a bracket as a list. `ipc call` exits 0 even when the
+other end refused, so anything it prints counts as a failure.
+
+| Said by the app | What the core does |
+|---|---|
+| `up` | Sends what was waiting |
+| `closed {turn}` | Sets the flag |
+| `sized {w, h}` | Hands it to the window's keeper (`services/WindowKeep.qml`) |
+| `unsaved {on}` | Shows it in `app-host status` |
+| `set {changes, along}` | `ShellJson.putAll`: only the core writes shell.json |
+| `zoom {factor}`, `toast {...}`, `open {app}` | `Zoom.set`, `Toasts.show`, another app opened |
+| anything else | The entry's `hears(what, data)` |
+
+| Said by the core | What the app does |
+|---|---|
+| `show {turn, w, h}`, `hide` | Its window, at the size kept for it |
+| anything else (`AppProcesses.find(name).tell(what, data)`) | `CoreLink.asked(what, data)`; it starts the app if need be |
+
+A setting reaches the app as it reaches the core: `Config` follows
+shell.json, and each process has its own copy of the settings in force
+(`shell.in-force.<name>.json`).
+
+The core counts an app's window as its own by process: `Hypr.ours(pid)`.
+Ask that, never `Quickshell.processId`, when a window may be an app's.
+
+By hand: `crit-shell ipc call app-host status`, `... app-host stop NAME`,
+`crit-shell app NAME log`. `crit-shell app NAME` alone runs an app with no
+core to tell: its window shut ends it.
+
+## Moving an app
+
+1. `apps/<name>/shell.qml`, after the grapher's: the pragmas (its `ShellId`
+   is `criticality-<name>`; the name is the app's key), `CoreLink.begin()`,
+   `AppFonts {}` and the window with `visible: CoreLink.shown`. Bind
+   `CoreLink.unsaved` if it can have unsaved work.
+2. The links `config components modules assets tools`, and in `services/` a
+   link for each service the app names, to `../../../services/X.qml` or to
+   `../../common/X.qml`. `check_app_has_every_service_it_names` follows the
+   imports from the root and names each one missing.
+3. Read each service you link for what is the core's: shortcuts, IPC
+   targets, state files (one writer to a file), child processes, timers.
+   `check_app_reads_no_shortcut_or_server` finds the first kind; the others
+   need reading. A service the core still asks (`Procedures` opening a
+   file) keeps its targets and shortcuts in the core and passes the request
+   on with `tell`; the app takes it in `CoreLink.asked`.
+4. `process: "<name>"` in its entry in `services/ShellApps.qml`: the core
+   makes no window for it from then on.
+5. The package ships `apps/` whole but for the grapher (`CMakeLists.txt`).
+
+What an app does not have: other apps (`ShellApps.all` is itself: send
+`CoreLink.tell("open", { app: key })`), a toast's `action` coming back, a
+window shape (`Hypr.setPlateShape` does nothing there), and lines in
+`shell.log` (it has its own, `crit-shell app NAME log`). A window hidden
+keeps all its QML: what ticks must stop by `visible`, as in the core.
+
+## What the rig cannot say
+
+- It has no real Hyprland. Which process has a window is tried with a fake
+  window of the app's pid; the float and tile rules go by class
+  (`org.quickshell`, the same for an app) and are not tried, nor is that
+  the app asks for no shortcut held against a compositor that has them:
+  only that its source has none.
+- The kill and restart keys and `hypr/restart.sh` run against stand-ins
+  for `crit-shell` and `pgrep`.
+- Its times are of software rendering on a machine with other work.

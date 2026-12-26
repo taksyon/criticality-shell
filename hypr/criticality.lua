@@ -105,11 +105,19 @@ M.flags = {
 -- arguments left to match, so the list is the only way to find it; the
 -- pgrep is for a shell that isn't in the list. ([q] keeps the pattern from
 -- matching the shell that runs it.)
-M.pids = [[{ crit-shell list --all 2>/dev/null | awk '/Process ID:/ { p = $3 } /Shell ID: criticality$/ { print p }'; ]]
-    .. [[pgrep -f '[q]uickshell.*/share/criticality-shell'; } | sort -u]]
+-- M.pids is the shell itself; M.all_pids the apps that run as processes of
+-- their own too (shell IDs criticality-<app>, roots under apps/): they end
+-- with the shell that started them, and one that did not is stopped here.
+-- What asks whether the shell runs asks for the shell itself.
+local function pids(id, path)
+    return [[{ crit-shell list --all 2>/dev/null | awk '/Process ID:/ { p = $3 } /Shell ID: ]] .. id .. [[$/ { print p }'; ]]
+        .. [[pgrep -f '[q]uickshell.*/share/criticality-shell]] .. path .. [['; } | sort -u]]
+end
+M.pids = pids("criticality", "( |$)")
+M.all_pids = pids("criticality(-[a-z0-9-]+)?", "( |/apps/|$)")
 M.running = '[ -n "$(' .. M.pids .. ')" ]'
-M.stop = "kill $(" .. M.pids .. ") 2>/dev/null; "
-    .. "i=0; while " .. M.running .. " && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done"
+M.stop = "kill $(" .. M.all_pids .. ") 2>/dev/null; "
+    .. 'i=0; while [ -n "$(' .. M.all_pids .. ')" ] && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done'
 
 -- The SCRAM plugin's path: setup()'s `plugin`, else the Home Manager note
 M.pluginNote = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/criticality-plugin.lua"

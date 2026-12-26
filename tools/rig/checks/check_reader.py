@@ -533,16 +533,9 @@ def check_reader_opens_from_its_desktop_entry(rig):
     argv = shlex.split(keys["Exec"])
     outer = os.path.join(rig.pkg, "bin", "crit-shell")
     assert argv[:2] == [outer, "read"] and argv[2:] == ["%f"], "Exec is %r" % keys["Exec"]
-    # the package's crit-shell, its Quickshell the rig's (which runs the
-    # rig's copy of the shell)
-    with open(outer) as f:
-        text = f.read()
-    inner = os.path.join(rig.pkg, "libexec", "crit-shell")
-    assert inner in text, outer
-    here = os.path.join(rig.dir, "crit-shell-outer")
-    with open(here, "w") as f:
-        f.write(text.replace(inner, rig.wrapper))
-    os.chmod(here, 0o755)
+    # the rig's crit-shell is the package's, pointed at the rig's copy of
+    # the shell
+    here = rig.wrapper
     try:
         with open(_path(rig, "other.md"), "w") as f:
             f.write("# Other plant\n")

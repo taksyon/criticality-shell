@@ -19,7 +19,8 @@ def qml_files():
         if os.path.isfile(path):
             out.append(path)
         for d, _, fs in os.walk(path):
-            out += [os.path.join(d, f) for f in fs if f.endswith(".qml")]
+            # (an app process's services folder is links: apps/)
+            out += [os.path.join(d, f) for f in fs if f.endswith(".qml") and not os.path.islink(os.path.join(d, f))]
     return sorted(out)
 
 

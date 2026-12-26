@@ -22,21 +22,39 @@ pattern='[q]uickshell.*/share/criticality-shell'
 here=$(dirname "$(readlink -f "$0")")
 # the running shells: Quickshell's list by shell ID (it has every build's,
 # and a shell Quickshell relaunched after a crash, which has no arguments
-# left for the pattern), and the pattern for one that isn't listed
+# left for the pattern), and the pattern for one that isn't listed. The
+# shell itself, and `apps`: the apps of its that run as processes of their
+# own (shell IDs criticality-<app>, roots under apps/), which end with the
+# shell that started them; one that did not goes too, being the old build
 pids() {
     {
         crit-shell list --all 2>/dev/null |
             awk '/Process ID:/ { p = $3 } /Shell ID: criticality$/ { print p }'
-        pgrep -u "$uid" -f "$pattern"
+        pgrep -u "$uid" -f "$pattern( |\$)"
     } | sort -u
 }
-old=$(pids | tr '\n' ' ')
+apps() {
+    {
+        crit-shell list --all 2>/dev/null |
+            awk '/Process ID:/ { p = $3 } /Shell ID: criticality-[a-z0-9-]+$/ { print p }'
+        pgrep -u "$uid" -f "$pattern/apps/"
+    } | sort -u
+}
+shells=$(pids | tr '\n' ' ')
+old="$shells$(apps | tr '\n' ' ')"
+# any of those still there
+left() {
+    for p in $old; do
+        ! kill -0 "$p" 2>/dev/null || return 0
+    done
+    return 1
+}
 
 stop() {
     # shellcheck disable=SC2086
     [ -z "$old" ] || kill $old 2>/dev/null
     i=0
-    while [ -n "$old" ] && kill -0 $old 2>/dev/null && [ $i -lt 30 ]; do
+    while left && [ $i -lt 30 ]; do
         sleep 0.1
         i=$((i + 1))
     done
@@ -47,7 +65,7 @@ plain() {
 }
 lua() { [ "$(hyprctl eval "$1" 2>/dev/null)" = ok ]; }
 
-[ -n "$old" ] && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && command -v hyprctl >/dev/null 2>&1 || plain "$@"
+[ -n "$shells" ] && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && command -v hyprctl >/dev/null 2>&1 || plain "$@"
 case $(hyprctl getoption animations:enabled 2>/dev/null | head -n 1) in
     *true | *1) ;;
     *) plain "$@" ;;

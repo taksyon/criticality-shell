@@ -65,6 +65,10 @@ if(INSTALL_SHELL)
     install(FILES shell.qml DESTINATION "${INSTALL_QSCONFDIR}")
     install(DIRECTORY assets components config hypr modules services
         DESTINATION "${INSTALL_QSCONFDIR}")
+    # the apps that run as processes of their own: their roots, and links
+    # beside each to what it holds of the above (kept as links); the
+    # grapher's is the rig's to try them on
+    install(DIRECTORY apps DESTINATION "${INSTALL_QSCONFDIR}" PATTERN "grapher" EXCLUDE)
     # the scheme drawn from the wallpaper (services/Colours.qml runs it)
     install(PROGRAMS tools/gen-schemes.py DESTINATION "${INSTALL_QSCONFDIR}/tools")
     # the document reader as an application, for text/markdown: its Exec

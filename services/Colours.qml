@@ -509,7 +509,9 @@ Singleton {
                 root.picked = value.scheme;
         }
     }
-    Component.onCompleted: findSaved()
+    // (an app offers no schemes: no `sh` is run for them there)
+    Component.onCompleted: if (Role.core)
+        findSaved()
 
     Process {
         id: previewProc

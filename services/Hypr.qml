@@ -359,11 +359,10 @@ Singleton {
     function relayWindows(): void {
         if (!available)
             return;
-        const pid = Quickshell.processId;
         const tile = Config.windows.tile;
         for (const t of Hyprland.toplevels.values) {
             const o = t.lastIpcObject;
-            if (!o || o.class !== "org.quickshell" || (o.pid ?? pid) !== pid || t.title === "Exposure" || /^File picker( \d+)?$/.test(t.title) || o.floating === !tile)
+            if (!o || o.class !== "org.quickshell" || !ours(o.pid ?? Quickshell.processId) || t.title === "Exposure" || /^File picker( \d+)?$/.test(t.title) || o.floating === !tile)
                 continue;
             dispatch(relayRequest(t.address, tile, Hyprland.usingLua));
         }
@@ -512,14 +511,22 @@ Singleton {
         return specialWorkspaceFor(mon) ?? mon?.activeWorkspace ?? null;
     }
 
+    // the processes of the apps that have one of their own
+    // (services/AppProcesses.qml says)
+    property list<int> appPids: []
+
+    // a window of this process is the shell's, and one of its apps' too
+    function ours(pid: var): bool {
+        return pid === Quickshell.processId || appPids.includes(pid);
+    }
+
     // One of the shell's own windows as Hyprland lists it, by its title:
-    // null off Hyprland, or until it has mapped. Only this process's, once
-    // Hyprland has said whose it is.
+    // null off Hyprland, or until it has mapped. Only the shell's (ours),
+    // once Hyprland has said whose it is.
     function shellToplevel(title: string): HyprlandToplevel {
         if (!available)
             return null;
-        const pid = Quickshell.processId;
-        return Hyprland.toplevels.values.find(t => t.title === title && (t.lastIpcObject?.pid ?? pid) === pid) ?? null;
+        return Hyprland.toplevels.values.find(t => t.title === title && ours(t.lastIpcObject?.pid ?? Quickshell.processId)) ?? null;
     }
 
     // What asking for such a window comes to: "open" it (it isn't),

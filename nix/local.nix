@@ -11,6 +11,7 @@
       ../plugin
       ../helper
       ../shell.qml
+      ../apps
       ../assets
       ../components
       ../config

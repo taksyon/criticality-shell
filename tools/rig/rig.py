@@ -54,7 +54,7 @@ sys.path.insert(0, HERE)
 from vptr import VirtualPointer  # noqa: E402
 
 # what the shell is made of: copied into the scratch dir at every start
-TREE = ["assets", "components", "config", "hypr", "modules", "services", "tools"]
+TREE = ["apps", "assets", "components", "config", "hypr", "modules", "services", "tools"]
 # the package is built again only when one of these changes
 PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt", "packaging/criticality-reader.desktop",
                   "packaging/criticality.portal", "packaging/criticality-portal.service.in"]
@@ -1081,14 +1081,16 @@ class Rig:
             os.symlink("../stub.py", os.path.join(self.bin_dir, name))
 
     def _write_wrapper(self):
-        # the package's wrapper (its PATH, fonts and plugin), pointed at the copy
-        src = os.path.join(self.pkg, "libexec", "crit-shell")
+        # the package's crit-shell (its subcommands; behind it, its PATH,
+        # fonts and plugin), pointed at the copy, and at itself as the
+        # command the shell starts its apps with
+        src = os.path.join(self.pkg, "bin", "crit-shell")
         with open(src) as f:
             text = f.read()
         share = os.path.join(self.pkg, "share", "criticality-shell")
-        if "-p " + share not in text:
-            raise RigError("%s does not run `quickshell -p %s`: the wrapper has changed" % (src, share))
-        self._script(self.wrapper, text.replace("-p " + share, "-p " + self.shell_dir))
+        if "-p " + share not in text or "CRITICALITY_COMMAND=" + src not in text:
+            raise RigError("%s does not run `quickshell -p %s`, or does not say what it is: the wrapper has changed" % (src, share))
+        self._script(self.wrapper, text.replace(share, self.shell_dir).replace("CRITICALITY_COMMAND=" + src, "CRITICALITY_COMMAND=" + self.wrapper))
 
     def start_shell(self, sync=True, wait=True):
         """Start the shell (after stop_shell(), or with start_shell=False)."""

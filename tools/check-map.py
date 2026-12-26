@@ -47,7 +47,7 @@ SECTIONS = (
     ("services", "Singletons: state, system access and the IPC, with nothing drawn"),
     ("components", "Drawn parts shared by the modules: plates, text, keys, motion"),
     ("modules", "What is on screen, a directory to a panel, window or part of the frame"),
-    ("apps", "Roots of app processes: an app as a Quickshell instance of its own (an experiment, run only by the rig)"),
+    ("apps", "Roots of app processes: an app as a Quickshell instance of its own (docs/dev/app-processes.md)"),
     ("plugin", "The C++ QML module `Criticality`: what QML should not compute"),
     ("helper", "Small privileged programs the shell runs"),
     ("hypr", "The Hyprland side: the Lua the user's config requires"),
@@ -67,9 +67,11 @@ problems = []
 def tracked():
     """The source files git tracks, and those made and not yet added (the
     page is of the tree). Outside a git checkout (a copy in a build), the
-    files on disk."""
+    files on disk. A link is no file of its own (an app process's services
+    folder, apps/, is links to files listed where they are)."""
     def keep(names):
-        return [f for f in names if f.endswith(SOURCE) and not f.startswith(SKIP) and (root / f).is_file()]
+        return [f for f in names if f.endswith(SOURCE) and not f.startswith(SKIP) and (root / f).is_file()
+                and not (root / f).is_symlink()]
 
     try:
         run = lambda *args: subprocess.run(["git"] + list(args), cwd=root, stdout=subprocess.PIPE,

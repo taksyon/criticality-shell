@@ -6,6 +6,7 @@ SYNOPSIS
     crit-shell ipc call <target> <function> [arguments...]
     crit-shell ipc show
     crit-shell read <file>
+    crit-shell app <name> [arguments...]
     crit-shell-restart [command...]
     crit-shell help | --help | -h
 
@@ -43,6 +44,13 @@ OPENING A FILE
         A relative path is taken from the folder it is called in (the
         "reader file" call takes it from home). The reader's .desktop
         entry, criticality-reader.desktop, runs this for text/markdown.
+
+APPS IN A PROCESS OF THEIR OWN
+    crit-shell app <name> [arguments...]
+        Quickshell on one app of the shell's instead of the whole shell,
+        for the apps that run as a process of their own ("log" and "ipc"
+        work as they do for the shell). The shell starts and stops them
+        itself, so there is seldom a need. No app has one yet.
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines. Every

@@ -840,7 +840,8 @@ def context(path, line, before):
 
 
 def tracked_files():
-    """Every file git has, staged ones too, as repo-relative paths."""
+    """Every file git has, staged ones too, as repo-relative paths. A link
+    is left out: its file is there under its own name (apps/)."""
     try:
         r = subprocess.run(["git", "-C", REPO, "ls-files", "-z"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            text=True, timeout=60)
@@ -848,7 +849,7 @@ def tracked_files():
         raise Skip("git did not list the files: %s" % e)
     if r.returncode != 0:
         raise Skip("git did not list the files: " + r.stderr.strip()[:200])
-    return sorted(p for p in r.stdout.split("\0") if p and os.path.isfile(os.path.join(REPO, p)))
+    return sorted(p for p in r.stdout.split("\0") if p and os.path.isfile(os.path.join(REPO, p)) and not os.path.islink(os.path.join(REPO, p)))
 
 
 def source_files(endings):

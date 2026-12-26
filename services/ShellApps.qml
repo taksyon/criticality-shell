@@ -716,8 +716,9 @@ Singleton {
 
     // the apps on the apparatus rack, in its order
     readonly property var onRack: all.filter(a => a.rack)
-    // the apps with a window of their own (shell.qml makes them)
-    readonly property var windowed: all.filter(a => a.window !== "")
+    // the apps with a window of their own (shell.qml makes them), but for
+    // those whose window is another process's (services/AppProcesses.qml)
+    readonly property var windowed: all.filter(a => a.window !== "" && a.process === "")
     // the apps with an IPC target of their own (ShellState makes them)
     readonly property var targets: all.filter(a => a.ipc !== "")
     // the apps the launcher has a command for, in the rack's order
