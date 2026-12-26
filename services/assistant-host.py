@@ -52,6 +52,10 @@ The relay prints these records as they are, and two of its own:
   H <ms> gone [why]  the host went without an X record (it was killed,
                      or could not write the journal any more: then why)
 
+With --lean the relay leaves out what the shell makes nothing of, which is
+most of what claude prints (`lean` below says what); the journal has
+all of it, and --from counts its records, left out or not.
+
 What the shell writes to the relay, a line each: `I <text>` (a line for
 claude's stdin) and `C` (shut claude's stdin). The relay's own stdin
 closing, or a SIGTERM to it, asks for nothing: that is what a dying shell
@@ -68,9 +72,10 @@ with. A shell rebuilt while a job runs talks to the old package's host:
 records and socket lines of a kind it does not know are skipped, never an
 error, so more can be added without raising it.
 
-  assistant-host.py run --key K --id J [--first N] -- command...
+  assistant-host.py run --key K --id J [--first N] [--lean] -- command...
                                                        start a job, relay it
-  assistant-host.py attach --key K --id J [--from N]   relay one that is there
+  assistant-host.py attach --key K --id J [--from N] [--lean]
+                                                       relay one that is there
   assistant-host.py stop [--key K] [--id J] [--all] [--forget]
                                                        end jobs: claude, what
                                                        it started, the host;
@@ -1031,9 +1036,63 @@ def pump(sock):
         pass
 
 
-def follow(d, key, jid, start, sock):
-    """Print the journal from record `start` on, and follow it until claude
-    is gone. Returns the exit status."""
+# A piece of a block as it is written, as the CLI prints one: known by how
+# the line begins, so that a line that is none of these (or begins another
+# way, from a CLI to come) is passed on as it is, and never parsed here.
+DELTA = re.compile(rb'O \d+ \{\s*"type":\s*"stream_event",\s*"event":\s*\{\s*"type":\s*"content_block_delta",\s*'
+                   rb'(?:"index":\s*\d+,\s*)?"delta":\s*\{\s*"type":\s*"([a-z_]+)"')
+# those the shell makes nothing of: a tool's input as it is written (the
+# whole of it comes in the finished message), and thinking
+UNUSED = (b"input_json_delta", b"thinking_delta", b"signature_delta")
+
+
+def lean(records, join):
+    """Those journal records without the deltas nobody reads; with `join`
+    (the past, that nobody watches being written) the pieces of one text
+    that follow each other are one, at the time of the first. The texts
+    themselves stay, though each comes again whole in the finished message:
+    the shell tells by them two texts that say the same."""
+    out = []
+    # the pieces being joined: the first one's record, the block it is of,
+    # what it says parsed, and the words so far
+    first, block, said, words = b"", None, None, []
+
+    def flush():
+        if len(words) == 1:
+            out.append(first)
+        elif words:
+            said["event"]["delta"]["text"] = "".join(words)
+            out.append(b" ".join(first.split(b" ", 2)[:2]) + b" " + json.dumps(said).encode())
+        del words[:]
+
+    for record in records:
+        m = DELTA.match(record)
+        kind = m.group(1) if m else b""
+        if kind in UNUSED:
+            continue
+        if join and kind == b"text_delta":
+            try:
+                o = json.loads(record.split(b" ", 2)[2])
+                text = o["event"]["delta"]["text"]
+                of = (o["event"].get("index"), o.get("parent_tool_use_id"))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                text = None
+            if isinstance(text, str):
+                if words and of != block:
+                    flush()
+                if not words:
+                    first, block, said = record, of, o
+                words.append(text)
+                continue
+        flush()
+        out.append(record)
+    flush()
+    return out
+
+
+def follow(d, key, jid, start, sock, thin=False):
+    """Print the journal from record `start` on (`thin`: as `lean` leaves
+    it), and follow it until claude is gone. Returns the exit status."""
     try:
         journal = open(stem(d, key, jid) + ".log", "rb", buffering=0)
     except OSError:
@@ -1065,6 +1124,8 @@ def follow(d, key, jid, start, sock):
                 n = min(skip, len(found))
                 skip -= n
                 found = found[n:]
+            if thin:
+                found = lean(found, not caught)
             if found:
                 emit(out, b"\n".join(found) + b"\n")
             if code is not None:
@@ -1155,7 +1216,7 @@ def relay(args):
                 time.sleep(0.05)
                 m = read_meta(stem(d, args.key, args.id) + ".json") or m
     try:
-        return follow(d, args.key, args.id, max(0, args.start), sock)
+        return follow(d, args.key, args.id, max(0, args.start), sock, args.lean)
     except (BrokenPipeError, KeyboardInterrupt):
         # nobody reads us any more
         try:
@@ -1250,6 +1311,7 @@ def main():
             s.add_argument("--id", required=True)
         if name in ("run", "attach"):
             s.add_argument("--from", dest="start", type=int, default=0)
+            s.add_argument("--lean", action="store_true")
         if name == "run":
             s.add_argument("--first", type=int, default=0)
         if name == "host":

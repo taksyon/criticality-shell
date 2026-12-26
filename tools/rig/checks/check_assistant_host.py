@@ -18,6 +18,7 @@ import tempfile
 import time
 
 import rig as rigmod
+from check_diff import _stalls
 from rig import REPO, on_rig, static
 
 SCRIPT = os.path.join(REPO, "services", "assistant-host.py")
@@ -1421,6 +1422,9 @@ def write_long_job(rig):
     rig.write_state("assistant-live.json", {"chat": {"job": {"id": "long1", "base": 2, "first": "a long job", "at": at, "sent": [], "results": 0, "seen": 0, "later": [], "always": []}, "unseen": False}})
 
 
+CAUGHT_UP = "Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running && Assistant.chat.job === null"
+
+
 def check_long_job_is_caught_up_with_quickly(rig):
     """A job of thousands of rows that finished while no shell was there
     is caught up with in seconds, and the conversation then holds its
@@ -1430,7 +1434,7 @@ def check_long_job_is_caught_up_with_quickly(rig):
         write_long_job(rig)
         began = time.monotonic()
         rig.start_shell(sync=False)
-        rig.wait_probe("Assistant.loaded && !Assistant.chat.proc.attaching && !Assistant.chat.replaying && !Assistant.chat.proc.running && Assistant.chat.job === null", True, 60)
+        rig.wait_probe(CAUGHT_UP, True, 60)
         took = time.monotonic() - began
         s = state(rig, "chat")
         assert s["rows"] == 300 and s["unseen"] and not s["busy"], s
@@ -1458,6 +1462,27 @@ def check_long_job_is_caught_up_with_quickly(rig):
         tail = [["tool", "make step-1499"], ["you", "and on"], reply] + steps(26, text)
         assert rows(rig, "chat")[-len(tail):] == tail, rows(rig, "chat")[-len(tail) - 2:]
         assert state(rig, "chat")["rows"] <= 300 + len(tail)
+        # How long the shell is held as it catches up, for the docs: with the
+        # relay as it is, and with one that prints the whole journal
+        said = []
+        try:
+            for thin in (True, False):
+                rig.wait_for(lambda: not strays(rig), 15, what="claude to leave")
+                rig.stop_shell("TERM")
+                write_long_job(rig)
+                rig.write_state("assistant-live.json", {})
+                rig.start_shell(sync=False)
+                rig.wait_probe("Assistant.loaded", True, 20)
+                time.sleep(1)
+                rig.probe("Assistant.lean = %s" % json.dumps(thin))
+                began = time.monotonic()
+                longest, _ = _stalls(rig, lambda: rig.probe("(function(c) { c.rejoin({job: {id: 'long1', base: 2, first: 'a long job', at: 1, sent: [], results: 0, seen: 0}, unseen: false}); c.reattach(); })(Assistant.chat)"),
+                                     lambda: rig.probe(CAUGHT_UP))
+                assert state(rig, "chat")["rows"] == 300, state(rig, "chat")
+                said.append("%s %.1f s, held at most %.0f ms" % ("lean relay" if thin else "whole journal", time.monotonic() - began, longest * 1000))
+        finally:
+            rig.probe("Assistant.lean = true")
+        return "; ".join(said)
 
 
 def check_not_detached_is_as_before(rig):

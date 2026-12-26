@@ -6,6 +6,9 @@ worst moment, and what counts is what the fake claude was given.
 What is lost in such a moment is a line the shell has written and the host
 has not read. The checks bring that about by stopping the relay (SIGSTOP)
 before the message is sent, and killing it with the line still unread.
+
+And what the relay leaves out on the way back (--lean) is nothing the
+shell would have made anything of: the conversation is the same.
 """
 
 import contextlib
@@ -19,7 +22,7 @@ import time
 import check_assistant_host as host
 import rig as rigmod
 from check_assistant_host import carried, job_files, journal, rows, scene, send, state, stdin_lines, strays
-from rig import on_rig
+from rig import on_rig, static
 
 RIG = {"config": {"assistant": {"command": host.TEE}}, "group": "assistant-delivery", "timeout": 180}
 GONE = os.path.join(rigmod.REPO, "tools", "rig", "checks", "assistant", "python-gone")
@@ -455,3 +458,175 @@ def check_live_file_that_cannot_be_read(rig):
         rig.write_state("assistant-live.json", {})
         rig.wait_for(lambda: carried(rig, "chat") == {"job": None, "unseen": True}, 5, what="the file written again: %s" % carried(rig, "chat"))
         rig.probe("Toasts.toasts = []")
+
+
+# ---- the lean relay -----------------------------------------------------
+
+
+def _delta(kind, field, words, index=0, **more):
+    """A piece of a block, as the CLI prints one."""
+    return {"type": "stream_event", "event": {"type": "content_block_delta", "index": index, "delta": {"type": kind, field: words}},
+            "session_id": "s-1", "parent_tool_use_id": None, **more}
+
+
+def _cli(o):
+    """A line as the CLI writes it: no space after a comma or a colon."""
+    return json.dumps(o, separators=(",", ":"))
+
+
+def _start(kind, index=0):
+    return {"type": "stream_event", "event": {"type": "content_block_start", "index": index, "content_block": {"type": kind}}, "session_id": "s-1", "parent_tool_use_id": None}
+
+
+def _stop(index=0):
+    return {"type": "stream_event", "event": {"type": "content_block_stop", "index": index}, "session_id": "s-1", "parent_tool_use_id": None}
+
+
+def _whole(*blocks):
+    return {"type": "assistant", "message": {"content": list(blocks)}, "parent_tool_use_id": None}
+
+
+def _text(words, index=0):
+    """A text written in pieces, then whole."""
+    return [_start("text", index)] + [_delta("text_delta", "text", w, index) for w in words] + [_whole({"type": "text", "text": "".join(words)}), _stop(index)]
+
+
+def _tool(ref, name, inp, index=1):
+    written = json.dumps(inp)
+    pieces = [written[i:i + 7] for i in range(0, len(written), 7)]
+    return [_start("tool_use", index)] + [_delta("input_json_delta", "partial_json", p, index) for p in pieces] + [_whole({"type": "tool_use", "id": ref, "name": name, "input": inp}), _stop(index)]
+
+
+def _result(ref):
+    return {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": ref, "content": "ok"}]}, "parent_tool_use_id": None}
+
+
+def every_kind():
+    """What a conversation can hold, as claude prints it: a text that says
+    the same as one before it, tools, thinking, word on how it goes, an
+    agent and its own words, a workflow, a second turn, records of a kind
+    nobody knows, and a text cut off in the middle."""
+    init = {"type": "system", "subtype": "init", "session_id": "s-1", "model": "claude-opus-5-5"}
+    phases = [{"type": "workflow_phase", "index": 1, "title": "look"}, {"type": "workflow_phase", "index": 2, "title": "fix"}]
+    done = {"type": "workflow_agent", "index": 1, "label": "a", "phaseIndex": 1, "phaseTitle": "look", "state": "done", "startedAt": 1, "durationMs": 5, "tokens": 9}
+    over = {"type": "result", "subtype": "success", "is_error": False, "result": "ok"}
+    said = [init]
+    said += [_start("thinking"), _delta("thinking_delta", "thinking", "Hm."), _delta("signature_delta", "signature", "x" * 50), _whole({"type": "thinking", "thinking": "Hm."}), _stop()]
+    said += _text(["The ", "same ", "words \u2622 \U0001f600."])
+    said += _tool("t-1", "Bash", {"command": "make \"all\"", "description": "Build it"}) + [_result("t-1")]
+    said += _text(["The ", "same ", "words \u2622 \U0001f600."])
+    said += _tool("t-2", "Agent", {"subagent_type": "Explore", "description": "look round"})
+    said += [{"type": "system", "subtype": "task_started", "task_id": "a1", "tool_use_id": "t-2", "task_type": "local_agent", "description": "look round"},
+             # (the agent's own words, in the middle of Claude's)
+             _start("text", 2), _delta("text_delta", "text", "Mine, ", 2), _delta("text_delta", "text", "the agent's, ", 2, parent_tool_use_id="t-2"),
+             _delta("input_json_delta", "partial_json", "{", 3, parent_tool_use_id="t-2"), _delta("text_delta", "text", "and mine.", 2), _stop(2),
+             {"type": "system", "subtype": "task_notification", "task_id": "a1", "tool_use_id": "t-2", "status": "completed", "summary": "looked"}, _result("t-2")]
+    said += [_whole({"type": "thinking", "thinking": "Going well."})]
+    said[-1]["narration_block_indexes"] = [0]
+    said += _tool("t-3", "Workflow", {"script": "x" * 40})
+    said += [{"type": "system", "subtype": "task_started", "task_id": "w1", "tool_use_id": "t-3", "task_type": "local_workflow", "description": "two phases", "workflow_name": "wf"},
+             {"type": "system", "subtype": "task_progress", "task_id": "w1", "tool_use_id": "t-3", "description": "look: a", "workflow_progress": phases + [done]},
+             {"type": "system", "subtype": "task_updated", "task_id": "w1", "patch": {"status": "completed"}},
+             {"type": "system", "subtype": "task_notification", "task_id": "w1", "tool_use_id": "t-3", "status": "completed", "summary": "both", "workflow_progress": phases + [done]}, _result("t-3")]
+    said += [{"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "one_to_come_delta", "x": 1}}},
+             {"type": "one_to_come", "x": 1}, "not JSON at all", over]
+    said += [init] + _text(["A second turn."]) + [over, init]
+    # (cut off: claude was killed)
+    said += [_start("text")] + [_delta("text_delta", "text", w) for w in ("Never ", "to be ", "finished")]
+    return [("I", host.message("first", "u-0"))] + [("O", o if isinstance(o, str) else _cli(o)) for o in said] + [("E", "a word on stderr"), ("X", "0")]
+
+
+@static
+def check_lean_relay_leaves_out_what_nobody_reads():
+    """--lean: no piece of a tool's input, of thinking or of a signature is
+    printed; the rest is, in the journal's order. Caught up with, a text's
+    pieces are one, at the time of the first; live they come as they are.
+    --from counts the journal's records all the same."""
+    unused = ("input_json_delta", "thinking_delta", "signature_delta")
+
+    def kind(text):
+        try:
+            return json.loads(text)["event"]["delta"]["type"]
+        except (ValueError, KeyError, TypeError):
+            return ""
+
+    with host.bench() as b:
+        os.makedirs(b.jobs_dir, mode=0o700)
+        records = every_kind()
+        with open(os.path.join(b.jobs_dir, "chat-n1.log"), "w") as f:
+            f.writelines("%s %d %s\n" % (k, 1000 + 20 * n, t) for n, (k, t) in enumerate(records))
+        with open(os.path.join(b.jobs_dir, "chat-n1.json"), "w") as f:
+            json.dump({"proto": 1, "key": "chat", "id": "n1", "pid": 0, "exit": 0, "since": 1}, f)
+
+        def printed(*more):
+            out, code = host.finish(b.script("attach", "--key", "chat", "--id", "n1", *more))
+            assert code == 0, code
+            return [r for r in out if r[0] != "H"]
+
+        whole = printed()
+        assert whole == list(b.journal("n1", "chat")) and len(whole) == len(records)
+        for start in (0, 1, 20, len(records) - 3):
+            thin = printed("--lean", "--from", str(start))
+            rest = whole[start:]
+            assert not [r for r in thin if kind(r[2]) in unused], thin
+            # what is no text's piece is there as it was
+            pieces = lambda rs: [r for r in rs if kind(r[2]) == "text_delta"]
+            assert [r for r in thin if r not in pieces(thin)] == [r for r in rest if kind(r[2]) not in unused + ("text_delta",)], start
+            # and the words are there, in fewer pieces, each at a time one had
+            words = lambda rs: "".join(json.loads(r[2])["event"]["delta"]["text"] for r in pieces(rs))
+            assert words(thin) == words(rest) and {r[1] for r in pieces(thin)} <= {r[1] for r in pieces(rest)}, start
+        thin = printed("--lean")
+        assert [json.loads(r[2])["event"]["delta"]["text"] for r in thin if kind(r[2]) == "text_delta"] == [
+            "The same words \u2622 \U0001f600.", "The same words \u2622 \U0001f600.", "Mine, ", "the agent's, ", "and mine.", "A second turn.", "Never to be finished"]
+        first = [r[1] for r in whole if kind(r[2]) == "text_delta" and json.loads(r[2])["event"]["delta"]["text"] not in ("same ", "words \u2622 \U0001f600.", "to be ", "finished")]
+        assert [r[1] for r in thin if kind(r[2]) == "text_delta"] == first, first
+        assert ("O", "not JSON at all") in [(r[0], r[2]) for r in thin] and any("one_to_come_delta" in r[2] for r in thin)
+
+        # live: a text's pieces as they come
+        p = b.script("run", "--key", "chat", "--id", "n2", "--first", "1", "--lean", "--", sys.executable, "-I", b.fake)
+        p.stdin.write(("I " + host.message("stream 2") + "\n").encode())
+        host.shut(p)
+        out, code = host.finish(p)
+        assert code == 0 and len([r for r in out if kind(r[2]) == "text_delta"]) > 30, len(out)
+        b.call("stop", "--all", "--forget")
+
+
+SEEN = """(function(c) {
+    const log = [];
+    for (let i = 0; i < c.log.count; i++) {
+        const r = c.log.get(i);
+        log.push([r.role, r.body, r.tag, r.outcome, r.ref, r.at, r.why]);
+    }
+    return {log: log, agents: c.agents, session: c.session, model: c.runModel, unseen: c.unseen, results: c.proc.results, status: c.status, busy: c.busy};
+})(Assistant.chat)"""
+
+
+def check_lean_relay_is_the_same_conversation(rig):
+    """A journal with everything in it, taken by the shell with the lean
+    relay and with the whole one: the same rows at the same times, the
+    same agents, and as many replies."""
+    with scene(rig):
+        at = int(time.time() * 1000) - 60000
+        got = []
+        try:
+            for thin in (True, False):
+                rig.probe(host.CLEAR)
+                rig.wait_for(lambda: not job_files(rig), 15, what="no job left")
+                host.write_job(rig, "both1", every_kind(), at)
+                rig.probe("Assistant.lean = %s" % json.dumps(thin))
+                rig.probe("(function(c) { c.rejoin({job: {id: 'both1', base: 0, first: 'first', at: %d, dir: '', sent: [], results: 0, seen: 0}, unseen: false}); c.reattach(); })(Assistant.chat)" % at)
+                rig.wait_probe("!Assistant.chat.proc.attaching && !Assistant.chat.proc.running && Assistant.chat.job === null", True, 15)
+                assert ("--lean" in rig.probe("Array.from(Assistant.chat.proc.command)")) is thin
+                got.append(rig.probe(SEEN))
+        finally:
+            rig.probe("Assistant.lean = true")
+        # (the end of what claude left undone is told at the time of day)
+        for g in got:
+            for a in g["agents"]:
+                assert a["status"] == "done", a
+        for one, two in zip(got[0]["log"], got[1]["log"]):
+            assert one[:5] == two[:5] and one[6] == two[6] and (one[5] == two[5] or (one[0] == "note" and one[5] > at + 50000)), (one, two)
+        assert len(got[0]["log"]) == len(got[1]["log"]) and len(got[0]["log"]) > 10, got[0]["log"]
+        same = [r for r in got[0]["log"] if r[1].startswith("The same words")]
+        assert len(same) == 2 and got[0]["log"][-2][1] == "Never to be finished", got[0]["log"]
+        assert {k: v for k, v in got[0].items() if k != "log"} == {k: v for k, v in got[1].items() if k != "log"}, got

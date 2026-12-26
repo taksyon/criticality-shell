@@ -299,6 +299,10 @@ Singleton {
     // same as a child that goes when the shell does (the job does not)
     readonly property var host: [Quickshell.env("CRITICALITY_PYTHON") || "python3", Quickshell.shellDir + "/services/assistant-host.py"]
     readonly property var relay: ["setpriv", "--pdeathsig", "TERM"].concat(host)
+    // the relay leaves out what take() makes nothing of (the pieces of a
+    // tool's input, more than half of what claude prints): not parsed here
+    // to be thrown away. (The rig turns it off, to compare.)
+    property bool lean: true
     // no host could be started: claude is the shell's own child from here on
     property bool hostFailed: false
 
@@ -2349,7 +2353,7 @@ Singleton {
                 root.keepLive();
             else
                 root.save();
-            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length), "--"], proc.direct) : proc.direct);
+            run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length)], root.lean ? ["--lean"] : [], ["--"], proc.direct) : proc.direct);
         }
 
         // What the job keeps of a message for claude's stdin (job.sent),
@@ -2401,7 +2405,7 @@ Singleton {
             if (!proc.attaching)
                 proc.agentsBase = 0;
             proc.attaching = true;
-            run(root.relay.concat(["attach", "--key", key, "--id", job.id]));
+            run(root.relay.concat(["attach", "--key", key, "--id", job.id], root.lean ? ["--lean"] : []));
         }
 
         // The conversation as it stood when the job was started: what the
