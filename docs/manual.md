@@ -3893,8 +3893,9 @@ shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
 brings the assistant plate out too if it was away. With a path, that file
 or folder opens on it; with `""` it comes out, or goes back in if it was
-out. On a bar on the right it comes from the left frame, mirrored like
-the plate. It needs the assistant (`assistant.enabled`): with that off,
+out. It takes its time about it, nearly twice what a smaller plate does
+(`appearance.animationSpeed` still scales it). On a bar on the right it
+comes from the left frame, mirrored like the plate. It needs the assistant (`assistant.enabled`): with that off,
 the shortcut and `editor bench` use the window instead. It goes back in
 when the launcher, the emoji picker, the dashboard, the control panel, the
 apparatus rack or a bar panel opened with a click comes out, and puts
@@ -4984,17 +4985,29 @@ crit-shell ipc call settings section bar   # open on a tab: appearance, bar, pla
 ## Vim keys in text fields
 
 With `windows.vimFields` on (Settings, Appearance's "Text fields"; off by
-default), the text fields of the shell's windows and panels take Vim's
-basic keys: every field of the settings window and the other forms built
-from it, the shift log's title, description and notes boxes, the
-assistant's box, and the search lines of the emoji picker and the
-cheatsheet. The editor and the launcher have Vim keys of their own
-(`editor.vim`, `launcher.vimKeys`), the file manager too (`files.vimKeys`).
+default), every text field of the shell's windows and panels takes Vim's
+basic keys: the settings and the other forms built from them (number boxes,
+lists and the boxes with a list that can be typed in too), the shift log's
+and the reader's boxes, the commit message, the assistant's box and the
+names it lets you change, the calendar's entries, the tools (regular
+expressions, hashes, the converter, scratch text), the darkroom's file
+name, the grapher's numbers, and the lines of the launcher, the apparatus
+rack, the clipboard log, the emoji picker, the cheatsheet and the window
+switcher.
+
+Left out: passwords (the lock screen, authorisation, a drive's passphrase,
+a network's key), so that none of one ends up in the register the fields
+share; the terminals; the grapher's line of mathematics, which is a
+structure and no string of letters; and the editor, whose Vim is its own
+and far larger (`editor.vim`). The launcher's own keys (`launcher.vimKeys`),
+which also go down its list, stand in for these while they are on. The
+file manager's (`files.vimKeys`) are for its lists.
 
 A field starts in **insert** mode, where it is exactly as without the
 setting. **Escape** goes to **normal** mode: a small `NORMAL` tag lights in
 the field's top right corner (with the keys of a command half typed beside
-it) and the character under the cursor is picked, as Vim's block cursor.
+it; in a small field only its first letter) and the character under the
+cursor is picked, as Vim's block cursor.
 In normal mode:
 
 | Keys | What they do |
@@ -5019,7 +5032,10 @@ what they always did in either mode, so Enter still sends or saves and Tab
 still moves on. **Escape in normal mode** with nothing half typed does what
 the field's Escape did before (puts back a setting being typed, clears a
 search, puts away a plate); it never closes a window. A field put away
-and shown again starts in insert mode.
+and shown again starts in insert mode. Escape that has something more
+urgent to answer does it the first time: a question or a sheet over the
+assistant's box, the rack's menu of orders, the launcher's colour selector,
+and the window switcher while Alt is held.
 
 ## Window switcher
 
@@ -5436,7 +5452,8 @@ a fresh line for the next, and Esc or a click elsewhere only takes the
 keyboard away (a click on the plate brings it back). Its own shortcut, the
 slot and `launcher close` still put it away, and unlock it.
 
-With `launcher.vimKeys`, Esc drops to normal mode instead (the corner says
+With `launcher.vimKeys` (without it, `windows.vimFields` gives the line
+[the keys every field has](#vim-keys-in-text-fields)), Esc drops to normal mode instead (the corner says
 NORMAL, as Vim's does, and Esc again puts it away). `j` steps off the
 search line onto the first result and on down the list; `k` comes back up,
 and past the first result onto the line. On the line, the usual motions and
@@ -6655,6 +6672,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_each_plate_takes_the_keys` | out, each plate makes the frame want the keyboard (but the gauges and the bay), and `panels dismiss` gives it back |
 | `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
+| `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it; going in with the plate it is never further out than the plate |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
 | `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
 

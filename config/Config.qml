@@ -599,15 +599,17 @@ Singleton {
                 // the drag; text grown past the edge is cut until you let
                 // go. `false`: the text follows every step.
                 property bool holdTextOnResize: false
-                // Vim's basic keys in the text fields of the shell's windows
+                // Vim's basic keys in every text field of the shell's windows
                 // and panels (the settings' fields, the shift log's boxes, the
-                // assistant's box, search lines): a field starts in insert
+                // assistant's box, search lines) but the passwords: a field
+                // starts in insert
                 // mode, as it is without them, and Escape goes to normal mode
                 // (`h j k l w b e 0 ^ $ gg G`, `i a I A o O`, `x X D C s S`,
                 // `d c y` with a motion or doubled, `p P`, `u` and Ctrl+R, `v
                 // V`, counts); Escape again does what it did before. The mode
-                // shows in the field's corner. The editor and the launcher
-                // have their own (`editor.vim`, `launcher.vimKeys`). See [the
+                // shows in the field's corner. The editor has its own
+                // (`editor.vim`), and the launcher's (`launcher.vimKeys`) stand
+                // in for these while they are on. See [the
                 // manual](manual.md#vim-keys-in-text-fields).
                 property bool vimFields: false
                 // windows of other shapes than a rectangle (the shell's

@@ -458,6 +458,7 @@ Rectangle {
     property alias spin: spin
     property alias combo: combo
     property alias rows: rows
+    property alias line: line
     property alias secret: secret
     property alias shown: shown
     z: 1000
@@ -471,6 +472,7 @@ Rectangle {
         SetSpin { id: spin; objectName: "madeSpin"; number: made.number; max: 9999; onPicked: n => made.number = n }
         SetCombo { id: combo; objectName: "madeCombo"; free: true; options: ["alpha", "alphabet", "beta"]; value: made.word; onPicked: v => made.word = v }
         ListEditor { id: rows; objectName: "madeRows"; items: made.list; onPicked: l => made.list = l }
+        SetField { id: line; objectName: "madeLine"; scratch: true }
         SetField { id: secret; objectName: "madeSecret"; scratch: true; echoMode: TextInput.Password }
         TextInput { id: shown; objectName: "madeShown"; readOnly: true; text: "read"; color: "white"
             Keys.forwardTo: [shownVim]
@@ -493,6 +495,25 @@ def check_vim_keys_in_the_form_controls(rig):
         rig.probe("(m => { m.parent = %s; return true; })(root.make(%s))" % (log.PANE, json.dumps(CONTROLS)))
         rig.settle(0.3)
 
+        # the keys to another field and back: Vim's cursor is on the letter
+        # it was on, not on the next (a field that loses them lets go of its
+        # selection, with its cursor at the end of it). Before anything is
+        # typed: wtype's keyboard goes with it, and with none the window
+        # moves its focus with no word to the fields
+        got = rig.probe("""((m, v) => {
+            const f = v.field, out = [];
+            f.forceActiveFocus();
+            f.text = "abc";
+            v.feedAll("<Esc>0");
+            out.push(f.activeFocus);
+            m.secret.forceActiveFocus();
+            out.push(f.activeFocus);
+            f.forceActiveFocus();
+            v.feedAll("x");
+            return [...out, f.text];
+        })(%s, %s)""" % (made, _first(ctl % "line")))
+        assert got == [True, False, "bc"], "[keys, keys gone, x after them] is %s" % got
+
         def into(name, dx=0):
             at = log._at(rig, win, name)
             rig.click(at[0] + dx, at[1])
@@ -512,15 +533,6 @@ def check_vim_keys_in_the_form_controls(rig):
         rig.wait_for(lambda: _field(rig, ctl % "spin")["text"] == "234", 5, what="x in the number")
         rig.key("Return")
         rig.wait_probe(made + ".number", 234)
-
-        # (each key here comes from a keyboard of its own, which the window
-        # is without between two: the letter the cursor is on is kept, and
-        # is no letter further on)
-        rig.key("Escape")
-        rig.type("0")
-        rig.settle(0.2)
-        rig.type("x")
-        rig.wait_for(lambda: _field(rig, ctl % "spin")["text"] == "34", 5, what="x on the first digit")
 
         # the box with a list: what is taken out stays out (the box fills
         # in the rest of a word it knows as one types)

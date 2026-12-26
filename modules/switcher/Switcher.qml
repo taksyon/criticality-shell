@@ -245,8 +245,8 @@ PanelWindow {
                     font.weight: Font.Bold
                 }
                 TextInput {
-                    TextScroll {}
                     id: search
+                    TextScroll {}
 
                     Keys.forwardTo: [searchVim]
 

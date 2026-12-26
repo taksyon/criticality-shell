@@ -245,8 +245,8 @@ flicker of bad signal before they lock on.
 - **Floating windows let go** when the pointer leaves them.
   ([manual](docs/manual.md#hyprland))
 - **Vim keys in text fields**: normal, insert and visual modes, motions,
-  `dd cw yy p u` and counts in the shell's own text boxes, off until you
-  turn it on. ([manual](docs/manual.md#vim-keys-in-text-fields))
+  `dd cw yy p u` and counts in every text box of the shell's own but the
+  passwords, off until you turn it on. ([manual](docs/manual.md#vim-keys-in-text-fields))
 - **Shaped windows**: a window in any shape, with its border on the
   outline; the shell's cut-corner windows (the archive, the tools) are
   their plate's shape, and the darkroom can have its border traced along

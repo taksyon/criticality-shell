@@ -154,7 +154,7 @@ QtObject {
                         {
                             title: "Text fields",
                             fields: [
-                                ck("windows.vimFields", "Vim keys in text fields", "The fields of the shell's windows and panels start in insert mode, as now; Escape goes to normal mode (h j k l w b e 0 $ gg G, i a I A o O, x dd dw d$ cw cc yy p, u, v, counts) and Escape again does what it did before. The mode shows in the field's corner.")
+                                ck("windows.vimFields", "Vim keys in text fields", "Every text field of the shell's windows and panels but the passwords starts in insert mode, as now; Escape goes to normal mode (h j k l w b e 0 $ gg G, i a I A o O, x dd dw d$ cw cc yy p, u, v, counts) and Escape again does what it did before. The mode shows in the field's corner.")
                             ]
                         },
                         {
