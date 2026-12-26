@@ -20,7 +20,7 @@ AppWindow {
     zoomAs: "File picker"
     firstWidth: Math.min(roomWidth, FilePicker.view.w > 0 ? FilePicker.view.w : Tokens.t(1000))
     firstHeight: Math.min(roomHeight, FilePicker.view.h > 0 ? FilePicker.view.h : Tokens.t(660))
-    minimumSize: Qt.size(Tokens.t(560), Tokens.t(400))
+    minimumSize: Qt.size(Tokens.t(560), Tokens.t(380))
 
     onClosed: modelData.cancel()
     Component.onDestruction: modelData?.cancel()
