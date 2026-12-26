@@ -107,6 +107,70 @@ def check_search_inside_files(rig):
         rig.ipc("files", "close")
 
 
+def _names(rig):
+    return rig.probe("(function() { const p = %s; const out = []; for (let i = 0; i < Math.min(p.count, 20); i++) out.push(p.rowAt(i).name); return out; })()" % HERE)
+
+
+def check_search_leaves_only_the_matches(rig):
+    """Typing in the search field leaves only the names that match, with
+    vim's keys (`/`) as without them (typing in the list): the cursor on a
+    match, Escape bringing the rest back with the cursor where it was. In
+    a folder of 5,000 files the list is there within a third of a second."""
+    mark = rig.mark()
+    home = rig.probe('Quickshell.env("HOME")')
+    few, many = (os.path.join(home, "Documents", n) for n in ("few", "crowd"))
+    for d, names in ((few, ["ant.txt", "bee.txt", "beetle.txt", "cat.txt", "wasp-bee.txt"]), (many, ["file %04d.txt" % i for i in range(5000)])):
+        os.makedirs(d, exist_ok=True)
+        for n in names:
+            open(os.path.join(d, n), "w").close()
+    rig.ipc("files", "open", few)
+    rig.wait_probe(PANE + " !== null && Files.windowOpen", True, 8)
+    slowest = 0
+    try:
+        for vim in (False, True):
+            rig.probe("Config.files.vimKeys = %s" % ("true" if vim else "false"))
+            rig.probe(HERE + ".go(%s, false, '')" % json.dumps(few))
+            rig.wait_probe(HERE + ".count", 5, 5)
+            rect = _rect(rig)
+            rig.settle(0.5)
+            rig.click(rect[0] + rect[2] // 2, rect[1] + rect[3] * 3 // 4)
+            rig.probe(HERE + ".setCurrent(3)")
+            if vim:
+                rig.key("slash")
+                rig.type("bee")
+            else:
+                rig.type("bee")
+            rig.wait_for(lambda: _names(rig) == ["bee.txt", "beetle.txt", "wasp-bee.txt"], 5, what="only the matches (vim %s): %r" % (vim, _names(rig)))
+            assert rig.probe(HERE + ".currentPath") == os.path.join(few, "bee.txt"), rig.probe(HERE + ".currentPath")
+            # Enter: into the list, still only the matches; the next one
+            rig.key("Return")
+            rig.key("n" if vim else "Down")
+            rig.wait_probe(HERE + ".currentPath", os.path.join(few, "beetle.txt"), 5)
+            assert len(_names(rig)) == 3
+            rig.key("Escape")
+            rig.wait_probe(HERE + ".count", 5, 5)
+            assert rig.probe(HERE + ".currentPath") == os.path.join(few, "beetle.txt"), rig.probe(HERE + ".currentPath")
+            # nothing by that name says so
+            rig.probe(HERE + ".search = 'zebra'")
+            rig.wait_probe(HERE + ".count", 0, 5)
+            rig.probe(HERE + ".endSearch()")
+
+            rig.probe(HERE + ".go(%s, false, '')" % json.dumps(many))
+            rig.wait_probe(HERE + ".count", 5000, 10)
+            for text in ("4", "49", "499", ""):
+                n = sum(text in "%04d" % i for i in range(5000))
+                t = time.monotonic()
+                rig.probe("%s.search = %s" % (HERE, json.dumps(text)))
+                rig.wait_for(lambda: rig.probe(HERE + ".count") == n, 5, interval=0.005, what="%d names with %r (%r)" % (n, text, rig.probe(HERE + ".count")))
+                slowest = max(slowest, time.monotonic() - t)
+        assert slowest < 0.33, "%.0f ms" % (slowest * 1000)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Config.files.vimKeys = false")
+        rig.ipc("files", "close")
+    return "5,000 files: at most %.0f ms, two probes of the shell included" % (slowest * 1000)
+
+
 def _rss(rig):
     """The rig's shell's resident memory, in kB."""
     with open("/proc/%d/status" % rig.shell_pid()) as f:

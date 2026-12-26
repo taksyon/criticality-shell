@@ -2500,7 +2500,9 @@ for the job come and go: **CANCEL** while one runs, **UNDO** after one,
 - The view: Ctrl+1 to Ctrl+4 sort by name, size, time changed or type,
   Ctrl+0 reverses the order, Ctrl+G grid or list, Ctrl+H dot files, Ctrl+R
   reads the folder again.
-- Search: typing narrows the folder (Ctrl+F); Ctrl+Shift+F searches the
+- Search: typing leaves only the names that match on show (Ctrl+F, or `/`
+  with vim keys), at each key, with the cursor on a match; Escape brings
+  the rest back. Ctrl+Shift+F searches the
   folders under this one by name, whatever the case, as a list of what was
   found with the folder each is in; Enter on one goes to it. Escape stops.
 - Search inside files: Ctrl+Alt+F (or Search inside files in the Go menu

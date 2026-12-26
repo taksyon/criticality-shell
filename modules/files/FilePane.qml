@@ -151,6 +151,10 @@ Item {
         }
         if (i < 0 && currentPath !== "")
             i = indexOfPath(currentPath);
+        // (its file narrowed away by the search: the first match)
+        if (i < 0 && narrowed && dir.filter !== "")
+            i = 0;
+        narrowed = false;
         current = Math.max(0, Math.min(count - 1, i >= 0 ? i : current));
         sync();
         if (nChosen > 0) {
@@ -493,19 +497,15 @@ Item {
             return;
         if (finding)
             seek.restart();
-        else if (actions.vim) {
-            // vim: the search finds, it does not narrow
-            const i = dir.findNext(search, current, 1);
-            if (i >= 0)
-                setCurrent(i);
-        } else
-            narrow.restart();
+        else
+            narrow();
     }
-    Timer {
-        id: narrow
-
-        interval: 60
-        onTriggered: dir.filter = pane.actions.vim || pane.finding || pane.inside ? "" : pane.search
+    // only the matches stay, at each key: the model narrows what it has read
+    // on its own thread, and drops an answer that is late
+    property bool narrowed: false
+    function narrow(): void {
+        narrowed = true;
+        dir.filter = search;
     }
     Timer {
         id: seek
@@ -1898,7 +1898,7 @@ Item {
                         return "Cannot be read: " + dir.error;
                     if (pane.count > 0)
                         return "";
-                    if (pane.search !== "" && !pane.actions.vim)
+                    if (pane.search !== "")
                         return "Nothing matches";
                     if (pane.inTrash)
                         return "The trash is empty";
