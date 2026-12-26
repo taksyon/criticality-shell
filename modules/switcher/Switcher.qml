@@ -248,6 +248,15 @@ PanelWindow {
                     TextScroll {}
                     id: search
 
+                    Keys.forwardTo: [searchVim]
+
+                    VimField {
+                        id: searchVim
+
+                        // held on Alt+Tab, Escape lets go of the switch at once
+                        passEscape: root.held
+                    }
+
                     anchors.left: prompt.right
                     anchors.leftMargin: Tokens.s(10)
                     anchors.right: count.left

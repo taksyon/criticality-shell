@@ -1316,6 +1316,13 @@ Item {
                                     id: nameField
 
                                     objectName: "sheetNameField"
+
+                                    Keys.forwardTo: [nameFieldVim]
+
+                                    VimField {
+                                        id: nameFieldVim
+                                    }
+
                                     anchors.fill: parent
                                     anchors.leftMargin: Tokens.s(4)
                                     anchors.rightMargin: Tokens.s(4)
@@ -3802,6 +3809,12 @@ Item {
                             TextInput {
                                 id: nameEdit
 
+                                Keys.forwardTo: [nameEditVim]
+
+                                VimField {
+                                    id: nameEditVim
+                                }
+
                                 visible: chipName.editing
                                 anchors.fill: parent
                                 clip: true
@@ -4097,6 +4110,7 @@ Item {
                         VimField {
                             id: entryVim
 
+                            out: root.shown
                             // a question, a sheet or a permission asked:
                             // Escape answers it, the first time
                             passEscape: root.menu !== "" || root.headOpen || root.agentsOut || root.confirming !== "" || root.sheet !== "" || root.talk.ask !== null

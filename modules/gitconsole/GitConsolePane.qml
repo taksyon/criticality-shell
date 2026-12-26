@@ -537,6 +537,14 @@ Item {
                             TextEdit {
                                 id: message
 
+                                Keys.forwardTo: [messageVim]
+
+                                VimField {
+                                    id: messageVim
+
+                                    px: n => Tokens.t(n)
+                                }
+
                                 width: messageView.width
                                 height: Math.max(messageView.height, contentHeight)
                                 wrapMode: TextEdit.Wrap

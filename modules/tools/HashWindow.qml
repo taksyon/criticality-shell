@@ -139,6 +139,13 @@ AppWindow {
                             id: textBox
 
                             objectName: "hashText"
+
+                            Keys.forwardTo: [textBoxVim]
+
+                            VimField {
+                                id: textBoxVim
+                            }
+
                             width: parent.width
                             height: Math.max(implicitHeight, textFlick.height)
                             focus: true
@@ -175,6 +182,13 @@ AppWindow {
                         id: pathLine
 
                         objectName: "hashPath"
+
+                        Keys.forwardTo: [pathLineVim]
+
+                        VimField {
+                            id: pathLineVim
+                        }
+
                         anchors.fill: parent
                         anchors.margins: Tokens.s(8)
                         clip: true
@@ -298,6 +312,13 @@ AppWindow {
                             id: expected
 
                             objectName: "hashExpected"
+
+                            Keys.forwardTo: [expectedVim]
+
+                            VimField {
+                                id: expectedVim
+                            }
+
                             anchors.fill: parent
                             anchors.margins: Tokens.s(8)
                             clip: true

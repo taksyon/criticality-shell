@@ -383,6 +383,14 @@ AppWindow {
             id: box
             TextScroll {}
 
+            Keys.forwardTo: [boxVim]
+
+            VimField {
+                id: boxVim
+
+                px: n => Tokens.t(n)
+            }
+
             anchors.fill: parent
             anchors.leftMargin: Tokens.t(5)
             anchors.rightMargin: Tokens.t(5)

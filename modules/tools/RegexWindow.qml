@@ -136,6 +136,13 @@ AppWindow {
                             id: pattern
 
                             objectName: "regexPattern"
+
+                            Keys.forwardTo: [patternVim]
+
+                            VimField {
+                                id: patternVim
+                            }
+
                             anchors.fill: parent
                             anchors.margins: Tokens.s(8)
                             clip: true
@@ -228,6 +235,13 @@ AppWindow {
                             id: sample
 
                             objectName: "regexSample"
+
+                            Keys.forwardTo: [sampleVim]
+
+                            VimField {
+                                id: sampleVim
+                            }
+
                             width: parent.width
                             height: Math.max(implicitHeight, sampleFlick.height)
                             selectByMouse: true

@@ -29,8 +29,12 @@ T.ComboBox {
         const i = rows.findIndex(r => r.v === value);
         if (currentIndex !== i)
             currentIndex = i;
-        if (free && editText !== String(value ?? ""))
+        if (free && editText !== String(value ?? "")) {
+            // (as it is: "alph" set is not to become "alpha")
+            quiet = true;
             editText = String(value ?? "");
+            quiet = false;
+        }
     }
     function take(): void {
         if (!free)
@@ -57,7 +61,12 @@ T.ComboBox {
     model: rows
     textRole: "l"
     valueRole: "v"
-    editable: free
+    // The template fills in the rest of a word it knows at every change of
+    // the text but a Backspace or Delete, so what a Vim key takes out would
+    // come straight back: it is not listening while one edits, nor while
+    // the value set is put in the box
+    property bool quiet: false
+    editable: free && !quiet
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : 0.45
@@ -102,17 +111,31 @@ T.ComboBox {
     contentItem: T.TextField {
         id: shown
 
+        Keys.forwardTo: [shownVim]
+
+        VimField {
+            id: shownVim
+
+            px: n => Tokens.t(n)
+            quietly: edit => {
+                root.quiet = true;
+                edit();
+                root.quiet = false;
+                root.editText = shown.text;
+            }
+        }
+
         leftPadding: 0
         rightPadding: 0
-        text: root.editable ? root.editText : root.displayText
-        readOnly: !root.editable
-        enabled: root.editable
+        text: root.free ? root.editText : root.displayText
+        readOnly: !root.free
+        enabled: root.free
         // (scrolled to the cursor only while typing: left, a long name
         // shows its start, not its tail)
-        autoScroll: root.editable && activeFocus
+        autoScroll: root.free && activeFocus
         inputMethodHints: root.inputMethodHints
         validator: root.validator
-        selectByMouse: root.editable
+        selectByMouse: root.free
         color: Colours.displayText
         selectionColor: Colours.coolant
         selectedTextColor: Colours.crust

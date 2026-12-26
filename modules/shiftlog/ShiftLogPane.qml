@@ -2427,6 +2427,15 @@ Item {
                                 id: summaryIn
 
                                 objectName: "cardSummaryIn"
+
+                                Keys.forwardTo: [summaryVim]
+
+                                VimField {
+                                    id: summaryVim
+
+                                    px: n => Tokens.t(n)
+                                }
+
                                 anchors.fill: parent
                                 padding: Tokens.t(8)
                                 wrapMode: TextEdit.Wrap

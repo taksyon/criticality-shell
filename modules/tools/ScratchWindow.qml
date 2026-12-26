@@ -90,6 +90,13 @@ AppWindow {
                             id: input
 
                             objectName: "scratchIn"
+
+                            Keys.forwardTo: [inputVim]
+
+                            VimField {
+                                id: inputVim
+                            }
+
                             width: parent.width
                             height: Math.max(implicitHeight, inFlick.height)
                             focus: true

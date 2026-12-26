@@ -55,9 +55,21 @@ T.SpinBox {
     valueFromText: (text, locale) => Math.round((parseFloat(text) || 0) * root.scale10)
 
     contentItem: Item {
+        // the template reads what was typed off its content item, on Enter
+        // and as the box is left
+        readonly property alias text: input.text
+
         TextInput {
             id: input
             TextScroll {}
+
+            Keys.forwardTo: [inputVim]
+
+            VimField {
+                id: inputVim
+
+                px: n => Tokens.t(n)
+            }
 
             anchors.left: parent.left
             anchors.right: suffix.left

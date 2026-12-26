@@ -8,7 +8,10 @@ setting off."""
 
 import json
 import os
+import re
 import sys
+
+from rig import REPO, static
 
 # (the shift log's own helpers: its window opened, a box found)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -62,6 +65,124 @@ CASES = [
     ("ab cd\nef", True, "<Esc>ggwdw", "ab \nef"),
     ("ab cd\nef", True, "<Esc>gg$jx", "ab cd\ne"),
 ]
+
+# ---- every field has them ----------------------------------------------------
+
+# (file, the field's id): why it has no VimField. A text item that says
+# `readOnly: true` is only read, and needs no line here. What is typed in no
+# text item at all is not found, and has none either: the lock screen's and
+# the authorisation plate's passkeys (modules/lock/Passkey.qml), the
+# grapher's line of mathematics (MathField.qml, a structure, not a string),
+# the calculator, the terminals.
+NO_VIM = {
+    ("modules/editor/CodeBuffer.qml", "edit"): "the text editor, with a far larger Vim of its own (VimKeys.js, editor.vim)",
+    ("modules/popouts/DrivesPanel.qml", "phrase"): "a drive's passphrase",
+    ("modules/popouts/NetworkPanel.qml", "keyInput"): "a network's key, also while it is shown",
+}
+
+ITEM = re.compile(r"\b(?:TextInput|TextEdit|TextField|TextArea)\s*\{")
+
+
+def _code(text):
+    """The QML with its comments and the insides of its strings blanked,
+    every offset and line kept, so that braces and names in it count."""
+    def blank(m):
+        s = m.group(0)
+        if s[0] == "/":
+            return re.sub(r"[^\n]", " ", s)
+        return s[0] + re.sub(r"[^\n]", " ", s[1:-1]) + s[-1]
+    # (a regular expression goes first where one can stand: its quotes are
+    # no string's)
+    return re.sub(r"""(?<=[(,=:])\s*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""",
+                  lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(0).lstrip()[0] == "/" else blank(m), text, flags=re.S)
+
+
+def _body(code, at):
+    """What stands right in the item whose brace is at `at` (what is in the
+    items in it left out), and each of those items: (its type, its body)."""
+    own, inner, depth, i, start = [], [], 0, at, 0
+    while i < len(code):
+        c = code[i]
+        if c == "{":
+            depth += 1
+            if depth == 2:
+                start = i
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return "".join(own), inner
+            if depth == 1:
+                name = re.search(r"([\w.]+)\s*$", "".join(own[-80:]))
+                inner.append((name.group(1) if name else "", code[start + 1:i]))
+        elif depth == 1:
+            own.append(c)
+        i += 1
+    raise AssertionError("a brace is never closed")
+
+
+def _without_vim(text):
+    """[(line, id, what is wrong)] for the fields of a QML file."""
+    code = _code(text)
+    out = []
+    for m in ITEM.finditer(code):
+        own, inner = _body(code, m.end() - 1)
+        if re.search(r"^\s*readOnly:\s*true\s*$", own, re.M):
+            continue
+        fid = re.search(r"^\s*id:\s*(\w+)", own, re.M)
+        vims = [re.search(r"^\s*id:\s*(\w+)", b, re.M) for t, b in inner if t == "VimField"]
+        to = re.search(r"\bKeys\.forwardTo:\s*\[([^\]]*)\]", own)
+        wrong = ""
+        if not vims:
+            wrong = "no VimField in it"
+        elif not vims[0] or not to or vims[0].group(1) not in re.findall(r"\w+", to.group(1)):
+            wrong = "its VimField is given no keys (Keys.forwardTo: [its id])"
+        if wrong:
+            out.append((text.count("\n", 0, m.start()) + 1, fid.group(1) if fid else "", wrong))
+    # a SetField has its own: a use that forwards the keys elsewhere takes
+    # them from it
+    for m in re.finditer(r"\bSetField\s*\{", code):
+        if "Keys.forwardTo" in _body(code, m.end() - 1)[0]:
+            out.append((text.count("\n", 0, m.start()) + 1, "", "Keys.forwardTo here puts SetField's own aside"))
+    return out
+
+
+@static
+def check_every_field_has_vim_keys():
+    """Every text item of the tree that can be typed in has a VimField with
+    the keys forwarded to it, or a line in NO_VIM that says why not; and no
+    line there is for a field that has gone or has one."""
+    # the reading of a file, on made-up ones
+    vim = "Keys.forwardTo: [v]\n VimField {\n id: v\n }\n"
+    for text, bad in [("TextInput {\n id: a\n}", True), ("TextInput {\n id: a\n %s}" % vim, False),
+                      ("T.TextField {\n %s}" % vim.replace("[v]", "[w]"), True), ("TextEdit {\n readOnly: true\n}", False),
+                      ("TextEdit {\n readOnly: doc.readOnly\n}", True), ("// TextInput {\n", False),
+                      ("TextInput {\n Item {\n %s }\n}" % vim, True),
+                      ("TextInput {\n // VimField { id: v }\n Keys.forwardTo: [v]\n}", True),
+                      ("SetField {\n Keys.forwardTo: [x]\n}", True)]:
+        assert bool(_without_vim(text)) is bad, "read wrongly: %r" % text
+    wrong, excused, some = [], set(), 0
+    for top in ("apps", "components", "config", "modules", "services"):
+        for d, _, fs in os.walk(os.path.join(REPO, top)):
+            for f in sorted(fs):
+                if not f.endswith(".qml"):
+                    continue
+                path = os.path.join(d, f)
+                name = os.path.relpath(path, REPO)
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+                some += len(ITEM.findall(text))
+                for line, fid, what in _without_vim(text):
+                    if (name, fid) in NO_VIM:
+                        excused.add((name, fid))
+                    else:
+                        wrong.append("%s:%d %s: %s" % (name, line, fid or "(no id)", what))
+    assert some > 40, "only %d text items found" % some
+    assert not wrong, "fields with no Vim keys (components/VimField.qml), and not in NO_VIM:\n  " + "\n  ".join(wrong)
+    assert excused == set(NO_VIM), "NO_VIM names fields that need no line there: %s" % sorted(set(NO_VIM) - excused)
+    return "%d text items, %d excused" % (some, len(excused))
+
+
+# ---- the keys ----------------------------------------------------------------
 
 MADE = """import QtQuick
 import qs.components
@@ -209,3 +330,253 @@ def check_vim_keys_off_take_nothing(rig):
         log._shut(rig)
         rig.write_config({"windows": {"vimFields": True}})
         rig.wait_probe("Config.windows.vimFields", True)
+
+
+# ---- a field of each kind ----------------------------------------------------
+
+# the first field with Vim keys on show under a plate or a window's pane
+def _first(top):
+    return "root.find(%s, 'objectName', 'vimField')" % top
+
+
+def _field(rig, top):
+    """What a field holds, its mode and the tag over it, as one. (`focus`,
+    not `activeFocus`: wtype's keyboard goes as it ends, and the window is
+    without one for a moment.)"""
+    return rig.probe("""(v => v && ({text: v.field.text, mode: v.mode, keys: v.field.focus,
+        tag: Array.from(v.children).filter(c => c.objectName === 'vimTag' && c.visible).map(t => t.children[1].text)[0] ?? ''}))(%s)""" % _first(top))
+
+
+def _plate_line(rig, name, text="one two"):
+    """Typed into the line of a plate that is out: Escape goes to normal
+    mode with the plate still out and the line as it was, the keys edit,
+    and Escape again is the line's own."""
+    top = "root.panel('%s', '')" % name
+    rig.wait_for(lambda: (_field(rig, top) or {}).get("keys"), 10, what="the keys in the line of %s" % name)
+    # (sway gives the frame the keyboard a moment after it asks, or as it
+    # is clicked)
+    rig.settle(0.8)
+    rig.click(*rig.probe("root.spot(%s)" % _first(top)))
+    rig.settle(0.2)
+    rig.type(text)
+    rig.wait_for(lambda: _field(rig, top)["text"] == text, 5, what="the words in the line of %s" % name)
+    rig.key("Escape")
+    rig.wait_for(lambda: _field(rig, top)["mode"] == "normal", 5, what="normal mode in %s" % name)
+    rig.settle(0.3)
+    got = _field(rig, top)
+    assert got == {"text": text, "mode": "normal", "keys": True, "tag": "N" if name == "apps" else "NORMAL"}, (name, got)
+    assert rig.plates()[name] is True, "%s went with the first Escape" % name
+    rig.type("0dw")
+    rig.wait_for(lambda: _field(rig, top)["text"] == text.split(" ", 1)[1], 5, what="dw in %s" % name)
+
+
+def check_vim_keys_in_the_plates_lines(rig):
+    """The launcher's line (its own Vim keys off), the apparatus rack's
+    and the clipboard log's: the first Escape is Vim's, the next puts the
+    plate away or clears the line, as it did."""
+    rig.probe("root.panel('launcher', '').forget()")
+    try:
+        assert rig.probe("Config.launcher.vimKeys") is False
+        rig.ipc("launcher", "open")
+        rig.wait_plate("launcher")
+        _plate_line(rig, "launcher")
+        rig.key("Escape")
+        rig.wait_plate("launcher", False, 5)
+        # opened again it types at once
+        rig.ipc("launcher", "open")
+        rig.wait_plate("launcher")
+        rig.wait_for(lambda: (_field(rig, "root.panel('launcher', '')") or {}).get("mode") == "insert", 5, what="insert mode, opened anew")
+        # its own keys on, these stand aside (two would fight over Escape)
+        rig.write_config({"launcher": {"vimKeys": True}})
+        rig.wait_probe("Config.launcher.vimKeys", True)
+        rig.key("Escape")
+        rig.wait_probe("root.panel('launcher', '').vimNormal", True)
+        assert _field(rig, "root.panel('launcher', '')")["mode"] == "insert"
+        rig.ipc("launcher", "close")
+        rig.wait_plate("launcher", False, 5)
+
+        rig.ipc("apps", "open")
+        rig.wait_plate("apps")
+        _plate_line(rig, "apps")
+        rig.key("Escape")
+        rig.wait_plate("apps", False, 5)
+
+        rig.ipc("tools", "clipboard")
+        rig.wait_plate("tools")
+        _plate_line(rig, "tools")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, "root.panel('tools', '')")["text"] == "", 5, what="the line cleared")
+        assert rig.plates()["tools"] is True
+        rig.key("Escape")
+        rig.wait_plate("tools", False, 5)
+    finally:
+        rig.write_config({"launcher": {"vimKeys": False}})
+        rig.wait_probe("Config.launcher.vimKeys", False)
+        for name in ("launcher", "apps", "tools"):
+            rig.ipc(name, "close")
+        rig.probe("root.panel('launcher', '').forget()")
+
+
+def check_vim_keys_leave_a_form_open(rig):
+    """The calendar's form: Escape in its title is Vim's and the form
+    stays with what was typed; again, and the form goes as it did."""
+    form = "Agenda.pane.editing"
+    rig.ipc("tools", "run", "calendar")
+    try:
+        rig.wait_probe("Agenda.pane !== null", True, 10)
+        rig.settle(0.8)
+        x, y, w, _h = [v["rect"] for v in rig.windows()][0]
+        rig.click(x + w // 2, y + 24)
+        rig.settle(0.3)
+        rig.key_until("n", lambda: rig.probe(form) == "new", what="the form for a new entry")
+        rig.wait_for(lambda: _field(rig, "Agenda.pane")["keys"], 5, what="the keys in the title")
+        rig.type("oil the door")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, "Agenda.pane")["mode"] == "normal", 5, what="normal mode")
+        rig.settle(0.3)
+        assert rig.probe(form) == "new", "the first Escape put the form away"
+        rig.type("bbcwshut")
+        rig.wait_for(lambda: _field(rig, "Agenda.pane")["text"] == "oil shut door", 5, what="cw in the title")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, "Agenda.pane")["mode"] == "normal", 5, what="normal mode again")
+        rig.key("Escape")
+        rig.wait_probe(form, "")
+    finally:
+        rig.probe("(Agenda.pane && Agenda.pane.cancel(), true)")
+        rig.probe("(Agenda.windowOpen = false, true)")
+
+
+CONTROLS = """import QtQuick
+import qs.config
+import qs.components
+import qs.modules.settings
+Rectangle {
+    id: made
+    property real number: 12
+    property var word: "alpha"
+    property var list: ["first row", "second row"]
+    property alias spin: spin
+    property alias combo: combo
+    property alias rows: rows
+    property alias secret: secret
+    property alias shown: shown
+    z: 1000
+    width: Tokens.t(400)
+    height: Tokens.t(300)
+    color: "black"
+    Column {
+        x: Tokens.t(20)
+        y: Tokens.t(20)
+        spacing: Tokens.t(10)
+        SetSpin { id: spin; objectName: "madeSpin"; number: made.number; max: 9999; onPicked: n => made.number = n }
+        SetCombo { id: combo; objectName: "madeCombo"; free: true; options: ["alpha", "alphabet", "beta"]; value: made.word; onPicked: v => made.word = v }
+        ListEditor { id: rows; objectName: "madeRows"; items: made.list; onPicked: l => made.list = l }
+        SetField { id: secret; objectName: "madeSecret"; scratch: true; echoMode: TextInput.Password }
+        TextInput { id: shown; objectName: "madeShown"; readOnly: true; text: "read"; color: "white"
+            Keys.forwardTo: [shownVim]
+            VimField { id: shownVim }
+        }
+    }
+}"""
+
+
+def check_vim_keys_in_the_form_controls(rig):
+    """The number box, the box with a list (typed in), a row of a list
+    editor: the keys edit, an edit is set as one typed is, and Escape does
+    not put it back the first time. A password and a text that is only read
+    take none."""
+    log._fresh(rig)
+    made = "root.made[root.made.length - 1]"
+    ctl = made + ".%s"
+    try:
+        win = log._open(rig)
+        rig.probe("(m => { m.parent = %s; return true; })(root.make(%s))" % (log.PANE, json.dumps(CONTROLS)))
+        rig.settle(0.3)
+
+        def into(name, dx=0):
+            at = log._at(rig, win, name)
+            rig.click(at[0] + dx, at[1])
+            rig.wait_for(lambda: _field(rig, ctl % name[4:].lower())["keys"], 5, what="the keys in " + name)
+
+        # the number: small, so one letter tells the mode; at the left, off
+        # the digits
+        into("madeSpin")
+        rig.key("End")
+        rig.type("34")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, ctl % "spin")["mode"] == "normal", 5, what="normal mode in the number")
+        got = _field(rig, ctl % "spin")
+        assert got == {"text": "1234", "mode": "normal", "keys": True, "tag": "N"}, got
+        assert rig.probe("(v => root.find(v, 'objectName', 'vimTag').x)(%s)" % _first(ctl % "spin")) == 0
+        rig.type("0x")
+        rig.wait_for(lambda: _field(rig, ctl % "spin")["text"] == "234", 5, what="x in the number")
+        rig.key("Return")
+        rig.wait_probe(made + ".number", 234)
+
+        # (each key here comes from a keyboard of its own, which the window
+        # is without between two: the letter the cursor is on is kept, and
+        # is no letter further on)
+        rig.key("Escape")
+        rig.type("0")
+        rig.settle(0.2)
+        rig.type("x")
+        rig.wait_for(lambda: _field(rig, ctl % "spin")["text"] == "34", 5, what="x on the first digit")
+
+        # the box with a list: what is taken out stays out (the box fills
+        # in the rest of a word it knows as one types)
+        into("madeCombo", -20)
+        rig.key("End")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, ctl % "combo")["mode"] == "normal", 5, what="normal mode in the box")
+        rig.type("x")
+        rig.wait_for(lambda: _field(rig, ctl % "combo")["text"] == "alph", 5, what="x in the box")
+        rig.type("ccgamma")
+        rig.wait_for(lambda: _field(rig, ctl % "combo")["text"] == "gamma", 5, what="cc in the box")
+        rig.key("Return")
+        rig.wait_probe(made + ".word", "gamma")
+
+        # a row of a list
+        rows = _first(ctl % "rows")
+        at = rig.probe("root.spot(%s)" % rows)
+        rig.click(win["rect"][0] + at[0], win["rect"][1] + at[1])
+        rig.wait_for(lambda: _field(rig, ctl % "rows")["keys"], 5, what="the keys in the row")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, ctl % "rows")["mode"] == "normal", 5, what="normal mode in the row")
+        assert _field(rig, ctl % "rows")["text"] == "first row"
+        rig.type("0dw")
+        rig.key("Return")
+        rig.wait_probe(made + ".list", ["row", "second row"])
+
+        # a password: typed as ever, Escape or not
+        into("madeSecret")
+        rig.type("abc")
+        rig.key("Escape")
+        rig.type("dd")
+        rig.wait_probe(ctl % "secret" + ".text", "abcdd")
+        assert _field(rig, ctl % "secret")["mode"] == "insert"
+        assert rig.probe(_first(made + ".shown") + ".on") is False
+    finally:
+        rig.probe("(root.made.length && %s.destroy(), root.made = root.made.slice(0, -1), true)" % made)
+        log._shut(rig)
+
+
+def check_vim_leaves_the_switcher_its_escape_while_held(rig):
+    """Opened to be typed in, the switcher's line has the keys and the
+    first Escape stays in it; held on Alt+Tab, Escape leaves at once."""
+    rig.ipc("switcher", "open")
+    try:
+        rig.wait_probe("ShellState.switcherOpen", True)
+        rig.settle(1.0)
+        rig.type("zz")
+        rig.key("Escape")
+        rig.settle(0.4)
+        assert rig.probe("ShellState.switcherOpen") is True, "the first Escape shut the switcher"
+        rig.key("Escape")
+        rig.wait_probe("ShellState.switcherOpen", False)
+        rig.probe("(ShellState.switcher(1, true), true)")
+        rig.wait_probe("ShellState.switcherOpen", True)
+        rig.settle(1.0)
+        rig.key("Escape")
+        rig.wait_probe("ShellState.switcherOpen", False)
+    finally:
+        rig.ipc("switcher", "close")

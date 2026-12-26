@@ -16,6 +16,7 @@
 //                         handling should have it (all of insert mode but
 //                         Escape, Enter and Tab and Ctrl keys in normal mode,
 //                         and Escape in normal mode with nothing pending)
+//   resume(st, host)      the field has the keys again
 //   keyName(Q, e)         a Qt key event's Vim name
 //
 // The host (positions are offsets into text()): text() cursor()
@@ -409,7 +410,19 @@ function sync(st, host) {
     st.pos = s.start !== s.end ? s.start : host.cursor();
     if (st.mode === "visual" || st.mode === "vline")
         st.mode = "normal";
+    // (past the last letter is no place for the normal mode's cursor)
+    st.pos = clampNormal(host.text(), st.pos);
     st.want = -1;
+}
+// The field has the keys again. It lets go of its selection as it loses
+// them, which leaves its cursor at the selection's end, one past the letter
+// Vim's is on: the selection is put back.
+function resume(st, host) {
+    if (st.mode === "insert" || !st.shown)
+        return;
+    var s = host.selection();
+    if (s.start === s.end && host.cursor() === st.shown[1])
+        show(st, host);
 }
 function save(st, host) {
     st.undo.push({

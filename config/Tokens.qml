@@ -155,6 +155,10 @@ Singleton {
         readonly property int retract: 210 * speed
         // a bar popout coming out (it glitches on the way: see GlitchHit)
         readonly property int popout: 300 * speed
+        // the editor's bench out of the assistant's plate, and back in: a
+        // plate near the width of the screen, so it takes longer about it
+        // (its sound is timed to this: EditorBench)
+        readonly property int bench: 480 * speed
 
         // Motion is mechanical, not organic: things are driven, they don't
         // float. Each curve is a list of cubic segments (c1, c2, end).

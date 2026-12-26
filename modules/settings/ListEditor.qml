@@ -154,6 +154,14 @@ Item {
                     id: word
                     TextScroll {}
 
+                    Keys.forwardTo: [wordVim]
+
+                    VimField {
+                        id: wordVim
+
+                        px: n => Tokens.t(n)
+                    }
+
                     anchors.left: number.right
                     anchors.leftMargin: Tokens.t(10)
                     anchors.right: parent.right

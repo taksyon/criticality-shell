@@ -438,6 +438,8 @@ Item {
 
                         VimField {
                             id: searchVim
+
+                            out: root.isOpen
                         }
 
                         anchors.left: prompt.right

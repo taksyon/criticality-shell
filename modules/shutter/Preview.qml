@@ -2330,6 +2330,13 @@ Scope {
                             id: nameField
 
                             objectName: "saveAsName"
+
+                            Keys.forwardTo: [nameFieldVim]
+
+                            VimField {
+                                id: nameFieldVim
+                            }
+
                             anchors.left: nameLabel.right
                             anchors.leftMargin: Tokens.s(10)
                             anchors.right: parent.right

@@ -1149,6 +1149,12 @@ Item {
             id: input
             TextScroll {}
 
+            Keys.forwardTo: [inputVim]
+
+            VimField {
+                id: inputVim
+            }
+
             anchors.left: promptText.right
             anchors.leftMargin: Tokens.s(10)
             anchors.right: parent.right

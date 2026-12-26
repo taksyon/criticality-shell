@@ -583,6 +583,9 @@ Item {
 
     // ---- Vim keys (launcher.vimKeys) ----------------------------------
     readonly property bool vimKeys: Config.launcher.vimKeys
+    // Escape goes to a normal mode first: these keys', or those of every
+    // text field (windows.vimFields)
+    readonly property bool escapeNormal: vimKeys || (searchVim.on && searchVim.mode === "insert")
     // normal mode (else insert, typing on the line as usual)
     property bool vimNormal: false
     // normal mode, down in the results rather than on the line
@@ -1460,6 +1463,20 @@ Item {
                         objectName: "launcherLine"
                         TextScroll {}
 
+                        Keys.forwardTo: [searchVim]
+
+                        VimField {
+                            id: searchVim
+
+                            // its own Vim keys, when they are on
+                            off: root.vimKeys
+                            out: root.isOpen
+                            // the colour selector's Escape goes back to the plates
+                            passEscape: root.commanding && deck.picking
+                            // (as any other key in the line: it stays up)
+                            onTook: root.pinned = true
+                        }
+
                         anchors.left: prompt.right
                         anchors.leftMargin: Tokens.s(10)
                         anchors.right: count.left
@@ -1709,7 +1726,7 @@ Item {
                             font.weight: Font.Bold
                         }
                         Txt {
-                            text: root.racking ? (root.vimNormal ? "H J K L SELECT   I A EDIT   ↵ START   ESC ABORT" : "↑↓←→ SELECT   ↵ START   ^TAB PROGRAMS" + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")) : root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   " + root.action) + "   ESC ABORT" : root.commanding ? (root.vimKeys ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : "↑↓ SELECT   " + root.action + (root.vimKeys ? "   ESC NORMAL" : "   ESC ABORT")
+                            text: root.racking ? (root.vimNormal ? "H J K L SELECT   I A EDIT   ↵ START   ESC ABORT" : "↑↓←→ SELECT   ↵ START   ^TAB PROGRAMS" + (root.escapeNormal ? "   ESC NORMAL" : "   ESC ABORT")) : root.commanding && deck.picking ? (root.vimNormal ? "H L HUE   J K SAT   ⇧J K LEVEL   ↵ SET   ESC BACK" : deck.keys) : root.vimNormal ? (root.commanding && deck.view === "wallpaper" ? "H J K L SELECT   I A EDIT   ↵ APPLY" : root.commanding ? "J K SELECT   I A EDIT   L ↵ RUN" : "J K SELECT   I A EDIT   " + root.action) + "   ESC ABORT" : root.commanding ? (root.escapeNormal ? deck.keys.replace("ESC ABORT", "ESC NORMAL") : deck.keys) : "↑↓ SELECT   " + root.action + (root.escapeNormal ? "   ESC NORMAL" : "   ESC ABORT")
                             label: true
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.tiny

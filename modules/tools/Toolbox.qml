@@ -788,6 +788,14 @@ Item {
                         id: search
                         TextScroll {}
 
+                        Keys.forwardTo: [searchVim]
+
+                        VimField {
+                            id: searchVim
+
+                            out: root.isOpen && root.onClipboard
+                        }
+
                         anchors.left: prompt.right
                         anchors.leftMargin: Tokens.s(10)
                         anchors.right: parent.right

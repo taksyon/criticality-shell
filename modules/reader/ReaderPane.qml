@@ -272,6 +272,15 @@ Item {
                 id: box
 
                 objectName: "readerBox"
+
+                Keys.forwardTo: [boxVim]
+
+                VimField {
+                    id: boxVim
+
+                    px: n => Tokens.t(n)
+                }
+
                 x: Tokens.t(16)
                 y: Tokens.t(16)
                 width: editing.width - Tokens.t(32)

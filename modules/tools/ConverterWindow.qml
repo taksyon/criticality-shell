@@ -192,6 +192,13 @@ AppWindow {
                                     id: amount
 
                                     objectName: "converterValue"
+
+                                    Keys.forwardTo: [amountVim]
+
+                                    VimField {
+                                        id: amountVim
+                                    }
+
                                     anchors.fill: parent
                                     anchors.margins: Tokens.s(8)
                                     verticalAlignment: TextInput.AlignVCenter
@@ -352,6 +359,13 @@ AppWindow {
                                     id: when
 
                                     objectName: "converterWhen"
+
+                                    Keys.forwardTo: [whenVim]
+
+                                    VimField {
+                                        id: whenVim
+                                    }
+
                                     anchors.fill: parent
                                     anchors.margins: Tokens.s(8)
                                     verticalAlignment: TextInput.AlignVCenter

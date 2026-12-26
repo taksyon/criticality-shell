@@ -11,8 +11,14 @@ import "VimEdit.js" as VimEdit
 // keys themselves are in VimEdit.js. The field starts in insert mode, where
 // it is as it always was; Escape goes to normal mode, and a second Escape
 // does what the field's Escape did before. The mode shows as a tag in the
-// field's top right corner while it is not insert. Setting off: nothing
+// field's top right corner while it is not insert (one letter in a small
+// field, at the left where the text keeps to the right). Setting off, in a
+// field that is not typed in (readOnly) or one that hides what is typed (a
+// password, which must not go into the register the fields share): nothing
 // taken, nothing shown.
+//
+// Every field a person types in has one: check_vim_fields.py fails on a
+// field with neither this nor a line in its list of exceptions.
 Item {
     id: root
 
@@ -22,7 +28,15 @@ Item {
     // the field's window's px (Tokens.s or Tokens.t)
     property var px: n => Tokens.s(n)
 
-    readonly property bool on: Config.windows.vimFields
+    readonly property bool on: Config.windows.vimFields && !off && !field.readOnly && (field.echoMode ?? TextInput.Normal) === TextInput.Normal
+    // Vim keys of the field's own stand in for these (the launcher's)
+    property bool off: false
+    // For a field on a plate, whether the plate is out: put away, it is back
+    // in insert mode at once (one brought out again before it was all the way
+    // in never stopped being visible)
+    property bool out: true
+    onOutChanged: if (!out)
+        reset()
     // The field's own Escape is wanted at once (it answers a question,
     // puts a sheet away): insert mode lets it by, and stays insert
     property bool passEscape: false
@@ -30,6 +44,11 @@ Item {
     property string mode: "insert"
     property string pending: ""
     property var st: VimEdit.create()
+    // How an edit is made, for a field in something that answers each change
+    // of its text with one of its own (SetCombo's filling in of a word)
+    property var quietly: edit => edit()
+    // a key Vim took, which the field's own handlers never see
+    signal took
 
     anchors.fill: field
 
@@ -49,12 +68,12 @@ Item {
                 f.deselect();
                 f.cursorPosition = p;
             },
-            replace: (s, e, t) => {
-                if (e > s)
-                    f.remove(s, e);
-                if (t !== "")
-                    f.insert(s, t);
-            }
+            replace: (s, e, t) => root.quietly(() => {
+                    if (e > s)
+                        f.remove(s, e);
+                    if (t !== "")
+                        f.insert(s, t);
+                })
         };
     }
 
@@ -97,6 +116,10 @@ Item {
             if (!root.field.visible)
                 root.reset();
         }
+        function onActiveFocusChanged(): void {
+            if (root.field.activeFocus && root.mode !== "insert")
+                VimEdit.resume(root.st, root.host());
+        }
     }
 
     Keys.onPressed: event => {
@@ -110,16 +133,28 @@ Item {
             return;
         }
         event.accepted = name !== "" && root.feed(name);
+        if (event.accepted)
+            root.took();
     }
 
     // the mode, as Vim's status line has it, in a small lit tag
     Rectangle {
+        id: tag
+
         objectName: "vimTag"
 
+        // a number's box or a tab's name: the whole word would cover it
+        readonly property bool small: root.width < root.px(140)
+        readonly property bool atLeft: root.field.horizontalAlignment === TextInput.AlignRight
+        // a box of lines longer than the well it scrolls in: the tag stays
+        // in sight, not at the top of the text
+        readonly property var well: root.field.lineCount !== undefined ? root.field.parent?.parent : null
+        readonly property real scrolled: visible && well?.contentY !== undefined ? well.contentY - root.field.y : 0
+
         visible: root.on && root.mode !== "insert"
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: root.px(2)
+        x: atLeft ? 0 : root.width - width - root.px(2)
+        // (a line no higher than its text has no room for the margin)
+        y: Math.max(0, Math.min(root.height - height, Math.max(0, scrolled) + root.px(2)))
         width: tagText.implicitWidth + root.px(10)
         height: tagText.implicitHeight + root.px(2)
         color: Colours.alpha(Colours.crust, 0.85)
@@ -136,7 +171,7 @@ Item {
 
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: root.px(1)
-            text: (root.mode === "normal" ? "NORMAL" : root.mode === "visual" ? "VISUAL" : "V-LINE") + (root.pending !== "" ? " " + root.pending : "")
+            text: (tag.small ? (root.mode === "normal" ? "N" : root.mode === "visual" ? "V" : "L") : root.mode === "normal" ? "NORMAL" : root.mode === "visual" ? "VISUAL" : "V-LINE") + (root.pending !== "" ? " " + root.pending : "")
             color: root.mode === "normal" ? Colours.displayCoolant : Colours.displayHazard
             font.pixelSize: Tokens.font.tiny
             font.letterSpacing: Tokens.font.tracking

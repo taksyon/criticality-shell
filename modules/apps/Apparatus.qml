@@ -387,6 +387,16 @@ Item {
                             id: search
                             TextScroll {}
 
+                            Keys.forwardTo: [searchVim]
+
+                            VimField {
+                                id: searchVim
+
+                                out: root.isOpen
+                                // (Escape puts the order's menu away, the first time)
+                                passEscape: root.sortOpen
+                            }
+
                             anchors.left: prompt.right
                             anchors.leftMargin: Tokens.s(8)
                             anchors.right: parent.right

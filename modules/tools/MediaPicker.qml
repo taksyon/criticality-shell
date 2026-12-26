@@ -134,6 +134,12 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 400`, "media-list
 
                 TextScroll {}
 
+                Keys.forwardTo: [pathVim]
+
+                VimField {
+                    id: pathVim
+                }
+
                 anchors.fill: parent
                 anchors.leftMargin: Tokens.s(10)
                 anchors.rightMargin: Tokens.s(10)

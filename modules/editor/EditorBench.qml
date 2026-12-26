@@ -47,6 +47,13 @@ Item {
     readonly property bool out: Config.editor.enabled && assistant.benchOut && assistant.isOpen && assistant.reveal > 0.99 && benchW > Tokens.s(200)
     // 0 in .. 1 out
     property real reveal: out ? 1 : 0
+    // how far out it is drawn. The plate goes back in sooner than the bench
+    // would by itself: going in under it, the bench is in no later
+    readonly property real shown: assistant.isOpen ? reveal : Math.min(reveal, assistant.reveal)
+    // The servo curve is home at three fifths of the stroke and only settles
+    // after, and tray-out's click is 200 ms into the sound (at its own
+    // speed): how long the sound waits, to click as the bench is home
+    readonly property int soundWait: Math.max(0, Math.round(Tokens.anim.bench * 0.61 - 200 / Sounds.speed))
 
     property bool engaged: false
     readonly property bool wantsKeyboard: out && engaged
@@ -65,7 +72,7 @@ Item {
 
     Behavior on reveal {
         Anim {
-            duration: Tokens.anim.normal
+            duration: Tokens.anim.bench
         }
     }
     onOutChanged: {
@@ -73,7 +80,10 @@ Item {
             Procedures.started = true;
         else
             engaged = false;
-        Sounds.move(out ? "tray-out" : "tray-in");
+        // (put away again before the click: it is not heard on the way in)
+        Sounds.stop(out ? "tray-in" : "tray-out");
+        // (tray-in runs from the first moment, its clunk well after)
+        Sounds.move(out ? "tray-out" : "tray-in", 1, out ? soundWait : 0);
     }
 
     // the assistant's box to type in took the keys
@@ -105,10 +115,10 @@ Item {
 
         x: Math.min(bench.freeEdge + bench.rim, bench.assistant.frameEdge) - width
         y: bench.assistant.plateY
-        width: (bench.benchW + bench.rim) * bench.reveal
+        width: (bench.benchW + bench.rim) * bench.shown
         height: bench.assistant.bodyHeight + bench.assistant.gusset * 2
         clip: true
-        visible: bench.reveal > 0
+        visible: bench.shown > 0
 
         MachinedPlate {
             id: plate
@@ -151,7 +161,7 @@ Item {
                     anchors.fill: parent
                     objectName: "bench:" + bench.screenName
                     // claimed once it is out, held until it is all the way in
-                    wanted: bench.out || (seat.holds && bench.reveal > 0)
+                    wanted: bench.out || (seat.holds && bench.shown > 0)
                     keys: bench.engaged
                     margin: 0
                 }
