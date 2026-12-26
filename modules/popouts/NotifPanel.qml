@@ -90,6 +90,7 @@ Panel {
                         Notifs.swipeDone();
                         swiping = false;
                         travel = width;
+                        Sounds.play("dismiss");
                         Notifs.dismiss(modelData);
                     }
                 }

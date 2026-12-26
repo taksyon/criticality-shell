@@ -97,6 +97,7 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.SizeVerCursor
             onPressed: mouse => {
+                Sounds.play("tick");
                 fromY = mapToItem(null, mouse.x, mouse.y).y;
                 fromH = root.height;
             }

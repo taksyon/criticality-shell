@@ -221,7 +221,10 @@ Item {
             function put(m): void {
                 root.put(root.hue, root.saturation, rod.height > 2 ? 1 - (m.y - root.bezel - 1) / (rod.height - 2) : root.level);
             }
-            onPressed: m => put(m)
+            onPressed: m => {
+                Sounds.play("tick");
+                put(m);
+            }
             onPositionChanged: m => {
                 if (pressed)
                     put(m);

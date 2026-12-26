@@ -748,7 +748,10 @@ Item {
                 }
             }
             onExited: root.trace = null
-            onDoubleClicked: root.home()
+            onDoubleClicked: {
+                Sounds.play("reset");
+                root.home();
+            }
             onWheel: event => {
                 const turn = event.angleDelta.y / 120;
                 if (turn !== 0)

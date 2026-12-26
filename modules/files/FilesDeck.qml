@@ -139,7 +139,10 @@ Rectangle {
             anchors.fill: parent
             enabled: root.duration > 0
             cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: mouse => root.player.play(root.duration * Math.max(0, Math.min(1, mouse.x / width)))
+            onClicked: mouse => {
+                Sounds.play("tape-seek");
+                root.player.play(root.duration * Math.max(0, Math.min(1, mouse.x / width)));
+            }
         }
     }
     Txt {

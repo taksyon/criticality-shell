@@ -1052,6 +1052,8 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onEntered: root.current = tk.index
+            onPressed: Sounds.play("key-down")
+            onReleased: Sounds.play("key-up")
             onClicked: root.launch(tk.index)
         }
     }

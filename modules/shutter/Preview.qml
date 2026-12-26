@@ -1479,6 +1479,7 @@ Scope {
                                 }
 
                                 onPressed: mouse => {
+                                    Sounds.play("tick");
                                     root.holdWheel(true);
                                     turnTo(mouse.x, mouse.y);
                                 }
@@ -1534,6 +1535,7 @@ Scope {
                                 }
 
                                 onPressed: mouse => {
+                                    Sounds.play("tick");
                                     root.holdWheel(true);
                                     setTo(mouse.x);
                                 }

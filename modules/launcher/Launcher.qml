@@ -1158,10 +1158,11 @@ Item {
             onReleased: {
                 if (moved)
                     root.endDrag(Date.now() - lastT > 120 ? 0 : velocity);
-                else if (root.isOpen && !root.pinned)
+                else if (root.isOpen && !root.pinned) {
                     // up on hover: a click keeps it up rather than shutting it
+                    Sounds.play("tick");
                     root.pinned = true;
-                else if (!root.surfaced?.())
+                } else if (!root.surfaced?.())
                     root.toggle();
                 moved = false;
             }

@@ -382,6 +382,7 @@ Item {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: m => {
+                    Sounds.play("tick");
                     const row = Math.floor(m.y / strip.height * pane.model.rows);
                     view.positionViewAtIndex(Math.max(0, Math.min(pane.model.rows - 1, row - 3)), ListView.Beginning);
                     pane.focusView();

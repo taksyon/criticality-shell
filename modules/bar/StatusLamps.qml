@@ -248,7 +248,10 @@ Item {
                 text: Hypr.submap.toUpperCase().slice(0, 4)
                 lit: true
                 lampColour: Colours.coolant
-                onClicked: Hypr.leaveSubmap()
+                onClicked: {
+                    Sounds.play("lever-off");
+                    Hypr.leaveSubmap();
+                }
                 onHoveredChanged: if (hovered)
                     root.hover("", null)
             }
@@ -279,12 +282,13 @@ Item {
                     // wide: left opens the panel, middle mutes the output
                     if (root.clicks && m.button === Qt.LeftButton)
                         root.popouts.openPinned("audio", audioLamp);
-                    else if (root.clicks && m.button === Qt.MiddleButton && output)
+                    else if (output && m.button === (root.clicks ? Qt.MiddleButton : Qt.LeftButton)) {
+                        Sounds.play(Audio.muted ? "lever-on" : "lever-off");
                         Audio.toggleMute();
-                    else if (m.button !== Qt.LeftButton || !output)
+                    } else {
+                        Sounds.play(Audio.sourceMuted ? "lever-on" : "lever-off");
                         Audio.toggleSourceMute();
-                    else
-                        Audio.toggleMute();
+                    }
                 }
                 onWheel: w => {
                     if (!Config.bar.scroll.volume || !output)
@@ -345,8 +349,10 @@ Item {
                 onClicked: m => {
                     if (root.clicks && m.button === Qt.LeftButton)
                         root.popouts.openPinned("bluetooth", btLamp);
-                    else if (adapter && (!root.clicks || m.button === Qt.RightButton))
+                    else if (adapter && (!root.clicks || m.button === Qt.RightButton)) {
+                        Sounds.play(adapter.enabled ? "lever-off" : "lever-on");
                         Radios.setBluetooth(!adapter.enabled);
+                    }
                 }
                 onHoveredChanged: if (hovered)
                     root.hover("bluetooth", btLamp)
@@ -371,6 +377,7 @@ Item {
                         root.popouts.close();
                         ShellState.logRequested(true);
                     } else {
+                        Sounds.play(Notifs.silenced ? "lever-on" : "lever-off");
                         Notifs.setSilenced(!Notifs.silenced);
                     }
                 }
@@ -403,8 +410,10 @@ Item {
                 onClicked: m => {
                     if (m.button === Qt.LeftButton)
                         root.popouts.openPinned("updates", updLamp);
-                    else
+                    else {
+                        Sounds.play("tick");
                         Updates.check();
+                    }
                 }
                 onHoveredChanged: if (hovered)
                     root.hover("updates", updLamp)
@@ -422,8 +431,10 @@ Item {
                 onClicked: m => {
                     if (m.button === Qt.LeftButton)
                         root.popouts.openPinned("drives", drivesLamp);
-                    else
+                    else {
+                        Sounds.play("tick");
                         Drives.refresh();
+                    }
                 }
                 onHoveredChanged: if (hovered)
                     root.hover("drives", drivesLamp)
@@ -464,8 +475,10 @@ Item {
                     onClicked: m => {
                         if (m.button === Qt.LeftButton)
                             root.popouts.openPinned("lamps", scriptLamp);
-                        else
+                        else {
+                            Sounds.play("dismiss");
                             Lamps.clear(modelData.key);
+                        }
                     }
                     onHoveredChanged: if (hovered)
                         root.hover("lamps", scriptLamp)

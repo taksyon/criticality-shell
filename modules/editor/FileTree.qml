@@ -352,8 +352,10 @@ FocusScope {
             return;
         if (r.dir)
             toggleDir(r.path);
-        else
+        else {
+            Sounds.play("tick");
             openFile(r.path);
+        }
     }
     function up(): void {
         if (root !== "/") {
@@ -908,6 +910,9 @@ FocusScope {
                         tree.span(row.index);
                     else if (!tree.chosen[row.path])
                         tree.chosen = {};
+                    // (one that opens at a click sounds as it opens)
+                    if (!tree.singleClick && tree.current !== row.index && !(row.dir && mouse.x < glyph.x))
+                        Sounds.play("tick");
                     tree.current = row.index;
                     const p = mapToItem(tree, mouse.x, mouse.y);
                     ghost.x = p.x - ghost.width / 2;

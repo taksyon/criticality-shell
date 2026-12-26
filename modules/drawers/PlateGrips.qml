@@ -76,6 +76,7 @@ Item {
             }
 
             onPressed: mouse => {
+                Sounds.play("tick");
                 from = along(mouse);
                 start = across ? root.spec.width : root.spec.height;
                 PlateSizes.held = root.entry.key;

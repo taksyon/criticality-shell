@@ -1735,12 +1735,20 @@ FocusScope {
     Shortcut {
         sequence: "Ctrl+Shift+E"
         enabled: pane.keysOn && pane.visible
-        onActivated: pane.showTree()
+        onActivated: {
+            if (!pane.treeShown)
+                Sounds.play("tick");
+            pane.showTree();
+        }
     }
     Shortcut {
         sequence: "Ctrl+Shift+F"
         enabled: pane.keysOn && pane.visible
-        onActivated: pane.searchFolder()
+        onActivated: {
+            if (!pane.treeShown)
+                Sounds.play("tick");
+            pane.searchFolder();
+        }
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -2403,6 +2411,7 @@ FocusScope {
                 hoverEnabled: true
                 cursorShape: Qt.SizeHorCursor
                 onPressed: mouse => {
+                    Sounds.play("tick");
                     fromX = mapToItem(null, mouse.x, mouse.y).x;
                     fromW = treeColumn.width;
                 }

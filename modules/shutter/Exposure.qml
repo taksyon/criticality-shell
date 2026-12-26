@@ -419,6 +419,7 @@ PanelWindow {
             }
             onPressed: mouse => {
                 if (mouse.button === Qt.RightButton) {
+                    Sounds.play("dismiss");
                     win.shutter.disarm();
                     return;
                 }

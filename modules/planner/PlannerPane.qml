@@ -510,8 +510,10 @@ Item {
 
                 onWheel: e => {
                     const n = Scroll.notches(monthWheel, e, false);
-                    if (n !== 0)
+                    if (n !== 0) {
+                        Sounds.play("tick");
                         root.stepMonth(-n);
+                    }
                 }
             }
         }

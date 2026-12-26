@@ -197,8 +197,11 @@ Item {
         onPressed: m => {
             if (Math.hypot(m.x - root.cx, m.y - root.cy) > root.reach + root.bezel)
                 m.accepted = false;
-            else
+            else {
+                // taken hold of (the colour under it says the rest)
+                Sounds.play("tick");
                 put(m);
+            }
         }
         onPositionChanged: m => {
             if (pressed)

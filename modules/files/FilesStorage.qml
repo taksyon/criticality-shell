@@ -268,7 +268,10 @@ Rectangle {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Storage.show(disk.mount.target)
+                onClicked: {
+                    Sounds.play("tick");
+                    Storage.show(disk.mount.target);
+                }
             }
         }
     }

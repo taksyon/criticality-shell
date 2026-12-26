@@ -291,7 +291,10 @@ printf "%s %s\\n%s\\n" "$pages" "$p" "$out"
         height: root.headHeight
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.fold()
+        onClicked: {
+            Sounds.play("tick");
+            root.fold();
+        }
 
         Txt {
             objectName: "filesPreviewTitle"

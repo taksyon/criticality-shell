@@ -74,9 +74,10 @@ PanelWindow {
             const ctrl = event.modifiers & Qt.ControlModifier;
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 Polkit.submit();
-            else if (event.key === Qt.Key_Escape)
+            else if (event.key === Qt.Key_Escape) {
+                Sounds.play("dismiss");
                 Polkit.cancel();
-            else if (ctrl && (event.key === Qt.Key_U || event.key === Qt.Key_Backspace))
+            } else if (ctrl && (event.key === Qt.Key_U || event.key === Qt.Key_Backspace))
                 Polkit.clear();
             else if (event.key === Qt.Key_Backspace)
                 Polkit.backspace();

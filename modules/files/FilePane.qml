@@ -1554,6 +1554,8 @@ Item {
                         pane.setChosen({});
                     pane.anchor = i;
                 }
+                if (pane.current !== i)
+                    Sounds.play("tick");
                 pane.current = i;
                 pane.sync();
             }
@@ -1576,8 +1578,10 @@ Item {
             onDoubleTapped: (eventPoint, button) => {
                 if (button !== Qt.LeftButton || (downMods & (Qt.ControlModifier | Qt.ShiftModifier)))
                     return;
-                if (pane.rowAt(downOn))
-                    pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
+                if (!pane.rowAt(downOn))
+                    return;
+                Sounds.play("tick");
+                pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
             }
         }
         // a pull with the mouse: what is picked, carried
@@ -1662,12 +1666,15 @@ Item {
                     }
                     if (pane.nChosen > 0)
                         pane.toggle(r.path);
+                    if (pane.current !== i)
+                        Sounds.play("tick");
                     pane.current = i;
                     pane.anchor = i;
                     pane.sync();
                 }
                 onDoubleTapped: {
                     if (pane.rowAt(pane.indexAtPoint(downAt.x, downAt.y))) {
+                        Sounds.play("tick");
                         pane.setChosen({});
                         pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
                     }

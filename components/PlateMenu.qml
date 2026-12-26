@@ -71,6 +71,11 @@ Item {
         else if (r.y + r.height > view.contentY + view.height)
             view.contentY = r.y + r.height - view.height;
     }
+    // a row taken, by the pointer or the keys: it clicks as a menu's does
+    function take(i: int): void {
+        Sounds.play("key-down", 0.7);
+        picked(i);
+    }
     function keyPressed(event: var): bool {
         if (!visible)
             return false;
@@ -93,7 +98,7 @@ Item {
         case Qt.Key_Return:
         case Qt.Key_Enter:
             if (pickable(current))
-                picked(current);
+                take(current);
             break;
         case Qt.Key_Escape:
             dismissed();
@@ -260,7 +265,7 @@ Item {
                             enabled: row.ok
                             hoverEnabled: true
                             onEntered: root.current = row.index
-                            onClicked: root.picked(row.index)
+                            onClicked: root.take(row.index)
                         }
                     }
                 }

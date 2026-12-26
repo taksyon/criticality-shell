@@ -369,7 +369,10 @@ Item {
                         // the glass swallows clicks meant for the reels
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: root.selecting = false
+                            onClicked: {
+                                Sounds.play("tick");
+                                root.selecting = false;
+                            }
                         }
 
                         Txt {
@@ -523,7 +526,10 @@ Item {
 
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: root.listing = false
+                            onClicked: {
+                                Sounds.play("tick");
+                                root.listing = false;
+                            }
                         }
 
                         Txt {

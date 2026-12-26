@@ -334,6 +334,10 @@ Item {
             return;
         if (index >= 0)
             currentIndex = index;
+        // taken, as a row of the programs is. (A wallpaper sounds as it
+        // comes up, and the log's two lines as they go in, below)
+        if (r === "pick" || !["wallpaper", "log", "wo"].includes(view))
+            Sounds.play("key-down", 0.7);
         if (r === "pick")
             complete(":wallpaper colour ");
         else if (view === "wallpaper" && isFlat(r))
