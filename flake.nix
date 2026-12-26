@@ -1,4 +1,6 @@
 # flake.nix
+# The shell's package, its two Hyprland plugins, the NixOS and Home Manager
+# modules, and the rig's shell.
 {
   description = "Criticality: a reactor-control-room status bar for Hyprland, built on Quickshell";
 

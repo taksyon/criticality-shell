@@ -1,4 +1,6 @@
 # nix/hm-module.nix
+# The Home Manager module, `programs.criticality-shell`: the shell, its
+# settings, its Lua helper for Hyprland and the two Hyprland plugins.
 self:
 {
   config,
@@ -72,14 +74,19 @@ in
         type = lib.types.nullOr lib.types.package;
         # the flake's input where there is one; imported without the flake
         # (from a submodule, say), the commit hyprshapes.nix pins
+        # Built against the Hyprland `package` is, so that a config which
+        # overrides that one alone gets a hyprshapes that loads
         default = pkgs.callPackage ./hyprshapes.nix (
-          lib.optionalAttrs (self ? inputs.hyprshapes) { hyprshapesSource = self.inputs.hyprshapes; }
+          {
+            hyprland = cfg.hyprland.plugin.package.hyprland or pkgs.hyprland;
+          }
+          // lib.optionalAttrs (self ? inputs.hyprshapes) { hyprshapesSource = self.inputs.hyprshapes; }
         );
         defaultText = lib.literalExpression "pkgs.callPackage <criticality-shell>/nix/hyprshapes.nix { }";
         description = ''
           The [hyprshapes](https://github.com/taksyon/hyprshapes) plugin, for
-          the shell's shaped windows, built against the Hyprland the session
-          runs as `package` is. `null` where you load hyprshapes yourself
+          the shell's shaped windows. The default is built against the same
+          Hyprland as `package`. `null` where you load hyprshapes yourself
           (with hyprpm, say: it must not be loaded twice) or want no shapes.
         '';
       };

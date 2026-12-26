@@ -16,11 +16,13 @@ and what Hyprland draws (Hyprland, the plugin) are not tested here: the
 rig has neither (hyprland-plugin/tests/vm does it in a VM). Without a rig:
 hypr/criticality.lua read as Hyprland does, over and over, against a
 stand-in for `hl` (which plugins it names, what it leaves out while
-hyprshapes isn't there), and the two pins of hyprshapes agree."""
+hyprshapes isn't there), the two pins of hyprshapes agree, and the Home
+Manager module builds it against the Hyprland the shell's plugin has."""
 
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -421,3 +423,34 @@ def check_hyprshapes_pins_agree():
         locked = json.load(f)["nodes"]["hyprshapes"]["locked"]
     assert re.search(r'rev = "([0-9a-f]+)"', nix).group(1) == locked["rev"], locked
     assert re.search(r'hash = "([^"]+)"', nix).group(1) == locked["narHash"], locked
+
+
+@static
+def check_hyprshapes_is_built_for_the_plugins_hyprland():
+    """nix/hm-module.nix: hyprshapes is built against the Hyprland
+    `hyprland.plugin.package` was, so a config that overrides only that one
+    (a Hyprland from elsewhere) has no second plugin that refuses to load;
+    from the flake's input where there is one. The module's option is read
+    with stand-ins for lib and pkgs: nothing is built or fetched."""
+    if not shutil.which("nix-instantiate"):
+        raise Skip("no nix-instantiate")
+    expr = """
+      let
+        lib = { mkOption = o: o; mkEnableOption = d: d; optionalAttrs = c: a: if c then a else { }; };
+        pkgs = { hyprland = "pkgs"; callPackage = _: args: args; };
+        ask = self: package: (import %s self {
+          inherit lib pkgs;
+          config.programs.criticality-shell.hyprland.plugin.package = package;
+        }).options.programs.criticality-shell.hyprland.plugin.hyprshapes.default;
+      in [
+        (ask { } { hyprland = "pkgs"; })
+        (ask { } { hyprland = "other"; })
+        (ask { } { })
+        (ask { inputs.hyprshapes = "input"; } { hyprland = "other"; })
+      ]
+    """ % os.path.join(REPO, "nix", "hm-module.nix")
+    r = subprocess.run(["nix-instantiate", "--eval", "--strict", "--json", "--expr", expr], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [{"hyprland": "pkgs"}, {"hyprland": "other"}, {"hyprland": "pkgs"},
+                                    {"hyprland": "other", "hyprshapesSource": "input"}], r.stdout

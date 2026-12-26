@@ -10,7 +10,7 @@ laid out; `grep -i <word> docs/map.md` finds the file a thing lives in.
 
 The top of the tree.
 
-- `flake.nix`: the Hyprland plugin that gives windows their shapes; the same commit as nix/hyprshapes.nix pins for configs that don't see these inputs
+- `flake.nix`: The shell's package, its two Hyprland plugins, the NixOS and Home Manager modules, and the rig's shell
 - `shell.qml`: Criticality shell: a Quickshell status bar in the Criticality palette, after Caelestia's bar and the Criticality boot sequence
 
 ## config
@@ -752,7 +752,7 @@ The shell's own Hyprland plugin (SCRAM close, focus and palm guards).
 
 The package, the NixOS and Home Manager modules, the rig's shell.
 
-- `hm-module.nix`: the flake's input where there is one; imported without the flake (from a submodule, say), the commit hyprshapes.nix pins
+- `hm-module.nix`: The Home Manager module, `programs.criticality-shell`: the shell, its settings, its Lua helper for Hyprland and the two Hyprland plugins
 - `hyprland-plugin.nix`: criticality-scram, the shell's Hyprland plugin (hyprland-plugin/: the SCRAM close, focus and palm guards; window shapes are hyprshapes.nix), built ...
 - `hyprshapes.nix`: hyprshapes, the Hyprland plugin that gives windows their shapes (github.com/taksyon/hyprshapes), built against the `hyprland` it is given, as ...
 - `local.nix`: package.nix, built from this checkout instead of the GitHub release: pkgs.callPackage ./nix/local.nix { }
