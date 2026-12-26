@@ -40,16 +40,16 @@ LENGTH = 6.0
 
 
 def _media_tool(rig, name):
-    """ffmpeg or ffprobe: the shell's own (on its package's PATH), else
-    one on PATH."""
+    """ffmpeg or ffprobe as the shell finds it: on PATH, else the package's
+    own, which its wrapper puts after PATH."""
+    found = shutil.which(name, path=rig.env()["PATH"])
+    if found:
+        return found
     with open(os.path.join(rig.pkg, "libexec", "crit-shell")) as f:
         for d in re.findall(r"/nix/store/[^:'\"\s]*/bin", f.read()):
             if os.access(os.path.join(d, name), os.X_OK):
                 return os.path.join(d, name)
-    found = shutil.which(name)
-    if not found:
-        raise Skip("no %s, in the package or on PATH" % name)
-    return found
+    raise Skip("no %s, on PATH or in the package" % name)
 
 
 def _home(rig):
