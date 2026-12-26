@@ -1,0 +1,55 @@
+<!-- hypr/tests/README.md -->
+# The restart, tried on a real Hyprland
+
+`hypr/restart.sh` and its stand-ins (`hypr/standins/`) move windows about
+inside the compositor, which the rig's fake Hyprland cannot show. This
+suite runs them in a Hyprland inside a QEMU virtual machine, in the Nix
+build sandbox. Nothing is started on your machine but `nix build`, and
+nothing here talks to the Hyprland you are sitting in. It needs `/dev/kvm`.
+What needs no Hyprland (when the script takes stand-ins, in what order, the
+setting, two restarts at once) is in the rig:
+`tools/rig/run 'restart_script*'`.
+
+```bash
+hypr/tests/run.sh --flake ~/nixos --host myhost --sections tiled,several
+```
+
+`--flake` and `--host` name a NixOS configuration: the suite tests with its
+Hyprland and Quickshell. It tests the working tree (files git tracks; `git
+add` a new one), or HEAD with `--committed`. A section takes 15 to 60
+seconds, so give two or three to a run and start two runs side by side
+rather than all of them in one (about 8 minutes). The results go to a new
+directory that is printed at the end: `results-summary.txt` with a line a
+check, the pictures that differed, and Hyprland's log. Exit status 1 is a
+failed check, 2 a run that did not get to its end.
+
+In the shell's place a small one is restarted (`shell.qml`): a bar, and app
+windows as the section wants them. Terminals beside them are the neighbours
+that must not move. While the script runs, `watch.py` takes every change of
+every window's box, and a picture of the screen over and over. A check
+fails if a window had more than one place, if a neighbour was ever told
+another size, or if any picture is neither the first nor the last one (a
+handful of px of blur aside).
+
+| Section | What stands |
+| --- | --- |
+| `tiled` | one window among tiles, and that it is never away |
+| `several` | three that come back out of order, one by one |
+| `float` | floating ones between other programs', one pinned: the order too |
+| `full` | fullscreen, maximised, a floating one fullscreen |
+| `spaces` | other and special workspaces, a named one, a second monitor |
+| `group` | in a group: in front, behind, in a locked one |
+| `keys` | typing all through it reaches nobody else, or whom it was for |
+| `reload` | a config reload at each stage |
+| `fail` | no new shell, a window that does not come, the script or the stand-ins killed |
+| `plain` | nothing to stand in for, turned off, animations off, two at once |
+| `lock` | under a lock screen |
+| `rule` | the shell has a rule of its own for the window (`Hypr.comeBackRule`) |
+| `layouts` | master and scrolling, and scales 1 and 1.25 (all else is at 1.6) |
+| `time` | how long it takes with and without (notes, no check) |
+| `real` | by name only: the shell itself, built from the tree, with the assistant's window |
+| `conf` | by name only, on its own: `hyprland.conf` in place of the Lua config |
+
+What it cannot say: how long it takes on a real GPU (the VM draws in
+software, and is several times slower), what the plugin's window shapes
+look like on a stand-in, and anything about a screen's real vblank.

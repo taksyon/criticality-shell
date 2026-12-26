@@ -21,6 +21,9 @@
 //   CRITICALITY_STANDINS_FOR=pid  the script that runs this: soon after it
 //                               has gone they go
 //   CRITICALITY_STANDINS_LOCKED=1  the screen is locked: no pictures
+//   CRITICALITY_STAND_INS_SETTLE=ms  how long a new window gets to draw
+//                               itself behind its stand-in (standins.lua's
+//                               SETTLE), for a machine too slow for that
 //
 // As little as can be is imported: it must be up in no time.
 import QtQuick
@@ -34,12 +37,14 @@ ShellRoot {
 
     // how long to live whatever happens: longer than restart.sh waits for
     // the new shell, which tells them to go
-    readonly property int life: 25000
-    // the longest to wait for the pictures
-    readonly property int patience: 1500
+    readonly property int life: 22000 + 2 * patience
+    // the longest to wait for the pictures: half of what restart.sh waits
+    // for all of it
+    readonly property int patience: (Number(Quickshell.env("CRITICALITY_STAND_INS_WAIT") ?? 0) || 3) * 500
     readonly property string lua: `dofile("${Quickshell.shellPath("standins.lua")}")`
     readonly property var pids: (Quickshell.env("CRITICALITY_STANDINS") ?? "").split(/\s+/).map(Number).filter(p => p > 0)
     readonly property bool locked: Quickshell.env("CRITICALITY_STANDINS_LOCKED") === "1"
+    readonly property int settle: Number(Quickshell.env("CRITICALITY_STAND_INS_SETTLE") ?? 0) || 0
 
     // no pictures: a plain surface holds each place
     property bool plain: locked
@@ -61,7 +66,7 @@ ShellRoot {
     }
     function hold(): void {
         const slots = windows.map(w => "{" + Object.keys(w).map(k => `${k} = ${typeof w[k] === "string" ? quoted(w[k]) : w[k]}`).join(", ") + "}");
-        holding.exec(["hyprctl", "eval", `${lua}.hold({ pid = ${Quickshell.processId}, pids = { ${pids.join(", ")} }, life = ${life}, drawn = { ${drawn.join(", ")} }, locked = ${locked}, slots = { ${slots.join(", ")} } })`]);
+        holding.exec(["hyprctl", "eval", `${lua}.hold({ pid = ${Quickshell.processId}, pids = { ${pids.join(", ")} }, life = ${life}, drawn = { ${drawn.join(", ")} }, locked = ${locked}, settle = ${settle > 0 ? settle : "nil"}, slots = { ${slots.join(", ")} } })`]);
     }
     // (the result itself is kept: the image goes with it)
     function picture(n: int, result: var): void {
