@@ -33,7 +33,8 @@ ShellRoot {
         // the same session, recovery copies and trusted folders
         if (!CoreLink.supervised) {
             Logger.error("editor", "the editor's process is the shell's to start: set editor.ownProcess, restart the shell and open the editor");
-            Qt.exit(1);
+            // (not from here: the root is still being made)
+            Qt.callLater(Qt.exit, 1);
             return;
         }
         CoreLink.busy = () => Files.busy !== "" || (Procedures.pane?.busy() ?? false);

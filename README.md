@@ -232,7 +232,8 @@ flicker of bad signal before they lock on.
   beside the conversation in the assistant's window, a right-click menu
   on the text, a search across the folder's files and a split showing two
   files side by side, or one file twice with a cursor in each; it
-  can hold its text while you resize it and re-wrap once you stop.
+  can hold its text while you resize it and re-wrap once you stop, and run
+  in a process of its own, so it can't hold the bar up (off by default).
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays
   out replies, with an EDIT toggle to a plain text box, SAVE and REVERT;

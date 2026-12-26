@@ -7,11 +7,12 @@ time its window is opened, hides its window when you close it, and lets
 it end after a long idle. This page is for whoever moves an app, or
 changes the ground they stand on.
 
-Nothing has moved yet: no entry of `services/ShellApps.qml` has a
-`process`. The grapher has a root (`apps/grapher/`) as the rig's test app
+The text editor can run so, with `editor.ownProcess` on (off by default:
+its entry of `services/ShellApps.qml` has a `process` only then). See [The
+editor](#the-editor). The grapher has a root (`apps/grapher/`) as the rig's test app
 (`tools/rig/checks/check_app_process.py`): the package leaves it out and
 the shell's own grapher is in the core. Only the big windows are to move
-(the editor, later the assistant's window); small tools stay in the core.
+(later the assistant's window); small tools stay in the core.
 
 ## The parts
 
@@ -81,7 +82,12 @@ PSS. `check_app_memory_and_start` prints these numbers on each run.
   on its way has the old number and is dropped.
 - Hidden, the app stays loaded for `windows.keepAlive` minutes (60; 0 ends
   it at once, -1 never does), then ends itself: never while
-  `CoreLink.unsaved`.
+  `CoreLink.unsaved`, nor while something runs in it (`CoreLink.busy`, a
+  function the root may set, asked at the end and every ten seconds from
+  then). `CoreLink.ending` is the moment to write what waits. One started
+  after another in the same core is told so (`CoreLink.given.again`).
+- `app-host stop NAME` refuses one with unsaved work; `app-host kill NAME`
+  does not, and is for one that does not answer.
 - It dies with its window open: started again after 0.25 s, 0.5 s, 0.75 s.
   A fourth death within a minute leaves it shut, with a toast. Quickshell's
   own relaunch after a crash is off in it (`QS_DISABLE_CRASH_HANDLER`), or
@@ -120,7 +126,7 @@ other end refused, so anything it prints counts as a failure.
 | Said by the core | What the app does |
 |---|---|
 | `show {turn, w, h}`, `hide` | Its window, at the size kept for it |
-| anything else (`AppProcesses.find(name).tell(what, data)`) | `CoreLink.asked(what, data)`; it starts the app if need be |
+| anything else (`AppProcesses.find(name).tell(what, data)`) | `CoreLink.asked(what, data)`; it waits for the app to be up and does not start it: open its window for that |
 
 A setting reaches the app as it reaches the core: `Config` follows
 shell.json, and each process has its own copy of the settings in force
@@ -129,9 +135,12 @@ shell.json, and each process has its own copy of the settings in force
 The core counts an app's window as its own by process: `Hypr.ours(pid)`.
 Ask that, never `Quickshell.processId`, when a window may be an app's.
 
+A message is one word of a command line, 128 KB at most with every `/`
+escaped: whoever sends a list of paths looks first (`Procedures.fits`).
+
 By hand: `crit-shell ipc call app-host status`, `... app-host stop NAME`,
 `crit-shell app NAME log`. `crit-shell app NAME` alone runs an app with no
-core to tell: its window shut ends it.
+core to tell: its window shut ends it. (Not the editor: it refuses.)
 
 ## Moving an app
 
@@ -158,6 +167,65 @@ What an app does not have: other apps (`ShellApps.all` is itself: send
 window shape (`Hypr.setPlateShape` does nothing there), and lines in
 `shell.log` (it has its own, `crit-shell app NAME log`). A window hidden
 keeps all its QML: what ticks must stop by `visible`, as in the core.
+
+## The editor
+
+`editor.ownProcess` is read once, as the core starts (`Procedures.apart`),
+and never followed: the editor's files (`procedures.json`, the recovery
+copies in `procedures/`, `editortrust.json`) have one writer, and in a
+running shell that is either the core or the process, never one after the
+other. For the same reason `crit-shell app editor` by hand refuses to run.
+
+`services/Procedures.qml` is loaded by both:
+
+- In the app it is all it ever was but for the ways in: the pane, the
+  session, the language servers, the seat (one, the window's).
+- In the core with `apart` it makes no pane (`shell.qml`'s depot is not
+  loaded) and keeps the ways in: the IPC target, the shortcuts, `show()`,
+  `open()`, `reveal()`. `open()` sends the path on. Nobody who opens a file
+  knows of any of this.
+
+**One owner of the buffers.** In the core the window, the bench and the
+assistant's window share one pane by handing it from seat to seat. A pane
+can't cross to another process, and a second one on the same files would be
+two texts, two undo histories and two writers of one recovery copy. So
+with `apart` there are no other seats: `bench()`, the EDITOR keys and the
+shortcut open the window (as the bench always has with the assistant off).
+
+| Said by the editor | What for |
+|---|---|
+| `ready` | The core sends what it holds for it: the clipboard, the text size |
+| `files {files, unsaved}` | `editor unsaved`, and which renames to pass on |
+| `clip {paths, cut}` | The clipboard of files (`Files.clip`) is one: each end tells the other |
+| `textSize {px}` | The code's zoom, kept till the shell restarts |
+
+| Said by the core | |
+|---|---|
+| `open {path, line, column}` | A file or a folder to open |
+| `moved {from, to}` | A file open there renamed or moved in Fuel handling |
+| `clip`, `textSize` | As above |
+
+`Files.qml` is loaded by both too, for the tree's jobs; its view file and
+its IPC target are cut from the app. `Plant` samples only while the window
+is on show, and `apps/common/Pulse.qml` stands in for the ambient tick (the
+core's asks UPower and the idle watch).
+
+Closed, the window is hidden and its seat lets go of the pane, as when the
+window goes in the core. After an end by itself or a crash the session comes
+back even with `editor.restore` off (`EditorDepot.resumes`), as in the core
+it would never have gone; the undo history, Vim's registers and the vty's
+shell do not.
+
+Measured on the rig as the grapher was, on a file of 300 lines
+(`check_editor_memory_and_start`):
+
+| | Window, first | Again | Memory |
+|---|---|---|---|
+| In the core | 0.15 to 0.25 s | 0.12 to 0.17 s | the core grows by 76 to 94 MB PSS |
+| Own process | 0.41 to 0.46 s | 0.07 to 0.11 s | 180 MB PSS (320 MB RSS) of its own |
+
+So it costs about 100 MB more while it is loaded, and nothing once it has
+ended.
 
 ## What the rig cannot say
 

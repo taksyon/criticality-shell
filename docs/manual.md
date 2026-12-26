@@ -3977,9 +3977,11 @@ brings the assistant plate out too if it was away. With a path, that file
 or folder opens on it; with `""` it comes out, or goes back in if it was
 out. It takes its time about it, nearly twice what a smaller plate does
 (`appearance.animationSpeed` still scales it). On a bar on the right it
-comes from the left frame, mirrored like the plate. It needs the assistant (`assistant.enabled`): with that off,
-the shortcut and `editor bench` use the window instead. It goes back in
-when the launcher, the emoji picker, the dashboard, the control panel, the
+comes from the left frame, mirrored like the plate. It needs the assistant
+(`assistant.enabled`): with that off, the shortcut and `editor bench` use
+the window instead, as they do with the editor
+[in a process of its own](#the-editor-in-a-process-of-its-own). It goes
+back in when the launcher, the emoji picker, the dashboard, the control panel, the
 apparatus rack or a bar panel opened with a click comes out, and puts
 those away when it comes out.
 
@@ -4022,6 +4024,42 @@ with a click comes out over it; it puts those away as it comes out. A
 locked plate stays out through a click elsewhere, and the bench with it;
 the click only takes the keyboard away. Nothing in it is lost: the editor
 is put away as the window puts it away.
+
+### The editor in a process of its own
+
+With `editor.ownProcess` on (Settings, Text editor, "In its own process";
+off by default while it is new) the editor runs beside the shell instead
+of in it. A big file, a slow language server's answer or a crash in the
+editor then can't hold up or take down the bar, and its memory is given
+back a while after you close it. The setting is read as the shell starts,
+so turning it on or off waits for the next restart; the files, the session
+and the trusted folders are the same either way.
+
+Every way to open a file goes there: Fuel handling, the launcher, the
+rack, links in the assistant's replies, the shortcuts and `crit-shell ipc
+call editor`. What differs:
+
+- There is no [bench](#the-bench), as another process's editor can't be
+  shown inside the assistant's plate or window. The EDITOR keys,
+  `criticality:editorBench` and `editor bench` open the editor's window.
+- The first opening is slower (the process starts: about 0.4 s against
+  0.2 s), the next ones quicker (about 0.1 s). While it is loaded it takes
+  about 180 MB, where the editor in the shell adds about 80 to 90 MB.
+- Closed, it is hidden with everything in it, as ever. After
+  `windows.keepAlive` minutes (60) it ends, and the next opening brings the
+  session back: the files, your place in them, the tree and the vty, but not
+  the undo history or the vty's old shell. It never ends by itself with an
+  unsaved edit, with a program running in the vty, with a file open in nvim
+  or another engine, or while it is moving files.
+- If it crashes with its window open it is started again, with its files
+  and, with `editor.recovery`, the unsaved edits up to two seconds before.
+  A restart of the shell ends it, as it does the editor in the shell: the
+  recovery copies hold your edits.
+
+`crit-shell ipc call app-host status` says whether it is running and has
+unsaved work, `crit-shell ipc call app-host stop editor` ends it (not with
+unsaved work; `app-host kill editor` does, whatever it holds), and
+`crit-shell app editor log` is its log.
 
 The keys go to the bench while you work in it, and back to the assistant
 when you click its plate; a click anywhere on the bench brings them back.
@@ -6630,8 +6668,10 @@ A big app can have its window in a process of its own, so that it can't
 hold up the frame: `process: "<name>"` in the entry, and a root for it in
 `apps/<name>/` (`crit-shell app <name>`, which the shell starts itself).
 Closed, such an app stays loaded for `windows.keepAlive` minutes so that
-it opens again at once, then ends, but never with unsaved work. No app of
-the shell does this yet; how it is done is in `docs/dev/app-processes.md`.
+it opens again at once, then ends, but never with unsaved work. The text
+editor can do this ([the editor in a process of its
+own](#the-editor-in-a-process-of-its-own)); how it is done is in
+`docs/dev/app-processes.md`.
 
 A global shortcut isn't in the list: it is a `GlobalShortcut` in the QML
 and a name in `hypr/criticality.lua`'s `M.keys`, and `check_apps.py`

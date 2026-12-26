@@ -40,7 +40,7 @@ This page is the short map: read it, then go to the one page under
 | `hypr/`, `hyprland-plugin/` | The Lua the user's Hyprland config requires; the compositor plugin |
 | `nix/`, `packaging/` | The package (`nix/local.nix` is what is built), modules, Arch |
 | `tools/` | Generators, the three `check-*.py`, the rig (`tools/rig/`) |
-| `apps/` | Roots of apps that run as processes of their own (links, and stand-ins for the core's services): today only the grapher, for the rig |
+| `apps/` | Roots of apps that run as processes of their own (links, and stand-ins for the core's services): the editor's (`editor.ownProcess`), and the grapher's for the rig |
 
 Not where you would guess:
 
