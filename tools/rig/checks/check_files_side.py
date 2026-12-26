@@ -52,10 +52,12 @@ def _pull(rig, by, **where):
 
 
 def _twice(rig, x, y):
+    # (clear of the press the drag before it began with: two presses in
+    # the time of a double click would be one already)
+    rig.settle(0.6)
     rig.move(x, y)
     for _ in range(2):
-        rig.pointer.press()
-        rig.pointer.release()
+        rig.pointer.click(hold=0.03)
 
 
 def check_side_bar_is_dragged_and_kept(rig):
