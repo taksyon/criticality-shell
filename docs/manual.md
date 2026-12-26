@@ -5268,6 +5268,7 @@ setting. **Escape** goes to **normal** mode: a small `NORMAL` tag lights in
 the field's top right corner (with the keys of a command half typed beside
 it; in a small field only its first letter) and the character under the
 cursor is picked, as Vim's block cursor.
+The cursor goes one to the left of where it was typing, as in Vim.
 In normal mode:
 
 | Keys | What they do |
@@ -6965,6 +6966,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_each_plate_takes_the_keys` | out, each plate makes the frame want the keyboard (but the gauges and the bay), and `panels dismiss` gives it back |
 | `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
+| `check_vim_fields.check_escape_leaves_the_cursor_where_it_was` | Escape with the cursor in the middle of a line goes one to the left and never to its end, in the launcher (its own Vim keys and every field's), the apparatus rack, the clipboard log and the shift log's boxes |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |

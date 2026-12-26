@@ -417,6 +417,77 @@ def check_vim_keys_in_the_plates_lines(rig):
         rig.probe("root.panel('launcher', '').forget()")
 
 
+def _place(rig, field):
+    """[where the cursor is, or the letter it is on in normal mode; the
+    length of the text]"""
+    return rig.probe("(f => [f.selectionStart !== f.selectionEnd ? f.selectionStart : f.cursorPosition, f.text.length])(%s)" % field)
+
+
+def check_escape_leaves_the_cursor_where_it_was(rig):
+    """Escape with the cursor in the middle of what is typed: it goes one
+    to the left, as Vim's does, and not to the end of the text; at the
+    start it stays. In the launcher's line with its own Vim keys and with
+    every field's, the apparatus rack's, the clipboard log's, and the
+    shift log's two kinds of box."""
+    line = "root.find(root.panel('launcher', ''), 'objectName', 'launcherLine')"
+
+    def goes(field, normal, insert):
+        rig.settle(0.3)
+        rig.type("one two three")
+        rig.wait_for(lambda: _place(rig, field)[1] == 13, 5, what="the words typed")
+        for at, want in ((5, 4), (0, 0), (13, 12)):
+            rig.probe("(%s.cursorPosition = %d, true)" % (field, at))
+            rig.key("Escape")
+            rig.wait_for(lambda: rig.probe(normal), 5, what="normal mode")
+            rig.settle(0.2)
+            assert _place(rig, field) == [want, 13], "%s: Escape at %d went to %s" % (field, at, _place(rig, field))
+            rig.type("i")
+            rig.wait_for(lambda: rig.probe(insert), 5, what="insert mode")
+            assert _place(rig, field) == [want, 13], "%s: i at %d went to %s" % (field, want, _place(rig, field))
+
+    def plate(name, own=False):
+        top = "root.panel('%s', '')" % name
+        field = line if name == "launcher" else _first(top) + ".field"
+        rig.wait_for(lambda: rig.probe(field + ".focus"), 10, what="the keys in the line of " + name)
+        rig.settle(0.8)
+        rig.click(*rig.probe("root.spot(%s)" % field))
+        if own:
+            goes(field, top + ".vimNormal", "!%s.vimNormal" % top)
+        else:
+            goes(field, _first(top) + ".mode === 'normal'", _first(top) + ".mode === 'insert'")
+
+    rig.probe("root.panel('launcher', '').forget()")
+    log._fresh(rig)
+    try:
+        for own in (True, False):
+            rig.write_config({"launcher": {"vimKeys": own}})
+            rig.wait_probe("Config.launcher.vimKeys", own)
+            rig.ipc("launcher", "open")
+            rig.wait_plate("launcher")
+            plate("launcher", own)
+            rig.probe("root.panel('launcher', '').forget()")
+            rig.ipc("launcher", "close")
+            rig.wait_plate("launcher", False, 5)
+        for call, name in ((("apps", "open"), "apps"), (("tools", "clipboard"), "tools")):
+            rig.ipc(*call)
+            rig.wait_plate(name)
+            plate(name)
+            rig.ipc(name, "close")
+            rig.wait_plate(name, False, 5)
+        win = log._open(rig)
+        log._orders_tab(rig, win)
+        for name in ("orderEntry", "orderDescription"):
+            rig.click(*log._at(rig, win, name))
+            goes("root.find(%s, 'objectName', '%s')" % (log.PANE, name), _vim(name) + ".mode === 'normal'", _vim(name) + ".mode === 'insert'")
+    finally:
+        rig.write_config({"launcher": {"vimKeys": False}})
+        rig.wait_probe("Config.launcher.vimKeys", False)
+        for name in ("launcher", "apps", "tools"):
+            rig.ipc(name, "close")
+        rig.probe("root.panel('launcher', '').forget()")
+        log._shut(rig)
+
+
 def check_vim_keys_leave_a_form_open(rig):
     """The calendar's form: Escape in its title is Vim's and the form
     stays with what was typed; again, and the form goes as it did."""

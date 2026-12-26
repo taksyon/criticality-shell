@@ -628,11 +628,14 @@ Item {
     }
 
     function vimNormalMode(): void {
+        // (read before the mode is set: that makes the line read only, and
+        // Qt then puts its cursor at the end of the text)
+        const at = search.cursorPosition;
         vimNormal = true;
         vimInList = false;
         vimPending = "";
         vimCount = "";
-        search.cursorPosition = vimClamp(search.cursorPosition - 1);
+        search.cursorPosition = vimClamp(at - 1);
     }
 
     function vimInsert(pos: int): void {
