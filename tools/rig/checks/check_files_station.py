@@ -144,3 +144,81 @@ def check_plus_opens_the_stations_sheet(rig):
         _shut(rig)
 
 
+def check_menu_on_a_place(rig):
+    """A right click on a place: what fits its kind, no more. A folder's
+    label is renamed (the folder is not) and it is taken out; the trash is
+    emptied only when there is something in it, and only once held; a recent
+    folder is added to the station, or forgotten."""
+    mark = rig.mark()
+    d = os.path.join(rig.home, "station-menu")
+    os.makedirs(os.path.join(d, "in"), exist_ok=True)
+    _open(rig)
+    try:
+        home = rig.probe("Files.home")
+        rows = _menu(rig, home)
+        assert rows == ["Open", "Open in the other pane", "Terminal here", "Copy path", "Rename its label…", "Remove from the station", "The station's places…", "Properties"], rows
+        rig.key("Escape")
+        rig.wait_probe(MENU + ".visible", False, 3)
+        rows = _menu(rig, "trash:")
+        assert rows == ["Open", "Open in the other pane", "Empty the trash", "Rename its label…", "Remove from the station", "The station's places…"], rows
+        full = PLACES + ".trashFull"
+        assert rig.probe(full) is False
+        empty = "%s.itemAt(Array.from({length: %s.count}, (x, i) => i).find(i => %s.itemAt(i)?.text === 'Empty the trash')).enabled" % (MENU, MENU, MENU)
+        assert rig.probe(empty) is False, "an empty trash can be emptied"
+        rig.key("Escape")
+        rig.wait_probe(MENU + ".visible", False, 3)
+
+        # with something in it: asked, not done
+        doomed = os.path.join(d, "doomed.txt")
+        open(doomed, "w").close()
+        rig.probe("Files.trash([%s]) && 0" % json.dumps(doomed))
+        rig.wait_probe(full, True, 5)
+        _menu(rig, "trash:")
+        _take(rig, "Empty the trash")
+        rig.wait_probe(PANE + ".asking", "empty", 3)
+        rig.settle(0.3)
+        assert rig.probe(full) is True, "emptied without being asked"
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".asking", "", 3)
+
+        # a recent folder: into the station
+        rig.probe("%s.go(%s, false, '')" % (HERE, json.dumps(d)))
+        rig.wait_probe(PLACES + ".places.some(p => p.from === 'recent' && p.path === %s)" % json.dumps(d), True, 5)
+        rows = _menu(rig, d)
+        assert "Add to the station" in rows and "Forget this folder" in rows and "Remove from the station" not in rows, rows
+        _take(rig, "Add to the station")
+        rig.wait_probe("Files.inStation(%s)" % json.dumps(d), True, 3)
+        # its label, not the folder
+        _menu(rig, d)
+        _take(rig, "Rename its label…")
+        rig.wait_probe(SHEET + " !== null", True, 5)
+        rig.settle(0.5)
+        rig.type("Bench")
+        rig.key("Return")
+        rig.wait_probe("Files.station.find(p => p.path === %s).name" % json.dumps(d), "Bench", 5)
+        assert os.path.isdir(d), "the folder itself was renamed"
+        rig.key_until("Escape", lambda: rig.probe(SHEET + " === null"), what="the sheet away")
+        rig.settle(0.3)
+        _menu(rig, d)
+        _take(rig, "Properties")
+        rig.wait_probe("root.find(%s, 'text', 'station-menu') !== null || root.find(%s, 'text', 'Bench') !== null" % (PANE, PANE), True, 3)
+        rig.key("Escape")
+        rig.settle(0.3)
+        _menu(rig, d)
+        _take(rig, "Remove from the station")
+        rig.wait_probe("Files.inStation(%s)" % json.dumps(d), False, 3)
+        assert os.path.isdir(d)
+        # and out of the recent ones
+        _menu(rig, d)
+        _take(rig, "Forget this folder")
+        rig.wait_probe(PLACES + ".places.some(p => p.path === %s)" % json.dumps(d), False, 3)
+        # a drive (made up: a rig has none): mounted, and not
+        rows = lambda place: rig.probe("%s.actions.menuFor(%s.actions.placeContext(%s, %s)).filter(e => e.id).map(e => e.id)" % (PANE, PANE, HERE, json.dumps(place)))
+        stick = {"name": "STICK", "from": "casks", "icon": "usb", "volume": {"device": "/dev/rig1"}, "drive": {"ejectable": True}}
+        assert rows(dict(stick, path="/run/media/stick")) == ["open", "otherPane", "terminal", "copyPath", "unmount", "eject", "toStation", "props"], rows(dict(stick, path="/run/media/stick"))
+        got = rows(dict(stick, path=""))
+        assert "mount" in got and not {"unmount", "terminal", "toStation", "props"} & set(got), got
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Files.setStation(null)")
+        _shut(rig)

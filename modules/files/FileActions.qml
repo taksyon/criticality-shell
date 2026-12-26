@@ -278,7 +278,8 @@ QtObject {
             key: "Ctrl+Shift+T",
             vim: "t",
             group: "open",
-            where: root.anywhere,
+            where: root.anywhere.concat(["place"]),
+            shown: c => c.kind !== "place" || c.dir.startsWith("/"),
             run: c => Files.terminal(c.dir)
         },
         {
@@ -352,6 +353,7 @@ QtObject {
             vim: "yp",
             group: "clip",
             where: ["file", "folder", "multi", "background", "place"],
+            shown: c => c.kind !== "place" || c.dir !== "trash:",
             enabled: c => c.kind !== "place" || c.dir !== "",
             run: c => {
                 const t = c.n > 0 && c.kind !== "place" ? c.paths.join("\n") : c.dir;
@@ -700,6 +702,44 @@ QtObject {
             run: c => root.win.unmount(c.place, true)
         },
         {
+            id: "emptyPlace",
+            text: "Empty the trash",
+            glyph: "delete_sweep",
+            tone: "accent",
+            group: "place",
+            where: ["place"],
+            shown: c => c.place.path === "trash:",
+            enabled: c => root.win.placesView?.trashFull ?? true,
+            run: c => root.win.ask("empty", [])
+        },
+        {
+            id: "namePlace",
+            text: "Rename its label…",
+            glyph: "edit",
+            group: "place",
+            where: ["place"],
+            shown: c => c.place.from === "station",
+            run: c => root.win.editStation(c.place.path)
+        },
+        {
+            id: "offStation",
+            text: "Remove from the station",
+            glyph: "remove",
+            group: "place",
+            where: ["place"],
+            shown: c => c.place.from === "station",
+            run: c => Files.removeFromStation(c.place.path)
+        },
+        {
+            id: "station",
+            text: "The station's places…",
+            glyph: "tune",
+            group: "place",
+            where: ["place"],
+            shown: c => c.place.from === "station",
+            run: c => root.win.editStation("")
+        },
+        {
             id: "unmark",
             text: "Remove the bookmark",
             glyph: "bookmark_remove",
@@ -719,14 +759,22 @@ QtObject {
             run: c => Files.mark(c.dir)
         },
         {
-            id: "emptyPlace",
-            text: "Empty the trash",
-            glyph: "delete_sweep",
-            tone: "accent",
-            group: "place",
+            id: "toStation",
+            text: "Add to the station",
+            glyph: "add",
+            group: "props",
+            where: ["folder", "background", "place"],
+            shown: c => c.dir.startsWith("/") && !Files.inStation(c.dir),
+            run: c => Files.addToStation(c.dir)
+        },
+        {
+            id: "forget",
+            text: "Forget this folder",
+            glyph: "history_toggle_off",
+            group: "props",
             where: ["place"],
-            shown: c => c.place.path === "trash:",
-            run: c => root.win.ask("empty", [])
+            shown: c => c.place.from === "recent",
+            run: c => Files.forgetRecent(c.place.path)
         },
         // ---- the rest ------------------------------------------------------
         {
@@ -736,8 +784,18 @@ QtObject {
             key: "Alt+Enter",
             vim: "i",
             group: "props",
-            where: ["file", "folder", "multi", "background", "trash"],
+            where: ["file", "folder", "multi", "background", "trash", "place"],
+            shown: c => c.kind !== "place" || c.dir.startsWith("/"),
             run: c => root.win.showProps(c.n > 0 ? c.paths : [c.pane.path])
+        },
+        {
+            // (the same, from the menu bar)
+            id: "places",
+            text: "The station's places…",
+            glyph: "tune",
+            group: "window",
+            where: [],
+            run: c => root.win.editStation("")
         },
         {
             id: "settings",
