@@ -53,11 +53,18 @@ handful of px of blur aside).
 | `rule` | the shell has a rule of its own for the window (`Hypr.comeBackRule`) |
 | `layouts` | master and scrolling, and scales 1 and 1.25 (all else is at 1.6) |
 | `time` | how long it takes with and without (notes, no check) |
-| `real` | by name only, as the next four: the shell itself, built from the tree, with the assistant's window |
+| `real` | by name only, as the ones below: the shell itself, built from the tree, with the assistant's window |
 | `real_key` | the shell with five windows among terminals (tiles, a floating one between two others, one on another workspace), restarted by its key |
 | `real_under` | the same windows, with a terminal fullscreen over them |
 | `real_hook` | the same, as the Home Manager hook does it: a config reload, then the restart |
 | `real_kill` | the same shell killed outright and started again: no stand-ins, and the windows are back |
+| `real_kill_under` | killed with a terminal fullscreen over them: what that hid is hidden again |
+| `real_close` | restarted with `input.focus_on_close = 1` while it is typed into, the pointer over a terminal and over the window itself |
+| `real_again` | restarted twice, the second time as soon as the script is done |
+| `real_unlock` | restarted under a lock screen that is unlocked while the stand-ins are up, and typed into from then on |
+| `real_draft` | the assistant's window with half a message, typed up to the restart and on through it: it is all there, not sent, and typing goes on after it |
+| `real_editor` | the same with an unsaved edit in the editor |
+| `real_editor_apart` | and with the editor in a process of its own |
 
 The `real` sections read a config with `criticality.lua`'s `setup()` in it.
 Give each a run to itself: with two VMs side by side the new shell may need

@@ -85,6 +85,11 @@ def told(title):
     return [w for i, w in enumerate(out) if w and (i == 0 or out[i - 1] != w)]
 
 
+def keyed(title):
+    """How many keys a neighbour was sent."""
+    return int(machine.execute(f"grep -ac 'wl_keyboard[^ ]*key(' /tmp/q/{title}.log")[1] or 0)
+
+
 def windows(*list_):
     machine.succeed(f"echo {shlex.quote(json.dumps(list_))} > /tmp/q/windows.json; chmod 666 /tmp/q/windows.json")
 
@@ -862,12 +867,18 @@ def s_real():
 DESK = {"files": "Fuel handling", "settings": "Shell settings", "units": "Units", "calendar": "Shift calendar", "sysmon": "Parameter display"}
 
 
+def first_start(settings="{}"):
+    """The shell itself, with nothing kept from a section before."""
+    machine.execute("rm -rf /tmp/criticality* /home/alice/.local/state/criticality")
+    alice("mkdir -p ~/.config/criticality; echo " + shlex.quote(settings) + " > ~/.config/criticality/shell.json")
+    bg("crit-shell -d", "/tmp/q/shell.out")
+
+
 def desk():
     """The shell itself, with several of its windows about: three tiles
     between two terminals, one floating between two of theirs, one on another
     workspace beside a third."""
-    alice("mkdir -p ~/.config/criticality; echo '{}' > ~/.config/criticality/shell.json")
-    bg("crit-shell -d", "/tmp/q/shell.out")
+    first_start()
     check("desk.up", until(lambda: "namespace: criticality-shell" in ctl("layers"), 60))
     time.sleep(5)
 
@@ -896,10 +907,11 @@ def desk():
     time.sleep(6)
 
 
-def restart_desk(name, go, after=6, least=5):
+def restart_desk(name, go, after=6, least=5, had=None):
     """The shell gone and back by `go`, watched until its windows are all
-    there again and `after` seconds more."""
-    before, z, had, there = state(), order(), active(), {t: told(t) for t in ("One", "Two", "Three", "Float-term", "Float-top")}
+    there again and `after` seconds more. `had`: the window that has the
+    keyboard, where Hyprland can't say (a lock)."""
+    before, z, had, there = state(), order(), had or active(), {t: told(t) for t in ("One", "Two", "Three", "Float-term", "Float-top")}
     old = {c["pid"] for c in clients() if c["class"] == "org.quickshell"}
     machine.execute("rm -f /tmp/q/stop")
     bg(f"watch-it boxes /tmp/q/{name}.boxes")
@@ -930,8 +942,10 @@ def restart_desk(name, go, after=6, least=5):
     return {"rows": rows, "film": film, "before": before, "told": there, "t0": t0}
 
 
-def stood(name, r):
-    """Through it all, nothing on the screen moved, blinked or was told."""
+def stood(name, r, seen=True):
+    """Through it all, nothing on the screen moved, blinked or was told.
+    `seen` False: not what the pictures say, where it is typed into or
+    locked."""
     run = {"rows": r["rows"]}
     for t in ["One", "Two", "Three", "Float-term", "Float-top"] + list(DESK.values()):
         p = places(run, t)
@@ -941,6 +955,8 @@ def stood(name, r):
     check(f"{name}.same-after", state() == r["before"], (r["before"], state()))
     now = {t: told(t) for t in r["told"]}
     check(f"{name}.neighbours-told-nothing", now == r["told"], (r["told"], now))
+    if not seen:
+        return
     # (a clock turns, a caret blinks, a figure is read anew: a window gone,
     # empty or laid out otherwise is far more than that)
     worst = {t: max(((f[2].get(t, 0), round(f[0] - r["t0"], 2), f[1]) for f in r["film"]), default=None) for t in r["film"][0][2]}
@@ -971,7 +987,7 @@ def s_real_under():
     dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr("One")} }})'); time.sleep(1)
     was = fronts()
     check("covered.as-meant", not any(was[t] for t in ("Two", "Float-term", "Float-top", DESK["calendar"], DESK["files"])), was)
-    r = restart_desk("covered", lambda: bg("crit-shell-restart"))
+    r = restart_desk("covered", lambda: bg(f"{SLOW} crit-shell-restart"))
     stood("covered", r)
     check("covered.same-ones-in-front", all(fronts()[t] == over for t, over in was.items() if t != "One"), (was, fronts()))
 
@@ -987,25 +1003,219 @@ def s_real_hook():
     stood("hook", restart_desk("hook", hook))
 
 
+def killed():
+    shells = sorted({c["pid"] for c in clients() if c["class"] == "org.quickshell"})
+    machine.succeed("kill -9 " + " ".join(map(str, shells)))
+    until(lambda: not any(c["class"] == "org.quickshell" for c in clients()))
+    time.sleep(1)
+    bg("crit-shell -d")
+
+
 def s_real_kill():
     """... killed outright, and started again: no stand-in, and the windows
     are back all the same."""
     desk()
-
-    def kill():
-        shells = sorted({c["pid"] for c in clients() if c["class"] == "org.quickshell"})
-        machine.succeed("kill -9 " + " ".join(map(str, shells)))
-        until(lambda: not any(c["class"] == "org.quickshell" for c in clients()))
-        time.sleep(1)
-        bg("crit-shell -d")
-
-    r = restart_desk("kill", kill)
+    r = restart_desk("kill", killed)
     print("BEFORE", r["before"], flush=True); print("AFTER", state(), flush=True)
     was = {w[0]: (w[3], w[4], w[7]) for w in r["before"]}
     now = {w[0]: (w[3], w[4], w[7]) for w in state()}
     check("kill.same-workspace-float-and-pin", now == was, (was, now))
     check("kill.the-floating-one-in-its-place", [w for w in state() if w[0] == DESK["calendar"]] == [w for w in r["before"] if w[0] == DESK["calendar"]], state())
     note("kill.tiles", "as they were" if state() == r["before"] else (r["before"], state()))
+
+
+NEIGHBOURS = ("One", "Two", "Three", "Float-term", "Float-top")
+
+
+def typing(text, seconds, delay=15):
+    """`text` typed over and over for so long, while all else goes on."""
+    bg(f"end=$(($(date +%s) + {seconds})); while [ $(date +%s) -lt $end ]; do ydotool type --key-delay {delay} {shlex.quote(text)}; done")
+
+
+def point_at(title, x, y):
+    """The pointer so far into that window from its corner (from the far one
+    where negative), and the keyboard left where it is."""
+    c = find(title)
+    x, y = (c["at"][i] + v + (c["size"][i] if v < 0 else 0) for i, v in enumerate((x, y)))
+    lua(f"hl.config({{ cursor = {{ no_warps = true }} }}); hl.dispatch(hl.dsp.cursor.move({{ x = {x}, y = {y} }}))")
+    time.sleep(0.5)
+
+
+def s_real_close():
+    """The shell with input.focus_on_close = 1, typed into all through its
+    restart: no key goes to a terminal, whichever window the pointer is on."""
+    desk()
+    lua("hl.config({ input = { focus_on_close = 1 } })")
+    for name, title, over in (("close-tile", DESK["settings"], "Two"), ("close-float", DESK["calendar"], DESK["calendar"])):
+        focus(title)
+        point_at(over, 30, 30)
+        focus(title)
+        time.sleep(1)
+        check(f"{name}.as-meant", active() == title, active())
+        n = {t: keyed(t) for t in NEIGHBOURS}
+
+        def go():
+            typing("zq", 25)
+            time.sleep(1)
+            bg(f"{SLOW} crit-shell-restart")
+
+        r = restart_desk(name, go)
+        machine.wait_until_fails("pgrep -x ydotool", timeout=40)
+        stood(name, r, seen=False)
+        now = {t: keyed(t) for t in NEIGHBOURS}
+        check(f"{name}.nothing-typed-elsewhere", now == n, (n, now))
+        check(f"{name}.setting-as-it-was", "int: 1" in ctl("getoption input:focus_on_close"), ctl("getoption input:focus_on_close"))
+        # (the count means something: a terminal that has the keyboard)
+    focus("Two"); time.sleep(0.5)
+    n = keyed("Two")
+    alice("ydotool type zq"); time.sleep(0.5)
+    check("close.keys-are-counted", keyed("Two") > n, (n, keyed("Two")))
+
+
+def s_real_again():
+    """The shell restarted, and again as soon as the script is done, with
+    windows of the first one yet to come."""
+    desk()
+
+    def go():
+        alice(f"{SLOW} crit-shell-restart")
+        up = standins()
+        note("again.stand-ins-up-then", [c["title"] for c in up])
+        first = {c["pid"] for c in clients() if c["class"] == "org.quickshell"}
+        alice(f"{SLOW} crit-shell-restart")
+        until(lambda: len([c for c in clients() if c["class"] == "org.quickshell" and "\u2060" not in c["title"] and c["pid"] not in first]) >= 5, 60)
+
+    stood("again", restart_desk("again", go), seen=False)
+    check("again.one-shell", alice("crit-shell list --all", False).count("Shell ID: criticality\n") == 1, alice("crit-shell list --all", False))
+
+
+def s_real_unlock():
+    """The shell restarted under a lock screen that is unlocked while the
+    stand-ins hold the places."""
+    desk()
+    title = DESK["settings"]
+    point_at(title, 30, -30)
+    focus(title); time.sleep(0.5)
+    machine.execute("rm -f /tmp/q/unlock")
+    bg("quickshell -p /etc/lock.qml", "/tmp/q/lock.out")
+    check("unlock.locked", until(lambda: ctl("locked").strip() == "true"), ctl("locked"))
+    time.sleep(1)
+    n = {}
+
+    def go():
+        bg(f"{SLOW} crit-shell-restart")
+        check("unlock.held", until(lambda: standins() and not any(c["title"] == title for c in clients()), 30))
+        machine.succeed("touch /tmp/q/unlock")
+        check("unlock.unlocked", until(lambda: ctl("locked").strip() == "false"), ctl("locked"))
+        time.sleep(0.3)
+        check("unlock.a-stand-in-has-it", (active() or "").startswith(title + "\u2060"), active())
+        n.update({t: keyed(t) for t in NEIGHBOURS})
+        typing("zq", 12)
+
+    # (under the lock no window is said to have the keyboard)
+    r = restart_desk("unlock", go, had=title)
+    stood("unlock", r, seen=False)
+    now = {t: keyed(t) for t in NEIGHBOURS}
+    check("unlock.nothing-typed-elsewhere", now == n, (n, now))
+
+
+def in_box():
+    """All that stands in the field with the keyboard, by its own copy."""
+    alice("wl-copy nothing")
+    alice("ydotool key 29:1 30:1 30:0 46:1 46:0 29:0"); time.sleep(0.5)
+    return alice("wl-paste -n", False)
+
+
+def alone(open_, title, wait=40, settings="{}"):
+    """The shell with one window of its own beside a terminal, and the
+    keyboard in it."""
+    first_start(settings)
+    check("alone.up", until(lambda: "namespace: criticality-shell" in ctl("layers"), 60))
+    time.sleep(5)
+    term("One")
+    alice(open_)
+    until(lambda: any(title(c) for c in clients()), wait)
+    its = next(c for c in clients() if title(c))["title"]
+    term("Two")
+    lua("hl.config({ input = { focus_on_close = 1 } })")
+    point_at("One", 30, 30)
+    focus(its); time.sleep(3)
+    return its
+
+
+def typed_into(name, its, before, after, through):
+    """Typed right up to the restart, and on through it: what was in by then
+    is there, no key went elsewhere, and typing goes on where it was."""
+    n = {t: keyed(t) for t in ("One", "Two")}
+    was = state()
+    t0 = time.time()
+    # (the restart is asked for the moment the last key is down; `through`
+    # is what is typed from then on)
+    alice(f"ydotool type --key-delay 8 {shlex.quote(before)}; ({SLOW} crit-shell-restart; echo $? > /tmp/q/{name}.code) > /dev/null 2>&1 < /dev/null &")
+    old = {c["pid"] for c in clients() if c["class"] == "org.quickshell" and "\u2060" not in c["title"]}
+    typing(through, 6)
+    back = until(lambda: any(c["title"] == its and c["pid"] not in old for c in clients()) and not standins(), 60)
+    check(f"{name}.back", back, [c["title"] for c in clients()])
+    note(f"{name}.took", f"{time.time() - t0:.1f} s with the typing")
+    machine.wait_until_fails("pgrep -x ydotool", timeout=40)
+    time.sleep(3)
+    shot(f"{name}-after")
+    check(f"{name}.focus-back", active() == its, active())
+    check(f"{name}.same-after", state() == was, (was, state()))
+    # (not a key of ours to a terminal, all through)
+    now = {t: keyed(t) for t in n}
+    check(f"{name}.nothing-typed-elsewhere", now == n, (n, now))
+    alice(f"ydotool type --key-delay 8 {shlex.quote(after)}"); time.sleep(1)
+    text = in_box()
+    shot(f"{name}-end")
+    check(f"{name}.all-of-it", text.startswith(before) and text.endswith(after) and set(text[len(before):-len(after)]) <= set(through), text)
+    note(f"{name}.typed-meanwhile", len(text) - len(before) - len(after))
+    check(f"{name}.no-errors", not ctl("configerrors").strip(), ctl("configerrors"))
+
+
+def s_real_draft():
+    """The assistant's window with half a message in its box."""
+    its = alone("crit-shell ipc call assistant-window open", lambda c: c["class"] == "org.quickshell")
+    note("draft.window", its)
+    shot("draft-first")
+    typed_into("draft", its, "half a question to be sent later", "and the end", "z")
+    said = machine.execute("cat /tmp/q/claude.log 2>/dev/null")[1]
+    check("draft.nothing-sent", "half" not in said, said[-600:])
+
+
+def s_real_editor(name="editor", settings="{}"):
+    """The editor in the shell itself, typed into up to the restart."""
+    machine.succeed("printf 'first line\\n' > /tmp/q/notes.txt; chmod 666 /tmp/q/notes.txt")
+    its = alone("crit-shell ipc call editor open /tmp/q/notes.txt", lambda c: c["class"] == "org.quickshell", settings=settings)
+    note(f"{name}.window", its)
+    note(f"{name}.processes", alice("crit-shell list --all", False).count("Shell ID: criticality"))
+    shot(f"{name}-first")
+    # (over what stands there: the box is all of what is typed)
+    alice("ydotool key 29:1 30:1 30:0 29:0"); time.sleep(0.3)
+    typed_into(name, its, "one two three four five six seven eight nine ten " * 6, " and the end", "z")
+    check(f"{name}.file-as-it-was", machine.succeed("cat /tmp/q/notes.txt") == "first line\n", machine.succeed("cat /tmp/q/notes.txt"))
+
+
+def s_real_editor_apart():
+    """... and in a process of its own (editor.ownProcess)."""
+    s_real_editor("editor-apart", '{"editor": {"ownProcess": true}}')
+
+
+def s_real_kill_under():
+    """... killed under another program's fullscreen window: what that hid
+    is hidden again."""
+    desk()
+    lua("hl.config({ misc = { on_focus_under_fullscreen = 2 } })")
+    focus("One")
+    dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr("One")} }})'); time.sleep(0.5)
+    dsp(f'window.alter_zorder({{ mode = "top", window = {addr("Float-top")} }})'); time.sleep(6)
+    was = fronts()
+    check("kill-covered.as-meant", was["Float-top"] and not any(was[t] for t in ("Two", "Float-term", DESK["calendar"], DESK["files"])), was)
+    r = restart_desk("kill-covered", killed)
+    print("BEFORE", r["before"], flush=True); print("AFTER", state(), flush=True)
+    now = fronts()
+    check("kill-covered.same-ones-in-front", all(now[t] == over for t, over in was.items() if t != "One"), (was, now))
+    check("kill-covered.fullscreen-still", find("One")["fullscreen"] == 2, find("One"))
 
 
 ALL = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}

@@ -104,7 +104,14 @@ pkgs.testers.runNixOSTest {
         pkgs.quickshell
         pkgs.procps
         pkgs.gawk
+        pkgs.wl-clipboard
         shell
+        # (the rig's stand-in for the CLI: no model, no network. What it is
+        # sent it writes to claude.log beside itself)
+        (pkgs.writeShellScriptBin "claude" ''
+          [ -e /tmp/q/fake_claude.py ] || cp ${src}/tools/rig/fake_claude.py /tmp/q/
+          exec ${pkgs.python3}/bin/python3 -I /tmp/q/fake_claude.py "$@"
+        '')
         (pkgs.writeShellScriptBin "watch-it" ''
           exec ${pkgs.python3.withPackages (p: [ p.pillow p.numpy ])}/bin/python3 ${./watch.py} "$@"
         '')

@@ -6944,6 +6944,7 @@ What is checked of the apps' windows, and where:
 | `check_windows_back.check_places_and_keyboard`, `check_places_with_the_classic_syntax` | floating, tiled and pinned on several workspaces: mapped where they were by one eval, with nothing sent after (sent back, in the classic syntax); the keyboard and the workspace in front as they were |
 | `check_windows_back.check_the_keyboard_stays_with_another_programs_window` | no window that comes back takes the keyboard from the terminal that had it, by the rule and with the rule late |
 | `check_windows_back.check_floating_windows_keep_their_order` | which floating window is over which, another program's among them |
+| `check_windows_back.check_what_a_fullscreen_window_hides_stays_hidden` | after a kill, ours that another program's fullscreen window hid is hidden again, and the one that lay over it is not |
 | `check_windows_back.check_windows_wait_for_the_bar_and_come_in_order` | no window before the bar is on the screen; then the workspace in front first, tiles from the left, floating ones from the lowest up |
 | `check_windows_back.check_a_title_like_a_stand_ins_is_no_stand_in` | another program's title with the stand-ins' mark is a window as any other, in the switcher, the finder and the fuel map, and nothing is polled for it; a true stand-in is in none of the three |
 | `check_windows_back.check_a_window_that_came_back_does_not_call` | one that comes back out of sight is not marked as calling, as the bar's cell and the fuel map's card draw it, till you have been to it |
