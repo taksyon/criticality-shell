@@ -232,7 +232,10 @@ Singleton {
 
     // status changes while the window is open: read the list and the
     // picked unit's status again now and then
+    readonly property alias poll: again
     Timer {
+        id: again
+
         running: root.windowOpen && Idle.watched
         repeat: true
         interval: 3000

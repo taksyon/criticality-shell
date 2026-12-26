@@ -54,6 +54,7 @@ Singleton {
         return b >= gib ? (b / gib).toFixed(b >= 10 * gib ? 0 : 1) + "G" : Math.round(b / (1024 * 1024)) + "M";
     }
 
+    readonly property alias reader: monitor
     ProcessMonitor {
         id: monitor
 

@@ -276,6 +276,70 @@ def check_open_panels_stop_unseen(rig):
         rig.probe("(() => { Chrono.watchers--; Chrono.swToggle(); return true; })()")
 
 
+def check_open_lists_stop_unseen(rig):
+    """The lists that are read again and again while they are open are not
+    read with the screens off, and are again as those come on: the fuel
+    channels, every process, the units and the drives."""
+    def stops(what, reads):
+        rig.wait_probe(reads, True, 10)
+        rig.probe("Idle.screensOff = true")
+        try:
+            assert rig.probe(reads) is False, "%s read with the screens off" % what
+        finally:
+            rig.probe("Idle.screensOff = false")
+        assert rig.probe(reads) is True, "%s not read again with the screens on" % what
+    for panel, what, reads in (("channels", "the fuel channels are", "Channels.reader.running"), ("drives", "the drives are", "Drives.poll.running")):
+        rig.ipc("bar", "open", panel)
+        try:
+            stops(what, reads)
+        finally:
+            rig.ipc("bar", "close")
+        rig.wait_probe(reads, False, 10)
+    for window, what, reads in (("processes", "the processes are", "Processes.reader.running"), ("units", "the units are", "Units.poll.running")):
+        rig.ipc(window, "open")
+        try:
+            stops(what, reads)
+        finally:
+            rig.ipc(window, "close")
+        rig.wait_probe(reads, False, 10)
+
+
+# the battery's rod in the bar, there whether it shows or not
+ROD = """(function () {
+    const walk = o => {
+        if (!o || (o.chargeSweep !== undefined && o.flash !== undefined))
+            return o;
+        const kids = o.children || [];
+        for (let i = 0; i < kids.length; i++) {
+            const f = walk(kids[i]);
+            if (f)
+                return f;
+        }
+        return null;
+    };
+    return walk(root.frame('').contentItem);
+})()"""
+
+
+def check_low_battery_rests_unseen(rig):
+    """A battery nearly empty flashes its rod in the bar, and not with the
+    screens off. (A rig has no battery, which reads as an empty one.)"""
+    assert rig.probe(ROD + "?.low") is True, "the rod does not read as low: this check wants another way to make it"
+
+    def seen():
+        got = set()
+        for _ in range(12):
+            got.add(rig.probe(ROD + ".flash"))
+            time.sleep(0.13)
+        return got
+    assert seen() == {True, False}, "a low battery does not flash"
+    rig.probe("Idle.screensOff = true")
+    try:
+        assert seen() == {True}, "a low battery flashes with the screens off"
+    finally:
+        rig.probe("Idle.screensOff = false")
+
+
 @on_rig(group="unseen-lock", env={"WAYLAND_DEBUG": "client"},
         config={"appearance": {"ambientFps": 5}, "plant": {"tempWarn": 500}, "lock": {"fingerprint": False, "face": False}})
 def check_core_monitor_redraws_little(rig):

@@ -469,7 +469,10 @@ Singleton {
         interval: 600
         onTriggered: root.refresh()
     }
+    readonly property alias poll: again
     Timer {
+        id: again
+
         running: root.enabled && root.watching && Idle.watched
         interval: 3000
         repeat: true

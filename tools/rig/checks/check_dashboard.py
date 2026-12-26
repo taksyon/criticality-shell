@@ -25,10 +25,10 @@ RIG = {"group": "dashboard", "config": {"appearance": {"animateCore": False}}}
 
 # The core under the dashboard plate (the item named "dashCore") in one
 # go: the copy in the frame (`still`) and the one in its window (`live`,
-# null while there is no window), each with whether its FrameAnimation
-# ("coreSpin", components/CoreView.qml) runs, whether it shows, its
-# angles and its clock; the window; the core's place on the screen
-# (`slot`) and how far the plate is out (its reveal, 0 stowed to 1 down).
+# null while there is no window), each with whether its Timer
+# ("coreSpin", components/CoreView.qml) runs and its step in ms, whether
+# it shows, its angles and its clock; the window; the core's place on the
+# screen (`slot`) and how far the plate is out (its reveal, 0 stowed to 1 down).
 # Walked by hand, as the probe's find skips what is hidden.
 CORE = """(function () {
     function walk(o) {
@@ -51,8 +51,8 @@ CORE = """(function () {
         let spin = null;
         for (let i = 0; i < d.length; i++)
             if (d[i] && d[i].objectName === "coreSpin")
-                spin = d[i].running;
-        return {running: spin, visible: v.visible, angle: v.dialAngle, band: v.bandAngle, clock: v.clock};
+                spin = d[i];
+        return {running: spin?.running ?? null, step: spin?.interval ?? null, visible: v.visible, angle: v.dialAngle, band: v.bandAngle, clock: v.clock};
     }
     const plate = root.panel("dashboard", "");
     const c = walk(plate);
@@ -126,6 +126,7 @@ def _turning(rig, what):
     assert b["still"]["running"] is False and b["still"]["visible"] is False, ("the frame's copy " + what, b)
     assert b["still"]["angle"] == a["still"]["angle"], ("the frame's copy turned " + what, a, b)
     assert b["live"]["angle"] != a["live"]["angle"], ("the core did not turn " + what, a)
+    assert 30 <= b["live"]["step"] <= 40, "the core steps every %s ms, not some thirty times a second" % b["live"]["step"]
     _one_shown(b, what)
     return b
 

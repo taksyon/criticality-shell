@@ -123,6 +123,7 @@ Singleton {
     }
 
     // read in C++ (plugin ProcessMonitor), only while a pane is on screen
+    readonly property alias reader: monitor
     ProcessMonitor {
         id: monitor
 
