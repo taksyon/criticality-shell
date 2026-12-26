@@ -45,12 +45,23 @@ Item {
     Component.onCompleted: if (open)
         Qt.callLater(takeKeys)
     function takeKeys(): void {
-        if (quiet > 0) {
+        if (quiet > 0 && !(following.running && following.job === q.id)) {
             still.interval = quiet;
             still.restart();
             forceActiveFocus();
-        } else
+        } else {
+            still.stop();
             bothKey.forceActiveFocus();
+        }
+    }
+    // The job's next name taken, asked right behind an answer: they are at
+    // the question, not typing, whatever got the keys back in between
+    Timer {
+        id: following
+
+        property int job: -1
+
+        interval: 250
     }
     Timer {
         id: still
@@ -65,6 +76,8 @@ Item {
             return;
         if (choice === "merge" && !q.canMerge)
             return;
+        following.job = q.id;
+        following.restart();
         Files.ops.answer(q.id, choice, all);
         answered();
     }

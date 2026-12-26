@@ -669,6 +669,34 @@ def check_a_clash_gives_the_keys_back(rig):
         _end(rig)
 
 
+def check_names_taken_are_answered_in_a_row(rig):
+    """Three names of one paste are taken, asked about over the text: the
+    first question has its rest, and the two behind it take their answer at
+    once, though the text had the keys back in between. None of the letters
+    lands in the text."""
+    app = None
+    try:
+        app, taken, text, _, asks = _clash(rig, "row")
+        there = os.path.dirname(taken)
+        names = ["1.txt", "2.txt", "3.txt"]
+        for n in names:
+            _file(rig, "row/b/" + n, "BBB\n")
+        srcs = [_file(rig, "row/a/" + n, "AAA\n") for n in names]
+        app.probe("Procedures.pane.focusEditor()")
+        app.probe("(Files.copy(%s, false), Files.paste(%s))" % (json.dumps(srcs), json.dumps(there)))
+        app.wait_probe("%s?.open ?? false" % asks, True, 10)
+        time.sleep(1)
+        # (one run of keys: the window has the keyboard all through it)
+        rig._wtype(["-k", "b", "-s", "300", "-k", "b", "-s", "300", "-k", "b", "-s", "300"])
+        app.wait_probe("[%s.open, Files.busy]" % asks, [False, ""], 5)
+        assert sorted(os.listdir(there)) == ["1 (2).txt", "1.txt", "2 (2).txt", "2.txt", "3 (2).txt", "3.txt", "x.txt"]
+        assert app.probe(BUF + ".edit.text") == "BBB\n"
+    finally:
+        if app:
+            app.probe("Files.copy([], false)")
+        _end(rig)
+
+
 # ---- what the two share -----------------------------------------------------------
 
 
