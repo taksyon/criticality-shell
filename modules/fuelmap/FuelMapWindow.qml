@@ -734,7 +734,7 @@ PanelWindow {
                     readonly property bool current: ws === root.home
                     readonly property bool marked: index === root.hovered && !chosen
                     readonly property HyprlandWorkspace space: Hypr.workspaceById(ws)
-                    readonly property bool urgent: !!space?.urgent
+                    readonly property bool urgent: Hypr.callsFrom(space)
                     // on another screen: its screen's name on the plate
                     readonly property string elsewhere: space?.monitor && root.monitor && space.monitor !== root.monitor ? space.monitor.name : ""
                     // one of its windows fills the screen: that one alone
@@ -857,7 +857,7 @@ PanelWindow {
                                 readonly property bool last: modelData.focus === slot.latest
                                 readonly property var toplevel: root.tops[modelData.addr] ?? null
                                 readonly property bool hasShot: shotLoader.item?.hasContent ?? false
-                                readonly property bool alarm: !!toplevel?.urgent
+                                readonly property bool alarm: Hypr.calls(toplevel)
 
                                 x: modelData.x * face.width
                                 y: modelData.y * face.height
@@ -1177,7 +1177,7 @@ PanelWindow {
                                     readonly property color tone: root.toneOf(modelData.cls)
                                     // the program's first row here names it
                                     readonly property bool first: slot.rows.findIndex(w => w.cls === modelData.cls) === index
-                                    readonly property bool alarm: !!root.tops[modelData.addr]?.urgent
+                                    readonly property bool alarm: Hypr.calls(root.tops[modelData.addr])
 
                                     width: rows.width
                                     height: root.rowH
@@ -1367,7 +1367,7 @@ PanelWindow {
 
                             required property int modelData
                             readonly property HyprlandWorkspace space: Hypr.workspaceById(modelData + 1)
-                            readonly property bool urgent: !!space?.urgent
+                            readonly property bool urgent: Hypr.callsFrom(space)
                             readonly property bool occupied: (root.windows[modelData + 1] ?? []).length > 0
 
                             anchors.horizontalCenter: parent.horizontalCenter

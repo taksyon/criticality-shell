@@ -16,7 +16,7 @@ Drive it from another shell:
 
     ./fake-hyprland.py ctl workspace 3
     ./fake-hyprland.py ctl special scratch      (or: special off)
-    ./fake-hyprland.py ctl urgent 4
+    ./fake-hyprland.py ctl urgent 4        (a workspace's first window; or: urgent ADDRESS)
     ./fake-hyprland.py ctl title "new title"
     ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window alone)
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
@@ -728,8 +728,11 @@ def serve_control():
                     if D.special != "special:" + args[1]:
                         toggle_special(args[1])
             elif what == "urgent":
-                wid = int(args[1])
-                i = next((i for i, cl in enumerate(D.clients, 1) if cl[0] == wid), None)
+                # (a window by its address, or the first on a workspace)
+                if args[1].startswith("0x"):
+                    i = window_index(args[1])
+                else:
+                    i = next((i for i, cl in enumerate(D.clients, 1) if cl[0] == int(args[1])), None)
                 if i:
                     emit(f"urgent>>{addr(i)[2:]}")
             elif what == "title" and D.focus_addr:

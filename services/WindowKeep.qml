@@ -235,6 +235,7 @@ Scope {
         was = null;
         owed = null;
         cameBack = false;
+        met = false;
         unsaid = false;
         quiet.stop();
         drawnLate.stop();
@@ -322,6 +323,22 @@ Scope {
     // it was put up again by this shell, and not opened by you (the
     // editor's session comes back then whatever editor.restore says)
     property bool cameBack: false
+    // you have been to it since
+    property bool met: false
+    readonly property bool active: toplevel?.activated ?? false
+    onActiveChanged: if (active)
+        met = true
+    // come back and not been to, it is not calling for you, whatever
+    // Hyprland says (Hypr.hushed)
+    readonly property string hushed: cameBack && !met ? toplevel?.address ?? "" : ""
+    property string hushedLast: ""
+    onHushedChanged: {
+        if (hushedLast !== "")
+            Hypr.hush(hushedLast, false);
+        hushedLast = hushed;
+        if (hushed !== "")
+            Hypr.hush(hushed, true);
+    }
     // the file has been read (comeUp, passOver): from then on it is written
     property bool ready: false
     // what the file was last given (Hyprland is asked more often than its
@@ -526,8 +543,8 @@ Scope {
         }
         was = null;
         fresh = false;
-        // (the rule goes once the window is settled: it also keeps it from
-        // asking for the keyboard)
+        // (the rule goes once the window is settled: it also keeps the
+        // keyboard from it, should it ask for it)
         // (a place no longer on a screen is not gone back to: the window
         // stays where it came up, on the workspace it was on)
         const there = Hypr.onScreen(w) ? w : Object.assign({}, w, {

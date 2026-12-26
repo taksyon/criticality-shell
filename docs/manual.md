@@ -1532,7 +1532,8 @@ again: on its workspace, at its place if it floated or among the tiles if
 it did not, pinned if it was, with the floating windows over one another
 as they were, those of other programs among them. The keyboard goes to the
 window that had it, and to no other, and the workspace in front of you
-stays. The bar comes first, then the windows one after another, those in
+stays. One that comes back out of sight is not marked as calling for you,
+on the bar or the fuel map. The bar comes first, then the windows one after another, those in
 front of you before the rest. Over a restart by the key, by
 `crit-shell-restart` or by a rebuild you see nothing of that: a stand-in
 with its picture holds each one's place until it is there and has drawn

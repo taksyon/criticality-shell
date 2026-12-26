@@ -766,6 +766,50 @@ def check_a_window_behind_its_stand_in_is_let_be(rig):
             desk.shut()
 
 
+def check_a_window_that_came_back_does_not_call(rig):
+    """Hyprland marks a window that comes back without the keyboard as
+    calling for you: the shell shows no mark for it, on the bar or the fuel
+    map, till you have been to it; another program's window calls as ever,
+    and so does this one from then on."""
+    marked = "Hyprland.workspaces.values.filter(w => w.urgent).map(w => w.id).sort()"
+    calling = "Hyprland.workspaces.values.filter(w => Hypr.callsFrom(w)).map(w => w.id).sort()"
+    with _scene(rig):
+        desk = Desk(rig)
+        other = rig.ctl("client", 4, "foot", "a terminal", 999999)
+        try:
+            rig.ctl("workspace", 3)
+            rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+            _open(rig, "units")
+            desk.look()
+            rig.ctl("workspace", 1)
+            rig.ctl("focus", other)
+            _placed(rig, "units", wsId=3, focus=False)
+            rig.stop_shell()
+            desk.shut()
+            rig.start_shell()
+            _back(rig, desk, ["units"])
+            assert desk.client("units")["workspace"]["id"] == 3
+            rig.ctl("urgent", desk.address("units"))
+            rig.wait_probe(marked, [3])
+            assert rig.probe(calling) == [], rig.probe(calling)
+            rig.ctl("urgent", 5)
+            rig.wait_probe(calling, [5])
+            rig.wait_probe(marked, [3, 5])
+            rig.ctl("workspace", 5)
+            rig.wait_probe(marked, [3])
+            # been to, it is a window like any other
+            rig.ctl("focus", desk.address("units"))
+            rig.wait_probe("Hypr.hushed.length", 0)
+            rig.ctl("focus", other)
+            rig.wait_probe(marked, [])
+            rig.ctl("urgent", desk.address("units"))
+            rig.wait_probe(calling, [3])
+        finally:
+            rig.ctl("shut", other)
+            desk.shut()
+            rig.ctl("workspace", 1)
+
+
 # ---- when they do not --------------------------------------------------------------
 
 

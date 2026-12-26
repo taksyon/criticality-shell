@@ -539,6 +539,24 @@ Singleton {
         return String(title ?? "").endsWith("\u2060");
     }
 
+    // The windows that came back after a restart and that you have not been
+    // to since (WindowKeep says): Hyprland marks each as calling for you,
+    // since Qt asks for the keyboard for every window it shows, and this
+    // one did not get it. None of them wants anything.
+    property list<string> hushed: []
+
+    function hush(address: string, on: bool): void {
+        const others = hushed.filter(a => a !== address);
+        hushed = on ? [...others, address] : others;
+    }
+    // a window calls for you, or one on workspace `ws` does
+    function calls(t: var): bool {
+        return !!t?.urgent && !hushed.includes(t.address);
+    }
+    function callsFrom(ws: var): bool {
+        return !!ws?.urgent && ws.toplevels.values.some(t => calls(t));
+    }
+
     // What asking for such a window comes to: "open" it (it isn't),
     // "bring" it (open on a workspace other than `here`, which is where it
     // goes), "focus" it or, for a toggle, "close" it (open here, or where
@@ -721,8 +739,8 @@ Singleton {
             if (pinned)
                 effects.push("pin = true");
         }
-        // (a new window asks for the keyboard besides, and where it does not
-        // get it its workspace would be marked as calling for you)
+        // (Qt asks for the keyboard besides, for every window it shows, and
+        // Hyprland gives it where misc.focus_on_activate is on)
         if (was.focus === false)
             effects.push("no_initial_focus = true", `suppress_event = "activate activatefocus"`);
         const t = "^(" + String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")$";

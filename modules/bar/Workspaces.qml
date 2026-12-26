@@ -905,7 +905,7 @@ Item {
 
         readonly property int windows: ws?.toplevels?.values.length ?? 0
         readonly property bool occupied: windows > 0
-        readonly property bool urgent: !!ws?.urgent
+        readonly property bool urgent: Hypr.callsFrom(ws)
         readonly property bool elsewhere: !Config.bar.workspaces.perMonitor && !!ws?.monitor && ws.monitor !== root.monitor
         readonly property color tone: isSpecial ? specialTone : urgent ? Colours.hazard : active ? Colours.accent : occupied ? (elsewhere ? Colours.overlay1 : Colours.coolant) : Colours.surface2
         property bool flash: true
