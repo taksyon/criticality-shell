@@ -87,7 +87,10 @@ AppWindow {
         benchOn: Config.editor.enabled && Config.editor.bench
         benchOut: win.benchOut
         onTabChanged: Assistant.windowTab = tab
-        onPopRequested: Assistant.dock(tab, draft())
+        onPopRequested: {
+            noteReading();
+            Assistant.dock(tab, draft());
+        }
         onBenchToggled: win.toggleBench()
         onTypingChanged: if (typing)
             win.editorEngaged = false

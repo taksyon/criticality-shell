@@ -206,6 +206,7 @@ Item {
     // out into the window of its own, with the tab and what is typed: the
     // plate goes away
     function popOut(): void {
+        pane.noteReading();
         Assistant.handOver("window", tab, pane.takeDraft());
         close(true);
         Assistant.summonWindow(false, tab);

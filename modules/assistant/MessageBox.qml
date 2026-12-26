@@ -133,6 +133,7 @@ Row {
                     } else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
                         messageBox.pane.stepTab(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
                     } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                        messageBox.pane.view.letGo();
                         const by = (event.key === Qt.Key_PageUp ? -1 : 1) * messageBox.pane.view.height * 0.8;
                         messageBox.pane.view.contentY = Math.max(messageBox.pane.view.originY, Math.min(messageBox.pane.view.originY + Math.max(0, messageBox.pane.view.contentHeight - messageBox.pane.view.height), messageBox.pane.view.contentY + by));
                     } else {

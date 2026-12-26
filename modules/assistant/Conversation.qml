@@ -65,7 +65,7 @@ Item {
         id: endKey
 
         objectName: "endKey"
-        visible: listBox.pane.sheet === "" && view.count > 0 && !view.stick && view.contentHeight > listBox.height
+        visible: listBox.pane.sheet === "" && view.count > 0 && !view.stick && !view.short && view.contentHeight > listBox.height
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         height: listBox.pane.low ? Tokens.s(26) : Tokens.s(32)

@@ -486,6 +486,7 @@ Item {
         // (the rows of a tab just changed to may not be laid out yet; the
         // view stops at its end, so a row near there brings the end)
         view.forceLayout();
+        view.letGo();
         view.positionViewAtIndex(row, ListView.Beginning);
     }
     // now, for the agents' running times, ticking while they are shown

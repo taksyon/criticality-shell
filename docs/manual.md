@@ -2724,7 +2724,7 @@ the same plus.
 
 A folder opened from elsewhere in the shell (a link in the assistant, a
 drive, the spent fuel pool, the launcher's file search) goes where
-**Folders open in** says (Settings, Drives and network; `files.folders`):
+**Folders open in** says (Settings, Panels, Drives and network; `files.folders`):
 
 - **Automatic** (`auto`, the default): the desktop's default application
   for folders when it is a file manager, else another installed file
@@ -3873,7 +3873,11 @@ any tab open.
 ONTO THE PLATE, behind the more key in its header, where the plate has
 the one that sent it out, sends it back: the plate comes out on the same tab with what you were typing, and
 the window shuts (it stays where no plate can come out: over a fullscreen
-window). Escape does what it does on the plate but never shuts the window.
+window). Either way the conversation stays on the words you were reading:
+the line at the top of the one is at the top of the other, however wide
+each is, and stays there while a reply comes in below, until you scroll.
+Read at its end, it stays at its end. Each tab keeps its own place, also
+when you shut the one and open the other by its key. Escape does what it does on the plate but never shuts the window.
 It has no lock key, being a window, and no EDITOR key: the
 [bench](#the-bench) slides out from under the plate only.
 

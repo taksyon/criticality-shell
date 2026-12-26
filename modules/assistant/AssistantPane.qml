@@ -93,11 +93,10 @@ PaneState {
 
     onShownChanged: {
         // Its rows are let go as it hides and made anew as it shows: what
-        // pointed into them goes, and the view goes back where it was
-        // (kept at the end if it was there, as a reply grows meanwhile).
+        // pointed into them goes, and the view goes where its tab was last
+        // read, here or in the other place (at the end if it was there, as
+        // a reply grows meanwhile).
         if (!shown) {
-            listBox.view.kept = listBox.view.stick ? -1 : listBox.view.last;
-            listBox.view.keptInto = listBox.view.lastInto;
             chosenEdit = null;
             chosenRow = -1;
             choosing = false;
@@ -118,6 +117,7 @@ PaneState {
         if (Assistant.channel(tab).tools)
             codeTab = tab;
         if (shown) {
+            listBox.view.back();
             Assistant.present(root, true);
             takeOver();
             Assistant.onTab(tab);
@@ -134,8 +134,13 @@ PaneState {
         foot.entry.clear();
         return t;
     }
-    // handed over from the other place: its tab, and what was typed there
-    // goes after what is typed here
+    // the place the conversation is read at is this pane's own, for the
+    // other place to be handed (another pane may have moved since)
+    function noteReading(): void {
+        listBox.view.note();
+    }
+    // handed over from the other place: its tab, what was typed there,
+    // which goes after what is typed here, and where it was being read
     function takeOver(): void {
         const h = Assistant.handover;
         if (!h || h.to !== place || !shown)
@@ -147,7 +152,7 @@ PaneState {
             foot.entry.insert(foot.entry.length, (foot.entry.length > 0 && !/\s$/.test(foot.entry.text) ? " " : "") + h.text);
             foot.entry.cursorPosition = foot.entry.length;
         }
-        listBox.view.stick = true;
+        listBox.view.goTo(h.reading ?? null);
     }
 
     onTabChanged: {
@@ -160,6 +165,9 @@ PaneState {
         // (`talk` may not have followed `tab` yet)
         if (Assistant.channel(tab).tools)
             codeTab = tab;
+        // (once the pane is made)
+        if (draftTab !== "")
+            listBox.view.back();
         turnDraft();
         if (shown)
             Assistant.onTab(tab);

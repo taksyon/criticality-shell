@@ -9,8 +9,9 @@ import qs.components
 
 // The assistant's conversation: a ListView over the tab's transcript, one
 // row a message or a tool's call (TalkRow), the end mark under them
-// (TalkEnd). It holds on to the end as a reply grows, and goes back to
-// where it was read when its pane is shown again.
+// (TalkEnd). It holds on to the end as a reply grows, and goes to where
+// its tab was last read when its pane is shown: the same words at the top
+// of the plate and of the window, however wide each is (`held`).
 ListView {
     id: view
 
@@ -23,15 +24,14 @@ ListView {
     // at the end, and kept there as the reply grows
     property bool stick: true
     property bool moving_: false
-    // where it was read as the pane hid: the row at the top of the
-    // view and how far down into it (-1: at the end)
-    property int kept: -1
-    property real keptInto: 0
-    // where it is read, while there are rows to read: the rows go
-    // as the pane hides and the view falls to the top with them,
-    // in no set order with the pane's own word that it hid
-    property int last: 0
-    property real lastInto: 0
+    // The place it is held at, or null: where the tab was last being read
+    // (`spot`), as its pane was shown or was handed the conversation. The
+    // same words stay at the top of the view as its rows are laid out (at
+    // another width than they were read at), as a reply grows under them
+    // and as the window is resized, until the view is moved by hand.
+    property var held: null
+    // held there, but the end comes first: there is not that much under it
+    property bool short: false
     // the rows just changed (another tab, the pane shown): the view
     // puts itself at their start as it takes them, after its count
     // has said so, so nothing is judged until it has, and only then
@@ -55,39 +55,103 @@ ListView {
     // device pixels to a logical one (1.6 at a scale of 1.6)
     readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
 
-    // the row at the top of the view, and how far down into it
-    function place(): var {
+    // The row at the top of the view and where in its words that is
+    // (TalkRow `spotAt`): what `held` and Assistant.readings hold. null
+    // with no row there.
+    function spot(): var {
         const i = indexAt(1, contentY + 0.5);
         const it = i >= 0 ? itemAtIndex(i) : null;
-        return it ? [i, contentY - it.y] : [Math.max(0, count - 1), 0];
+        return it ? {
+            tab: view.pane.tab,
+            row: i,
+            key: it.callKey,
+            spot: it.spotAt(contentY - it.y)
+        } : null;
+    }
+    // Whether the rows on show are the tab's, and in their places. (Asked,
+    // not bound: as the tab changes, `talk` and the rows follow in no set
+    // order.)
+    function ready(): bool {
+        const talk = view.pane.talk;
+        return !settling && view.pane.shown && count > 0 && talk.key === view.pane.tab && model === talk.log;
+    }
+    // where this is read, told to the service: the next pane to show the
+    // tab (the window for the plate, this one again) opens there
+    function note(): void {
+        if (ready())
+            Assistant.readings[view.pane.tab] = held ?? (stick ? null : spot());
     }
 
-    // Put the view where it was read as the pane hid. Called as
-    // the pane shows, and again when its rows are there: which
-    // comes first is not set, and there is nowhere to go back to
-    // until they are.
+    // Go where the tab was last read, and stay there: called as the pane
+    // shows or turns to another tab, before its rows are there or after.
+    // (A tab's own key then goes to its end.)
     function back(): void {
-        if (kept < 0 || view.pane.talk.log.count === 0) {
-            kept = -1;
+        goTo(Assistant.readings[view.pane.tab] ?? null);
+    }
+    function goTo(place: var): void {
+        if (!place || place.tab !== view.pane.tab) {
+            held = null;
             stick = true;
+            Qt.callLater(follow);
             return;
         }
-        // (not at the end: it must not follow the rows down as
-        // they are made)
+        // (not at the end: it must not follow the rows down as they are
+        // made)
         stick = false;
-        if (!view.pane.shown || count === 0 || settling)
+        held = place;
+        keepPlace();
+    }
+    // moved by hand (a scroll, a key, a row opened): held no more
+    function letGo(): void {
+        if (held === null)
             return;
-        const i = Math.min(kept, count - 1);
-        const into = keptInto;
-        kept = -1;
-        // (laid out now, so the view is where it was before the
-        // first frame)
+        held = null;
+        short = false;
+        judge();
+    }
+    // The index of the row it is held at, or -1 when that row is gone (the
+    // conversation begun afresh). Its index only falls, as old rows are let
+    // go of; folded into its stretch, the stretch's own row stands for it.
+    function heldRow(): int {
+        const l = view.pane.talk.log;
+        const same = i => {
+            const r = l.get(i);
+            return view.pane.talk.key + ":" + (r.ref !== "" ? r.ref : String(r.at)) === held.key;
+        };
+        let i = Math.min(held.row, l.count - 1);
+        while (i >= 0 && !same(i))
+            i--;
+        return i;
+    }
+    // Put the view where it is held. Laid out now, so that it is there
+    // before the first frame; and again after anything that moves the rows
+    // (their words are laid out in steps).
+    function keepPlace(): void {
+        if (held === null || moving_ || !ready())
+            return;
+        const i = held.tab === view.pane.tab ? heldRow() : -1;
+        if (i < 0) {
+            held = null;
+            stick = true;
+            toEnd();
+            return;
+        }
         moving_ = true;
-        positionViewAtIndex(i, ListView.Beginning);
-        contentY = Math.min(contentY + into, originY + Math.max(0, contentHeight - height));
+        const of = view.pane.focusing ? (view.pane.stretches.of[i] ?? -1) : -1;
+        const folded = of >= 0 && of !== i && view.pane.opened[view.pane.stretchKey(of)] !== true;
+        const at = folded ? of : i;
+        if (!itemAtIndex(at))
+            positionViewAtIndex(at, ListView.Beginning);
+        const it = itemAtIndex(at);
+        if (it) {
+            const want = it.y + (folded ? 0 : it.heightOf(held.spot));
+            const over = originY + contentHeight;
+            short = want > over - view.box.height + 1;
+            const y = Math.max(originY, Math.min(want, over - height));
+            if (Math.abs(contentY - y) > 0.5)
+                contentY = y;
+        }
         moving_ = false;
-        last = i;
-        lastInto = into;
     }
 
     function toEnd(): void {
@@ -108,15 +172,30 @@ ListView {
         return contentY - originY >= contentHeight - view.box.height - Tokens.s(8);
     }
 
-    // (with no rows there is nothing read: the place and the hold
-    // on the end are those of the rows that were)
+    // (with no rows there is nothing read: the place and the hold on the
+    // end are those of the rows that were. Held, it is moved by its rows
+    // being laid out, not by you)
     function judge(): void {
-        if (moving_ || settling || !view.pane.shown || count === 0 || kept >= 0)
+        if (moving_ || !ready() || held !== null)
             return;
         stick = atEnd();
-        const at = place();
-        last = at[0];
-        lastInto = at[1];
+        note();
+    }
+    // at the end by a key, or a message sent: held no more
+    onStickChanged: if (stick) {
+        held = null;
+        short = false;
+        note();
+    }
+    onMovementStarted: letGo()
+    Connections {
+        target: talkCoast
+
+        // (fingers on the pad: they move the view themselves)
+        function onSamplesChanged(): void {
+            if (talkCoast.samples.length > 0)
+                view.letGo();
+        }
     }
 
     objectName: "talkView"
@@ -174,17 +253,18 @@ ListView {
         // (its rows are made and laid out here, at the place it is
         // to be at)
         Assistant.timed("putting a conversation up", () => {
-            if (kept >= 0)
-                back();
+            if (held !== null)
+                keepPlace();
             else if (stick)
                 toEnd();
+            note();
         });
     }
     onCountChanged: {
         if (settling)
             return;
-        if (kept >= 0)
-            back();
+        if (held !== null)
+            keepPlace();
         else if (stick)
             toEnd();
     }
@@ -196,17 +276,27 @@ ListView {
     // that changes as it moves, and a move away from the end
     // changes it before the move itself is told.
     onContentHeightChanged: {
-        if (!stick)
-            judge();
-        else
+        if (held !== null || stick)
             Qt.callLater(follow);
+        else
+            judge();
     }
     function follow(): void {
-        if (stick)
+        if (held !== null)
+            keepPlace();
+        else if (stick)
             toEnd();
     }
-    onHeightChanged: if (stick)
-        toEnd()
+    // (held, after the change: the end key's lane, which is of the height,
+    // goes by where it is held)
+    onHeightChanged: {
+        if (held !== null)
+            Qt.callLater(follow);
+        else
+            follow();
+    }
+    onColumnWidthChanged: if (held !== null)
+        Qt.callLater(follow)
     // (the rows' parent goes by the name the column of rows had,
     // which the rig finds them by)
     Component.onCompleted: {

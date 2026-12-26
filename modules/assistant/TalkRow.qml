@@ -42,6 +42,45 @@ Item {
     // old rows are let go of, and is another row's in the next
     // conversation)
     readonly property string callKey: row.pane.talk.key + ":" + (ref !== "" ? ref : String(at))
+    // Where in the row a height of it is, said so that it is the same words
+    // in a row laid out at another width (TalkView `spot`), and back: a
+    // place in the words, or a share of the height for a row of a tool's
+    function spotAt(y: real): var {
+        const words = role === "you" ? said : role === "claude" ? reply : null;
+        if (words === null)
+            return {
+                share: height > 0 ? y / height : 0
+            };
+        // (its heading, and the room under it, are the same everywhere)
+        if (y < words.y)
+            return {
+                head: y
+            };
+        if (y > words.y + words.height)
+            return {
+                foot: height - y
+            };
+        if (role === "claude")
+            return {
+                words: reply.spotAt(y - reply.y)
+            };
+        const at = said.positionAt(0, y - said.y);
+        return {
+            at: at,
+            into: y - said.y - said.positionToRectangle(at).y
+        };
+    }
+    function heightOf(spot: var): real {
+        if (spot.head !== undefined)
+            return spot.head;
+        if (spot.foot !== undefined)
+            return height - spot.foot;
+        if (spot.at !== undefined && role === "you")
+            return said.y + said.positionToRectangle(Math.min(spot.at, said.length)).y + spot.into;
+        if (spot.words && role === "claude")
+            return reply.y + Math.max(0, reply.heightOf(spot.words));
+        return (spot.share ?? 0) * height;
+    }
     // focus mode: the first row of this row's stretch
     // of tool calls (-1: shown as it always is), and
     // whether this row draws the stretch's summary
@@ -458,6 +497,7 @@ Item {
                     // (the view stays where it is as the
                     // stretch opens, as a tool row's own
                     // key leaves it)
+                    row.view.letGo();
                     row.view.stick = false;
                     row.pane.toggleStretch(row.stretch);
                     row.view.forceLayout();
@@ -612,6 +652,7 @@ Item {
                     // (the view stays where it is as the
                     // row grows: it is not a reply coming
                     // in, to be followed to its end)
+                    row.view.letGo();
                     row.view.stick = false;
                     row.pane.toggleWhole(row.callKey);
                     // (laid out now and not at the next

@@ -79,6 +79,33 @@ Column {
         linkTip.words = null;
         asked(link, words, at);
     }
+    // Where in the words a height of this column is: the part, the first
+    // character of the line there and how far down into that line, which
+    // is the same line whatever width the words are laid out at. And back:
+    // the height such a place is at. null and -1 with no words there.
+    function spotAt(y: real): var {
+        for (let i = 0; i < parts.count; i++) {
+            const p = parts.itemAt(i);
+            if (!p?.item || (y >= p.y + p.height && i < parts.count - 1))
+                continue;
+            const lines = p.item.lines;
+            const down = lines.mapFromItem(root, 0, y).y;
+            const at = lines.positionAt(0, Math.max(0, down));
+            return {
+                part: i,
+                at: at,
+                into: down - lines.positionToRectangle(at).y
+            };
+        }
+        return null;
+    }
+    function heightOf(spot: var): real {
+        forceLayout();
+        const lines = parts.itemAt(spot.part)?.item?.lines;
+        if (!lines)
+            return -1;
+        return lines.mapToItem(root, 0, lines.positionToRectangle(Math.min(spot.at, lines.length)).y + spot.into).y;
+    }
     // what the tip over a link says: where it leads, whole
     function tipOf(link: string): string {
         const to = PathLinks.target(link);
@@ -168,6 +195,8 @@ Column {
     }
 
     Repeater {
+        id: parts
+
         model: kept
 
         // one branch made per part: prose, or code on its glass
@@ -192,6 +221,7 @@ Column {
 
             // (the Loader the part is in, for its fields)
             readonly property Item part: parent
+            readonly property TextEdit lines: prose
             objectName: "replyProse"
             width: root.width
             textFormat: TextEdit.MarkdownText
@@ -246,6 +276,7 @@ Column {
             id: glass
 
             readonly property Item part: parent
+            readonly property TextEdit lines: codeText
             width: root.width
             implicitHeight: codeText.height + padY * 2
             padX: root.u(10)
