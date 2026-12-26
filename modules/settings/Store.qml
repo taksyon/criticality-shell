@@ -68,7 +68,7 @@ Item {
     function raw(key: string): var {
         const mine = Config.valueIn(doc, where(key));
         if (!hosted(key))
-            return mine;
+            return mine === undefined ? Config.formerly(doc, key) : mine;
         return Config.laid(Config.valueIn(doc, key.split(".")), mine);
     }
 

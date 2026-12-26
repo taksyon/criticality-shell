@@ -65,29 +65,14 @@ Item {
             }
         }
     }
-    // "Default application for “text/plain”: org.x.desktop", then lists of
-    // registered and recommended ones, one desktop id a line
     Process {
         id: ask
 
         stdout: StdioCollector {
             onStreamFinished: {
-                const out = [];
-                let def = "";
-                for (const line of text.split("\n")) {
-                    const d = line.match(/^Default application.*:\s*(\S+\.desktop)\s*$/);
-                    if (d)
-                        def = d[1];
-                    const m = line.match(/^\s+(\S+\.desktop)\s*$/);
-                    if (m && !out.includes(m[1]))
-                        out.push(m[1]);
-                }
-                if (def !== "" && out.includes(def))
-                    out.splice(out.indexOf(def), 1);
-                if (def !== "")
-                    out.unshift(def);
-                root.defaultId = def;
-                root.ids = out;
+                const said = Files.appsIn(text);
+                root.defaultId = said.def;
+                root.ids = said.ids;
             }
         }
     }
@@ -180,14 +165,7 @@ Item {
         }
         if (always && mime !== "")
             Quickshell.execDetached(["gio", "mime", mime, e.id + ".desktop"]);
-        // the entry's command is its Exec line without the %f, %U codes
-        let cmd = [...e.command, path];
-        if (e.runInTerminal)
-            cmd = [...Config.launcher.terminal, ...cmd];
-        Quickshell.execDetached({
-            command: cmd,
-            workingDirectory: Files.dirOf(path)
-        });
+        Files.launch(e, path, Files.dirOf(path));
         close();
     }
     function move(by: int): void {

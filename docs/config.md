@@ -469,7 +469,7 @@ and its panel. See [Removable drives](../README.md#removable-drives).
 |---|---|---|
 | `enabled` | `true` | `false` stops watching drives and hides the lamp. |
 | `automount` | `false` | Mount what's on a drive as it is plugged in. An encrypted volume still waits for its passphrase in the panel. |
-| `openOnMount` | `false` | Open the file manager (`xdg-open`) on a volume once it is mounted. |
+| `openOnMount` | `false` | Open the file manager (`files.folders`) on a volume once it is mounted. |
 | `toast` | `true` | A toast when a drive comes in (a click on it opens the drive in the file manager, mounting it first), and when an ejected one is safe to pull. |
 
 <!-- /keys -->
@@ -487,7 +487,7 @@ the station's places and the side bar's width are kept in
 <!-- keys files -->
 | Key | Default | What it does |
 |---|---|---|
-| `inShell` | `false` | Open folders in it wherever the shell opens one (drives, the spent fuel pool, the launcher's file search). `false`: `xdg-open`, the desktop's own file manager. |
+| `folders` | `"auto"` | Where a folder opens wherever the shell opens one (a link in the assistant, drives, the spent fuel pool, the launcher's file search). `"auto"`: the desktop's default application for folders when that is a file manager, else another installed file manager, else the shell's own. An editor that has made itself the default for folders is passed over. `"system"`: whatever `xdg-open` opens it in. `"shell"`: the shell's own. (`inShell: true`, as it was before, still means `"shell"`.) |
 | `vimKeys` | `false` | Vim's keys in its panes, beside the usual ones: `j k` down and up, `h` up a folder and `l` into one (or open a file), `gg G` the ends, Ctrl+D/Ctrl+U half pages, `/` to search then `n N` through the matches, `yy` copy, `dd` cut, `p` paste, `yp` copy the path, `v` a range, Space picks a row, `V` all, `r` rename, `a` a new file, `A` a new folder, `D` to the trash, `u` undo (restore in the trash), `.` hidden files, `o` open with, `i` properties, `e` the editor, `t` a terminal, `m` the menu, `?` the list of keys, `q` closes. Typing then no longer starts a search. |
 | `preview` | `true` | The preview at the foot of the places, over the sample deck: the picture under the cursor, or a video's poster frame (made by ffmpeg, kept under `~/.cache/criticality`). Its head folds it; `false` is folded, and reads nothing. |
 | `portal` | `false` | Other applications' open and save dialogs in the shell's file picker, through xdg-desktop-portal. It needs the portal told as well, which the Home Manager and NixOS modules do (`filePortal.enable`): see [the manual](manual.md#other-applications-file-dialogs). With the shell stopped, or this off, they get another portal's. |

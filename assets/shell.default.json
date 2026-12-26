@@ -490,7 +490,7 @@
         "toast": true
     },
     "files": {
-        "inShell": false,
+        "folders": "auto",
         "vimKeys": false,
         "preview": true,
         "portal": false,

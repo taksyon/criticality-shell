@@ -323,8 +323,8 @@ def check_null_section_in_the_entry(rig):
     base = json.loads(text)
     defaults = rig.probe("Config.defaultOf('files')")
     # (a key the section gains later is written with the rest of them)
-    assert (defaults["inShell"], defaults["vimKeys"], defaults["preview"]) == (False, False, True), "files' defaults changed (%r): fix the check" % defaults
-    shared = {"inShell": False, "vimKeys": True, "preview": False, "rigOnly": 1}
+    assert (defaults["portal"], defaults["vimKeys"], defaults["preview"]) == (False, False, True), "files' defaults changed (%r): fix the check" % defaults
+    shared = {"portal": False, "vimKeys": True, "preview": False, "rigOnly": 1}
 
     def entry():
         return json.loads(_text(rig)).get("hosts", {}).get(HOST, {}).get("files", "gone")

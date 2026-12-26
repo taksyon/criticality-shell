@@ -2415,7 +2415,7 @@ ringing.
   close`): the shell's own file manager, two panes side by side with a
   right-click menu, the trash, and copies that ask before they replace
   anything. All of it is in [Fuel handling](#fuel-handling) below.
-  `files.inShell` opens folders here wherever the shell opens one.
+  `files.folders` says where a folder opens wherever the shell opens one.
 - **Mimic panel** (`criticality:mimic`, Super+Tab; `crit-shell ipc call
   mimic toggle | open | close`): every workspace at once as a board of live
   window pictures. Click a board to go to it, a window to focus it; drag a
@@ -2434,7 +2434,8 @@ ringing.
 ### Fuel handling
 
 The shell's file manager (`crit-shell ipc call files toggle | open [dir] |
-close`, or wherever the shell opens a folder with `files.inShell` on). Down
+close`, or wherever the shell opens a folder: see [where folders
+open](#where-folders-open)). Down
 the left are the places: the **Station** (home, root, **Spent fuel**, which
 is the trash with a count, and the XDG folders, or [your own
 choice](#the-station)), the drives (**Casks**: every USB volume; a click on an unmounted
@@ -2718,6 +2719,20 @@ key there to put back, and **THE USUAL PLACES** puts them all as they came.
 Every change is kept at once, in `files.json`. DONE, Escape or the plus again
 gives the panes back. The [file picker](#file-picker) has the same station and
 the same plus.
+
+#### Where folders open
+
+A folder opened from elsewhere in the shell (a link in the assistant, a
+drive, the spent fuel pool, the launcher's file search) goes where
+**Folders open in** says (Settings, Drives and network; `files.folders`):
+
+- **Automatic** (`auto`, the default): the desktop's default application
+  for folders when it is a file manager, else another installed file
+  manager, else this one. An editor that made itself the default for
+  folders is passed over: what counts is `FileManager` among the
+  `Categories` of the application's desktop entry.
+- **The desktop's default** (`system`): whatever `xdg-open` picks.
+- **The shell's file manager** (`shell`): this one, always.
 
 ### File picker
 
@@ -3613,7 +3628,7 @@ tab's folder, with a line or without (`src/foo.cpp:42`). A click opens the
 file with `xdg-open` (in the shell's editor instead with `editor.openText`),
 and a text file given a line in the shell's editor at that line, on the
 bench if the editor is there; a folder opens in the file manager (the
-shell's own with `files.inShell`). A path that is not there stays words,
+one [`files.folders`](#where-folders-open) says). A path that is not there stays words,
 and is looked for again a few seconds later while it is on screen: a file
 Claude makes after naming it becomes a link. Inline
 code that is a path is a link, and so is a block of code that is nothing

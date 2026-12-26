@@ -147,7 +147,8 @@ Item {
         function onStartPathChanged(): void {
             if (Files.startPath === "")
                 return;
-            root.here.go(Files.startPath, false, "");
+            root.here.go(Files.startPath, false, Files.startOn);
+            Files.startOn = "";
             Files.startPath = "";
         }
         function onTrashRefused(paths: var, id: int): void {
@@ -205,9 +206,10 @@ Item {
         leftPane.recall(Files.view.panes?.[0]);
         rightPane.recall(Files.view.panes?.[1]);
         if (Files.startPath !== "")
-            leftPane.go(Files.startPath, false, "");
+            leftPane.go(Files.startPath, false, Files.startOn);
         else if (/^(\/|~)/.test(Config.files.startIn))
             leftPane.go(Config.files.startIn, true, "");
+        Files.startOn = "";
         Files.startPath = "";
         leftPane.focusView();
         Files.pane = root;

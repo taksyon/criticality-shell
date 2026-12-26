@@ -64,7 +64,7 @@ Column {
     spacing: u(8)
 
     // A link clicked: a web page in the browser; a folder the file manager
-    // (the shell's, with files.inShell: Files.openFolder); a path the
+    // files.folders names (Files.openFolder); a path the
     // desktop's app for it (or the editor's, with editor.openText:
     // Files.open), and a text file given a line the shell's own editor at
     // that line.

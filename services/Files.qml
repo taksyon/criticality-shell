@@ -17,8 +17,8 @@ import qs.config
 // freedesktop.org one, so the desktop's trash can give things back too.
 //
 // openFolder() is what the rest of the shell calls to show a directory:
-// the window here when files.inShell is on, xdg-open (the desktop's own
-// file manager) when it is off.
+// the window here, xdg-open, or the first file manager among the
+// desktop's applications for folders, as files.folders says.
 //   crit-shell ipc call files toggle | open [dir] | close
 // The editor's own process (editor.ownProcess) loads this too, for its
 // tree's jobs (asked about, cancelled and undone in its own window:
@@ -33,6 +33,8 @@ Singleton {
     property var pane: null
     // where the left pane goes when the window opens (then cleared)
     property string startPath: ""
+    // and the path in it its cursor lands on ("" for none)
+    property string startOn: ""
 
     // the files cut or copied: { paths: [...], cut: bool }
     property var clip: ({
@@ -45,13 +47,106 @@ Singleton {
     property var xdg: []
     property var bookmarks: []
 
+    // A folder, where files.folders says. "auto" asks which applications
+    // open folders each time (`gio mime`, the mimeapps.list everything on
+    // the desktop reads; a few ms), since the default can change under us.
     function openFolder(p: string): void {
+        openAt(p, "");
+    }
+    // the folder a file (or a folder) is in, opened the same way; the
+    // shell's own puts the cursor on it
+    function reveal(path: string): void {
+        openAt(dirOf(path), path);
+    }
+    function openAt(p: string, on: string): void {
         if (!p)
             return;
-        if (Config.files?.inShell ?? false)
+        const how = Config.files?.folders ?? "auto";
+        if (how === "shell") {
+            startOn = on;
             show(p);
-        else
+        } else if (how === "system") {
             Quickshell.execDetached(["xdg-open", p]);
+        } else {
+            foldersAsked = foldersAsked.concat([
+                {
+                    dir: p,
+                    on: on
+                }
+            ]);
+            if (!folderApps.running)
+                folderApps.running = true;
+        }
+    }
+    // the folders waiting to be told which application opens them: [{dir,
+    // on: what in it the cursor goes to}]
+    property var foldersAsked: []
+
+    // The applications `gio mime TYPE` names in what it printed, desktop
+    // ids, the default first: "Default application for “text/plain”:
+    // org.x.desktop", then lists of registered and recommended ones, one
+    // id a line.
+    function appsIn(text: string): var {
+        const out = [];
+        let def = "";
+        for (const line of text.split("\n")) {
+            const d = line.match(/^Default application.*:\s*(\S+\.desktop)\s*$/);
+            if (d)
+                def = d[1];
+            const m = line.match(/^\s+(\S+\.desktop)\s*$/);
+            if (m && !out.includes(m[1]))
+                out.push(m[1]);
+        }
+        return {
+            def: def,
+            ids: def === "" ? out : [def].concat(out.filter(id => id !== def))
+        };
+    }
+    // The first of those that is a file manager by its own word (the
+    // Categories of its desktop entry), or null: an editor, a terminal or
+    // a disk usage tool opens folders too, and shows no files.
+    function fileManagerOf(ids: var): var {
+        for (const id of ids) {
+            const e = DesktopEntries.byId(id.replace(/\.desktop$/, ""));
+            if (e && [...e.categories].includes("FileManager"))
+                return e;
+        }
+        return null;
+    }
+    // `what` (a path, a link) handed to an application, started in `dir`
+    function launch(e: var, what: string, dir: string): void {
+        // the entry's command is its Exec line without the %f, %U codes
+        let cmd = [...e.command, what];
+        if (e.runInTerminal)
+            cmd = [...(Config.launcher.terminal.length > 0 ? Config.launcher.terminal : ["xdg-terminal-exec"]), ...cmd];
+        Quickshell.execDetached({
+            command: cmd,
+            workingDirectory: dir
+        });
+    }
+    Process {
+        id: folderApps
+
+        // (through sh, which is always there to say so when gio is not)
+        // (one asked for as the last answer was being read)
+        onRunningChanged: if (!running && root.foldersAsked.length > 0)
+            Qt.callLater(() => running = true)
+        command: ["sh", "-c", "LC_ALL=C exec gio mime inode/directory 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const e = root.fileManagerOf(root.appsIn(text).ids);
+                const asked = root.foldersAsked;
+                root.foldersAsked = [];
+                for (const a of asked) {
+                    if (e) {
+                        root.launch(e, a.dir, a.dir);
+                    } else {
+                        root.startOn = a.on;
+                        root.show(a.dir);
+                    }
+                }
+            }
+        }
     }
     function show(p: string): void {
         startPath = p ? p.replace(/^file:\/\//, "") : "";

@@ -12,7 +12,7 @@ xdg-open on it (the rig's stand-in records it), on a path:line opens the
 shell's editor on the file at that line, and the pointer on a link brings
 up a tip with the whole path. A path named before it is there links once
 made (asked again when the miss runs out), and a folder opens in the file
-manager (the shell's own with files.inShell)."""
+manager files.folders names (the shell's own here)."""
 
 import json
 import os
@@ -213,12 +213,12 @@ def check_a_path_made_later_becomes_a_link(rig):
 
 def check_a_folder_opens_in_the_file_manager(rig):
     """A folder in a reply opens in the file manager: the shell's own with
-    files.inShell (Files.openFolder), never xdg-open then."""
+    files.folders "shell" (Files.openFolder), never xdg-open then."""
     top = _files(rig)
     src = os.path.join(top, "src")
     mark = rig.mark()
     rig.probe("Assistant.code.clear()")
-    rig.probe("Config.files.inShell = true")
+    rig.probe("Config.files.folders = 'shell'")
     _say(rig, "The sources are in ~/proj/src as before.")
     _open(rig)
     try:
@@ -229,9 +229,9 @@ def check_a_folder_opens_in_the_file_manager(rig):
         rig.wait_probe("ShellApps.find('files').isOpen", True, 10)
         rig.wait_probe("(Files.pane?.here?.path ?? '').replace(/\\/$/, '')", src, 10)
         rig.settle(0.5)
-        assert len(rig.stub_calls("xdg-open")) == before, "a folder went to xdg-open with files.inShell: %r" % rig.stub_calls("xdg-open")[before:]
+        assert len(rig.stub_calls("xdg-open")) == before, "a folder went to xdg-open with files.folders shell: %r" % rig.stub_calls("xdg-open")[before:]
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("ShellApps.find('files').close()")
-        rig.probe("Config.files.inShell = false")
+        rig.probe("Config.files.folders = 'auto'")
         _shut(rig)

@@ -240,6 +240,14 @@ Singleton {
         return out;
     }
 
+    // what a key that is not in `doc` was set to under the name it had
+    // before, or undefined
+    function formerly(doc: var, key: string): var {
+        if (key !== "files.folders")
+            return undefined;
+        return valueIn(inForce(doc), ["files", "inShell"]) === true ? "shell" : undefined;
+    }
+
     // the settings in force on this machine: `doc` with its entry of
     // `hosts` laid over it (`hosts` itself is not overridden from there)
     function inForce(doc: var): var {
@@ -314,6 +322,11 @@ Singleton {
         if (raw === null)
             return;
         const doc = inForce(raw);
+        for (const key of ["files.folders"]) {
+            const was = formerly(doc, key);
+            if (was !== undefined && valueIn(doc, key.split(".")) === undefined)
+                putIn(doc, key.split("."), was);
+        }
         // the adapter takes it from there at once (the write is blocking,
         // and the adapter follows what its file view holds even should the
         // write fail)
@@ -2004,7 +2017,7 @@ Singleton {
                 // Mount what's on a drive as it is plugged in. An encrypted
                 // volume still waits for its passphrase in the panel.
                 property bool automount: false
-                // Open the file manager (`xdg-open`) on a volume once it is
+                // Open the file manager (`files.folders`) on a volume once it is
                 // mounted.
                 property bool openOnMount: false
                 // A toast when a drive comes in (a click on it opens the drive
@@ -2015,10 +2028,16 @@ Singleton {
 
             // the shell's own file manager (FUEL HANDLING)
             property JsonObject files: JsonObject {
-                // Open folders in it wherever the shell opens one (drives, the
-                // spent fuel pool, the launcher's file search). `false`:
-                // `xdg-open`, the desktop's own file manager.
-                property bool inShell: false
+                // Where a folder opens wherever the shell opens one (a link in
+                // the assistant, drives, the spent fuel pool, the launcher's
+                // file search). `"auto"`: the desktop's default application
+                // for folders when that is a file manager, else another
+                // installed file manager, else the shell's own. An editor
+                // that has made itself the default for folders is passed
+                // over. `"system"`: whatever `xdg-open` opens it in.
+                // `"shell"`: the shell's own. (`inShell: true`, as it was
+                // before, still means `"shell"`.)
+                property string folders: "auto"
                 // Vim's keys in its panes, beside the usual ones: `j k` down
                 // and up, `h` up a folder and `l` into one (or open a file),
                 // `gg G` the ends, Ctrl+D/Ctrl+U half pages, `/` to search then
