@@ -119,11 +119,15 @@ Scope {
     // the size kept for it ([0, 0]: none) while it is open at another, the
     // one it came back at, which you did not give it
     property var own: null
+    // the size it floats at that it came back with, where that is not one
+    // you gave it (it may have come back a tile, of another size)
+    property var floatsAt: null
     // Where it is: {x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh}.
     // w and h are the window's own to say; the rest only Hyprland knows,
     // and says when asked: asked when the window comes up, is let go of,
     // or changes size, workspace, floating or pin. fw, fh: its size when
-    // it last floated, which is not the one it has among the tiles.
+    // it last floated, which is not the one it has among the tiles; one
+    // that never did has the size it asked for as it opened.
     // focus: it has the keyboard.
     property var place: null
 
@@ -131,10 +135,23 @@ Scope {
     function sized(w: real, h: real): void {
         if (!up || !tracks || w < 1 || h < 1)
             return;
-        if (!came)
+        if (!came) {
             settling.restart();
-        if (!came || settling.running)
+            if (window && !place?.fw) {
+                const asked = [Math.round(window.implicitWidth), Math.round(window.implicitHeight)];
+                place = Object.assign({}, place ?? {}, {
+                    fw: asked[0],
+                    fh: asked[1]
+                });
+                if (!given)
+                    floatsAt = asked;
+            }
+        }
+        if (!came || settling.running || held)
             came = [Math.round(w), Math.round(h)];
+        // (yet to change places with its stand-in, it is not where it goes)
+        if (held)
+            return;
         place = Object.assign({}, place ?? {}, {
             w: Math.round(w),
             h: Math.round(h)
@@ -152,7 +169,7 @@ Scope {
     // where Hyprland has it
     function placeNow(): void {
         const o = toplevel?.lastIpcObject;
-        if (!tracks || !o?.at || !o?.size)
+        if (!tracks || held || !o?.at || !o?.size)
             return;
         const n = [o.at[0], o.at[1], o.size[0], o.size[1]].map(Number);
         if (!n.every(Number.isFinite))
@@ -191,7 +208,8 @@ Scope {
         const s = hub.floatSize(place?.floating === undefined ? place : Object.assign({}, place, {
             floating: false
         }));
-        const other = s && came && (Math.abs(s[0] - came[0]) > 1 || Math.abs(s[1] - came[1]) > 1);
+        const off = o => Math.abs(s[0] - o[0]) > 1 || Math.abs(s[1] - o[1]) > 1;
+        const other = s && came && off(came) && !(floatsAt && !off(floatsAt));
         return app.keepsSize && s && (given || other) ? s : null;
     }
     onUpChanged: {
@@ -210,11 +228,16 @@ Scope {
             openH = own[1];
         }
         own = null;
+        floatsAt = null;
         given = false;
+        arriving = false;
         place = null;
         was = null;
         owed = null;
         cameBack = false;
+        unsaid = false;
+        quiet.stop();
+        drawnLate.stop();
         ruleOff();
         came = null;
         settling.stop();
@@ -428,7 +451,9 @@ Scope {
         place = p;
         was = j;
         // (one left among the tiles opens at the size it floats at,
-        // where that is known, and is tiled from there)
+        // where that is known, and is tiled from there: Hyprland takes the
+        // size it asks for as the one it floats at)
+        floatsAt = j.given === true ? null : hub.floatSize(j);
         const size = hub.floatSize(j) ?? (j.w > 0 && j.h > 0 ? [Number(j.w), Number(j.h)] : null);
         if (size && app.keepsSize && (Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1)) {
             given = j.given === true;
@@ -446,6 +471,8 @@ Scope {
             return;
         if (was && !up) {
             cameBack = true;
+            arriving = true;
+            unsaid = true;
             owed = was.pane && typeof was.pane === "object" ? was.pane : null;
             if (app.resumes) {
                 try {
@@ -499,7 +526,8 @@ Scope {
         }
         was = null;
         fresh = false;
-        ruleOff();
+        // (the rule goes once the window is settled: it also keeps it from
+        // asking for the keyboard)
         // (a place no longer on a screen is not gone back to: the window
         // stays where it came up, on the workspace it was on)
         const there = Hypr.onScreen(w) ? w : Object.assign({}, w, {
@@ -518,6 +546,85 @@ Scope {
             Quickshell.execDetached(["hyprctl", "--batch", req]);
         hub.putBack(t, w);
         hub.ask();
+        if (unsaid) {
+            drawnLate.restart();
+            quiet.pictures = 0;
+            // (it may have drawn itself already, and have no more to draw)
+            window?.redraw();
+        }
+    }
+
+    // ---- behind its stand-in ----
+    // Over a restart (hypr/restart.sh) a stand-in with the old window's
+    // picture is in the window's place, and in front of it, unseen as it
+    // is, until it has drawn itself (hypr/standins/). Hyprland is told
+    // when that is: it is in its place, has what it showed, has drawn
+    // itself at the size it has there and then nothing new for a moment;
+    // or it has had long enough (some never stop, and one on a workspace
+    // out of sight may never begin).
+    // yet to be told
+    property bool unsaid: false
+    // up for the first time since the restart: a stand-in is looked for
+    property bool arriving: false
+    // one is there
+    readonly property bool held: arriving && Hyprland.toplevels.values.some(t => Hypr.standsIn(t.title) && t.title.replace(/\u2060+$/, "") === app.title)
+    onHeldChanged: {
+        if (held || !up)
+            return;
+        // it has its place now, and the size it has there is no size you
+        // gave it
+        arriving = false;
+        settling.restart();
+        hub.ask();
+    }
+    // The window has drawn itself once more (components/AppWindow says).
+    // Its first pictures may be of the size it opened at, stretched to the
+    // place it has; and the one just shown may have been begun before the
+    // size changed, so there have to be two at the right one: true, where
+    // another is wanted.
+    function drew(): bool {
+        if (!unsaid || !drawnLate.running)
+            return false;
+        const s = toplevel?.lastIpcObject?.size;
+        const right = !!window && !!s && Math.abs(window.width - s[0]) <= 1 && Math.abs(window.height - s[1]) <= 1;
+        quiet.pictures = right ? quiet.pictures + 1 : 0;
+        quiet.beats = 0;
+        quiet.restart();
+        return right && quiet.pictures < 2;
+    }
+    function settled(): void {
+        quiet.stop();
+        drawnLate.stop();
+        if (!held)
+            arriving = false;
+        if (!unsaid)
+            return;
+        unsaid = false;
+        ruleOff();
+        if (toplevel)
+            Hypr.standInSettled(toplevel.address);
+    }
+    // (two beats, not one: the next window being made holds the shell up,
+    // and the first may come before what is waiting to be drawn)
+    Timer {
+        id: quiet
+
+        property int beats: 0
+        property int pictures: 0
+
+        interval: 80
+        repeat: true
+        onTriggered: {
+            beats = root.owed || pictures < 2 ? 0 : beats + 1;
+            if (beats >= 2)
+                root.settled();
+        }
+    }
+    Timer {
+        id: drawnLate
+
+        interval: 4000
+        onTriggered: root.settled()
     }
     FileView {
         id: file

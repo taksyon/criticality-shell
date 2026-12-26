@@ -325,7 +325,9 @@ Singleton {
     // that it wins; so does the file picker, which is a question over
     // what asked it. The coming-back rule (comeBackRule) is made later
     // still, so a window left floating comes back floating and one left
-    // tiled comes back tiled whatever this says. Again after a reload.
+    // tiled comes back tiled whatever this says; and the stand-ins of a
+    // restart (hypr/standins/), if any, make theirs again after it. Again
+    // after a reload.
     readonly property string layoutLua: {
         const tile = Config.windows.tile;
         const shell = `class = "^(org\\\\.quickshell)$"`;
@@ -333,7 +335,8 @@ Singleton {
             + `_G.criticalityTiles:set_enabled(${tile}); `
             + `if _G.criticalityFloats then _G.criticalityFloats:set_enabled(${!tile}) end; `
             + `_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { ${shell}, title = "^(Exposure)$" }, float = true, center = true }); `
-            + `_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { ${shell}, title = "^(File picker( [0-9]+)?)$" }, float = true, center = true })`;
+            + `_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { ${shell}, title = "^(File picker( [0-9]+)?)$" }, float = true, center = true }); `
+            + `if _G.criticalityStandIns then _G.criticalityStandIns.expect() end`;
     }
 
     onLayoutLuaChanged: {
@@ -689,8 +692,10 @@ Singleton {
     // (as Hypr.onScreen, in Lua: Hyprland's monitors may not be known
     // here yet as the shell starts). A config reload drops it. Where a
     // stand-in holds the window's place (hypr/standins/) its own rule is
-    // to be the last made, as the last one wins: it is asked for it again.
-    function comeBackRule(key: string, title: string, was: var): string {
+    // to be the last made, as the last one wins: it is asked for it again,
+    // and told whether it will be said when the window has drawn itself
+    // (`tells`: standInSettled).
+    function comeBackRule(key: string, title: string, was: var, tells = false): string {
         const sel = workspaceSelector(was);
         const pinned = was.pinned === true;
         const effects = [];
@@ -716,12 +721,27 @@ Singleton {
             if (pinned)
                 effects.push("pin = true");
         }
+        // (a new window asks for the keyboard besides, and where it does not
+        // get it its workspace would be marked as calling for you)
         if (was.focus === false)
-            effects.push("no_initial_focus = true");
+            effects.push("no_initial_focus = true", `suppress_event = "activate activatefocus"`);
         const t = "^(" + String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")$";
         return `${comeBackOff(key)}; ${here}`
             + `_G.criticalityComeBack[${lua(key)}] = hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua(t)} }, ${effects.join(", ")} })`
-            + `; if _G.criticalityStandIns then _G.criticalityStandIns.expect(${lua(title)}) end`;
+            + `; if _G.criticalityStandIns then _G.criticalityStandIns.expect(${lua(title)}, { tells = ${tells} }) end`;
+    }
+
+    // To the stand-ins, where there are any: only the windows of these
+    // titles are coming (the other places are given up at once); and the
+    // window `address` has drawn itself, so its stand-in can go.
+    function standInOnly(titles: var): string {
+        return `if _G.criticalityStandIns then _G.criticalityStandIns.only({ ${titles.map(t => lua(t)).join(", ")} }) end`;
+    }
+    function standInSettled(address: string): void {
+        if (!available || !takesLua())
+            return;
+        const a = address.startsWith("0x") ? address : "0x" + address;
+        Quickshell.execDetached(["hyprctl", "eval", `if _G.criticalityStandIns then _G.criticalityStandIns.settled(${lua(a)}) end`]);
     }
 
     // that rule turned off (nothing, where there is none); "": every one

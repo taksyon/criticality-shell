@@ -23,12 +23,20 @@
 -- In _G.criticalityStandIns while any stands:
 --   drawn(n)       the process: that stand-in shows its picture
 --   ready()        true once they all do
---   expect(title)  the rules for a window about to open, made anew. For who
---                  makes a rule for the same window (the later one wins):
---                  call it after yours
+--   expect(title, o)  that window is about to open: its rules are made anew.
+--                  For who makes a rule for the same window (the later one
+--                  wins): call it after yours. Its place is kept longer than
+--                  the others' (finish). o.tells: it will be said when it
+--                  has drawn itself (settled). With no title: every one's
+--                  rules
+--   only(titles)   no window but these will open: the others' places are
+--                  given up now
+--   settled(address)  that new window has drawn itself: its stand-in goes
 --   has(address)   that window is being seen to its place: whoever else would
 --                  put it there leaves it alone
---   finish(ms)     the ones no window has come for by then are closed
+--   due()          one that was said to be about to open has not yet
+--   finish(ms)     the ones no window has come for by then are closed, the
+--                  ones expected a good while later
 
 -- a stand-in's title is its window's with this after it, once for the first
 -- stand-in, twice for the second and so on: a word joiner, which has no
@@ -41,6 +49,11 @@ local AWAY_BEFORE = -15000
 -- how long (ms) a new window has to draw itself behind the stand-in: its
 -- first picture is drawn at a guess of the scale, and not yet laid out
 local SETTLE = 500
+-- the same for one whose shell says when it has: the longest that is waited for
+local SETTLE_MOST = 5000
+-- how long (ms) after the rest a place is given up whose window was said to
+-- be about to open: a shell with twenty of them takes its time
+local OVERDUE = 10000
 -- the tag that keeps it from being seen meanwhile
 local VEILED = "criticality-veiled"
 -- and the one that keeps a window beside it from being animated: the
@@ -92,8 +105,13 @@ local function json(v)
     return "{" .. table.concat(t, ",") .. "}"
 end
 
+-- the outlines of windows: the hyprshapes plugin, or the shell's own plugin
+-- from before that was one of its own
+local function shapes()
+    return hl.plugin and (hl.plugin.hyprshapes or hl.plugin.shape)
+end
 local function shape(w)
-    local ok, spec = pcall(function() return hl.plugin.shape.get("address:" .. w.address) end)
+    local ok, spec = pcall(function() return shapes().get("address:" .. w.address) end)
     return ok and type(spec) == "string" and spec or nil
 end
 
@@ -140,7 +158,11 @@ function S.hold(o)
     local M = { pid = o.pid }
     local drawn = {}
     for _, n in ipairs(o.drawn) do drawn[n] = true end
-    local veil = hl.window_rule({ match = { tag = VEILED }, opacity = "0 override 0 override 0 override", opaque = false })
+    -- (Not quite 0: Hyprland asks a window it draws at 0 for no pictures at
+    -- all, and it would first draw itself at its new size once it is seen.
+    -- This is a quarter of the smallest step of a colour; the blur behind it
+    -- does not go by it, so there is none.)
+    local veil = hl.window_rule({ match = { tag = VEILED }, opacity = "0.001 override 0.001 override 0.001 override", opaque = false, no_blur = true })
     local still = hl.window_rule({ match = { tag = STILL }, no_anim = true })
     local subs = {}
     local slots = o.slots
@@ -389,7 +411,9 @@ function S.hold(o)
             if new.pinned then run(hl.dsp.window.pin({ window = s, action = "enable" })) end
         end)
         if ok and seen then
-            hl.timer(function() pcall(unveil, slot) end, { timeout = o.settle or SETTLE, type = "oneshot" })
+            hl.timer(function()
+                if slot.new then pcall(unveil, slot) end
+            end, { timeout = slot.tells and math.max(SETTLE_MOST, o.settle or 0) or o.settle or SETTLE, type = "oneshot" })
         else
             unveil(slot)
         end
@@ -443,21 +467,47 @@ function S.hold(o)
         end
         return true
     end
-    function M.expect(title)
+    function M.expect(title, how)
         for _, slot in ipairs(slots) do
-            if not slot.done and (title == nil or slot.title == title or slot.first == title) then rule(slot) end
+            if not slot.done and (title == nil or slot.title == title or slot.first == title) then
+                -- (a stand-in not up yet has to have the last word too)
+                if title == nil and not slot.window then own_rule(slot) end
+                rule(slot)
+                if title ~= nil then slot.due = true end
+                if how then slot.tells = how.tells == true end
+            end
         end
     end
+    function M.only(titles)
+        local of = {}
+        for _, t in ipairs(titles) do of[t] = true end
+        for _, slot in ipairs(slots) do
+            if waiting(slot) and not of[slot.title] and not of[slot.first] then unveil(slot) end
+        end
+    end
+    function M.settled(address)
+        for _, slot in ipairs(slots) do
+            if slot.new and slot.new.address == address then unveil(slot) end
+        end
+    end
+    function M.due()
+        for _, slot in ipairs(slots) do
+            if slot.due and waiting(slot) then return true end
+        end
+        return false
+    end
     function M.finish(ms)
-        local function all()
+        -- (one whose window is there and drawing itself goes by itself)
+        local function give_up(due)
             for _, slot in ipairs(slots) do
-                if not slot.done then unveil(slot) end
+                if not slot.done and not slot.new and (due or not slot.due) then unveil(slot) end
             end
         end
         if ms > 0 then
-            hl.timer(function() pcall(all) end, { timeout = ms, type = "oneshot" })
+            hl.timer(function() pcall(give_up, false) end, { timeout = ms, type = "oneshot" })
+            hl.timer(function() pcall(give_up, true) end, { timeout = ms + OVERDUE, type = "oneshot" })
         else
-            all()
+            give_up(true)
         end
     end
 
@@ -474,7 +524,7 @@ function S.hold(o)
         end
         local spec = shape(old)
         if spec and spec ~= shape(slot.window) then
-            hl.plugin.shape.set("address:" .. slot.window.address, spec)
+            shapes().set("address:" .. slot.window.address, spec)
         end
     end
 
@@ -496,7 +546,9 @@ function S.hold(o)
             end
         end
     end
-    M.expect()
+    for _, slot in ipairs(slots) do
+        if not slot.done then rule(slot) end
+    end
     for _, w in ipairs(all) do
         local slot = slot_for(w)
         if slot then give(slot, w, true) end

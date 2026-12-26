@@ -291,6 +291,22 @@ FloatingWindow {
             keeper?.sized(width, height);
     }
 
+    // Come back after a restart, it is unseen until it has drawn itself:
+    // its keeper is told of each picture until then
+    Connections {
+        target: frame.contentItem.Window.window
+        enabled: frame.keeper?.unsaid ?? false
+
+        function onFrameSwapped(): void {
+            if (frame.keeper.drew())
+                frame.redraw();
+        }
+    }
+    // one more picture of it, whatever has changed
+    function redraw(): void {
+        frame.contentItem.Window.window?.update();
+    }
+
     // (not while the shell itself is going: a window that shuts then was
     // not shut by you)
     onClosed: if (entry && !ShellApps.leaving)

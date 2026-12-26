@@ -36,8 +36,9 @@ ShellRoot {
     id: root
 
     // how long to live whatever happens: longer than restart.sh waits for
-    // the new shell, which tells them to go
-    readonly property int life: 22000 + 2 * patience
+    // the new shell, which tells them to go, and than standins.lua then
+    // waits for the windows that shell said would come
+    readonly property int life: 32000 + 2 * patience
     // the longest to wait for the pictures: half of what restart.sh waits
     // for all of it
     readonly property int patience: (Number(Quickshell.env("CRITICALITY_STAND_INS_WAIT") ?? 0) || 3) * 500
@@ -131,9 +132,11 @@ ShellRoot {
         running: true
         onTriggered: Qt.quit()
     }
+    // (the script gone, a window the new shell said would come may yet be on
+    // its way: `due`)
     Process {
         running: Number(Quickshell.env("CRITICALITY_STANDINS_FOR")) > 0
-        command: ["sh", "-c", `while kill -0 ${Number(Quickshell.env("CRITICALITY_STANDINS_FOR"))} 2>/dev/null; do sleep 0.5; done; sleep 4`]
+        command: ["sh", "-c", `while kill -0 ${Number(Quickshell.env("CRITICALITY_STANDINS_FOR"))} 2>/dev/null; do sleep 0.5; done; sleep 4; i=0; ` + `while [ $i -lt 16 ] && [ "$(hyprctl eval 'assert(_G.criticalityStandIns and _G.criticalityStandIns.due())' 2>/dev/null)" = ok ]; do sleep 0.5; i=$((i + 1)); done`]
         onExited: Qt.quit()
     }
     Timer {

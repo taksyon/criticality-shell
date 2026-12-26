@@ -127,6 +127,9 @@ Singleton {
     // each beforehand (Hypr.comeBackRule), so that it maps where it was;
     // they are put up once Hyprland has the rules, or a moment later at
     // most, and are then sent back once listed (WindowKeep.putBack).
+    // Where a stand-in holds a window's place (a restart through
+    // hypr/restart.sh, hypr/standins/), that sees it there instead, with
+    // the keyboard and the order of the floating windows.
     property var queue: []
     // those that came back, till the last is in its place
     property var coming: []
@@ -141,6 +144,9 @@ Singleton {
     // the window that had the keyboard before the first came: Hyprland
     // gives it to a new window the rule did not reach
     property string had: ""
+    // stand-ins held the windows' places as the first came: they hand the
+    // keyboard on
+    property bool stoodIn: false
 
     function bringBack(): void {
         const back = newSession ? [] : keepers.instances.map(k => ({
@@ -180,7 +186,11 @@ Singleton {
         }
         for (const c of now)
             c.keeper.ruleSent = true;
-        ruling.exec(["hyprctl", "eval", [Hypr.comeBackOff("")].concat(now.map(c => `do ${Hypr.comeBackRule(c.keeper.app.key, c.keeper.app.title, c.was)} end`)).join("; ")]);
+        // (with the rule for every window of the shell's first, which is on
+        // its way too, and might get there after these and win. The window
+        // of an app that is a process of its own can't say when it is drawn.)
+        const rules = now.map(c => `do ${Hypr.comeBackRule(c.keeper.app.key, c.keeper.app.title, c.was, c.keeper.app.process === "")} end`);
+        ruling.exec(["hyprctl", "eval", [`do ${Hypr.layoutLua} end`, Hypr.comeBackOff("")].concat(rules, Hypr.standInOnly(now.map(c => c.keeper.app.title))).join("; ")]);
         ruleLate.restart();
     }
     function goOn(): void {
@@ -188,6 +198,7 @@ Singleton {
             return;
         going = true;
         had = Hyprland.activeToplevel?.address ?? "";
+        stoodIn = Hyprland.toplevels.values.some(t => Hypr.standsIn(t.title));
         // Those in front of you first; of a workspace the tiles, from the
         // left and the top as they are most often laid, then the floating
         // ones from the lowest up.
@@ -266,7 +277,7 @@ Singleton {
     function putBack(t: HyprlandToplevel, was: var): void {
         if (was.focus === true)
             had = t.address;
-        else if (was.focus === false && t.activated && had !== "" && had !== t.address)
+        else if (was.focus === false && t.activated && had !== "" && had !== t.address && !stoodIn)
             Hypr.focusWindow(had);
         if (coming.length > 0 && queue.length === 0 && !coming.some(k => k.was))
             orderSoon.restart();
@@ -371,7 +382,18 @@ Singleton {
     function ordered(text: string): void {
         let now = [];
         try {
-            now = JSON.parse(text).filter(c => c.mapped && c.floating).map(c => {
+            const all = JSON.parse(text);
+            // Over a restart with stand-ins those keep the order, and one is
+            // over its window until that has drawn itself: nothing is moved
+            // under them, and nothing written down till they have gone.
+            if (all.some(c => Hypr.standsIn(c.title))) {
+                if (restacks)
+                    coming = [];
+                restacks = false;
+                ask();
+                return;
+            }
+            now = all.filter(c => c.mapped && c.floating).map(c => {
                 const a = String(c.address).replace(/^0x/, "");
                 return {
                     name: keepers.instances.find(k => k.returns && k.toplevel?.address === a)?.app.key ?? "0x" + a,
