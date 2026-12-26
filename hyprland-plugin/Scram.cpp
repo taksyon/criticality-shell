@@ -1,6 +1,6 @@
 // hyprland-plugin/Scram.cpp
 #include "Scram.hpp"
-#include "Shape.hpp"
+#include "Shaped.hpp"
 #include "globals.hpp"
 #include "shader.hpp"
 
@@ -423,8 +423,9 @@ bool CScram::begin(const PHLWINDOW& w, bool ours) {
         return false;
     if (w->backend().traits().overrideRedirect)
         return false;
-    // a shaped window closes plainly: the effect would fill its empty parts
-    if (g_shape.isShaped(w))
+    // a window with a shape (hyprshapes) closes plainly: the effect folds a
+    // box, and would run over the empty parts
+    if (Shaped::isDrawn(w))
         return false;
     if (std::ranges::any_of(m_effects, [&](const SEffect& e) { return e.window.lock() == w; }))
         return false;

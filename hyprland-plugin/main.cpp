@@ -4,7 +4,6 @@
 #include "FocusLeave.hpp"
 #include "PalmGuard.hpp"
 #include "Scram.hpp"
-#include "Shape.hpp"
 #include "globals.hpp"
 
 #include <stdexcept>
@@ -125,18 +124,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
            SFloatValueOptions{.min = 0.F, .max = 100.F});
     option(g_palmClusterMs, "plugin:crit_palm:cluster_ms", "see cluster, ms", 150, SIntValueOptions{.min = 0, .max = 2000});
 
-    // window shapes (Shape.cpp): inert until a window is given one; the
-    // pointer pass-through is 0 here and after every reload, until the shell
-    // sends it again
-    const auto flag = [] { return SIntValueOptions{.min = 0, .max = 1}; };
-    option(g_shapeEnabled, "plugin:crit_shape:enabled", "1 = windows with a crit_shape rule or hl.plugin.shape.set() have that shape; 0 = all rectangles", 1, flag());
-    option(g_shapeDraw, "plugin:crit_shape:draw", "1 = a border (and shadow) is drawn along the outline", 1, flag());
-    option(g_shapeInput, "plugin:crit_shape:input", "1 = the pointer goes through the empty parts of a shape to what is underneath", 0, flag());
-    option(g_shapeShadow, "plugin:crit_shape:shadow", "1 = the outline casts a shadow (while decoration:shadow:enabled is on)", 1, flag());
-    option(g_shapeOnTiled, "plugin:crit_shape:on_tiled", "1 = tiled windows keep their shape too", 0, flag());
-    option(g_shapeOnMaximized, "plugin:crit_shape:on_maximized", "1 = maximised windows keep their shape too", 0, flag());
-    option(g_shapeDebug, "plugin:crit_shape:debug", "1 = every shape is outlined by a thin magenta line instead of its border", 0, flag());
-
     HyprlandAPI::addDispatcherV2(PHANDLE, "scram:close", [](std::string arg) -> SDispatchResult {
         const auto W = windowFor(arg);
         if (!arg.empty() && !W)
@@ -156,17 +143,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_onReload = Event::bus()->m_events.config.reloaded.listen([] { g_scram.onConfigReloaded(); });
     g_focusLeave.init();
     g_palmGuard.init();
-    g_shape.init();
 
     return {"criticality-scram", "SCRAM: a closing window loses its picture like a cut monitor feed", "criticality-shell", "1.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
-    // before Scram's teardown: decorations, the hook, its Lua functions
-    g_shape.shutdown();
-    for (auto* v : {&g_shapeEnabled, &g_shapeDraw, &g_shapeInput, &g_shapeShadow, &g_shapeOnTiled, &g_shapeOnMaximized, &g_shapeDebug})
-        v->reset();
-
     g_onOpen.reset();
     g_onDestroy.reset();
     g_onRender.reset();

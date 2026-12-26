@@ -13,7 +13,7 @@
 // there, after Hyprland has handled the motion (and any focus change it
 // made), from the cursor position as it then is.
 #include "FocusLeave.hpp"
-#include "Shape.hpp"
+#include "Shaped.hpp"
 #include "globals.hpp"
 
 #include <wayland-server-core.h>
@@ -180,10 +180,10 @@ CFocusLeave::eUnder CFocusLeave::under(const Vector2D& pos, const PHLWINDOW& foc
     const auto WINDOW = HIT.windowAt(pos, HIT_FLAGS);
     if (WINDOW)
         return WINDOW == focused ? eUnder::FOCUSED : eUnder::OTHER;
-    // an empty part of the focused window's own shape, which the pointer
-    // passes through (Shape.cpp): still inside the window, not a leave.
-    // Leaving its box for the desktop is.
-    if (g_shape.passesThrough(focused, pos))
+    // inside the focused window's box, yet no window there: an empty part
+    // of its own shape, which hyprshapes lets the pointer through. Still
+    // inside the window, not a leave; leaving its box for the desktop is.
+    if (Shaped::inBox(focused, pos))
         return eUnder::NEUTRAL;
     return eUnder::DESKTOP;
 }

@@ -51,7 +51,7 @@ SECTIONS = (
     ("plugin", "The C++ QML module `Criticality`: what QML should not compute"),
     ("helper", "Small privileged programs the shell runs"),
     ("hypr", "The Hyprland side: the Lua the user's config requires"),
-    ("hyprland-plugin", "The Hyprland plugin (SCRAM close, shaped windows, palm guard)"),
+    ("hyprland-plugin", "The shell's own Hyprland plugin (SCRAM close, focus and palm guards)"),
     ("nix", "The package, the NixOS and Home Manager modules, the rig's shell"),
     ("packaging", "Other distributions' packages"),
     ("tools", "Generators, the checks of the generated pages, the test rig"),

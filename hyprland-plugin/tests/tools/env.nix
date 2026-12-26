@@ -6,7 +6,7 @@
 #     --argstr flakeRef REF --argstr host NAME python
 #
 # flakeRef, host  the flake whose nixosConfigurations.<host>.pkgs has the
-#                 Hyprland to build against (as tests/vm/shapes-test.nix).
+#                 Hyprland to build against (as tests/vm/plugin-test.nix).
 #                 No default.
 # checkout        the checkout whose nix/hyprland-plugin.nix is `plugin`
 #                 (default: the one this file is in).

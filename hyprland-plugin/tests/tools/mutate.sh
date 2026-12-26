@@ -3,7 +3,7 @@
 # Mutation testing: would the unit tests notice if the logic were wrong?
 #   mutate.sh [SET...] --flake REF --host NAME [--out DIR]
 #             [--only NAME] [--timeout S] [--list]
-# SET: a name from mutants/ (draw_logic for mutants/draw_logic.py) or a
+# SET: a name from mutants/ (shaped_logic for mutants/shaped_logic.py) or a
 # path to a set; all of mutants/*.py without one. mutate.py has what a set
 # is and how a mutant is judged; a new logic file gets a new set there.
 # --only NAME runs one mutant, --list prints them. JOBS mutants are built

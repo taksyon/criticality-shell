@@ -163,7 +163,7 @@ RULES = [
     ("packaging/criticality.portal", NAMED, "the file chooser portal's own file, installed by the package", ["portal"]),
     ("packaging/criticality-portal.service.in", NAMED, "what D-Bus starts for the file chooser portal", ["portal"]),
     ("packaging/*", NAMED, "packaging, not used by the rig"),
-    ("hyprland-plugin/*", NAMED, "the Hyprland plugin, which the rig has no Hyprland for"),
+    ("hyprland-plugin/*", NAMED, "the shell's Hyprland plugin, which the rig has no Hyprland for"),
     ("assets/words/README.md", NAMED, "docs"),
     # there is no sound in a rig: only the static check of their names
     ("assets/sounds/*", NAMED, "a sound, and the rig has none"),

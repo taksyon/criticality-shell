@@ -1,6 +1,6 @@
 # nix/hyprland-plugin.nix
 # criticality-scram, the shell's Hyprland plugin (hyprland-plugin/: the SCRAM
-# close, window shapes, focus and palm guards), built
+# close, focus and palm guards; window shapes are hyprshapes.nix), built
 # from this checkout against the `hyprland` it is given: it only loads into
 # that exact Hyprland, so build it with the pkgs the session's comes from.
 #   pkgs.callPackage ./nix/hyprland-plugin.nix { }
@@ -32,7 +32,7 @@ hyprlandPlugins.mkHyprlandPlugin {
   '';
 
   meta = {
-    description = "criticality-shell's Hyprland plugin: SCRAM window close, shaped windows";
+    description = "criticality-shell's Hyprland plugin: SCRAM window close, focus and palm guards";
     homepage = "https://github.com/taksyon/criticality-shell";
     license = lib.licenses.gpl3Only;
     platforms = lib.platforms.linux;
