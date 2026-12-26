@@ -6,7 +6,11 @@ two fingers across the touchpad, one step a swipe."""
 import json
 import os
 import struct
+import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_picker as picker  # noqa: E402
 
 RIG = {"group": "files-going", "timeout": 120, "size": (1800, 1000)}
 
@@ -171,3 +175,24 @@ def check_two_fingers_go_back_and_forward(rig):
     finally:
         rig.probe("Config.files.swipe = true")
         rig.ipc("files", "close")
+
+
+def check_picker_goes_back_by_two_fingers(rig):
+    """The file picker's directory has the same two swipes, and the arrows."""
+    mark = rig.mark()
+    d = picker.folder(rig)
+    asker = picker.Asker(rig)
+    asker.ask(caller="rig-swipe", folder=d)
+    path = picker.PANE + ".path"
+    rig.click(*picker.row(rig, os.path.join(d, "sub")))
+    rig.key("Return")
+    rig.wait_probe(path, os.path.join(d, "sub"), 5)
+    rect = picker.rects(rig)[0]
+    rig.move(rect[0] + rect[2] * 3 // 5, rect[1] + rect[3] // 2)
+    _fingers(rig, *[(12, 1)] * 12)
+    rig.wait_probe(path, d, 5)
+    _fingers(rig, *[(-12, 0)] * 12)
+    rig.wait_probe(path, os.path.join(d, "sub"), 5)
+    picker.press(rig, "pickerCancel")
+    asker.answer(1)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
