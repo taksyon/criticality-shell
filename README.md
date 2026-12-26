@@ -258,7 +258,9 @@ flicker of bad signal before they lock on.
 - **Shaped windows**: a window in any shape, with its border on the
   outline; the shell's cut-corner windows (the archive, the tools) are
   their plate's shape, and the darkroom can have its border traced along
-  its plates and trays. ([manual](docs/manual.md#window-shapes))
+  its plates and trays. Drawn by the
+  [hyprshapes](https://github.com/taksyon/hyprshapes) Hyprland plugin.
+  ([manual](docs/manual.md#window-shapes))
 - **Fuel map**: four fingers up to see every workspace at once.
   ([manual](docs/manual.md#fuel-map))
 - **Units**, **processes** and **spent fuel pool** (disk usage).

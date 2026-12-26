@@ -13,7 +13,7 @@
 
 pkgname=criticality-shell-git
 pkgver=0.10.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Reactor-control-room desktop shell for Hyprland, built on Quickshell"
 arch=('x86_64' 'aarch64')
 url="https://github.com/taksyon/criticality-shell"
@@ -31,6 +31,7 @@ depends=(
 makedepends=('git' 'cmake' 'ninja' 'wayland-protocols')
 optdepends=(
   'hyprland: the compositor it is made for (workspaces, special workspaces, binds)'
+  'hyprshapes-git: shaped windows (packaging/arch in its repository)'
   'noto-fonts-emoji: the emoji picker'
   'otf-stix: STIX Two Math for the graphing calculator (AUR)'
   'python-pillow: colour schemes drawn from the wallpaper'

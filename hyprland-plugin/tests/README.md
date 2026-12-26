@@ -4,9 +4,11 @@
 A Hyprland plugin runs inside the compositor: a fault in it takes the
 whole session down. So a feature is tested from the outside in, cheapest
 first, and the plugin is loaded into a Hyprland only at the very end, in a
-virtual machine. This is the order, with the tool for each step. All of it
-was first used for `crit_shape` (window shapes), which is the worked
-example throughout.
+virtual machine. This is the order, with the tool for each step. The
+example here is a small one, `ShapedLogic.hpp` (is a window drawn in its
+shape right now?). A large one is
+[hyprshapes](https://github.com/taksyon/hyprshapes), which these tools
+were made for while it was a part of this plugin.
 
 - `*_test.cpp`, `check.hpp`, `check_main.cpp`: the unit tests and their
   small harness.
@@ -65,19 +67,17 @@ of Nix finding the build environment.
 Whatever the feature decides (sizes, states, what is drawn when, a parser,
 geometry) goes into a header or a source file that includes nothing of
 Hyprland, and the files that do include Hyprland only act on its answers.
-`shape/DrawLogic.hpp`, `shape/HitLogic.hpp`, `shape/ShapeGeom.cpp` and
-`shape/ShapeSpec.cpp` are that for `crit_shape`; `HitLogic.hpp` shows how
-to keep Hyprland's types out of a hook's decision with template
-parameters. Then the tests: `tests/<name>_test.cpp` with `TEST(name) {
+`ShapedLogic.hpp` is that for `Shaped.cpp`, which fills in its struct from
+the window; hyprshapes' `HitLogic.hpp` shows how to keep Hyprland's types
+out of a hook's decision with template parameters. Then the tests: `tests/<name>_test.cpp` with `TEST(name) {
 EXPECT(...); EXPECT_NEAR(a, b, eps); }` from `check.hpp`.
 
 ```sh
-$T/unit.sh tests/draw_logic_test.cpp tests/hit_logic_test.cpp tests/shape_geom_test.cpp \
-    tests/shape_spec_test.cpp shape/ShapeSpec.cpp shape/ShapeGeom.cpp F
+$T/unit.sh tests/shaped_logic_test.cpp F
 ```
 
-Compiled with the plugin's g++ under ASan and UBSan and run; 79 tests,
-about 35 s for all of them, 5 s for one small file. Exit status 0 all
+Compiled with the plugin's g++ under ASan and UBSan and run, about 5 s
+for a small file. Exit status 0 all
 passed, 1 a failed expectation or a sanitizer report, 3 it did not
 compile.
 
@@ -107,9 +107,9 @@ A shader that does not compile is only found by Hyprland at the first
 frame that uses it. So, without a compositor:
 
 ```sh
-$T/glsl.sh header shape/shaders.hpp SHAPE_VERT /tmp/shape.vert F   # the R"#(...)#" constant, as a file
-$T/glsl.sh header shape/shaders.hpp SHAPE_FRAG /tmp/shape.frag F
-$T/glsl.sh check /tmp/shape.vert /tmp/shape.frag F
+$T/glsl.sh header FILE.hpp MY_VERT /tmp/my.vert F   # the R"#(...)#" constant, as a file
+$T/glsl.sh header FILE.hpp MY_FRAG /tmp/my.frag F
+$T/glsl.sh check /tmp/my.vert /tmp/my.frag F
 ```
 
 `check` is glslangValidator for GLSL ES 3.00, a link check of the pair,
@@ -204,19 +204,19 @@ with `--hook NAME`.
 
 ```sh
 $T/mutate.sh F                  # every set in tools/mutants/
-$T/mutate.sh draw_logic F
-$T/mutate.sh draw_logic --only fade-never-ends F
+$T/mutate.sh shaped_logic F
+$T/mutate.sh shaped_logic --only MUTANT F
 ```
 
 Each mutant is the logic with one small fault put in (a `>=` for a `>`, a
 forgotten term, a check left out); the unit tests are built against it and
 have to fail. `SURVIVED` means the tests pass with the fault in: write the
-test that catches it. 21 mutants of `shape/DrawLogic.hpp` in 22 s. Exit
+test that catches it. 10 mutants of `ShapedLogic.hpp` in about 10 s. Exit
 status 0 all killed, 1 one survived, 2 a mutant could not be used.
 
 For a new logic file: a new set, `tools/mutants/<name>.py`, with the file,
 what to compile to test it, and the faults as pairs of text (as it stands,
-with the fault). `mutants/draw_logic.py` is the model; `mutate.py` has the
+with the fault). `mutants/shaped_logic.py` is the model; `mutate.py` has the
 rules. Write the faults you would be afraid of, one for each thing a test
 is there to hold. When the code changes under a mutant it is reported as
 `NOT APPLIED` rather than passed over: bring its text up to date.
@@ -235,10 +235,11 @@ $T/fuzz.sh --seconds 60 F -- -fno-wrapv
 Random and hostile inputs (NaN, infinities, the ends of each type) into
 the logic, under ASan and UBSan, with properties that have to hold for all
 of them: a value stays in its range, a size that reaches an allocation is
-a size. `fuzz/draw_logic_fuzz.cpp` is the model, `fuzz/fuzz.hpp` the
+a size. `fuzz/fuzz.hpp` is the
 harness (`FUZZ(name, share) { ... fuzz::bad("what", "x %g", x); }`). A new
 logic header gets a new `fuzz/<name>_fuzz.cpp`; `fuzz.sh` runs every one,
-the time shared between them. It ends with the violations and `sanitizer
+the time shared between them. There is none now (`ShapedLogic.hpp` takes
+only yes and no), and `fuzz.sh` then says so and stops. It ends with the violations and `sanitizer
 reports: N`. Exit status 0 neither, 1 either, 3 a harness did not compile.
 
 First it tries the sanitizers themselves and prints which kinds of fault
@@ -248,9 +249,8 @@ overflow, because nixpkgs' compiler wrapper builds everything with
 `-- -fno-wrapv` has UBSan report it, which is what a build outside Nix
 would be exposed to.
 
-Where a property mirrors code that needs Hyprland (the order of the size
-checks in `ShapeDecoration.cpp`, say), the harness has a copy of that
-order: keep the two in step.
+Where a property mirrors code that needs Hyprland (the order of some size
+checks, say), the harness has a copy of that order: keep the two in step.
 
 Does not prove: anything for inputs it did not happen to make, or for
 properties nobody wrote down. 20 s is a smoke test; run minutes before a
@@ -260,7 +260,7 @@ first load.
 
 ```sh
 tests/vm/run.sh --flake <flake> --host <host> --sections <the feature's> --jobs 2
-tests/vm/run.sh --flake <flake> --host <host> --jobs 2          # all of it, 25 minutes
+tests/vm/run.sh --flake <flake> --host <host> --jobs 2          # all of it
 ```
 
 [vm/README.md](vm/README.md) has what it proves and what it leaves. One
@@ -272,8 +272,8 @@ A section for a new feature is a file of its own in `vm/`
 helper by name):
 
 1. `vm/<name>.py` with `def sec_<name>():`, its name in `scriptParts` of
-   `vm/shapes-test.nix` and a `run("<name>", sec_<name>)` line in
-   `vm/main.py`. `vm/fadelife.py` is one to copy from.
+   `vm/plugin-test.nix` and a `run("<name>", sec_<name>)` line in
+   `vm/main.py`. `vm/both.py` is one to copy from.
 2. Drive Hyprland with the helpers the other sections use (`lua()` for
    `hyprctl eval`, `cfg()` for config values, `dsp()` for dispatchers,
    `spawn()` for windows), measure (`shot()` and `pix.py` for what is on
@@ -292,17 +292,16 @@ helper by name):
 5. A case that may bring Hyprland down asks `death()` after each step and
    says which it was: `crashed()`, or `provoked()` when the same thing
    kills a Hyprland without the plugin and no frame of the plugin's is on
-   the stack (`vm/hostile.py` does both). A provoked death is a NOTE with
+   the stack. A provoked death is a NOTE with
    the stack in it, never a silent pass.
 6. `git add` new files before a run (the suite takes the checkout's
    tracked files), run with `--sections <name>` until it holds, then the
    whole suite once.
 
 What belongs here and nowhere else: the lifecycle (load, unload and
-reload with the feature in use, a client killed mid-way, a config reload;
-section `fadelife` does these to a window in the middle of an animation),
-hostile config values through Hyprland's own parser (section `hostile`),
-and anything on screen.
+reload with the feature in use, a client killed mid-way, a config reload),
+hostile config values through Hyprland's own parser, and anything on
+screen.
 
 Does not prove: a real GPU (the VM renders in software), HDR, several
 monitors, or timing under load.
@@ -311,7 +310,7 @@ monitors, or timing under load.
 
 | tool | what it does | time | does not prove |
 |---|---|---|---|
-| `unit.sh FILE.cpp... F [-- flags]` | plain C++ under ASan and UBSan, tests from `check.hpp` | 35 s all, 5 s one small file | the code that touches Hyprland |
+| `unit.sh FILE.cpp... F [-- flags]` | plain C++ under ASan and UBSan, tests from `check.hpp` | 5 s one small file | the code that touches Hyprland |
 | `build.sh dev [PLUGIN_DIR] F` | out-of-tree incremental build, `-Wall -Wextra`, warnings listed and counted | 15 s cold, 3 s one file | that it loads or works |
 | `build.sh real [CHECKOUT] F` | the plugin's derivation, no `result` link; prints the `.so` | under 1 min, 3 s cached | the same |
 | `build.sh both [CHECKOUT] F` | `dev`, then `real` | | |
@@ -323,9 +322,9 @@ monitors, or timing under load.
 | `example/run.sh F` | the three above on a cross: the right shader passes, the wrong one is caught | 15 s | |
 | `static.sh tidy\|cppcheck\|analyzer FILE.cpp... F` | clang-tidy, cppcheck, `g++ -fanalyzer` in the plugin's build environment | 1 to 15 s a file | little: the obvious |
 | `symcheck.sh [--hyprland running\|flake\|PATH] [--so FILE] [--hook NAME] F` | every symbol, library, version and hook target of the built `.so` against a Hyprland binary, read only | 12 s | that `pluginInit` succeeds; a hooked function's arguments |
-| `mutate.sh [SET...] [--only NAME] [--list] F` | one fault at a time into the logic; the unit tests have to fail | 22 s for 21 | faults not listed |
+| `mutate.sh [SET...] [--only NAME] [--list] F` | one fault at a time into the logic; the unit tests have to fail | about 1 s each | faults not listed |
 | `fuzz.sh [HARNESS.cpp...] [--seconds N] [--seed N] F [-- flags]` | hostile inputs under ASan and UBSan, properties checked | 20 s by default | inputs not made, properties not written |
-| `vm/run.sh --flake .. --host .. [--sections LIST]` | the plugin in a real Hyprland in a VM, screenshots measured | 25 min all, 3 to 6 min a section | a real GPU, HDR, several monitors |
+| `vm/run.sh --flake .. --host .. [--sections LIST]` | the plugin and hyprshapes in a real Hyprland in a VM, screenshots measured | see vm/README.md | a real GPU, HDR, several monitors |
 
 `env.sh` (sourced by all of them) has the arguments they share, where
 output goes and how a test binary is run; `env.nix` what they take from

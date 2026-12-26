@@ -1,7 +1,7 @@
 pkgbase = criticality-shell-git
 	pkgdesc = Reactor-control-room desktop shell for Hyprland, built on Quickshell
 	pkgver = 0.10.0.r181.g6c792fb
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/taksyon/criticality-shell
 	install = criticality-shell.install
 	arch = x86_64
@@ -38,6 +38,7 @@ pkgbase = criticality-shell-git
 	depends = wl-clipboard
 	depends = brightnessctl
 	optdepends = hyprland: the compositor it is made for (workspaces, special workspaces, binds)
+	optdepends = hyprshapes-git: shaped windows (packaging/arch in its repository)
 	optdepends = noto-fonts-emoji: the emoji picker
 	optdepends = otf-stix: STIX Two Math for the graphing calculator (AUR)
 	optdepends = python-pillow: colour schemes drawn from the wallpaper

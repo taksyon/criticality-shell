@@ -269,12 +269,31 @@ The control panel, settings, timer, stopwatch, terminal, recording a window
 (`criticality:recordWindow`) and a few others have shortcuts with no key by
 default.
 
-The SCRAM close ([SCRAM close](#scram-close)) is a Hyprland plugin that
-comes with the shell. `programs.criticality-shell.hyprland.plugin.enable =
-true` builds it against your `pkgs.hyprland` and `setup()` loads it;
-without Nix, `make -C hyprland-plugin` and pass the `.so`'s path as
-`setup({ plugin = "/path/to/criticality-scram.so" })`. Close windows with
-`require("criticality").close()` so it plays before the window goes.
+Two Hyprland plugins go with the shell, and it runs without either. Its
+own, `criticality-scram`, has the SCRAM close ([SCRAM close](#scram-close)),
+floating windows that let go, and palm rejection (below). The other,
+[hyprshapes](https://github.com/taksyon/hyprshapes), is a project of its
+own and gives windows other shapes than a rectangle
+([Window shapes](#window-shapes)).
+`programs.criticality-shell.hyprland.plugin.enable = true` builds both
+against your `pkgs.hyprland`, and `setup()` loads them. Without Nix, build
+the first with `make -C hyprland-plugin` and hyprshapes as its README says,
+and give `setup()` their paths:
+
+```lua
+crit.setup({
+    plugin = "/path/to/criticality-scram.so",
+    hyprshapes = "/usr/lib/hyprland/plugins/hyprshapes.so",
+})
+```
+
+If something else loads hyprshapes already (hyprpm, or a `hl.plugin.load`
+of your own), leave that path out, or with Home Manager set
+`setup({ hyprshapes = false })`: a plugin must not be loaded twice.
+`setup({ plugin = false })` loads neither. A plugin only loads into the
+Hyprland it was built against, so rebuild both after a Hyprland update.
+Close windows with `require("criticality").close()` so the SCRAM plays
+before the window goes.
 
 The shell's own app windows (settings, files, the assistant, the shift
 log and the rest) take a tile in Hyprland's layout as they open
@@ -292,7 +311,7 @@ tag wins over the shell's, as Hyprland goes over the tag rules again after
 all the others: leave `org.quickshell` out of it. A window that has to come over the darkroom
 (the shift log, handed a shot) is floated as it opens all the same.
 
-The same plugin lets a floating window go when the pointer leaves it
+The shell's plugin lets a floating window go when the pointer leaves it
 (`windows.unfocusOnLeave`, [config](config.md#windows)). With Hyprland's
 follow-mouse, focus moves to whatever window the pointer enters, but
 leaving a floating window for the bare desktop kept it focused: the
@@ -342,7 +361,9 @@ Qt and the fonts from Arch's own repositories; the tools behind single
 features (the recorder, the text grab, the night light, …) are optional
 dependencies, listed with what each is for. Start it with `crit-shell -d`,
 or from Hyprland through `/usr/share/criticality-shell/hypr/criticality.lua`
-as under [Hyprland](#hyprland).
+as under [Hyprland](#hyprland). The two Hyprland plugins (the SCRAM close,
+window shapes) are not in the package, since each has to be built against
+the Hyprland you run: `packaging/arch/README.md` has the steps.
 
 One thing differs from the Nix package: what the NixOS modules set up round
 the shell is yours to set up: Suricata and the
@@ -5283,8 +5304,8 @@ effect starts; that is what the shell plays `closeEffect.sound` on.
 
 The plugin only loads into the Hyprland it was built against: after a
 Hyprland update, rebuild, and it is swapped in at the next config reload.
-`setup({ plugin = false })` stops loading it without a rebuild. Its own
-options (`plugin:crit_scram:*`, listed in `hyprland-plugin/README.md`)
+`setup({ plugin = false })` stops loading it (and hyprshapes) without a
+rebuild. Its own options (`plugin:crit_scram:*`, listed in `hyprland-plugin/README.md`)
 can be set in your Hyprland config too; with `closeEffect.themed` the
 shell's colours win.
 
@@ -5294,8 +5315,9 @@ A window doesn't have to be a rectangle: it can draw itself as a cross, a
 plate with cut or rounded corners, an outline of rectangles, a polygon, an
 ellipse, and leave the rest of its box see-through. To Hyprland it is still
 a box, with a rectangular border and corners that take the pointer. The
-shell's Hyprland plugin (the SCRAM close's, built and loaded as in
-[Hyprland](#hyprland)) tells Hyprland the shape. Hyprland's rectangular
+Hyprland plugin [hyprshapes](https://github.com/taksyon/hyprshapes), built
+and loaded with the shell's own as in [Hyprland](#hyprland), tells Hyprland
+the shape. Hyprland's rectangular
 border is hidden for such a window and the plugin draws one along the
 outline instead, in Hyprland's border colours (the frame's line colour
 with `appearance.windowBorders`), turning from the inactive colour to the
@@ -5329,11 +5351,11 @@ plate. The plate itself stays as solid as any other app window, whatever
 loads takes Hyprland's own border, shadow and rounding off a window so
 tagged, as `shaped_rule` does. The outline is along the plate's edges, so the window keeps its
 size as you resize it and is sent again only when the UI scale changes.
-Without the plugin, with `windows.shapes.plates` off, fullscreen or
+Without hyprshapes, with `windows.shapes.plates` off, fullscreen or
 maximised, grouped, or tiled with `windows.shapes.tiled` off, such a
 window is drawn on its rectangle as it always was. The shell's windows
 take a tile while `windows.tile` is on, so `windows.shapes.tiled` (on by
-default, the plugin's `on_tiled`) keeps shapes in a tile. It is the
+default, hyprshapes' `on_tiled`) keeps shapes in a tile. It is the
 plugin's one option for every shaped window, not only the shell's: your
 own `shaped_rule` windows keep their shape in a tile too while it is on,
 and are tiled as rectangles (with no border, as `shaped_rule` hides it)
@@ -5359,7 +5381,7 @@ crit.shaped_rule({ class = "^(org\\.example\\.Plate)$" }, "rect cut:14")
 crit.shaped_rule({ class = "^(org\\.example\\.Notes)$" }, "rects:0,0,100%,48;0,48,240,-0 round:10")
 ```
 
-`shaped_rule` returns false and does nothing while the plugin isn't
+`shaped_rule` returns false and does nothing while hyprshapes isn't
 loaded (as on the very first read of the config at login, before plugins
 load), so the config stays valid without it. To see what a shape looks
 like before your window draws it, try one on any open window from a
@@ -5367,9 +5389,9 @@ terminal (a terminal here: its picture stays a rectangle under the
 outline):
 
 ```sh
-hyprctl eval 'hl.plugin.shape.set("class:foot", "cross:60%,40% cut:12")'
-hyprctl eval 'hl.plugin.shape.clear("class:foot")'
-hyprctl eval 'error(hl.plugin.shape.status())'   # what has a shape, and why not
+hyprctl eval 'hl.plugin.hyprshapes.set("class:foot", "cross:60%,40% cut:12")'
+hyprctl eval 'hl.plugin.hyprshapes.clear("class:foot")'
+hyprctl eval 'error(hl.plugin.hyprshapes.status())'   # what has a shape, and why not
 ```
 
 The shape language in short: parts `rect`, `rects:X,Y,W,H;...`,
@@ -5380,7 +5402,16 @@ with radius `N`, at any angle: a triangle or a hexagon gets true round
 corners), `nodraw` (no border: pass-through only)
 or `debug` (a thin magenta outline). Sizes take px, `%` of the window, or
 `-N` for "to N from the far edge". The whole grammar, the limits and the
-plugin's options are in `hyprland-plugin/README.md`.
+plugin's options (`plugin:hyprshapes:*`) are in
+[its README](https://github.com/taksyon/hyprshapes#readme).
+
+Window shapes used to be a part of the shell's own plugin, as
+`crit_shape`. `shaped_rule` works as it did, and the `windows.shapes`
+settings too. A config that used the old names itself needs the new ones:
+the rule field `crit_shape` is now `hyprshapes`, the options
+`plugin:crit_shape:*` are `plugin:hyprshapes:*`, and `hl.plugin.shape` is
+`hl.plugin.hyprshapes`. Until you change it, a rule or an option with the
+old name is a config error.
 
 The border is as wide as Hyprland's own and sits where that would: at a
 fractional scale its straight edges land on whole screen pixels, flush
@@ -5934,7 +5965,7 @@ and it stays there when you switch away; your close-window key closes it too.
 It stays up while another shot is taken, and can be in that shot: a shot for
 the clipboard or for text leaves it as it is, one that opens the preview
 takes its place.
-With the shell's Hyprland plugin the window is the shape of its plate and
+With the hyprshapes plugin the window is the shape of its plate and
 trays ([Window shapes](#window-shapes)): with "pointer passes through" on,
 the clear room round them is clear for the pointer too.
 Until you save it the
@@ -6382,8 +6413,8 @@ holds it after that too, until `evalgo` (a minute at most); `evals`
 prints every `hyprctl eval` it was sent, refused or not, as JSON;
 `group <address> on|off|into|outof` groups a window or takes it out, with
 Hyprland's event for it (`togglegroup`, `moveintogroup`, `moveoutofgroup`);
-`shapes on [<seconds>]` answers the shell's question whether the plugin
-has window shapes "ok" (that much later), `shapes off` refuses it again.
+`shapes on [<seconds>]` answers the shell's question whether hyprshapes
+is loaded "ok" (that much later), `shapes off` refuses it again.
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
 `FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
 dispatch that moves a window by its address (to a workspace, to a place,
