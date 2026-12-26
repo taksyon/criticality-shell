@@ -588,7 +588,7 @@ QtObject {
                                     hint: "sound name"
                                 }),
                                 tx("sounds.directory", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files", root.aFolder),
-                                f("map", "sounds.own", "Sound by sound", "A file of your own for one sound, by its name: any format ffmpeg reads. The Your sounds page lists every name, with PLAY and a file picker.", {
+                                f("map", "sounds.own", "Sound by sound", "A file of your own for one sound, by its name: any format ffmpeg reads, or one of the shell's own (alarm.wav). The Your sounds page lists every sound with its file, to change either.", {
                                     keyLabel: "Sound",
                                     valueLabel: "File"
                                 }),
@@ -613,8 +613,8 @@ QtObject {
                     ]
                 },
                 {
-                    // every sound by name, each with a file of the user's
-                    // own (SoundMapEditor.qml)
+                    // every sound by name with the file it plays, either
+                    // to be changed (SoundMapEditor.qml)
                     title: "Your sounds",
                     custom: "soundmap",
                     groups: []

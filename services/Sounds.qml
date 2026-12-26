@@ -167,16 +167,26 @@ Singleton {
         if (m && typeof m === "object")
             for (const k of Object.keys(m).sort())
                 if (/^[a-z0-9][a-z0-9-]*$/.test(k) && typeof m[k] === "string" && m[k].trim())
-                    out.push([k, m[k].trim()]);
+                    out.push([k, whole(m[k].trim())]);
         return out;
     }
     onMappingChanged: makeOwn.restart()
+    // a file with no directory to it is one of the shell's own sounds
+    // ("alarm.wav"), wherever this build keeps them
+    function whole(file: string): string {
+        return /^[a-z0-9][a-z0-9-]*\.wav$/.test(file) ? Assets.dir + "/sounds/" + file : file;
+    }
 
     // what stands for that sound now: "own" (Config.sounds.own), "directory"
     // (sounds.directory) or "bundled"
     function standing(name: string): string {
         const b = board(name);
         return b === mapped ? "own" : b === own ? "directory" : "bundled";
+    }
+
+    // the user's sounds directory has one of that name
+    function inDirectory(name: string): bool {
+        return !!own.directory && own.has(name);
     }
 
     // played to hear it, from the settings: muted names and the quiet

@@ -5135,20 +5135,32 @@ are silent with animations off, as all of them are.
 
 ### Your own sounds, sound by sound
 
-Settings, SOUNDS, YOUR SOUNDS lists every sound the shell plays by name,
-each tagged with what stands for it now: BUNDLED, DIRECTORY (a file in
-`sounds.directory`), YOUR FILE, MAKING (its WAV is being made), CAN'T
-READ, or NO FILE (a name only you can give a sound to, above: a shared one
-plays in its place). Pick one, then a file from
-the list beside it (the sound trimmer's: your music, recordings, sounds
-directory and downloads, newest first): a second click on the file, or
-USE, takes it. Or type a path and press Enter.
-PLAY sounds what stands for it now (double-click a row does too); DEFAULT
-gives your file up. Any format ffmpeg reads will do: the first 30 seconds
+Settings, SOUNDS, YOUR SOUNDS lists every sound the shell plays, a row
+each: its key (`toast-alarm`) and the file it plays now, already filled in.
+Change either:
+
+- **The file.** Click it and type a path, or pick one of the shell's own
+  sounds from the list under it (`alarm.wav`: a name alone is the
+  shell's); the folder key looks for a file on disk.
+- **The key.** Click it and pick another: the row's file then plays for
+  that sound. A file of yours moves there, and the sound it was on goes
+  back to its usual file; one of the shell's own plays for both.
+
+Before anything changes the row asks **ARE YOU SURE?** and says what will
+happen: what plays in place of what, and which other sounds play either
+file. CHANGE IT does it, LEAVE IT does not. The play key sounds what the row
+plays now, and the last key puts its usual file back (asked too). The line
+over the list finds a sound by its name or its file. A row's tag says what
+stands for the sound: BUNDLED, DIRECTORY (a file in `sounds.directory`),
+YOUR FILE, MAKING (its WAV is being made), CAN'T READ, or NO FILE (a name
+only you can give a sound to, above: a shared one plays in its place).
+
+Any format ffmpeg reads will do: the first 30 seconds
 are made into a WAV under `$XDG_STATE_HOME/criticality/sounds-own`, made
 again only when the file or the choice changes, and that WAV wins over
 `sounds.directory` and the bundled sound. A choice is kept in shell.json
-as `sounds.own` (`{ "toast-alarm": "~/Music/klaxon.ogg" }`) and can be
+as `sounds.own` (`{ "toast-alarm": "~/Music/klaxon.ogg", "bell":
+"alarm.wav" }`) and can be
 undone like any setting. A file that can't be read leaves the bundled
 sound playing. As the shell starts, the WAVs made the last time stand
 until they have been looked over, so a file of your own for `power-on` is
@@ -6969,6 +6981,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_vim_fields.check_escape_leaves_the_cursor_where_it_was` | Escape with the cursor in the middle of a line goes one to the left and never to its end, in the launcher (its own Vim keys and every field's), the apparatus rack, the clipboard log and the shift log's boxes |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
+| `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |

@@ -355,7 +355,7 @@ flicker of bad signal before they lock on.
 - **UI scale** from the text size up.
 - **Panel sound board**: switches, drawers, the frame's own strokes, the
   horn and Geiger clicks, recorded or synthesised, with a switch for them in the audio panel,
-  and any one of them swapped for a file of your own in the settings.
+  and any one of them swapped for a file of your own in a table of them all.
   ([manual](docs/manual.md#sounds), [your own](docs/manual.md#your-own-sounds-sound-by-sound))
 
 ### For scripts

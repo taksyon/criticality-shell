@@ -129,3 +129,170 @@ def check_tip_stays_while_the_pointer_rests(rig):
         rig.wait_probe(tip, "", 5)
     finally:
         _shut(rig)
+
+
+# ---- Your sounds -------------------------------------------------------------
+
+ROWS = _item("soundRows")
+PAGE = ROWS + ".parent.parent"
+
+
+def _row(name):
+    return _item("sound-" + name, ROWS)
+
+
+def _sounds(rig, size, scale=1):
+    _open(rig, "sounds", size, scale)
+    at = rig.wait_for(lambda: rig.spot("text", "Your sounds", top=TOP), 10, what="the page's tab")
+    x, y = _rect(rig)[:2]
+    rig.click(round(x + at[0]), round(y + at[1]))
+    rig.wait_for(lambda: rig.probe(ROWS + ".count") > 80, 10, what="the sounds")
+
+
+def _find(rig, name):
+    """The row brought to the top by the page's search."""
+    rig.probe("(f => { f.text = %s; return true; })(%s)" % (json.dumps(name), _item("soundFind")))
+    rig.wait_for(lambda: _box(rig, "soundFile", _row(name)), 5, what="the row of " + name)
+    rig.settle(0.3)
+
+
+def _type(rig, text):
+    """The box typed over, and Enter: in one run of keys, since the window
+    has no keyboard between two, which is the box left."""
+    rig.settle(0.3)
+    rig._wtype(["-s", "100", "-M", "ctrl", "-s", "25", "-k", "a", "-s", "25", "-m", "ctrl", "-s", "50", "-d", "15", text, "-s", "80", "-k", "Return"])
+
+
+def _says(rig, name):
+    return rig.probe("(i => i ? i.text : '')(%s)" % _item("soundSays", _row(name)))
+
+
+def check_your_sounds_changes_either(rig):
+    """Every sound is listed with the file it plays; the file typed, a file
+    given to another sound by changing the key, and DEFAULT, each asked
+    about first with what it will do (what it replaces, what else plays
+    the file), nothing written until CHANGE IT, one undo each; one of the
+    shell's own files stands for another sound by its name alone."""
+    mark = rig.mark()
+    src = os.path.join(rig.home, "horn.wav")
+    shutil.copy(os.path.join(REPO, "assets", "sounds", "bell.wav"), src)
+    own = "Config.sounds.own"
+    try:
+        _sounds(rig, (1300, 800))
+        want = sorted(f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav"))
+        listed = rig.probe(PAGE + ".names.map(n => [n, %s.playing(n)])" % PAGE)
+        assert {n: f for n, f in listed if f} == {n: n + ".wav" for n in want}, listed
+        assert sorted(n for n, f in listed if not f) == sorted(rig.probe("Sounds.optional"))
+        _keep(rig, "sounds-list")
+
+        # the file, typed: asked, and nothing changed yet
+        _find(rig, "ack")
+        _press(rig, "soundFile", _row("ack"))
+        rig.wait_probe(PAGE + ".editing?.what ?? ''", "file")
+        _type(rig, "~/horn.wav")
+        rig.wait_probe(PAGE + ".asking?.to ?? ''", "~/horn.wav")
+        rig.settle(0.3)
+        assert _says(rig, "ack") == "ack will play ~/horn.wav, in place of ack.wav."
+        assert rig.probe(own) == {}, "changed before it was agreed to"
+        _keep(rig, "sounds-sure")
+        _press(rig, "soundLeave", _row("ack"))
+        rig.wait_probe(PAGE + ".asking", None)
+        assert rig.probe(own) == {} and rig.probe(PAGE + ".playing('ack')") == "ack.wav"
+        rig.probe("(%s.ask('ack', 'file', '~/horn.wav'), true)" % PAGE)
+        _press(rig, "soundDo", _row("ack"))
+        rig.wait_probe(own, {"ack": "~/horn.wav"}, 10)
+        rig.wait_probe("Sounds.standing('ack')", "own", 20)
+
+        # one of the shell's own, by its name, which other sounds play
+        _find(rig, "bell")
+        rig.probe("(%s.ask('bell', 'file', 'alarm'), true)" % PAGE)
+        rig.settle(0.3)
+        assert _says(rig, "bell") == "bell will play alarm.wav, in place of bell.wav. alarm plays alarm.wav too: they will sound the same.", _says(rig, "bell")
+        _press(rig, "soundDo", _row("bell"))
+        rig.wait_probe(own, {"ack": "~/horn.wav", "bell": "alarm.wav"}, 10)
+        rig.wait_probe("Sounds.standing('bell')", "own", 20)
+        made = os.path.join(rig.state_dir, "sounds-own", "bell.wav.from")
+        with open(made) as f:
+            assert f.read().endswith("/assets/sounds/alarm.wav")
+
+        # the key: ack's file goes to toast-warn, ack back to its own
+        _find(rig, "ack")
+        _press(rig, "soundKey", _row("ack"))
+        rig.wait_probe(PAGE + ".editing?.what ?? ''", "key")
+        _type(rig, "toast-warn")
+        rig.wait_probe(PAGE + ".asking?.to ?? ''", "toast-warn")
+        rig.settle(0.3)
+        assert _says(rig, "ack") == "toast-warn will play ~/horn.wav, in place of toast-warn.wav. ack goes back to ack.wav.", _says(rig, "ack")
+        _press(rig, "soundDo", _row("ack"))
+        rig.wait_probe(own, {"toast-warn": "~/horn.wav", "bell": "alarm.wav"}, 10)
+        # one step for undo
+        rig.probe("(%s.store.undo(), true)" % PAGE)
+        rig.wait_probe(own, {"ack": "~/horn.wav", "bell": "alarm.wav"}, 10)
+        # the shell's own file given on: both play it, and it says so
+        assert rig.probe("%s.consequence({name: 'scram', what: 'key', to: 'timer'})" % PAGE) == "timer will play scram.wav, in place of timer.wav. scram goes on playing it too."
+
+        # what can't be is said, with no key to do it
+        for name, what, to in (("ack", "file", "klaxon.ogg"), ("ack", "key", "nonesuch")):
+            rig.probe("(%s.ask(%s, %s, %s), true)" % (PAGE, json.dumps(name), json.dumps(what), json.dumps(to)))
+            rig.settle(0.2)
+            assert "no sound" in _says(rig, "ack") and to in _says(rig, "ack"), _says(rig, "ack")
+            assert _box(rig, "soundDo", _row("ack")) is None
+
+        # DEFAULT: asked as well
+        _press(rig, "soundDefault", _row("ack"))
+        rig.wait_probe(PAGE + ".asking?.to ?? 'none'", "")
+        rig.settle(0.2)
+        assert _says(rig, "ack") == "ack will play ack.wav, in place of ~/horn.wav."
+        _press(rig, "soundDo", _row("ack"))
+        rig.wait_probe(own, {"bell": "alarm.wav"}, 10)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+        conf = rig.read_config()
+        conf.setdefault("sounds", {})["own"] = {}
+        with open(rig.config_path + ".tmp", "w") as f:
+            json.dump(conf, f, indent=4)
+        os.replace(rig.config_path + ".tmp", rig.config_path)
+        rig.wait_probe(own, {}, 10)
+
+
+def check_your_sounds_fits_a_narrow_window(rig):
+    """At a small window and at text scale 1.2 a row's boxes and keys stay
+    in the list, clear of each other (the file under the key where they do
+    not fit side by side), and so does the question."""
+    try:
+        for size, scale in (((1500, 900), 1), ((720, 640), 1), ((720, 640), 1.2)):
+            _sounds(rig, size, scale)
+            what = "%s at text scale %s" % (size, scale)
+            _find(rig, "toast-error")
+            rig.probe("(%s.ask('toast-error', 'file', '~/Music/a folder with a long name/another one/a sound file with a long name.ogg'), true)" % PAGE)
+            rig.settle(0.4)
+            row = _row("toast-error")
+            names = ["soundPlay", "soundKey", "soundFile", "soundBrowse", "soundDefault", "soundSure"]
+            got = {n: _box(rig, n, row) for n in names}
+            assert all(got.values()), (what, got)
+            whole = _box(rig, "sound-toast-error")
+            for i, a in enumerate(names):
+                b = got[a]
+                assert b[0] >= whole[0] and b[0] + b[2] <= whole[0] + whole[2] and b[1] + b[3] <= whole[1] + whole[3], "%s: %s runs out of its row: %s" % (what, a, got)
+                for c in names[i + 1:]:
+                    assert _apart(b, got[c]), "%s: %s lies over %s: %s" % (what, a, c, got)
+            assert got["soundFile"][2] >= 150 * scale and got["soundKey"][2] >= 120 * scale, (what, got)
+            _keep(rig, "sounds-%dx%d-%s" % (size[0], size[1], scale))
+            # asked about a row at the foot of the list: its question comes
+            # into view
+            rig.probe("(%s.asking = null, true)" % PAGE)
+            rig.probe("(f => { f.text = ''; return true; })(%s)" % _item("soundFind"))
+            rig.wait_for(lambda: rig.probe(ROWS + ".count") > 80, 5, what="every sound again")
+            rig.settle(0.3)
+            down = "((l, d) => l.itemAtIndex(l.indexAt(5, l.contentY + l.height - d)).name)(%s, 12)" % ROWS
+            last = rig.probe(down)
+            rig.probe("(%s.ask(%s, 'file', '~/horn.wav'), true)" % (PAGE, json.dumps(last)))
+            rig.settle(0.4)
+            sure, seen = _box(rig, "soundSure", _row(last)), _box(rig, "soundRows")
+            assert sure[1] + sure[3] <= seen[1] + seen[3] + 1, "%s: the question of %s is out of view: %s in %s" % (what, last, sure, seen)
+            _shut(rig)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)

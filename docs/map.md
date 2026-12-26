@@ -530,7 +530,8 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `SettingsWindow.qml`: SETTINGS: every key of shell.json in a window of its own (a normal window, which the compositor tiles or floats as it does any other)
 - `SetTip.qml`: A tooltip: a small plate under the pointer's control
 - `SetToolButton.qml`: A tool button: a small icon key for a toolbar
-- `SoundMapEditor.qml`: The settings window's Sounds › Your sounds page: every sound the shell plays, by name (the files in assets/sounds, and the names only a folder of ...
+- `SoundMapEditor.qml`: The settings window's Sounds › Your sounds page: every sound the shell plays, a row each (SoundMapRow): its key (the files in assets/sounds, and the ...
+- `SoundMapRow.qml`: A row of the Your sounds page (SoundMapEditor): a key to hear the sound, its name, the file it plays, a key to look for a file on disk and one back ...
 - `Store.qml`: The settings window's copy of shell.json
 
 ### modules/shiftlog
