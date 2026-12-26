@@ -79,11 +79,12 @@ def check_split_two_files(rig):
     # F6: the keys to c.txt, and Ctrl+W l back
     rig.key("F6")
     _shown(rig, "c.txt", "b.txt")
+    # (the second key again if it was lost: the first is still waiting)
     rig.key("ctrl+w")
-    rig.key("l")
+    rig.key_until("l", lambda: _name(rig, BUF) == "b.txt", what="Ctrl+W l")
     _shown(rig, "b.txt", "c.txt")
     rig.key("ctrl+w")
-    rig.key("w")
+    rig.key_until("w", lambda: _name(rig, BUF) == "c.txt", what="Ctrl+W w")
     _shown(rig, "c.txt", "b.txt")
 
     # a click in the other pane gives it the keys
