@@ -10,6 +10,7 @@
 # committed       false (default): the checkout's tracked files as they
 #                 stand in the working tree; true: those of its HEAD commit
 # sections        "all" or a comma list
+#                 (section `real` builds the shell's own package too)
 # nonce           any string: a different one runs an unchanged tree again
 {
   flakeRef,
@@ -24,9 +25,11 @@ let
   inherit (pkgs) lib;
   src = builtins.fetchGit ({ url = toString ../..; } // lib.optionalAttrs committed { ref = "HEAD"; });
 
+  real = builtins.elem "real" (lib.splitString "," sections);
+
   # the shell's package as far as the restart goes: the real script and
   # stand-ins, and shell.qml here for the shell
-  shell = pkgs.runCommand "criticality-shell-fake" { } ''
+  fake = pkgs.runCommand "criticality-shell-fake" { } ''
     mkdir -p $out/bin $out/share/criticality-shell
     cp -r ${src}/hypr $out/share/criticality-shell/hypr
     cp ${./shell.qml} $out/share/criticality-shell/shell.qml
@@ -36,7 +39,7 @@ let
     case \$1 in
       list) exec quickshell list --all ;;
       ipc) exit 0 ;;
-      standins) shift; [ ! -e /tmp/q/debug ] || export WAYLAND_DEBUG=1; exec quickshell -p \$d/hypr/standins "\$@" >> /tmp/q/standins.out 2>&1 ;;
+      standins) shift; exec quickshell -p \$d/hypr/standins "\$@" >> /tmp/q/standins.out 2>&1 ;;
     esac
     [ ! -e /tmp/q/no-shell ] || exit 0
     [ ! -e /tmp/q/slow ] || sleep "\$(cat /tmp/q/slow)"
@@ -49,6 +52,8 @@ let
     EOF
     chmod +x $out/bin/*
   '';
+
+  shell = if real then pkgs.callPackage "${src}/nix/local.nix" { } else fake;
 
   conf = pkgs.writeText "rig.lua" ''
     local f = io.open("/tmp/q/scale")
@@ -102,6 +107,7 @@ pkgs.testers.runNixOSTest {
         XDG_CACHE_HOME = "/tmp";
       };
       environment.etc."rig.lua".source = conf;
+      environment.etc."lock.qml".source = ./lock.qml;
       programs.hyprland = {
         enable = true;
         package = pkgs.hyprland;

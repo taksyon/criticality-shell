@@ -2,9 +2,10 @@
 // hypr/tests/shell.qml
 // What the restart tests run in the shell's place: a bar on the layer
 // hypr/restart.sh waits for, and the app windows /tmp/q/windows.json lists:
-//   { title, w, h, color, delay }
-// each opened `delay` ms after the start, with something in it to tell a
-// picture of it by.
+//   { title, w, h, color, delay, rule }
+// each opened `delay` ms after the start (and, with `rule`, once Hyprland
+// has been given that piece of Lua, as services/WindowKeep.qml does), with
+// something in it to tell a picture of it by.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -42,7 +43,15 @@ ShellRoot {
             property Timer wait: Timer {
                 interval: loader.modelData.delay ?? 0
                 running: true
-                onTriggered: loader.active = true
+                onTriggered: {
+                    if (loader.modelData.rule)
+                        loader.ruling.exec(["hyprctl", "eval", loader.modelData.rule]);
+                    else
+                        loader.active = true;
+                }
+            }
+            property Process ruling: Process {
+                onExited: loader.active = true
             }
 
             FloatingWindow {

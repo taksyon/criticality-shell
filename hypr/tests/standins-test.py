@@ -10,6 +10,9 @@ from pathlib import Path
 OUT = Path(machine.out_dir)
 SIG = None
 RESULTS = []
+# a VM without a GPU is slow to take the pictures, and a new window slow to
+# draw itself
+SLOW = "CRITICALITY_STAND_INS_WAIT=16 CRITICALITY_STAND_INS_SETTLE=2500"
 
 
 def alice(cmd, check=True):
@@ -130,7 +133,7 @@ def standins():
     return [c for c in clients() if "\u2060" in c["title"]]
 
 
-def restart(name, during=None, env="", ours=None, screen=True):
+def restart(name, during=None, env="", screen=True):
     """Restart, watched. Gives what was seen: how long the script took, the
     boxes over time and the pictures that differ."""
     # the new shell opens its windows at the size they had, and so does the
@@ -139,16 +142,15 @@ def restart(name, during=None, env="", ours=None, screen=True):
     now = {c["title"]: c["size"] for c in clients()}
     windows(*[w | {"w": now[w["title"]][0], "h": now[w["title"]][1]} for w in known if w["title"] in now])
     if screen:
-        alice("crit-shell-restart")
+        alice(f"{SLOW} crit-shell-restart")
         time.sleep(3)
     machine.execute("rm -f /tmp/q/stop")
     bg(f"watch-it boxes /tmp/q/{name}.boxes")
     if screen:
         bg(f"watch-it screen /tmp/q/{name}.screen")
     time.sleep(1.5)
-    old = {c["pid"] for c in clients()}
     t0 = time.time()
-    bg(f"{env} crit-shell-restart; echo $? > /tmp/q/{name}.code", f"/tmp/q/{name}.out")
+    bg(f"{SLOW} {env} crit-shell-restart; echo $? > /tmp/q/{name}.code", f"/tmp/q/{name}.out")
     if during:
         during(t0)
     machine.wait_until_succeeds(f"test -s /tmp/q/{name}.code", timeout=40)
@@ -177,7 +179,7 @@ def restart(name, during=None, env="", ours=None, screen=True):
     check(f"{name}.exit", code == "0", code)
     errors = ctl("configerrors").strip()
     check(f"{name}.no-errors", not errors, errors)
-    return {"took": took, "gone": gone, "rows": rows, "pics": pics, "old": old}
+    return {"took": took, "gone": gone, "rows": rows, "pics": pics}
 
 
 def places(run, title):
@@ -541,6 +543,106 @@ def s_plain():
     check("no-shell-running.started", "Shell ID: criticality\n" in alice("crit-shell list --all", False))
 
 
+def s_lock():
+    """Under a lock screen: every window keeps its place, no picture is
+    taken, and the lock screen is all there is to see."""
+    windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+    term("One"); shell(); find("Assistant"); find("Float A"); term("Two")
+    dsp(f"window.move({{ window = {addr('Float A')}, x = 100, y = 60 }})")
+    focus("Assistant"); time.sleep(1.5)
+    before = state()
+    machine.execute("rm -f /tmp/q/unlock")
+    bg("quickshell -p /etc/lock.qml", "/tmp/q/lock.out")
+    check("lock.locked", until(lambda: ctl("locked").strip() == "true"), ctl("locked"))
+    time.sleep(1.5)
+    r = restart("lock")
+    still("lock", r, ["One", "Two", "Assistant", "Float A"])
+    check("lock.held", any("\u2060" in w["title"] and w["at"][0] > -15000 for _, now in r["rows"] for w in now.values()))
+    check("lock.still-locked", ctl("locked").strip() == "true", ctl("locked"))
+    machine.succeed("touch /tmp/q/unlock")
+    check("lock.unlocks", until(lambda: ctl("locked").strip() == "false"), ctl("locked"))
+    time.sleep(1)
+    check("lock.same-after", state() == before, (before, state()))
+    note("lock.focus-after", active())
+
+
+def s_rule():
+    """The shell has a rule of its own for a window it puts back
+    (Hypr.comeBackRule), made after the stand-ins' and turned off later."""
+    def ruled(title, effects):
+        return (f"_G.back = _G.back or {{}}; _G.back['{title}'] = hl.window_rule({{ match = {{ class = '^(org\\\\.quickshell)$', title = '^({title})$' }}, {effects} }})"
+                f"; if _G.criticalityStandIns then _G.criticalityStandIns.expect('{title}') end")
+
+    windows({"title": "Assistant", "rule": ruled("Assistant", "workspace = '1 silent', tile = true")},
+            {"title": "Float A", "color": "#502010", "rule": ruled("Float A", "float = true, move = { 100, 60 }, pin = true")})
+    term("One"); shell(); find("Assistant"); find("Float A"); term("Two")
+    focus("Assistant"); time.sleep(1.5)
+    before = state()
+    r = restart("rule")
+    still("rule", r, ["One", "Two", "Assistant", "Float A"])
+    check("rule.same-after", state() == before, (before, state()))
+    check("rule.focus-back", active() == "Assistant", active())
+
+
+def s_layouts():
+    """The other layouts, and the other scales."""
+    windows({"title": "Assistant"}, {"title": "Files", "color": "#502010"})
+    for name, scale, layout in (("master", "1.6", "master"), ("scrolling", "1.6", "scrolling"), ("scale-1", "1", "dwindle"), ("scale-1.25", "1.25", "dwindle")):
+        machine.succeed(f"echo {scale} > /tmp/q/scale; chmod 666 /tmp/q/scale")
+        ctl("reload")
+        lua(f'hl.config({{ general = {{ layout = "{layout}" }} }})')
+        time.sleep(1)
+        windows({"title": "Assistant"}, {"title": "Files", "color": "#502010"})
+        term("One"); shell(); find("Assistant"); find("Files"); term("Two")
+        focus("Assistant"); time.sleep(1.5)
+        before = state()
+        r = restart(name)
+        still(name, r, ["One", "Two", "Assistant", "Files"])
+        check(f"{name}.same-after", state() == before, (before, state()))
+        check(f"{name}.focus-back", active() == "Assistant", active())
+        machine.execute("rm -f /tmp/q/scale")
+        clear()
+
+
+def s_real():
+    """The shell itself (REAL: its package in this checkout) with the
+    windows it puts back after a restart."""
+    term("One")
+    alice("mkdir -p ~/.config/criticality; echo '{}' > ~/.config/criticality/shell.json")
+    bg("crit-shell -d")
+    check("real.up", until(lambda: "namespace: criticality-shell" in ctl("layers"), 60))
+    time.sleep(6)
+    alice("crit-shell ipc call assistant-window open")
+    title = next((c["title"] for c in [c for _ in range(1) if until(lambda: len(clients()) > 1, 20) for c in clients()] if c["class"] == "org.quickshell"), None)
+    note("real.window", title)
+    term("Two"); time.sleep(4)
+    for name, on in (("real", "1"), ("real-off", "0")):
+        focus(title); time.sleep(2)
+        shot(f"{name}-before")
+        before = state(); n = told("One"), told("Two")
+        machine.execute("rm -f /tmp/q/stop")
+        bg(f"watch-it boxes /tmp/q/{name}.boxes"); time.sleep(1)
+        t0 = time.time()
+        bg(f"{SLOW} CRITICALITY_STAND_INS={on} crit-shell-restart; echo $? > /tmp/q/{name}.code", f"/tmp/q/{name}.out")
+        if on == "1":
+            check("real.stood-in", until(standins, 15))
+        machine.wait_until_succeeds(f"test -s /tmp/q/{name}.code", timeout=60)
+        note(f"{name}.took", f"{time.time() - t0:.2f} s, exit {machine.succeed(f'cat /tmp/q/{name}.code').strip()}")
+        time.sleep(6)
+        machine.succeed("touch /tmp/q/stop"); machine.wait_until_fails("pgrep -f '[w]atch.py'", timeout=30)
+        rows = [json.loads(l) for l in machine.succeed(f"cat /tmp/q/{name}.boxes").splitlines()]
+        shot(f"{name}-after")
+        if on == "1":
+            still(name, {"rows": rows}, ["One", "Two", title], seen=False); holes(name, {"rows": rows}, title)
+            check("real.same-after", state() == before, (before, state()))
+            check("real.neighbours-told-nothing", (told("One"), told("Two")) == n, (n, told("One"), told("Two")))
+            check("real.focus-back", active() == title, active())
+            check("real.no-standin-left", not standins(), standins())
+            check("real.no-errors", not ctl("configerrors").strip(), ctl("configerrors"))
+        else:
+            note("real-off.places", {t: places({"rows": rows}, t) for t in ("One", "Two", title)})
+
+
 ALL = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}
 
 machine.wait_for_unit("multi-user.target")
@@ -551,7 +653,9 @@ SIG = machine.succeed("ls /tmp/hypr").split()[0]
 time.sleep(3)
 print("CONFIG", ctl("configerrors"))
 
-for name in ALL if SECTIONS == "all" else SECTIONS.split(","):
+# (`real` only by name: it needs the shell's own package)
+
+for name in [n for n in ALL if n != "real"] if SECTIONS == "all" else SECTIONS.split(","):
     print(f"### {name}", flush=True)
     try:
         ALL[name]()
