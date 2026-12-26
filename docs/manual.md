@@ -1589,7 +1589,9 @@ them again by hand. (A shell that was stopped, which its log says, did not go
 down; with `logging.enabled` off any end so soon counts.) After a crash or
 a kill, when there was no time for stand-ins (or with them off), a
 window's fullscreen is not put back, and Hyprland's layout decides which
-tile a tiled one gets.
+tile a tiled one gets. One that another program's fullscreen window hid is
+hidden again as soon as Hyprland lists it: it may be seen over that for a
+moment first.
 
 
 ### Vigilance device

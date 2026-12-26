@@ -805,6 +805,65 @@ def check_floating_windows_keep_their_order(rig):
             desk.shut()
 
 
+def check_what_a_fullscreen_window_hides_stays_hidden(rig):
+    """Under another program's fullscreen window (after a kill, with no
+    stand-ins): the floating window of ours it hid is sent back out of sight,
+    the one that lay over it is not, nothing hidden is raised, and each lot
+    is stacked as it was. A tile of ours comes up floating there, which ends
+    no fullscreen as a tile would, and is hidden among the tiles again."""
+    with _scene(rig):
+        desk = Desk(rig)
+        full, low, over = (rig.ctl("client", 3, "foot", t, 999990 + i) for i, t in enumerate(("the film", "a terminal", "a player")))
+        keys = ["units", "journal", "processes", "calendar"]
+        name = lambda a: next((k for k in keys if TITLES[k] in desk.at and desk.address(k) == a), {full: "film", low: "low", over: "over"}.get(a))
+        listed = lambda: json.loads(rig.hyprctl("clients", "-j"))
+        order = lambda front: [name(c["address"]) for c in listed() if c["floating"] and c["address"] != full and c["workspace"]["id"] == 3 and c["allowedOverFullscreen"] is front]
+        hidden, front = ["units", "low", "journal"], ["over", "processes"]
+        try:
+            rig.ctl("workspace", 3)
+            rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+            _open(rig, *keys)
+            desk.look()
+            rig.settle(0.5)
+            rig.ctl("float", desk.address("calendar"), "off")
+            for a in (desk.address("units"), low, desk.address("journal")):
+                rig.ctl("focus", a)
+            rig.ctl("fullscreen", 1, full)
+            for a in (over, desk.address("processes")):
+                rig.ctl("focus", a)
+            assert (order(False), order(True)) == (hidden, front), listed()
+            _placed(rig, "units", under=True)
+            _placed(rig, "journal", under=True)
+            _placed(rig, "calendar", under=True, floating=False)
+            rig.wait_for(lambda: not _kept(rig, "processes").get("under"), 5, what="the one in front not said to be hidden")
+            rig.wait_for(lambda: [n for n in json.loads(_text(rig, ORDER) or "[]") if n in keys + [over]][-2:] == [over, "processes"], 8, what="the order kept")
+            rig.stop_shell()
+            desk.shut()
+            sent, since = len(rig.dispatches()), _evals(rig)
+            rig.start_shell()
+            _back(rig, desk, keys)
+            rule = _made(rig, since)[1][0].split('_G.criticalityComeBack["calendar"] = ')[1].split("})")[0]
+            assert "float = true" in rule and "tile" not in rule, rule
+            rig.wait_for(lambda: [(c["floating"], c["allowedOverFullscreen"]) for c in listed() if c["address"] == desk.address("calendar")] == [(False, False)], 8,
+                         what="the tile hidden among the tiles")
+            try:
+                rig.wait_for(lambda: (order(False), order(True)) == (hidden, front), 8)
+            except RigError:
+                raise AssertionError("hidden %s, in front %s" % (order(False), order(True)))
+            rig.settle(1)
+            assert (order(False), order(True)) == (hidden, front), (order(False), order(True))
+            raised = [a for d in rig.dispatches(sent) for a in re.findall(r'mode = "top", window = "address:(0x[0-9a-f]+)"', d)]
+            assert not {low, desk.address("units"), desk.address("journal"), desk.address("calendar")} & set(raised), raised
+            # and once it is fullscreen no more
+            rig.ctl("fullscreen", 0)
+            rig.wait_for(lambda: not _kept(rig, "units").get("under"), 5, what="nothing said to be hidden any more")
+        finally:
+            rig.ctl("fullscreen", 0)
+            for a in (full, low, over):
+                rig.ctl("shut", a)
+            desk.shut()
+
+
 # ---- behind their stand-ins (hypr/standins/) -----------------------------------------
 
 

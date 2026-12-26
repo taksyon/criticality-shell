@@ -661,11 +661,15 @@ Singleton {
     // The dispatch that puts the window `address` back where `was` says:
     // on its workspace (unless pinned, or `here` already), then at its
     // place if it floated, or back into the tiles if it didn't, then
-    // pinned if it was. One Lua function with a Lua config, so the steps
-    // keep their order; without `luaSyntax`, the same as one `hyprctl
-    // --batch` line. "" for nothing to do. `now`: the window as Hyprland
-    // lists it (its lastIpcObject), so a step it has already had (mapped
-    // where it was, by Hypr.comeBackRule) is not sent again.
+    // pinned if it was, and out of sight again if another's fullscreen hid
+    // it (a floating window that opens there is allowed in front, and only
+    // the bottom of the z order takes that back; whether anything is
+    // fullscreen still is asked there and then). One Lua function with a
+    // Lua config, so the steps keep their order; without `luaSyntax`, the
+    // same as one `hyprctl --batch` line. "" for nothing to do. `now`: the
+    // window as Hyprland lists it (its lastIpcObject), so a step it has
+    // already had (mapped where it was, by Hypr.comeBackRule) is not sent
+    // again.
     function restoreRequest(address: string, was: var, here: string, luaSyntax: bool, now: var): string {
         const a = "address:" + (address.startsWith("0x") ? address : "0x" + address);
         const steps = [];
@@ -676,6 +680,8 @@ Singleton {
         const placed = was.floating !== false && Number.isFinite(was.x) && Number.isFinite(was.y)
             && !(Number(now?.at?.[0]) === Math.round(was.x) && Number(now?.at?.[1]) === Math.round(was.y));
         const pin = was.pinned === true && now?.pinned !== true;
+        // (one that floats, or did a moment ago, is allowed in front)
+        const under = was.under === true && now?.allowedOverFullscreen === true;
         if (luaSyntax) {
             const w = lua(a);
             if (moved)
@@ -686,6 +692,8 @@ Singleton {
                 steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, x = ${Math.round(was.x)}, y = ${Math.round(was.y)} }))`);
             if (pin)
                 steps.push(`hl.dispatch(hl.dsp.window.pin({ window = ${w}, action = "enable" }))`);
+            if (under)
+                steps.push(`local w = hl.get_window(${w}); if w and w.workspace and w.workspace.has_fullscreen then hl.dispatch(hl.dsp.window.alter_zorder({ mode = "bottom", window = ${w} })) end`);
             // (not while a stand-in is still seeing it to its place)
             return steps.length > 0 ? `function() if _G.criticalityStandIns and _G.criticalityStandIns.has(${lua(a.slice(8))}) then return end; ${steps.join("; ")} end` : "";
         }
@@ -698,6 +706,8 @@ Singleton {
         // (a toggle there: only sent while it is not pinned)
         if (pin)
             steps.push(`dispatch pin ${a}`);
+        if (under)
+            steps.push(`dispatch alterzorder bottom,${a}`);
         return steps.join("; ");
     }
 
@@ -719,11 +729,14 @@ Singleton {
     // adds to what it did. `move` is from the corner of the window's
     // monitor, and only if the middle of the window is on a screen still
     // (as Hypr.onScreen, in Lua: Hyprland's monitors may not be known
-    // here yet as the shell starts). A config reload drops it. Where a
-    // stand-in holds the window's place (hypr/standins/) its own rule is
-    // to be the last made, as the last one wins: it is asked for it again,
-    // and told whether it will be said when the window has drawn itself
-    // (`tells`: standInSettled).
+    // here yet as the shell starts). A tile that another's fullscreen
+    // window hid (`under`) comes up floating, and is tiled once listed
+    // (restoreRequest): a tile that opens there ends that window's
+    // fullscreen (misc.on_focus_under_fullscreen, as Hyprland has it). A
+    // config reload drops the rule. Where a stand-in holds the window's
+    // place (hypr/standins/) its own rule is to be the last made, as the
+    // last one wins: it is asked for it again, and told whether it will be
+    // said when the window has drawn itself (`tells`: standInSettled).
     function comeBackRule(key: string, title: string, was: var, tells = false): string {
         const sel = workspaceSelector(was);
         const pinned = was.pinned === true;
@@ -733,7 +746,7 @@ Singleton {
             effects.push(`workspace = ${lua(sel + " silent")}`);
         let here = "";
         if (was.floating === false)
-            effects.push("tile = true");
+            effects.push(was.under === true ? "float = true" : "tile = true");
         else {
             effects.push("float = true");
             if (Number.isFinite(Number(was.x)) && Number.isFinite(Number(was.y))) {

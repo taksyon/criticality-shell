@@ -72,6 +72,11 @@ focused one). A window added over ctl floats (unless `tiled`); `clients`
 gives each its place, size, floating and pin, the lowest in the z order
 first, as Hyprland does.
 
+With one window fullscreen (`ctl fullscreen 1 ADDRESS`) `clients` says of
+each whether it is allowed over it (`allowedOverFullscreen`), as Hyprland
+does: one that floats as it opens or is brought to the top, until it is sent
+to the bottom or the fullscreen changes.
+
 The z order is Hyprland 0.57's: one list of windows, a new one on top of
 it, and raised by `alter_zorder`, by being floated and by a click (`ctl
 focus`), never by a focus dispatch (Hyprland's Actions::focus gives the
@@ -139,6 +144,10 @@ class Desktop:
         # the one window that is fullscreen (its place in clients), or 0
         # for every window on the active workspace
         self.fullscreen_only = 0
+        # the windows allowed over it (their places in clients): each that
+        # floats as it opens or is brought to the top, till it is sent to
+        # the bottom or the fullscreen changes
+        self.over = set()
         self.urgent = set()
         # id -> list of (class, title)
         self.clients = [
@@ -244,6 +253,7 @@ class Desktop:
                 "pid": self.pids.get(i, 4000 + i), "xwayland": xw, "pinned": at["pinned"],
                 "fullscreen": 2 if (self.fullscreen and wid == self.active
                                     and self.fullscreen_only in (0, i)) else 0,
+                "allowedOverFullscreen": i in self.over,
                 "fullscreenClient": 0, "grouped": [addr(i)] if i in self.grouped else [], "tags": [], "swallowing": "0x0",
                 "focusHistoryID": 0 if i == self.focus_addr else i,
             })
@@ -339,8 +349,10 @@ def raise_window(i, top=True):
         D.stack.remove(i)
         if top:
             D.stack.append(i)
+            D.over.add(i)
         else:
             D.stack.insert(0, i)
+            D.over.discard(i)
 
 
 def drawn():
@@ -748,6 +760,7 @@ def serve_control():
             elif what == "fullscreen":
                 D.fullscreen = args[1] == "1"
                 D.fullscreen_only = (window_index(args[2]) or 0) if len(args) > 2 else 0
+                D.over.clear()
                 emit(f"fullscreen>>{args[1]}")
             elif what == "submap":
                 D.submap = "" if args[1] in ("reset", "default") else args[1]
@@ -763,6 +776,8 @@ def serve_control():
                 if "tiled" in args[5:]:
                     D.place(i)["floating"] = False
                 takes = come_back(i, args[2], args[3])
+                if D.place(i)["floating"]:
+                    D.over.add(i)
                 emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(D.clients[i - 1][0])},{args[2]},{args[3]}")
                 # (Hyprland gives a new window the keyboard where it is in view)
                 if "new" in args[5:] and takes and D.clients[i - 1][0] in (D.active, D.special_id(D.special) if D.special else 0):

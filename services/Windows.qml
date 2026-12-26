@@ -61,14 +61,15 @@ Singleton {
         Hyprland.refreshToplevels();
         readOrder();
     }
-    // floated, tiled or pinned by hand; or another window has the keyboard,
-    // which a click gives it and raises it with
+    // floated, tiled or pinned by hand; one fullscreen, or no more, which
+    // hides the others; or another window has the keyboard, which a click
+    // gives it and raises it with
     Connections {
         target: Hyprland
         enabled: keepers.instances.some(k => k.tracks && k.toplevel)
 
         function onRawEvent(event: HyprlandEvent): void {
-            if (["changefloatingmode", "pin", "activewindowv2"].includes(event.name))
+            if (["changefloatingmode", "pin", "fullscreen", "activewindowv2"].includes(event.name))
                 root.ask();
         }
     }
@@ -388,8 +389,19 @@ Singleton {
         const title = Hypr.standsFor(w);
         return title !== "" && keepers.instances.some(k => k.app.title === title);
     }
+    // Under a fullscreen or a maximised window Hyprland draws of the others
+    // on its workspace only those it has as allowed over it: a floating one
+    // that is opened, focused or brought to the top there. `c` is one it
+    // hides (`all`: every client).
+    function hides(all: var, c: var): bool {
+        return c.allowedOverFullscreen === false && under(all, c);
+    }
+    function under(all: var, c: var): bool {
+        return !c.pinned && !(Number(c.fullscreen) > 0) && all.some(o => Number(o.fullscreen) > 0 && o.workspace?.id === c.workspace?.id && !(o.grouped ?? []).includes(c.address));
+    }
     function ordered(text: string): void {
         let now = [];
+        const hidden = new Map();
         try {
             const all = JSON.parse(text);
             // Over a restart with stand-ins those keep the order, and one is
@@ -402,11 +414,19 @@ Singleton {
                 ask();
                 return;
             }
+            const mine = c => keepers.instances.find(k => k.returns && "0x" + k.toplevel?.address === c.address) ?? null;
+            for (const c of all) {
+                const k = mine(c);
+                if (k)
+                    hidden.set(k, hides(all, c));
+            }
             now = all.filter(c => c.mapped && c.floating).map(c => {
-                const a = String(c.address).replace(/^0x/, "");
+                const k = mine(c);
                 return {
-                    name: keepers.instances.find(k => k.returns && k.toplevel?.address === a)?.app.key ?? "0x" + a,
-                    address: "0x" + a
+                    name: k?.app.key ?? String(c.address),
+                    address: String(c.address),
+                    // (one that was hidden and is only now being sent back)
+                    hidden: hides(all, c) || (k?.place?.under === true && under(all, c))
                 };
             });
         } catch (e) {
@@ -417,6 +437,7 @@ Singleton {
                 restack(now);
             return;
         }
+        hidden.forEach((is, k) => k.covered(is));
         const next = JSON.stringify(now.map(w => w.name));
         if (next !== orderText) {
             orderText = next;
@@ -427,20 +448,29 @@ Singleton {
     // All are back: stacked as they were among themselves and the other
     // programs' floating windows, from the first that is not where it was;
     // one floated since stays on top. (Hyprland puts a new window over all.)
+    // Those a fullscreen window hides are stacked by themselves and only
+    // ever sent to the bottom: to the top, one would be out in front of it.
     property bool restacks: false
     function restack(now: var): void {
-        const names = now.map(w => w.name);
-        const want = kept.filter(n => names.includes(n));
-        const all = want.concat(names.filter(n => !want.includes(n)));
-        const from = all.findIndex((n, i) => n !== names[i]);
+        const steps = [];
+        const settle = (those, mode) => {
+            const names = those.map(w => w.name);
+            const want = kept.filter(n => names.includes(n));
+            const all = want.concat(names.filter(n => !want.includes(n)));
+            const off = all.map((n, i) => n !== names[i]);
+            const moved = mode === "top" ? all.slice(off.includes(true) ? off.indexOf(true) : all.length) : all.slice(0, off.lastIndexOf(true) + 1).reverse();
+            for (const n of moved)
+                steps.push([mode, "address:" + those.find(w => w.name === n).address]);
+        };
+        settle(now.filter(w => w.hidden), "bottom");
+        settle(now.filter(w => !w.hidden), "top");
         restacks = false;
         coming = [];
-        if (from >= 0) {
-            const steps = all.slice(from).map(n => "address:" + now.find(w => w.name === n).address);
+        if (steps.length > 0) {
             if (Hyprland.usingLua)
-                Hypr.dispatch(`function() ${steps.map(a => `hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = ${Hypr.lua(a)} }))`).join("; ")} end`);
+                Hypr.dispatch(`function() ${steps.map(([mode, a]) => `hl.dispatch(hl.dsp.window.alter_zorder({ mode = "${mode}", window = ${Hypr.lua(a)} }))`).join("; ")} end`);
             else
-                Quickshell.execDetached(["hyprctl", "--batch", steps.map(a => `dispatch alterzorder top,${a}`).join("; ")]);
+                Quickshell.execDetached(["hyprctl", "--batch", steps.map(([mode, a]) => `dispatch alterzorder ${mode},${a}`).join("; ")]);
         }
         ask();
     }

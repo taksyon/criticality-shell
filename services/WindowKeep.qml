@@ -122,13 +122,15 @@ Scope {
     // the size it floats at that it came back with, where that is not one
     // you gave it (it may have come back a tile, of another size)
     property var floatsAt: null
-    // Where it is: {x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh}.
+    // Where it is: {x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh,
+    // under}.
     // w and h are the window's own to say; the rest only Hyprland knows,
     // and says when asked: asked when the window comes up, is let go of,
     // or changes size, workspace, floating or pin. fw, fh: its size when
     // it last floated, which is not the one it has among the tiles; one
     // that never did has the size it asked for as it opened.
-    // focus: it has the keyboard.
+    // focus: it has the keyboard. under: another window, fullscreen or
+    // maximised, hides it (Windows.hides).
     property var place: null
 
     // The window's own size, as it changes (the frame says). Not one it has
@@ -208,6 +210,15 @@ Scope {
         keep();
         if (app.keepsSize)
             hub.note();
+    }
+    // whether another's fullscreen hides it (Windows, from the same asking)
+    function covered(is: bool): void {
+        if (!tracks || !place || (place.under === true) === is)
+            return;
+        place = Object.assign({}, place, {
+            under: is
+        });
+        keep();
     }
     // The size to keep for it, were it shut now: [w, h], or null. Only
     // a size you gave it (or one it came back with): one left as it came
@@ -321,7 +332,7 @@ Scope {
 
     // ---- back after a restart (ShellApp.comesBack, windows.comeBack) ----
     // Its place is kept in a file in $XDG_RUNTIME_DIR as it changes:
-    // {open, x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh}, with
+    // {open, x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh, under}, with
     // `given` where you gave it its size (yours), what its app carries with it and, as `pane`, what its window says it shows
     // (AppWindow.shows), or {} while it is shut. Windows.begin reads them
     // all as the shell starts, and puts the windows up one after another.
@@ -473,7 +484,7 @@ Scope {
     // that it maps where it was.
     function expect(j: var): void {
         const p = {};
-        for (const k of ["x", "y", "w", "h", "ws", "wsId", "floating", "pinned", "focus", "fw", "fh"])
+        for (const k of ["x", "y", "w", "h", "ws", "wsId", "floating", "pinned", "focus", "fw", "fh", "under"])
             if (k in j)
                 p[k] = j[k];
         place = p;
