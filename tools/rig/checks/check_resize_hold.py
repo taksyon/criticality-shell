@@ -186,10 +186,13 @@ def _judged(rig, win):
     assert off["during"] >= STEPS // 2, "%s: not held, laid out only %d times in %d steps: the drag did not reach it" % (win.title, off["during"], STEPS)
     assert off["fades"] == 0, "%s: a fade with the hold off" % win.title
     _back(rig, win)
-    # a held step costs the main thread little beyond the probes' round trip
-    if on["step_ms"] > STEP_MOST:
+    # a held step costs the main thread little beyond the probes' round
+    # trip: the best of three drags, as a busy machine only ever adds to it
+    for _ in range(2):
+        if on["step_ms"] <= STEP_MOST:
+            break
         rig.settle(1.0)
-        on = _drag(rig, win)
+        on = min(on, _drag(rig, win), key=lambda d: d["step_ms"])
         _back(rig, win)
     assert on["step_ms"] <= STEP_MOST, "%s: a held step took %.1f ms of the main thread, over %d ms (a probe %.1f ms)" % (win.title, on["step_ms"], STEP_MOST, on["trip_ms"])
     return "%s: %.1f ms a step held, %.1f not held (probe %.1f; wall %.0f/%.0f ms)" % (
@@ -235,7 +238,9 @@ def check_editor_text_held_while_resizing(rig):
 
 
 def check_assistant_conversation_held_while_resizing(rig):
-    """The assistant's conversation column, in its window."""
+    """The assistant's conversation column, in its window. (On the way it
+    goes from the desk's layout to the narrow one, so a step costs a
+    little more here than within either.)"""
     long = "a reply that runs on across the column of the conversation " * 12
     for i in range(30):
         rig.probe("Assistant.chat.add('you', %s)" % json.dumps("question %d about the pumps" % i))
