@@ -3411,8 +3411,9 @@ it opens the plate on the question, and it goes once leave is given or
 refused. The notification's sound is the event log's own: the assistant
 adds none.
 
-Under the conversation is a row of keys (in a [low
-window](#in-a-window-of-its-own) in a menu behind a chevron):
+Under the conversation is a row of keys (in a window [wide enough to be a
+desk](#in-a-window-of-its-own) they are inside the box, and in a
+[low one](#in-a-window-of-its-own) in a menu behind a chevron):
 
 - **Attach** (the paperclip) lists the files of the working directory on
   the plate: click through the folders and pick one, or press FILE
@@ -3655,8 +3656,9 @@ included.
 | Escape | KEEP WORKING while ARE YOU SURE? is asked; put a list away; REFUSE while leave is asked; else clear what is typed, then put the plate away (the window stays) |
 | Ctrl+C | Stop the reply (with nothing selected); with agents at work it asks first, and a second Ctrl+C is the yes |
 | Ctrl+N | Start a new conversation on this tab (this one is kept in the history) |
-| Ctrl+H | The past conversations |
+| Ctrl+H | The past conversations (on a desk, the search line over them) |
 | Ctrl+O | The header's more key: its plate of keys (FOCUS MODE, the other place) |
+| Ctrl+B | On a desk: fold the left column to a rail, or out again |
 | Ctrl+M | In a low window: the menu of keys, up or down |
 | Ctrl+V | Paste: a picture or copied files as attachments, words as words |
 | Ctrl+D | Dictate; again to stop and have it typed in |
@@ -3857,15 +3859,46 @@ crit-shell ipc call assistant-window toggle   # or open, close, chat, code
 
 It is a normal window, tiled as it opens or floating with `windows.tile`
 off ([Hyprland](#hyprland)): move it, size it, float or tile it, pin it or
-send it to another workspace as any other. In a wide
-one the conversation keeps to a column down the middle. There is one of
-it, and it follows you as every [window of an app](#windows-of-the-apps) does:
+send it to another workspace as any other. There is one of it,
+and it follows you as every [window of an app](#windows-of-the-apps) does:
 asked for
 while it is open on another workspace, it comes to the one in front of you
 and takes the keyboard; its key and `toggle` put it away only once it is in
 front of you (and with a reply waiting on another tab they go over to
 that tab instead). `chat` and `code` turn it to that tab, `tab KEY` to
 any tab open.
+
+**Wide, it is a desk** (from about 730 px at the usual text size; a low
+window from about 930). The plate's layout is made for a narrow strip; a
+window with the room is laid out for it instead:
+
+- **The left column** has NEW CONVERSATION; the tabs open, each with what
+  it is doing (a pencil, a folder key and a bin with the pointer on it, as
+  on the list of tabs) and a line to open another; the tab's past
+  conversations under the day each was had on, with a search line over
+  them (Ctrl+H goes to it: type, Down and Up, Enter takes the one ringed
+  or the first, Escape goes back); and at its foot the plan's use, on
+  rods. Its fold key, or **Ctrl+B**, folds it to a rail of small keys
+  with the same in reach. A window too narrow for the column has the rail
+  by itself, and so has one with the editor out beside the conversation.
+- **The middle** is the conversation, no wider than `assistant.measure`,
+  under a line with the tab, its folder (press it to pick another) and
+  the keys FOCUS, EDITOR and PLATE. The box is as wide as the words over
+  it and is one piece, with its keys along its foot at their own width.
+- **The right column**, UNDER WAY, is there from about 1,210 px on a
+  Claude Code tab: the workflows at work, each with its stage, rod,
+  tokens and time left; the agents, whose eye keys go to the call that
+  set each going; and the files Claude has changed in this conversation,
+  the last changed first, with how many times (a press opens one, a right
+  click has a link's menu). The AGENTS key folds it away and brings it
+  back; in a window with no room for it, that key raises the agents'
+  plate as ever.
+
+What you fold stays folded, through a restart too. Dragged from one
+layout to the other the window keeps the line you were reading, what you
+had typed, what was selected and the list that was up, and the change has
+some give, so a window's edge held at that width does not throw it back
+and forth. The plate keeps its own layout however wide you make it.
 
 **Low** (tiled with another window over or under it), nearly all of the
 height is for reading: the tabs go up into the header where they fit, one
@@ -3882,8 +3915,8 @@ mode's name stands in its colour on the status line (AUTO in red) and the
 chevron has a lit strip, so it is seen with the menu down; a press on the
 name goes to the modes. The plate has the same menu while it is that low.
 
-ONTO THE PLATE, behind the more key in its header, where the plate has
-the one that sent it out, sends it back: the plate comes out on the same tab with what you were typing, and
+PLATE on a desk, or ONTO THE PLATE behind the more key in its header,
+where the plate has the one that sent it out, sends it back: the plate comes out on the same tab with what you were typing, and
 the window shuts (it stays where no plate can come out: over a fullscreen
 window). Either way the conversation stays on the words you were reading:
 the line at the top of the one is at the top of the other, however wide
@@ -4170,9 +4203,10 @@ open window by itself.
 #### In the assistant's window
 
 The assistant's [own window](#in-a-window-of-its-own) has the same EDITOR
-key beside its tabs, and it lays the same editor beside the conversation
-inside the window: the conversation keeps a column on the left and the
-editor takes the rest, behind a coolant seam. In a window too narrow for
+key beside its tabs (over the conversation on a desk), and it lays the
+same editor beside the conversation inside the window: the conversation
+keeps a column on the left (with the desk's rail) and the editor takes
+the rest, behind a coolant seam. In a window too narrow for
 both side by side (the phone's size it first floats at) the editor goes
 under the conversation instead. The key again, or the window shutting,
 puts it away; a window put up again opens without it.

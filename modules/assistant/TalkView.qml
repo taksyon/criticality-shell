@@ -211,7 +211,7 @@ ListView {
         return Math.round(top * dpr) / dpr - top;
     }
     width: parent.width
-    visible: view.pane.sheet === ""
+    visible: view.pane.listed === ""
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     // Only the rows in sight (and a little either side) are made,
@@ -295,8 +295,15 @@ ListView {
         else
             follow();
     }
-    onColumnWidthChanged: if (held !== null)
-        Qt.callLater(follow)
+    // Laid out at another width (the window made wider, a column of the desk
+    // folded): the words at the top stay there. They are read as they were
+    // last noted, before the rows are laid out again.
+    onColumnWidthChanged: {
+        if (held === null && !stick && ready())
+            held = Assistant.readings[view.pane.tab] ?? null;
+        if (held !== null)
+            Qt.callLater(follow);
+    }
     // (the rows' parent goes by the name the column of rows had,
     // which the rig finds them by)
     Component.onCompleted: {

@@ -177,9 +177,12 @@ flicker of bad signal before they lock on.
   file in its folder or copies the path. Model, effort, mode and commands
   are menus rising from their keys, and the agents a plate over the
   conversation; the header keeps the lock, the history and a new
-  conversation in sight and the rest behind a small arrow. In a window
-  tiled low the keys go behind one chevron, so nearly all of the height
-  is for reading. Under the last
+  conversation in sight and the rest behind a small arrow. Its window,
+  made wide, is laid out as a desk: tabs, past conversations by day with
+  a search and the plan's use in a column at the left, a box of one piece
+  under the conversation, the workflows, agents and changed files at the
+  right. Tiled low, its keys go behind one chevron, so nearly all of the
+  height is for reading. Under the last
   reply, COPY and RETRY keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each
   stretch of tool calls into one summary row that opens to the calls.

@@ -13,6 +13,8 @@ import qs.modules.editor
 // as the plate's slides the bench out (`benchOut`). The key in the plate's header sends the assistant here,
 // with its tab and what was typed; the one in this header sends it back.
 //   crit-shell ipc call assistant-window toggle | open | close | chat | code
+// Wide enough, it is laid out as a desk and not as the plate is (PaneState
+// `desk`).
 // It follows you as every window of an app does (Assistant.summonWindow
 // turns its tab first), and one left open when the shell restarts is put
 // up again where it was (its entry says `comesBack`; its keeper,
@@ -41,7 +43,19 @@ AppWindow {
     // window (the phone's size it first floats at) the editor goes under
     // the conversation instead, rather than squeezing either.
     readonly property bool benchOut: Config.editor.enabled && !Procedures.apart && Assistant.windowBench
-    readonly property bool side: width - room * 3 >= Tokens.s(360) + Tokens.s(480)
+    readonly property bool side: stageWidth - room * 3 >= Tokens.s(360) + Tokens.s(480)
+    // Wide enough to be laid out as a desk (PaneState `desk`), whatever is
+    // beside the conversation. A low window comes to it later: the narrow
+    // layout has its tabs in its header there, and a column takes width
+    // and gives no height back.
+    readonly property Latch desk: Latch {
+        value: win.stageWidth - win.room * 2
+        at: pane.low ? Tokens.s(900) : Tokens.s(700)
+        slack: Tokens.s(30)
+    }
+    // the conversation's share with the editor beside it (on a desk, the
+    // rail is beside the two)
+    readonly property real beside: Math.min(Tokens.t(860), Math.max(Tokens.s(desk.over ? 390 : 360), (stageWidth - room * 3) * 0.38)) + (desk.over ? Tokens.s(62) : 0)
     // the editor's own window shortcuts (F4, Ctrl+`, ...) only while it was
     // the last of the two clicked, so typing to Claude never sets them off
     property bool editorEngaged: false
@@ -72,12 +86,12 @@ AppWindow {
     AssistantPane {
         id: pane
 
-        // a column no wider than is good to read, in the middle of a
-        // window made wider than that; with the editor beside it, a
-        // column at the left and the rest for the editor
-        x: win.benchOut && win.side ? win.room : (parent.width - width) / 2
+        // all of the window; with the editor beside it, a part at the left
+        // and the rest for the editor
+        x: win.room
         y: win.room
-        width: win.benchOut && win.side ? Math.min(Tokens.t(860), Math.max(Tokens.s(360), (parent.width - win.room * 3) * 0.38)) : Math.min(parent.width - win.room * 2, Tokens.t(860))
+        width: win.benchOut && win.side ? win.beside : parent.width - win.room * 2
+        desk: win.desk.over
         height: win.benchOut && !win.side ? Math.round((parent.height - win.room * 3) * 0.45) : parent.height - win.room * 2
         place: "window"
         host: win

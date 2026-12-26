@@ -14,8 +14,9 @@ import qs.modules.settings
 // Code CLI and its sign-in), as the plate out of the frame shows it
 // (AssistantPlate.qml) and the window of its own does (AssistantWindow.qml).
 // This lays its parts out, each a file beside it (PaneHeader, PaneTabs,
-// Conversation, PaneSheets, PaneFoot, and what comes up over them); what
-// they share, the tab on show, what is open and what the keys do, is its
+// Conversation, PaneSheets, PaneFoot, and what comes up over them; in a
+// wide window, the desk's: SideColumn or SideRail, DeskBar, WorkColumn);
+// what they share, the tab on show, what is open and what the keys do, is its
 // base type's (PaneState), and each is handed it as `pane`.
 // Tabs, each a conversation of its own:
 //
@@ -65,6 +66,16 @@ import qs.modules.settings
 // only a glyph (`bank.compact`), and in a low pane all of this draws in
 // (`low`), so most of the height is still for the conversation: the row of
 // keys is a menu there, behind one key by the box (LowMenu, Ctrl+M).
+//
+// THE DESK (`desk`, a window wide enough: AssistantWindow). The narrow
+// layout is a phone's; made wide, its keys stretch and its lists are
+// behind keys. The desk has them out: the tabs, the past conversations by
+// day and the plan's use in a column at the left (Ctrl+B folds it to a
+// rail), the conversation and the box in one column in the middle, its keys
+// in it at their own width, and at the right what is under way. The parts
+// both have (the conversation, the box, the lists) are the same items,
+// placed by each layout: going from one to the other keeps what is typed,
+// what is selected and the place read.
 //
 // A reply finished on another tab lights that tab's lamp orange until it
 // is looked at; a reply is looked at once the pane is in view on its tab
@@ -261,17 +272,77 @@ PaneState {
         foot.entry.forceActiveFocus();
     }
 
+    // ---- the desk's columns (PaneState `desk`) ----
+    readonly property real seam: Tokens.s(18)
+    readonly property real sideWidth: !desk ? 0 : sideOpen ? Tokens.s(250) : Tokens.s(44)
+    readonly property real workWidth: workRoom ? Tokens.s(286) : 0
+    // the middle, the conversation's
+    readonly property real midX: desk ? sideWidth + seam : 0
+    readonly property real midWidth: width - midX - (workWidth > 0 ? workWidth + seam : 0)
+    // The box to type in is as wide as the words over it (TalkView's
+    // column, reckoned from the live width: the words' own is held while
+    // the window is resized)
+    readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
+    readonly property real wordsRoom: midWidth - gutter - Math.max(gutter, Tokens.s(8))
+    readonly property real wordsWidth: Math.max(Tokens.s(120), Math.min(wordsRoom, Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : wordsRoom))
+
+    Loader {
+        id: side
+
+        active: root.desk
+        width: root.sideWidth
+        height: parent.height
+        sourceComponent: root.sideOpen ? sideColumn : sideRail
+    }
+    Component {
+        id: sideColumn
+
+        SideColumn {
+            pane: root
+        }
+    }
+    Component {
+        id: sideRail
+
+        SideRail {
+            pane: root
+        }
+    }
+    Loader {
+        active: root.workShown
+        x: root.width - width
+        width: root.workWidth
+        height: parent.height
+        sourceComponent: WorkColumn {
+            pane: root
+        }
+    }
+    Loader {
+        id: deskBar
+
+        active: root.desk
+        x: root.midX
+        width: root.midWidth
+        height: Tokens.s(28)
+        sourceComponent: DeskBar {
+            pane: root
+        }
+    }
+
+    // ---- the header and the tabs, where there is no desk ----
     PaneHeader {
         id: header
 
         pane: root
         tabs: tabs
+        visible: !root.desk
     }
     PaneTabs {
         id: tabs
 
         pane: root
         header: header
+        visible: !root.desk
     }
 
     // what has been said
@@ -279,8 +350,9 @@ PaneState {
         id: listBox
 
         pane: root
-        y: tabs.y + tabs.height + (root.low ? Tokens.s(8) : Tokens.s(12))
-        width: parent.width
+        x: root.midX
+        y: (root.desk ? deskBar.height : tabs.y + tabs.height) + (root.low ? Tokens.s(8) : Tokens.s(12))
+        width: root.midWidth
         height: Math.max(0, foot.y - y - (root.low ? Tokens.s(6) : Tokens.s(10)))
     }
 
@@ -301,6 +373,8 @@ PaneState {
         bankMenu: bankMenu
         headMenu: headMenu
         lowMenu: lowMenu
+        x: root.desk ? root.midX + root.gutter + Math.round((root.wordsRoom - root.wordsWidth) / 2) : 0
+        width: root.desk ? root.wordsWidth : root.width
     }
 
     // over it all
@@ -327,7 +401,7 @@ PaneState {
         id: headMenu
 
         pane: root
-        header: header
+        header: root.desk ? deskBar : header
     }
     AgentPlate {
         pane: root

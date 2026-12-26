@@ -1,0 +1,316 @@
+# tools/rig/checks/check_assistant_desk.py
+"""The assistant's window laid out as a desk where it is wide enough
+(PaneState `desk`): a column at the left with the tabs, the past
+conversations by day and what is left of the plan's use, the conversation
+and a box of one piece in the middle, what is under way at the right in a
+wider one. Everything the narrow layout has is there to press, nothing is
+over anything, and the change between the two keeps the place read, what
+is typed, what is selected and the sheet that is up, and does not go back
+and forth at the width it comes at. The plate never has it. The pictures
+(in the results dir's shots/) are each size, at two text sizes."""
+
+import json
+
+from check_assistant_bank_menu import _click
+from check_assistant_header import WINDOW, box, overlap, seen
+from check_assistant_low import flow, sized
+from check_assistant_place import FILL, VIEW, _same_words, _scroll, _still
+
+RIG = {
+    "size": (1800, 1125),
+    "config": {"appearance": {"fontScale": 1.0}, "assistant": {"directory": "~", "measure": 760}},
+    "sway_config": ['for_window [title="^Assistant$"] floating enable, border none', "floating_maximum_size -1 x -1",
+                    "floating_minimum_size 100 x 100"],
+    "group": "assistant-desk",
+    "timeout": 300,
+}
+
+# what has to be there to press, whatever the width: {what: names, any one of them}
+WAYS = {
+    "talk tab": ["chatKey", "sideTab", "railTab"], "code tab": ["codeKey", "sideTab", "railTab"],
+    "past conversations": ["historyKey", "pastSearch"], "a new conversation": ["newKey"],
+    "a new tab": ["codeKey", "sideAdd", "railTabs"], "the editor": ["benchKey"],
+    "focus mode": ["headMoreKey", "deskFocusKey"], "the plate": ["headMoreKey", "deskPopKey"],
+    "attach": ["attachKey"], "commands": ["commandKey"], "agents": ["agentKey"], "model": ["modelKey"],
+    "mode": ["modeKey"], "dictate": ["dictateKey"], "send": ["sendKey"],
+    "the plan's use": ["usage5h", "usageLine", "sideUnfold"],
+}
+OLD = ["headTitle", "chatKey", "codeKey", "headMoreKey", "usage5h"]
+
+
+def _open(rig, w, h, tab="code"):
+    rig.probe("(Assistant.used5h = 0.42, Assistant.used7d = 0.18, Assistant.resets5h = 0, Assistant.resets7d = 0)")
+    rig.ipc("assistant-window", tab)
+    rig.wait_for(lambda: rig.probe(WINDOW + "?.shown ?? false") or None, 15, what="the window's pane")
+    return sized(rig, w, h)
+
+
+def _tidy(rig):
+    rig.probe("(function(p) { if (p) { p.sheet = ''; p.menu = ''; p.agentsOut = false; p.entry.clear(); } })(%s)" % WINDOW)
+    rig.probe("(function(c) { if (c.lingering || c.busy) c.stop(); c.clear(); c.archive = []; })(Assistant.code)")
+    rig.probe("(function() { for (const k of Assistant.openTabs) if (k !== 'chat' && k !== 'code') Assistant.closeTab(k); })()")
+    rig.probe("(Assistant.used5h = -1, Assistant.used7d = -1, Assistant.deskSide = true, Assistant.deskWork = true, Config.appearance.fontScale = 1.0)")
+    rig.ipc("assistant-window", "close")
+    rig.wait_probe("Assistant.windowOpen", False, 10)
+
+
+def _is(rig, what):
+    return rig.probe("%s.%s" % (WINDOW, what))
+
+
+def _past(rig):
+    day = 86400000
+    rig.probe("""(function(c) { const n = new Date(); n.setHours(12, 0, 0, 0);
+        c.archive = [['The coolant loop never drains', 0], ['Rename the reader keys', 0], ['Why the bar stalls', 1], ['Rig slots', 20]]
+            .map((a, i) => ({title: a[0], at: n.getTime() - a[1] * %d - i * 60000, session: 's' + i, dir: '', tab: 'code',
+                             log: [{role: 'you', body: a[0]}, {role: 'claude', body: 'Yes.'}]})); })(Assistant.code)""" % day)
+
+
+def _whole(rig, what, laid):
+    """Everything is there to press, inside the pane, in columns that keep
+    clear of one another."""
+    for way, names in WAYS.items():
+        assert any(box(rig, n, WINDOW) for n in names), "%s: no way to %s" % (what, way)
+    parts = {n: box(rig, n, WINDOW) for n in
+             ["sideColumn", "sideRail", "deskTitle", "deskFolder", "deskFocusKey", "benchKey", "deskPopKey", "talkView", "messageBox", "workColumn"]}
+    parts = {n: b for n, b in parts.items() if b}
+    for n, b in parts.items():
+        assert b["x"] >= -0.5 and b["x"] + b["w"] <= laid["w"] + 0.5 and b["y"] >= -0.5 and b["y"] + b["h"] <= laid["h"] + 0.5, "%s: %s %r" % (what, n, b)
+    names = list(parts)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            assert not overlap(parts[a], parts[b]), "%s: %s is over %s: %r" % (what, a, b, parts)
+    # the box is one piece: every key of it inside it, clear of the next
+    keys = {n: box(rig, n, WINDOW) for n in ["attachKey", "commandKey", "agentKey", "modelKey", "effortKey", "modeKey", "dictateKey", "sendKey"]}
+    keys = {n: b for n, b in keys.items() if b}
+    m = parts["messageBox"]
+    for n, b in keys.items():
+        assert m["x"] <= b["x"] and b["x"] + b["w"] <= m["x"] + m["w"] and m["y"] <= b["y"] and b["y"] + b["h"] <= m["y"] + m["h"], "%s: %s %r is out of the box %r" % (what, n, b, m)
+        assert not [o for o, c in keys.items() if o != n and overlap(b, c)], (what, n, keys)
+        assert b["w"] <= rig.probe("Tokens.s(150)"), "%s: %s is stretched: %r" % (what, n, b)
+    return parts
+
+
+def check_a_wide_window_is_a_desk(rig):
+    mark = rig.mark()
+    try:
+        rig.probe(FILL % ("code", "code"))
+        _past(rig)
+        flow(rig, "survey")
+        for scale in (1.0, 1.2):
+            rig.probe("Config.appearance.fontScale = %s" % scale)
+            tag = "" if scale == 1.0 else "-x1.2"
+            laid = _open(rig, 1700, 1040)
+            rig.shot("desk-1700" + tag)
+            assert _is(rig, "desk") and not [n for n in OLD if box(rig, n, WINDOW)], [n for n in OLD if box(rig, n, WINDOW)]
+            p = _whole(rig, "1700", laid)
+            assert "sideColumn" in p and "workColumn" in p, p
+            # a column good to read, the box under it as wide, in the middle
+            words = rig.probe("%s.view.columnWidth" % WINDOW)
+            assert words <= rig.probe("Tokens.t(760)") + 1, words
+            assert abs(p["messageBox"]["w"] - words) <= 30, (p["messageBox"], words)
+            mid = p["sideColumn"]["x"] + p["sideColumn"]["w"], p["workColumn"]["x"]
+            off = (p["messageBox"]["x"] - mid[0]) - (mid[1] - p["messageBox"]["x"] - p["messageBox"]["w"])
+            assert abs(off) < 40, "not in the middle: %r of %r" % (p["messageBox"], mid)
+
+            laid = _open(rig, 1000, 1000)
+            rig.shot("desk-1000" + tag)
+            p = _whole(rig, "1000", laid)
+            assert "sideColumn" in p and "workColumn" not in p, p
+            assert box(rig, "workflowBar", WINDOW), "the workflow at work is nowhere"
+
+            laid = _open(rig, 760 if scale == 1.0 else 830, 1000)
+            rig.shot("desk-rail" + tag)
+            p = _whole(rig, "the narrowest desk", laid)
+            assert "sideRail" in p and "sideColumn" not in p, p
+
+            laid = _open(rig, 560, 1000)
+            rig.shot("desk-none" + tag)
+            assert not _is(rig, "desk") and all(box(rig, n, WINDOW) for n in ("headTitle", "chatKey", "codeKey")), laid
+            assert not box(rig, "sideColumn", WINDOW) and not box(rig, "sideRail", WINDOW)
+        # low and wide: a desk still, its keys behind the chevron, whose
+        # menu rises in the middle column
+        rig.probe("Config.appearance.fontScale = 1.0")
+        laid = _open(rig, 1500, 500)
+        assert _is(rig, "desk") and laid["low"] and box(rig, "sideColumn", WINDOW), laid
+        _click(rig, "bankMenuKey")
+        menu, key = box(rig, "lowMenu", WINDOW), box(rig, "bankMenuKey", WINDOW)
+        rig.shot("desk-low")
+        assert menu and abs(menu["x"] - key["x"]) <= 1, (menu, key)
+        rig.probe("%s.shutKeys()" % WINDOW)
+        # the plain look has the same
+        rig.probe("(Config.appearance.fontScale = 1.0, Config.appearance.look = 'plain')")
+        laid = _open(rig, 1300, 900)
+        rig.shot("desk-plain")
+        _whole(rig, "plain", laid)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Config.appearance.look = 'reactor'")
+        _tidy(rig)
+
+
+def check_the_change_does_not_flap(rig):
+    """Over the width it comes at it is a desk, and stays one a little under
+    it; gone, it takes that width again to come back."""
+    try:
+        _open(rig, 600, 900)
+        at = round(rig.probe("Tokens.s(700)")) + (600 - round(_is(rig, "width")))
+        got = []
+        for w in (at - 6, at + 4, at - 4, at + 4, at - 12, at - 60, at - 12, at - 4, at + 4):
+            sized(rig, w, 900)
+            got.append(_is(rig, "desk"))
+        assert got == [False, True, True, True, True, False, False, False, True], got
+    finally:
+        _tidy(rig)
+
+
+def check_the_change_keeps_what_you_were_at(rig):
+    """The words at the top, what is typed with its cursor, what is
+    selected, and the sheet that is up, from narrow to desk and back."""
+    mark = rig.mark()
+    try:
+        rig.probe(FILL % ("code", "code"))
+        _open(rig, 600, 900)
+        off = [w for w in rig.windows() if w["title"] == "Assistant"][0]["rect"][:2]
+        rig.probe("(function(e) { e.text = 'half a question'; e.cursorPosition = 4; })(%s.entry)" % WINDOW)
+        was = _scroll(rig, WINDOW, -9, off)
+        assert rig.probe(VIEW % WINDOW)["stick"] is False
+        # some words of a row on show, selected
+        picked = rig.probe("""(function(v) { let e = null;
+            (function walk(i) { if (!i || !i.visible || e) return; if (i.positionAt && i.select && i.length > 60) { e = i; return; }
+                for (const k of (i.children || [])) walk(k); })(v.itemAtIndex(v.indexAt(1, v.contentY + v.height / 2)));
+            if (!e) return ''; e.select(5, 30); return e.selectedText; })(%s.view)""" % WINDOW)
+        assert len(picked) == 25, picked
+        for w in (1500, 1000, 600, 1500, 600):
+            sized(rig, w, 900)
+            assert _is(rig, "desk") is (w > 700), w
+            now = _still(rig, WINDOW)
+            if w == 600:
+                assert now == was, "%s, and back %s" % (was, now)
+            else:
+                _same_words(was, now)
+            assert rig.probe("[%s.entry.text, %s.entry.cursorPosition]" % (WINDOW, WINDOW)) == ["half a question", 4]
+            assert rig.probe("""(function(v) { let s = '';
+                (function walk(i) { if (!i || !i.visible || s) return; if (i.selectedText) { s = i.selectedText; return; }
+                    for (const k of (i.children || [])) walk(k); })(v.contentItem);
+                return s; })(%s.view)""" % WINDOW) == picked, w
+        for name in ("files", "history", "tabs"):
+            rig.probe("%s.toggleSheet('%s')" % (WINDOW, name))
+            for w in (1500, 600):
+                sized(rig, w, 900)
+                assert _is(rig, "sheet") == name, (name, w, _is(rig, "sheet"))
+            rig.probe("%s.sheet = ''" % WINDOW)
+        # at its end, it is at the end on the desk too
+        rig.probe("(function(v) { v.stick = true; v.toEnd ? v.toEnd() : 0; })(%s.view)" % WINDOW)
+        for w in (1500, 600):
+            sized(rig, w, 900)
+            _still(rig, WINDOW)
+            at = rig.probe(VIEW % WINDOW)
+            assert at["stick"] and abs(at["end"] - at["y"]) <= 2, (w, at)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def _row(rig, name, words):
+    """A press on the item of that name with those words in it."""
+    x, y = rig.wait_for(lambda: rig.probe("""(function(p) { let at = null;
+        const said = i => typeof i.text === 'string' && i.text.includes(%s) || Array.from(i.children || []).some(k => k.visible && said(k));
+        (function walk(i) { if (!i || !i.visible || at) return;
+            if (i.objectName === %s && said(i)) { const a = i.mapToItem(null, Math.min(40, i.width / 3), i.height / 2); at = [a.x, a.y]; return; }
+            for (const k of (i.children || [])) walk(k); })(p);
+        return at; })(%s)""" % (json.dumps(words), json.dumps(name), WINDOW)), 5, what="%s: %s" % (name, words))
+    ox, oy = [w for w in rig.windows() if w["title"] == "Assistant"][0]["rect"][:2]
+    rig.click(round(ox + x), round(oy + y))
+    rig.settle(0.5)
+
+
+def check_the_left_column(rig):
+    """A press on a tab goes to it, the add line opens one, the past ones
+    are under their days, found by a word, and one pressed is taken back;
+    Ctrl+B folds it to a rail, which is kept, and out again."""
+    mark = rig.mark()
+    try:
+        _past(rig)
+        _open(rig, 1200, 1000)
+        _row(rig, "sideTab", "only talk")
+        assert _is(rig, "tab") == "chat"
+        _row(rig, "sideTab", "CLAUDE CODE")
+        assert _is(rig, "tab") == "code"
+        n = rig.probe("Assistant.openTabs.length")
+        _click(rig, "sideAdd")
+        rig.wait_probe("Assistant.openTabs.length", n + 1, 5)
+        assert len(rig.probe("(function(p) { const o = []; (function w(i) { if (!i || !i.visible) return; if (i.objectName === 'sideTab') o.push(1); for (const k of (i.children || [])) w(k); })(p); return o; })(%s)" % WINDOW)) == n + 1
+        rig.shot("desk-tabs")
+        _row(rig, "sideTab", "CLAUDE CODE")
+        rows = "(function(p) { const v = root.find(p, 'objectName', 'pastView'); return v.model.map(r => r.head ? '#' + r.head : r.title); })(%s)" % WINDOW
+        got = rig.probe(rows)
+        assert got[:5] == ["#TODAY", "The coolant loop never drains", "Rename the reader keys", "#YESTERDAY", "Why the bar stalls"], got
+        rig.key("ctrl+h")
+        rig.wait_for(lambda: rig.probe("root.find(%s, 'objectName', 'pastSearch').focus" % WINDOW) or None, 5, what="the search line by Ctrl+H")
+        rig.type("bar")
+        rig.wait_for(lambda: rig.probe(rows) == ["#YESTERDAY", "Why the bar stalls"] or None, 5, what="the ones with that word")
+        rig.shot("desk-search")
+        rig.key("Return")
+        rig.wait_for(lambda: rig.probe("Assistant.code.log.count > 0 && Assistant.code.log.get(0).body") == "Why the bar stalls" or None, 5, what="it on the tab")
+        # (`focus`: a key sent from outside leaves the rig's window inactive)
+        assert _is(rig, "entry.focus"), "the box has not the keyboard"
+
+        rig.key("ctrl+b")
+        rig.wait_for(lambda: box(rig, "sideRail", WINDOW), 5, what="the rail")
+        rig.shot("desk-folded")
+        assert not box(rig, "sideColumn", WINDOW)
+        rig.wait_for(lambda: rig.read_state("assistant.json", {}).get("desk", {}).get("side") is False or None, 5, what="it kept")
+        # with the column folded, the past ones are the sheet's
+        rig.key("ctrl+h")
+        rig.wait_for(lambda: _is(rig, "sheet") == "history" or None, 5, what="the list of past ones")
+        rig.key("Escape")
+        _click(rig, "sideUnfold")
+        rig.wait_for(lambda: box(rig, "sideColumn", WINDOW), 5, what="the column again")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def check_what_is_under_way(rig):
+    """The right column: the workflow with its stage, the files changed,
+    each once with the last first; the AGENTS key puts it away and out
+    again, and it does nothing while the window is out of sight."""
+    mark = rig.mark()
+    try:
+        rig.probe("""(function(c) { c.clear(); c.add('you', 'Do it');
+            for (const [f, t] of [['a', 'Edit'], ['b', 'Write'], ['a', 'Edit']]) c.add('tool', '/tmp/proj/' + f + '.py', t, 'ok', 'u' + f + t);
+            c.add('tool', '/tmp/proj/c.py', 'Read', 'ok', 'ur'); })(Assistant.code)""")
+        _open(rig, 1500, 900)
+        flow(rig, "survey")
+        names = lambda: seen(rig, "workName", WINDOW)
+        rig.wait_for(lambda: names() == ["survey", "a.py", "b.py"] or None, 5, what="what is under way, not %r" % names())
+        assert "×2" in rig.probe("(function(p) { const o = []; (function w(i) { if (!i || !i.visible) return; if (typeof i.text === 'string') o.push(i.text); for (const k of (i.children || [])) w(k); })(p); return o; })(root.find(%s, 'objectName', 'workColumn'))" % WINDOW)
+        assert not box(rig, "workflowBar", WINDOW), "the workflow said twice"
+        rig.shot("desk-work")
+        _click(rig, "agentKey")
+        rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column away")
+        assert box(rig, "workflowBar", WINDOW) and rig.probe("Assistant.deskWork") is False
+        _click(rig, "agentKey")
+        rig.wait_for(lambda: box(rig, "workColumn", WINDOW), 5, what="the column out again")
+        _click(rig, "workFold")
+        rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column folded by its own key")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def check_the_plate_is_no_desk(rig):
+    """The plate has its own layout at any width."""
+    try:
+        rig.probe("Config.assistant.width = 1100")
+        rig.ipc("assistant", "code")
+        plate = '(Assistant.panes.find(p => p.place === "plate") ?? null)'
+        rig.wait_for(lambda: rig.probe(plate + "?.shown ?? false") or None, 10, what="the plate's pane")
+        rig.settle(0.8)
+        rig.shot("desk-plate")
+        assert rig.probe(plate + ".desk") is False and box(rig, "chatKey", plate) and not box(rig, "sideColumn", plate)
+    finally:
+        rig.probe("Config.assistant.width = 540")
+        rig.ipc("assistant", "close")
+        rig.wait_probe("Assistant.panes.length", 0, 10)
