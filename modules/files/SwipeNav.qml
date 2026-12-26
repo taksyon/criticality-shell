@@ -1,5 +1,6 @@
 // modules/files/SwipeNav.qml
 import QtQuick
+import Quickshell
 import qs.config
 import qs.services
 import qs.components
@@ -39,6 +40,19 @@ MouseArea {
     readonly property string to: (goesBack ? pane.back[pane.back.length - 1] : pane.forward[0]) ?? ""
     readonly property real pulled: shown ? Math.min(1, Math.abs(across) / enough) : 0
     readonly property bool ready: pulled >= 1 && to !== ""
+    // what of the directory is seen: a part of it while a pinch magnifies
+    // the window (components/PinchLens.qml), and the sign stands in that
+    readonly property rect seen: {
+        const lens = shown ? QsWindow.window?.lens : null;
+        if (!lens?.on)
+            return Qt.rect(0, 0, width, height);
+        // (mapped anew as the picture moves)
+        lens.shiftX;
+        lens.shiftY;
+        const r = mapFromItem(lens, lens.port.x, lens.port.y, lens.port.width, lens.port.height);
+        const x = Math.max(0, r.x), y = Math.max(0, r.y);
+        return Qt.rect(x, y, Math.min(width, r.x + r.width) - x, Math.min(height, r.y + r.height) - y);
+    }
 
     function rest(): void {
         owns = -1;
@@ -105,10 +119,10 @@ MouseArea {
 
         objectName: "filesSwipe"
         visible: root.shown
-        width: Math.min(root.width * 0.6, words.x + words.implicitWidth + Tokens.t(16))
+        width: Math.min(root.seen.width * 0.6, words.x + words.implicitWidth + Tokens.t(16))
         height: Tokens.t(44)
-        x: root.goesBack ? -width + (width + Tokens.t(10)) * root.pulled : root.width - (width + Tokens.t(10)) * root.pulled
-        y: Math.round((root.height - height) / 2)
+        x: root.seen.x + (root.goesBack ? -width + (width + Tokens.t(10)) * root.pulled : root.seen.width - (width + Tokens.t(10)) * root.pulled)
+        y: Math.round(root.seen.y + (root.seen.height - height) / 2)
         tl: Tokens.t(8)
         br: Tokens.t(8)
         color: root.ready ? Colours.coolant : Colours.alpha(Colours.crust, 0.94)

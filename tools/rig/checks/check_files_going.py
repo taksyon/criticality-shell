@@ -177,6 +177,39 @@ def check_two_fingers_go_back_and_forward(rig):
         rig.ipc("files", "close")
 
 
+def check_swipe_sign_is_seen_in_a_magnified_window(rig):
+    """The window magnified by a pinch, wherever its picture is moved to:
+    the sign of a swipe, back or forward, stands wholly in what is seen."""
+    mark = rig.mark()
+    d = _open(rig)
+    win = "Zoom.open['files']"
+    sign = "root.find(%s, 'objectName', 'filesSwipe')" % HERE
+    try:
+        rect = _rect(rig)
+        rig.probe("%s.goBack()" % HERE)
+        rig.wait_probe(HERE + ".path", d + "/deep", 5)
+        rig.probe("(w => { w.lens.by(2, Qt.point(0, 0)); return true; })(%s)" % win)
+        size = rig.probe("[%s.lens.width, %s.lens.height]" % (win, win))
+        for right in (12, -12):
+            for down in (0, 0.5, 1):
+                # (at the edge the fingers pull from, or it is the picture
+                # they move; at the right one only the end of the left
+                # directory is seen, and the pointer has to be on that)
+                rig.move(rect[0] + (80 if right > 0 else rect[2] // 2), rect[1] + rect[3] // 2)
+                rig.probe("(l => { l.move(%s, l.height * %s); return true; })(%s.lens)" % ("1e6" if right > 0 else "0", down, win))
+                rig.settle(0.2)
+                _fingers(rig, *[(right, 0)] * 12, lift=False)
+                at = rig.probe("(s => { if (!s) return null; const r = s.mapToItem(null, 0, 0, s.width, s.height); return [r.x, r.y, r.x + r.width, r.y + r.height]; })(%s)" % sign)
+                _fingers(rig, *[(-right, 0)] * 11)
+                assert at, "no sign of the swipe (%d) at %s" % (right, down)
+                assert at[0] >= 0 and at[1] >= 0 and at[2] <= size[0] and at[3] <= size[1], "the sign is out of view (%d, %s): %r in %r" % (right, down, at, size)
+        assert rig.probe(HERE + ".path") == d + "/deep"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("%s?.lens.reset()" % win)
+        rig.ipc("files", "close")
+
+
 def check_picker_goes_back_by_two_fingers(rig):
     """The file picker's directory has the same two swipes, and the arrows."""
     mark = rig.mark()
