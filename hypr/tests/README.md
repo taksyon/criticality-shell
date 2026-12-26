@@ -44,7 +44,7 @@ handful of px of blur aside).
 | `group` | in a group: in front, behind, in a locked one, in one that floats |
 | `pseudo` | a pseudotiled window |
 | `keys` | typing all through it reaches nobody else, or whom it was for |
-| `close` | the same with `input.focus_on_close = 1`, the pointer over the window itself and over a terminal |
+| `close` | the same with `input.focus_on_close = 1`, the pointer over the window itself and over a terminal; and the stand-ins killed as the new window draws itself |
 | `again` | a second restart while the first one's stand-ins are up |
 | `reload` | a config reload at each stage |
 | `fail` | no new shell, a window that does not come, the script or the stand-ins killed |
