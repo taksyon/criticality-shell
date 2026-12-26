@@ -1,3 +1,4 @@
+<!-- assets/sounds/criticality-sound-prompts.md -->
 # Criticality Shell: ElevenLabs sound prompts
 
 Written against `taksyon/criticality-shell` at commit `5ed9537` (23 December 2026). 60 bundled sounds (3 of them unused), 10 optional ones, and 5 you have already recorded. Every prompt fits ElevenLabs' 450-character limit.
