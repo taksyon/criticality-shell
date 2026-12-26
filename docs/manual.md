@@ -4224,14 +4224,38 @@ line. Rest the pointer on a squiggle, or on a gutter lamp, and it lights
 (the range tinted, a ring round the lamp) and a card comes up beside it
 with each fault there, the worst first: its severity, what is wrong, and
 who says so with its code (`WARNING · clangd · unused-variable`). Under a
-rule the card goes on with what the server says of the word itself, when
-it has anything. Ctrl+I brings the same card for the cursor's place, and
-F8 and Shift+F8 show it for the fault they land on. The card never takes
-the keys; it goes when the pointer leaves (move onto the card to keep it,
-and scroll it if it is long), when you type, when the text scrolls, or on
-Escape. A server that sends its faults again while you read keeps the card
+rule the card goes on with what the word itself is (below). F8 and
+Shift+F8 show the card for the fault they land on. A server that sends its faults again while you read keeps the card
 up as long as a fault is still there. The status strip still names the
 fault on the cursor's line.
+
+**What a word is.** Rest the pointer on a name, or press Ctrl+I with the
+cursor on it (`K` with Vim's keys), and a card says what it is: how it is
+written, in the code's colours, then its documentation, with where that is
+from in small print. The language server is asked first. What it leaves out
+comes from docs that are on the machine already, and nothing is fetched
+from the network:
+
+- the keywords, basic types and constants of C, C++, Java, JavaScript,
+  Python and Rust (`nullptr`, `None`, `match`, `synchronized`), which the
+  servers mostly say nothing about;
+- in QML, Qt's types with their properties, signals, methods and values,
+  JavaScript's built-ins, and what the file itself declares. A method that
+  QML's JavaScript engine lacks is marked as not in QML;
+- in Python, the standard library, asked of the `python3` on `PATH`. It
+  runs apart from your project and loads only modules of its own, never
+  yours.
+
+These show with no server too, and while the folder waits to be trusted. A
+language whose server isn't installed has it named on the card, with the
+package it is in: once, and after that only when you ask with the key for
+something nothing else here knows. A server that is still starting or
+reading the project is waited for, and its answer comes onto the card.
+
+The card never takes the keys. Move the pointer onto it to keep it and
+scroll it; Ctrl+I or `K` again turns a page of a long one. A link to the web
+opens in the browser, one to a file in the editor. The card goes when the
+pointer leaves, when you type, when the text scrolls, or on Escape.
 
 **The vty** is Fuel handling's docked terminal, in the project folder. It
 keeps running while it is down, so a build or a REPL in it carries on. Its
@@ -4258,7 +4282,7 @@ few below that work from anywhere.
 | Tab / Shift+Tab | Indent / outdent (with a completion up: take it) |
 | Enter | A new line, indented like the last (with a completion up: take it) |
 | Ctrl+Space | Completion; it also comes up as you type after a `.` and the like |
-| Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the server says about the name (also when the pointer rests on one) |
+| Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the name is, with its docs (also when the pointer rests on one). Again: the next page of a long card |
 | F12, Ctrl+click | Go to the definition; Alt+Left goes back |
 | Ctrl+Shift+I | Format |
 | Ctrl+Shift+M | The fault list |
@@ -4317,7 +4341,8 @@ or moves it, and is marked gone when it is trashed or deleted.
 
 **Language servers and formatters.** A file gets the server for its
 language when that server is installed (on `PATH`); one that isn't is
-skipped without a word and the file is edited without it. One server runs
+skipped, named once on the card for a word, and the file is edited without
+it. One server runs
 per language and project folder, shared by its files, and stops 30 s after
 its last file closes. One that doesn't start, crashes or never answers is
 said once in a toast, with why, and its lamp reads FAILED with the reason
@@ -4337,6 +4362,7 @@ The built-in table:
 | lua | `lua-language-server` | `.luarc.json`, `.luarc.jsonc` | |
 | go | `gopls` | `go.work`, `go.mod` | |
 | rust | `rust-analyzer` | `Cargo.toml` (the workspace's, for a member crate), `rust-project.json` | |
+| java | `jdtls` | `settings.gradle`, `settings.gradle.kts`, `gradlew`, `mvnw`, `.mvn` | `pom.xml`, `build.gradle`, `build.gradle.kts`, `.classpath` |
 | python | `pylsp` | `pyproject.toml`, `setup.py`, `setup.cfg` | `requirements.txt` |
 | javascript, typescript (and their React kinds) | `deno lsp` | `deno.json`, `deno.jsonc`, `package.json`, `tsconfig.json` | |
 | shellscript | `bash-language-server start` | | |
@@ -4378,6 +4404,9 @@ Some servers get more than their command, whichever command runs them:
   `$XDG_CACHE_HOME/criticality/qmlls` as the server starts (start it
   afresh after adding a file). It runs with `--no-cmake-calls`, so it
   never builds a project behind your back.
+- **jdtls** keeps what it works out of a project in a folder for each under
+  `$XDG_CACHE_HOME/criticality/jdtls`, not in the project. Its first start
+  takes several seconds.
 - **deno** is switched on for every JavaScript and TypeScript file, with
   or without a `deno.json`.
 
@@ -7241,7 +7270,7 @@ awkward at:
 | `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
 | `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |
 | `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |
-| `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover, go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
+| `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover (the server's words joined with the shell's own docs in `assets/docs` and Python's), go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
 | `FolderTrust` | The folders the editor's servers and formatters may run in, by real path, set from `services/EditorTrust`; the language pool, the language client and the formatter start nothing outside them. |
 | `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |
@@ -7256,6 +7285,10 @@ awkward at:
   [Criticality boot theme](https://github.com/taksyon/criticality-boot-theme).
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
+- The editor's docs for a word are excerpts of Qt's documentation (GFDL
+  1.3), TypeScript's library declarations (Apache 2.0) and the Rust
+  standard library's (MIT or Apache 2.0): see
+  [assets/docs](../assets/docs/README.md).
 
 ## License
 

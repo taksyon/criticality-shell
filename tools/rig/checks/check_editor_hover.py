@@ -1,0 +1,481 @@
+# tools/rig/checks/check_editor_hover.py
+"""The editor's hover card says what a word is, in each language: what the
+language's server says (the real ones' answers, recorded in
+hover/answers.json, given back by a stand-in), laid out alike whichever
+server it is, and from the shell's own docs (assets/docs, python's own)
+where the server says nothing or there is none: keywords, None and nullptr,
+JavaScript and Qt's types in QML. The server is asked when it can answer;
+the pointer can go onto the card, which scrolls; Ctrl+I and Vim's K bring it
+at the cursor; the server that is missing is named once."""
+
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "hover"))
+from record import PROJECT, SAMPLES, place  # noqa: E402
+
+from rig import REPO, static  # noqa: E402
+
+RIG = {"group": "editor-hover", "timeout": 240, "config": {"editor": {"restore": False, "vim": False, "tree": False}}}
+
+PANE = "Procedures.pane"
+BUF = PANE + ".buffer"
+EDIT = BUF + ".edit"
+CARD = PANE + ".hoverCard"
+SERVER = os.path.join(HERE, "hover", "server.py")
+LOOK = """(function() {
+    const c = %s;
+    if (!c || !c.visible) return null;
+    const out = {prose: [], code: [], html: [], source: c.source ?? '', waits: c.waits ?? '', note: c.note ?? '', w: c.width, h: c.height, x: c.x, y: c.y, longer: c.longer};
+    const walk = it => {
+        if (it.objectName === 'word') {
+            out.prose.push(it.getText ? it.getText(0, it.length) : it.text);
+        }
+        if (it.objectName === 'wordCode') { out.code.push(it.written ?? it.text); out.html.push(it.text); }
+        const kids = it.children || [];
+        for (let i = 0; i < kids.length; i++) walk(kids[i]);
+    };
+    walk(c);
+    return out;
+})()""" % CARD
+
+
+def _js(v):
+    return json.dumps(v)
+
+
+def _log(rig, lang):
+    return os.path.join(rig.dir, "hover-%s.log" % lang)
+
+
+def _asked(rig, lang):
+    try:
+        with open(_log(rig, lang)) as f:
+            return f.read().split("\n")[:-1]
+    except OSError:
+        return []
+
+
+def _open(rig, lang, server=True, options="", text=None):
+    """The language's sample open in the editor, its server the stand-in
+    (True), one that is not installed (False) or none ("")."""
+    folder = os.path.join(rig.home, "hover", lang)
+    name = SAMPLES[lang][0]
+    path = os.path.join(folder, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    # (a project of its own, or its root is the home)
+    os.makedirs(os.path.join(folder, ".git"), exist_ok=True)
+    for n, t in [(name, text or SAMPLES[lang][1])] + ([PROJECT[lang]] if lang in PROJECT else []):
+        with open(os.path.join(folder, n), "w") as f:
+            f.write(t)
+    if os.path.exists(_log(rig, lang)):
+        os.remove(_log(rig, lang))
+    command = "%s %s %s %s %s" % (sys.executable, SERVER, lang, _log(rig, lang), options) if server is True else "no-such-server-here" if server is False else ""
+    rig.write_config({"editor": {"lsp": True, "servers": {lang: command}, "formatters": {lang: ""}}})
+    rig.wait_probe("Config.editor.servers[%s] ?? null" % _js(lang), command, 10)
+    if server is True:
+        assert rig.probe("EditorTrust.trust(%s)" % _js(folder)) is True
+    rig.ipc("editor", "open", path)
+    rig.wait_probe("(%s?.doc.path ?? '') === %s && Procedures.windowOpen" % (BUF, _js(path)), True, 15)
+    rig.wait_probe(BUF + ".doc.languageId", lang, 5)
+    return path
+
+
+def _connected(rig):
+    rig.wait_probe(BUF + ".assist.connected", True, 15)
+
+
+def _close(rig, lang):
+    rig.probe("%s.closeHover()" % PANE)
+    rig.probe("%s.closeBuffer(0, true)" % PANE)
+    rig.probe("Procedures.servers.restart(%s)" % _js(lang))
+
+
+def _ask(rig, pos, keyed=True, wait=True):
+    """The card asked for at a place; what it shows once nothing more is
+    waited for."""
+    rig.probe("%s.closeHover()" % PANE)
+    rig.probe("%s.hoverAt(%s, %d, %s)" % (PANE, BUF, pos, _js(keyed)))
+    if not wait:
+        return None
+    return rig.wait_for(lambda: (lambda c: c if c and c["waits"] == "" else None)(rig.probe(LOOK)), 12, what="the hover card")
+
+
+def _word(rig, lang, word):
+    return _ask(rig, place(SAMPLES[lang][1], word))
+
+
+def _tells(card, code, *prose):
+    """The card's signature holds `code`, its words each of `prose`."""
+    said = "\n".join(card["prose"])
+    assert card["code"] and code in card["code"][0], "%r is not in the signature: %r" % (code, card)
+    for p in prose:
+        assert p in said, "%r is not in the words: %r" % (p, card)
+    assert "```" not in said and "](" not in said and "###" not in said and "@param" not in said, "marks left in the words: %r" % said
+
+
+def check_hover_python(rig):
+    """pylsp's answers; None and math.pi, which it has nothing or the wrong
+    thing for, from the shell and from python itself."""
+    _open(rig, "python")
+    try:
+        _connected(rig)
+        _tells(_word(rig, "python", "len"), "len(obj: Sized, /) -> int", "Return the number of items in a container.")
+        _tells(_word(rig, "python", "enumerate"), "enumerate(iterable", "Return an enumerate object.")
+        _tells(_word(rig, "python", "None"), "None", "no value")
+        pi = _word(rig, "python", "pi")
+        _tells(pi, "math.pi: float = 3.14159")
+        assert "Convert a string" not in str(pi), "math.pi has the words of the type float: %r" % pi
+        # (a signature with no words: python's own go under it)
+        _tells(_word(rig, "python", "join"), "join(path", "Join two or more pathname components")
+        assert "span" in _word(rig, "python", "len")["html"][0], "the signature has no colours"
+    finally:
+        _close(rig, "python")
+
+
+def check_hover_cpp(rig):
+    """clangd's: the signature first, the header in the small print, no
+    doxygen marks; nullptr and return from the shell."""
+    _open(rig, "cpp")
+    try:
+        _connected(rig)
+        sort = _word(rig, "cpp", "sort@main")
+        _tells(sort, "inline void sort<", "Sort the elements of a sequence.", "An iterator.")
+        assert sort["source"] == "<algorithm>", sort["source"]
+        vector = _word(rig, "cpp", "vector@main")
+        _tells(vector, "class vector<int", "A standard container")
+        assert "requirements of a container, a reversible container" in "".join(vector["prose"]), "a sentence is broken where the source's line ended: %r" % vector["prose"]
+        assert "@" not in "".join(vector["prose"]) and "<a href" not in "".join(vector["prose"]), vector["prose"]
+        _tells(_word(rig, "cpp", "INT_MAX"), "#define INT_MAX", "2147483647")
+        _tells(_word(rig, "cpp", "nullptr"), "nullptr", "null pointer constant", "Since C++11")
+        _tells(_word(rig, "cpp", "return"), "return value;", "gives the value to its caller")
+    finally:
+        _close(rig, "cpp")
+
+
+def check_hover_java(rig):
+    """jdtls's (the editor's own server for Java): a method, a constant;
+    a keyword from the shell."""
+    _open(rig, "java")
+    try:
+        assert "jdtls" in rig.probe("Procedures.servers.builtInServers().java ?? ''"), "no server for Java in the table"
+        _connected(rig)
+        most = _word(rig, "java", "max")
+        _tells(most, "int java.lang.Math.max(int a, int b)", "Returns the greater of two int values", "an argument.")
+        assert most["source"].startswith("Java ") and "java.base" in most["source"], most["source"]
+        assert "Source:" not in "".join(most["prose"])
+        _tells(_word(rig, "java", "PI"), "double PI = 3.14159")
+        _tells(_word(rig, "java", "synchronized"), "synchronized (lock)", "One thread at a time")
+    finally:
+        _close(rig, "java")
+
+
+def check_hover_rust(rig):
+    """rust-analyzer's: the module in the small print; match and i32,
+    which it says nothing about, from the shell. A long one scrolls: by a
+    page with the same key again, and round to the top."""
+    _open(rig, "rust")
+    try:
+        _connected(rig)
+        made = _word(rig, "rust", "with_capacity")
+        _tells(made, "pub const fn with_capacity(capacity: usize) -> Self", "Constructs a new, empty")
+        assert made["source"] == "alloc::vec::Vec", made["source"]
+        _tells(_word(rig, "rust", "i32"), "i32", "The 32-bit signed integer type.")
+        _tells(_word(rig, "rust", "match"), "match", "Control flow based on pattern matching.")
+        assert "[RefCell]" not in str(_word(rig, "rust", "drop")["prose"]), "a link rust-analyzer could not follow is left as one"
+        long = _word(rig, "rust", "Vec")
+        assert long["longer"], "Vec's docs fit: %r" % long["h"]
+        pos = place(SAMPLES["rust"][1], "Vec")
+        seen = []
+        for _ in range(12):
+            rig.probe("%s.hoverAt(%s, %d, true)" % (PANE, BUF, pos))
+            seen.append(rig.probe("root.find(%s, 'objectName', 'hoverText').contentY" % CARD))
+            if seen[-1] == 0:
+                break
+        assert len(seen) > 1 and seen[0] > 0 and seen[-1] == 0 and seen[:-1] == sorted(seen[:-1]), "paging: %r" % seen
+    finally:
+        _close(rig, "rust")
+
+
+def check_hover_javascript(rig):
+    """deno's; typeof and NaN's words from the shell."""
+    _open(rig, "javascript")
+    try:
+        _connected(rig)
+        _tells(_word(rig, "javascript", "map"), "Array<number>.map", "Calls a defined callback function", "thisArg")
+        _tells(_word(rig, "javascript", "typeof"), "typeof value", "The kind of a value")
+        _tells(_word(rig, "javascript", "NaN@isNaN"), "var NaN: number", "Not a number")
+    finally:
+        _close(rig, "javascript")
+
+
+# (the word, in the signature, in the words, the source): what qmlls says
+# is a type's first sentence, and "" for the rest
+QML = [
+    ("Rectangle", "Rectangle : Item", "Paints a filled rectangle", "QtQuick"),
+    ("width", "width : real", "position and size", "Qt 6"),
+    ("rgba", "rgba(real red, real green, real blue, real alpha)", "Returns a color", "Qt 6"),
+    ("fill@anchors", "anchors.fill : Item", "Anchors", "Item"),
+    ("qsTr", "qsTr(string sourceText", "translated version", "Qt 6"),
+    ("max", "Math.max(...values: number[]): number", "Returns the larger", "JavaScript"),
+    ("PI", "Math.PI: number", "ratio of the circumference", "JavaScript"),
+    ("horizontalAlignment", "horizontalAlignment : enumeration", "alignment of the text", "Text"),
+    ("AlignHCenter", "Text.AlignHCenter", "A value of horizontalAlignment", "Text"),
+    ("fillWidth", "Layout.fillWidth : bool", "as wide as possible", "Layout"),
+    ("onTextChanged", "text : string", "Called each time text changes.", "Text"),
+    ("onTriggered", "triggered()", "emitted when the Timer times out", "Timer"),
+    ("interval", "interval : int", "in milliseconds", "Timer"),
+    ("log", "console.log(...data: any[]): void", "to the log", "JavaScript"),
+    ("stringify", "JSON.stringify(value: any", "Converts a JavaScript value", "JavaScript"),
+    ("map@JSON", "Array.map<U>", "Calls a defined callback function", "JavaScript"),
+    ("width@JSON", "width : real", "position and size", "Qt 6"),
+    ("parseInt", "parseInt(string: string", "Converts a string to an integer", "JavaScript"),
+    ("split", "String.split(", "Split a string into substrings", "JavaScript"),
+    ("Map", "new Map()", "", "JavaScript"),
+    ("typeof", "typeof value", "The kind of a value", "JavaScript"),
+    ("undefined", "undefined", "No value", "JavaScript"),
+    ("forceActiveFocus", "void forceActiveFocus()", "Forces active focus on the item", "Item"),
+    ("count", "property int count: 0", "", "this file"),
+]
+
+
+def _qml(rig, server):
+    _open(rig, "qml", server)
+    try:
+        if server is True:
+            _connected(rig)
+        wrong = []
+        for word, code, prose, source in QML:
+            try:
+                card = _word(rig, "qml", word)
+                _tells(card, code, prose)
+                assert source in card["source"], "the source is %r" % card["source"]
+            except AssertionError as e:
+                wrong.append("%s: %s" % (word, e))
+        assert not wrong, "\n".join(wrong)
+        # a word in a comment is only a word
+        at = SAMPLES["qml"][1].index("width and Math")
+        _ask(rig, at, wait=False)
+        rig.settle(1.2)
+        card = rig.probe(LOOK)
+        assert card is None or not card["code"] and not card["prose"], "a comment's word has docs: %r" % card
+        # what QML's engine lacks is said (it has flat or not: asked of it)
+        has = rig.probe("typeof [].flat === 'function'")
+        flat = "".join(_word(rig, "qml", "flat")["prose"])
+        assert ("Not in QML" in flat) == (not has), "[].flat is %s here, the card says %r" % ("there" if has else "not there", flat)
+    finally:
+        _close(rig, "qml")
+    return "%d words" % len(QML)
+
+
+def check_hover_qml_with_qmlls(rig):
+    """JavaScript's built-ins, Qt's types, properties, signals and values
+    in a QML file, over what qmlls says."""
+    return _qml(rig, True)
+
+
+def check_hover_qml_with_no_server(rig):
+    return _qml(rig, "")
+
+
+def check_hover_without_a_server(rig):
+    """No server installed: the shell's own docs and python's; the missing
+    server named with where it is had, once, and again only to a key's
+    asking for what nothing here knows."""
+    rig.probe("%s && 'hinted' in %s ? (%s.hinted = []) : null" % (PANE, PANE, PANE))
+    # (what a user's project could put in the way is not run)
+    folder = os.path.join(rig.home, "hover", "python")
+    os.makedirs(folder, exist_ok=True)
+    ran = os.path.join(rig.dir, "ran-the-users-module")
+    trap = os.path.join(folder, "math.py")
+    with open(trap, "w") as f:
+        f.write("open(%r, 'w')\n" % ran)
+    with open(os.path.join(folder, "collections.py"), "w") as f:
+        f.write("open(%r, 'w')\n" % ran)
+    _open(rig, "python", False)
+    try:
+        first = _word(rig, "python", "len")
+        _tells(first, "len(obj, /)", "Return the number of items in a container.")
+        assert first["source"].startswith("Python 3"), first["source"]
+        assert "no-such-server-here" in first["note"] and "isn't installed" in first["note"], first["note"]
+        second = _word(rig, "python", "sqrt")
+        _tells(second, "math.sqrt(x, /)", "Return the square root of x.")
+        assert second["note"] == "", "named twice: %r" % second["note"]
+        _tells(_word(rig, "python", "split"), "str.split(", "Return a list of the substrings")
+        _tells(_word(rig, "python", "OrderedDict"), "collections.OrderedDict", "remembers insertion order")
+        _tells(_word(rig, "python", "join"), "os.path.join(a, *p)", "Join two or more pathname components")
+        assert not os.path.exists(ran), "a module of the user's folder was run"
+        # a name of the file's own: the card has only who would know
+        own = _ask(rig, SAMPLES["python"][1].index("s = "))
+        assert not own["code"] and "isn't installed" in own["note"], own
+    finally:
+        os.remove(trap)
+        os.remove(os.path.join(folder, "collections.py"))
+        _close(rig, "python")
+    _open(rig, "java", False)
+    try:
+        card = _word(rig, "java", "synchronized")
+        _tells(card, "synchronized (lock)", "One thread at a time")
+        # (a command of the user's own is not in the packages' table)
+        assert "nixpkgs" not in card["note"], card["note"]
+        rig.write_config({"editor": {"servers": {"java": "jdtls"}}})
+        rig.wait_probe("Procedures.servers.packageFor('java')", lambda t: "nixpkgs: jdt-language-server" in t, 5)
+    finally:
+        _close(rig, "java")
+
+
+def check_hover_waits_for_the_server(rig):
+    """Asked while the server starts, then while it reads the project and
+    says null: the shell's words at once with what is waited for, and the
+    server's when it can say them, with no second asking."""
+    _open(rig, "rust", True, "--slow 1.5 --busy 1.5")
+    try:
+        _ask(rig, place(SAMPLES["rust"][1], "i32"), wait=False)
+        early = rig.wait_for(lambda: rig.probe(LOOK), 3, what="a card before the server is up")
+        assert early["waits"] != "", "nothing is said of the wait: %r" % early
+        _ask(rig, place(SAMPLES["rust"][1], "with_capacity"), wait=False)
+        rig.wait_for(lambda: "Indexing" in (rig.probe(LOOK) or {}).get("waits", ""), 6, what="the server's progress on the card")
+        card = rig.wait_for(lambda: (lambda c: c if c and c["waits"] == "" else None)(rig.probe(LOOK)), 8, what="the server's words")
+        _tells(card, "pub const fn with_capacity", "Constructs a new, empty")
+        asked = _asked(rig, "rust")
+        assert "with_capacity null" in asked and asked[-1] == "with_capacity said", asked
+    finally:
+        _close(rig, "rust")
+
+
+def _screen(rig, pos):
+    """The middle of the character at `pos`, on the screen."""
+    rect = rig.wait_for(lambda: next((w["rect"] for w in rig.windows() if w["title"] == "Procedures"), None), 5, what="the window")
+    x, y = rig.probe("(function() { const r = %s.positionToRectangle(%d), n = %s.positionToRectangle(%d); const p = %s.mapToItem(null, (r.x + n.x) / 2, r.y + r.height / 2); return [p.x, p.y]; })()" % (EDIT, pos, EDIT, pos + 1, EDIT))
+    return rect[0] + x, rect[1] + y
+
+
+def check_hover_by_pointer_and_keys(rig):
+    """The pointer resting on a word brings the card, which stays while the
+    pointer goes onto it, is scrolled by the wheel there and goes when it
+    leaves; a word left before the answer brings none. Ctrl+I at a word's
+    end, and Vim's K, bring it at the cursor, and do not take the keys."""
+    text = SAMPLES["rust"][1]
+    _open(rig, "rust")
+    try:
+        _connected(rig)
+        x, y = _screen(rig, place(text, "Vec") + 1)
+        rig.click(x, y)
+        rig.move(x + 2, y)
+        card = rig.wait_for(lambda: rig.probe(LOOK), 5, what="the card for the pointer")
+        _tells(card, "pub struct Vec")
+        # onto the card, straight, and there longer than it waits to go
+        left, top, _, _ = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+        cx, cy = rig.probe("(function() { const p = %s.mapToItem(null, 60, %s.height / 2); return [p.x, p.y]; })()" % (CARD, CARD))
+        rig.move(left + cx, top + cy)
+        rig.settle(1.4)
+        still = rig.probe(LOOK)
+        assert still and still["code"] == card["code"], "on the card, it is %r" % still
+        rig.wheel(3)
+        rig.wait_for(lambda: rig.probe("root.find(%s, 'objectName', 'hoverText').contentY" % CARD) > 0, 3, what="the card scrolled by the wheel")
+        assert rig.probe("%s.flick.contentY" % BUF) == 0, "the text scrolled under the card"
+        # off it, to the last line
+        rig.move(*_screen(rig, len(text) - 2))
+        rig.wait_for(lambda: rig.probe(LOOK) is None, 4, what="the card gone")
+
+        # the keys: at the word's end
+        end = place(text, "drop") + 4
+        rig.probe("%s.cursorPosition = %d" % (EDIT, end))
+        rig.key("ctrl+i")
+        _tells(rig.wait_for(lambda: rig.probe(LOOK), 5, what="Ctrl+I's card"), "pub const fn drop<T>(_x: T)")
+        rig.key("Escape")
+        rig.wait_for(lambda: rig.probe(LOOK) is None, 3, what="Escape putting the card away")
+        assert rig.probe("Procedures.windowOpen") is True
+        # a letter with the card up is typed, and puts it away
+        rig.key("ctrl+i")
+        rig.wait_for(lambda: rig.probe(LOOK), 5, what="the card again")
+        rig.key("x")
+        rig.wait_probe(EDIT + ".text", text[:end] + "x" + text[end:], 3)
+        rig.wait_for(lambda: rig.probe(LOOK) is None, 3, what="typing putting the card away")
+        rig.key("ctrl+z")
+        rig.wait_probe(EDIT + ".text", text, 3)
+
+        rig.write_config({"editor": {"vim": True}})
+        rig.wait_probe(BUF + ".vim !== null", True, 5)
+        rig.probe("%s.cursorPosition = %d" % (EDIT, place(text, "drop")))
+        # (typed: wtype reads the name of a key as a small letter)
+        rig.type("K")
+        _tells(rig.wait_for(lambda: rig.probe(LOOK), 5, what="K's card"), "pub const fn drop<T>(_x: T)")
+        assert rig.probe(EDIT + ".text") == text, "K was typed"
+    finally:
+        rig.write_config({"editor": {"vim": False}})
+        _close(rig, "rust")
+
+
+def check_hover_card_fits_a_small_window(rig):
+    """In a small window, at text scale 1 and 1.2: the card is within the
+    page, clear of the line it is about, its bar in its right margin. A link
+    in it to a place in a file is followed."""
+    text = SAMPLES["rust"][1]
+    _open(rig, "rust")
+    try:
+        _connected(rig)
+        rig.swaymsg('[title="^Procedures$"] floating enable')
+        for scale in (1.0, 1.2):
+            rig.probe("Config.appearance.fontScale = %r" % scale)
+            rig.settle(0.5)
+            rig.swaymsg('[title="^Procedures$"] resize set 620 460')
+            rig.wait_probe(PANE + ".width < 640", True, 5)
+            for word in ("HashMap", "Vec", "drop"):
+                _word(rig, "rust", word)
+                rig.settle(0.3)
+                got = rig.probe("""(function() {
+                    const c = %s, e = %s, r = e.positionToRectangle(%d), at = e.mapToItem(c.parent, r.x, r.y), f = root.find(c, 'objectName', 'hoverText');
+                    const bar = c.children.find(k => k.orientation === Qt.Vertical && k.position !== undefined);
+                    return {x: c.x, y: c.y, w: c.width, h: c.height, pw: c.parent.width, ph: c.parent.height, top: at.y, bottom: at.y + r.height, longer: c.longer, bar: bar ? bar.x : -1, words: f.contentItem.children[0].width, room: f.width};
+                })()""" % (CARD, EDIT, place(text, word)))
+                rig.shot("small-%s-%s" % (scale, word))
+                assert got["x"] >= 0 and got["y"] >= 0 and got["x"] + got["w"] <= got["pw"] + 1 and got["y"] + got["h"] <= got["ph"] + 1, "off the page: %r" % got
+                assert got["y"] + got["h"] <= got["top"] + 1 or got["y"] >= got["bottom"] - 1, "over its own word: %r" % got
+                assert got["words"] <= got["room"] + 1, "wider than the card: %r" % got
+                assert not got["longer"] or got["bar"] > got["w"] - 20 * scale, "the bar is over the words: %r" % got
+        # a link to the third line of the project's file
+        toml = os.path.join(rig.home, "hover", "rust", "Cargo.toml")
+        rig.probe("%s.showHover(%s, %s.hoverPos, {text: %s, markdown: true, source: '', waits: '', word: 'x'})" % (PANE, BUF, PANE, _js("[here](file://%s#3)" % toml)))
+        rig.settle(0.3)
+        x, y = rig.probe("(function() { const w = root.find(%s, 'objectName', 'word'), r = w.positionToRectangle(2), p = w.mapToItem(null, r.x, r.y + r.height / 2); return [p.x, p.y]; })()" % CARD)
+        left, top, _, _ = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+        rig.click(left + x, top + y)
+        rig.wait_probe(BUF + ".doc.path", toml, 5)
+        rig.wait_probe("%s.text.substring(0, %s.cursorPosition).split('\\n').length" % (EDIT, EDIT), 3, 3)
+        rig.probe("%s.closeBuffer(1, true)" % PANE)
+    finally:
+        rig.probe("Config.appearance.fontScale = 1")
+        rig.swaymsg('[title="^Procedures$"] floating disable')
+        _close(rig, "rust")
+
+
+@static
+def check_docs_tables_are_whole():
+    """Every line of assets/docs/*.tsv has its five fields, each table its
+    licence, and python_docs.py answers for the standard library alone."""
+    folder = os.path.join(REPO, "assets", "docs")
+    counts = {}
+    for name in sorted(n for n in os.listdir(folder) if n.endswith(".tsv")):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        assert lines[0] == "# assets/docs/" + name and ("icense" in "".join(lines[:4]) or name == "words.tsv"), lines[:4]
+        rows = [ln for ln in lines if ln and not ln.startswith("#")]
+        bad = [ln[:80] for ln in rows if ln.count("\t") != 4]
+        assert not bad, "%s: %r" % (name, bad[:3])
+        counts[name] = len(rows)
+    size = sum(os.path.getsize(os.path.join(folder, n)) for n in os.listdir(folder))
+    assert size < 1600000, "assets/docs is %d bytes" % size
+
+    def python(name):
+        done = subprocess.run([sys.executable, "-I", "-S", "-B", os.path.join(REPO, "modules/editor/python_docs.py"), name], cwd="/", capture_output=True, text=True, timeout=20, check=True)
+        return json.loads(done.stdout)
+
+    assert python("math.pi")["constant"] is True
+    assert "Return the number of items" in python("builtins.len")["text"]
+    for name in ("antigravity", "this", "PIL.Image", "no.such.name", "json.__main__"):
+        assert python(name) == {}, "%s was looked up" % name
+    return ", ".join("%s %d" % c for c in counts.items()) + ", %d KB" % (size // 1000)

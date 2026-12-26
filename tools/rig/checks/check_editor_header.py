@@ -214,11 +214,11 @@ def _find(top, name):
 def _hover(rig, text, markdown, part):
     """The hover card put up with `text` (Markdown or not); its part
     named `part` ("word" for Markdown, "wordCode" for code):
-    [its family, its text, what it would take on one line]."""
+    [its family, its text as laid out, what it would take on one line]."""
     rig.probe("%s.closeHover()" % PANE)
-    rig.probe("%s.present(%s, 0, %s, %s)" % (PANE, BUF, json.dumps(text), "true" if markdown else "false"))
+    rig.probe("%s.present(%s, 0, %s)" % (PANE, BUF, json.dumps({"text": text, "markdown": markdown})))
     return rig.wait_for(
-        lambda: rig.probe("(function() { const w = %s; return w && w.visible && w.wide > 0 ? [w.font.family, w.text, w.wide] : null; })()" % _find(PANE, part)),
+        lambda: rig.probe("(function() { const w = %s; return w && w.visible && w.wide > 0 ? [w.font.family, w.written ?? w.getText(0, w.length), w.wide] : null; })()" % _find(PANE, part)),
         3,
         what="the hover card's " + part,
     )

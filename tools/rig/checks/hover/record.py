@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+# tools/rig/checks/hover/record.py
+"""Record what the real language servers say of a word, for
+check_editor_hover.py: answers.json beside this, which its stand-in server
+(server.py) gives back, so that the checks need no server.
+
+    record.py LANGUAGE [LANGUAGE...]        (of: python cpp java rust javascript qml)
+
+It asks the server as the editor does (LanguageClient's capabilities, the
+settings of serversetup.cpp) and writes that language's answers anew. The
+server is the one on PATH, for instance:
+
+    nix shell nixpkgs#rust-analyzer nixpkgs#python3Packages.python-lsp-server \\
+        nixpkgs#jdt-language-server -c tools/rig/checks/hover/record.py rust python java
+
+It runs in a scratch folder with a home of its own. rust-analyzer needs a
+rustc with its sources (rust-src) on PATH too; qmlls its docs (--doc-dir,
+or a build that has them) for the sentence it has of a type.
+"""
+
+import json
+import os
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ANSWERS = os.path.join(HERE, "answers.json")
+
+# language: (file, its text, the words asked about: "word" where it is first
+# in the text, or "word@before" for the first one after `before`)
+SAMPLES = {
+    "python": ("main.py", """import math
+import os.path
+from collections import OrderedDict
+
+for i, x in enumerate(sorted([3, 1, 2])):
+    print(len(str(x)), math.pi, math.sqrt(2.0))
+s = "a b".split()
+n = None
+d = OrderedDict()
+p = os.path.join("a", "b")
+""", ["enumerate", "print", "len", "pi", "sqrt", "split", "None", "OrderedDict", "join", "math@len"]),
+    "cpp": ("main.cpp", """#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+constexpr int LIMIT = 40 + 2;
+
+int main()
+{
+    std::vector<int> v{3, 1, 2};
+    std::sort(v.begin(), v.end());
+    v.push_back(INT_MAX);
+    std::printf("%f\\n", std::sqrt(2.0) * M_PI);
+    int *p = nullptr;
+    return p ? 1 : LIMIT;
+}
+""", ["LIMIT", "vector@main", "sort@main", "push_back", "INT_MAX", "printf", "sqrt@printf", "M_PI", "nullptr", "return"]),
+    "java": ("Main.java", """import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+    public static void main(String[] args) {
+        List<String> names = new ArrayList<>();
+        names.add("x");
+        System.out.println(Math.max(1, Integer.MAX_VALUE));
+        double r = Math.PI * 2;
+        synchronized (names) {
+            return;
+        }
+    }
+}
+""", ["List@main", "add@new", "println", "max", "MAX_VALUE", "PI", "synchronized"]),
+    "rust": ("src/main.rs", """use std::collections::HashMap;
+
+const LIMIT: u32 = 42;
+
+fn main() {
+    let mut m: HashMap<String, i32> = HashMap::new();
+    m.insert("a".to_string(), 1);
+    let v: Vec<i32> = Vec::with_capacity(4);
+    println!("{} {}", i32::MAX, std::f64::consts::PI);
+    match v.len() {
+        0 => drop(v),
+        _ => {}
+    }
+    let _ = LIMIT;
+}
+""", ["HashMap@main", "insert", "with_capacity", "Vec", "println", "MAX", "PI", "match", "i32", "drop", "LIMIT"]),
+    "javascript": ("main.js", """const xs = [3, 1, 2].map((x) => x * 2);
+console.log(Math.max(...xs), Math.PI, JSON.stringify(xs));
+const p = Promise.resolve(parseInt("4", 10));
+let u = undefined;
+if (typeof u === "string" && isNaN(NaN)) {
+    throw new TypeError("x");
+}
+""", ["map", "log", "max", "PI", "stringify", "Promise", "parseInt", "undefined", "typeof", "NaN@isNaN", "throw"]),
+    "qml": ("Main.qml", """import QtQuick
+import QtQuick.Layouts
+
+Rectangle {
+    id: root
+
+    property int count: 0
+
+    width: 200
+    color: Qt.rgba(1, 0, 0, 1)
+    anchors.fill: parent
+
+    Text {
+        text: qsTr("hi") + Math.max(1, 2) + Math.PI
+        horizontalAlignment: Text.AlignHCenter
+        Layout.fillWidth: true
+        // width and Math in a comment are only words
+        onTextChanged: root.go()
+    }
+    Timer {
+        interval: 1000
+        onTriggered: console.log(JSON.stringify([1, 2].map(x => x)), root.width)
+    }
+    function go(): void {
+        const n = parseInt("4", 10);
+        const parts = "a b".split(" ");
+        const seen = new Map();
+        for (const x of parts)
+            seen.set(x, n);
+        if (typeof n === "number")
+            throw new TypeError(undefined);
+        parts.flat();
+        root.forceActiveFocus();
+    }
+}
+""", ["Rectangle", "width", "rgba", "fill", "Text", "Timer", "map"]),
+}
+PROJECT = {"rust": ("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n')}
+
+
+def place(text, word):
+    """Where a word of SAMPLES is in its text."""
+    word, _, before = word.partition("@")
+    at = text.index(before) if before else 0
+    while True:
+        at = text.index(word, at)
+        ends = text[at - 1:at], text[at + len(word):at + len(word) + 1]
+        if not any(c.isalnum() or c == "_" for c in ends):
+            return at
+        at += 1
+
+
+def command(lang, home):
+    """(argv, environment, initializationOptions, settings, s to wait)"""
+    deno = {"enable": True, "lint": True}
+    return {
+        "python": (["pylsp"], {}, None, {}, 3),
+        "cpp": (["clangd"], {}, None, {}, 5),
+        "java": (["jdtls", "-data", os.path.join(home, "jdtls")], {"JAVA_TOOL_OPTIONS": "-Duser.home=" + home}, None, {}, 25),
+        "rust": (["rust-analyzer"], {}, None, {}, 30),
+        "javascript": (["deno", "lsp"], {"DENO_NO_UPDATE_CHECK": "1"}, deno, {"deno": deno}, 3),
+        "qml": (["qmlls", "-E", "--no-cmake-calls"], {"QML_IMPORT_PATH": os.environ.get("NIXPKGS_QT6_QML_IMPORT_PATH", os.environ.get("QML_IMPORT_PATH", ""))}, None, {}, 3),
+    }[lang]
+
+
+def record(lang, scratch):
+    home, root = os.path.join(scratch, "home"), os.path.join(scratch, lang)
+    name, text, words = SAMPLES[lang]
+    path = os.path.join(root, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(home, exist_ok=True)
+    for n, t in [(name, text)] + ([PROJECT[lang]] if lang in PROJECT else []):
+        with open(os.path.join(root, n), "w") as f:
+            f.write(t)
+    argv, env, options, settings, wait = command(lang, home)
+    p = subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         env=dict({"PATH": os.environ["PATH"], "HOME": home, "LANG": "C.UTF-8"}, **env))
+    said = queue.Queue()
+
+    def read():
+        while True:
+            length = None
+            while True:
+                line = p.stdout.readline()
+                if not line:
+                    return said.put(None)
+                if not line.strip():
+                    break
+                if line.lower().startswith(b"content-length"):
+                    length = int(line.split(b":")[1])
+            said.put(json.loads(p.stdout.read(length)))
+
+    threading.Thread(target=read, daemon=True).start()
+
+    def send(m):
+        body = json.dumps(dict({"jsonrpc": "2.0"}, **m)).encode()
+        p.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        p.stdin.flush()
+
+    def answer(want, limit):
+        end = time.time() + limit
+        while time.time() < end:
+            try:
+                m = said.get(timeout=max(0.01, end - time.time()))
+            except queue.Empty:
+                break
+            if m is None:
+                raise SystemExit(argv[0] + " ended")
+            if "id" in m and "method" in m:
+                result = None
+                if m["method"] == "workspace/configuration":
+                    result = [settings.get((i.get("section") or "").split(".")[0]) for i in m["params"]["items"]]
+                send({"id": m["id"], "result": result})
+            elif m.get("id") == want:
+                return m
+        return None
+
+    uri = "file://" + root
+    began = {"id": 1, "method": "initialize", "params": {
+        "processId": os.getpid(), "clientInfo": {"name": "criticality-shell"}, "rootUri": uri, "rootPath": root,
+        "workspaceFolders": [{"uri": uri, "name": lang}], "initializationOptions": options,
+        "capabilities": {
+            "general": {"positionEncodings": ["utf-16"]},
+            "textDocument": {"synchronization": {"didSave": True}, "hover": {"contentFormat": ["markdown", "plaintext"]}, "publishDiagnostics": {}},
+            "window": {"workDoneProgress": True}, "workspace": {"configuration": True, "workspaceFolders": True}}}}
+    if options is None:
+        del began["params"]["initializationOptions"]
+    send(began)
+    first = answer(1, 90)
+    if not first:
+        raise SystemExit(argv[0] + " did not start")
+    info = first["result"].get("serverInfo") or {}
+    send({"method": "initialized", "params": {}})
+    doc = "file://" + path
+    send({"method": "textDocument/didOpen", "params": {"textDocument": {"uri": doc, "languageId": lang, "version": 1, "text": text}}})
+    # (it reads the project meanwhile; its own questions are answered)
+    answer(-1, wait)
+    out = {}
+    for k, word in enumerate(words, 10):
+        at = place(text, word)
+        line = text.count("\n", 0, at)
+        send({"id": k, "method": "textDocument/hover", "params": {"textDocument": {"uri": doc}, "position": {"line": line, "character": at - (text.rfind("\n", 0, at) + 1)}}})
+        got = answer(k, 60) or {}
+        result = got.get("result")
+        out[word] = json.loads(json.dumps(result).replace(root, "/project").replace(home, "/home")) if result else None
+    send({"id": 9, "method": "shutdown"})
+    answer(9, 5)
+    send({"method": "exit"})
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    return {"server": (info.get("name", os.path.basename(argv[0])) + " " + info.get("version", "").split(" (")[0]).strip().split(" linux")[0], "words": out}
+
+
+def main():
+    if len(sys.argv) < 2 or any(a not in SAMPLES for a in sys.argv[1:]):
+        sys.exit(__doc__)
+    answers = {}
+    if os.path.exists(ANSWERS):
+        with open(ANSWERS) as f:
+            answers = json.load(f)
+    with tempfile.TemporaryDirectory(prefix="hover-", ignore_cleanup_errors=True) as scratch:
+        for lang in sys.argv[1:]:
+            answers[lang] = record(lang, scratch)
+            print(lang, answers[lang]["server"], {w: bool(a and a.get("contents")) for w, a in answers[lang]["words"].items()})
+    with open(ANSWERS, "w") as f:
+        json.dump(answers, f, indent=1, ensure_ascii=False, sort_keys=True)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    main()

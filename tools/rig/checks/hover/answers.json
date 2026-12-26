@@ -1,0 +1,631 @@
+{
+ "cpp": {
+  "server": "clangd clangd version 23.1.7",
+  "words": {
+   "INT_MAX": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### macro `INT_MAX`\n\nprovided by `<climits>`\n\n---\nType: `int`\n\nValue = `2147483647 (0x7fffffff)`\n\n---\n```cpp\n#define INT_MAX __INT_MAX__\n\n// Expands to\n2147483647\n```"
+    },
+    "range": {
+     "end": {
+      "character": 23,
+      "line": 13
+     },
+     "start": {
+      "character": 16,
+      "line": 13
+     }
+    }
+   },
+   "LIMIT": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### variable `LIMIT`\n\n---\nType: `const int`\n\nValue = `42 (0x2a)`\n\n---\n```cpp\nconstexpr int LIMIT = 40 + 2\n```"
+    },
+    "range": {
+     "end": {
+      "character": 19,
+      "line": 7
+     },
+     "start": {
+      "character": 14,
+      "line": 7
+     }
+    }
+   },
+   "M_PI": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### macro `M_PI`\n\nprovided by `<math.h>`\n\n---\nType: `double`\n\nValue = `3.141593e+00`\n\n---\n```cpp\n#define M_PI 3.14159265358979323846\n\n// Expands to\n3.14159265358979323846\n```"
+    },
+    "range": {
+     "end": {
+      "character": 45,
+      "line": 14
+     },
+     "start": {
+      "character": 41,
+      "line": 14
+     }
+    }
+   },
+   "nullptr": null,
+   "printf": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### function `printf`\n\nprovided by `<cstdio>`\n\n---\n→ `int`\n\nParameters:\n\n- `const char *__restrict _Nonnull __format`\n\nWrite formatted output to stdout.\n\nThis function is a possible cancellation point and therefore not marked with \\_\\_THROW.\n\n---\n```cpp\nextern int printf(const char *__restrict __format, ...)\n```"
+    },
+    "range": {
+     "end": {
+      "character": 15,
+      "line": 14
+     },
+     "start": {
+      "character": 9,
+      "line": 14
+     }
+    }
+   },
+   "push_back": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### instance-method `push_back`\n\nprovided by `<vector>`\n\n---\n→ `void`\n\nParameters:\n\n- `value_type && __x (aka int &&)`\n\n---\n```cpp\n// In vector<int>\npublic: void push_back(value_type &&__x)\n```"
+    },
+    "range": {
+     "end": {
+      "character": 15,
+      "line": 13
+     },
+     "start": {
+      "character": 6,
+      "line": 13
+     }
+    }
+   },
+   "return": null,
+   "sort@main": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### function `sort`\n\nprovided by `<algorithm>`\n\n---\n→ `void`\n\nParameters:\n\n- `__gnu_cxx::__normal_iterator<int *, std::vector<int>> __first`\n- `__gnu_cxx::__normal_iterator<int *, std::vector<int>> __last`\n\n@brief Sort the elements of a sequence.  \n@ingroup sorting_algorithms  \n@param \\__first An iterator.  \n@param \\__last Another iterator.\n\nSorts the elements in the range `[__first, __last)` in ascending order,  \nsuch that for each iterator `i` in the range `[__first, __last - 1)`,  \n`*(i+1) < *i` is false.\n\nThe relative ordering of equivalent elements is not preserved, use  \n`stable_sort()` if this is needed.\n\n---\n```cpp\n// In namespace std\ntemplate <>\ninline void sort<__gnu_cxx::__normal_iterator<int *, std::vector<int>>>(\n    __gnu_cxx::__normal_iterator<int *, std::vector<int>> __first,\n    __gnu_cxx::__normal_iterator<int *, std::vector<int>> __last)\n```"
+    },
+    "range": {
+     "end": {
+      "character": 13,
+      "line": 12
+     },
+     "start": {
+      "character": 9,
+      "line": 12
+     }
+    }
+   },
+   "sqrt@printf": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### function `sqrt`\n\nprovided by `<cmath>`\n\n---\n→ `double`\n\nParameters:\n\n- `double __x`\n\n---\n```cpp\nextern double sqrt(double __x) noexcept(true)\n```"
+    },
+    "range": {
+     "end": {
+      "character": 33,
+      "line": 14
+     },
+     "start": {
+      "character": 29,
+      "line": 14
+     }
+    }
+   },
+   "vector@main": {
+    "contents": {
+     "kind": "markdown",
+     "value": "### class `vector<int, std::allocator<int>>`\n\nprovided by `<vector>`\n\n---\n@brief A standard container which offers fixed time access to individual elements in any order.\n\n@ingroup sequences  \n@headerfile vector  \n@since C++98\n\n@tparam _Tp Type of element.  \n@tparam _Alloc Allocator type, defaults to allocator<_Tp>.\n\nMeets the requirements of a \\<a href=\"tables.html#65\">container\\</a>, a  \n\\<a href=\"tables.html#66\">reversible container\\</a>, and a  \n\\<a href=\"tables.html#67\">sequence\\</a>, including the  \n\\<a href=\"tables.html#68\">optional sequence requirements\\</a> with the %exception of @c push_front and @c pop_front.\n\nIn some terminology a %vector can be described as a dynamic C-style array, it offers fast and efficient access to individual elements in any order and saves the user from worrying about memory and size allocation. Subscripting ( @c [] ) access is also provided as with C-style arrays.\n\n---\n```cpp\n// In namespace std\ntemplate <>\nclass vector<int, std::allocator<int>>\n    : protected _Vector_base<int, std::allocator<int>> {}\n```"
+    },
+    "range": {
+     "end": {
+      "character": 15,
+      "line": 11
+     },
+     "start": {
+      "character": 9,
+      "line": 11
+     }
+    }
+   }
+  }
+ },
+ "java": {
+  "server": "JDT Language Server (Standard) 1.64.0-SNAPSHOT",
+  "words": {
+   "List@main": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "java.util.List<String>"
+     },
+     "An ordered collection, where the user has precise control over where in the list each element is inserted. The user can access elements by their integer index (position in the list), and search for elements in the list.\n\n\nUnlike sets, lists typically allow duplicate elements. More formally,\nlists typically allow pairs of elements `e1` and `e2`\nsuch that `e1.equals(e2)`, and they typically allow multiple\nnull elements if they allow null elements at all. It is not inconceivable\nthat someone might wish to implement a list that prohibits duplicates, by\nthrowing runtime exceptions when the user attempts to insert them, but we\nexpect this usage to be rare.\n\n\nThe `List` interface places additional stipulations, beyond those\nspecified in the `Collection` interface, on the contracts of the\n`iterator`, `add`, `remove`, `equals`, and\n`hashCode` methods. Declarations for other inherited methods are\nalso included here for convenience.\n\n\nThe `List` interface provides four methods for positional (indexed)\naccess to list elements. Lists (like Java arrays) are zero based. Note\nthat these operations may execute in time proportional to the index value\nfor some implementations (the `LinkedList` class, for\nexample). Thus, iterating over the elements in a list is typically\npreferable to indexing through it if the caller does not know the\nimplementation.\n\n\nThe `List` interface provides a special iterator, called a\n`ListIterator`, that allows element insertion and replacement, and\nbidirectional access in addition to the normal operations that the\n`Iterator` interface provides. A method is provided to obtain a\nlist iterator that starts at a specified position in the list.\n\n\nThe `List` interface provides two methods to search for a specified\nobject. From a performance standpoint, these methods should be used with\ncaution. In many implementations they will perform costly linear\nsearches.\n\n\nThe `List` interface provides two methods to efficiently insert and\nremove multiple elements at an arbitrary point in the list.\n\n\nNote: While it is permissible for lists to contain themselves as elements,\nextreme caution is advised: the `equals` and `hashCode`\nmethods are no longer well defined on such a list.\n\nSome list implementations have restrictions on the elements that\nthey may contain. For example, some implementations prohibit null elements,\nand some have restrictions on the types of their elements. Attempting to\nadd an ineligible element throws an unchecked exception, typically\n`NullPointerException` or `ClassCastException`. Attempting\nto query the presence of an ineligible element may throw an exception,\nor it may simply return false; some implementations will exhibit the former\nbehavior and some will exhibit the latter. More generally, attempting an\noperation on an ineligible element whose completion would not result in\nthe insertion of an ineligible element into the list may throw an\nexception or it may succeed, at the option of the implementation.\nSuch exceptions are marked as \"optional\" in the specification for this\ninterface.\n\nUnmodifiable Lists\n------------------\n\nThe List.of and\nList.copyOf static factory methods\nprovide a convenient way to create unmodifiable lists. The `List`\ninstances created by these methods have the following characteristics:\n\n* They are [*unmodifiable*](Collection.html#unmodifiable). Elements cannot be added, removed, or replaced. Calling any mutator method on the List will always cause `UnsupportedOperationException` to be thrown. However, if the contained elements are themselves mutable, this may cause the List's contents to appear to change.\n* They disallow `null` elements. Attempts to create them with `null` elements result in `NullPointerException`.\n* They are serializable if all elements are serializable.\n* The order of elements in the list is the same as the order of the provided arguments, or of the elements in the provided array.\n* The lists and their subList views implement the RandomAccess interface.\n* They are [value-based](../lang/doc-files/ValueBased.html). Programmers should treat instances that are equal as interchangeable and should not use them for synchronization, or unpredictable behavior may occur. For example, in a future release, synchronization may fail. Callers should make no assumptions about the identity of the returned instances. Factories are free to create new instances or reuse existing ones.\n* They are serialized as specified on the [Serialized Form](https://docs.oracle.com/en/java/javase/25/docs/api/serialized-form.html#java.util.CollSer) page.\n\nThis interface is a member of the\n[Java Collections Framework](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/package-summary.html#CollectionsFramework).\n\n* **Type Parameters:**\n  * **\\<E\\>** the type of elements in this list\n* **Since:**\n  * 1.2\n* **Author:**\n  * Josh Bloch\n  * Neal Gafter\n* **See Also:**\n  * Collection\n  * Set\n  * ArrayList\n  * LinkedList\n  * Vector\n  * Arrays.asList(Object \\[\\])\n  * Collections.nCopies(int, Object)\n  * Collections.EMPTY_LIST\n  * AbstractList\n  * AbstractSequentialList",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "MAX_VALUE": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "int MAX_VALUE = 2147483647"
+     },
+     "A constant holding the maximum value an `int` can have, 2^31^-1.",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "PI": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "double PI = 3.141592653589793"
+     },
+     "The `double` value that is closer than any other to *pi* (π), the ratio of the circumference of a circle to its diameter.",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "add@new": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "boolean java.util.List.add(String e)"
+     },
+     "Appends the specified element to the end of this list (optional operation).\n\nLists that support this operation may place limitations on what\nelements may be added to this list. In particular, some\nlists will refuse to add null elements, and others will impose\nrestrictions on the type of elements that may be added. List\nclasses should clearly specify in their documentation any restrictions\non what elements may be added.  \n**Specified by:** add(...) in Collection\n\n* **Parameters:**\n  * **e** element to be appended to this list\n* **Returns:**\n  * `true` (as specified by Collection.add)\n* **Throws:**\n  * UnsupportedOperationException - if the `add` operation is not supported by this list\n  * ClassCastException - if the class of the specified element prevents it from being added to this list\n  * NullPointerException - if the specified element is null and this list does not permit null elements\n  * IllegalArgumentException - if some property of this element prevents it from being added to this list",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "max": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "int java.lang.Math.max(int a, int b)"
+     },
+     "Returns the greater of two `int` values. That is, the result is the argument closer to the value of Integer.MAX_VALUE. If the arguments have the same value, the result is that same value.\n\n* **Parameters:**\n  * **a** an argument.\n  * **b** another argument.\n* **Returns:**\n  * the larger of `a` and `b`.",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "println": {
+    "contents": [
+     {
+      "language": "java",
+      "value": "void java.io.PrintStream.println(int x)"
+     },
+     "Prints an integer and then terminates the line. This method behaves as though it invokes print(int) and then println().\n\n* **Parameters:**\n  * **x** The `int` to be printed.",
+     "Source: *Java 25.0.5.1 (module: java.base)*"
+    ]
+   },
+   "synchronized": {
+    "contents": ""
+   }
+  }
+ },
+ "javascript": {
+  "server": "deno-language-server 2.9.8",
+  "words": {
+   "NaN@isNaN": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\nvar NaN: number\n```\n"
+    },
+    "range": {
+     "end": {
+      "character": 38,
+      "line": 4
+     },
+     "start": {
+      "character": 35,
+      "line": 4
+     }
+    }
+   },
+   "PI": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\n(property) Math.PI: number\n```\nPi. This is the ratio of the circumference of a circle to its diameter."
+    },
+    "range": {
+     "end": {
+      "character": 36,
+      "line": 1
+     },
+     "start": {
+      "character": 34,
+      "line": 1
+     }
+    }
+   },
+   "Promise": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\nvar Promise: PromiseConstructor\n```\nRepresents the completion of an asynchronous operation"
+    },
+    "range": {
+     "end": {
+      "character": 17,
+      "line": 2
+     },
+     "start": {
+      "character": 10,
+      "line": 2
+     }
+    }
+   },
+   "log": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\n(method) Console.log(...data: any[]): void\n```\nOutputs a message to the console\n\n*@param* `data` — Values to be printed to the console\n\n\n*@example*\n```ts\nconsole.log('Hello', 'World', 123);\n```\n"
+    },
+    "range": {
+     "end": {
+      "character": 11,
+      "line": 1
+     },
+     "start": {
+      "character": 8,
+      "line": 1
+     }
+    }
+   },
+   "map": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\n(method) Array<number>.map<number>(callbackfn: (value: number, index: number, array: number[]) => number, thisArg?: any): number[]\n```\nCalls a defined callback function on each element of an array, and returns an array that contains the results.\n\n*@param* `callbackfn` — A function that accepts up to three arguments. The map method calls the callbackfn function one time for each element in the array.\n\n\n*@param* `thisArg` — An object to which the this keyword can refer in the callbackfn function. If thisArg is omitted, undefined is used as the this value.\n"
+    },
+    "range": {
+     "end": {
+      "character": 24,
+      "line": 0
+     },
+     "start": {
+      "character": 21,
+      "line": 0
+     }
+    }
+   },
+   "max": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\n(method) Math.max(...values: number[]): number\n```\nReturns the larger of a set of supplied numeric expressions.\n\n*@param* `values` — Numeric expressions to be evaluated.\n"
+    },
+    "range": {
+     "end": {
+      "character": 20,
+      "line": 1
+     },
+     "start": {
+      "character": 17,
+      "line": 1
+     }
+    }
+   },
+   "parseInt": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\nfunction parseInt(string: string, radix?: number): number\n```\nConverts a string to an integer.\n\n*@param* `string` — A string to convert into a number.\n\n\n*@param* `radix` — A value between 2 and 36 that specifies the base of the number in `string`.\nIf this argument is not supplied, strings with a prefix of '0x' are considered hexadecimal.\nAll other strings are considered decimal.\n"
+    },
+    "range": {
+     "end": {
+      "character": 34,
+      "line": 2
+     },
+     "start": {
+      "character": 26,
+      "line": 2
+     }
+    }
+   },
+   "stringify": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\n(method) JSON.stringify(value: any, replacer?: (this: any, key: string, value: any) => any, space?: string | number): string (+1 overload)\n```\nConverts a JavaScript value to a JavaScript Object Notation (JSON) string.\n\n*@param* `value` — A JavaScript value, usually an object or array, to be converted.\n\n\n*@param* `replacer` — A function that transforms the results.\n\n\n*@param* `space` — Adds indentation, white space, and line break characters to the return-value JSON text to make it easier to read.\n\n\n*@throws* — {TypeError} If a circular reference or a BigInt value is found.\n"
+    },
+    "range": {
+     "end": {
+      "character": 52,
+      "line": 1
+     },
+     "start": {
+      "character": 43,
+      "line": 1
+     }
+    }
+   },
+   "throw": null,
+   "typeof": null,
+   "undefined": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```tsx\nvar undefined\n```\n"
+    },
+    "range": {
+     "end": {
+      "character": 17,
+      "line": 3
+     },
+     "start": {
+      "character": 8,
+      "line": 3
+     }
+    }
+   }
+  }
+ },
+ "python": {
+  "server": "pylsp 1.14.0",
+  "words": {
+   "None": {
+    "contents": ""
+   },
+   "OrderedDict": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nOrderedDict()\n```\n\n\nDictionary that remembers insertion order"
+    }
+   },
+   "enumerate": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nenumerate(iterable: Iterable[_T], start: int=0)\n```\n\n\nReturn an enumerate object.\n\n  iterable\n    an object supporting iteration\n\nThe enumerate object yields pairs containing a count (from start, which\ndefaults to zero) and a value yielded by the iterable argument.\n\nenumerate is useful for obtaining an indexed list:\n    (0, seq\\[0\\]), (1, seq\\[1\\]), (2, seq\\[2\\]), ..."
+    }
+   },
+   "join": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\njoin(path: LiteralString, /, *paths: LiteralString) -> LiteralString\n```\n"
+    }
+   },
+   "len": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nlen(obj: Sized, /) -> int\n```\n\n\nReturn the number of items in a container."
+    }
+   },
+   "math@len": {
+    "contents": {
+     "kind": "markdown",
+     "value": "This module provides access to the mathematical functions\ndefined by the C standard."
+    }
+   },
+   "pi": {
+    "contents": {
+     "kind": "markdown",
+     "value": "Convert a string or number to a floating-point number, if possible."
+    }
+   },
+   "print": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nprint(*values: object, sep: str | None=\" \", end: str | None=\"\\n\", file: SupportsWrite[str] | None=None, flush: Literal[False]=False) -> None\n```\n\n\nPrints the values to a stream, or to sys.stdout by default.\n\nsep\n  string inserted between values, default a space.\nend\n  string appended after the last value, default a newline.\nfile\n  a file-like object (stream); defaults to the current sys.stdout.\nflush\n  whether to forcibly flush the stream."
+    }
+   },
+   "split": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nsplit(sep: LiteralString | None=None, maxsplit: SupportsIndex=-1) -> list[LiteralString]\n```\n"
+    }
+   },
+   "sqrt": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```python\nsqrt(x: _SupportsFloatOrIndex, /) -> float\n```\n\n\nReturn the square root of x."
+    }
+   }
+  }
+ },
+ "qml": {
+  "server": "qmlls",
+  "words": {
+   "Rectangle": {
+    "contents": {
+     "kind": "markdown",
+     "value": "Paints a filled rectangle with an optional border."
+    }
+   },
+   "Text": {
+    "contents": {
+     "kind": "markdown",
+     "value": "Specifies how to add formatted text to a scene."
+    }
+   },
+   "Timer": {
+    "contents": {
+     "kind": "markdown",
+     "value": "Triggers a handler at a specified interval."
+    }
+   },
+   "fill": {
+    "contents": {
+     "kind": "plaintext",
+     "value": ""
+    }
+   },
+   "map": {
+    "contents": {
+     "kind": "plaintext",
+     "value": ""
+    }
+   },
+   "rgba": {
+    "contents": {
+     "kind": "plaintext",
+     "value": ""
+    }
+   },
+   "width": {
+    "contents": {
+     "kind": "plaintext",
+     "value": ""
+    }
+   }
+  }
+ },
+ "rust": {
+  "server": "rust-analyzer 1.100.1",
+  "words": {
+   "HashMap@main": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nstd::collections::hash::map\n```\n\n```rust\npub struct HashMap<K, V, S = RandomState, A = Global>\nwhere\n    A: Allocator,\n{ /* … */ }\n```\n\n---\n\nA [hash map] implemented with quadratic probing and SIMD lookup.\n\nBy default, `HashMap` uses a hashing algorithm selected to provide\nresistance against HashDoS attacks. The algorithm is randomly seeded, and a\nreasonable best-effort is made to generate this seed from a high quality,\nsecure source of randomness provided by the host without blocking the\nprogram. Because of this, the randomness of the seed depends on the output\nquality of the system's random number generator when the seed is created.\nIn particular, seeds generated when the system's entropy pool is abnormally\nlow such as during system boot may be of a lower quality.\n\nThe default hashing algorithm is currently SipHash 1-3, though this is\nsubject to change at any point in the future. While its performance is very\ncompetitive for medium sized keys, other hashing algorithms will outperform\nit for small keys such as integers as well as large keys such as long\nstrings, though those algorithms will typically *not* protect against\nattacks such as HashDoS.\n\nThe hashing algorithm can be replaced on a per-`HashMap` basis using the\n[`default`], [`with_hasher`], and [`with_capacity_and_hasher`] methods.\nThere are many alternative [hashing algorithms available on crates.io](https://crates.io/keywords/hasher).\n\nIt is required that the keys implement the [`Eq`](https://doc.rust-lang.org/stable/core/cmp/trait.Eq.html) and [`Hash`](https://doc.rust-lang.org/stable/core/hash/trait.Hash.html) traits, although\nthis can frequently be achieved by using `#[derive(PartialEq, Eq, Hash)]`.\nIf you implement these yourself, it is important that the following\nproperty holds:\n\n```text\nk1 == k2 -> hash(k1) == hash(k2)\n```\n\nIn other words, if two keys are equal, their hashes must be equal.\nViolating this property is a logic error.\n\nIt is also a logic error for a key to be modified in such a way that the key's\nhash, as determined by the [`Hash`](https://doc.rust-lang.org/stable/core/hash/trait.Hash.html) trait, or its equality, as determined by\nthe [`Eq`](https://doc.rust-lang.org/stable/core/cmp/trait.Eq.html) trait, changes while it is in the map. This is normally only\npossible through [`Cell`], [`RefCell`], global state, I/O, or unsafe code.\n\nThe behavior resulting from either logic error is not specified, but will\nbe encapsulated to the `HashMap` that observed the logic error and not\nresult in undefined behavior. This could include panics, incorrect results,\naborts, memory leaks, and non-termination.\n\nThe hash table implementation is a Rust port of Google's [SwissTable](https://abseil.io/blog/20180927-swisstables).\nThe original C++ version of SwissTable can be found [here](https://github.com/abseil/abseil-cpp/blob/master/absl/container/internal/raw_hash_set.h), and this\n[CppCon talk](https://www.youtube.com/watch?v=ncHmEUmJZf4) gives an overview of how the algorithm works.\n\n# Examples\n\n```rust\nuse std::collections::HashMap;\n\n// Type inference lets us omit an explicit type signature (which\n// would be `HashMap<String, String>` in this example).\nlet mut book_reviews = HashMap::new();\n\n// Review some books.\nbook_reviews.insert(\n    \"Adventures of Huckleberry Finn\".to_string(),\n    \"My favorite book.\".to_string(),\n);\nbook_reviews.insert(\n    \"Grimms' Fairy Tales\".to_string(),\n    \"Masterpiece.\".to_string(),\n);\nbook_reviews.insert(\n    \"Pride and Prejudice\".to_string(),\n    \"Very enjoyable.\".to_string(),\n);\nbook_reviews.insert(\n    \"The Adventures of Sherlock Holmes\".to_string(),\n    \"Eye lyked it alot.\".to_string(),\n);\n\n// Check for a specific one.\n// When collections store owned values (String), they can still be\n// queried using references (&str).\nif !book_reviews.contains_key(\"Les Misérables\") {\n    println!(\"We've got {} reviews, but Les Misérables ain't one.\",\n             book_reviews.len());\n}\n\n// oops, this review has a lot of spelling mistakes, let's delete it.\nbook_reviews.remove(\"The Adventures of Sherlock Holmes\");\n\n// Look up the values associated with some keys.\nlet to_find = [\"Pride and Prejudice\", \"Alice's Adventure in Wonderland\"];\nfor &book in &to_find {\n    match book_reviews.get(book) {\n        Some(review) => println!(\"{book}: {review}\"),\n        None => println!(\"{book} is unreviewed.\")\n    }\n}\n\n// Look up the value for a key (will panic if the key is not found).\nprintln!(\"Review for Jane: {}\", book_reviews[\"Pride and Prejudice\"]);\n\n// Iterate over everything.\nfor (book, review) in &book_reviews {\n    println!(\"{book}: \\\"{review}\\\"\");\n}\n```\n\nA `HashMap` with a known list of items can be initialized from an array:\n\n```rust\nuse std::collections::HashMap;\n\nlet solar_distance = HashMap::from([\n    (\"Mercury\", 0.4),\n    (\"Venus\", 0.7),\n    (\"Earth\", 1.0),\n    (\"Mars\", 1.5),\n]);\n```\n\n## `Entry` API\n\n`HashMap` implements an [`Entry` API](https://doc.rust-lang.org/stable/std/collections/hash/map/struct.HashMap.html#method.entry), which allows\nfor complex methods of getting, setting, updating and removing keys and\ntheir values:\n\n```rust\nuse std::collections::HashMap;\n\n// type inference lets us omit an explicit type signature (which\n// would be `HashMap<&str, u8>` in this example).\nlet mut player_stats = HashMap::new();\n\nfn random_stat_buff() -> u8 {\n    // could actually return some random value here - let's just return\n    // some fixed value for now\n    42\n}\n\n// insert a key only if it doesn't already exist\nplayer_stats.entry(\"health\").or_insert(100);\n\n// insert a key using a function that provides a new value only if it\n// doesn't already exist\nplayer_stats.entry(\"defence\").or_insert_with(random_stat_buff);\n\n// update a key, guarding against the key possibly not being set\nlet stat = player_stats.entry(\"attack\").or_insert(100);\n*stat += random_stat_buff();\n\n// modify an entry before an insert with in-place mutation\nplayer_stats.entry(\"mana\").and_modify(|mana| *mana += 200).or_insert(100);\n```\n\n## Usage with custom key types\n\nThe easiest way to use `HashMap` with a custom key type is to derive [`Eq`](https://doc.rust-lang.org/stable/core/cmp/trait.Eq.html) and [`Hash`](https://doc.rust-lang.org/stable/core/hash/trait.Hash.html).\nWe must also derive [`PartialEq`](https://doc.rust-lang.org/stable/core/cmp/trait.PartialEq.html).\n\n```rust\nuse std::collections::HashMap;\n\n#[derive(Hash, Eq, PartialEq, Debug)]\nstruct Viking {\n    name: String,\n    country: String,\n}\n\nimpl Viking {\n    /// Creates a new Viking.\n    fn new(name: &str, country: &str) -> Viking {\n        Viking { name: name.to_string(), country: country.to_string() }\n    }\n}\n\n// Use a HashMap to store the vikings' health points.\nlet vikings = HashMap::from([\n    (Viking::new(\"Einar\", \"Norway\"), 25),\n    (Viking::new(\"Olaf\", \"Denmark\"), 24),\n    (Viking::new(\"Harald\", \"Iceland\"), 12),\n]);\n\n// Use derived implementation to print the status of the vikings.\nfor (viking, health) in &vikings {\n    println!(\"{viking:?} has {health} hp\");\n}\n```\n\n# Usage in `const` and `static`\n\nAs explained above, `HashMap` is randomly seeded: each `HashMap` instance uses a different seed,\nwhich means that `HashMap::new` normally cannot be used in a `const` or `static` initializer.\n\nHowever, if you need to use a `HashMap` in a `const` or `static` initializer while retaining\nrandom seed generation, you can wrap the `HashMap` in [`LazyLock`].\n\nAlternatively, you can construct a `HashMap` in a `const` or `static` initializer using a different\nhasher that does not rely on a random seed. **Be aware that a `HashMap` created this way is not\nresistant to HashDoS attacks!**\n\n```rust\nuse std::collections::HashMap;\nuse std::hash::{BuildHasherDefault, DefaultHasher};\nuse std::sync::{LazyLock, Mutex};\n\n// HashMaps with a fixed, non-random hasher\nconst NONRANDOM_EMPTY_MAP: HashMap<String, Vec<i32>, BuildHasherDefault<DefaultHasher>> =\n    HashMap::with_hasher(BuildHasherDefault::new());\nstatic NONRANDOM_MAP: Mutex<HashMap<String, Vec<i32>, BuildHasherDefault<DefaultHasher>>> =\n    Mutex::new(HashMap::with_hasher(BuildHasherDefault::new()));\n\n// HashMaps using LazyLock to retain random seeding\nconst RANDOM_EMPTY_MAP: LazyLock<HashMap<String, Vec<i32>>> =\n    LazyLock::new(HashMap::new);\nstatic RANDOM_MAP: LazyLock<Mutex<HashMap<String, Vec<i32>>>> =\n    LazyLock::new(|| Mutex::new(HashMap::new()));\n```\n\n[hash map]: https://doc.rust-lang.org/stable/std/collections/index.html#use-a-hashmap-when\n[`default`]: https://doc.rust-lang.org/stable/core/default/trait.Default.html#tymethod.default\n[`with_hasher`]: https://doc.rust-lang.org/stable/std/collections/hash/map/struct.HashMap.html#method.with_hasher\n[`with_capacity_and_hasher`]: https://doc.rust-lang.org/stable/std/collections/hash/map/struct.HashMap.html#method.with_capacity_and_hasher\n[`Cell`]: https://doc.rust-lang.org/stable/core/cell/struct.Cell.html\n[`RefCell`]: https://doc.rust-lang.org/stable/core/cell/struct.RefCell.html\n[`LazyLock`]: https://doc.rust-lang.org/stable/std/sync/lazy_lock/struct.LazyLock.html"
+    },
+    "range": {
+     "end": {
+      "character": 22,
+      "line": 5
+     },
+     "start": {
+      "character": 15,
+      "line": 5
+     }
+    }
+   },
+   "LIMIT": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nprobe\n```\n\n```rust\nconst LIMIT: u32 = 42 (0x2A)\n```"
+    },
+    "range": {
+     "end": {
+      "character": 11,
+      "line": 2
+     },
+     "start": {
+      "character": 6,
+      "line": 2
+     }
+    }
+   },
+   "MAX": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\ncore::num\n```\n\n```rust\npub const MAX: Self = 2147483647 (0x7FFFFFFF)\n```\n\n---\n\nThe largest value that can be represented by this integer type\n(2<sup>31</sup> − 1).\n\n# Examples\n\n```rust\nassert_eq!(i32::MAX, 2147483647);\n```"
+    },
+    "range": {
+     "end": {
+      "character": 30,
+      "line": 8
+     },
+     "start": {
+      "character": 27,
+      "line": 8
+     }
+    }
+   },
+   "PI": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\ncore::f64::consts\n```\n\n```rust\npub const PI: f64 = 3.141592653589793\n```\n\n---\n\nArchimedes' constant (π)"
+    },
+    "range": {
+     "end": {
+      "character": 52,
+      "line": 8
+     },
+     "start": {
+      "character": 50,
+      "line": 8
+     }
+    }
+   },
+   "Vec": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nalloc::vec\n```\n\n```rust\npub struct Vec<T, A = Global>\nwhere\n    A: Allocator,\n{ /* … */ }\n```\n\n---\n\nA contiguous growable array type, written as `Vec<T>`, short for 'vector'.\n\n# Examples\n\n```rust\nlet mut vec = Vec::new();\nvec.push(1);\nvec.push(2);\n\nassert_eq!(vec.len(), 2);\nassert_eq!(vec[0], 1);\n\nassert_eq!(vec.pop(), Some(2));\nassert_eq!(vec.len(), 1);\n\nvec[0] = 7;\nassert_eq!(vec[0], 7);\n\nvec.extend([1, 2, 3]);\n\nfor x in &vec {\n    println!(\"{x}\");\n}\nassert_eq!(vec, [7, 1, 2, 3]);\n```\n\nThe [`vec!`](`vec!`) macro is provided for convenient initialization:\n\n```rust\nlet mut vec1 = vec![1, 2, 3];\nvec1.push(4);\nlet vec2 = Vec::from([1, 2, 3, 4]);\nassert_eq!(vec1, vec2);\n```\n\nIt can also initialize each element of a `Vec<T>` with a given value.\nThis may be more efficient than performing allocation and initialization\nin separate steps, especially when initializing a vector of zeros:\n\n```rust\nlet vec = vec![0; 5];\nassert_eq!(vec, [0, 0, 0, 0, 0]);\n\n// The following is equivalent, but potentially slower:\nlet mut vec = Vec::with_capacity(5);\nvec.resize(5, 0);\nassert_eq!(vec, [0, 0, 0, 0, 0]);\n```\n\nFor more information, see\n[Capacity and Reallocation](https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#capacity-and-reallocation).\n\nUse a `Vec<T>` as an efficient stack:\n\n```rust\nlet mut stack = Vec::new();\n\nstack.push(1);\nstack.push(2);\nstack.push(3);\n\nwhile let Some(top) = stack.pop() {\n    // Prints 3, 2, 1\n    println!(\"{top}\");\n}\n```\n\n# Indexing\n\nThe `Vec` type allows access to values by index, because it implements the\n[`Index`](https://doc.rust-lang.org/stable/core/ops/index/trait.Index.html) trait. An example will be more explicit:\n\n```rust\nlet v = vec![0, 2, 4, 6];\nprintln!(\"{}\", v[1]); // it will display '2'\n```\n\nHowever be careful: if you try to access an index which isn't in the `Vec`,\nyour software will panic! You cannot do this:\n\n```rust\nlet v = vec![0, 2, 4, 6];\nprintln!(\"{}\", v[6]); // it will panic!\n```\n\nUse [`get`] and [`get_mut`] if you want to check whether the index is in\nthe `Vec`.\n\n# Slicing\n\nA `Vec` can be mutable. On the other hand, slices are read-only objects.\nTo get a [slice](https://doc.rust-lang.org/stable/core/slice/index.html), use [`&`](`&`). Example:\n\n```rust\nfn read_slice(slice: &[usize]) {\n    // ...\n}\n\nlet v = vec![0, 1];\nread_slice(&v);\n\n// ... and that's all!\n// you can also do it like this:\nlet u: &[usize] = &v;\n// or like this:\nlet u: &[_] = &v;\n```\n\nIn Rust, it's more common to pass slices as arguments rather than vectors\nwhen you just want to provide read access. The same goes for [`String`] and\n[`&str`].\n\n# Capacity and reallocation\n\nThe capacity of a vector is the amount of space allocated for any future\nelements that will be added onto the vector. This is not to be confused with\nthe *length* of a vector, which specifies the number of actual elements\nwithin the vector. If a vector's length exceeds its capacity, its capacity\nwill automatically be increased, but its elements will have to be\nreallocated.\n\nFor example, a vector with capacity 10 and length 0 would be an empty vector\nwith space for 10 more elements. Pushing 10 or fewer elements onto the\nvector will not change its capacity or cause reallocation to occur. However,\nif the vector's length is increased to 11, it will have to reallocate, which\ncan be slow. For this reason, it is recommended to use [`Vec::with_capacity`](https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.with_capacity)\nwhenever possible to specify how big the vector is expected to get.\n\n# Guarantees\n\nThe following section is to be read as an addendum of the\n[memory layout](https://doc.rust-lang.org/stable/alloc/vec/index.html#memory-layout) section.\n\nDue to its incredibly fundamental nature, `Vec` makes a lot of guarantees\nabout its design. This ensures that it's as low-overhead as possible in\nthe general case, and can be correctly manipulated in primitive ways\nby unsafe code.\n\nA vector containing the elements `'a'` and `'b'` with capacity 4 can be\nvisualized as below. The top part is the `Vec` struct, it contains a\npointer to the head of the allocation in the heap, length and capacity.\nThe bottom part is the allocation on the heap, a contiguous memory block.\n\n```text\n            ptr      len  capacity\n       +--------+--------+--------+\n       | 0x0123 |      2 |      4 |\n       +--------+--------+--------+\n            |\n            v\nHeap   +--------+--------+--------+--------+\n       |    'a' |    'b' | uninit | uninit |\n       +--------+--------+--------+--------+\n```\n\n* **uninit** represents memory that is not initialized, see [`MaybeUninit`].\n* Note: the ABI is not stable and `Vec` makes no guarantees about its memory\n  layout (including the order of fields).\n\n`Vec` will never perform a \"small optimization\" where elements are actually\nstored on the stack for two reasons:\n\n* It would make it more difficult for unsafe code to correctly manipulate\n  a `Vec`. The contents of a `Vec` wouldn't have a stable address if it were\n  only moved, and it would be more difficult to determine if a `Vec` had\n  actually allocated memory.\n\n* It would penalize the general case, incurring an additional branch\n  on every access.\n\n`Vec` will never automatically shrink itself, even if completely empty. This\nensures no unnecessary allocations or deallocations occur. Emptying a `Vec`\nand then filling it back up to the same [`len`] should incur no calls to\nthe allocator. If you wish to free up unused memory, use\n[`shrink_to_fit`] or [`shrink_to`].\n\n[`push`] and [`insert`] will never (re)allocate if the reported capacity is\nsufficient. [`push`] and [`insert`] *will* (re)allocate if\n<code>\n[len] == [capacity]</code>. That is, the reported capacity is completely\naccurate, and can be relied on. It can even be used to manually free the memory\nallocated by a `Vec` if desired. Bulk insertion methods *may* reallocate, even\nwhen not necessary.\n\n`Vec` does not guarantee any particular growth strategy when reallocating\nwhen full, nor when [`reserve`] is called. The current strategy is basic\nand it may prove desirable to use a non-constant growth factor. Whatever\nstrategy is used will of course guarantee *O*(1) amortized [`push`].\n\nIt is guaranteed, in order to respect the intentions of the programmer, that\nall of `vec![e_1, e_2, ..., e_n]`, `vec![x; n]`, and [`Vec::with_capacity(n)`] produce a `Vec`\nthat requests an allocation of the exact size needed for precisely `n` elements from the allocator,\nand no other size (such as, for example: a size rounded up to the nearest power of 2).\nThe allocator will return an allocation that is at least as large as requested, but it may be larger.\n\nIt is guaranteed that the [`Vec::capacity`] method returns a value that is at least the requested capacity\nand not more than the allocated capacity.\n\nThe method [`Vec::shrink_to_fit`](https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.shrink_to_fit) will attempt to discard excess capacity an allocator has given to a `Vec`.\nIf <code>\n[len] == [capacity]</code>, then a `Vec<T>` can be converted\nto and from a [`Box<[T]>`](https://doc.rust-lang.org/stable/alloc/boxed/struct.Box.html) without reallocating or moving the elements.\n`Vec` exploits this fact as much as reasonable when implementing common conversions\nsuch as [`into_boxed_slice`].\n\n`Vec` will not specifically overwrite any data that is removed from it,\nbut also won't specifically preserve it. Its uninitialized memory is\nscratch space that it may use however it wants. It will generally just do\nwhatever is most efficient or otherwise easy to implement. Do not rely on\nremoved data to be erased for security purposes. Even if you drop a `Vec`, its\nbuffer may simply be reused by another allocation. Even if you zero a `Vec`'s memory\nfirst, that might not actually happen because the optimizer does not consider\nthis a side-effect that must be preserved. There is one case which we will\nnot break, however: using `unsafe` code to write to the excess capacity,\nand then increasing the length to match, is always valid.\n\nCurrently, `Vec` does not guarantee the order in which elements are dropped.\nThe order has changed in the past and may change again.\n\n[`get`]: slice::get\n[`get_mut`]: slice::get_mut\n[`String`]: https://doc.rust-lang.org/stable/alloc/string/struct.String.html\n[`&str`]: https://doc.rust-lang.org/nightly/core/primitive.str.html\n[`MaybeUninit`]: https://doc.rust-lang.org/stable/core/mem/maybe_uninit/union.MaybeUninit.html\n[`len`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.len\n[`shrink_to_fit`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.shrink_to_fit\n[`shrink_to`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.shrink_to\n[`push`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.push\n[`insert`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.insert\n[len]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.len\n[capacity]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.capacity\n[`reserve`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.reserve\n[`Vec::with_capacity(n)`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.with_capacity\n[`Vec::capacity`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.capacity\n[`into_boxed_slice`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.into_boxed_slice"
+    },
+    "range": {
+     "end": {
+      "character": 14,
+      "line": 7
+     },
+     "start": {
+      "character": 11,
+      "line": 7
+     }
+    }
+   },
+   "drop": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\ncore::mem\n```\n\n```rust\npub const fn drop<T>(_x: T)\nwhere\n    T: Destruct,\n```\n\n---\n\n`T` = `Vec<i32>`\n\n---\n\nDisposes of a value.\n\nThis effectively does nothing for types which implement `Copy`, e.g.\nintegers. Such values are copied and *then* moved into the function, so the\nvalue persists after this function call.\n\nThis function is not magic; it is literally defined as\n\n```rust\npub fn drop<T>(_x: T) {}\n```\n\nBecause `_x` is moved into the function, it is automatically [dropped](https://doc.rust-lang.org/stable/core/ops/drop/trait.Drop.html) before\nthe function returns.\n\n# Examples\n\nBasic usage:\n\n```rust\nlet v = vec![1, 2, 3];\n\ndrop(v); // explicitly drop the vector\n```\n\nSince [`RefCell`] enforces the borrow rules at runtime, `drop` can\nrelease a [`RefCell`] borrow:\n\n```rust\nuse std::cell::RefCell;\n\nlet x = RefCell::new(1);\n\nlet mut mutable_borrow = x.borrow_mut();\n*mutable_borrow = 1;\n\ndrop(mutable_borrow); // relinquish the mutable borrow on this slot\n\nlet borrow = x.borrow();\nprintln!(\"{}\", *borrow);\n```\n\nIntegers and other types implementing [`Copy`](https://doc.rust-lang.org/stable/core/marker/trait.Copy.html) are unaffected by `drop`.\n\n```rust\n#[derive(Copy, Clone)]\nstruct Foo(u8);\n\nlet x = 1;\nlet y = Foo(2);\ndrop(x); // a copy of `x` is moved and dropped\ndrop(y); // a copy of `y` is moved and dropped\n\nprintln!(\"x: {}, y: {}\", x, y.0); // still available\n```\n\n[`RefCell`]: https://doc.rust-lang.org/stable/core/cell/struct.RefCell.html"
+    },
+    "range": {
+     "end": {
+      "character": 17,
+      "line": 10
+     },
+     "start": {
+      "character": 13,
+      "line": 10
+     }
+    }
+   },
+   "i32": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\ni32\n```"
+    },
+    "range": {
+     "end": {
+      "character": 34,
+      "line": 5
+     },
+     "start": {
+      "character": 31,
+      "line": 5
+     }
+    }
+   },
+   "insert": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nstd::collections::hash::map::HashMap\n```\n\n```rust\nimpl<K, V, S, A> HashMap<K, V, S, A>\npub fn insert(&mut self, k: K, v: V) -> Option<V>\nwhere\n    // Bounds from impl:\n    K: Eq + Hash,\n    S: BuildHasher,\n    A: Allocator,\n```\n\n---\n\n`K` = `String`, `V` = `i32`, `S` = `RandomState`, `A` = `Global`\n\n---\n\nInserts a key-value pair into the map.\n\nIf the map did not have this key present, [`None`](https://doc.rust-lang.org/stable/core/option/enum.Option.html#variant.None) is returned.\n\nIf the map did have this key present, the value is updated, and the old\nvalue is returned. The key is not updated, though; this matters for\ntypes that can be `==` without being identical. See the [module-level\ndocumentation](https://doc.rust-lang.org/stable/std/collections/index.html#insert-and-complex-keys) for more.\n\n# Examples\n\n```rust\nuse std::collections::HashMap;\n\nlet mut map = HashMap::new();\nassert_eq!(map.insert(37, \"a\"), None);\nassert_eq!(map.is_empty(), false);\n\nmap.insert(37, \"b\");\nassert_eq!(map.insert(37, \"c\"), Some(\"b\"));\nassert_eq!(map[&37], \"c\");\n```"
+    },
+    "range": {
+     "end": {
+      "character": 12,
+      "line": 6
+     },
+     "start": {
+      "character": 6,
+      "line": 6
+     }
+    }
+   },
+   "match": null,
+   "println": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nstd::macros\n```\n\n```rust\nmacro_rules! println // matched arm #1\n```\n\n---\n\nPrints to the standard output, with a newline.\n\nOn all platforms, the newline is the LINE FEED character (`\\n`/`U+000A`) alone\n(no additional CARRIAGE RETURN (`\\r`/`U+000D`)).\n\nThis macro uses the same syntax as [`format`](https://doc.rust-lang.org/stable/alloc/macros/macro.format.html), but writes to the standard output instead.\nSee [`std::fmt`] for more information.\n\nThe `println!` macro will lock the standard output on each call. If you call\n`println!` within a hot loop, this behavior may be the bottleneck of the loop.\nTo avoid this, lock stdout with [`io::stdout().lock()`](https://doc.rust-lang.org/stable/std/io/stdio/struct.Stdout.html):\n\n```rust\nuse std::io::{stdout, Write};\n\nlet mut lock = stdout().lock();\nwriteln!(lock, \"hello world\").unwrap();\n```\n\nUse `println!` only for the primary output of your program. Use\n[`eprintln!`] instead to print error and progress messages.\n\nSee the formatting documentation in [`std::fmt`](https://doc.rust-lang.org/stable/alloc/fmt/index.html)\nfor details of the macro argument syntax.\n\n# Panics\n\nPanics if writing to [`io::stdout`] fails.\n\nWriting to non-blocking stdout can cause an error, which will lead\nthis macro to panic.\n\n# Examples\n\n```rust\nprintln!(); // prints just a newline\nprintln!(\"hello there!\");\nprintln!(\"format {} arguments\", \"some\");\nlet local_variable = \"some\";\nprintln!(\"format {local_variable} arguments\");\n```\n\n[`std::fmt`]: https://doc.rust-lang.org/stable/alloc/fmt/index.html\n[`eprintln!`]: https://doc.rust-lang.org/stable/std/macros/macro.eprintln.html\n[`io::stdout`]: https://doc.rust-lang.org/stable/std/io/stdio/fn.stdout.html"
+    },
+    "range": {
+     "end": {
+      "character": 11,
+      "line": 8
+     },
+     "start": {
+      "character": 4,
+      "line": 8
+     }
+    }
+   },
+   "with_capacity": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\nalloc::vec::Vec\n```\n\n```rust\nimpl<T> Vec<T, Global>\npub const fn with_capacity(capacity: usize) -> Self\n```\n\n---\n\n`T` = `i32`\n\n---\n\nConstructs a new, empty `Vec<T>` with at least the specified capacity.\n\nThe vector will be able to hold at least `capacity` elements without\nreallocating. This method is allowed to allocate for more elements than\n`capacity`. If `capacity` is zero, the vector [will not allocate].\n\nIt is important to note that although the returned vector has the\nminimum *capacity* specified, the vector will have a zero *length*. For\nan explanation of the difference between length and capacity, see\n*[Capacity and reallocation](https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#capacity-and-reallocation)*.\n\nIf it is important to know the exact allocated capacity of a `Vec`,\nalways use the [`capacity`] method after construction.\n\nFor `Vec<T>` where `T` is a zero-sized type, the vector\n[will not allocate], and the capacity will always be `usize::MAX`.\n\n# Panics\n\nPanics if the new capacity exceeds `isize::MAX` *bytes*.\n\n# Examples\n\n```rust\nlet mut vec = Vec::with_capacity(10);\n\n// The vector contains no items, even though it has capacity for more\nassert_eq!(vec.len(), 0);\nassert!(vec.capacity() >= 10);\n\n// These are all done without reallocating...\nfor i in 0..10 {\n    vec.push(i);\n}\nassert_eq!(vec.len(), 10);\nassert!(vec.capacity() >= 10);\n\n// ...but this may make the vector reallocate\nvec.push(11);\nassert_eq!(vec.len(), 11);\nassert!(vec.capacity() >= 11);\n\n// A vector of a zero-sized type will always over-allocate, since no\n// allocation is necessary\nlet vec_units = Vec::<()>::with_capacity(10);\nassert_eq!(vec_units.capacity(), usize::MAX);\n```\n\n[will not allocate]: https://doc.rust-lang.org/stable/alloc/vec/index.html#memory-layout\n[`capacity`]: https://doc.rust-lang.org/stable/alloc/vec/struct.Vec.html#method.capacity"
+    },
+    "range": {
+     "end": {
+      "character": 40,
+      "line": 7
+     },
+     "start": {
+      "character": 27,
+      "line": 7
+     }
+    }
+   }
+  }
+ }
+}

@@ -230,7 +230,9 @@ def check_hover_card_fetches_no_picture(rig):
         for text in ("see !![p](%sa.png) here" % U, "see !!![p](%sb.png) here" % U, "see ![p](%sc.png) here" % U, "see %s here" % IMG):
             laid = editor._hover(rig, text, True, "word")[1]
             assert "![" not in laid, "%r is laid out as %r: a picture" % (text, laid)
-            assert "<img" not in laid, "%r is laid out as %r: a tag" % (text, laid)
+            assert "<img" not in text or laid == text, "%r is laid out as %r: a tag, not its letters" % (text, laid)
+            # (a picture is one letter of the text, U+FFFC, whatever it says)
+            assert "\ufffc" not in laid, "%r is laid out with a picture in it: %r" % (text, laid)
     finally:
         rig.probe("%s.closeHover()" % editor.PANE)
         rig.ipc("editor", "close")
