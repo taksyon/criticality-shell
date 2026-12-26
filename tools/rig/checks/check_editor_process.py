@@ -323,8 +323,10 @@ def check_killed_it_comes_back_with_its_edits(rig):
 
 
 def check_core_restart_keeps_the_edits(rig):
-    """The shell restarted, the editor's process goes with it; opened again
-    from the new one it has the session and the unsaved edit."""
+    """The shell restarted, the editor's process goes with it; its window was
+    open, so the new shell starts it again by itself, with the session and
+    the unsaved edit as it was and no question about it. Hidden meanwhile,
+    it is not started, and opened from a new shell it asks."""
     path = _file(rig, "restart.txt")
     try:
         _, app = _open(rig, path)
@@ -334,10 +336,17 @@ def check_core_restart_keeps_the_edits(rig):
         pid = _pid(rig)
         rig.restart_shell()
         rig.wait_for(lambda: not ground._alive(pid), 10, what="the old editor gone")
-        assert rig.probe("[Procedures.apart, Procedures.windowOpen]") == [True, False]
+        shown = "[%s?.path, %s?.edit.text.split('\\n')[0], %s?.doc.recovered]" % (BUF, BUF, BUF)
+        _, app = _up(rig)
+        assert rig.probe("Procedures.apart") is True
+        app.wait_probe(shown, [path, "over one", False], 10)
+        _hide(rig)
+        rig.restart_shell()
+        rig.settle(1.5)
+        assert rig.probe("[Procedures.windowOpen, %s.pid]" % KEEP) == [False, 0]
         rig.ipc("editor", "toggle")
         _, app = _up(rig)
-        app.wait_probe("[%s?.path, %s?.edit.text.split('\\n')[0], %s?.doc.recovered]" % (BUF, BUF, BUF), [path, "over one", True], 10)
+        app.wait_probe(shown, [path, "over one", True], 10)
     finally:
         _end(rig)
 

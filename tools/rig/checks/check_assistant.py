@@ -1259,7 +1259,8 @@ def restart_and_restore(rig, how, late=False):
         rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE).get("fw") == 640 and runtime_json(rig, WINDOW_FILE).get("pinned") is True, 10, what="its floating size kept")
         rig.ctl("float", old, "off")
         want = {"x": 140, "y": 90, "w": 640, "h": 520, "ws": "5", "wsId": 5, "floating": False, "pinned": False, "fw": 640, "fh": 520}
-    want.update({"open": True, "tab": "chat"})
+    # (another window has the keyboard by then: workspace 3 is gone to last)
+    want.update({"focus": False, "given": True, "open": True, "tab": "chat"})
     rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE) == want, 10, what="the window's place in its file, last %s" % runtime_json(rig, WINDOW_FILE))
     # the plate out as well, on the other tab
     rig.ipc("assistant", "code")
@@ -1334,11 +1335,12 @@ def restarted(rig, how, late, old_pid, n, want, plate):
             assert made == {"workspace": "2 silent", "floating": True, "at": [140, 90], "pinned": False}, rule
         elif how == "here":
             # (Hyprland lets be a rule's workspace that is the one in front
-            # of you, so it is not silent there, and takes the keyboard as
-            # it maps, as a new window does)
+            # of you, so it is not silent there)
             assert made == {"workspace": "3 silent", "floating": True, "at": [140, 90], "pinned": False}, rule
         else:
             assert made == {"workspace": "5 silent", "floating": False, "at": None, "pinned": False}, rule
+        # nor does it take the keyboard, which it had not
+        assert rule["unfocused"] is True, rule
         # another program's window of that title, mapped meanwhile, comes
         # up as it would have
         other = rig.ctl("client", 3, "foot", "Assistant", 4242)
@@ -1387,7 +1389,8 @@ def restarted(rig, how, late, old_pid, n, want, plate):
             expected = ["movetoworkspacesilent 5,%s" % a, "settiled %s" % a]
         rig.wait_for(lambda: [d for d in rig.dispatches(n) if new in d], 10, what="the dispatch that puts it back")
     rig.settle(1.0)
-    sent = [d for d in rig.dispatches(n) if new in d]
+    # (which window is over which is put back apart: check_windows_back)
+    sent = [d for d in rig.dispatches(n) if new in d and "zorder" not in d]
     assert sent == expected, sent
     # and that is where the fake Hyprland now has it
     client = hypr_client(rig, new)
@@ -1433,7 +1436,7 @@ def check_restart_restores_a_floating_window_elsewhere(rig):
 
 
 def check_restart_restores_a_floating_window_here(rig):
-    """After SIGTERM and a start, a window floating on the workspace in front of you goes back to its place, on no workspace of the rule's, so it takes the keyboard as a new window does (Lua)."""
+    """After SIGTERM and a start, a window floating on the workspace in front of you goes back to its place (Lua)."""
     assert rig.lua
     with scene(rig):
         restart_and_restore(rig, "here")
@@ -1489,25 +1492,6 @@ def check_turned_off_while_open_still_comes_back(rig):
             if not rig.shell_pid():
                 rig.start_shell()
             rig.wait_probe("Config.assistant.enabled", True, 10)
-
-
-def check_only_the_assistant_comes_back(rig):
-    """Another app's window left open at a restart is not put up again, and no file is kept for it."""
-    with scene(rig):
-        kept = lambda: sorted(f for f in os.listdir(rig.run_dir) if f.startswith("criticality-window-"))
-        rig.ipc("storage", "open", "")
-        rig.wait_probe("Storage.open", True)
-        rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Spent fuel pool"], 15, what="the storage window")
-        rig.settle(0.6)
-        assert kept() == [], kept()
-        assert rig.probe("[Windows.keeper('storage').app.comesBack, %s.app.comesBack]" % KEEPER) == [False, True]
-        rig.restart_shell("TERM")
-        rig.settle(1.5)
-        assert rig.probe("[Storage.open, Assistant.windowOpen]") == [False, False]
-        assert [w for w in rig.windows() if w["pid"] == rig.shell_pid()] == [], rig.windows()
-        assert kept() == [], kept()
-        assert runtime_json(rig, WINDOW_FILE) == {}
-        rig.ipc("storage", "close")
 
 
 def check_window_size_is_its_keepers(rig):
@@ -1589,7 +1573,8 @@ def new_session(rig, sizes):
     session before."""
     rig.stop_shell("TERM")
     rig.write_state("windows.json", sizes)
-    for name in (SESSION_FILE, WINDOW_FILE, PLATE_FILE):
+    kept = [f for f in os.listdir(rig.run_dir) if f.startswith("criticality-window")]
+    for name in {SESSION_FILE, WINDOW_FILE, PLATE_FILE, *kept}:
         write_runtime(rig, name, None)
     rig.start_shell()
 
@@ -1711,11 +1696,11 @@ def check_window_first_floats_at_a_phone_size(rig):
             rig.wait_probe("Tokens.ui", 1, 15)
 
 
-def check_window_left_open_in_a_session_before_comes_back_at_a_phone_size(rig):
+def check_window_left_open_in_a_session_before_stays_shut(rig):
     """Left open by a shell under another Hyprland whose $XDG_RUNTIME_DIR
     is still there (a Hyprland that crashed while another login kept the
-    directory), the window comes back at a phone's size and not at the
-    size kept for the session before; shut, nothing of that size is kept."""
+    directory), the window does not come back; opened, it is a phone's
+    size and not the size kept for the session before."""
     with scene(rig):
         size = "[%s.openW, %s.openH]" % (KEEPER, KEEPER)
         file_ = lambda key: (rig.read_state("windows.json") or {}).get(key)
@@ -1728,14 +1713,13 @@ def check_window_left_open_in_a_session_before_comes_back_at_a_phone_size(rig):
         write_runtime(rig, WINDOW_FILE, json.dumps(was))
         rig.start_shell()
         assert rig.probe("Windows.newSession") is True
-        rig.wait_probe("Assistant.windowOpen", True)
-        sway_size(rig, phone, "back from a session before")
+        rig.settle(1.5)
+        assert rig.probe("Assistant.windowOpen") is False and sway_window(rig) is None
+        assert runtime_json(rig, WINDOW_FILE) == {}, runtime_json(rig, WINDOW_FILE)
         assert rig.probe(size) == [0, 0], rig.probe(size)
-        address = hypr_window(rig, 3)
-        rig.ctl("place", address, 140, 90, *phone)
-        rig.wait_probe(KEEPER + ".was", None, 10)
-        rig.wait_probe("[%s.place?.fw ?? 0, %s.place?.fh ?? 0]" % (KEEPER, KEEPER), list(phone), 5)
-        rig.settle(1.0)
+        rig.ipc("assistant-window", "open")
+        rig.wait_probe("Assistant.windowOpen", True)
+        sway_size(rig, phone, "after a session before")
         shut_window(rig)
         assert rig.probe(size) == [0, 0], rig.probe(size)
         rig.wait_for(lambda: file_("assistant") is None, 5, what="windows.json without the assistant's size (%r)" % (rig.read_state("windows.json"),))

@@ -1606,7 +1606,7 @@ def _new_session(rig, sizes):
     before."""
     rig.stop_shell("TERM")
     rig.write_state("windows.json", sizes)
-    for name in RUNTIME_FILES:
+    for name in {*RUNTIME_FILES, *(f for f in os.listdir(rig.run_dir) if f.startswith("criticality-window"))}:
         try:
             os.remove(os.path.join(rig.run_dir, name))
         except FileNotFoundError:
