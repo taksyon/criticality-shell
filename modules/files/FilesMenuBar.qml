@@ -114,7 +114,7 @@ SetMenuBar {
     }
     SetMenu {
         // action ids, with "-" for a line between groups
-        property var ids: ["undo", "-", "cut", "copy", "paste", "copyPath", "-", "copyOver", "moveOver", "-", "selectAll", "invert", "-", "settings"]
+        property var ids: ["undo", "-", "cut", "copy", "paste", "copyPath", "-", "copyOver", "moveOver", "-", "selectAll", "invert", "-", "places", "settings"]
         property var made: []
 
         title: "Edit"

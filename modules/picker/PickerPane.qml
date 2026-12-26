@@ -61,8 +61,21 @@ Item {
     readonly property alias preview: preview
     readonly property bool slim: width < Tokens.t(760)
     property bool legendOpen: false
-    // the sheet laid over the directory
+    // the sheet laid over the directory: "" | "station"
     property string sheet: ""
+    onSheetChanged: if (sheet === "")
+        Qt.callLater(() => pane.focusView())
+    // the station's places, over the directory; `naming` the one whose name is
+    // wanted
+    property string stationNaming: ""
+    function editStation(naming: string): void {
+        Sounds.play("tick");
+        // (the plus again puts it away)
+        const again = sheet === "station" && naming === "";
+        stationNaming = "";
+        stationNaming = naming;
+        sheet = again ? "" : "station";
+    }
     onLegendOpenChanged: if (legendOpen)
         legend.forceActiveFocus()
     else
@@ -88,7 +101,7 @@ Item {
         id: actions
 
         win: root
-        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
+        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "toStation", "namePlace", "offStation", "forget", "station", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
     }
     FilesMenu {
         id: menu
@@ -318,6 +331,8 @@ Item {
                     root.unask();
                 else if (root.legendOpen)
                     root.legendOpen = false;
+                else if (root.sheet !== "")
+                    root.sheet = "";
                 else
                     pane.focusView();
             } else if (ctrl && (k === Qt.Key_W || k === Qt.Key_Q))
@@ -465,6 +480,7 @@ Item {
             win: root
             picker: root
             path: root.request.folder
+            enabled: root.sheet === ""
             active: true
         }
         FilesLegend {
@@ -475,6 +491,18 @@ Item {
             z: 6
             actions: actions
             onClosed: root.legendOpen = false
+        }
+
+        Loader {
+            anchors.fill: pane
+            z: 6
+            active: root.sheet !== ""
+            sourceComponent: StationEditor {
+                win: root
+                naming: root.stationNaming
+                onClosed: root.sheet = ""
+            }
+            onLoaded: item.forceActiveFocus()
         }
 
         // ---- the foot ----------------------------------------------------------

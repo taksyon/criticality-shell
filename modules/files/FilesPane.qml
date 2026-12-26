@@ -158,8 +158,20 @@ Item {
     // ---- panels over the panes ------------------------------------------------
     property bool legendOpen: false
     property bool jobsOpen: false
-    // the sheet laid over the panes: "" | "settings" (FilesSettings.qml)
+    // the sheet laid over the panes: "" | "settings" (FilesSettings.qml) |
+    // "station" (StationEditor.qml)
     property string sheet: ""
+    // the station's places, over the panes; `naming` the one whose name is
+    // wanted
+    property string stationNaming: ""
+    function editStation(naming: string): void {
+        Sounds.play("tick");
+        // (the plus again puts it away)
+        const again = sheet === "station" && naming === "";
+        stationNaming = "";
+        stationNaming = naming;
+        sheet = again ? "" : "station";
+    }
     // (a moment later: the panes are switched on again first)
     onSheetChanged: if (sheet === "")
         Qt.callLater(() => here.focusView())
@@ -477,18 +489,32 @@ Item {
             fmt: leftPane
             onClosed: root.jobsOpen = false
         }
-        // the settings, over the panes
+        // the settings, or the station's places, over the panes
         Loader {
             x: paneArea.x
             y: paneArea.y
             width: paneArea.width
             height: paneArea.height
             z: 6
-            active: root.sheet === "settings"
-            sourceComponent: FilesSettings {
+            active: root.sheet !== ""
+            sourceComponent: root.sheet === "station" ? stationSheet : settingsSheet
+            onLoaded: item.forceActiveFocus()
+        }
+        Component {
+            id: settingsSheet
+
+            FilesSettings {
                 onClosed: root.sheet = ""
             }
-            onLoaded: item.forceActiveFocus()
+        }
+        Component {
+            id: stationSheet
+
+            StationEditor {
+                win: root
+                naming: root.stationNaming
+                onClosed: root.sheet = ""
+            }
         }
         // a name that is taken: asked over both panes
         ClashPrompt {

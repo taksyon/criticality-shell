@@ -293,13 +293,15 @@ Singleton {
     // terminal's height, the last folders visited and the places' width
     // (`side`, in design px; 0 as it comes), kept in
     // $XDG_STATE_HOME/criticality/files.json. For all folders, not each.
+    // And the station, once it has been changed.
     property var view: ({
             panes: [
                 {},
                 {}
             ],
             recent: [],
-            side: 0
+            side: 0,
+            station: null
         })
     readonly property int recentMost: Math.max(0, Math.min(20, Config.files?.recent ?? 8))
     function remember(side: int, what: var): void {
@@ -323,6 +325,71 @@ Singleton {
             side: width
         }));
     }
+
+    // ---- the station ---------------------------------------------------------
+    // The places at the head of the side bar (FilesPlaces.qml): home, root,
+    // the trash and the XDG directories, until it is changed
+    // (StationEditor.qml, or a place's own menu); from then on the list kept,
+    // [{ path, name }], in its order.
+    readonly property var usualPlaces: [
+        {
+            name: "Home",
+            path: home,
+            icon: "home"
+        },
+        {
+            name: "Root",
+            path: "/",
+            icon: "storage"
+        },
+        {
+            name: "Spent fuel",
+            path: "trash:",
+            icon: "delete"
+        }
+    ].concat(xdg)
+    readonly property bool stationOwn: Array.isArray(view.station)
+    readonly property var station: !stationOwn ? usualPlaces : view.station.map(p => ({
+                name: p.name || placeName(p.path),
+                path: p.path,
+                icon: usualPlaces.find(u => u.path === p.path)?.icon ?? "folder"
+            }))
+    // what a place is called before anyone names it
+    function placeName(path: string): string {
+        return usualPlaces.find(u => u.path === path)?.name ?? (base(path) || "/");
+    }
+    function inStation(path: string): bool {
+        return station.some(p => p.path === path);
+    }
+    // null: the usual places again
+    function setStation(list: var): void {
+        const seen = [];
+        keep(Object.assign({}, view, {
+            // (a name that is the place's own is not kept: a folder's
+            // name for itself may change)
+            station: list === null ? null : list.filter(p => !seen.includes(p.path) && seen.push(p.path)).map(p => ({
+                        path: p.path,
+                        name: p.name === placeName(p.path) ? "" : p.name ?? ""
+                    }))
+        }));
+    }
+    function addToStation(path: string): void {
+        if (path !== "" && !inStation(path))
+            setStation(station.concat([
+                {
+                    path: path,
+                    name: ""
+                }
+            ]));
+    }
+    function removeFromStation(path: string): void {
+        setStation(station.filter(p => p.path !== path));
+    }
+    function forgetRecent(path: string): void {
+        keep(Object.assign({}, view, {
+            recent: (view.recent ?? []).filter(p => p !== path)
+        }));
+    }
     // (the shell's own: read at the start only, so an open pane doesn't
     // jump; written half a second after the last change)
     StateFile {
@@ -338,7 +405,8 @@ Singleton {
                 root.view = {
                     panes: [j.panes[0] ?? {}, j.panes[1] ?? {}],
                     recent: Array.isArray(j.recent) ? j.recent.filter(p => typeof p === "string").slice(0, 20) : [],
-                    side: Number(j.side) > 0 ? Number(j.side) : 0
+                    side: Number(j.side) > 0 ? Number(j.side) : 0,
+                    station: Array.isArray(j.station) ? j.station.filter(p => typeof p?.path === "string" && /^(\/|trash:$)/.test(p.path)) : null
                 };
         }
     }

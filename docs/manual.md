@@ -2420,8 +2420,9 @@ ringing.
 
 The shell's file manager (`crit-shell ipc call files toggle | open [dir] |
 close`, or wherever the shell opens a folder with `files.inShell` on). Down
-the left are the places: home, root, **Spent fuel** (the trash, with a
-count), the XDG folders, the drives (**Casks**: every USB volume; a click on an unmounted
+the left are the places: the **Station** (home, root, **Spent fuel**, which
+is the trash with a count, and the XDG folders, or [your own
+choice](#the-station)), the drives (**Casks**: every USB volume; a click on an unmounted
 one mounts it and goes there, the eject key at the right of a mounted one
 unmounts it), GTK bookmarks (**Marked**) and the last folders visited
 (**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
@@ -2468,17 +2469,21 @@ there, each row with its key:
   or `tar`/`unzip`/`7z` and `zip`/`zstd` are on the PATH), Move to trash,
   Delete permanently, Properties;
 - on a folder: the same (less Compare), with Open in the other pane, Paste into, Terminal
-  here (in that folder) and Bookmark this folder;
+  here (in that folder), Bookmark this folder and Add to the station;
 - on several picked: what applies to all, with the count ("Move 5 to
   trash"), and with exactly two picked, Compare the two;
 - on the folder's empty space: Terminal here, Paste (grey when there is
   nothing to paste), Copy path, New (file, folder), Undo, Select all,
   Invert the selection, Search subfolders, Sort by (name,
   size, changed, type, reversed, folders first), View (grid, hidden files),
-  Read again, Bookmark, Properties;
+  Read again, Bookmark, Add to the station, Properties;
 - in the trash: Restore, Delete permanently, Empty the trash;
-- on a place: Open, Open in the other pane, Copy path; Mount, Unmount and
-  Eject the drive on a volume; Remove the bookmark on a bookmark.
+- on a place: Open, Open in the other pane, Terminal here, Copy path and
+  Properties, and what fits its kind: Rename its label and Remove from the
+  station on one of the station's, Empty the trash on Spent fuel (grey when
+  nothing is in it), Mount, Unmount and Eject the drive on a volume, Remove
+  the bookmark on a bookmark, Forget this folder on a recent one, and Add to
+  the station on all but the station's own.
 
 A right click on a row that is not picked picks it alone; one inside what
 is picked keeps it all. A right button held down opens it as well, and a
@@ -2686,6 +2691,19 @@ foot counts it. The one the pane the keys are in is on is outlined. A click
 opens the [spent fuel pool](#units-storage-and-processes) on it, to see
 what fills it. It is read as it shows, every half a minute while it does,
 and as each job ends; reading it starts no scan.
+
+#### The station
+
+The plus at the right of the word **STATION** lays its places over the panes
+(so does The station's places… in the Edit menu or a place's own). There, a
+place is dragged by its handle, or moved with its arrows, to where you want
+it; its name is typed in its field (left empty, it has its own again); the
+cross takes it out, and leaves the folder alone. To add one, type a folder,
+pick one with the folder key, or take the one on show; a usual place taken out is a
+key there to put back, and **THE USUAL PLACES** puts them all as they came.
+Every change is kept at once, in `files.json`. DONE, Escape or the plus again
+gives the panes back. The [file picker](#file-picker) has the same station and
+the same plus.
 
 ### File picker
 

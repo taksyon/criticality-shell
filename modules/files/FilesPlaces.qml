@@ -7,10 +7,12 @@ import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // The PLACES down the left of the file manager (FilesPane.qml) and of the
-// file picker (modules/picker/PickerPane.qml): home, the trash, the XDG
-// directories, the drives (with a key to unmount each), the GTK bookmarks
+// file picker (modules/picker/PickerPane.qml): the station (home, the trash,
+// the XDG directories, or what the plus beside its name has made of it:
+// Files.station), the drives (with a key to unmount each), the GTK bookmarks
 // and the folders last visited. A click takes the pane the keys are in
 // there; an unmounted volume is mounted first.
 ListView {
@@ -81,29 +83,19 @@ ListView {
             Drives.unmount(place.volume);
         Sounds.play("tick");
     }
-    // the places: [{ name, path, icon }], headed by kind
+    // something is in the trash
+    readonly property bool trashFull: trashCount.count > 0
+    // the places: [{ name, path, icon, from }], headed by kind
     readonly property var places: {
+        // (each says which group it is `from`: its menu goes by that)
         const out = [
             {
-                head: "Station"
+                head: "Station",
+                station: true
             },
-            {
-                name: "Home",
-                path: Files.home,
-                icon: "home"
-            },
-            {
-                name: "Root",
-                path: "/",
-                icon: "storage"
-            }
-        ].concat(trash ? [
-            {
-                name: "Spent fuel",
-                path: "trash:",
-                icon: "delete"
-            }
-        ] : [], Files.xdg);
+            ...Files.station.filter(p => trash || p.path !== "trash:").map(p => Object.assign({
+                    from: "station"
+                }, p))];
         // every volume on a drive udisks lists (USB sticks and disks), the
         // unmounted ones too: a click on one mounts it and goes there
         const vols = [];
@@ -113,6 +105,7 @@ ListView {
                     vols.push({
                         name: v.label || Files.base(m) || m,
                         path: m,
+                        from: "casks",
                         icon: "usb",
                         volume: v,
                         drive: d
@@ -121,6 +114,7 @@ ListView {
                     vols.push({
                         name: Drives.volumeName(v),
                         path: "",
+                        from: "casks",
                         icon: "usb_off",
                         volume: v,
                         drive: d
@@ -133,14 +127,17 @@ ListView {
         if (Files.bookmarks.length > 0)
             out.push({
                 head: "Marked"
-            }, ...Files.bookmarks);
-        const recent = (Files.view.recent ?? []).slice(0, Files.recentMost).filter(p => !Files.xdg.some(x => x.path === p) && !Files.bookmarks.some(b => b.path === p));
+            }, ...Files.bookmarks.map(b => Object.assign({
+                    from: "marked"
+                }, b)));
+        const recent = (Files.view.recent ?? []).slice(0, Files.recentMost).filter(p => !Files.inStation(p) && !Files.bookmarks.some(b => b.path === p));
         if (recent.length > 0)
             out.push({
                 head: "Recent"
             }, ...recent.map(p => ({
                         name: Files.base(p) || "/",
                         path: p,
+                        from: "recent",
                         icon: "history"
                     })));
         return out;
@@ -171,7 +168,7 @@ ListView {
         readonly property string doing: modelData.volume ? (Drives.busy[modelData.volume.device] ?? "") : ""
 
         width: ListView.view.width
-        height: isHead ? (root.win.slim ? Tokens.t(10) : Tokens.t(26)) : Tokens.t(32)
+        height: isHead ? (!root.win.slim ? Tokens.t(26) : modelData.station ? Tokens.t(28) : Tokens.t(10)) : Tokens.t(32)
 
         Rectangle {
             anchors.fill: parent
@@ -185,6 +182,8 @@ ListView {
             color: Colours.coolant
         }
         Txt {
+            id: headName
+
             visible: place.isHead && !root.win.slim
             x: Tokens.t(10)
             anchors.bottom: parent.bottom
@@ -195,11 +194,34 @@ ListView {
             text: place.modelData.head ?? ""
         }
         Rectangle {
-            visible: place.isHead && root.win.slim
+            visible: place.isHead && root.win.slim && !place.modelData.station
             anchors.centerIn: parent
             width: parent.width - Tokens.t(16)
             height: 1
             color: Colours.displayEdge
+        }
+        // the station's own key, level with its name: which places are in it
+        MouseArea {
+            objectName: place.modelData.station ? "stationPlus" : ""
+            visible: place.modelData.station === true
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: root.win.slim ? parent.width : Tokens.t(34)
+            height: root.win.slim ? parent.height : headName.height + Tokens.t(8)
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.win.editStation("")
+
+            Icon {
+                anchors.centerIn: parent
+                size: Tokens.ti(16)
+                text: "add"
+                color: parent.containsMouse || root.win.sheet === "station" ? Colours.coolant : Colours.displayLabel
+            }
+            SetTip {
+                want: parent.containsMouse && root.win.sheet === ""
+                text: "The station's places: add, take out, put in order"
+            }
         }
         Icon {
             visible: !place.isHead
