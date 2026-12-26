@@ -43,6 +43,9 @@ T.ComboBox {
         const v = hit ? hit.v : editText;
         if (v !== value)
             picked(v);
+        // (the value may be as it was: "alpha" typed over Alpha, or a word
+        // the one who asked would not have. The box shows what is set)
+        sync();
     }
     onValueChanged: sync()
     onRowsChanged: sync()

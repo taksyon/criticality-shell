@@ -1106,8 +1106,9 @@ def check_bench_takes_its_time(rig):
     in, half as slow again to twice as slow as the shell's usual stroke
     (260 ms on the servo curve, home at three fifths of it), at the
     animation speed set; its sound waits so that its click (200 ms in) is
-    at the bench's coming home; and going in with the plate it is not left
-    standing out of the frame with the plate gone."""
+    at the bench's coming home, and is not begun if the bench is put away
+    before it; and going in with the plate it is not left standing out of
+    the frame with the plate gone."""
     usual = 260 * 0.61
     watch = "root.made[root.made.length - 1]"
     bench = "root.panel('bench', '')"
@@ -1146,6 +1147,18 @@ def check_bench_takes_its_time(rig):
             assert -120 <= click - home <= 40, "the click %d ms in, the bench home %d ms in" % (click, home)
         rig.write_config({"appearance": {"animationSpeed": 1}})
         rig.wait_probe("Tokens.anim.speed", 1)
+        # put away while the sound waits: it never begins (in one go, the
+        # wait being under a tenth of a second)
+        due = rig.probe("""(b => {
+            const due = [];
+            for (const out of [false, true, false, true]) {
+                b.assistant.benchOut = out;
+                due.push([b.out, b.soundDue]);
+            }
+            return due;
+        })(%s)""" % bench)
+        assert due == [[False, False], [True, True], [False, False], [True, True]], "[out, its sound waiting] is %s" % due
+        rig.wait_probe("%s.shown === 1 && !%s.soundDue" % (bench, bench), True, 10)
         # the plate put away with the bench out
         rig.ipc("assistant", "close")
         rig.wait_probe("%s.shown === 0 && %s.assistant.reveal === 0" % (bench, bench), True, 10)

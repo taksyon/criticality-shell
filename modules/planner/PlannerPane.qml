@@ -81,8 +81,8 @@ Item {
         fault = "";
         importing = true;
         ink = CalendarSync.subscriptions.length % inks.length;
-        subName.text = "";
-        subFrom.text = "";
+        subName.start("");
+        subFrom.start("");
         subName.input.forceActiveFocus();
     }
     function endImport(): void {
@@ -98,8 +98,8 @@ Item {
             return;
         }
         fault = "";
-        subName.text = "";
-        subFrom.text = "";
+        subName.start("");
+        subFrom.start("");
         ink = (ink + 1) % inks.length;
         subName.input.forceActiveFocus();
     }
@@ -128,8 +128,8 @@ Item {
         const e = id ? Agenda.find(id) : null;
         editing = e ? id : "new";
         formKey = e ? e.date : selKey;
-        titleIn.text = e?.title ?? "";
-        timeIn.text = e ? Agenda.showTime(e.time) : "";
+        titleIn.start(e?.title ?? "");
+        timeIn.start(e ? Agenda.showTime(e.time) : "");
         repeat = e?.repeat ?? "none";
         remind = e ? e.remind : lastRemind;
         fault = "";
@@ -1121,6 +1121,16 @@ Item {
 
         signal accepted
         signal cancelled
+
+        // given a text to begin with, maybe with the form still up from
+        // another entry: typed in at once, and Vim's u does not bring back
+        // what the last one held
+        function start(words: string): void {
+            input.text = words;
+            input.deselect();
+            input.cursorPosition = words.length;
+            inputVim.reset();
+        }
 
         height: Tokens.s(40)
         padX: Tokens.s(12)

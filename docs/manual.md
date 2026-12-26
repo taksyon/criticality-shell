@@ -4954,6 +4954,9 @@ it is centred there; on the same screen it keeps where you left it.
   listed in their own faces), radio buttons, and for a list a list view with
   keys to add, remove and reorder. An amber diamond marks one that is off
   its default; right-click it to put it back, or to copy its key.
+  A number typed in is set on Enter or as you leave the box. One out of
+  range becomes the nearest there is, and a box left empty keeps the value
+  it had.
 - A teal **HOST** tag marks a setting this machine has a value of its own
   for ([one file, several machines](#one-file-several-machines)): a change
   to it is written for this machine alone. Right-click a setting (or use
@@ -6672,7 +6675,8 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_each_plate_takes_the_keys` | out, each plate makes the frame want the keyboard (but the gauges and the bay), and `panels dismiss` gives it back |
 | `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
-| `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it; going in with the plate it is never further out than the plate |
+| `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
+| `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
 | `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
 

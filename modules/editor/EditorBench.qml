@@ -54,6 +54,8 @@ Item {
     // after, and tray-out's click is 200 ms into the sound (at its own
     // speed): how long the sound waits, to click as the bench is home
     readonly property int soundWait: Math.max(0, Math.round(Tokens.anim.bench * 0.61 - 200 / Sounds.speed))
+    // tray-out is waiting to begin (for the rig)
+    readonly property alias soundDue: outSound.running
 
     property bool engaged: false
     readonly property bool wantsKeyboard: out && engaged
@@ -80,10 +82,25 @@ Item {
             Procedures.started = true;
         else
             engaged = false;
-        // (put away again before the click: it is not heard on the way in)
+        // (put away again before the click: it is not heard on the way in,
+        // nor begun if it was still waiting)
         Sounds.stop(out ? "tray-in" : "tray-out");
-        // (tray-in runs from the first moment, its clunk well after)
-        Sounds.move(out ? "tray-out" : "tray-in", 1, out ? soundWait : 0);
+        if (out) {
+            // (the output awake by the time it is wanted)
+            Sounds.prime();
+            outSound.restart();
+        } else {
+            outSound.stop();
+            // (it runs from the first moment, its clunk well after)
+            Sounds.move("tray-in");
+        }
+    }
+
+    Timer {
+        id: outSound
+
+        interval: bench.soundWait
+        onTriggered: Sounds.move("tray-out")
     }
 
     // the assistant's box to type in took the keys

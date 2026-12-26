@@ -6,7 +6,10 @@ import qs.services
 import qs.components
 
 // A spin box: a number on glass with up and down keys. `decimals` above 0
-// makes it a real one (the template counts in whole steps).
+// makes it a real one (the template counts in whole steps). What is typed
+// is set on Enter or as the box is left. What is no number (the box
+// cleared, a minus sign alone) sets nothing, and the box always ends up
+// showing the value it has.
 T.SpinBox {
     id: root
 
@@ -32,6 +35,24 @@ T.SpinBox {
         picked(value / scale10);
     }
 
+    // the box shows its value again, whatever was typed. (Its binding alone
+    // runs only when the value's text changes: 55 typed over a value at its
+    // most, or a box cleared, would stay on show)
+    function settle(): void {
+        if (input.text !== displayText)
+            input.text = Qt.binding(() => root.displayText);
+    }
+    // (both after the template has read the box: it does so as Enter is let
+    // go, and before it says that the keys have gone)
+    Keys.priority: Keys.AfterItem
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+            settle();
+        event.accepted = false;
+    }
+    onActiveFocusChanged: if (!activeFocus)
+        settle()
+
     from: Math.round(min * scale10)
     to: Math.round(max * scale10)
     stepSize: Math.max(1, Math.round(step * scale10))
@@ -52,7 +73,12 @@ T.SpinBox {
         notation: DoubleValidator.StandardNotation
     }
     textFromValue: (v, locale) => (v / root.scale10).toFixed(root.decimals)
-    valueFromText: (text, locale) => Math.round((parseFloat(text) || 0) * root.scale10)
+    // (Number, not parseFloat, which reads 1,234 as 1; but of nothing it
+    // makes 0)
+    valueFromText: (text, locale) => {
+        const n = text.trim() === "" ? NaN : Number(text);
+        return isNaN(n) ? root.value : Math.round(n * root.scale10);
+    }
 
     contentItem: Item {
         // the template reads what was typed off its content item, on Enter

@@ -27,13 +27,18 @@ Item {
     readonly property bool fixed: options.length > 0
     readonly property real rowHeight: Tokens.t(24)
 
+    // (null: numbers are wanted and this is none, a minus sign alone)
     function cast(text: string): var {
-        return numeric ? Math.max(min, Math.min(max, parseInt(text) || 0)) : text;
+        if (!numeric)
+            return text;
+        const n = parseInt(text);
+        return isNaN(n) ? null : Math.max(min, Math.min(max, n));
     }
     function add(text: string): void {
-        if (text === "" || (fixed && items.includes(text)))
+        const v = cast(text);
+        if (text === "" || v === null || (fixed && items.includes(text)))
             return;
-        picked([...items, cast(text)]);
+        picked([...items, v]);
         list.currentIndex = items.length;
     }
     function remove(i: int): void {
@@ -57,8 +62,11 @@ Item {
             remove(i);
             return;
         }
+        const v = cast(text);
+        if (v === null || v === items[i])
+            return;
         const next = items.slice();
-        next[i] = cast(text);
+        next[i] = v;
         picked(next);
     }
 
@@ -180,8 +188,14 @@ Item {
                     font.pixelSize: Tokens.font.small
                     renderType: Zoom.renderType(word)
                     clip: true
-                    onActiveFocusChanged: if (activeFocus)
-                        list.currentIndex = row.index
+                    onActiveFocusChanged: {
+                        if (activeFocus)
+                            list.currentIndex = row.index;
+                        else if (root.numeric && (!acceptableInput || root.cast(text) === row.modelData))
+                            // (a number cleared or out of range is not set,
+                            // and 05 is 5: the row shows the one it has)
+                            text = String(row.modelData);
+                    }
                     onEditingFinished: root.change(row.index, text)
                     Keys.onEscapePressed: {
                         text = String(row.modelData);

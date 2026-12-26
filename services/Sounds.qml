@@ -376,11 +376,10 @@ done
     }
 
     // a stroke's sound: only with animations on, and not under a sound
-    // that speaks for it (hush()). `delayMs`: for a stroke longer than the
-    // sound's own run up to its knock
-    function move(name, gain, delayMs) {
+    // that speaks for it (hush())
+    function move(name, gain) {
         if (moving && Date.now() >= strokesQuietUntil)
-            play(name, gain, delayMs);
+            play(name, gain);
     }
 
     // One action, one sound. What sets several things moving at once (a

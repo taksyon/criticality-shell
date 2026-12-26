@@ -439,6 +439,17 @@ def check_vim_keys_leave_a_form_open(rig):
         rig.wait_for(lambda: _field(rig, "Agenda.pane")["text"] == "oil shut door", 5, what="cw in the title")
         rig.key("Escape")
         rig.wait_for(lambda: _field(rig, "Agenda.pane")["mode"] == "normal", 5, what="normal mode again")
+        # another entry clicked with the form still up: it types at once,
+        # and u has nothing of the last one's to bring back
+        rig.probe("(Agenda.pane.begin(''), true)")
+        got = _field(rig, "Agenda.pane")
+        assert (got["text"], got["mode"]) == ("", "insert"), got
+        rig.type("lamp")
+        rig.key("Escape")
+        rig.wait_for(lambda: _field(rig, "Agenda.pane")["mode"] == "normal", 5, what="normal mode in the next entry")
+        rig.type("uu")
+        rig.settle(0.3)
+        assert _field(rig, "Agenda.pane")["text"] == "", _field(rig, "Agenda.pane")
         rig.key("Escape")
         rig.wait_probe(form, "")
     finally:
@@ -567,6 +578,125 @@ def check_vim_keys_in_the_form_controls(rig):
         rig.wait_probe(ctl % "secret" + ".text", "abcdd")
         assert _field(rig, ctl % "secret")["mode"] == "insert"
         assert rig.probe(_first(made + ".shown") + ".on") is False
+    finally:
+        rig.probe("(root.made.length && %s.destroy(), root.made = root.made.slice(0, -1), true)" % made)
+        log._shut(rig)
+
+
+KEPT = """import QtQuick
+import qs.config
+import qs.components
+import qs.modules.settings
+Rectangle {
+    id: made
+    property real whole: 12
+    property real part: 1.5
+    property var word: "Alpha"
+    property var list: [30, 10]
+    // everything a control asked to have set
+    property var asked: []
+    // each text a field shows, and whether it had the keys then
+    property var seen: []
+    function watch(field) {
+        seen = [];
+        asked = [];
+        field.textChanged.connect(() => made.seen.push([field.text, field.activeFocus]));
+    }
+    property alias spin: spin
+    property alias real: real
+    property alias combo: combo
+    property alias rows: rows
+    z: 1000
+    width: Tokens.t(400)
+    height: Tokens.t(300)
+    color: "black"
+    Column {
+        x: Tokens.t(20)
+        y: Tokens.t(20)
+        spacing: Tokens.t(10)
+        SetSpin { id: spin; number: made.whole; min: 5; max: 20; onPicked: n => { made.asked.push(n); made.whole = n; } }
+        SetSpin { id: real; number: made.part; min: -5; max: 1500; decimals: 2; onPicked: n => { made.asked.push(n); made.part = n; } }
+        SetCombo { id: combo; free: true; options: ["Alpha", "beta"]; value: made.word; onPicked: v => { made.asked.push(v); if (v !== "gamma") made.word = v; } }
+        ListEditor { id: rows; numeric: true; min: 5; max: 50; items: made.list; onPicked: l => { made.asked.push(l); made.list = l; } }
+    }
+}"""
+
+
+def check_a_form_control_shows_the_value_it_has(rig):
+    """What is no number sets nothing in a number box (cleared, a lone
+    minus sign, 1,234), whether Enter is pressed or the box is left, and
+    what is out of range sets the nearest there is; the box then shows the
+    value it has, as do a row of a list of numbers and a box with a list
+    whose word was not taken."""
+    log._fresh(rig)
+    made = "root.made[root.made.length - 1]"
+    try:
+        win = log._open(rig)
+        rig.probe("(m => { m.parent = %s; return true; })(root.make(%s))" % (log.PANE, json.dumps(KEPT)))
+        rig.settle(0.3)
+
+        def field(name):
+            return _field(rig, "%s.%s" % (made, name))
+
+        names = {"-": "minus", ".": "period", ",": "comma"}
+
+        def typed(name, prop, text, left, value, shown, asked, by=("ctrl+a", "BackSpace")):
+            """All of the box taken out and `text` typed, then Enter or the
+            box left: the value, the box's text, and what it asked to have
+            set. In one run of keys: the window has no keyboard as wtype
+            ends, which is the box left, by the whole window."""
+            top = _first("%s.%s" % (made, name))
+            what = "%s, %r typed and %s" % (name, text, "the box left" if left else "Enter")
+            at = rig.probe("root.spot(%s)" % top)
+            rig.click(win["rect"][0] + at[0], win["rect"][1] + at[1])
+            rig.wait_for(lambda: field(name)["keys"], 5, what="the keys in " + name)
+            rig.probe("(%s.watch(%s.field), true)" % (made, top))
+            rig.key(*by, *[names.get(c, c) for c in text], *([] if left else ["Return"]))
+            rig.settle(0.3)
+            seen = rig.probe(made + ".seen")
+            assert [text, True] in seen, "%s: the box had only %s" % (what, seen)
+            got = rig.probe("[%s.%s, %s.field.text, %s.asked]" % (made, prop, _first("%s.%s" % (made, name)), made))
+            assert got == [value, shown, asked], "%s: [value, shown, set] is %s, not %s" % (what, got, [value, shown, asked])
+            # (put right by Enter itself, not by the keyboard going after it)
+            assert left or [shown, True] in seen[seen.index([text, True]):], "%s: the box had %s" % (what, seen)
+
+        for left in (True, False):
+            # nothing in it: 12 stays, not 0 nor the least there may be
+            typed("spin", "whole", "", left, 12, "12", [])
+            # over the most and under the least, first from another value,
+            # then with the value there already
+            typed("spin", "whole", "55", left, 20, "20", [20])
+            typed("spin", "whole", "55", left, 20, "20", [])
+            typed("spin", "whole", "2", left, 5, "5", [5])
+            typed("spin", "whole", "2", left, 5, "5", [])
+            typed("spin", "whole", "012", left, 12, "12", [12])
+            typed("spin", "whole", "012", left, 12, "12", [])
+            typed("real", "part", "", left, 1.5, "1.50", [])
+            typed("real", "part", "-", left, 1.5, "1.50", [])
+            typed("real", "part", ".", left, 1.5, "1.50", [])
+            typed("real", "part", "-2.25", left, -2.25, "-2.25", [-2.25])
+            typed("real", "part", "-9", left, -5, "-5.00", [-5])
+            typed("real", "part", ".5", left, 0.5, "0.50", [0.5])
+            typed("real", "part", "1.5", left, 1.5, "1.50", [1.5])
+            typed("real", "part", "1.5", left, 1.5, "1.50", [])
+            # the box with a list: the word it has in other letters, and
+            # one that is not taken
+            typed("combo", "word", "alpha", left, "Alpha", "Alpha", [])
+            typed("combo", "word", "gamma", left, "Alpha", "Alpha", ["gamma"])
+
+        # 1,234 is no number here, and not 1
+        typed("real", "part", "1,234", True, 1.5, "1.50", [])
+        # Vim's dd clears it as well
+        typed("spin", "whole", "", True, 12, "12", [], by=("Escape", "d", "d"))
+
+        # the first row of the list of numbers, left
+        typed("rows", "list", "", True, [30, 10], "30", [])
+        typed("rows", "list", "99", True, [30, 10], "30", [])
+        typed("rows", "list", "030", True, [30, 10], "30", [])
+        typed("rows", "list", "40", True, [40, 10], "40", [[40, 10]])
+        # and what the ADD key would add: a minus sign is none
+        rig.probe("(m => { m.asked = []; m.rows.add('-'); m.rows.add('7'); return true; })(%s)" % made)
+        assert rig.probe(made + ".list") == [40, 10, 7]
     finally:
         rig.probe("(root.made.length && %s.destroy(), root.made = root.made.slice(0, -1), true)" % made)
         log._shut(rig)
