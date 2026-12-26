@@ -424,13 +424,7 @@ Item {
     }
 
     function size(n: real): string {
-        const u = ["B", "K", "M", "G", "T"];
-        let i = 0;
-        while (n >= 1024 && i < u.length - 1) {
-            n /= 1024;
-            i++;
-        }
-        return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + " " + u[i];
+        return Files.size(n);
     }
     function when(d: var): string {
         if (!d || isNaN(d.getTime()) || d.getTime() === 0)

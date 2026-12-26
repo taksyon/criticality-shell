@@ -220,6 +220,8 @@ public:
     Q_INVOKABLE bool saveAs(const QString &path, bool overwrite = false);
     // the disk copy changed under edits: keep these (the next save wins)
     Q_INVOKABLE void keepMine();
+    // the recovery copy that is due in the next two seconds, now
+    Q_INVOKABLE void settle();
     // drop the recovery copy; a recovered buffer goes back to the file
     Q_INVOKABLE void discardRecovery();
     // keep the recovered text (the prompt is answered; still modified)

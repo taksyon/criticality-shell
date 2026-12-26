@@ -15,7 +15,7 @@ namespace criticality {
 QProcessEnvironment scrubbedEnvironment()
 {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    for (const char *name : {"TERM", "COLORTERM", "TERM_PROGRAM", "COLUMNS", "LINES"})
+    for (const char *name : {"TERM", "COLORTERM", "TERM_PROGRAM", "COLUMNS", "LINES", "CRITICALITY_ROLE", "CRITICALITY_APP"})
         env.remove(QString::fromLatin1(name));
     for (const char *var : {"QML_IMPORT_PATH", "QML2_IMPORT_PATH"}) {
         const QString name = QString::fromLatin1(var);

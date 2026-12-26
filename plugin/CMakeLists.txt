@@ -60,6 +60,8 @@
 #   TraceChart    those histories drawn, from where they are kept
 #   FileChooserPortal  other applications' file dialogs, asked for over D-Bus
 #                 (xdg-desktop-portal's backend) and answered by the picker
+#   AppLine       what ties an app process to the core that started it: the pipe
+#                 it ends by, and the core's wait for one left from a crash
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -133,6 +135,7 @@ qt_add_qml_module(criticality
         src/systemmonitor.h src/systemmonitor.cpp
         src/tracechart.h src/tracechart.cpp
         src/filechooserportal.h src/filechooserportal.cpp
+        src/appline.h src/appline.cpp
 )
 
 find_package(PkgConfig REQUIRED)

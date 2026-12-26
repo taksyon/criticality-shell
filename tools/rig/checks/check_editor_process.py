@@ -5,7 +5,10 @@ reaches it, the core makes no editor and writes none of its files, the
 bench's keys open the window instead, and the process is started by the
 shell alone. Its unsaved edits hold it: closed it is hidden, it is not
 ended by windows.keepAlive or `app-host stop`, and killed it comes back with
-the session and the recovery copies. A program in the vty holds it too. The
+the session and the recovery copies. A program in the vty holds it too, and
+nothing started from it can pass for it. A crash of the shell leaves one
+editor and no text lost. A name its tree's paste finds taken is asked about
+in its window. The
 trusted folders, the language servers, the clipboard of files and a rename
 in the file manager work across the two. A check with the setting off holds
 the editor to the core, and one measures both."""
@@ -18,7 +21,7 @@ import subprocess
 import sys
 import time
 
-from rig import REPO, netns_prefix, on_rig, static
+from rig import REPO, Skip, netns_prefix, on_rig, static
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_app_process as ground  # noqa: E402
@@ -336,6 +339,121 @@ def check_core_restart_keeps_the_edits(rig):
         _end(rig)
 
 
+def check_ended_it_writes_what_waits(rig):
+    """However it is ended, it writes the recovery copy of an edit made that
+    moment (by itself the copy comes two seconds later): the core stopped,
+    killed or quitting, and `app-host kill`."""
+    path = _file(rig, "waits.txt")
+    try:
+        for way in ("TERM", "KILL", "quit", "app-host"):
+            _, app = _open(rig, path)
+            app.wait_probe("%s?.doc.status ?? ''" % BUF, "ready", 10)
+            pid = _pid(rig)
+            app.probe(BUF + ".edit.insert(0, '%s ')" % way)
+            if way == "app-host":
+                rig.ipc("app-host", "kill", "editor")
+            elif way == "quit":
+                # (what `crit-shell kill` does, by the rig's own pid)
+                rig.probe("Qt.callLater(Qt.quit)")
+                rig.wait_for(lambda: rig.shell_pid() is None, 15, what="the shell gone")
+            else:
+                rig.stop_shell(way)
+            rig.wait_for(lambda: not ground._alive(pid), 10, what="the editor gone (%s)" % way)
+            if way != "app-host":
+                rig.start_shell()
+            assert any(t.startswith(way + " ") for t in _copies(rig)), (way, _copies(rig))
+        # (its window was open: it is started again, for _end to clear)
+        _up(rig)
+    finally:
+        _end(rig)
+
+
+def check_core_crash_leaves_one_editor(rig):
+    """The shell crashes and Quickshell relaunches it in the same process:
+    the editor of the crashed one ends, what was typed that moment in its
+    recovery copy, and the next one is started only when it has gone, a
+    held-up one too; a file opened then goes to the new one."""
+    path, later = _file(rig, "crash.txt"), _file(rig, "later.txt")
+    try:
+        for held in (False, True):
+            for _ in range(4):
+                _, app = _open(rig, path)
+                app.wait_probe("%s?.doc.status ?? ''" % BUF, "ready", 10)
+                old = _pid(rig)
+                if held:
+                    # (its main thread can't end it: its own watch would, and
+                    # stopped, only the new core can)
+                    os.kill(old, signal.SIGSTOP)
+                # (typed at the last moment: the wait for the shell's age is
+                # in _crash)
+                else:
+                    app.probe("(t => { t.interval = 200; t.repeat = true; t.triggered.connect(() => %s.edit.insert(0, 'z')); t.start(); })(root.make('import QtQuick\\nTimer { }'))" % BUF)
+                same = ground._crash(rig)
+                if same:
+                    rig.ipc("editor", "open", later)
+                    while not rig.probe(KEEP + ".pid"):
+                        assert len(_windows(rig)) <= 1
+                        time.sleep(0.02)
+                    assert not ground._alive(old), "a second editor started beside the crashed shell's"
+                elif held:
+                    # (nobody is left to end what we stopped)
+                    os.kill(old, signal.SIGCONT)
+                rig.wait_for(lambda: not ground._alive(old), 10, what="the old editor gone")
+                if same:
+                    break
+            else:
+                raise Skip("Quickshell did not relaunch the shell in four crashes")
+            _, app = _up(rig)
+            assert [w["pid"] for w in _windows(rig)] == [_pid(rig)] != [old]
+            app.wait_probe("%s?.path ?? ''" % BUF, later, 15)
+            if not held:
+                (copy,) = [t for t in _copies(rig) if t.startswith("zzzz")]
+                _open(rig, path)
+                app.wait_probe("%s.edit.text" % BUF, copy, 10)
+                app.probe("%s.save(%s)" % (PANE, BUF))
+    finally:
+        _end(rig)
+
+
+def check_what_it_starts_is_no_editor(rig):
+    """The vty and a program started from the tree have nothing in their
+    environment of what the editor's process is, and `crit-shell app editor`
+    typed there says it is the shell's to start and ends: the window, and
+    the core's line to it, stay the one editor's."""
+    path = _file(rig, "own.txt")
+    outs = [os.path.join(rig.dir, n) for n in ("vty-env", "vty-said", "away-env", "away-said")]
+    try:
+        _, app = _open(rig, path)
+        pid = _pid(rig)
+        app.probe("(Procedures.pane.vty.open = true)")
+        app.wait_probe("root.find(Procedures.pane, 'name', 'Terminal')?.running ?? false", True, 15)
+        app.wait_probe("Procedures.pane.busy()", False, 15)
+        x, y, w, h = _windows(rig)[0]["rect"]
+        rig.click(x + w // 2, y + h - 100)
+        rig.settle(0.5)
+        script = os.path.join(rig.dir, "try.sh")
+        with open(script, "w") as f:
+            f.write('env > "$1"\n"%s" app editor > "$2.part" 2>&1\necho "ended $?" >> "$2.part"\nmv "$2.part" "$2"\n' % rig.wrapper)
+        rig.type("sh %s %s %s" % (script, outs[0], outs[1]), enter=True)
+        rig.write_config({"launcher": {"terminal": ["sh", script, outs[2], outs[3]]}})
+        app.wait_probe("Config.launcher.terminal.length", 4)
+        app.probe("Files.terminal(%s)" % json.dumps(rig.home))
+        for env, said in (outs[:2], outs[2:]):
+            rig.wait_for(lambda: os.path.exists(said), 30, what=said)
+            with open(env) as f:
+                names = {line.partition("=")[0] for line in f}
+            assert "PATH" in names and not names & {"CRITICALITY_CORE", "CRITICALITY_GIVEN", "CRITICALITY_ROLE", "CRITICALITY_APP", "QS_DISABLE_CRASH_HANDLER"}, (env, names)
+            with open(said) as f:
+                text = f.read()
+            assert "the shell's to start" in text and text.endswith("ended 1\n"), (said, text[-2000:])
+        assert [w["pid"] for w in _windows(rig)] == [pid] == [_pid(rig)]
+        _hide(rig)
+        assert ground._alive(pid)
+    finally:
+        rig.write_config({"launcher": {"terminal": []}})
+        _end(rig)
+
+
 def check_a_program_in_the_vty_holds_it(rig):
     """Hidden past windows.keepAlive with a program running in the vty, it
     stays till that is done (it looks again every ten seconds)."""
@@ -358,6 +476,76 @@ def check_a_program_in_the_vty_holds_it(rig):
         assert _pid(rig) == pid, "ended with a program running in the vty"
         rig.wait_probe(KEEP + ".pid", 0, 25)
     finally:
+        _end(rig)
+
+
+# ---- the tree's jobs ---------------------------------------------------------------
+
+
+def check_a_name_taken_is_asked_about_there(rig):
+    """A paste in the tree onto a name that is taken asks in the editor's
+    window; the answer lets it and the job behind it go. Asked over somebody
+    typing, the keys answer only once they have rested. The line under the
+    tree cancels a job, and undoes one; a failure is not said to be in a job
+    list the editor has not got."""
+    src, taken = _file(rig, "clash/a/x.txt", "AAA\n"), _file(rig, "clash/b/x.txt", "BBB\n")
+    top, there = os.path.dirname(os.path.dirname(src)), os.path.dirname(taken)
+    asks = "root.find(Procedures.pane, 'objectName', 'editorClash')?.item"
+    strip = "root.find(Procedures.pane, 'objectName', 'editorJobs')"
+
+    def text(p):
+        with open(p) as f:
+            return f.read()
+
+    def paste():
+        app.probe("(Files.copy([%s], false), Files.paste(%s))" % (json.dumps(src), json.dumps(there)))
+        app.wait_probe("%s?.open ?? false" % asks, True, 10)
+
+    try:
+        _, app = _open(rig, taken)
+        rig.ipc("editor", "open", top)
+        app.wait_probe("Procedures.root", top, 10)
+        # from the tree: B, keep both, and the folder made behind it
+        app.probe("Procedures.pane.showTree()")
+        app.probe("Procedures.pane.focusSide()")
+        paste()
+        app.probe("Files.mkdir(%s, 'behind')" % json.dumps(there))
+        app.wait_probe("Files.ops.pending", 1, 10)
+        assert rig.probe("Files.ops.question.id === undefined") is True
+        rig.settle(0.3)
+        rig.key("b")
+        rig.wait_for(lambda: os.path.isdir(os.path.join(there, "behind")), 10, what="the job behind it")
+        assert text(os.path.join(there, "x (2).txt")) == "AAA\n" and text(taken) == "BBB\n"
+        app.wait_probe("Files.busy", "", 10)
+        # over typing: R is a letter of a word, then an answer
+        app.probe("Procedures.pane.focusEditor()")
+        paste()
+        rig.type("rrr")
+        time.sleep(0.3)
+        assert app.probe("%s.open" % asks) is True and text(taken) == "BBB\n", "a word typed answered it"
+        time.sleep(1)
+        rig.key("r")
+        rig.wait_for(lambda: text(taken) == "AAA\n", 10, what="replaced")
+        # the line under the tree: cancelled there
+        paste()
+        app.wait_probe("%s?.busy ?? false" % strip, True, 5)
+        app.probe("root.find(%s, 'objectName', 'editorJobKey').clicked()" % strip)
+        app.wait_probe("[Files.busy, %s?.open ?? false]" % asks, ["", False], 10)
+        # and undone
+        app.probe("Files.rename(%s, 'y.txt')" % json.dumps(src))
+        moved = os.path.join(os.path.dirname(src), "y.txt")
+        rig.wait_for(lambda: os.path.exists(moved), 10, what="renamed")
+        app.wait_probe("%s?.shown && !%s.busy" % (strip, strip), True, 10)
+        app.probe("root.find(%s, 'objectName', 'editorJobKey').clicked()" % strip)
+        rig.wait_for(lambda: os.path.exists(src) and not os.path.exists(moved), 10, what="the rename undone")
+        # two that can't be copied
+        rig.probe("(Toasts.toasts = [])")
+        app.probe("Files.transfer(['/nonexistent/1', '/nonexistent/2'], %s, false)" % json.dumps(there))
+        rig.wait_probe("Toasts.toasts.map(t => t.message).join()", lambda m: "and 1 more" in m and "job list" not in m, 10)
+        assert rig.probe("%s === null" % strip.replace("Procedures.pane", "(Procedures.pane ?? null)")) is True
+    finally:
+        rig.probe("(Toasts.toasts = [])")
+        app.probe("Files.copy([], false)")
         _end(rig)
 
 

@@ -34,7 +34,8 @@ comments over their functions:
       words for its own (`ipc show`), so only "crit-shell ipc call --
       <target> show ..." reaches the function.
   R7  Each target is in one group of GROUPS below, in the page's order,
-      unless it is in OFF_PAGE. A target in HAND_KEPT keeps the lines
+      unless it is in OFF_PAGE (OFF_PAGE_CALLS keeps single functions off).
+      A target in HAND_KEPT keeps the lines
       written on the page by hand (see there): they must name every
       function of its handler, and every call they show (and every
       camelCase word on them) must be a function it has.
@@ -69,9 +70,11 @@ SOURCES = ("shell.qml", "services", "modules", "components", "config")
 APPS = "services/ShellApps.qml"
 
 # the rig's own probe (modules/rig/RigProbe.qml), made only in a rig, and
-# the two ends of an app process's line to the core (services/CoreLink.qml,
-# services/AppProcesses.qml; its status, stop and kill are in the manual)
-OFF_PAGE = {"rig", "app", "app-host"}
+# the app's end of an app process's line to the core (services/CoreLink.qml)
+OFF_PAGE = {"rig", "app"}
+# single functions kept off it: the core's end of that line, which only an
+# app can use (services/AppProcesses.qml)
+OFF_PAGE_CALLS = {("app-host", "say")}
 # Targets whose lines on the page are written by hand, not made from
 # comments: the assistant's two (their handlers are in services/ShellState.qml),
 # left as they are while the assistant branch (workflow-eta) is open, so
@@ -108,7 +111,7 @@ GROUPS = [
                            "shiftlog", "files", "editor", "diff", "reader", "mimic", "instruments", "alarm", "session", "vpn",
                            "tablet", "charge", "power"]),
     ("Alarms, messages and sounds", ["alarms", "lamps", "toast", "sounds"]),
-    ("The log", ["log"]),
+    ("The log and the app processes", ["log", "app-host"]),
 ]
 
 HEADING = re.compile(r"^[A-Z][A-Z ']*$")
@@ -395,12 +398,17 @@ def make_page(text, handlers):
     first, end = span
     old = lines[first:end]
     by_target = {}
+    unknown = set(OFF_PAGE_CALLS)
     for h in handlers:
+        unknown -= {(h.target, fn.name) for fn in h.fns}
+        h = Handler(h.target, h.file, h.line, [fn for fn in h.fns if (h.target, fn.name) not in OFF_PAGE_CALLS])
         if h.target in by_target:
             other = by_target[h.target]
             problem(f"{h.file}:{h.line}: a second IpcHandler for {h.target} (the first: {other.file}:{other.line})")
             continue
         by_target[h.target] = h
+    for t, name in sorted(unknown):
+        problem(f"tools/check-ipc.py: OFF_PAGE_CALLS names {t} {name}, which no IpcHandler has")
     grouped = {}
     for group, targets in GROUPS:
         for t in targets:

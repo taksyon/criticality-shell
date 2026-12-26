@@ -30,23 +30,23 @@ import qs.config
 //   toast {...}           a toast to raise
 //   open {app}            another app to open, by its key
 // and any other word goes to the app's entry (ShellApp.hears).
-// Told by the core (`crit-shell app <name> ipc call app say`):
+// Told by the core (`crit-shell app <name> ipc --pid <pid> call app say`):
 //   show {turn, w, h}, hide, and any other word as `asked`.
+//
+// It ends with the core, a crash of the core's too, and by SIGTERM, both by
+// `ending` first (the plugin's AppLine sees them).
 Singleton {
     id: root
 
-    // started by the core; by hand (`crit-shell app <name>`) an app is on
-    // its own: it tells nobody, and its window shut ends it
-    readonly property bool supervised: (Quickshell.env("CRITICALITY_CORE") ?? "") !== ""
-    // what the core gave as it started this: {title, turn, w, h, again}
-    // (again: this core has had one of it before)
-    readonly property var given: {
-        try {
-            return JSON.parse(Quickshell.env("CRITICALITY_GIVEN") || "{}") ?? {};
-        } catch (e) {
-            return {};
-        }
-    }
+    // what the core gave as it started this: {core, title, turn, w, h,
+    // again} (core: its pid; again: it has had one of these before). It
+    // comes down a pipe, not in the environment, which whatever is started
+    // from here would inherit
+    readonly property var given: AppLine.begin()
+    // started by the core; by hand (`crit-shell app <name>`, from a terminal
+    // in the shell too) an app is on its own: it tells nobody, and its
+    // window shut ends it
+    readonly property bool supervised: (given.core ?? 0) > 0
     // the window's title, by which the core and Hyprland know it
     readonly property string title: given.title || Role.name
     // the window is to be on show
@@ -64,11 +64,28 @@ Singleton {
     signal asked(string what, var data)
     // about to be shown at that size (0: its own first size)
     signal showing(real w, real h)
-    // about to end by itself: what waits to be written is written now
+    // about to end, by itself or with the core: what waits to be written is
+    // written now
     signal ending
+    property bool leaving: false
+    function leave(): void {
+        if (leaving)
+            return;
+        // (the window going now was not shut by anybody)
+        leaving = true;
+        ending();
+        Qt.quit();
+    }
+    Connections {
+        target: AppLine
+
+        function onEnded(): void {
+            root.leave();
+        }
+    }
 
     function tell(what: string, data: var): void {
-        if (supervised)
+        if (supervised && !leaving)
             queue.send({
                 app: Role.name,
                 pid: Quickshell.processId,
@@ -124,8 +141,7 @@ Singleton {
             askAgain.restart();
             return;
         }
-        ending();
-        Qt.quit();
+        leave();
     }
     Timer {
         interval: Math.max(0, Config.windows.keepAlive) * 60000
@@ -139,15 +155,21 @@ Singleton {
         onTriggered: root.finish()
     }
 
+    // how the core's answer to an app that is not its own begins
+    // (services/AppProcesses.qml)
+    readonly property string stranger: "not an app of this shell's"
+
     IpcQueue {
         id: queue
 
-        to: [Quickshell.env("CRITICALITY_COMMAND") || "crit-shell", "ipc", "call", "app-host", "say"]
-        onRefused: m => {
-            Logger.warn("apps", `the core did not take "${m.what}" from ${Role.name}`);
-            // no core to belong to
-            if (m.what === "up" && !root.unsaved)
-                Qt.quit();
+        to: [Quickshell.env("CRITICALITY_COMMAND") || "crit-shell", "ipc", "--pid", String(root.given.core ?? 0), "call", "app-host", "say"]
+        onRefused: (m, words) => {
+            Logger.warn("apps", `the core did not take "${m.what}" from ${Role.name}${words ? ": " + words : ""}`);
+            // no core to belong to, or one that has another in its place
+            if (m.what === "up" || words.startsWith(root.stranger)) {
+                Logger.error("apps", `${Role.name} ends: ${words || "no shell answers it"}`);
+                root.leave();
+            }
         }
     }
 

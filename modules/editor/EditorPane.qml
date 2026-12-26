@@ -391,6 +391,11 @@ FocusScope {
     }
     // where the keys go when the pane comes up, or a prompt goes
     function focusEditor(): void {
+        // (a name taken is being asked about, over it all)
+        if (clash.item?.open) {
+            clash.item.takeKeys();
+            return;
+        }
         if (asking !== "")
             prompt.ready();
         else if (term)
@@ -1883,8 +1888,11 @@ FocusScope {
         function onRootChanged(): void {
             pane.keep();
         }
-        // the editor's process is to end: the session as it is now
+        // the editor's process is to end: the edits not in their recovery
+        // copies yet, and the session as it is now
         function onSettling(): void {
+            for (const b of pane.buffers)
+                b.doc.settle();
             keepTimer.stop();
             if (pane.restored)
                 pane.remember();
@@ -2421,7 +2429,7 @@ FocusScope {
                 x: 1
                 y: 1
                 width: body.treeRoom - 2
-                height: parent.height - 2
+                height: jobStrip.y - 1
                 pane: pane
                 root: Procedures.root || Files.home
                 active: (pane.term ?? pane.buffer)?.path ?? ""
@@ -2437,10 +2445,19 @@ FocusScope {
                 x: 1
                 y: 1
                 width: body.treeRoom - 2
-                height: parent.height - 2
+                height: jobStrip.y - 1
                 pane: pane
                 root: Procedures.root || Files.home
                 onOpenAt: (path, line, column) => pane.open(path, line, column)
+            }
+            JobStrip {
+                id: jobStrip
+
+                objectName: "editorJobs"
+                x: 1
+                y: parent.height - 1 - height
+                width: body.treeRoom - 2
+                onDone: pane.focusSide()
             }
         }
         // drag for a wider tree
@@ -2706,6 +2723,31 @@ FocusScope {
         buffer: pane.asking !== "" ? pane.askBuffer : pane.buffer
         onAnswered: (what, choice, text) => pane.answered(what, choice, text)
         onCancelled: pane.unask()
+    }
+
+    // a name the tree's job is about to use is taken: asked here while the
+    // editor is a process of its own. (In the core it is Fuel handling's
+    // window that asks, for every job.)
+    Loader {
+        id: clash
+
+        objectName: "editorClash"
+        anchors.fill: parent
+        z: 20
+        active: Role.app
+
+        sourceComponent: ClashPrompt {
+            quiet: tree.activeFocus ? 0 : 700
+            fmt: QtObject {
+                function shortDir(p: string): string {
+                    return Procedures.tilde(p);
+                }
+                function size(n: real): string {
+                    return Files.size(n);
+                }
+            }
+            onAnswered: pane.focusSide()
+        }
     }
 
     // a buffer, made by open()

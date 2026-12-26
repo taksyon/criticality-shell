@@ -45,7 +45,8 @@ bool blank(const VTermScreenCell &c)
 
 // The environment for the program: the shell's own, as a terminal's. The
 // shell's wrapper puts its QML plugin first on the import paths, which is
-// nothing a program started here should inherit.
+// nothing a program started here should inherit; nor what the root file says
+// this process is (config/Role.qml).
 std::vector<std::string> childEnvironment()
 {
     std::vector<std::string> env;
@@ -53,7 +54,8 @@ std::vector<std::string> childEnvironment()
         std::string entry(*e);
         const auto eq = entry.find('=');
         const std::string name = entry.substr(0, eq);
-        if (name == "TERM" || name == "COLORTERM" || name == "TERM_PROGRAM" || name == "COLUMNS" || name == "LINES")
+        if (name == "TERM" || name == "COLORTERM" || name == "TERM_PROGRAM" || name == "COLUMNS" || name == "LINES"
+            || name == "CRITICALITY_ROLE" || name == "CRITICALITY_APP")
             continue;
         if (name == "QML_IMPORT_PATH" || name == "QML2_IMPORT_PATH") {
             std::string kept;

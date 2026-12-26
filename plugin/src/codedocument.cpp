@@ -314,12 +314,7 @@ CodeDocument::CodeDocument(QObject *parent) : QObject(parent)
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_diskTimer.start(); });
     // quitting inside the two seconds still leaves a copy (while the
     // TextEdit's document is still there to read)
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
-        if (m_backupTimer.isActive()) {
-            m_backupTimer.stop();
-            writeBackup();
-        }
-    });
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &CodeDocument::settle);
 }
 
 CodeDocument::~CodeDocument()
@@ -1368,6 +1363,14 @@ void CodeDocument::writeBackup()
     out.write("\n");
     out.write(text().toUtf8());
     out.commit();
+}
+
+void CodeDocument::settle()
+{
+    if (m_backupTimer.isActive()) {
+        m_backupTimer.stop();
+        writeBackup();
+    }
 }
 
 void CodeDocument::removeBackup()

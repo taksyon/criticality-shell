@@ -15,6 +15,9 @@ import qs.modules.settings
 // it opens, the choice that loses nothing. The job waits; the rest of the
 // shell does not. Closing the window leaves the question standing: it is
 // here again when the window comes back.
+// The editor's window has one too, while it is a process of its own: the
+// jobs of its tree are its own then, and only it can be asked
+// (EditorPane.qml).
 Item {
     id: root
 
@@ -23,6 +26,10 @@ Item {
     property bool all: false
     // a size and a date, formatted the way the panes do
     required property var fmt
+    // It comes up over somebody typing: the keys are taken but mean nothing
+    // until they have rested this long (ms), or the next letter of a word
+    // would answer. 0: they were on the files already
+    property int quiet: 0
 
     signal answered
 
@@ -30,13 +37,27 @@ Item {
     onOpenChanged: {
         if (open) {
             all = false;
-            bothKey.forceActiveFocus();
+            takeKeys();
             Sounds.play("tick");
         }
     }
     // a question still standing as the window opens again
     Component.onCompleted: if (open)
-        Qt.callLater(() => bothKey.forceActiveFocus())
+        Qt.callLater(takeKeys)
+    function takeKeys(): void {
+        if (quiet > 0) {
+            still.interval = quiet;
+            still.restart();
+            forceActiveFocus();
+        } else
+            bothKey.forceActiveFocus();
+    }
+    Timer {
+        id: still
+
+        onTriggered: if (root.activeFocus)
+            bothKey.forceActiveFocus()
+    }
     function answer(choice: string): void {
         if (!open)
             return;
@@ -49,6 +70,11 @@ Item {
     }
     Keys.onPressed: event => {
         const k = event.key;
+        if (still.running) {
+            still.restart();
+            event.accepted = true;
+            return;
+        }
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             return;
         if (k === Qt.Key_R)

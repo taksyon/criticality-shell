@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 from rig import REPO, Rig, Skip, netns_prefix, static, tool
 
@@ -160,6 +161,43 @@ def _stamps(rig):
                 st = os.lstat(path)
                 out[os.path.relpath(path, rig.dir)] = (st.st_mtime_ns, st.st_size)
     return out
+
+
+def _crash(rig):
+    """SIGSEGV to the rig's own shell, old enough for Quickshell to relaunch
+    it, and the relaunched one, in the same pid, answering. What was done to
+    the shell by the probe is gone with it. Now and then the relaunched one
+    reads an empty note of what it was and ends (its crash reporter reads
+    the same file at the same moment); kept to one processor the two hardly
+    ever meet, and when they do the shell is started afresh and False
+    returned."""
+    pid = rig.shell_pid()
+    with open("/proc/%d/stat" % pid) as f:
+        began = int(f.read().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")
+    with open("/proc/uptime") as f:
+        age = float(f.read().split()[0]) - began
+    # (the launch it counts from is a moment after the process's start)
+    time.sleep(max(0, 12 - age))
+    mark = rig.mark()
+    cpus = os.sched_getaffinity(pid)
+    os.sched_setaffinity(pid, {min(cpus)})
+    os.kill(pid, signal.SIGSEGV)
+    rig.wait_for(lambda: "Quickshell has been restarted" in rig.log(mark) or rig.shell_pid() is None, 30, what="the crash dealt with")
+    try:
+        rig.wait_for(lambda: "Configuration Loaded" in rig.log(mark) or rig.shell_pid() is None, 40, what="the shell relaunched")
+    finally:
+        if rig.shell_pid():
+            for task in os.listdir("/proc/%d/task" % pid):
+                try:
+                    os.sched_setaffinity(int(task), cpus)
+                except OSError:
+                    pass
+    if rig.shell_pid() is None:
+        rig.start_shell()
+        return False
+    rig.wait_ready()
+    assert rig.shell_pid() == pid
+    return True
 
 
 # ---- every app's folder (static) ----------------------------------------------
@@ -571,7 +609,17 @@ def check_idle_it_ends_but_not_with_unsaved_work(rig):
 
 def check_app_goes_with_its_core(rig):
     """However the core ends, stopped or killed outright, its app goes with
-    it: nothing of the old build is left for the new one to meet."""
+    it: nothing of the old build is left for the new one to meet. The end
+    of the pipe the core holds is enough by itself: it is all an app sees of
+    a core that is relaunched in its own process."""
+    _move(rig)
+    _open(rig)
+    pid = _pid(rig)
+    rig.probe("(%s.child.stdinEnabled = false)" % KEEP)
+    # (well before its own watch would end it, 2.5 s on)
+    rig.wait_for(lambda: not _alive(pid), 2, what="the app gone with the pipe")
+    rig.wait_for(lambda: _pid(rig) not in (0, pid), 10, what="the app started again")
+    _shut(rig)
     for sig in ("TERM", "KILL"):
         _move(rig)
         _open(rig)
@@ -582,6 +630,48 @@ def check_app_goes_with_its_core(rig):
         finally:
             rig.start_shell()
     assert not _windows(rig)
+
+
+def check_a_stranger_is_told_and_ends(rig):
+    """A message of an app that is not the core's own is answered with why,
+    and does nothing; an app that has such an answer ends by itself, even
+    one the core's own process started, and says why in its log."""
+    _move(rig)
+    try:
+        _open(rig)
+        pid = _pid(rig)
+        word = quote(json.dumps({"app": APP, "pid": rig.shell_pid(), "what": "closed", "data": {"turn": rig.probe(KEEP + ".turn")}}), safe="")
+        assert rig.ipc("app-host", "say", word).startswith("not an app of this shell's: grapher")
+        assert rig.probe(ENTRY + ".isOpen") is True
+        qml = "import Quickshell.Io\nProcess { property int code: -1; property string said: ''; command: %s; stdinEnabled: true; running: true; stderr: StdioCollector { onStreamFinished: said = text }" % json.dumps([rig.wrapper, "app", APP])
+        qml += " onStarted: write(JSON.stringify({ core: %d, turn: 1, title: 'A stranger' }) + '\\n'); onExited: c => code = c }" % rig.shell_pid()
+        rig.probe("(root.make(%s), 0)" % json.dumps(qml))
+        rig.wait_probe("root.made[root.made.length - 1].code", 0, 30)
+        said = rig.probe("root.made[root.made.length - 1].said")
+        assert "grapher ends: not an app of this shell's" in said, said[-2000:]
+        assert _pid(rig) == pid and [w["pid"] for w in _windows(rig)] == [pid]
+    finally:
+        _shut(rig)
+
+
+def check_a_message_that_cant_go_holds_up_nothing(rig):
+    """A message too long for a command line, or a call that can't be
+    started, is given up, and the ones behind it go."""
+    app = _move(rig)
+    try:
+        _open(rig)
+        app.probe("CoreLink.tell('toast', { title: 'big', message: '/'.repeat(60000) })")
+        rig.swaymsg("[pid=%d] kill" % _pid(rig))
+        rig.wait_probe("ShellState.grapherOpen", False, 10)
+        app.probe("Toasts.show('Pages', '/'.repeat(60000), '', 'info', -1, '')")
+        rig.wait_probe("Toasts.toasts.some(t => t.title === 'Pages')", True, 10)
+        rig.probe("Toasts.dismissTitled('Pages')")
+        # (a program that is not there never starts, so it never exits)
+        rig.probe("(q => { q.refused.connect(m => q.lost = [...q.lost, m.n]); q.send({ n: 1 }); q.send({ n: 2 }); })(root.make('import qs.services\\nIpcQueue { property var lost: []; to: [\"/nonexistent/program\"] }'))")
+        rig.wait_probe("root.made[root.made.length - 1].lost", [1, 2], 10)
+        assert rig.probe("root.made[root.made.length - 1].count") == 0
+    finally:
+        _shut(rig)
 
 
 def check_core_knows_its_window_in_hyprland(rig):

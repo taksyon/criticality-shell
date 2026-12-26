@@ -4025,42 +4025,6 @@ locked plate stays out through a click elsewhere, and the bench with it;
 the click only takes the keyboard away. Nothing in it is lost: the editor
 is put away as the window puts it away.
 
-### The editor in a process of its own
-
-With `editor.ownProcess` on (Settings, Text editor, "In its own process";
-off by default while it is new) the editor runs beside the shell instead
-of in it. A big file, a slow language server's answer or a crash in the
-editor then can't hold up or take down the bar, and its memory is given
-back a while after you close it. The setting is read as the shell starts,
-so turning it on or off waits for the next restart; the files, the session
-and the trusted folders are the same either way.
-
-Every way to open a file goes there: Fuel handling, the launcher, the
-rack, links in the assistant's replies, the shortcuts and `crit-shell ipc
-call editor`. What differs:
-
-- There is no [bench](#the-bench), as another process's editor can't be
-  shown inside the assistant's plate or window. The EDITOR keys,
-  `criticality:editorBench` and `editor bench` open the editor's window.
-- The first opening is slower (the process starts: about 0.4 s against
-  0.2 s), the next ones quicker (about 0.1 s). While it is loaded it takes
-  about 180 MB, where the editor in the shell adds 80 to 100 MB.
-- Closed, it is hidden with everything in it, as ever. After
-  `windows.keepAlive` minutes (60) it ends, and the next opening brings the
-  session back: the files, your place in them, the tree and the vty, but not
-  the undo history or the vty's old shell. It never ends by itself with an
-  unsaved edit, with a program running in the vty, with a file open in nvim
-  or another engine, or while it is moving files.
-- If it crashes with its window open it is started again, with its files
-  and, with `editor.recovery`, the unsaved edits up to two seconds before.
-  A restart of the shell ends it, as it does the editor in the shell: the
-  recovery copies hold your edits.
-
-`crit-shell ipc call app-host status` says whether it is running and has
-unsaved work, `crit-shell ipc call app-host stop editor` ends it (not with
-unsaved work; `app-host kill editor` does, whatever it holds), and
-`crit-shell app editor log` is its log.
-
 The keys go to the bench while you work in it, and back to the assistant
 when you click its plate; a click anywhere on the bench brings them back.
 The editor's own keys work there as in the window, F4, Ctrl+`,
@@ -4498,6 +4462,49 @@ and Ctrl+Shift+V copy and paste as in the terminal tray. FIND, FORMAT,
 FAULTS and the status strip are the built-in editor's and do nothing for
 these tabs: nvim has its own. An engine that isn't installed (not on
 `PATH`) is said once, and files open in the built-in editor instead.
+
+### The editor in a process of its own
+
+With `editor.ownProcess` on (Settings, Text editor, "In its own process";
+off by default while it is new) the editor runs beside the shell instead
+of in it. A big file, a slow language server's answer or a crash in the
+editor then can't hold up or take down the bar, and its memory is given
+back a while after you close it. The setting is read as the shell starts,
+so turning it on or off waits for the next restart; the files, the session
+and the trusted folders are the same either way.
+
+Every way to open a file goes there: Fuel handling, the launcher, the
+rack, links in the assistant's replies, the shortcuts and `crit-shell ipc
+call editor`. What differs:
+
+- There is no [bench](#the-bench), as another process's editor can't be
+  shown inside the assistant's plate or window. The EDITOR keys,
+  `criticality:editorBench` and `editor bench` open the editor's window.
+- The first opening is slower (the process starts: about 0.4 s against
+  0.2 s), the next ones quicker (about 0.1 s). While it is loaded it takes
+  about 180 MB, where the editor in the shell adds 80 to 100 MB.
+- Closed, it is hidden with everything in it, as ever. After
+  `windows.keepAlive` minutes (60) it ends, and the next opening brings the
+  session back: the files, your place in them, the tree and the vty, but not
+  the undo history or the vty's old shell. It never ends by itself with an
+  unsaved edit, with a program running in the vty, with a file open in nvim
+  or another engine, or while it is moving files.
+- If it crashes with its window open it is started again, with its files
+  and, with `editor.recovery`, the unsaved edits up to two seconds before.
+- A restart of the shell ends it, and so does a crash of the shell: with
+  `editor.recovery` it writes the recovery copies of your unsaved edits
+  first, and the editor you open next has them.
+- Files copied, moved and trashed in its tree are its own jobs, not Fuel
+  handling's: a name that is already taken is asked about in the editor's
+  window, and the line under the tree says what the job is doing, with
+  CANCEL while it runs and UNDO after. They are not in Fuel handling's job
+  list, and its UNDO does not take them back.
+
+`crit-shell ipc call app-host status` says whether it is running and has
+unsaved work, `crit-shell ipc call app-host stop editor` ends it (not with
+unsaved work; `app-host kill editor` does, whatever it holds), and
+`crit-shell app editor log` is its log. Only the shell can start it:
+`crit-shell app editor` in a terminal says so and ends.
 
 ## Timer and stopwatch
 

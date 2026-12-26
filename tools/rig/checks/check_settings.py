@@ -36,10 +36,12 @@ UNDO_BUTTON = (24, 44)
 CLICK_TO_OPEN_SWITCH = (463, 265)
 
 # IPC targets of the QML that docs/crit-shell.txt does not list: the rig's
-# own probe (modules/rig/RigProbe.qml), not in a normal session, and the two
-# ends of an app process's line to the core. The page's list is made by
-# tools/check-ipc.py, which keeps the same out (OFF_PAGE).
-IPC_PERMANENT = ("rig", "app", "app-host")
+# own probe (modules/rig/RigProbe.qml), not in a normal session, and the
+# app's end of an app process's line to the core; and the one function that
+# is the core's end of it. The page's list is made by tools/check-ipc.py,
+# which keeps the same out (OFF_PAGE, OFF_PAGE_CALLS).
+IPC_PERMANENT = ("rig", "app")
+IPC_PERMANENT_CALLS = (("app-host", "say"),)
 
 # Files whose first line (after a shebang) is not the comment with their
 # path. None on HEAD.
@@ -967,16 +969,16 @@ def ipc_gaps():
 @static
 def check_ipc_is_documented():
     """Every IpcHandler target and function of the QML is in
-    docs/crit-shell.txt (but those kept off it, IPC_PERMANENT), and the page
-    names no target the QML lacks."""
+    docs/crit-shell.txt (but those kept off it, IPC_PERMANENT and
+    IPC_PERMANENT_CALLS), and the page names no target the QML lacks."""
     handlers, docs, targets, functions = ipc_gaps()
     new_targets = ["%s (%s)" % (t, handlers[t]["file"]) for t in targets if t not in IPC_PERMANENT]
     assert not new_targets, "IPC targets missing from docs/crit-shell.txt: " + ", ".join(new_targets)
-    new_functions = ["%s %s (%s)" % (t, fn, handlers[t]["file"]) for t, fn in functions]
+    new_functions = ["%s %s (%s)" % (t, fn, handlers[t]["file"]) for t, fn in functions if (t, fn) not in IPC_PERMANENT_CALLS]
     assert not new_functions, "IPC functions missing from docs/crit-shell.txt: " + ", ".join(new_functions)
     gone = sorted(t for t in docs if t not in handlers)
     assert not gone, "docs/crit-shell.txt lists targets the QML does not have: " + ", ".join(gone)
-    shown = sorted(t for t in IPC_PERMANENT if t in docs)
+    shown = sorted(t for t in IPC_PERMANENT if t in docs) + ["%s %s" % c for c in IPC_PERMANENT_CALLS if c not in functions]
     assert not shown, "docs/crit-shell.txt lists a target kept off it: " + ", ".join(shown)
 
 

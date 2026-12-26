@@ -22,6 +22,7 @@ the shell's own grapher is in the core. Only the big windows are to move
 | `apps/common/` | Thin stand-ins for services that are the core's |
 | `config/Role.qml` | `Role.app`, `Role.core`, `Role.name`: what this process is |
 | `services/CoreLink.qml` | The app's end of its line to the core |
+| `plugin/src/appline.h` | `AppLine`: the pipe from the core an app hears its first word by and ends by, and the core's wait for one left from a crash |
 | `services/AppProcess.qml` | The core's keeper of one app; `services/AppProcesses.qml` has them all |
 | `services/IpcQueue.qml` | Messages one at a time, in order, over Quickshell's IPC (both ends use it) |
 | `ShellApp.process`, `ShellApp.hears` | The entry's app root, and what it does with the app's own words |
@@ -87,31 +88,70 @@ PSS. `check_app_memory_and_start` prints these numbers on each run.
   then). `CoreLink.ending` is the moment to write what waits. One started
   after another in the same core is told so (`CoreLink.given.again`).
 - `app-host stop NAME` refuses one with unsaved work; `app-host kill NAME`
-  does not, and is for one that does not answer.
+  does not, and is for one that does not answer. Both are a SIGTERM.
 - It dies with its window open: started again after 0.25 s, 0.5 s, 0.75 s.
   A fourth death within a minute leaves it shut, with a toast. Quickshell's
-  own relaunch after a crash is off in it (`QS_DISABLE_CRASH_HANDLER`), or
-  there would be two. It dies hidden: nothing, until it is next opened.
-- It never outlives the core: it is the core's child and `setpriv
-  --pdeathsig TERM` ends it when the core goes, by a crash too. So the
+  own relaunch after a crash is off in it (`AppLine.begin` takes its
+  handlers off), or there would be two. It dies hidden: nothing, until it is next opened.
+- It never outlives the core (the next section). So the
   restart key, `crit-shell-restart` and a rebuild's restart bring the apps
   back on the new build with no code of their own: the core puts its open
   windows up again (`Windows.begin()`) and that starts them. The kill and
   restart keys and `hypr/restart.sh` also look for stray apps (shell IDs
   `criticality-<name>`, paths under `share/criticality-shell/apps/`), and
   wait for them to be gone.
-- A stop of the core is as sudden for the app as it is for the core
-  itself: Quickshell has no handler for SIGTERM. An app with unsaved work
-  must keep it on disk as it goes, as the editor does.
+
+## However the core goes
+
+Two of an app on the same files is text lost, so an app must be gone
+before the next core starts one. The plugin's `AppLine`
+(`plugin/src/appline.h`) has the system's part of it:
+
+- **The core dies** (stopped, killed, a crash it is not relaunched from):
+  the app is its child, and `setpriv --pdeathsig TERM` sends it SIGTERM.
+- **The core crashes and Quickshell relaunches it.** That is an exec in the
+  same pid: no parent died, no death signal comes, and the app is still its
+  child. But the app's stdin is a pipe whose other end the core holds, and
+  that end closes on exec. (Quickshell does this only for a shell ten
+  seconds old, and not always: its crash reporter reads the same file at
+  the same time, and now and then the relaunched shell finds it empty and
+  ends.)
+- **The core quits** (`crit-shell kill`): its `Process` objects would kill
+  what they started outright, so as its root object goes it tells its apps
+  and waits for them (`AppLine.endAppsWith`).
+- **The new core** looks for apps among its own children before it starts
+  any (`AppLine.clear`, `AppProcesses.clear`), tells them to end as well (a
+  core being dumped holds the pipe a while longer), and waits until they
+  have.
+
+SIGTERM and the end of the pipe are the same to an app: `CoreLink.ending`,
+where the root writes what waits (the editor's session and its recovery
+copies: `Procedures.settle`), then it quits. One still there
+after `AppLine.GraceMs` is ended by a thread of its own, whatever its main
+thread is at. Only a SIGKILL of the app itself, or a crash, is sudden, and
+then the recovery copies are at most two seconds old.
 
 ## The line between them
 
-Each finds the other by path (`crit-shell app <name> ipc call app say`,
-`crit-shell ipc call app-host say`), and `CRITICALITY_COMMAND`, which the
-wrapper sets to itself, makes that the `crit-shell` of the same build. The
+The core's first word to an app is a line of JSON on its stdin: its own
+pid, the title, the size. An app is the core's (`CoreLink.supervised`) only
+if that pid is its real parent's. It is not in the environment, as
+whatever the app starts would have it too: Quickshell gives a program it
+starts the environment it was itself started with, and a terminal gives
+its shell the lot. So `crit-shell app editor` typed in the editor's own
+terminal is as much a stranger as from any other.
+
+After that each finds the other by pid (`crit-shell app <name> ipc --pid
+<pid> call app say`, `crit-shell ipc --pid <pid> call app-host say`), not by
+path, where a second one of the same path would hear it instead.
+`CRITICALITY_COMMAND`, which the wrapper sets to itself, makes that the
+`crit-shell` of the same build. The core answers a message of an app that
+is not its own with why, and that app ends. The
 argument is one word of percent-encoded JSON, as Quickshell reads a word
 that starts with a bracket as a list. `ipc call` exits 0 even when the
-other end refused, so anything it prints counts as a failure.
+other end refused, so anything it prints counts as a failure. A message
+that can't be sent at all is given up like one that is not answered, so the
+ones behind it still go.
 
 | Said by the app | What the core does |
 |---|---|
@@ -136,7 +176,8 @@ The core counts an app's window as its own by process: `Hypr.ours(pid)`.
 Ask that, never `Quickshell.processId`, when a window may be an app's.
 
 A message is one word of a command line, 128 KB at most with every `/`
-escaped: whoever sends a list of paths looks first (`Procedures.fits`).
+escaped: `IpcQueue.send` refuses a longer one, and whoever sends a list of
+paths looks first (`Procedures.fits`).
 
 By hand: `crit-shell ipc call app-host status`, `... app-host stop NAME`,
 `crit-shell app NAME log`. `crit-shell app NAME` alone runs an app with no
@@ -206,7 +247,10 @@ shortcut open the window (as the bench always has with the assistant off).
 | `clip`, `textSize` | As above |
 
 `Files.qml` is loaded by both too, for the tree's jobs; its view file and
-its IPC target are cut from the app. `Plant` samples only while the window
+its IPC target are cut from the app. Those jobs are the app's own, and
+Fuel handling knows nothing of them: a name that is taken is asked about in
+the editor's window (`ClashPrompt` in `EditorPane`), and `JobStrip` under
+the tree cancels and undoes them. `Plant` samples only while the window
 is on show, and `apps/common/Pulse.qml` stands in for the ambient tick (the
 core's asks UPower and the idle watch).
 

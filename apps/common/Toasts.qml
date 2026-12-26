@@ -14,7 +14,9 @@ Singleton {
     function show(title: string, message: string, icon: string, level: string, timeout: int, from): QtObject {
         CoreLink.tell("toast", {
             title: title,
-            message: message ?? "",
+            // (no more than a toast can show, and never more than a message
+            // can hold: a language server's error can be pages)
+            message: String(message ?? "").slice(0, 4000),
             icon: icon ?? "",
             level: level ?? "",
             timeout: timeout ?? -1,

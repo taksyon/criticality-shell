@@ -10,11 +10,13 @@ import Criticality
 // the window open, and let go when it ends by itself while hidden
 // (services/CoreLink.qml, windows.keepAlive).
 //
-// It is a child of the core and never outlives it (setpriv --pdeathsig: a
-// core that crashes takes it along too), so whatever restarts the shell, a
-// key, crit-shell-restart, a rebuild, restarts its apps with it, on the new
-// build. Its window is this shell's to every part that asks
-// (Hypr.ours).
+// It is a child of the core and never outlives it, so whatever restarts the
+// shell, a key, crit-shell-restart, a rebuild, restarts its apps with it, on
+// the new build. A death signal (setpriv --pdeathsig) tells it when the core
+// has died, and its stdin, a pipe the core holds, when the core has crashed
+// and been relaunched in the same process, whose child it still is; either
+// way it writes what waits and quits (the plugin's AppLine). Its window is
+// this shell's to every part that asks (Hypr.ours).
 Scope {
     id: root
 
@@ -23,10 +25,14 @@ Scope {
     // how this build is run (AppProcesses, still being made when its
     // keepers are, hands it to them)
     required property list<string> command
+    // nothing of a crashed core's is left to run beside it (AppProcesses)
+    required property bool clear
     readonly property bool wanted: app.isOpen
     // the process, 0 with none (the wrappers exec, so it is Quickshell's
     // own from the start)
     readonly property int pid: run.processId ?? 0
+    // (the rig shuts its pipe, to see it end)
+    readonly property alias child: run
     // it has said it is up: messages go from here
     property bool up: false
     // what its window was last told to be, and which showing that is
@@ -41,6 +47,7 @@ Scope {
     readonly property int mostDeaths: 3
 
     onWantedChanged: follow()
+    onClearChanged: follow()
     Component.onCompleted: follow()
 
     function follow(): void {
@@ -53,7 +60,7 @@ Scope {
                 });
             }
         } else if (!run.running) {
-            if (!again.running)
+            if (!again.running && clear)
                 start();
         } else if (up && !showing) {
             const s = size();
@@ -80,7 +87,8 @@ Scope {
         });
     }
     // end it, whatever it holds (it is started again if its window is to be
-    // open)
+    // open): it writes what waits and quits, and one that does not answer is
+    // ended by its own watch (AppLine.GraceMs)
     function stop(): void {
         run.signal(15);
     }
@@ -93,6 +101,9 @@ Scope {
 
     // this core has had one of it before
     property bool ran: false
+    // what the one starting is given: its first line on stdin, not its
+    // environment, which all it starts would inherit (AppLine.begin)
+    property var giving: ({})
 
     function start(): void {
         const s = size();
@@ -103,18 +114,13 @@ Scope {
         showing = true;
         turn++;
         run.command = ["setpriv", "--pdeathsig", "TERM", ...command, "app", app.process];
-        run.environment = {
-            CRITICALITY_CORE: String(Quickshell.processId),
-            CRITICALITY_GIVEN: JSON.stringify({
-                title: app.title,
-                turn: turn,
-                w: s[0],
-                h: s[1],
-                again: ran
-            }),
-            // it is started again from here: Quickshell doing so as well,
-            // as it does after a crash, would make two of it
-            QS_DISABLE_CRASH_HANDLER: "1"
+        giving = {
+            core: Quickshell.processId,
+            title: app.title,
+            turn: turn,
+            w: s[0],
+            h: s[1],
+            again: ran
         };
         ran = true;
         run.running = true;
@@ -193,6 +199,14 @@ Scope {
     Process {
         id: run
 
+        // (held open, and never written to again: its end is the core's)
+        stdinEnabled: true
+        // (a core relaunched after a crash has in its first environment what
+        // its root file's pragma set, and would hand it on)
+        environment: ({
+                CRITICALITY_ROLE: null
+            })
+        onStarted: write(JSON.stringify(root.giving) + "\n")
         onExited: code => root.died(code)
         // (a program that is not there never exits)
         onRunningChanged: if (!running)
@@ -205,12 +219,12 @@ Scope {
     IpcQueue {
         id: queue
 
-        to: [...command, "app", root.app.process, "ipc", "call", "app", "say"]
+        to: [...command, "app", root.app.process, "ipc", "--pid", String(root.pid), "call", "app", "say"]
         held: !root.up
-        onRefused: m => {
-            if (!root.up)
+        onRefused: (m, words) => {
+            Logger.warn("apps", `${root.app.process} did not take "${m.what}"${words ? ": " + words : ""}`);
+            if (!root.up || words !== "")
                 return;
-            Logger.warn("apps", `${root.app.process} did not take "${m.what}"`);
             Toasts.show(root.app.title + " does not answer", `crit-shell ipc call app-host kill ${root.app.process} ends it.`, "error", "warn", -1);
         }
     }

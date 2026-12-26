@@ -114,7 +114,7 @@ ShellRoot {
         // sizes you gave, and a window left open is put up again
         Windows.begin();
         // the apps that run as processes of their own, and their line here
-        AppProcesses.armed;
+        AppProcesses.begin(root);
     }
 
     // The default font is Hack Nerd Font Propo: Hack's fixed-width letters

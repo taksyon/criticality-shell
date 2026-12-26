@@ -8,7 +8,9 @@ import Quickshell
 // app of the shell's run as a Quickshell of its own (apps/<name>/shell.qml,
 // docs/dev/app-processes.md). The root file says which, by a pragma that
 // sets CRITICALITY_ROLE before anything is read, so it can't be started
-// as the wrong one; a program either starts does not inherit it.
+// as the wrong one; a program either starts does not inherit it (Quickshell
+// starts them without its pragmas, the plugin's Terminal and language
+// servers leave it out).
 //
 // An app holds only the services its folder links, so most of the core is
 // not there to be asked. This is for the few files both load: a part of

@@ -50,7 +50,10 @@ APPS IN A PROCESS OF THEIR OWN
         Quickshell on one app of the shell's instead of the whole shell,
         for the apps that run as a process of their own ("log" and "ipc"
         work as they do for the shell). The shell starts and stops them
-        itself, so there is seldom a need. No app has one yet.
+        itself, so there is seldom a need ("app-host" below is the way
+        to end one). The text editor is one, with editor.ownProcess on
+        ("crit-shell app editor log" is its log), and only the shell can
+        start it: by hand it says so and ends.
 
 COMMANDS
     Each is "crit-shell ipc call" and then one of these lines. Every
@@ -584,12 +587,20 @@ COMMANDS
     sounds last <count>         the same, as many as you ask for (up to
                                 80)
 
-  The log
+  The log and the app processes
     log path                    where the log file is
     log tail <lines>            its last lines
     log mark <text>             write a line of your own into it
     log level <name>            how much is logged, such as debug or
                                 info
+    app-host status             the apps that run as a process of their
+                                own, a line each: running or not, on
+                                show or hidden, and with unsaved work
+    app-host stop <name>        end one (editor), but not with unsaved
+                                work; it is started again if its window
+                                is open
+    app-host kill <name>        end one whatever it holds, or if it does
+                                not answer
 
 KEYS
     On Hyprland the shell also answers global shortcuts, named

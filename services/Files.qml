@@ -21,7 +21,8 @@ import qs.config
 // file manager) when it is off.
 //   crit-shell ipc call files toggle | open [dir] | close
 // The editor's own process (editor.ownProcess) loads this too, for its
-// tree's jobs and its clipboard: what the window keeps (files.json) and the
+// tree's jobs (asked about, cancelled and undone in its own window:
+// ClashPrompt, JobStrip) and its clipboard: what the window keeps (files.json) and the
 // IPC target are the core's alone.
 Singleton {
     id: root
@@ -162,6 +163,17 @@ Singleton {
         return p.slice(0, p.lastIndexOf("/")) || "/";
     }
 
+    // a size in bytes, for a readout
+    function size(n: real): string {
+        const u = ["B", "K", "M", "G", "T"];
+        let i = 0;
+        while (n >= 1024 && i < u.length - 1) {
+            n /= 1024;
+            i++;
+        }
+        return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + " " + u[i];
+    }
+
     function copy(paths: var, cut: bool): void {
         clip = {
             paths: paths.slice(),
@@ -246,13 +258,15 @@ Singleton {
                 };
             }
             // one toast a job, naming the first thing that failed; the rest
-            // are in the window's job list
+            // are in the window's job list (the editor's own process has
+            // none, and its jobs are not in the window's)
+            const from = "app:" + (Role.app ? Role.name : "files");
             if (failures.length > 0) {
                 const f = failures[0];
                 const more = failures.length - 1 + (result.moreFailures ?? 0);
-                Toasts.show(words + ": " + (failures.length + (result.moreFailures ?? 0)) + " failed", root.base(f.path) + ": " + f.error + (more > 0 ? " · and " + more + " more, in the job list" : ""), "error", "error", -1, "app:files");
+                Toasts.show(words + ": " + (failures.length + (result.moreFailures ?? 0)) + " failed", root.base(f.path) + ": " + f.error + (more > 0 ? " · and " + more + " more" + (Role.app ? "" : ", in the job list") : ""), "error", "error", -1, from);
             } else if (code === 130)
-                Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1, "app:files");
+                Toasts.show(words + ": cancelled", "Nothing half-done was left behind.", "cancel", "info", -1, from);
             if ((result.noTrash ?? []).length > 0)
                 root.trashRefused(result.noTrash);
             if (["copy", "move", "mkdir", "touch", "rename", "unmove", "restore", "extract", "compress"].includes(kind) && (result.to ?? []).length > 0)

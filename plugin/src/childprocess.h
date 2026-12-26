@@ -17,8 +17,9 @@ namespace criticality {
 // criticality QML module's folders in QML_IMPORT_PATH / QML2_IMPORT_PATH
 // (any entry naming criticality-shell or holding a Criticality/qmldir; a
 // Qt program of another Qt version would trip over them) and the terminal's
-// TERM, COLORTERM, TERM_PROGRAM, COLUMNS and LINES (no tty here). The same
-// rules as the Terminal's childEnvironment().
+// TERM, COLORTERM, TERM_PROGRAM, COLUMNS and LINES (no tty here), and what
+// the root file says this process is (CRITICALITY_ROLE, CRITICALITY_APP).
+// The same rules as the Terminal's childEnvironment().
 QProcessEnvironment scrubbedEnvironment();
 
 // Sets up p so its process dies with the shell, however the shell ends:
