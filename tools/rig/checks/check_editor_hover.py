@@ -424,7 +424,7 @@ def check_hover_card_fits_a_small_window(rig):
             rig.settle(0.5)
             rig.swaymsg('[title="^Procedures$"] resize set 620 460')
             rig.wait_probe(PANE + ".width < 640", True, 5)
-            for word in ("HashMap", "Vec", "drop"):
+            for word in ("HashMap@main", "Vec", "drop"):
                 _word(rig, "rust", word)
                 rig.settle(0.3)
                 got = rig.probe("""(function() {
