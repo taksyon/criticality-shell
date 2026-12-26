@@ -2,7 +2,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Templates as T
 import Quickshell
 import Criticality
 import qs.config
@@ -55,7 +54,9 @@ Item {
     readonly property alias menu: menu
     readonly property alias actions: actions
     // the menu bar is out, beside the header's menu key
-    property bool menuOut: false
+    property alias menuOut: header.menuOut
+    // round it all, as the editor's, so the two headers sit alike
+    readonly property real margin: Tokens.t(14)
     readonly property alias placesView: placesList
     // the sample deck under the places (for the rig to read while it is away)
     readonly property alias deck: deck
@@ -232,94 +233,51 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        // the editor's (EditorPane.qml): the core and the menu key at the
+        // the editor's own (PaneHeader): the core and the menu key at the
         // left, the menu bar sliding out beside it, the name at the right
-        // over the job line, and the line beside them amber while a job
-        // runs. All the window does is in the menus; the keys here are
-        // only for the job: stop it, take it back, the list of jobs.
-        Item {
+        // over the job line (what is running and how far, or what is on the
+        // clipboard, or how the last job went), all amber while a job runs.
+        // All the window does is in the menus; the keys here are only for
+        // the job: stop it, take it back, the list of jobs.
+        PaneHeader {
             id: header
-
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Math.max(Tokens.t(44), title.implicitHeight)
 
             readonly property var job: Files.ops.active
             readonly property bool busy: job.id !== undefined
-            // the menu bar is out and won't fit beside the job keys (a
-            // narrow window): they step aside for it until it goes in
-            readonly property bool crowded: root.menuOut && jobKeys.implicitWidth > 0 && bar.x - menuSlot.x - jobKeys.implicitWidth - Tokens.t(140) < menuBar.implicitWidth
-            // the room the job keys take, beside the menu bar
-            readonly property real keysRoom: !crowded && jobKeys.implicitWidth > 0 ? jobKeys.implicitWidth + Tokens.t(10) : 0
 
-            CoreView {
-                id: core
-
-                width: Tokens.t(40)
-                height: width
-                anchors.verticalCenter: parent.verticalCenter
-                activity: Plant.activity
-                scram: Plant.overTemp
-                showGlow: false
-            }
-            Key {
-                id: menuKey
-
-                objectName: "filesMenuKey"
-                x: core.width + Tokens.t(10)
-                anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.t(34)
-                icon: "menu"
-                iconSize: 18
-                latch: true
-                lit: root.menuOut
-                lamp: Colours.coolant
-                onClicked: {
-                    root.menuOut = !root.menuOut;
-                    if (!root.menuOut)
-                        menuBar.dismissAll();
+            x: root.margin
+            y: root.margin
+            width: parent.width - root.margin * 2
+            height: implicitHeight
+            keyName: "filesMenuKey"
+            title: "FUEL HANDLING"
+            tone: busy ? Colours.hazard : Colours.coolant
+            // whichever is further on: many small files or one big one
+            progress: !busy || !(job.bytesTotal > 0 || job.itemsTotal > 1) ? -1 : Math.max(job.bytesTotal > 0 ? job.bytesDone / job.bytesTotal : 0, job.itemsTotal > 0 ? job.itemsDone / job.itemsTotal : 0)
+            line: {
+                const j = header.job;
+                if (header.busy) {
+                    if (j.state === "waiting")
+                        return j.words + " · waiting for an answer";
+                    let s = j.words + (j.state === "cancelling" ? " · stopping" : "");
+                    if (j.itemsTotal > 1)
+                        s += " · " + j.itemsDone + " of " + j.itemsTotal;
+                    if (j.bytesTotal > 0)
+                        s += " · " + root.here.size(j.bytesDone) + " of " + root.here.size(j.bytesTotal);
+                    if (j.current && j.itemsTotal > 1)
+                        s += " · " + j.current;
+                    if (Files.ops.pending > 0)
+                        s += " · " + Files.ops.pending + " waiting";
+                    return s;
                 }
+                if (Files.clip.paths.length > 0)
+                    return Files.clip.paths.length + (Files.clip.cut ? " CUT" : " COPIED") + " · CTRL+V TO PLACE";
+                const last = Files.ops.log[0];
+                if (last)
+                    return last.words + (last.cancelled ? " · cancelled" : last.failures.length > 0 ? " · " + last.failures.length + " failed" : " · done");
+                return "IDLE";
             }
-            // the menu bar, sliding out to the right of the key (the
-            // title gives way to it, down to t(120))
-            Item {
-                id: menuSlot
-
-                x: menuKey.x + menuKey.width + Tokens.t(6)
-                anchors.verticalCenter: parent.verticalCenter
-                width: root.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, bar.x - x - header.keysRoom - Tokens.t(130))) : 0
-                height: menuBar.implicitHeight
-                clip: true
-                visible: width > 0
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: Tokens.anim.normal
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                FilesMenuBar {
-                    id: menuBar
-
-                    objectName: "filesMenuBar"
-                    width: implicitWidth
-                    actions: root.actions
-                    pane: root.here
-                    onTaken: root.menuOut = false
-                }
-            }
-            // the job's keys, after the menu bar, each only while it has
-            // something to do
-            Row {
-                id: jobKeys
-
-                x: menuSlot.x + menuSlot.width + Tokens.t(10)
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !header.crowded
-                spacing: Tokens.t(6)
-
+            keys: [
                 SetButton {
                     visible: header.busy
                     glyph: "cancel"
@@ -332,7 +290,7 @@ Item {
                         Files.ops.cancel(header.job.id);
                         root.here.focusView();
                     }
-                }
+                },
                 SetButton {
                     visible: !header.busy && Files.ops.undoWords !== ""
                     glyph: "undo"
@@ -344,7 +302,7 @@ Item {
                         Files.undo();
                         root.here.focusView();
                     }
-                }
+                },
                 SetButton {
                     visible: Files.ops.log.length > 0
                     glyph: "list"
@@ -354,86 +312,16 @@ Item {
                     tone: Files.ops.log.length > 0 && Files.ops.log[0].failures.length > 0 ? Colours.accent : Colours.coolant
                     onClicked: root.jobsOpen = !root.jobsOpen
                 }
-            }
-            // the name, and under it what is running and how far, or what
-            // is on the clipboard, or how the last job went
-            Column {
-                id: title
+            ]
 
-                x: Math.max(menuSlot.x + menuSlot.width + header.keysRoom + Tokens.t(10), bar.x - Tokens.t(10) - Math.max(name.implicitWidth, status.implicitWidth))
-                width: bar.x - Tokens.t(10) - x
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
+            FilesMenuBar {
+                id: menuBar
 
-                Txt {
-                    id: name
-
-                    width: parent.width
-                    horizontalAlignment: Text.AlignRight
-                    text: "FUEL HANDLING"
-                    elide: Text.ElideLeft
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    id: status
-
-                    width: parent.width
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideMiddle
-                    color: header.busy ? Colours.hazard : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
-                    text: {
-                        const j = header.job;
-                        if (header.busy) {
-                            if (j.state === "waiting")
-                                return j.words + " · waiting for an answer";
-                            let s = j.words + (j.state === "cancelling" ? " · stopping" : "");
-                            if (j.itemsTotal > 1)
-                                s += " · " + j.itemsDone + " of " + j.itemsTotal;
-                            if (j.bytesTotal > 0)
-                                s += " · " + root.here.size(j.bytesDone) + " of " + root.here.size(j.bytesTotal);
-                            if (j.current && j.itemsTotal > 1)
-                                s += " · " + j.current;
-                            if (Files.ops.pending > 0)
-                                s += " · " + Files.ops.pending + " waiting";
-                            return s;
-                        }
-                        if (Files.clip.paths.length > 0)
-                            return Files.clip.paths.length + (Files.clip.cut ? " CUT" : " COPIED") + " · CTRL+V TO PLACE";
-                        const last = Files.ops.log[0];
-                        if (last)
-                            return last.words + (last.cancelled ? " · cancelled" : last.failures.length > 0 ? " · " + last.failures.length + " failed" : " · done");
-                        return "IDLE";
-                    }
-                }
-            }
-            Rectangle {
-                id: bar
-
-                x: parent.width - width
-                width: Tokens.t(4)
-                height: parent.height
-                color: header.busy ? Colours.hazard : Colours.coolant
-            }
-            // how far, along the foot of the header
-            Rectangle {
-                visible: header.busy && (header.job.bytesTotal > 0 || header.job.itemsTotal > 1)
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: -Tokens.t(6)
-                width: bar.x - Tokens.t(10)
-                height: Tokens.t(2)
-                color: Colours.alpha(Colours.hazard, 0.25)
-
-                Rectangle {
-                    height: parent.height
-                    // whichever is further on: many small files or one
-                    // big one
-                    width: parent.width * Math.max(0, Math.min(1, Math.max(header.job.bytesTotal > 0 ? header.job.bytesDone / header.job.bytesTotal : 0, header.job.itemsTotal > 0 ? header.job.itemsDone / header.job.itemsTotal : 0)))
-                    color: Colours.hazard
-                }
+                objectName: "filesMenuBar"
+                width: implicitWidth
+                actions: root.actions
+                pane: root.here
+                onTaken: root.menuOut = false
             }
         }
 
@@ -441,10 +329,10 @@ Item {
         Rectangle {
             id: side
 
-            x: Tokens.t(20)
-            y: header.y + header.height + Tokens.t(16)
+            x: root.margin
+            y: header.y + header.height + Tokens.t(10)
             width: root.slim ? Tokens.t(46) : Tokens.t(190)
-            height: parent.height - y - prompt.height - dock.height - Tokens.t(20)
+            height: parent.height - y - prompt.height - dock.height - root.margin
             color: Colours.display
             border.color: Colours.displayEdge
             border.width: 1
@@ -491,7 +379,7 @@ Item {
 
             x: side.x + side.width + Tokens.t(12)
             y: side.y
-            width: parent.width - x - Tokens.t(20)
+            width: parent.width - x - root.margin
             height: side.height
         }
         FilePane {
@@ -551,7 +439,7 @@ Item {
             onClosed: root.legendOpen = false
         }
         // the jobs that ended, and what each could not do
-        Rectangle {
+        FilesJobs {
             id: jobs
 
             visible: root.jobsOpen
@@ -560,101 +448,8 @@ Item {
             width: paneArea.width
             height: paneArea.height
             z: 6
-            color: Colours.base
-            border.width: 1
-            border.color: Colours.coolant
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape || event.key === Qt.Key_Q)
-                    root.jobsOpen = false;
-                event.accepted = true;
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-            }
-            Txt {
-                id: jobsHead
-
-                x: Tokens.t(16)
-                y: Tokens.t(14)
-                text: "JOBS · NEWEST FIRST · ESC CLOSES"
-                label: true
-                color: Colours.coolant
-                font.pixelSize: Tokens.font.small
-            }
-            SetButton {
-                anchors.right: parent.right
-                anchors.rightMargin: Tokens.t(16)
-                y: Tokens.t(8)
-                text: "CLEAR"
-                onClicked: {
-                    Files.ops.clearLog();
-                    root.jobsOpen = false;
-                }
-            }
-            ListView {
-                id: jobsList
-
-                x: Tokens.t(16)
-                y: jobsHead.y + jobsHead.height + Tokens.t(14)
-                width: parent.width - Tokens.t(32)
-                height: parent.height - y - Tokens.t(12)
-                clip: true
-                model: Files.ops.log
-                spacing: Tokens.t(8)
-                boundsBehavior: Flickable.StopAtBounds
-
-                Coast {
-                    target: jobsList
-                }
-                T.ScrollBar.vertical: T.ScrollBar {
-                    width: Tokens.t(10)
-                    visible: size < 1
-                    contentItem: Rectangle {
-                        implicitWidth: Tokens.t(6)
-                        color: Colours.edgeStrong
-                    }
-                }
-                delegate: Column {
-                    id: jrow
-
-                    required property var modelData
-                    readonly property bool bad: modelData.failures.length > 0
-
-                    width: ListView.view.width - Tokens.t(12)
-                    spacing: Tokens.t(2)
-
-                    Txt {
-                        width: parent.width
-                        text: Qt.formatTime(jrow.modelData.at, "hh:mm:ss") + "  " + jrow.modelData.words + (jrow.modelData.cancelled ? " · cancelled" : jrow.bad ? " · " + jrow.modelData.failures.length + " failed" : " · done")
-                        color: jrow.bad ? Colours.accent : jrow.modelData.cancelled ? Colours.hazard : Colours.text
-                        font.pixelSize: Tokens.font.small
-                        elide: Text.ElideMiddle
-                    }
-                    Repeater {
-                        model: jrow.modelData.failures.slice(0, 40)
-
-                        Txt {
-                            required property var modelData
-
-                            x: Tokens.t(16)
-                            width: jrow.width - x
-                            text: leftPane.shortDir(modelData.path) + "  ·  " + modelData.error
-                            color: Colours.label
-                            font.pixelSize: Tokens.font.tiny
-                            wrapMode: Text.WrapAnywhere
-                        }
-                    }
-                    Txt {
-                        visible: jrow.modelData.failures.length > 40
-                        x: Tokens.t(16)
-                        text: "and " + (jrow.modelData.failures.length - 40) + " more"
-                        color: Colours.label
-                        font.pixelSize: Tokens.font.tiny
-                    }
-                }
-            }
+            fmt: leftPane
+            onClosed: root.jobsOpen = false
         }
         // a name that is taken: asked over both panes
         ClashPrompt {
@@ -700,7 +495,7 @@ Item {
             height: implicitHeight
             directory: root.here.inTrash ? Files.home : root.here.path
             // the directories keep a few rows at least
-            maxHeight: Math.max(minHeight, parent.height - side.y - prompt.height - Tokens.t(20) - Tokens.t(160))
+            maxHeight: Math.max(minHeight, parent.height - side.y - prompt.height - root.margin - Tokens.t(160))
             onOpenChanged: if (!open)
                 root.here.focusView()
         }
@@ -713,10 +508,10 @@ Item {
         Item {
             id: prompt
 
-            x: Tokens.t(20)
+            x: root.margin
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
+            anchors.bottomMargin: root.margin
+            width: parent.width - root.margin * 2
             height: root.asking === "" ? 0 : Math.max(Tokens.t(48), promptText.implicitHeight + Tokens.t(8))
             visible: root.asking !== ""
             clip: true

@@ -2487,7 +2487,7 @@ Right/`l` into a submenu and Left/`h` out, Home/End or `g`/`G`, Enter, and a
 letter goes to the next row starting with it (and takes it when it is the
 only one). Opened under a finger, the finger's lifting takes no row.
 
-**The header** is the editor's: the core at the top left, then the menu
+**The header** is the editor's own, part for part: the core at the top left, then the menu
 key, which slides a menu bar out beside it (and back in at a second
 press): **File**, **Edit**, **View**, **Go** and **Help**, every action of
 the window in a fixed place, each row with its key. A row acts on what is

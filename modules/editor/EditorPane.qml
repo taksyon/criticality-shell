@@ -2026,7 +2026,7 @@ FocusScope {
         return false;
     }
     // the menu bar out beside the menu key
-    property bool menuOut: false
+    property alias menuOut: header.menuOut
     // the menus go back in once one of their rows is taken
     function menuTaken(): void {
         menuOut = false;
@@ -2036,374 +2036,287 @@ FocusScope {
         Quickshell.execDetached(["xdg-open", manualUrl + "#" + anchor]);
     }
 
-    Item {
+    // (the parts are PaneHeader's; the line under the name is the project
+    // folder, peach while anything is unsaved, and the bar beside them while
+    // the file shown is)
+    PaneHeader {
         id: header
 
         x: pane.margin
         y: pane.margin
         width: parent.width - pane.margin * 2
-        height: Math.max(Tokens.t(44), title.implicitHeight)
+        height: implicitHeight
+        keyName: "editorMenuKey"
+        title: "PROCEDURES"
+        line: Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
+        lineTone: Procedures.unsaved > 0 ? Colours.peach : Colours.coolant
+        tone: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
 
-        CoreView {
-            id: core
+        SetMenuBar {
+            id: menuBar
 
-            width: Tokens.t(40)
-            height: width
-            anchors.verticalCenter: parent.verticalCenter
-            activity: Plant.activity
-            scram: Plant.overTemp
-            showGlow: false
-        }
-        Key {
-            id: menuKey
+            objectName: "editorMenuBar"
+            width: implicitWidth
+            background: null
 
-            objectName: "editorMenuKey"
-            x: core.width + Tokens.t(10)
-            anchors.verticalCenter: parent.verticalCenter
-            width: Tokens.t(34)
-            icon: "menu"
-            iconSize: 18
-            latch: true
-            lit: pane.menuOut
-            lamp: Colours.coolant
-            onClicked: {
-                pane.menuOut = !pane.menuOut;
-                if (!pane.menuOut)
-                    menuBar.dismissAll();
-            }
-        }
-        // the menu bar, sliding out to the right of the key
-        Item {
-            id: menuSlot
+            Menu {
+                title: "File"
 
-            x: menuKey.x + menuKey.width + Tokens.t(6)
-            anchors.verticalCenter: parent.verticalCenter
-            // (the title gives way to it, down to t(120))
-            width: pane.menuOut ? Math.max(0, Math.min(menuBar.implicitWidth, bar.x - x - Tokens.t(130))) : 0
-            height: menuBar.implicitHeight
-            clip: true
-            visible: width > 0
-
-            Behavior on width {
-                NumberAnimation {
-                    duration: Tokens.anim.normal
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-            SetMenuBar {
-                id: menuBar
-
-                objectName: "editorMenuBar"
-                // the menus that are open go, with the bar
-                function dismissAll(): void {
-                    for (let i = 0; i < count; i++)
-                        menuAt(i)?.dismiss();
-                }
-
-                width: implicitWidth
-                background: null
-
-                Menu {
-                    title: "File"
-
-                    Act {
-                        text: "New file"
-                        keys: "Ctrl+N"
-                        glyph: "note_add"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.ask("newfile", [tree.here], null);
-                        }
-                    }
-                    Act {
-                        text: "New folder"
-                        keys: "Ctrl+Shift+N"
-                        glyph: "create_new_folder"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.ask("mkdir", [tree.here], null);
-                        }
-                    }
-                    Act {
-                        text: "Open from the tree"
-                        keys: "Ctrl+O"
-                        glyph: "folder_open"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.showTree();
-                        }
-                    }
-                    Act {
-                        text: "Open files…"
-                        keys: "Ctrl+Shift+O"
-                        glyph: "file_open"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.pickOpen(false);
-                        }
-                    }
-                    Act {
-                        text: "Open a folder…"
-                        glyph: "drive_folder_upload"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.pickOpen(true);
-                        }
-                    }
-                    SetMenuSeparator {}
-                    Act {
-                        text: "Save"
-                        keys: "Ctrl+S"
-                        glyph: "save"
-                        tone: !!pane.buffer && pane.buffer.dirty ? Colours.peach : undefined
-                        enabled: !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.save(pane.buffer);
-                        }
-                    }
-                    Act {
-                        text: "Save as…"
-                        keys: "Ctrl+Shift+S"
-                        glyph: "save_as"
-                        enabled: !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.saveAs(pane.buffer);
-                        }
-                    }
-                    SetMenuSeparator {}
-                    Act {
-                        text: "Close the tab"
-                        keys: "Ctrl+W"
-                        glyph: "tab_close"
-                        enabled: pane.tabShown >= 0
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.closeTab(pane.tabShown);
-                        }
+                Act {
+                    text: "New file"
+                    keys: "Ctrl+N"
+                    glyph: "note_add"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.ask("newfile", [tree.here], null);
                     }
                 }
-                Menu {
-                    title: "Edit"
-
-                    Act {
-                        text: "Find"
-                        keys: "Ctrl+F"
-                        glyph: "search"
-                        enabled: !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.find("find");
-                        }
-                    }
-                    Act {
-                        text: "Replace"
-                        keys: "Ctrl+H"
-                        glyph: "find_replace"
-                        enabled: !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.find("replace");
-                        }
-                    }
-                    Act {
-                        text: "Search the folder"
-                        keys: "Ctrl+Shift+F"
-                        glyph: "manage_search"
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.searchFolder();
-                        }
-                    }
-                    Act {
-                        text: "Go to a line"
-                        keys: "Ctrl+G"
-                        glyph: "format_list_numbered"
-                        enabled: !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.find("line");
-                        }
-                    }
-                    SetMenuSeparator {}
-                    Act {
-                        text: "Format"
-                        keys: "Ctrl+Shift+I"
-                        glyph: "format_align_left"
-                        enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.format(pane.buffer);
-                        }
-                    }
-                    // editor.formatOnSave, flipped here and kept in shell.json
-                    Act {
-                        text: "Format on save"
-                        checkable: true
-                        checked: Config.editor.formatOnSave
-                        onTriggered: {
-                            pane.menuTaken();
-                            Procedures.toggleFormatOnSave();
-                            checked = Qt.binding(() => Config.editor.formatOnSave);
-                        }
+                Act {
+                    text: "New folder"
+                    keys: "Ctrl+Shift+N"
+                    glyph: "create_new_folder"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.ask("mkdir", [tree.here], null);
                     }
                 }
-                Menu {
-                    title: "View"
-
-                    Act {
-                        text: "File tree"
-                        keys: "Ctrl+B"
-                        checkable: true
-                        checked: pane.treeShown
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.toggleTree();
-                            checked = Qt.binding(() => pane.treeShown);
-                        }
-                    }
-                    Act {
-                        text: "Terminal (VTY)"
-                        keys: "F4"
-                        checkable: true
-                        checked: dock.open
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.toggleVty();
-                            checked = Qt.binding(() => dock.open);
-                        }
-                    }
-                    Act {
-                        readonly property int count: pane.buffer ? pane.buffer.assist.errors + pane.buffer.assist.warnings : 0
-
-                        text: count > 0 ? "Faults (" + count + ")" : "Faults"
-                        keys: "Ctrl+Shift+M"
-                        checkable: true
-                        checked: pane.faultsShown
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.faultsShown = !pane.faultsShown;
-                            checked = Qt.binding(() => pane.faultsShown);
-                        }
-                    }
-                    SetMenuSeparator {}
-                    Act {
-                        text: pane.splitShown && pane.splitDir === "beside" ? "Close the split" : "Split beside"
-                        keys: "Ctrl+\\"
-                        glyph: "vertical_split"
-                        enabled: !pane.term && pane.buffers.length > 0
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.toggleSplit("beside");
-                        }
-                    }
-                    Act {
-                        text: pane.splitShown && pane.splitDir === "below" ? "Close the split" : "Split below"
-                        keys: "Ctrl+Shift+\\"
-                        glyph: "horizontal_split"
-                        enabled: !pane.term && pane.buffers.length > 0
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.toggleSplit("below");
-                        }
-                    }
-                    Act {
-                        text: pane.view ? "One pane again" : "This file in both panes"
-                        glyph: "splitscreen"
-                        enabled: !pane.term && !!pane.buffer
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.view ? pane.unsplit() : pane.splitSame(pane.splitShown ? pane.splitDir : "beside", false);
-                        }
-                    }
-                    Act {
-                        text: "The other pane"
-                        keys: "F6"
-                        glyph: "swap_horiz"
-                        enabled: pane.splitShown
-                        onTriggered: {
-                            pane.menuTaken();
-                            pane.menuThen = () => pane.otherPane();
-                        }
-                    }
-                    SetMenuSeparator {}
-                    Act {
-                        text: "Larger text"
-                        keys: "Ctrl+="
-                        glyph: "zoom_in"
-                        onTriggered: Procedures.zoomBy(1)
-                    }
-                    Act {
-                        text: "Smaller text"
-                        keys: "Ctrl+-"
-                        glyph: "zoom_out"
-                        onTriggered: Procedures.zoomBy(-1)
-                    }
-                    Act {
-                        text: "Text at its usual size"
-                        keys: "Ctrl+0"
-                        glyph: "fit_screen"
-                        onTriggered: Procedures.zoomBy(0)
+                Act {
+                    text: "Open from the tree"
+                    keys: "Ctrl+O"
+                    glyph: "folder_open"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.showTree();
                     }
                 }
-                Menu {
-                    title: "Help"
-
-                    Act {
-                        text: "The editor's manual"
-                        glyph: "menu_book"
-                        onTriggered: pane.openManual("procedures-text-editor")
+                Act {
+                    text: "Open files…"
+                    keys: "Ctrl+Shift+O"
+                    glyph: "file_open"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.pickOpen(false);
                     }
-                    Act {
-                        text: "Its Vim keys"
-                        glyph: "keyboard"
-                        onTriggered: pane.openManual("vim-keys")
+                }
+                Act {
+                    text: "Open a folder…"
+                    glyph: "drive_folder_upload"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.pickOpen(true);
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: "Save"
+                    keys: "Ctrl+S"
+                    glyph: "save"
+                    tone: !!pane.buffer && pane.buffer.dirty ? Colours.peach : undefined
+                    enabled: !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.save(pane.buffer);
+                    }
+                }
+                Act {
+                    text: "Save as…"
+                    keys: "Ctrl+Shift+S"
+                    glyph: "save_as"
+                    enabled: !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.saveAs(pane.buffer);
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: "Close the tab"
+                    keys: "Ctrl+W"
+                    glyph: "tab_close"
+                    enabled: pane.tabShown >= 0
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.closeTab(pane.tabShown);
                     }
                 }
             }
-        }
-        // the name and the project folder, at the right, the line beside
-        // them peach while the file shown has unsaved edits
-        Column {
-            id: title
+            Menu {
+                title: "Edit"
 
-            x: Math.max(menuSlot.x + menuSlot.width + Tokens.t(10), bar.x - Tokens.t(10) - Math.max(name.implicitWidth, folder.implicitWidth))
-            width: bar.x - Tokens.t(10) - x
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
-
-            Txt {
-                id: name
-
-                width: parent.width
-                horizontalAlignment: Text.AlignRight
-                text: "PROCEDURES"
-                elide: Text.ElideLeft
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.trackingWide
+                Act {
+                    text: "Find"
+                    keys: "Ctrl+F"
+                    glyph: "search"
+                    enabled: !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.find("find");
+                    }
+                }
+                Act {
+                    text: "Replace"
+                    keys: "Ctrl+H"
+                    glyph: "find_replace"
+                    enabled: !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.find("replace");
+                    }
+                }
+                Act {
+                    text: "Search the folder"
+                    keys: "Ctrl+Shift+F"
+                    glyph: "manage_search"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.searchFolder();
+                    }
+                }
+                Act {
+                    text: "Go to a line"
+                    keys: "Ctrl+G"
+                    glyph: "format_list_numbered"
+                    enabled: !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.find("line");
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: "Format"
+                    keys: "Ctrl+Shift+I"
+                    glyph: "format_align_left"
+                    enabled: !!pane.buffer && pane.buffer.assist.canFormat && !pane.buffer.assist.formatting
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.format(pane.buffer);
+                    }
+                }
+                // editor.formatOnSave, flipped here and kept in shell.json
+                Act {
+                    text: "Format on save"
+                    checkable: true
+                    checked: Config.editor.formatOnSave
+                    onTriggered: {
+                        pane.menuTaken();
+                        Procedures.toggleFormatOnSave();
+                        checked = Qt.binding(() => Config.editor.formatOnSave);
+                    }
+                }
             }
-            Txt {
-                id: folder
+            Menu {
+                title: "View"
 
-                width: parent.width
-                horizontalAlignment: Text.AlignRight
-                text: Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
-                elide: Text.ElideMiddle
-                color: Procedures.unsaved > 0 ? Colours.peach : Colours.coolant
-                font.pixelSize: Tokens.font.tiny
+                Act {
+                    text: "File tree"
+                    keys: "Ctrl+B"
+                    checkable: true
+                    checked: pane.treeShown
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.toggleTree();
+                        checked = Qt.binding(() => pane.treeShown);
+                    }
+                }
+                Act {
+                    text: "Terminal (VTY)"
+                    keys: "F4"
+                    checkable: true
+                    checked: dock.open
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.toggleVty();
+                        checked = Qt.binding(() => dock.open);
+                    }
+                }
+                Act {
+                    readonly property int count: pane.buffer ? pane.buffer.assist.errors + pane.buffer.assist.warnings : 0
+
+                    text: count > 0 ? "Faults (" + count + ")" : "Faults"
+                    keys: "Ctrl+Shift+M"
+                    checkable: true
+                    checked: pane.faultsShown
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.faultsShown = !pane.faultsShown;
+                        checked = Qt.binding(() => pane.faultsShown);
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: pane.splitShown && pane.splitDir === "beside" ? "Close the split" : "Split beside"
+                    keys: "Ctrl+\\"
+                    glyph: "vertical_split"
+                    enabled: !pane.term && pane.buffers.length > 0
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.toggleSplit("beside");
+                    }
+                }
+                Act {
+                    text: pane.splitShown && pane.splitDir === "below" ? "Close the split" : "Split below"
+                    keys: "Ctrl+Shift+\\"
+                    glyph: "horizontal_split"
+                    enabled: !pane.term && pane.buffers.length > 0
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.toggleSplit("below");
+                    }
+                }
+                Act {
+                    text: pane.view ? "One pane again" : "This file in both panes"
+                    glyph: "splitscreen"
+                    enabled: !pane.term && !!pane.buffer
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.view ? pane.unsplit() : pane.splitSame(pane.splitShown ? pane.splitDir : "beside", false);
+                    }
+                }
+                Act {
+                    text: "The other pane"
+                    keys: "F6"
+                    glyph: "swap_horiz"
+                    enabled: pane.splitShown
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.otherPane();
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: "Larger text"
+                    keys: "Ctrl+="
+                    glyph: "zoom_in"
+                    onTriggered: Procedures.zoomBy(1)
+                }
+                Act {
+                    text: "Smaller text"
+                    keys: "Ctrl+-"
+                    glyph: "zoom_out"
+                    onTriggered: Procedures.zoomBy(-1)
+                }
+                Act {
+                    text: "Text at its usual size"
+                    keys: "Ctrl+0"
+                    glyph: "fit_screen"
+                    onTriggered: Procedures.zoomBy(0)
+                }
             }
-        }
-        Rectangle {
-            id: bar
+            Menu {
+                title: "Help"
 
-            x: parent.width - width
-            width: Tokens.t(4)
-            height: parent.height
-            color: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
+                Act {
+                    text: "The editor's manual"
+                    glyph: "menu_book"
+                    onTriggered: pane.openManual("procedures-text-editor")
+                }
+                Act {
+                    text: "Its Vim keys"
+                    glyph: "keyboard"
+                    onTriggered: pane.openManual("vim-keys")
+                }
+            }
         }
     }
     // the manual, online (the package doesn't carry it)

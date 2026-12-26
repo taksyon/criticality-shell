@@ -15,6 +15,12 @@ T.MenuBar {
     implicitWidth: contentItem.implicitWidth
     implicitHeight: Tokens.t(26)
 
+    // the menus that are open go
+    function dismissAll(): void {
+        for (let i = 0; i < count; i++)
+            menuAt(i)?.dismiss();
+    }
+
     delegate: T.MenuBarItem {
         id: item
 

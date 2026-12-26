@@ -168,6 +168,36 @@ def check_narrow_window_makes_room(rig):
         rig.ipc("files", "close")
 
 
+def check_header_is_the_editors(rig):
+    """The two headers are one part and sit alike: the core, the menu key,
+    the name and the bar at its right are in the same place, at the same
+    size, in the editor's window and in this one."""
+    mark = rig.mark()
+    # (from the pane's left and top, and for what is at the right from its
+    # right edge; the two windows are not of one size)
+    look = """(function(pane, key, name) {
+        const k = root.find(pane, 'objectName', key), h = k?.parent, t = root.find(pane, 'text', name);
+        if (!k || !t || !h.menuBar) return null;
+        const at = it => { const p = it.mapToItem(pane, 0, 0); return [Math.round(p.x), Math.round(p.y), Math.round(it.width), Math.round(it.height)]; };
+        const e = t.mapToItem(pane, t.width, 0);
+        return { header: at(h).slice(0, 2).concat([Math.round(h.height), Math.round(pane.width - h.width)]), key: at(k), core: at(h.children[0]),
+                 name: [Math.round(pane.width - e.x), Math.round(e.y), t.font.pixelSize, String(t.color), t.font.letterSpacing] };
+    })(%s, '%s', '%s')"""
+    _open(rig)
+    try:
+        rig.ipc("editor", "open", rig.home)
+        rig.wait_probe("Procedures.pane !== null && Procedures.windowOpen", True, 8)
+        rig.settle(1.0)
+        ours = rig.probe(look % (PANE, "filesMenuKey", "FUEL HANDLING"))
+        theirs = rig.probe(look % ("Procedures.pane", "editorMenuKey", "PROCEDURES"))
+        assert ours and theirs, "no header of the shared part: %r, %r" % (ours, theirs)
+        assert ours == theirs, "the headers differ: %r here, %r in the editor" % (ours, theirs)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("editor", "close")
+        rig.ipc("files", "close")
+
+
 def check_disks_beside_the_docked_terminal(rig):
     """Docking the terminal brings up STORAGE under the places: the disk
     the folder shown is on read out (filesystem, used and free), a row per

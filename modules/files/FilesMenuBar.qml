@@ -20,11 +20,6 @@ SetMenuBar {
     // a row was taken, or the menus were let go
     signal taken
 
-    function dismissAll(): void {
-        for (let i = 0; i < count; i++)
-            menuAt(i)?.dismiss();
-    }
-
     background: null
 
     // the rows of `m` afresh, for what is picked now
