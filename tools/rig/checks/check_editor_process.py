@@ -343,15 +343,18 @@ def check_core_restart_keeps_the_edits(rig):
 
 def check_ended_it_writes_what_waits(rig):
     """However it is ended, it writes the recovery copy of an edit made that
-    moment (by itself the copy comes two seconds later): the core stopped,
-    killed or quitting, and `app-host kill`."""
+    moment (by itself the copy comes two seconds later) and the session, the
+    cursor where it was just put: the core stopped, killed or quitting, and
+    `app-host kill`."""
     path = _file(rig, "waits.txt")
     try:
-        for way in ("TERM", "KILL", "quit", "app-host"):
+        for n, way in enumerate(("TERM", "KILL", "quit", "app-host")):
             _, app = _open(rig, path)
             app.wait_probe("%s?.doc.status ?? ''" % BUF, "ready", 10)
             pid = _pid(rig)
-            app.probe(BUF + ".edit.insert(0, '%s ')" % way)
+            # (each time another line than the time before)
+            line = 1 + n % 2
+            app.probe("(%s.edit.insert(0, '%s '), %s.goTo(%d, 0))" % (BUF, way, BUF, line))
             if way == "app-host":
                 rig.ipc("app-host", "kill", "editor")
             elif way == "quit":
@@ -364,6 +367,8 @@ def check_ended_it_writes_what_waits(rig):
             if way != "app-host":
                 rig.start_shell()
             assert any(t.startswith(way + " ") for t in _copies(rig)), (way, _copies(rig))
+            kept = rig.read_state(SESSION, {})
+            assert [(f["path"], f["line"]) for f in kept.get("files", [])] == [(path, line)], (way, line, kept)
         # (its window was open: it is started again, for _end to clear)
         _up(rig)
     finally:
