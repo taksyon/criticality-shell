@@ -280,6 +280,18 @@ Item {
         interval: 220
         onTriggered: file.setText(JSON.stringify(root.doc, null, 4) + "\n")
     }
+    // (the shell stopped inside that moment)
+    Connections {
+        target: LastCall
+
+        function onClosing(): void {
+            if (writer.running) {
+                writer.stop();
+                writer.triggered();
+            }
+            file.waitForJob();
+        }
+    }
 
     // shut before a change was written (the timer goes with the window):
     // written now, before it goes

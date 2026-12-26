@@ -12,6 +12,7 @@
 #   Retouch       marks drawn on a screenshot: pen, arrows, shapes, text, blur, crop
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
+#   LastCall      the shell is about to go: what waits is written now, on a signal too
 #   ProcessMonitor  the busiest processes, for the fuel channels
 #   NetSockets    every TCP and UDP socket (sock_diag) and /proc/net/dev, for
 #                 the effluent monitor, read off the GUI thread
@@ -102,6 +103,7 @@ qt_add_qml_module(criticality
         src/textbox.h src/textbox.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
+        src/lastcall.h src/lastcall.cpp
         src/crashinfo.h src/crashinfo.cpp
         src/procmonitor.h src/procmonitor.cpp
         src/netsockets.h src/netsockets.cpp

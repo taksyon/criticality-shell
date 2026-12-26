@@ -17,6 +17,7 @@
 
 import QtQuick
 import Quickshell
+import Criticality
 import qs.services
 import qs.config
 import qs.modules.background
@@ -62,6 +63,8 @@ ShellRoot {
     id: root
 
     Component.onCompleted: {
+        // with this root gone the shell goes: what waits is written before
+        LastCall.watch(root);
         // the log first: it opens its file once the settings are in
         Logging.armed;
         // start sampling now, so the chart has history when first opened

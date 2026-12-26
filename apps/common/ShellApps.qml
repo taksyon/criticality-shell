@@ -3,6 +3,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Criticality
 import qs.config
 
 // The apps as an app process has them, in place of services/ShellApps.qml:
@@ -16,9 +17,9 @@ Singleton {
     property bool leaving: false
 
     Connections {
-        target: Qt.application
+        target: LastCall
 
-        function onAboutToQuit(): void {
+        function onCalled(): void {
             root.leaving = true;
         }
     }

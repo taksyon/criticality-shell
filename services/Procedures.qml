@@ -294,12 +294,20 @@ Singleton {
     function fits(data: var): bool {
         return encodeURIComponent(JSON.stringify(data)).length < 120000;
     }
-    // what waits to be written, now: the editor's process is to end
+    // what waits to be written, now: the shell, or the editor's process, is
+    // to end
     function settle(): void {
         settling();
         sessionFile.flush();
     }
     signal settling
+    Connections {
+        target: LastCall
+
+        function onCalled(): void {
+            proc.settle();
+        }
+    }
 
     // (the shell's own: read at the start only)
     StateFile {

@@ -75,7 +75,7 @@ import Criticality
 //   a file keeps the format it had. `json: false` is a text file kept as
 //   it is.
 // - A component that goes (its window closes, the shell reloads) writes
-//   a waiting save first.
+//   a waiting save first, and so does a shell that is stopped (LastCall).
 //
 // One of the assistant's files (services/Assistant.qml: assistant.json)
 // moves over later; its other two, assistant-live.json (what is under way)
@@ -526,6 +526,16 @@ Scope {
         d.writeTold = true;
         Logger.warn(root.tag, said);
         toast(`${root.name || d.path} can't be written`, "Changes made here aren't kept until it can be.");
+    }
+
+    // the shell is going: a waiting save is written (services hand theirs
+    // over at the call before this one)
+    Connections {
+        target: LastCall
+
+        function onClosing(): void {
+            root.flush();
+        }
     }
 
     onPathChanged: if (d.started && path !== d.path)

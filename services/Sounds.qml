@@ -371,6 +371,16 @@ done
         interval: 1000
         onTriggered: heardFile.setText(JSON.stringify(root.heard))
     }
+    // (the shell stopped inside that second)
+    Connections {
+        target: LastCall
+
+        function onClosing(): void {
+            if (keep.running)
+                heardFile.setText(JSON.stringify(root.heard));
+            heardFile.waitForJob();
+        }
+    }
 
     IpcHandler {
         target: "sounds"

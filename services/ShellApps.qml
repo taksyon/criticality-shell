@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The shell's own apps, each once: what the apparatus rack shows (in its
@@ -31,9 +32,9 @@ Singleton {
     property bool leaving: false
 
     Connections {
-        target: Qt.application
+        target: LastCall
 
-        function onAboutToQuit(): void {
+        function onCalled(): void {
             root.leaving = true;
         }
     }

@@ -7,6 +7,17 @@
 #include <QStringList>
 #include <QtQml/qqmlregistration.h>
 
+namespace criticality {
+
+// The stop line, once: from here on the log says that this session was
+// ended, whatever becomes of the rest of it. `sig`: the signal that ends it,
+// 0 for none.
+void logStop(int sig);
+// an info line of the log's own
+void logLine(const QString &text);
+
+} // namespace criticality
+
 // The shell's log: one file on disk, $XDG_STATE_HOME/criticality/shell.log
 // (or $CRITICALITY_LOG; "off" for none), so it outlives a crash, a hard
 // reboot and the tmpfs Quickshell and Hyprland keep their own logs in.
@@ -21,6 +32,8 @@
 //  - a start line with the kernel's boot id (as `journalctl --list-boots`
 //    shows it) and, if the session before never logged its stop, a line
 //    saying when it went quiet and whether the machine went down with it;
+//    the stop is logged as it is asked for, before what is left to write is
+//    written (LastCall), and how long that took after it;
 //  - a heartbeat (load, free memory, the shell's size, how late the main
 //    thread ran), and a watchdog thread that notes a main thread stuck for
 //    `stallSeconds`, while it is stuck.

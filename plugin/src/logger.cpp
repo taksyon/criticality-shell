@@ -1,6 +1,7 @@
 // plugin/src/logger.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "logger.h"
+#include "lastcall.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <ctime>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -45,6 +47,11 @@ constexpr size_t RecentMax = 500;
 constexpr qsizetype BufferMax = 64 * 1024;
 // what's kept from before start() (the settings aren't in yet)
 constexpr qsizetype PendingMax = 256 * 1024;
+// how long a shell told to go waits for its main thread to take the last
+// call, and for that to be done once it has (hypr/restart.sh waits three
+// seconds for the process to be gone)
+constexpr int AnswerMs = 1500;
+constexpr int WriteMs = 2500;
 
 qint64 monoMs()
 {
@@ -265,10 +272,12 @@ public:
 
     // ---- being told to go: SIGTERM is how a shell usually ends (the
     // session stopping at logout or shutdown, a restart's pkill), and by
-    // default it kills the process where it stands, with no aboutToQuit.
-    // Without the stop line every shutdown would read as the machine
-    // going down under the shell. So: the handler passes the signal to a
-    // thread, which logs the stop and lets the signal do what it would have.
+    // default it kills the process where it stands: no stop line, so every
+    // shutdown would read as the machine going down under the shell, and
+    // what waited to be written lost. So: the handler passes the signal to a
+    // thread, which logs the stop, has the main thread make the last call
+    // (LastCall), and lets the signal do what it would have. A main thread
+    // that is stuck is waited for a moment, no more.
 
     static inline int signalPipe[2] = {-1, -1};
 
@@ -310,26 +319,28 @@ public:
             if (n != 1)
                 return;
             const int sig = byte;
+            // (before the call: should the rest go wrong, this was a stop)
+            sayStop(sig);
+            lastCall();
             // never wait long for the lock: going is what matters
-            std::unique_lock lock(m_mutex, std::defer_lock);
-            for (int i = 0; i < 100 && !lock.try_lock(); ++i)
-                std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            if (lock.owns_lock()) {
-                if (m_fd >= 0) {
-                    flushRepeatsLocked();
-                    noteDroppedLocked();
-                    writeLineLocked(Info, QStringLiteral("log"),
-                                    QStringLiteral("==== stop pid=%1 signal=%2")
-                                        .arg(QCoreApplication::applicationPid())
-                                        .arg(sig));
-                    writeOutLocked();
-                    closeLocked();
-                }
-                lock.unlock();
+            if (std::unique_lock lock(m_mutex, std::defer_lock); lockSoon(lock)) {
+                flushRepeatsLocked();
+                writeOutLocked();
+                closeLocked();
             }
             ::signal(sig, SIG_DFL);
             ::kill(::getpid(), sig);
         }).detach();
+    }
+
+    // the stop line, written out: once, by whoever hears of the stop first
+    void sayStop(int sig)
+    {
+        std::unique_lock lock(m_mutex, std::defer_lock);
+        if (!lockSoon(lock))
+            return;
+        sayStopLocked(sig);
+        writeOutLocked();
     }
 
     void flush()
@@ -365,7 +376,77 @@ private:
         }
     }
 
+    // the lock, or not after a quarter of a second
+    static bool lockSoon(std::unique_lock<std::mutex> &lock)
+    {
+        for (int i = 0; i < 25 && !lock.try_lock(); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        return lock.owns_lock();
+    }
+
+    // (the signal's thread) The last call, made on the main thread, which
+    // goes no further then: what it did next would be cut off anywhere. Back
+    // once that is done, or has taken too long.
+    void lastCall()
+    {
+        auto *app = QCoreApplication::instance();
+        if (!app || LastCall::over())
+            return;
+        // (the thread that waits may have given up and the process be going:
+        // both ends keep this alive)
+        struct Turn
+        {
+            std::mutex mutex;
+            std::condition_variable cv;
+            bool taken = false;
+            bool done = false;
+        };
+        const auto turn = std::make_shared<Turn>();
+        const auto say = [turn](bool Turn::*what) {
+            {
+                std::lock_guard lock(turn->mutex);
+                (*turn).*what = true;
+            }
+            turn->cv.notify_all();
+        };
+        QMetaObject::invokeMethod(
+            app,
+            [say] {
+                say(&Turn::taken);
+                LastCall::ring();
+                say(&Turn::done);
+                for (;;)
+                    ::pause();
+            },
+            Qt::QueuedConnection);
+        const auto from = std::chrono::steady_clock::now();
+        std::unique_lock lock(turn->mutex);
+        const bool answered = turn->cv.wait_until(lock, from + std::chrono::milliseconds(AnswerMs), [&] { return turn->taken; });
+        const bool done = answered && turn->cv.wait_until(lock, from + std::chrono::milliseconds(WriteMs), [&] { return turn->done; });
+        lock.unlock();
+        if (done)
+            return;
+        std::unique_lock log(m_mutex, std::defer_lock);
+        if (lockSoon(log))
+            writeLineLocked(Warn, QStringLiteral("log"),
+                            answered ? QStringLiteral("writing what was waiting took over %1 ms: the rest is not written").arg(WriteMs)
+                                     : QStringLiteral("the main thread did not answer in %1 ms: what was waiting is not written").arg(AnswerMs));
+    }
+
     // ---- under m_mutex
+
+    void sayStopLocked(int sig)
+    {
+        if (m_stopSaid || m_fd < 0)
+            return;
+        m_stopSaid = true;
+        flushRepeatsLocked();
+        noteDroppedLocked();
+        QString line = QStringLiteral("==== stop pid=%1").arg(QCoreApplication::applicationPid());
+        if (sig != 0)
+            line += QStringLiteral(" signal=%1").arg(sig);
+        writeLineLocked(Info, QStringLiteral("log"), line);
+    }
 
     // in debugCategories, itself or under one ("qs.dbus" covers
     // "qs.dbus.properties")
@@ -663,9 +744,7 @@ private:
         std::lock_guard lock(m_mutex);
         flushRepeatsLocked();
         noteDroppedLocked();
-        if (m_fd >= 0)
-            writeLineLocked(Info, QStringLiteral("log"),
-                            QStringLiteral("==== stop pid=%1").arg(QCoreApplication::applicationPid()));
+        sayStopLocked(0);
         writeOutLocked();
         closeLocked();
     }
@@ -674,6 +753,7 @@ private:
     QSet<QString> m_debugCats;
     bool m_enabled = true;
     bool m_started = false;
+    bool m_stopSaid = false;
     int m_fd = -1;
     qint64 m_size = 0;
     QByteArray m_buffer;
@@ -743,6 +823,16 @@ void installHandler()
 } // namespace
 
 Q_COREAPP_STARTUP_FUNCTION(installHandler)
+
+void criticality::logStop(int sig)
+{
+    Sink::get().sayStop(sig);
+}
+
+void criticality::logLine(const QString &text)
+{
+    Sink::get().log(Info, QStringLiteral("log"), text);
+}
 
 // ---- the QML face
 
