@@ -1712,3 +1712,29 @@ int FileOps::describe(const QString &path)
     });
     return ticket;
 }
+
+int FileOps::missing(const QStringList &paths)
+{
+    const int ticket = m_nextTicket++;
+    auto flag = std::make_shared<std::atomic<bool>>(false);
+    m_tickets.insert(ticket, flag);
+    QPointer<FileOps> self(this);
+    pool()->start([paths, flag, self, ticket] {
+        QStringList gone;
+        for (const QString &path : paths) {
+            if (*flag)
+                return;
+            // (stat follows a link, so it fails for one that leads nowhere)
+            struct stat st;
+            if (stat(trimmed(toBytes(path)).constData(), &st) != 0)
+                gone.append(path);
+        }
+        post([self, ticket, gone] {
+            if (!self || !self->m_tickets.contains(ticket))
+                return;
+            self->m_tickets.remove(ticket);
+            Q_EMIT self->missed(ticket, gone);
+        });
+    });
+    return ticket;
+}

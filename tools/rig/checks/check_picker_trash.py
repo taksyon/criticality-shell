@@ -8,6 +8,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_diff as diff  # noqa: E402
 import check_picker as picker  # noqa: E402
 
 RIG = {"group": "picker-trash", "timeout": 180}
@@ -147,3 +148,74 @@ def check_picker_never_answers_with_what_is_going(rig):
     got = asker.answer(3)
     assert got["path"].lower() == b.lower() and got["replace"] is False, got
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_picker_hands_over_thousands(rig):
+    """Thousands of files are looked at before they are given without the
+    shell being held, and so they are while thousands more wait for the
+    trash: those are left out. Of thousands where some have gone, nobody is
+    answered and the foot counts them."""
+    mark = rig.mark()
+    n = 3000
+    d = os.path.join(rig.home, "thousands")
+    other = os.path.join(rig.home, "held-too")
+    for where in (d, other):
+        os.makedirs(where, exist_ok=True)
+        with open(_file(where, "zz.txt"), "w") as f:
+            f.write("taken")
+    names = ["f%05d.txt" % i for i in range(2 * n)]
+    for name in names:
+        with open(_file(d, name), "w"):
+            pass
+    asker = picker.Asker(rig)
+    going, kept = [[_file(d, name) for name in part] for part in (names[:n], names[n:])]
+    held = []
+
+    def give(want):
+        """Every one marked and taken: how long the shell was held."""
+        def once():
+            before = rig.probe(asker.me + ".got.length")
+            asker.ask(caller="rig-many", folder=d, mode="many")
+            rig.probe("(p => { p.setChosen(p.model.paths().reduce((all, f) => { all[f] = true; return all; }, {})); return 0; })(%s)" % PANE)
+            rig.wait_probe(PANE + ".picker.picks.length", len(want), 10)
+            rig.settle(0.3)
+            took = diff._stalls(rig, lambda: rig.probe(PANE + ".picker.accept() ?? 0"),
+                                lambda: rig.probe(asker.me + ".got.length") > before)
+            got = "%s.got[%d].paths" % (asker.me, before)
+            assert rig.probe(got + ".length") == len(want)
+            assert rig.probe("[%s[0], %s[%d]]" % (got, got, len(want) - 1)) == [want[0], want[-1]]
+            picker.gone(rig)
+            return took
+        held.append(diff._held(rig, once, 0.3))
+
+    give(going + kept + [_file(d, "zz.txt")])
+    # half of them on their way to the trash, behind a job that waits
+    rig.probe("Files.ops.copy([%s], %s)" % (json.dumps(_file(d, "zz.txt")), json.dumps(other)))
+    rig.wait_probe("Files.ops.question.name ?? ''", "zz.txt", 5)
+    rig.probe("(Files.trash(Array.from({ length: %d }, (_, i) => %s + String(i).padStart(5, '0') + '.txt')), 0)" % (n, json.dumps(_file(d, "f"))))
+    assert rig.probe("Object.keys(Files.leaving).length") == n
+    give(kept + [_file(d, "zz.txt")])
+    # neither goes: the trashing first, or it would start as the other ends
+    rig.probe("(Files.ops.cancel(Files.ops.question.id + 1), Files.ops.cancel(Files.ops.question.id), 0)")
+    rig.wait_probe("Object.keys(Files.leaving).length", 0, 10)
+    assert os.path.exists(going[0]), "the files were trashed after all"
+
+    # some gone since they were marked, by other hands
+    before = rig.probe(asker.me + ".got.length")
+    asker.ask(caller="rig-many", folder=d, mode="many")
+    rig.probe("(root.find(%s, 'objectName', 'pickerTrash').hand([%s].concat(%s.model.paths())), 0)" % (
+        picker.TOP, json.dumps(_file(d, "never.txt")), PANE))
+    rig.wait_probe(SAID, "never.txt is no longer there", 10)
+    # (a link that leads nowhere counts as gone, one that leads somewhere not)
+    os.symlink(kept[0], _file(d, "link"))
+    os.symlink(_file(d, "nowhere"), _file(d, "two"))
+    rig.probe("(root.find(%s, 'objectName', 'pickerTrash').hand(%s), 0)" % (
+        picker.TOP, json.dumps([kept[0], _file(d, "link"), _file(d, "one"), _file(d, "two")])))
+    rig.wait_probe(SAID, "one and 1 more are no longer there", 10)
+    assert rig.probe(asker.me + ".got.length") == before
+    picker.press(rig, "pickerCancel")
+    picker.gone(rig)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    report = "held %s with none leaving, %s with %d leaving" % (diff._ms(held[0]), diff._ms(held[1]), n)
+    assert max(h[-1][0] for h in held) < 0.3, report
+    return report

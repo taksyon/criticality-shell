@@ -534,6 +534,7 @@ Item {
         PickerTrash {
             id: keeper
 
+            objectName: "pickerTrash"
             anchors.fill: pane
             z: 8
             pane: pane

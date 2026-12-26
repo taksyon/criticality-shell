@@ -150,10 +150,12 @@ Singleton {
     // what is on its way to the trash or being deleted, each path with its
     // job: drawn faint, and never what the file picker hands over
     property var leaving: ({})
-    // a path, or a folder it is in
+    // a path, or a folder it is in (looked up by name, the path and then each
+    // folder over it: thousands may be leaving, and thousands asked about)
     function isLeaving(path: string): bool {
-        for (const p in leaving)
-            if (path === p || path.startsWith(p + "/"))
+        const all = leaving;
+        for (let end = path.length; end > 0; end = path.lastIndexOf("/", end - 1))
+            if (all[path.slice(0, end)] !== undefined)
                 return true;
         return false;
     }

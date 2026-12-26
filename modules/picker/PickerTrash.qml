@@ -36,10 +36,10 @@ Item {
     }
 
     // ---- handing over --------------------------------------------------------
-    // the paths being looked at, the tickets out and what was not there
+    // the paths being looked at, and the ticket of their one answer (there
+    // may be thousands: an answer each would hold the shell up)
     property var wanted: []
-    property var tickets: []
-    property var gone: []
+    property int ticket: 0
     signal there(var paths)
 
     // on its way to the trash: said, and true
@@ -52,27 +52,19 @@ Item {
     function hand(paths: var): void {
         if (paths.some(p => going(p)))
             return;
-        gone = [];
+        Files.ops.stop(ticket);
         wanted = paths;
-        tickets = paths.map(p => Files.ops.describe(p));
+        ticket = Files.ops.missing(paths);
     }
     Connections {
         target: Files.ops
 
-        function onDescribed(ticket: int, facts: var): void {
-            const at = root.tickets.indexOf(ticket);
-            if (at < 0)
+        function onMissed(ticket: int, gone: var): void {
+            if (ticket !== root.ticket)
                 return;
-            if (facts.error || facts.broken)
-                root.gone.push(root.wanted[at]);
-            const left = root.tickets.slice();
-            left[at] = 0;
-            root.tickets = left;
-            if (left.some(t => t !== 0))
-                return;
-            root.tickets = [];
-            if (root.gone.length > 0) {
-                root.said(Files.base(root.gone[0]) + (root.gone.length > 1 ? " and " + (root.gone.length - 1) + " more are" : " is") + " no longer there");
+            root.ticket = 0;
+            if (gone.length > 0) {
+                root.said(Files.base(gone[0]) + (gone.length > 1 ? " and " + (gone.length - 1) + " more are" : " is") + " no longer there");
                 root.pane.model.refresh();
             } else if (!root.wanted.some(p => root.going(p)))
                 root.there(root.wanted);

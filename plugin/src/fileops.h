@@ -50,9 +50,10 @@
 // move that replaced nothing, a trash, a new folder or file still empty.
 // `undoWords` is "" when there is nothing to take back.
 //
-// Beside the jobs, three questions answered off the GUI thread: measure()
-// (a tree's size, links not followed), search() (names under a folder) and
-// describe() (one path's type, owner, mode and times).
+// Beside the jobs, four questions answered off the GUI thread: measure()
+// (a tree's size, links not followed), search() (names under a folder),
+// describe() (one path's type, owner, mode and times) and missing() (which
+// of many paths are not there, in one answer).
 class FileOps : public QObject
 {
     Q_OBJECT
@@ -113,6 +114,8 @@ public:
     Q_INVOKABLE int measure(const QStringList &paths);
     Q_INVOKABLE int search(const QString &root, const QString &pattern, bool hidden);
     Q_INVOKABLE int describe(const QString &path);
+    // (a link that leads nowhere counts as not there)
+    Q_INVOKABLE int missing(const QStringList &paths);
     Q_INVOKABLE void stop(int ticket);
     // two paths of one file: the same, or the same once the links in them
     // are followed (false for "")
@@ -137,6 +140,8 @@ Q_SIGNALS:
     void found(int ticket, const QVariantList &rows);
     void searched(int ticket, int count, bool stopped);
     void described(int ticket, const QVariantMap &facts);
+    // those of missing()'s paths that are not there, in their order
+    void missed(int ticket, const QStringList &gone);
 
 private Q_SLOTS:
     // from the worker thread, on the GUI thread
