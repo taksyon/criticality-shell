@@ -20,9 +20,11 @@ Drive it from another shell:
     ./fake-hyprland.py ctl title "new title"
     ./fake-hyprland.py ctl fullscreen 1    (0: none; 1 ADDRESS: that window alone)
     ./fake-hyprland.py ctl submap MODE     (reset: no submap)
-    ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID [tiled]
+    ./fake-hyprland.py ctl client 3 org.quickshell "Shell settings" PID [tiled] [new]
                                            (a window more, on top; prints its
-                                           address)
+                                           address; `new`: it takes the
+                                           keyboard, as a new window does)
+    ./fake-hyprland.py ctl shut ADDRESS    (the window closed: listed no more)
     ./fake-hyprland.py ctl where ADDRESS   (prints the window's workspace)
     ./fake-hyprland.py ctl place ADDRESS X Y [W H]
                                            (a floating window dragged there)
@@ -32,11 +34,13 @@ Drive it from another shell:
     ./fake-hyprland.py ctl stack           (the windows on view as Hyprland
                                            draws them, the front one last,
                                            as JSON)
-    ./fake-hyprland.py ctl rule            (the shell's coming-back rule and
-                                           every eval that named it, as JSON)
+    ./fake-hyprland.py ctl rule            (the shell's coming-back rule, the
+                                           last made, all of them by app,
+                                           and every eval that named one,
+                                           as JSON)
     ./fake-hyprland.py ctl evals           (every `hyprctl eval` the shell
                                            sent, made or refused, as JSON)
-    ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes it is
+    ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes them is
                                            done that much later; 0 to stop)
     ./fake-hyprland.py ctl group ADDRESS on | off | into | outof
                                            (the window grouped or not, and
@@ -63,7 +67,8 @@ floats (`window.move` with `x` and `y`, `window.resize`, or
 the front) and raised (`window.alter_zorder` with a `mode`, or `alterzorder
 top|bottom`; `window.bring_to_top()` and `bringactivetotop` raise the
 focused one). A window added over ctl floats (unless `tiled`); `clients`
-gives each its place, size, floating and pin.
+gives each its place, size, floating and pin, the lowest in the z order
+first, as Hyprland does.
 
 The z order is Hyprland 0.57's: one list of windows, a new one on top of
 it, and raised by `alter_zorder`, by being floated and by a click (`ctl
@@ -74,17 +79,19 @@ front, the tiled windows first (the focused one last of them), then the
 floating ones in z order; then the special workspace open over it, the
 same way; pinned windows last.
 
-`hyprctl eval` is refused ("unknown request") but for the one rule the
-shell makes over it to put a window back as it maps, after a restart
-(Hypr.comeBackRule, kept in the Lua global `criticalityComeBack`), and
-only with FAKE_HYPRLAND_LUA: an `hl.window_rule({ match = { class, title },
-workspace, tile, float, pin, move })` is the rule, and `set_enabled(false)`
-turns it off. A window added over ctl that the rule matches (class and
+`hyprctl eval` is refused ("unknown request") but for the rules the shell
+makes over it to put its windows back as they map, after a restart
+(Hypr.comeBackRule, kept in the Lua global `criticalityComeBack` by app),
+and only with FAKE_HYPRLAND_LUA: an `hl.window_rule({ match = { class,
+title }, workspace, tile, float, pin, move, no_initial_focus })` is a rule,
+and `set_enabled(false)` turns an app's off, or all of them in a loop over
+`pairs`. A window added over ctl that a rule matches (class and
 title in full, while it is on) comes up as the rule says: on its
 workspace (as Hyprland does, not where it names the one in front of
 you, which is the special one where one is open), tiled or floating, at
-its place (on the one 2000x1250 monitor at 0,0), pinned. `ctl evaldelay`
-makes the eval that makes the rule slow: it is made, and answered, only
+its place (on the one 2000x1250 monitor at 0,0), pinned, and `new` without
+the keyboard where the rule says so. `ctl evaldelay`
+makes the eval that makes rules slow: they are made, and answered, only
 that many seconds later, while the fake answers all else meanwhile.
 
 It also answers `hyprctl`-style requests: symlink this file as `hyprctl` and
@@ -154,9 +161,10 @@ class Desktop:
         # the plugin's shapes answered as there (ctl shapes), and how late
         self.shapes = False
         self.shapes_delay = 0.0
-        # the shell's coming-back rule ({key, enabled, class, title,
-        # workspace, floating, at, pinned}), or None; and every eval that
-        # named it, in order
+        # the shell's coming-back rules, by app ({key, enabled, class,
+        # title, workspace, floating, at, pinned, unfocused}), the last
+        # made, or None, and every eval that named one, in order
+        self.rules = {}
         self.rule = None
         self.evals = []
         # every eval it was sent, taken or refused, in order (ctl evals):
@@ -187,7 +195,7 @@ class Desktop:
         return wid
 
     def workspace_ids(self):
-        ids = {c[0] for c in self.clients} | {self.active}
+        ids = {self.clients[i - 1][0] for i in self.stack} | {self.active}
         if self.special:
             ids.add(self.special_id(self.special))
         return sorted(ids, key=lambda i: (i < 0, i))
@@ -207,7 +215,7 @@ class Desktop:
     def workspaces(self):
         out = []
         for wid in self.workspace_ids():
-            wins = [c for c in self.clients if c[0] == wid]
+            wins = [c for i, c in enumerate(self.clients, 1) if c[0] == wid and i in self.stack]
             out.append({
                 "id": wid, "name": self.ws_name(wid), "monitor": MON, "monitorID": 0,
                 "windows": len(wins),
@@ -219,7 +227,9 @@ class Desktop:
 
     def clients_json(self):
         out = []
-        for i, (wid, cls, title, xw) in enumerate(self.clients, 1):
+        # (Hyprland lists them in its z order, the lowest first)
+        for i in self.stack:
+            wid, cls, title, xw = self.clients[i - 1]
             at = self.place(i)
             out.append({
                 "address": addr(i), "mapped": True, "hidden": False,
@@ -260,7 +270,7 @@ def emit(*events):
 
 def focus_first_window(wid):
     for i, c in enumerate(D.clients, 1):
-        if c[0] == wid:
+        if c[0] == wid and i in D.stack:
             D.focus_addr = i
             emit(f"activewindow>>{c[1]},{c[2]}", f"activewindowv2>>{addr(i)[2:]}")
             return
@@ -311,7 +321,7 @@ def toggle_special(name):
 
 
 def window_index(address):
-    return next((i for i in range(1, len(D.clients) + 1) if addr(i) == address), None)
+    return next((i for i in D.stack if addr(i) == address), None)
 
 
 def switched(now, action):
@@ -516,48 +526,67 @@ def lua_string(body, key):
 
 
 def come_back_eval(text):
-    """The shell's coming-back rule: made anew, or turned off."""
+    """The shell's coming-back rules: turned off and made, in the order the
+    text has them (it may have several apps' in one go)."""
     import re
     D.evals.append(text)
-    m = re.search(r'\["(\w+)"\]\s*=\s*hl\.window_rule\(\{(.*)\}\)', text)
-    if not m:
-        if "set_enabled(false)" in text and D.rule:
-            D.rule["enabled"] = False
-        return "ok"
-    body = m.group(2)
+    off = re.compile(r'\["(\w+)"\]:set_enabled\(false\)')
+    made = re.compile(r'\["(\w+)"\]\s*=\s*hl\.window_rule\(\{(.*?)\}\)(?=;| end|\s*$)')
+    # (all of them: the loop over `pairs`)
+    every = re.compile(r'in pairs\(_G\.criticalityComeBack\)')
+    found = [(m.start(), what, m) for what, e in (("off", off), ("made", made), ("every", every)) for m in e.finditer(text)]
+    since = 0
+    for at, what, m in sorted(found, key=lambda f: f[0]):
+        if what == "every":
+            for rule in D.rules.values():
+                rule["enabled"] = False
+        elif what == "off":
+            if m.group(1) in D.rules:
+                D.rules[m.group(1)]["enabled"] = False
+        else:
+            D.rule = D.rules[m.group(1)] = come_back_rule(m.group(1), m.group(2), text[since:at])
+            since = m.end()
+    return "ok"
+
+
+def come_back_rule(key, body, before):
+    """The rule those effects make; `before` works out its `here`."""
+    import re
     match = re.search(r'match\s*=\s*\{(.*?)\}', body)
-    rule = {"key": m.group(1), "enabled": True,
+    rule = {"key": key, "enabled": True,
             "class": lua_string(match.group(1), "class") if match else None,
             "title": lua_string(match.group(1), "title") if match else None,
             "workspace": lua_string(body, "workspace"), "floating": None, "at": None,
-            "pinned": bool(re.search(r'\bpin\s*=\s*true', body))}
+            "pinned": bool(re.search(r'\bpin\s*=\s*true', body)),
+            "unfocused": bool(re.search(r'\bno_initial_focus\s*=\s*true', body))}
     if re.search(r'\btile\s*=\s*true', body):
         rule["floating"] = False
     elif re.search(r'\bfloat\s*=\s*true', body):
         rule["floating"] = True
     # move = here, where here is the place less the monitor's corner, if
     # the middle of the window is on the monitor (the fake's one)
-    mid = re.search(r'get_monitor_at\((-?[\d.]+),\s*(-?[\d.]+)\)', text)
-    at = re.search(r'here\s*=\s*\{\s*(-?\d+)\s*-\s*m\.x,\s*(-?\d+)\s*-\s*m\.y\s*\}', text)
+    mid = re.search(r'get_monitor_at\((-?[\d.]+),\s*(-?[\d.]+)\)', before)
+    at = re.search(r'here\s*=\s*\{\s*(-?\d+)\s*-\s*m\.x,\s*(-?\d+)\s*-\s*m\.y\s*\}', before)
     if re.search(r'\bmove\s*=\s*here\b', body) and mid and at:
         cx, cy = float(mid.group(1)), float(mid.group(2))
         if 0 <= cx < 2000 and 0 <= cy < 1250:
             rule["at"] = [int(at.group(1)), int(at.group(2))]
-    D.rule = rule
-    return "ok"
+    return rule
 
 
 def come_back(i, cls, title):
-    """A window just added: as the coming-back rule says, if it matches."""
+    """A window just added: as the coming-back rule says, if one matches.
+    Whether it may take the keyboard."""
     import re
-    r = D.rule
-    if not r or not r["enabled"]:
-        return
-    try:
-        if not (r["class"] and re.fullmatch(r["class"], cls) and r["title"] and re.fullmatch(r["title"], title)):
-            return
-    except re.error:
-        return
+
+    def matches(r):
+        try:
+            return bool(r["enabled"] and r["class"] and re.fullmatch(r["class"], cls) and r["title"] and re.fullmatch(r["title"], title))
+        except re.error:
+            return False
+    r = next((r for r in D.rules.values() if matches(r)), None)
+    if not r:
+        return True
     at = D.place(i)
     ws = (r["workspace"] or "").replace(" silent", "").strip()
     if ws:
@@ -574,11 +603,12 @@ def come_back(i, cls, title):
         at["at"] = list(r["at"])
     if r["pinned"] and at["floating"]:
         at["pinned"] = True
+    return not r["unfocused"]
 
 
 def is_come_back_rule(req):
-    """An eval that makes the shell's coming-back rule (not one that turns
-    it off)."""
+    """An eval that makes the shell's coming-back rules (not one that only
+    turns them off)."""
     return LUA and req.startswith("eval ") and "criticalityComeBack" in req and "hl.window_rule(" in req
 
 
@@ -588,8 +618,8 @@ def is_shape_probe(req):
 
 
 def answer_late(c, req, delay):
-    """The rule's eval answered `delay` seconds late, as a slow hyprctl
-    would be: the rule is only made then."""
+    """The rules' eval answered `delay` seconds late, as a slow hyprctl
+    would be: they are only made then."""
     import time
     try:
         time.sleep(delay)
@@ -722,13 +752,25 @@ def serve_control():
                 D.stack.append(i)
                 if len(args) > 4:
                     D.pids[i] = int(args[4])
-                if len(args) > 5 and args[5] == "tiled":
+                if "tiled" in args[5:]:
                     D.place(i)["floating"] = False
-                come_back(i, args[2], args[3])
+                takes = come_back(i, args[2], args[3])
                 emit(f"openwindow>>{addr(i)[2:]},{D.ws_name(D.clients[i - 1][0])},{args[2]},{args[3]}")
+                # (Hyprland gives a new window the keyboard where it is in view)
+                if "new" in args[5:] and takes and D.clients[i - 1][0] in (D.active, D.special_id(D.special) if D.special else 0):
+                    D.focus_addr = i
+                    emit(f"activewindow>>{args[2]},{args[3]}", f"activewindowv2>>{addr(i)[2:]}")
                 c.sendall(addr(i).encode())
                 c.close()
                 continue
+            elif what == "shut":
+                i = window_index(args[1])
+                if i:
+                    # (its number is not given out again)
+                    D.stack.remove(i)
+                    emit(f"closewindow>>{args[1][2:]}")
+                    if D.focus_addr == i:
+                        focus_first_window(D.active)
             elif what == "where":
                 i = window_index(args[1])
                 c.sendall(D.ws_name(D.clients[i - 1][0]).encode() if i else b"none")
@@ -760,7 +802,7 @@ def serve_control():
             elif what == "evalgo":
                 D.eval_go.set()
             elif what == "rule":
-                c.sendall(json.dumps({"rule": D.rule, "evals": D.evals}).encode())
+                c.sendall(json.dumps({"rule": D.rule, "rules": D.rules, "evals": D.evals}).encode())
                 c.close()
                 continue
             elif what == "group":
