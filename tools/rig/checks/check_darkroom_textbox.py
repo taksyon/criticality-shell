@@ -1,0 +1,294 @@
+# tools/rig/checks/check_darkroom_textbox.py
+"""The darkroom's text box (Retouch's `textbox` tool, plugin/src/textbox.cpp,
+and its key in modules/shutter/Preview.qml): Shift+T takes it up, a drag
+draws a box, what is typed wraps inside it and the box grows down to hold
+it. With FILL off only the letters are drawn, with it on the box is the
+colour in hand. It opens again for typing with the text box tool, with the
+text tool, and by a double click with the select tool, the caret where it
+was pressed; its handles resize it and the text wraps anew. Moving, a
+colour, a weight, FILL, duplicate, copy and paste, undo and the eraser do
+what they do to any mark, and the picture saved is the one on show.
+
+The picture is one plain colour at its own size, so what the box drew is
+counted in the pixels of the screen; the text being typed is read through
+the probe (typed(), typedBox())."""
+
+import os
+import sys
+
+from rig import on_rig
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_darkroom as dark  # noqa: E402
+
+RIG = {"group": "darkroom_textbox"}
+
+DESK, PREVIEW, TOP = dark.DESK, dark.PREVIEW, dark.TOP
+BOX = ((60, 60), (260, 100))
+WORDS = "The rods go in before the pumps stop"
+
+
+def _open(rig, name="rig-textbox.png", make=True):
+    """The plain picture held up with the desk out. Returns its path and
+    the desk on the screen."""
+    path = os.path.join(rig.work_dir, name)
+    if make:
+        dark._png(path, dark.SIZE, dark.GROUND)
+    rig.ipc("screenshot", "open", path)
+    win = dark._window(rig)
+    rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+    rig.settle(0.8)
+    title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+    rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+    rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+    rig.settle(0.8)
+    rig.probe("[%s.setInk(%s.palette[0]), %s.weight = 1, %s.fill = false]" % (PREVIEW, PREVIEW, PREVIEW, PREVIEW))
+    return path, dark.Desk(rig)
+
+
+def _typed(rig):
+    return rig.probe(DESK + ".typed()")
+
+
+def _box(rig):
+    """The box being typed in: left, top, right, bottom, picture pixels."""
+    return rig.probe("(b => [b.x, b.y, b.x + b.width, b.y + b.height])(%s.typedBox())" % DESK)
+
+
+def _take(rig, key, tool):
+    rig.key_until(key, lambda: rig.probe(DESK + ".tool") == tool, what="the %s tool" % tool)
+
+
+def _draw(rig, desk, words, box=BOX):
+    """A text box drawn from corner to corner and typed in, and kept."""
+    _take(rig, "shift+t", "textbox")
+    rig.drag(desk.at(box[0]), desk.at(box[1]))
+    rig.wait_probe(DESK + ".typing", True)
+    rig.type(words)
+    rig.wait_for(lambda: _typed(rig) == words, 5, what="the words typed")
+    at = _box(rig)
+    rig.key("Return")
+    rig.wait_probe(DESK + ".typing", False)
+    return at
+
+
+def _changes(rig, do, what):
+    """`do` makes exactly one change to undo."""
+    revision = rig.probe(DESK + ".revision")
+    do()
+    rig.wait_for(lambda: rig.probe(DESK + ".revision") > revision, 5, what=what)
+
+
+def _end(rig, mark, *paths):
+    rig.probe("[%s.weight = 1, %s.fill = false]" % (PREVIEW, PREVIEW))
+    for p in paths:
+        dark._put_away(rig, p)
+    errors = rig.log_errors(since=mark)
+    assert not errors, "\n".join(errors[:12])
+
+
+def check_text_wraps_in_the_box(rig):
+    """Drawn 200 px wide and one line high, the box keeps every letter
+    between its sides and grows down for the lines it needs. Nothing but
+    letters is drawn, and one undo takes it all off."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    try:
+        red = dark._palette(rig)[0]
+        key = rig.probe("(t => t ? [t.key, t.label, %s.tools.findIndex(x => x.name === 'textbox') - %s.tools.findIndex(x => x.name === 'text')] : null)(%s.tools.find(x => x.name === 'textbox'))" % (PREVIEW, PREVIEW, PREVIEW))
+        assert key == ["⇧T", "text box", 1], "the text box is not next to the text tool: %r" % (key,)
+        left, top, right, bottom = _draw(rig, desk, WORDS)
+        # (sway's border is within the few px of it)
+        assert abs(left - 60) <= 3 and abs(top - 60) <= 3 and abs(right - 260) <= 3, (left, top, right, bottom)
+        assert bottom > 100 + 5, "the box did not grow for its text: %r" % ([left, top, right, bottom],)
+        drawn = ((left, top), (right, bottom))
+        dark._wait_colour(desk, drawn, red, 150, "red letters in the box")
+        # every pixel that is not the picture's own is inside the box (the
+        # shot less its corners, which the frame's marks lie over; the box
+        # with sway's border's worth of room)
+        all_of_it = desk.rig.image((round(desk.x) + 14, round(desk.y) + 14, 570, 370))
+        inside = all_of_it.crop(round(left) - 16, round(top) - 16, round(right - left) + 6, round(bottom - top) + 4)
+        other = lambda p: max(abs(p[i] - dark.GROUND[i]) for i in range(3)) > 8  # noqa: E731
+        assert all_of_it.count_if(other) == inside.count_if(other), "letters outside the box"
+        assert inside.count_if(other) < (right - left) * (bottom - top) * 0.6, "the box is filled with FILL off"
+        # two lines at least: letters in the box's lower half as well
+        half = inside.crop(0, inside.height // 2 + 2, inside.width, inside.height // 2)
+        assert half.count(red, 40) > 30, "the text did not wrap"
+        rig.key("ctrl+z")
+        dark._wait_gone(desk, drawn, red, "one Ctrl+Z to take the box off", most=0)
+        rig.key("ctrl+y")
+        dark._wait_colour(desk, drawn, red, 150, "Ctrl+Y to bring it back")
+        # a box with nothing typed in it leaves nothing, and a click makes
+        # one of a line
+        revision = rig.probe(DESK + ".revision")
+        rig.click(*desk.at((60, 300)))
+        rig.wait_probe(DESK + ".typing", True)
+        at = _box(rig)
+        assert at[2] - at[0] > 100 and at[3] - at[1] < 60, "a click's box: %r" % (at,)
+        rig.key("Return")
+        rig.wait_probe(DESK + ".typing", False)
+        assert rig.probe(DESK + ".revision") == revision, "an empty box was kept"
+    finally:
+        _end(rig, mark, path)
+
+
+def check_opens_again_with_either_text_tool(rig):
+    """A press on the box with the text box tool, with the text tool, and
+    a double click with the select tool each open it for typing, the caret
+    where it was pressed; the arrows, Home, End and Delete go about in it;
+    each keep is one undo, and Escape puts it back as it was."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    try:
+        at = _draw(rig, desk, "pump rods", ((60, 60), (300, 100)))
+        start, end = (at[0] + 3, (at[1] + at[3]) / 2 - 6), (at[2] - 6, at[1] + 12)
+        # the text box tool: pressed at its end, then the keys about it
+        rig.click(*desk.at(end))
+        rig.wait_probe(DESK + ".typing", True)
+        assert _typed(rig) == "pump rods"
+        rig.type("!")
+        rig.key("Home", "Delete")
+        rig.type("P")
+        rig.key("End", "Left", "BackSpace")
+        rig.wait_for(lambda: _typed(rig) == "Pump rod!", 5, what="the keys to go about in it (%r)" % _typed(rig))
+        _changes(rig, lambda: rig.key("Return"), "the box kept")
+        rig.wait_probe(DESK + ".typing", False)
+        # the text tool, pressed at its start
+        _take(rig, "t", "text")
+        rig.click(*desk.at(start))
+        rig.wait_probe(DESK + ".typing", True)
+        assert _typed(rig) == "Pump rod!"
+        rig.type("A ")
+        rig.wait_for(lambda: _typed(rig) == "A Pump rod!", 5, what="typing where it was pressed (%r)" % _typed(rig))
+        rig.key("shift+Return", "Up")
+        assert _typed(rig) == "A \nPump rod!", _typed(rig)
+        rig.type("x")
+        assert _typed(rig) == "xA \nPump rod!", _typed(rig)
+        # Escape: as it was
+        rig.key("Escape")
+        rig.wait_probe(DESK + ".typing", False)
+        # the select tool, a double click
+        _take(rig, "v", "select")
+        rig.click(*desk.at(start))
+        rig.pointer.click(*desk.at(start))
+        rig.wait_probe(DESK + ".typing", True)
+        assert _typed(rig) == "Pump rod!", "Escape did not put it back: %r" % _typed(rig)
+        rig.key("Return")
+        # and the box tool opens a plain text, as the text tool does
+        _take(rig, "t", "text")
+        rig.click(*desk.at((60, 300)))
+        rig.type("plain")
+        rig.key("Return")
+        rig.wait_probe(DESK + ".typing", False)
+        _take(rig, "shift+t", "textbox")
+        rig.click(*desk.at((75, 300)))
+        rig.wait_for(lambda: _typed(rig) == "plain", 5, what="the box tool on a plain text")
+        rig.key("Return")
+        # undone one keep at a time
+        rig.wait_probe(DESK + ".typing", False)
+        rig.key("ctrl+z", "ctrl+z")
+        rig.click(*desk.at(end))
+        rig.wait_for(lambda: _typed(rig) == "pump rods", 5, what="two undos to the first text (%r)" % _typed(rig))
+        rig.key("Escape")
+    finally:
+        _end(rig, mark, path)
+
+
+def check_fill_and_the_rest_of_the_desk(rig):
+    """FILL makes the box the colour in hand and its letters read on it,
+    while it is typed in and after; a colour, a weight, a move, a side
+    dragged in (the text wraps anew, taller), duplicate, copy, paste and
+    the eraser do as with other marks; and the picture saved, held up
+    again, is the picture that was on show."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    kept = os.path.join(rig.work_dir, "rig-textbox-kept.png")
+    try:
+        red, _, _, _, _, blue = dark._palette(rig)[:6]
+        _take(rig, "shift+t", "textbox")
+        rig.drag(desk.at(BOX[0]), desk.at(BOX[1]))
+        rig.wait_probe(DESK + ".typing", True)
+        rig.type(WORDS)
+        rig.wait_for(lambda: _typed(rig) == WORDS, 5, what="the words typed")
+        box = _box(rig)
+        area = (box[2] - box[0]) * (box[3] - box[1])
+        spot = ((box[0], box[1]), (box[2], box[3]))
+        # the FILL key, with the box still typed in
+        desk.press("fillKey")
+        dark._wait_colour(desk, spot, red, area * 0.6, "the box filled as it is typed in")
+        assert _typed(rig) == WORDS and rig.probe(DESK + ".typing") is True
+        # a handle of it, while it is typed in
+        rig.drag(desk.at((box[2] + 4, (box[1] + box[3]) / 2)), desk.at((box[2] - 96, (box[1] + box[3]) / 2)))
+        slim = rig.wait_for(lambda: (lambda b: b if b[2] < box[2] - 80 else None)(_box(rig)), 5, what="its side dragged in")
+        assert slim[3] > box[3] + 5, "narrower, it is no taller: %r then %r" % (box, slim)
+        rig.key("Return")
+        rig.wait_probe(DESK + ".typing", False)
+        # picked up: a colour, FILL off and on, a weight
+        _take(rig, "v", "select")
+        middle = ((slim[0] + slim[2]) / 2, (slim[1] + slim[3]) / 2)
+        spot = ((slim[0], slim[1]), (slim[2], slim[3]))
+        area = (slim[2] - slim[0]) * (slim[3] - slim[1])
+        rig.click(*desk.at(middle))
+        rig.wait_probe(DESK + ".selected", True)
+        dark._step(rig, "6", lambda: desk.count(spot, blue) > area * 0.6, "the box in blue", again=False)
+        dark._step(rig, "f", lambda: desk.count(spot, blue) < area * 0.5, "F to empty it", again=False)
+        assert desk.count(spot, blue) > 100, "the letters are not in the colour with FILL off"
+        dark._step(rig, "f", lambda: desk.count(spot, blue) > area * 0.6, "F to fill it", again=False)
+        below = ((slim[0], slim[3] + 12), (slim[2], slim[3] + 30))
+        assert desk.count(below, blue, pad=0) == 0
+        dark._step(rig, "bracketright", lambda: desk.count(below, blue, pad=0) > 200, "a weight up, larger letters and a taller box", again=False)
+        dark._step(rig, "ctrl+z", lambda: desk.count(below, blue, pad=0) == 0, "Ctrl+Z to the smaller letters")
+        # moved, duplicated, copied and pasted
+        rig.drag(desk.at(middle), desk.at((middle[0] + 60, middle[1] + 20)))
+        moved = ((slim[0] + 60, slim[1] + 20), (slim[2] + 60, slim[3] + 20))
+        dark._wait_colour(desk, moved, blue, area * 0.6, "the box moved")
+        whole = ((6, 6), (594, 394))
+        one = desk.count(whole, blue, pad=0)
+        # (its handles, while it is picked up, lie over a pixel or two)
+        alone = lambda: abs(desk.count(whole, blue, pad=0) - one) < one * 0.03  # noqa: E731
+        rig.key("ctrl+d")
+        rig.wait_for(lambda: desk.count(whole, blue, pad=0) > one * 1.05, 5, what="a duplicate")
+        rig.key("ctrl+z")
+        rig.wait_for(alone, 5, what="the duplicate undone")
+        rig.click(*desk.at((middle[0] + 60, middle[1] + 20)))
+        rig.wait_probe(DESK + ".selected", True)
+        assert rig.probe(DESK + ".copyMark()") is True
+        rig.probe("%s.pasteMark(470, 250)" % PREVIEW)
+        rig.wait_for(lambda: desk.count(whole, blue, pad=0) > one * 1.9, 5, what="a pasted box")
+        # the eraser takes the pasted one
+        _take(rig, "w", "eraser")
+        rig.click(*desk.at((470, 250)))
+        rig.wait_for(alone, 5, what="the eraser on it")
+        # FILL off as well on a second one, then saved and held up again
+        rig.probe(PREVIEW + ".fill = false")
+        rig.probe("%s.setInk(%s.palette[0])" % (PREVIEW, PREVIEW))
+        _draw(rig, desk, "see through to what is under it", ((330, 180), (560, 210)))
+        rig.settle(0.4)
+        region = (round(desk.x), round(desk.y), 600, 400)
+        # (the corner marks of the frame lie over the shot's corners)
+        seen = rig.image(region).crop(12, 12, 576, 376)
+        rig.shot("textbox-desk")
+        assert rig.probe("%s.save(%r)" % (DESK, kept)) is True
+        dark._put_away(rig, path)
+        _, desk = _open(rig, os.path.basename(kept), make=False)
+        rig.settle(0.4)
+        again = rig.image((round(desk.x), round(desk.y), 600, 400)).crop(12, 12, 576, 376)
+        off = seen.diff(again, 24)
+        assert off <= 20, "%d pixels of the saved picture differ from what was on show" % off
+    finally:
+        _end(rig, mark, path, kept)
+
+
+@on_rig(config={"appearance": {"fontScale": 1.2}}, size=(1280, 800))
+def check_its_key_is_drawn_small_and_at_large_text(rig):
+    """At text scale 1.2 on a small screen the key with the dotted square
+    is in the TEXT group beside T's, whole inside its cap."""
+    mark = rig.mark()
+    path, _ = _open(rig)
+    try:
+        sign = rig.wait_for(lambda: rig.probe("""(m => { if (!m) return null; const k = m.parent, r = m.mapToItem(k, 0, 0, m.width, m.height);
+            return [r.x, r.y, r.x + r.width, r.y + r.height, k.width, k.height]; })(root.find(%s, 'objectName', 'textBoxMark'))""" % TOP), 5, what="the dotted square")
+        assert sign[0] >= 0 and sign[1] >= 0 and sign[2] <= sign[4] and sign[3] <= sign[5], sign
+        rig.shot("textbox-key")
+    finally:
+        _end(rig, mark, path)

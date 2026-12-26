@@ -210,6 +210,12 @@ Scope {
                     tip: "Text"
                 },
                 {
+                    name: "textbox",
+                    label: "text box",
+                    key: "⇧T",
+                    tip: "Text box: the text wraps in it (FILL: on the colour)"
+                },
+                {
                     name: "marker",
                     label: "number",
                     icon: "counter_1",
@@ -1190,12 +1196,20 @@ Scope {
                                             required property var modelData
 
                                             width: toolColumn.keyWidth
-                                            icon: modelData.icon
+                                            icon: modelData.icon ?? ""
                                             latch: true
                                             lit: root.tool === modelData.name
                                             lamp: Colours.accent
                                             onClicked: root.pick(modelData.name)
                                             onHoveredChanged: win.hint(toolKey, modelData.tip, modelData.key, -1, hovered)
+
+                                            // (no icon there is says it)
+                                            TextBoxMark {
+                                                visible: toolKey.modelData.name === "textbox"
+                                                anchors.centerIn: parent
+                                                anchors.verticalCenterOffset: toolKey.travel - 1
+                                                color: toolKey.lit ? toolKey.lamp : Colours.text
+                                            }
                                         }
                                     }
                                 }
@@ -1683,7 +1697,7 @@ Scope {
                             lit: root.fill
                             lamp: Colours.coolant
                             onClicked: root.flipFill()
-                            onHoveredChanged: win.hint(fillKey, "Shapes filled", "F", 1, hovered)
+                            onHoveredChanged: win.hint(fillKey, "Shapes and text boxes filled", "F", 1, hovered)
                         }
                     }
                 }
@@ -1811,7 +1825,8 @@ Scope {
                         else
                             root.setEditing(!root.editing);
                     } else if (root.editing) {
-                        const t = root.tools.find(t => t.key === event.text.toUpperCase());
+                        const letter = event.text.toUpperCase();
+                        const t = (shift ? root.tools.find(t => t.key === "⇧" + letter) : null) ?? root.tools.find(t => t.key === letter);
                         if (t)
                             root.pick(t.name);
                         else if ((k === Qt.Key_Delete || k === Qt.Key_Backspace) && root.desk && root.desk.selected)

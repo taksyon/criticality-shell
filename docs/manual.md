@@ -6134,6 +6134,7 @@ when the pointer leaves the chip.
 | `U` | pentagon | the same, five sides; Shift: regular |
 | `Q` | hexagon | the same, six sides; Shift: regular |
 | `T` | text | click, type, Enter (Shift+Enter: a new line, Esc: drop it); click a text already placed to type on it again |
+| `Shift+T` | text box | drag out a box, type: the text wraps in it (below); `F` fills it |
 | `N` | number | a numbered disc at each click: 1, 2, 3, ... |
 | `H` | highlight | a see-through block of the colour |
 | `B` | blur | what's under the rectangle, beyond reading |
@@ -6149,6 +6150,20 @@ it up and press Enter. The cursor is at its end: Backspace takes letters
 off, typing adds them, and a colour or weight key changes the whole text.
 Enter keeps it as one change for Ctrl+Z, Esc puts it back as it was, and
 emptying it takes it off.
+
+**The text box** (Shift+T, or the dotted square with Aa in it, next to the
+text tool). Drag out a box and type: the text wraps inside it, and the box
+grows down to hold it all. A plain click makes a box of one line. With FILL
+off only the text is drawn; with FILL lit the box is filled with the colour
+in hand and its text is black or white, whichever reads on it (the FILL key
+goes for the box you are typing in, too). Enter keeps it, Shift+Enter starts
+a new line, Esc drops it, and in a box the arrows, Home, End, Delete and a
+click move about in the text. It stays editable: press on it with the text
+box tool or the text tool (each opens the other's texts as well), or double
+click it with the select tool. While you type, the handles round the box
+resize it; the letters keep their size (that is the weight's) and wrap to
+the new width. With the select tool it moves, resizes, recolours, fills and
+empties, duplicates and copies like any other mark.
 
 **Smart shapes** (`screenshot.smartShapes`). Draw with the pen and, before
 letting go, hold still for half a second: a tick, and the stroke becomes the
@@ -6190,7 +6205,7 @@ a number its disc, a highlight its wash. The same colour as the one in hand
 does it too. A weight key (or `[` `]`) gives it that weight, a text or a
 number that size: the weight's own size, so one resized with its handles
 goes back to it, even for the weight in hand already (Ctrl+Z gives the size
-back). `F` or FILL fills an outlined rectangle, polygon or ellipse and
+back). `F` or FILL fills an outlined rectangle, polygon, ellipse or text box and
 empties a filled one, whatever fill is in hand, and the fill it leaves goes
 into hand. Each is one change for Ctrl+Z (a drag round the wheel is one, however many
 colours it passes), Ctrl+Shift+Z or Ctrl+Y gives it back, the mark stays

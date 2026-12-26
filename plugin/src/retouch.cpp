@@ -1,6 +1,7 @@
 // plugin/src/retouch.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "retouch.h"
+#include "textbox.h"
 
 #include <QCursor>
 #include <QDir>
@@ -85,6 +86,14 @@ QColor inkOn(const QColor &c)
 {
     const qreal luma = 0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF();
     return luma > 0.55 ? QColor(Qt::black) : QColor(Qt::white);
+}
+
+// the pointer over a handle: which way it pulls
+Qt::CursorShape cursorOver(bool left, bool right, bool top, bool bottom)
+{
+    if ((left || right) && (top || bottom))
+        return left == top ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
+    return left || right ? Qt::SizeHorCursor : Qt::SizeVerCursor;
 }
 
 }
@@ -463,7 +472,7 @@ QPolygonF polygonIn(const QRectF &box, int sides)
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser", "textbox"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -515,8 +524,8 @@ void Retouch::setTool(const QString &tool)
     const Kind kind = kindOf(tool);
     setAcceptedMouseButtons(kind == None ? Qt::NoButton : Qt::LeftButton);
     // (the select tool's pointer says what a press would do: see
-    // hoverMoveEvent)
-    setAcceptHoverEvents(kind == Select);
+    // hoverMoveEvent; the text tools', over a text already there)
+    setAcceptHoverEvents(kind == Select || kind == Text || kind == Box);
     m_cursor = -1;
     if (kind == None)
         unsetCursor();
@@ -577,21 +586,27 @@ void Retouch::weigh()
     // (a highlight and the covers are blocks: no line to weigh)
     if (m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || m.kind == Crop)
         return;
-    const qreal width = m.kind == Text ? textHeight() : m.kind == Marker ? textHeight() * 0.72 : lineWidth();
+    const qreal width = m.kind == Text || m.kind == Box ? textHeight() : m.kind == Marker ? textHeight() * 0.72 : lineWidth();
     if (qFuzzyCompare(m.width, width))
         return;
     checkpoint();
     m_marks[m_selected].width = width;
+    grow(m_marks[m_selected], NoHandle);
     rebuild();
     bump();
 }
 
 void Retouch::refill()
 {
+    if (typingBox()) {
+        m_live.fill = m_fill;
+        update();
+        return;
+    }
     if (m_selected < 0)
         return;
     const Mark &m = m_marks.at(m_selected);
-    if ((m.kind != Rect && m.kind != Ellipse) || m.fill == m_fill)
+    if ((m.kind != Rect && m.kind != Ellipse && m.kind != Box) || m.fill == m_fill)
         return;
     checkpoint();
     m_marks[m_selected].fill = m_fill;
@@ -601,10 +616,12 @@ void Retouch::refill()
 
 int Retouch::markFill() const
 {
+    if (typingBox())
+        return m_live.fill ? 1 : 0;
     if (m_selected < 0)
         return -1;
     const Mark &m = m_marks.at(m_selected);
-    if (m.kind != Rect && m.kind != Ellipse)
+    if (m.kind != Rect && m.kind != Ellipse && m.kind != Box)
         return -1;
     return m.fill ? 1 : 0;
 }
@@ -617,6 +634,7 @@ void Retouch::setWeight(int weight)
     m_weight = weight;
     if (m_typing) {
         m_live.width = textHeight();
+        fitLive();
         update();
     }
     weigh();
@@ -915,6 +933,9 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         p.drawText(QRectF(a.x() - r, a.y() - r, r * 2, r * 2), Qt::AlignCenter, label);
         break;
     }
+    case Box:
+        TextBox::draw(p, {m.text, m_fontFamily, m.width}, QRectF(a, b).normalized(), m.colour, m.fill, live && m_typing ? m_caret : -1);
+        break;
     // (a spotlight is not drawn over the picture: see apply())
     case Spotlight:
     case Crop:
@@ -946,7 +967,7 @@ QRectF Retouch::boundsOf(const Mark &m) const
     if (m.kind == Marker)
         return QRectF(a.x() - m.width, a.y() - m.width, m.width * 2, m.width * 2);
     // a line's own thickness (and an arrow's head) round its points
-    const bool flat = m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || ((m.kind == Rect || m.kind == Ellipse) && m.fill);
+    const bool flat = m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || m.kind == Box || ((m.kind == Rect || m.kind == Ellipse) && m.fill);
     const qreal half = flat ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.sharp ? m.width * 1.7 : m.width / 2;
     return coreOf(m).adjusted(-half, -half, half, half);
 }
@@ -1069,13 +1090,38 @@ QList<Retouch::Grip> Retouch::gripsOf(const Mark &m) const
 
 int Retouch::handleAt(qreal x, qreal y) const
 {
-    if (m_selected < 0 || m_selected >= m_marks.size())
-        return NoHandle;
-    const QList<Grip> grips = gripsOf(m_marks[m_selected]);
+    return m_selected < 0 || m_selected >= m_marks.size() ? NoHandle : handleOn(m_marks[m_selected], x, y);
+}
+
+int Retouch::handleOn(const Mark &m, qreal x, qreal y) const
+{
+    const QList<Grip> grips = gripsOf(m);
     for (const Grip &g : grips)
         if (std::abs(g.at.x() - x) <= 9 && std::abs(g.at.y() - y) <= 9)
             return g.handle;
     return NoHandle;
+}
+
+void Retouch::grow(Mark &m, int handle) const
+{
+    if (m.kind != Box || m.points.size() < 2)
+        return;
+    QRectF box = QRectF(m.points.first(), m.points.last()).normalized();
+    const qreal wide = TextBox::leastWidth(m.width);
+    if (box.width() < wide)
+        handle & Left ? box.setLeft(box.right() - wide) : box.setRight(box.left() + wide);
+    const qreal tall = TextBox::heightFor({m.text, m_fontFamily, m.width}, box.width());
+    if (box.height() < tall)
+        handle & Top ? box.setTop(box.bottom() - tall) : box.setBottom(box.top() + tall);
+    m.points = {box.topLeft(), box.bottomRight()};
+}
+
+void Retouch::fitLive()
+{
+    if (m_live.kind != Box)
+        return;
+    m_live.points = {m_boxDrawn.topLeft(), m_boxDrawn.bottomRight()};
+    grow(m_live, NoHandle);
 }
 
 // `from` (whose points span `box`) with one handle pulled `by` this much,
@@ -1129,6 +1175,9 @@ Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, 
         p = QPointF(to.left() + (p.x() - box.left()) * sx, to.top() + (p.y() - box.top()) * sy);
     if (sized)
         m.width = from.width * sx;
+    // (a text box's letters keep their size: they wrap anew, and it is
+    // never too small for them)
+    grow(m, handle);
     return m;
 }
 
@@ -1462,34 +1511,73 @@ bool Retouch::type(int key, const QString &text, int modifiers)
         cancel();
     } else if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         if (modifiers & Qt::ShiftModifier)
-            m_live.text += QLatin1Char('\n');
+            m_live.text.insert(m_caret++, QLatin1Char('\n'));
         else
             commit();
     } else if (key == Qt::Key_Backspace) {
-        m_live.text.chop(1);
+        const int from = TextBox::hop({m_live.text, m_fontFamily, m_live.width}, m_caret, -1);
+        m_live.text.remove(from, m_caret - from);
+        m_caret = from;
+    } else if (typingBox() && moveCaret(key)) {
+        // (done)
     } else if (!(modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) && !text.isEmpty() && text.at(0).isPrint()) {
-        m_live.text += text;
+        m_live.text.insert(m_caret, text);
+        m_caret += int(text.size());
     } else {
         // a key that isn't text (an arrow, a shortcut with Ctrl): not
         // taken, but not let through to the tool keys either
         return !(modifiers & Qt::ControlModifier);
     }
+    if (m_typing)
+        fitLive();
     update();
     return true;
+}
+
+// the keys that go about in a text box; false if it is none of them
+bool Retouch::moveCaret(int key)
+{
+    const TextBox::Look look{m_live.text, m_fontFamily, m_live.width};
+    const QRectF box = coreOf(m_live);
+    switch (key) {
+    case Qt::Key_Left:
+        m_caret = TextBox::hop(look, m_caret, -1);
+        return true;
+    case Qt::Key_Right:
+        m_caret = TextBox::hop(look, m_caret, 1);
+        return true;
+    case Qt::Key_Up:
+        m_caret = TextBox::step(look, box, m_caret, -1);
+        return true;
+    case Qt::Key_Down:
+        m_caret = TextBox::step(look, box, m_caret, 1);
+        return true;
+    case Qt::Key_Home:
+        m_caret = TextBox::step(look, box, m_caret, -2);
+        return true;
+    case Qt::Key_End:
+        m_caret = TextBox::step(look, box, m_caret, 2);
+        return true;
+    case Qt::Key_Delete:
+        m_live.text.remove(m_caret, TextBox::hop(look, m_caret, 1) - m_caret);
+        return true;
+    default:
+        return false;
+    }
 }
 
 int Retouch::textAt(const QPointF &at) const
 {
     const qreal room = 5 * m_density;
     for (int i = int(m_marks.size()) - 1; i >= 0; --i)
-        if (m_marks[i].kind == Text && hits(m_marks[i], at, room))
+        if ((m_marks[i].kind == Text || m_marks[i].kind == Box) && hits(m_marks[i], at, room))
             return i;
     return -1;
 }
 
 bool Retouch::reopen(int index)
 {
-    if (index < 0 || index >= m_marks.size() || m_marks[index].kind != Text)
+    if (index < 0 || index >= m_marks.size() || (m_marks[index].kind != Text && m_marks[index].kind != Box))
         return false;
     m_hold.stop();
     m_drawing = m_moving = m_moved = false;
@@ -1500,6 +1588,8 @@ bool Retouch::reopen(int index)
     m_reopened = index;
     m_reopenedFrom = m_marks[index];
     m_live = m_marks.takeAt(index);
+    m_caret = int(m_live.text.size());
+    m_boxDrawn = coreOf(m_live);
     rebuild();
     bump();
     setTyping(true);
@@ -1522,12 +1612,13 @@ void Retouch::commit()
         return;
     setTyping(false);
     m_live.text = m_live.text.trimmed();
+    fitLive();
     if (m_reopened >= 0) {
         // back where it stood (emptied: gone), one change for undo,
         // or none if it came out as it went in
         const int at = std::min<int>(m_reopened, m_marks.size());
         const Mark &was = m_reopenedFrom;
-        const bool same = m_live.text == was.text && m_live.colour == was.colour && m_live.width == was.width;
+        const bool same = m_live.text == was.text && m_live.colour == was.colour && m_live.width == was.width && m_live.fill == was.fill && m_live.points == was.points;
         if (!m_live.text.isEmpty())
             m_marks.insert(at, m_live);
         if (same && !m_past.isEmpty())
@@ -1590,8 +1681,25 @@ void Retouch::press(qreal x, qreal y, bool constrain)
     const Kind kind = kindOf(m_tool);
     if (kind == None || m_flat.isNull())
         return;
-    commit();
     const QPointF at = toImage(x, y);
+    // the text box being typed in: its handles resize it, and a press in
+    // it puts the caret there
+    if (typingBox() && (kind == Text || kind == Box || kind == Select)) {
+        if (const int handle = handleOn(m_live, x, y)) {
+            m_resizing = handle;
+            m_moved = false;
+            m_grip = at;
+            m_origin = m_live;
+            m_originBox = coreOf(m_live);
+            return;
+        }
+        if (coreOf(m_live).contains(at)) {
+            m_caret = TextBox::placeAt({m_live.text, m_fontFamily, m_live.width}, coreOf(m_live), at);
+            update();
+            return;
+        }
+    }
+    commit();
     if (kind == Picker) {
         m_picking = true;
         pickAt(at);
@@ -1621,9 +1729,13 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         m_moving = hit >= 0;
         return;
     }
-    // the text tool on a placed text: that text, to type on
-    if (kind == Text && reopen(textAt(at)))
+    // either text tool on a placed text or text box: that one, to type on
+    // (a box from where it was pressed)
+    if ((kind == Text || kind == Box) && reopen(textAt(at))) {
+        if (m_live.kind == Box)
+            m_caret = TextBox::placeAt({m_live.text, m_fontFamily, m_live.width}, coreOf(m_live), at);
         return;
+    }
     m_live = {};
     m_snapped = false;
     m_holdAt = at;
@@ -1635,13 +1747,14 @@ void Retouch::press(qreal x, qreal y, bool constrain)
     m_live.points = {at};
     if (kind == Text) {
         m_live.width = textHeight();
+        m_caret = 0;
         setTyping(true);
     } else if (kind == Marker) {
         m_live.width = textHeight() * 0.72;
         m_live.number = nextNumber();
         m_drawing = true;
     } else {
-        m_live.width = lineWidth();
+        m_live.width = kind == Box ? textHeight() : lineWidth();
         m_live.points.append(at);
         m_drawing = true;
     }
@@ -1656,6 +1769,13 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
     }
     if (m_erasing) {
         eraseAt(toImage(x, y));
+        return;
+    }
+    if (m_resizing != NoHandle && typingBox()) {
+        const QPointF at = toImage(x, y);
+        m_live.points = resized(m_origin, m_originBox, m_resizing, at - m_grip, at, constrain).points;
+        m_boxDrawn = coreOf(m_live);
+        update();
         return;
     }
     if (m_resizing != NoHandle && m_selected >= 0) {
@@ -1716,6 +1836,7 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
         m_live.points.last() = constrain ? snapped(from, at) : at;
         break;
     case Rect:
+    case Box:
     case Ellipse: {
         QRectF box = boxOf(from, at, constrain);
         if (constrain && m_live.kind == Rect && m_live.sides > 0) {
@@ -1756,7 +1877,7 @@ void Retouch::release(qreal x, qreal y, bool constrain)
     if (m_resizing != NoHandle) {
         drag(x, y, constrain);
         m_resizing = NoHandle;
-        if (m_moved)
+        if (m_moved && !m_typing)
             bump();
         return;
     }
@@ -1773,6 +1894,18 @@ void Retouch::release(qreal x, qreal y, bool constrain)
     m_hold.stop();
     m_drawing = false;
     m_snapped = false;
+    if (m_live.kind == Box) {
+        // drawn: now it is typed in. (A click is a box of one line, as
+        // wide as there is room for)
+        m_boxDrawn = coreOf(m_live);
+        if (std::max(m_boxDrawn.width(), m_boxDrawn.height()) < 4 * m_density)
+            m_boxDrawn.setWidth(std::min(14 * m_live.width, m_crop.right() + 1 - m_boxDrawn.left()));
+        m_caret = 0;
+        fitLive();
+        setTyping(true);
+        update();
+        return;
+    }
     const Mark m = m_live;
     m_live = {};
     const QPointF a = m.points.first(), b = m.points.last();
@@ -1829,21 +1962,24 @@ void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
     mousePressEvent(event);
 }
 
-// the select tool's pointer: what a press here would do
+// the select tool's pointer, and the text tools': what a press here would do
 void Retouch::hoverMoveEvent(QHoverEvent *event)
 {
-    if (kindOf(m_tool) != Select || m_flat.isNull())
+    const Kind kind = kindOf(m_tool);
+    if ((kind != Select && kind != Text && kind != Box) || m_flat.isNull())
         return;
     const QPointF pos = event->position();
-    int shape = Qt::ArrowCursor;
-    if (const int handle = handleAt(pos.x(), pos.y())) {
-        const bool across = handle & (Left | Right), up = handle & (Top | Bottom);
-        if (handle & (First | Last))
-            shape = Qt::CrossCursor;
-        else if (across && up)
-            shape = ((handle & Left) != 0) == ((handle & Top) != 0) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
-        else
-            shape = across ? Qt::SizeHorCursor : Qt::SizeVerCursor;
+    int shape = kind == Select ? Qt::ArrowCursor : kind == Text ? Qt::IBeamCursor : Qt::CrossCursor;
+    const int handle = typingBox() ? handleOn(m_live, pos.x(), pos.y()) : kind == Select ? handleAt(pos.x(), pos.y()) : int(NoHandle);
+    if (handle & (First | Last)) {
+        shape = Qt::CrossCursor;
+    } else if (handle) {
+        shape = cursorOver(handle & Left, handle & Right, handle & Top, handle & Bottom);
+    } else if (typingBox() && coreOf(m_live).contains(toImage(pos.x(), pos.y()))) {
+        shape = Qt::IBeamCursor;
+    } else if (kind != Select) {
+        if (textAt(toImage(pos.x(), pos.y())) >= 0)
+            shape = Qt::IBeamCursor;
     } else {
         const QPointF at = toImage(pos.x(), pos.y());
         const qreal room = 5 * m_density;
@@ -1892,25 +2028,8 @@ void Retouch::paint(QPainter *painter)
         m_fitView = v;
     }
     painter->drawImage(QRectF(0, 0, width(), height()), m_fit);
-    if (m_selected >= 0 && m_selected < m_marks.size()) {
-        // the mark picked up: boxed, in dashes that show on anything (a
-        // line is its own box), with its handles
-        const Mark &m = m_marks[m_selected];
-        if (m.kind != Line && m.kind != Arrow) {
-            const QRectF b = boundsOf(m);
-            const QRectF box = QRectF(toItem(b.topLeft()), toItem(b.bottomRight())).adjusted(-4, -4, 4, 4);
-            painter->setBrush(Qt::NoBrush);
-            painter->setPen(QPen(QColor(0, 0, 0, 200), 1.5));
-            painter->drawRect(box);
-            painter->setPen(QPen(Qt::white, 1.5, Qt::DashLine));
-            painter->drawRect(box);
-        }
-        painter->setPen(QPen(QColor(0, 0, 0, 220), 1.5));
-        painter->setBrush(Qt::white);
-        const QList<Grip> grips = gripsOf(m);
-        for (const Grip &g : grips)
-            painter->drawRect(QRectF(g.at.x() - 4, g.at.y() - 4, 8, 8));
-    }
+    if (m_selected >= 0 && m_selected < m_marks.size())
+        drawPicked(*painter, m_marks[m_selected], true);
     if (m_live.kind == None)
         return;
 
@@ -1945,4 +2064,29 @@ void Retouch::paint(QPainter *painter)
         draw(*painter, m_live, m_flat, true);
     }
     painter->restore();
+    // a text box being drawn or typed in shows where it is, filled or not
+    if (m_live.kind == Box)
+        drawPicked(*painter, m_live, m_typing);
+}
+
+// a mark in hand: boxed, in dashes that show on anything (a line is its
+// own box), with its handles
+void Retouch::drawPicked(QPainter &p, const Mark &m, bool handles) const
+{
+    if (m.kind != Line && m.kind != Arrow) {
+        const QRectF b = boundsOf(m);
+        const QRectF box = QRectF(toItem(b.topLeft()), toItem(b.bottomRight())).adjusted(-4, -4, 4, 4);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 0, 0, 200), 1.5));
+        p.drawRect(box);
+        p.setPen(QPen(Qt::white, 1.5, Qt::DashLine));
+        p.drawRect(box);
+    }
+    if (!handles)
+        return;
+    p.setPen(QPen(QColor(0, 0, 0, 220), 1.5));
+    p.setBrush(Qt::white);
+    const QList<Grip> grips = gripsOf(m);
+    for (const Grip &g : grips)
+        p.drawRect(QRectF(g.at.x() - 4, g.at.y() - 4, 8, 8));
 }

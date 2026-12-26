@@ -95,6 +95,7 @@ qt_add_qml_module(criticality
         src/telemetry.h src/telemetry.cpp
         src/snapshot.h src/snapshot.cpp
         src/retouch.h src/retouch.cpp
+        src/textbox.h src/textbox.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp
         src/crashinfo.h src/crashinfo.cpp

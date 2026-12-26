@@ -34,6 +34,12 @@
 //   spotlight  everything outside the rectangle dimmed (with more than
 //              one, everything outside them all)
 //   text       click, type, Enter (Shift+Enter: a new line; Esc: drop it)
+//   textbox    drag out a box and type: the text wraps inside it, and the
+//              box grows down to hold what is typed. With `fill` the box
+//              is the colour and its text black or white; else only the
+//              text is drawn. A click makes a box of one line. Keys as
+//              for text, and the arrows, Home, End and Delete too; its
+//              handles resize it while it is typed in
 //   marker     a numbered disc at each click: 1, 2, 3, ...
 //   crop       drag out what to keep
 //   select     click a mark to pick it up: drag moves it, the handles
@@ -71,7 +77,7 @@ class Retouch : public QQuickPaintedItem
     Q_PROPERTY(QColor colour READ colour WRITE setColour NOTIFY colourChanged)
     // the line's weight, 1 (fine) to 3 (heavy); the text's size too
     Q_PROPERTY(int weight READ weight WRITE setWeight NOTIFY weightChanged)
-    // rectangles and ellipses filled, not outlined
+    // rectangles and ellipses filled, not outlined; a text box filled too
     Q_PROPERTY(bool fill READ fill WRITE setFill NOTIFY fillChanged)
     // picture pixels to one logical pixel of the screen it was taken from,
     // so a line is as heavy on a 2x screen's shot as on a 1x one's
@@ -179,7 +185,8 @@ public:
     // as a change of that does by itself (for one chosen again that is in
     // hand already). Nothing for a mark it is no part of: a blur, a
     // pixelation and a spotlight have no colour or weight, and only a
-    // rectangle, a polygon and an ellipse are filled
+    // rectangle, a polygon, an ellipse and a text box are filled (the box
+    // being typed in too)
     Q_INVOKABLE void tint();
     Q_INVOKABLE void weigh();
     Q_INVOKABLE void refill();
@@ -189,11 +196,15 @@ public:
     Q_INVOKABLE int markFill() const;
     // a key for the text being typed; false if it isn't one
     Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
-    // a placed text opened again for typing: the topmost text mark at
+    // a placed text or text box opened again for typing: the topmost at
     // (x, y) in item coordinates, or the one picked up when x is below 0.
     // Typing then goes on from its end; Esc puts it back as it was, and
     // emptying it takes it off. false if there was no text there
     Q_INVOKABLE bool edit(qreal x = -1, qreal y = -1);
+    // the text being typed as it stands, and the box it is in (a text
+    // box's; picture pixels): for the rig to read
+    Q_INVOKABLE QString typed() const { return m_typing ? m_live.text : QString(); }
+    Q_INVOKABLE QRectF typedBox() const { return typingBox() ? coreOf(m_live) : QRectF(); }
     // the text being typed, kept (a mark) or dropped
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
@@ -241,7 +252,7 @@ protected:
     void geometryChange(const QRectF &now, const QRectF &before) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, Box, None };
     // a handle of the mark picked up: the sides of its box it moves, or
     // an end of a line
     enum Handle { NoHandle = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, First = 16, Last = 32 };
@@ -256,6 +267,7 @@ private:
         QList<QPointF> points; // picture pixels
         QColor colour;
         qreal width = 1; // picture pixels: a line's, or a text's height
+                         // (a text box's points are two of its corners)
         bool fill = false;
         // a pen mark that is a closed figure with corners (a triangle, a
         // star): its points the corners, the first again at the end
@@ -298,6 +310,16 @@ private:
     QPointF toItem(const QPointF &p) const;
     QList<Grip> gripsOf(const Mark &m) const;
     int handleAt(qreal x, qreal y) const;
+    int handleOn(const Mark &m, qreal x, qreal y) const;
+    // the dashed box round a mark in hand, and its handles
+    void drawPicked(QPainter &p, const Mark &m, bool handles) const;
+    // a text box widened and made tall enough for its text, away from the
+    // side `handle` moves (down, for none)
+    void grow(Mark &m, int handle) const;
+    // the text box being typed in, as it was drawn or as tall as its text
+    void fitLive();
+    bool moveCaret(int key);
+    bool typingBox() const { return m_typing && m_live.kind == Box; }
     Mark resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const;
     void pickAt(const QPointF &at);
     // the eraser: the topmost mark under it off
@@ -310,7 +332,7 @@ private:
     // after the crop may have changed: the zoom back to all of it if so
     void reframe(const QRect &before);
     void setTyping(bool typing);
-    // the topmost text mark at a point in the picture; -1 for none
+    // the topmost text or text box at a point in the picture; -1 for none
     int textAt(const QPointF &at) const;
     // a text mark taken off the picture into m_live, to be typed on
     bool reopen(int index);
@@ -361,6 +383,8 @@ private:
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;
     bool m_typing = false;
+    int m_caret = 0; // where in the text typing goes (a plain text's: its end)
+    QRectF m_boxDrawn; // the text box being typed in, as it was drawn
     // the text being typed was a placed one: where it stood in m_marks,
     // and how it was (for Esc); -1 for a new text
     int m_reopened = -1;
