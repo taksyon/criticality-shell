@@ -29,9 +29,13 @@ import qs.config
 //   zoom {factor}         the window's zoom, to keep
 //   toast {...}           a toast to raise
 //   open {app}            another app to open, by its key
+//   pick {ticket, what}   a file to be picked (apps/common/FilePicker.qml)
+//   unpick {ticket}       nobody waits for that one any more
 // and any other word goes to the app's entry (ShellApp.hears).
 // Told by the core (`crit-shell app <name> ipc --pid <pid> call app say`):
-//   show {turn, w, h}, hide, and any other word as `asked`.
+//   show {turn, w, h}, hide
+//   picked {ticket, answer}  what became of a `pick`
+// and any other word as `asked`.
 //
 // It ends with the core, a crash of the core's too, and by SIGTERM, both by
 // `ending` first (the plugin's AppLine sees them).
@@ -62,6 +66,10 @@ Singleton {
 
     // the core says something of the app's own
     signal asked(string what, var data)
+    // the core's file picker has answered (apps/common/FilePicker.qml)
+    signal picked(int ticket, var answer)
+    // the core did not take what it was told (it does not answer)
+    signal refused(string what, var data)
     // about to be shown at that size (0: its own first size)
     signal showing(real w, real h)
     // about to end, by itself or with the core: what waits to be written is
@@ -125,6 +133,8 @@ Singleton {
             shown = true;
         } else if (m?.what === "hide")
             shown = false;
+        else if (m?.what === "picked")
+            picked(data.ticket ?? 0, data.answer ?? {});
         else if (m?.what)
             asked(m.what, data);
     }
@@ -170,6 +180,7 @@ Singleton {
                 Logger.error("apps", `${Role.name} ends: ${words || "no shell answers it"}`);
                 root.leave();
             }
+            root.refused(m.what, m.data);
         }
     }
 

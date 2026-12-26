@@ -36,8 +36,12 @@ Scope {
     function wordOf(message: var): string {
         return encodeURIComponent(JSON.stringify(message));
     }
+    // it is not too long to be sent
+    function fits(message: var): bool {
+        return wordOf(message).length <= longest;
+    }
     function send(message: var): void {
-        if (wordOf(message).length > longest) {
+        if (!fits(message)) {
             refused(message, "too long to be sent");
             return;
         }

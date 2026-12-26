@@ -37,7 +37,7 @@ ShellRoot {
             Qt.callLater(Qt.exit, 1);
             return;
         }
-        CoreLink.busy = () => Files.busy !== "" || (Procedures.pane?.busy() ?? false);
+        CoreLink.busy = () => FilePicker.open || Files.busy !== "" || (Procedures.pane?.busy() ?? false);
         CoreLink.begin();
         CoreLink.tell("ready", {});
     }

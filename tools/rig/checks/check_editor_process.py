@@ -8,7 +8,8 @@ ended by windows.keepAlive or `app-host stop`, and killed it comes back with
 the session and the recovery copies. A program in the vty holds it too, and
 nothing started from it can pass for it. A crash of the shell leaves one
 editor and no text lost. A name its tree's paste finds taken is asked about
-in its window. The
+in its window, and a file to open or a name to save under is asked of the
+shell's file picker, whichever of the two ends first. The
 trusted folders, the language servers, the clipboard of files and a rename
 in the file manager work across the two. A check with the setting off holds
 the editor to the core, and one measures both."""
@@ -26,6 +27,7 @@ from rig import REPO, Skip, netns_prefix, on_rig, static
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_app_process as ground  # noqa: E402
 import check_editor_trust as trust  # noqa: E402
+import check_picker as picker  # noqa: E402
 
 RIG = {"group": "editor_process", "timeout": 180, "config": {"editor": {"ownProcess": True, "openText": True}}}
 
@@ -579,6 +581,184 @@ def check_files_cut_and_renamed_reach_it(rig):
         assert app.probe("typeof Files.remember") == "undefined"
     finally:
         rig.probe("Files.copy([], false)")
+        _end(rig)
+
+
+# ---- the file picker is the core's ----------------------------------------------
+
+
+def _asker(app):
+    """Something in the editor's process that asks for files: the answers it
+    got, each also a line of the process's log. As an expression."""
+    app.probe("root.make('import QtQuick; import qs.services; QtObject { property var got: [];"
+              " function ask(w) { w.owner = this; const n = got.length;"
+              " const t = FilePicker.ask(w, a => { got = got.concat([a]); console.warn(\\'asker told \\' + a.ok); });"
+              " return got.length === n ? t : -1; } }') && 0")
+    return "root.made[%d]" % app.probe("root.made.length - 1")
+
+
+def check_picks_a_file_with_the_cores_picker(rig):
+    """Ctrl+Shift+S and Ctrl+Shift+O in the editor's window bring the
+    shell's own file picker up, in the folder of the file: what is typed or
+    taken there is saved or opened in the editor, a cancel changes nothing,
+    and a file open in another tab is not saved over."""
+    mark = rig.mark()
+    d = picker.folder(rig)
+    note, other, second = (os.path.join(d, n) for n in ("note.txt", "other.txt", "second.txt"))
+    with open(other, "w") as f:
+        f.write("other\n")
+    try:
+        win, app = _open(rig, note)
+        app.wait_probe("%s?.doc.status ?? ''" % BUF, "ready", 10)
+        x, y = app.probe("(e => { const p = e.mapToItem(null, 30, 10); return [p.x, p.y]; })(%s.edit)" % BUF)
+        focus = lambda: rig.click(round(win["rect"][0] + x), round(win["rect"][1] + y))  # noqa: E731
+
+        focus()
+        rig.key_until("ctrl+shift+s", lambda: rig.probe("FilePicker.open"), what="Save as")
+        picker.up(rig)
+        assert [w["pid"] for w in rig.windows() if w["title"] == picker.TITLE] == [rig.shell_pid()]
+        assert rig.probe(picker.PANE + ".path") == d and rig.probe(picker.item("pickerName") + ".text") == "note.txt"
+        rig.probe("FilePicker.requests[0].cancel()")
+        picker.gone(rig)
+        app.wait_probe("FilePicker.open", False, 5)
+        assert app.probe(BUF + ".path") == note and not os.path.exists(second)
+
+        focus()
+        rig.key_until("ctrl+shift+s", lambda: rig.probe("FilePicker.open"), what="Save as")
+        picker.up(rig)
+        picker.press(rig, "pickerName")
+        rig.key("ctrl+a")
+        rig.type("second")
+        rig.key("Return")
+        picker.gone(rig)
+        app.wait_probe(BUF + ".path", second, 8)
+        with open(second) as f:
+            assert f.read() == "words\n"
+
+        focus()
+        rig.key_until("ctrl+shift+o", lambda: rig.probe("FilePicker.open"), what="Open files")
+        picker.up(rig)
+        assert rig.probe("FilePicker.requests[0].mode") == "many"
+        rig.probe("FilePicker.requests[0].take(%s, false, [])" % json.dumps([note, other]))
+        picker.gone(rig)
+        app.wait_probe(PANE + ".buffers.map(b => b.path)", [second, note, other], 8)
+
+        app.probe("%s.saveAs(%s.buffers[0])" % (PANE, PANE))
+        picker.up(rig)
+        rig.probe("FilePicker.requests[0].take([%s], true, [])" % json.dumps(other))
+        picker.gone(rig)
+        app.wait_probe("FilePicker.open", False, 5)
+        rig.wait_probe("Toasts.toasts.some(t => t.title === \"Can't save as other.txt\")", True, 8)
+        with open(other) as f:
+            assert f.read() == "other\n"
+        assert app.probe(PANE + ".buffers[0].path") == second
+        # the picker's memory is one: the same folder in the shell's own
+        assert rig.probe("FilePicker.lastFolder('editor')") == d
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+        ground._app_log(rig, app)
+        assert not app.log_errors(), app.log_errors()
+    finally:
+        rig.probe("Toasts.dismissTitled(\"Can't save as other.txt\")")
+        _end(rig)
+
+
+def check_every_pick_is_answered_once(rig):
+    """The same asker again takes the place of its first question, two
+    askers have a window each, one that is gone takes its window along, and
+    a message sent twice makes one picker. A question the core did not take
+    is a cancel, and so is an answer too long to send, said in a toast."""
+    try:
+        _, app = _open(rig, _file(rig, "asks.txt"))
+        a, b = _asker(app), _asker(app)
+        out = "FilePicker.requests.map(r => r.title)"
+        assert app.probe("%s.ask({ caller: 'rig', title: 'first' })" % a) > 0
+        rig.wait_probe(out, ["first"], 8)
+        app.probe("%s.ask({ caller: 'rig', title: 'again', kinds: ['txt'] })" % a)
+        rig.wait_probe(out, ["again"], 8)
+        app.wait_probe("%s.got.map(x => x.ok)" % a, [False], 5)
+        # both in one turn: neither is lost
+        app.probe("%s.ask({ caller: 'rig', title: 'other' })" % b)
+        rig.wait_probe(out, ["again", "other"], 8)
+        rig.wait_for(lambda: len(picker.rects(rig)) == 2, 10, what="a window each")
+        rig.probe("FilePicker.requests.find(r => r.title === 'other').take(['/tmp/x.txt'], true, [])")
+        app.wait_probe("%s.got" % b, [{"ok": True, "path": "/tmp/x.txt", "paths": ["/tmp/x.txt"], "replace": True, "filter": None, "choices": []}], 8)
+        rig.probe("FilePicker.requests[0].take(['/tmp/y.txt'], false, [])")
+        app.wait_probe("%s.got.map(x => [x.ok, x.path, x.filter?.kinds ?? null])" % a, [[False, "", None], [True, "/tmp/y.txt", ["*.txt"]]], 8)
+
+        # sent twice, as when its answer is late
+        rig.probe("[1, 2].forEach(() => %s.pick(900, { title: 'twice' }))" % KEEP)
+        assert rig.probe(out) == ["twice"]
+        rig.probe("(%s.unpick(900), %s.lastPick = 0)" % (KEEP, KEEP))
+        assert rig.probe(out) == [] and rig.probe("Object.keys(%s.picks).length" % KEEP) == 0
+
+        app.probe("%s.ask({ caller: 'rig', title: 'long', mode: 'many' })" % b)
+        rig.wait_probe(out, ["long"], 8)
+        rig.probe("FilePicker.requests[0].take(Array.from({ length: 5000 }, (_, i) => '/tmp/a/long/way/down/' + i), false, [])")
+        app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False], 8)
+        rig.wait_probe("Toasts.toasts.some(t => t.title === 'Too many files at once')", True, 5)
+
+        # the core never took the question (its main thread held)
+        app.probe("(t => CoreLink.refused('pick', { ticket: t }))(%s.ask({ caller: 'rig', title: 'unheard' }))" % b)
+        app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False, False], 8)
+        app.wait_probe("FilePicker.open", False, 5)
+
+        app.probe("%s.ask({ caller: 'rig', title: 'orphan' })" % b)
+        rig.wait_probe(out, ["orphan"], 8)
+        app.probe("%s.destroy()" % b)
+        rig.wait_probe(out, [], 8)
+        app.wait_probe("FilePicker.open", False, 5)
+        assert app.probe("%s.got.length" % a) == 2
+    finally:
+        rig.probe("Toasts.dismissTitled('Too many files at once')")
+        _end(rig)
+
+
+def check_a_pick_outlives_the_window_not_the_process(rig):
+    """With a picker out for it the editor hidden is not ended by
+    windows.keepAlive, and is told what was picked. Killed, its picker goes;
+    and as the shell itself is killed, whoever asked is told it is
+    cancelled before the editor ends."""
+    path, other = _file(rig, "stay.txt"), _file(rig, "picked.txt")
+    try:
+        rig.write_config({"windows": {"keepAlive": 0}})
+        _, app = _open(rig, path)
+        pid = _pid(rig)
+        app.wait_probe("Config.windows.keepAlive", 0)
+        app.probe(PANE + ".pickOpen(false)")
+        picker.up(rig)
+        _hide(rig)
+        time.sleep(1.5)
+        assert _pid(rig) == pid and rig.probe("FilePicker.open"), "ended with a picker out"
+        # (or it ends within ten seconds of the answer, as it should)
+        rig.write_config({"windows": {"keepAlive": 60}})
+        app.wait_probe("Config.windows.keepAlive", 60)
+        rig.probe("FilePicker.requests[0].take([%s], false, [])" % json.dumps(other))
+        app.wait_probe(PANE + ".buffers.map(b => b.path)", [path, other], 8)
+
+        rig.ipc("editor", "open", "")
+        rig.wait_for(lambda: _windows(rig), 10)
+        app.probe(PANE + ".pickOpen(false)")
+        picker.up(rig)
+        os.kill(pid, signal.SIGKILL)
+        picker.gone(rig)
+        rig.wait_for(lambda: _pid(rig) not in (0, pid), 10, what="the editor again")
+        _, app = _up(rig)
+
+        # (and it can ask again: its tickets start afresh)
+        asker, pid = _asker(app), _pid(rig)
+        app.probe("%s.ask({ caller: 'rig' })" % asker)
+        picker.up(rig)
+        # (its log goes by the process: read while the process is there)
+        log = subprocess.Popen([app.wrapper, "log", "--follow"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        time.sleep(1)
+        rig.stop_shell("KILL")
+        rig.wait_for(lambda: not ground._alive(pid), 10, what="the editor gone")
+        said, _ = log.communicate(timeout=15)
+        assert "asker told false" in said, said[-2000:]
+        rig.start_shell()
+    finally:
+        if rig.shell_pid() is None:
+            rig.start_shell()
         _end(rig)
 
 

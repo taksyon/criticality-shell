@@ -302,6 +302,37 @@ def check_app_has_every_service_it_names():
         assert not missing, "apps/%s names services it does not link:\n%s" % (name, "\n".join("%s in %s" % m for m in missing))
 
 
+# what an app's code names that is not there in an app, in functions nothing
+# of an app calls: (service, member, the file that names it)
+NEVER_IN_AN_APP = {
+    # Fuel handling's own: its window, and a file opened from it
+    ("Windows", "summon", "services/Files.qml"),
+    ("Procedures", "show", "services/Files.qml"),
+}
+
+
+@static
+def check_app_has_every_member_it_names():
+    """What an app's files ask of a service is there in the app: the
+    stand-ins of apps/common/ have every member that is used, and nothing
+    uses one that `//@ if` lines leave to the core."""
+    for name in _apps():
+        root = os.path.join(REPO, "apps", name)
+        reached = _reached(root)
+        singletons = {os.path.basename(p)[:-4]: code for p, code in reached.items()
+                      if os.path.basename(os.path.dirname(p)) == "services" and re.search(r"^pragma Singleton", code, re.M)}
+        assert len(singletons) > 10, sorted(singletons)
+        missing = set()
+        for path, code in reached.items():
+            for service, member in re.findall(r"(?<![\w.])([A-Z]\w*)\s*\??\.\s*([a-z]\w*)", code):
+                made = r"(?:\bproperty\s+(?:list<\w+>|[\w.]+)\s+|\bfunction\s+|\bsignal\s+|\bid:\s*)%s\b" % member
+                if service in singletons and not re.search(made, singletons[service]):
+                    missing.add((service, member, os.path.relpath(path, root)))
+        assert not missing - NEVER_IN_AN_APP, "apps/%s has no such members:\n%s" % (name, "\n".join("%s.%s in %s" % m for m in sorted(missing - NEVER_IN_AN_APP)))
+        # (this check sees what it is to see)
+        assert name == APP or missing == NEVER_IN_AN_APP, missing
+
+
 @static
 def check_app_roots_say_what_they_are():
     """Every app's root gives its role and its name by pragma, under a shell

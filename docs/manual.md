@@ -4494,6 +4494,8 @@ call editor`. What differs:
 - A restart of the shell ends it, and so does a crash of the shell: with
   `editor.recovery` it writes the recovery copies of your unsaved edits
   first, and the editor you open next has them.
+- Open and Save as bring up the shell's [file picker](#file-picker), as
+  ever. While one is out the editor does not end by itself, closed or not.
 - Files copied, moved and trashed in its tree are its own jobs, not Fuel
   handling's: a name that is already taken is asked about in the editor's
   window, and the line under the tree says what the job is doing, with

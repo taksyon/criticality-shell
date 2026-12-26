@@ -36,7 +36,7 @@ service that is not linked does not exist in the app. `import qs.services`
 compiles every singleton of that folder, whether it is used or not, and
 `AppWindow` names `ShellApps`, whose entries name most of the rest. In
 `apps/<name>/services/` are links to the services the app does use, and
-for `ShellApps`, `Windows`, `WindowKeep`, `ShellJson`, `Toasts`, `Hypr` and
+for `ShellApps`, `Windows`, `WindowKeep`, `ShellJson`, `Toasts`, `FilePicker`, `Hypr` and
 `Wallpapers` links to the small files of the same names in `apps/common/`.
 `components/AppWindow.qml` is the same file in both, unchanged: it asks
 `ShellApps` and `Windows` as ever, and the app's have one entry, itself.
@@ -161,11 +161,13 @@ ones behind it still go.
 | `unsaved {on}` | Shows it in `app-host status` |
 | `set {changes, along}` | `ShellJson.putAll`: only the core writes shell.json |
 | `zoom {factor}`, `toast {...}`, `open {app}` | `Zoom.set`, `Toasts.show`, another app opened |
+| `pick {ticket, what}`, `unpick {ticket}` | Its file picker, asked for the app or cancelled ([below](#a-file-picked)) |
 | anything else | The entry's `hears(what, data)` |
 
 | Said by the core | What the app does |
 |---|---|
 | `show {turn, w, h}`, `hide` | Its window, at the size kept for it |
+| `picked {ticket, answer}` | The one who asked for a file is answered |
 | anything else (`AppProcesses.find(name).tell(what, data)`) | `CoreLink.asked(what, data)`; it waits for the app to be up and does not start it: open its window for that |
 
 A setting reaches the app as it reaches the core: `Config` follows
@@ -178,6 +180,26 @@ Ask that, never `Quickshell.processId`, when a window may be an app's.
 A message is one word of a command line, 128 KB at most with every `/`
 escaped: `IpcQueue.send` refuses a longer one, and whoever sends a list of
 paths looks first (`Procedures.fits`).
+
+### A file picked
+
+`FilePicker.ask()` in an app is the core's in every way its caller can see
+(`apps/common/FilePicker.qml`): the core's own picker comes up, so there is
+one memory of folders and one look, and the app loads none of the file
+manager for it. The app keeps who asked, a ticket each, and
+`services/AppProcess.qml` the picker's request for that ticket. Whoever asks
+is answered once whatever ends first:
+
+- The app ends or dies: the core cancels its pickers, and their windows go.
+- The core ends or dies: the app ends with it, and everyone still asking is
+  told it is cancelled as it does (`CoreLink.ending`).
+- The core does not take the question (`CoreLink.refused`): cancelled.
+- The app does not take the answer (its main thread is held): it is sent
+  again until it does or is gone.
+
+An app that asks for files counts an open picker as busy (`CoreLink.busy`),
+or it could end by itself, hidden, while you are picking. It links
+`FilePicker.qml` from `apps/common/` and `FilePick.qml` from `services/`.
 
 By hand: `crit-shell ipc call app-host status`, `... app-host stop NAME`,
 `crit-shell app NAME log`. `crit-shell app NAME` alone runs an app with no
@@ -192,7 +214,9 @@ core to tell: its window shut ends it. (Not the editor: it refuses.)
 2. The links `config components modules assets tools`, and in `services/` a
    link for each service the app names, to `../../../services/X.qml` or to
    `../../common/X.qml`. `check_app_has_every_service_it_names` follows the
-   imports from the root and names each one missing.
+   imports from the root and names each one missing, and
+   `check_app_has_every_member_it_names` what a stand-in has not got or an
+   `//@ if` leaves to the core.
 3. Read each service you link for what is the core's: shortcuts, IPC
    targets, state files (one writer to a file), child processes, timers.
    `check_app_reads_no_shortcut_or_server` finds the first kind; the others

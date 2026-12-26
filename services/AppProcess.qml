@@ -99,6 +99,55 @@ Scope {
         return [k?.openW ?? 0, k?.openH ?? 0];
     }
 
+    // What it wants picked (its services/ has apps/common/FilePicker.qml): the
+    // core's file picker is asked, and says what became of it. {its ticket:
+    // the picker's}, and the last it asked with: a message is sent again
+    // when its answer is late, and would be a second picker
+    property var picks: ({})
+    property int lastPick: 0
+    function pick(ticket: int, what: var): void {
+        if (ticket <= lastPick)
+            return;
+        lastPick = ticket;
+        picks[ticket] = FilePicker.ask(Object.assign({}, what, {
+            owner: root,
+            several: true
+        }), answer => {
+            if (!(ticket in picks))
+                return;
+            delete picks[ticket];
+            tellPicked(ticket, answer);
+        });
+    }
+    function tellPicked(ticket: int, answer: var): void {
+        const message = {
+            what: "picked",
+            data: {
+                ticket: ticket,
+                answer: answer
+            }
+        };
+        if (!queue.fits(message)) {
+            Toasts.show("Too many files at once", `${answer.paths.length} were picked for ${app.title}, more than can be handed to it. Pick the folder, or fewer.`, "error", "warn", -1);
+            message.data.answer = {
+                ok: false,
+                path: "",
+                paths: [],
+                replace: false,
+                filter: null,
+                choices: []
+            };
+        }
+        queue.send(message);
+    }
+    function unpick(ticket: int): void {
+        const at = picks[ticket];
+        // (forgotten first: it is not to be told what it knows)
+        delete picks[ticket];
+        if (at !== undefined)
+            FilePicker.cancel(at);
+    }
+
     // this core has had one of it before
     property bool ran: false
     // what the one starting is given: its first line on stdin, not its
@@ -148,7 +197,11 @@ Scope {
             const why = ShellJson.putAll(data.changes ?? {}, data.along);
             if (why)
                 Toasts.show("Setting not saved", why, "error", "error", -1);
-        } else if (what === "open")
+        } else if (what === "pick")
+            pick(Number(data.ticket), data.what ?? {});
+        else if (what === "unpick")
+            unpick(Number(data.ticket));
+        else if (what === "open")
             ShellApps.find(String(data.app ?? ""))?.open();
         else if (app.hears)
             app.hears(what, data);
@@ -166,9 +219,13 @@ Scope {
         up = false;
         showing = false;
         unsaved = false;
-        // (what it was to be shown by is said anew as it starts; a word of
-        // the app's own not taken yet waits for the next one)
-        queue.drop(m => !wanted || m.what === "show" || m.what === "hide");
+        // (what it was to be shown by is said anew as it starts, and who
+        // wanted a file picked is gone; a word of the app's own not taken yet
+        // waits for the next one)
+        queue.drop(m => !wanted || ["show", "hide", "picked"].includes(m.what));
+        for (const ticket of Object.keys(picks))
+            unpick(Number(ticket));
+        lastPick = 0;
         if (!wanted) {
             Logger.info("apps", `${app.process} ended while hidden (${code})`);
             return;
@@ -225,6 +282,15 @@ Scope {
             Logger.warn("apps", `${root.app.process} did not take "${m.what}"${words ? ": " + words : ""}`);
             if (!root.up || words !== "")
                 return;
+            // (somebody there waits for this one: it is told once it
+            // answers, and you once that it does not)
+            if (m.what === "picked") {
+                const said = m.again === true;
+                m.again = true;
+                queue.send(m);
+                if (said)
+                    return;
+            }
             Toasts.show(root.app.title + " does not answer", `crit-shell ipc call app-host kill ${root.app.process} ends it.`, "error", "warn", -1);
         }
     }
