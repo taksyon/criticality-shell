@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "hover"))
@@ -344,6 +345,39 @@ def check_hover_waits_for_the_server(rig):
         assert "with_capacity null" in asked and asked[-1] == "with_capacity said", asked
     finally:
         _close(rig, "rust")
+
+
+def check_hover_does_not_wait_for_a_slow_server(rig):
+    """A server that has long been ready and takes its time over a hover:
+    python's own docs, and the shell's, are on the card meanwhile, with who
+    is still asked; what the server says then takes their place."""
+    # (longer than any wait here: it says nothing)
+    _open(rig, "python", True, "--hold 60")
+    try:
+        _connected(rig)
+        # past the first seconds, in which a server counts as still reading
+        rig.settle(5.5)
+        for word, code, prose in (("len", "len(obj, /)", "Return the number of items in a container."), ("pi", "math.pi: float = 3.14159", "")):
+            _ask(rig, place(SAMPLES["python"][1], word), wait=False)
+            card = rig.wait_for(lambda: (lambda c: c if c and c["code"] else None)(rig.probe(LOOK)), 6, what="python's own docs of %s" % word)
+            _tells(card, code, prose)
+            assert card["waits"].startswith("asking "), "nothing is said of the wait: %r" % card
+        asked = _asked(rig, "python")
+        assert asked == ["len said", "pi said"], asked
+    finally:
+        _close(rig, "python")
+    _open(rig, "python", True, "--hold 4")
+    try:
+        _connected(rig)
+        rig.settle(5.5)
+        start = time.monotonic()
+        _ask(rig, place(SAMPLES["python"][1], "len"), wait=False)
+        card = rig.wait_for(lambda: (lambda c: c if c and c["code"] else None)(rig.probe(LOOK)), 6, what="docs before the server's")
+        assert card["waits"] != "" or time.monotonic() - start > 4, "the card is done before the server answered: %r" % card
+        card = rig.wait_for(lambda: (lambda c: c if c and c["waits"] == "" else None)(rig.probe(LOOK)), 8, what="the server's words")
+        _tells(card, "len(obj: Sized, /) -> int", "Return the number of items in a container.")
+    finally:
+        _close(rig, "python")
 
 
 def _screen(rig, pos):

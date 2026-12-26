@@ -4249,8 +4249,9 @@ from the network:
 These show with no server too, and while the folder waits to be trusted. A
 language whose server isn't installed has it named on the card, with the
 package it is in: once, and after that only when you ask with the key for
-something nothing else here knows. A server that is still starting or
-reading the project is waited for, and its answer comes onto the card.
+something nothing else here knows. A server that is still starting,
+reading the project or slow to answer is waited for, and its answer comes
+onto the card; what is known without it shows meanwhile.
 
 The card never takes the keys. Move the pointer onto it to keep it and
 scroll it; Ctrl+I or `K` again turns a page of a long one. A link to the web

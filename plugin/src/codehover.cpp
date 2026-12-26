@@ -36,6 +36,8 @@ CodeHover::CodeHover(CodeAssist *assist) : QObject(assist), m_assist(assist)
     m_patience.setSingleShot(true);
     m_patience.setInterval(PatienceMs);
     connect(&m_patience, &QTimer::timeout, this, [this] {
+        m_late = true;
+        settle();
         if (m_active)
             say(false);
     });
@@ -75,6 +77,7 @@ void CodeHover::ask(int pos, bool keyed)
     m_serverDone = m_wordsDone = false;
     m_pythonDone = true;
     m_constant = false;
+    m_late = false;
     m_server = {};
     m_words = {};
     m_said = QString();
@@ -187,7 +190,8 @@ void CodeHover::askWords()
     });
 }
 
-// Python's own words, once it is known that the server's leave some out
+// Python's own words, once it is known that the server's leave some out, or
+// the server is slow to say
 void CodeHover::askPython()
 {
     const QString name = m_words.python;
@@ -231,18 +235,17 @@ void CodeHover::settle()
 {
     if (!m_active)
         return;
-    if (m_wordsDone && !m_pythonDone && !m_words.python.isEmpty() && (m_serverDone || busy())
-        && (!m_serverDone || criticality::hoverLacks(m_server))) {
+    // the server said all there is to say: python is not asked, nor waited for
+    const bool full = m_serverDone && !criticality::hoverLacks(m_server);
+    if (m_wordsDone && !m_pythonDone && !full && !m_words.python.isEmpty() && (m_serverDone || busy() || m_late)) {
         askPython();
         return;
     }
-    // (the server said all there is to say)
-    const bool python = m_pythonDone || (m_serverDone && !m_words.python.isEmpty() && !criticality::hoverLacks(m_server));
-    if (!m_wordsDone || !python)
+    if (!m_wordsDone || !(m_pythonDone || full))
         return;
     if (m_serverDone)
         say(true);
-    else if (m_id < 0)
+    else if (m_id < 0 || m_late)
         say(false);
 }
 

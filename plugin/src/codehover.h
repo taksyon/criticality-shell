@@ -22,9 +22,10 @@ class LanguageClient;
 // says it has nothing (or "content modified") while it reads the project
 // (rust-analyzer answers null until its crates are in), the question waits
 // and is asked again, and what the shell knows itself is said meanwhile,
-// with what is waited for. A server that takes its time does not hold back
-// what is known either. The question ends with cancel(), a newer one or an
-// edit.
+// with what is waited for. A server that takes its time over an answer does
+// not hold back what is known either: after m_patience that is said, and
+// python is asked for its own. The question ends with cancel(), a newer one
+// or an edit.
 class CodeHover : public QObject
 {
     Q_OBJECT
@@ -70,6 +71,7 @@ private:
     bool m_wordsDone = false;
     bool m_pythonDone = false;
     bool m_constant = false;
+    bool m_late = false; // m_patience is over
     criticality::Hover m_server;
     criticality::WordDoc m_words;
     QString m_said;
