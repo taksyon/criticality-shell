@@ -6652,13 +6652,26 @@ comes, all are given up.
   surface holds the place then), or where Hyprland would ask you about it
   (`ecosystem.enforce_permissions`).
 - It makes the restart longer by the time the pictures take. Not ready
-  after three seconds (`CRITICALITY_STAND_INS_WAIT`), the restart goes on
-  without them.
+  after three seconds (`CRITICALITY_STAND_INS_WAIT`, whole seconds), the
+  restart goes on without them.
 - A window gets none where it could not wait out of sight
   (`misc.float_force_onscreen` set), and the darkroom never does.
 - With animations off the bar and wallpaper are gone for a moment, but the
   windows' places are held all the same.
-- Two restarts asked for at once are done one after the other.
+- Two restarts asked for at once are done one after the other, the second
+  once the first one's windows are back (or 6 to 12 seconds later).
+- What another program's fullscreen or maximised window hides stays hidden.
+  Of floating windows some hidden under it and some over it, those over it
+  may lie on top of the others once it is fullscreen no more, where one of
+  the others was over them before.
+- A pseudotiled window is known by not filling its tile, so one that just
+  fills it comes back as a plain tile.
+- Unlock in the middle of it, and the keyboard goes where Hyprland gives it
+  after any lock: to the window under the pointer.
+- Hyprland can't take back a setting of one animation: after a restart
+  `fadeLayersOut` has the values it had from `fadeLayers`, `layers` or
+  `global` for its own, so a change to one of those made with `hyprctl`
+  does not reach it until the config is next reloaded.
 
 How it is tried on a real Hyprland is in `hypr/tests/README.md`.
 
