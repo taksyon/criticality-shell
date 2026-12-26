@@ -33,6 +33,8 @@ Item {
     // which carries on from where the other had got to.
     readonly property var win: QsWindow.window
     readonly property bool steady: !!win && win.barReveal === 1 && win.frameReveal === 1 && !win.barLifted && Config.appearance.animateCore && Pulse.running
+    // not behind the lock, where the tick goes on for the lock's own core
+    readonly property bool turning: Config.appearance.animateCore && !ShellState.sessionLocked
     // this item's corner on the screen, found once the bar has settled
     property point origin
     property bool placed: false
@@ -77,6 +79,7 @@ Item {
         anchors.fill: parent
         anchors.margins: -1
         visible: !root.afloat
+        running: root.turning
         activity: Plant.activity
         scram: Plant.overTemp
         showGlow: true
@@ -100,6 +103,7 @@ Item {
             width: root.width + 2
             height: root.height + 2
             visible: root.afloat
+            running: root.turning
             activity: Plant.activity
             scram: Plant.overTemp
             showGlow: true

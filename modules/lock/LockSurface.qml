@@ -89,6 +89,7 @@ WlSessionLockSurface {
 
         Keys.onPressed: event => {
             const a = surface.auth;
+            surface.lockScreen.touched();
             if (surface.lockScreen.unsealing)
                 return;
             const ctrl = event.modifiers & Qt.ControlModifier;
@@ -108,7 +109,12 @@ WlSessionLockSurface {
         // a click anywhere brings the keyboard here
         MouseArea {
             anchors.fill: parent
-            onPressed: keys.forceActiveFocus()
+            hoverEnabled: true
+            onPressed: {
+                surface.lockScreen.touched();
+                keys.forceActiveFocus();
+            }
+            onPositionChanged: surface.lockScreen.touched()
         }
     }
 
@@ -167,19 +173,13 @@ WlSessionLockSurface {
                     radius: width / 2
                     color: status.color
 
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite
-                        running: !surface.auth.busy
-                        NumberAnimation {
-                            to: 0.25
-                            duration: 900
-                            easing.type: Easing.InOutSine
-                        }
-                        NumberAnimation {
-                            to: 1
-                            duration: 900
-                            easing.type: Easing.InOutSine
-                        }
+                    // on the ambient tick, as everything that goes on
+                    // moving here: all of a lock is one window, drawn again
+                    // whole for any of it
+                    opacity: surface.auth.busy ? 1 : Pulse.glow(1.8, 0.25, 1)
+
+                    PulseReader {
+                        on: board.visible
                     }
                 }
                 Txt {
@@ -226,7 +226,6 @@ WlSessionLockSurface {
                 spacing: Tokens.s(22)
 
                 CoreView {
-                    fluid: true
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(Tokens.s(320), surface.height * 0.36)
                     height: width

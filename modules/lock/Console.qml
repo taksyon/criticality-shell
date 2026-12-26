@@ -19,8 +19,12 @@ Panel {
     accent: auth.fault ? Colours.accent : auth.phase === "granted" ? Colours.uranium : Colours.hazard
     padding: Tokens.s(22)
 
+    // (the lamp changes with a key, and a key says somebody is here: not
+    // read while the lock is left alone)
     LockKeys {
         id: locks
+
+        running: ShellState.lockAttended && !Idle.screensOff
     }
 
     // an annunciator window: dark until its condition holds
@@ -31,7 +35,7 @@ Panel {
         property color lamp: Colours.coolant
         property bool lit: false
         property bool alarm: false
-        readonly property bool showLit: lit && (!alarm || blink.phase)
+        readonly property bool showLit: lit && (!alarm || (Pulse.resting && Pulse.running ? Pulse.beat % 2 === 0 : blink.phase))
 
         Layout.fillWidth: true
         implicitHeight: Tokens.s(46)
@@ -56,7 +60,8 @@ Panel {
 
             property bool phase: true
 
-            running: tile.lit && tile.alarm
+            // (left alone it flashes by the second, with the rest)
+            running: tile.lit && tile.alarm && !Idle.unattended
             interval: 520
             repeat: true
             onRunningChanged: phase = true
@@ -67,6 +72,10 @@ Panel {
     ColumnLayout {
         width: Tokens.s(520)
         spacing: Tokens.s(16)
+
+        SecondsReader {
+            on: root.visible
+        }
 
         // shift clock
         Display {

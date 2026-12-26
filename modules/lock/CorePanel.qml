@@ -29,6 +29,7 @@ Panel {
         }
         Txt {
             text: parent.value
+            fades: false
             color: parent.colour
             font.pixelSize: Tokens.font.large
             font.weight: Font.Bold
@@ -40,7 +41,6 @@ Panel {
         spacing: Tokens.s(14)
 
         CoreView {
-            fluid: true
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: Tokens.s(260)
             Layout.preferredHeight: Tokens.s(260)
@@ -51,6 +51,7 @@ Panel {
         Txt {
             Layout.alignment: Qt.AlignHCenter
             text: Plant.regimeName
+            fades: false
             label: true
             color: Plant.regimeColour
             font.pixelSize: Tokens.font.body

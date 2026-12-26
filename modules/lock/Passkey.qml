@@ -137,6 +137,8 @@ Item {
 
             // the empty channel where the next rod goes
             Rectangle {
+                id: open
+
                 visible: root.focused && !root.auth.busy && root.count < root.maxRods
                 width: 7 * root.k
                 height: 20 * root.k
@@ -145,17 +147,12 @@ Item {
                 border.color: Colours.hazard
                 border.width: 1
 
-                SequentialAnimation on opacity {
-                    loops: Animation.Infinite
-                    running: parent.visible
-                    NumberAnimation {
-                        to: 0.15
-                        duration: 500
-                    }
-                    NumberAnimation {
-                        to: 1
-                        duration: 500
-                    }
+                // on the ambient tick: the lock, and the frame window
+                // under the polkit plate, are drawn again whole for it
+                opacity: visible ? Pulse.glow(1, 0.15, 1) : 1
+
+                PulseReader {
+                    on: open.visible
                 }
             }
         }

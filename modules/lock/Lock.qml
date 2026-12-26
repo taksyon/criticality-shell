@@ -57,6 +57,25 @@ Scope {
     // a sound still playing as the machine stops is cut, and its tail
     // comes out on waking
     property real slamAt: 0
+
+    // Somebody at the lock: a key, a click, a touch or the pointer moving on
+    // any of its screens (LockSurface). For a while after, what moves on it
+    // moves at its full rate; left alone it steps once a second, and with
+    // the screens off not at all (services/Pulse.qml).
+    function touched(): void {
+        ShellState.lockAttended = true;
+        alone.restart();
+    }
+    function left(): void {
+        alone.stop();
+        ShellState.lockAttended = false;
+    }
+    Timer {
+        id: alone
+
+        interval: 12000
+        onTriggered: root.left()
+    }
     property real sealedAt: 0
 
     onSleepingChanged: if (!sleeping) {
@@ -96,6 +115,7 @@ Scope {
         }
         Logger.info("lock", "sealed");
         sealedAt = Date.now();
+        left();
         Sounds.stop("door-open");
         if (!sleeping)
             Sounds.move("door-close");
@@ -162,6 +182,7 @@ Scope {
             root.secure = false;
             root.unsealing = false;
             root.recovering = false;
+            root.left();
             authenticator.reset();
         }
     }
@@ -233,6 +254,8 @@ Scope {
         onLockRequested: root.seal()
         onUnlockRequested: root.unseal()
         onPrepareForSleep: sleeping => {
+            if (!sleeping)
+                Time.look();
             root.sleeping = sleeping && Config.lock.beforeSleep;
             if (sleeping && Config.lock.beforeSleep) {
                 // doors that are still open, or only now closing, slam

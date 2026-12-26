@@ -21,10 +21,10 @@ Item {
     implicitHeight: Tokens.s(120)
 
     // Every display frame (`fluid`), for the big cores that are only up
-    // for a while (the core monitor, the dashboard, the lock screen); else
-    // on the shared ambient tick (Pulse), for the one always on screen in
-    // the bar, which would otherwise redraw the whole frame window at the
-    // display's rate.
+    // for a while, in a small window of their own (the core monitor, the
+    // dashboard); else on the shared ambient tick (Pulse), for the one
+    // always on screen in the bar and those of the lock screen, whose one
+    // window would otherwise be redrawn whole at the display's rate.
     property bool fluid: false
     readonly property bool moving: running && visible
     // glow brightness, breathing slowly
@@ -87,17 +87,9 @@ Item {
     onMovingChanged: lastPulse = -1
     // keeps the shared tick going while this steps on it
     readonly property bool onPulse: moving && !fluid
-    property bool pulseCounted: false
-    function countPulse(): void {
-        if (pulseCounted === onPulse)
-            return;
-        pulseCounted = onPulse;
-        Pulse.users += onPulse ? 1 : -1;
+    PulseReader {
+        on: root.onPulse
     }
-    onOnPulseChanged: countPulse()
-    Component.onCompleted: countPulse()
-    Component.onDestruction: if (pulseCounted)
-        Pulse.users--
 
     // the viewport: a dark port into the pool, in every scheme. The ring
     // scale is drawn in pale ink, which vanishes on a light plate
