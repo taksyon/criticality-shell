@@ -64,6 +64,11 @@ CASES = [
     (["modules/tools/HashWindow.qml"],
      ["check_windows.check_window_hash", "check_windows.check_escape_leaves_hash", "check_windows.check_window_hash_closed_by_you"],
      ["check_terminal.*", "check_assistant_sure.*"], False),
+    # a part of the assistant's pane: the checks of the pane, by whatever
+    # place it stands in
+    (["modules/assistant/KeyBank.qml"],
+     ["check_assistant.*", "check_assistant_tabs.*", "check_assistant_menus.*", "check_assistant_workflow.*", "check_assistant_model.*",
+      "check_load.*"], ["check_terminal.*"], False),
     # the Markdown reader's pane
     (["modules/reader/ReaderPane.qml"], ["check_reader.*", "check_windows.check_window_reader"], ["check_bay_edge.*"], False),
     # the shift log's pane

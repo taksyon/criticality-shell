@@ -1,0 +1,232 @@
+// modules/assistant/TalkView.qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import qs.config
+import qs.services
+import qs.components
+
+// The assistant's conversation: a ListView over the tab's transcript, one
+// row a message or a tool's call (TalkRow), the end mark under them
+// (TalkEnd). It holds on to the end as a reply grows, and goes back to
+// where it was read when its pane is shown again.
+ListView {
+    id: view
+
+    required property PaneState pane
+    // the box it stands in, and the hold on its column (Conversation)
+    required property Item box
+    required property ReflowHold hold
+    readonly property alias coast: talkCoast
+
+    // at the end, and kept there as the reply grows
+    property bool stick: true
+    property bool moving_: false
+    // where it was read as the pane hid: the row at the top of the
+    // view and how far down into it (-1: at the end)
+    property int kept: -1
+    property real keptInto: 0
+    // where it is read, while there are rows to read: the rows go
+    // as the pane hides and the view falls to the top with them,
+    // in no set order with the pane's own word that it hid
+    property int last: 0
+    property real lastInto: 0
+    // the rows just changed (another tab, the pane shown): the view
+    // puts itself at their start as it takes them, after its count
+    // has said so, so nothing is judged until it has, and only then
+    // does it go to the end or back where it was read
+    property bool settling: false
+
+    // The conversation reads as a column of text: room either side
+    // of it (assistant.margin), and no wider than a measure
+    // (assistant.measure) however wide the plate or the window is,
+    // in the middle of what there is.
+    readonly property real gutter: Tokens.s(Math.max(0, Config.assistant.margin))
+    // (the far side keeps clear of the mark that says how far down
+    // the conversation the view is, whatever the margin)
+    readonly property real far: Math.max(gutter, Tokens.s(8))
+    // (the width the column is laid out in: the view's, held
+    // while the window is resized)
+    readonly property real room: view.hold.laidWidth - gutter - far
+    readonly property real most: Config.assistant.measure > 0 ? Tokens.s(Config.assistant.measure) : view.hold.laidWidth
+    readonly property real columnWidth: Math.max(Tokens.s(120), Math.min(room, most))
+    readonly property real columnX: gutter + Math.round((room - columnWidth) / 2)
+    // device pixels to a logical one (1.6 at a scale of 1.6)
+    readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
+
+    // the row at the top of the view, and how far down into it
+    function place(): var {
+        const i = indexAt(1, contentY + 0.5);
+        const it = i >= 0 ? itemAtIndex(i) : null;
+        return it ? [i, contentY - it.y] : [Math.max(0, count - 1), 0];
+    }
+
+    // Put the view where it was read as the pane hid. Called as
+    // the pane shows, and again when its rows are there: which
+    // comes first is not set, and there is nowhere to go back to
+    // until they are.
+    function back(): void {
+        if (kept < 0 || view.pane.talk.log.count === 0) {
+            kept = -1;
+            stick = true;
+            return;
+        }
+        // (not at the end: it must not follow the rows down as
+        // they are made)
+        stick = false;
+        if (!view.pane.shown || count === 0 || settling)
+            return;
+        const i = Math.min(kept, count - 1);
+        const into = keptInto;
+        kept = -1;
+        // (laid out now, so the view is where it was before the
+        // first frame)
+        moving_ = true;
+        positionViewAtIndex(i, ListView.Beginning);
+        contentY = Math.min(contentY + into, originY + Math.max(0, contentHeight - height));
+        moving_ = false;
+        last = i;
+        lastInto = into;
+    }
+
+    function toEnd(): void {
+        // (laying out the end changes the height that called it)
+        if (moving_)
+            return;
+        moving_ = true;
+        positionViewAtEnd();
+        moving_ = false;
+    }
+
+    // Whether the view is at the end, judged against the whole
+    // box and not the view: the view gives up the end key's lane
+    // while the key shows, and judged against itself, a view a
+    // lane short stays short of its end, so the key and its lane
+    // would keep each other open.
+    function atEnd(): bool {
+        return contentY - originY >= contentHeight - view.box.height - Tokens.s(8);
+    }
+
+    // (with no rows there is nothing read: the place and the hold
+    // on the end are those of the rows that were)
+    function judge(): void {
+        if (moving_ || settling || !view.pane.shown || count === 0 || kept >= 0)
+            return;
+        stick = atEnd();
+        const at = place();
+        last = at[0];
+        lastInto = at[1];
+    }
+
+    objectName: "talkView"
+    // The view coasts by fractions of a pixel (Coast), and text
+    // drawn natively is set to whole device pixels: moved by a
+    // fraction it shimmers against the rest of the plate as it
+    // goes. The view takes the fraction back by where it stands in
+    // its box (the plate's own place in its window counted: it can
+    // be off the grid too), so the words are always on the pixel
+    // grid wherever it is. Read again at each step of a scroll.
+    y: {
+        const top = view.box.mapToItem(null, 0, 0).y - contentY;
+        return Math.round(top * dpr) / dpr - top;
+    }
+    width: parent.width
+    visible: view.pane.sheet === ""
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    // Only the rows in sight (and a little either side) are made,
+    // and a row scrolled away is given to the next one that comes
+    // in: a conversation of 300 rows makes a dozen or so, and a
+    // change of the plate's width lays out those again, not all.
+    reuseItems: true
+    currentIndex: -1
+    keyNavigationEnabled: false
+    highlightFollowsCurrentItem: false
+    // (a journal being caught up with brings its rows all at once:
+    // they are made once it is, not laid out again at each)
+    // A pane not shown (each screen's shut plate, the window
+    // closed) makes no rows: they would be made and laid out again
+    // at every flush of a reply no one sees. They are made as it
+    // shows, at the end.
+    readonly property var rows: view.pane.talk.replaying || !view.pane.shown ? null : view.pane.talk.log
+    // (the model is given here and not bound, so the view knows it
+    // is settling before it takes them: it says its new count
+    // before it says it has a new model)
+    function take(): void {
+        if (model === rows)
+            return;
+        settling = true;
+        // (rows held for reuse are let go first: one made for a row
+        // of another conversation, given a row of the same number
+        // in this one, kept the words of the row it was made for)
+        reuseItems = false;
+        Assistant.timed("putting a conversation up", () => model = rows);
+        reuseItems = true;
+        // (a new model makes its first row current, and the current
+        // row is kept made wherever the view is)
+        currentIndex = -1;
+        Qt.callLater(settled);
+    }
+    onRowsChanged: take()
+    function settled(): void {
+        settling = false;
+        // (its rows are made and laid out here, at the place it is
+        // to be at)
+        Assistant.timed("putting a conversation up", () => {
+            if (kept >= 0)
+                back();
+            else if (stick)
+                toEnd();
+        });
+    }
+    onCountChanged: {
+        if (settling)
+            return;
+        if (kept >= 0)
+            back();
+        else if (stick)
+            toEnd();
+    }
+    onContentYChanged: judge()
+    // (judged again as what is read grows or shrinks under a view
+    // that stays: a row folded back can bring the end to it.) The
+    // end is followed once the change is over, not in it: the
+    // height the view gives the rows it has not made is a guess
+    // that changes as it moves, and a move away from the end
+    // changes it before the move itself is told.
+    onContentHeightChanged: {
+        if (!stick)
+            judge();
+        else
+            Qt.callLater(follow);
+    }
+    function follow(): void {
+        if (stick)
+            toEnd();
+    }
+    onHeightChanged: if (stick)
+        toEnd()
+    // (the rows' parent goes by the name the column of rows had,
+    // which the rig finds them by)
+    Component.onCompleted: {
+        contentItem.objectName = "talkColumn";
+        take();
+    }
+
+    delegate: TalkRow {
+        pane: view.pane
+        view: view
+    }
+
+    footer: TalkEnd {
+        pane: view.pane
+        view: view
+    }
+
+    Coast {
+        id: talkCoast
+
+        target: view
+    }
+}

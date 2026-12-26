@@ -19,7 +19,7 @@ This page is the short map: read it, then go to the one page under
   `##` or `###` section: `grep -n '^##' docs/manual.md`, then read it.
 - `docs/crit-shell.txt` lists every IPC call; `docs/config.md` every setting.
 - Many QML files are over 1,000 lines (`services/Assistant`,
-  `AssistantPane`, `ContentWindow`, `EditorPane`, `Config`, `FilePane`,
+  `ContentWindow`, `EditorPane`, `Config`, `FilePane`,
   `Launcher`, `ShiftLogPane`, `FuelMapWindow`, `Schema` and more): grep for
   the symbol and read round it, not the whole file.
 
