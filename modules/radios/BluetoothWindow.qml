@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "bluetooth"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     BluetoothPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

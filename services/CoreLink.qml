@@ -43,7 +43,8 @@ Singleton {
     id: root
 
     // what the core gave as it started this: {core, title, turn, w, h,
-    // again} (core: its pid; again: it has had one of these before). It
+    // again, back} (core: its pid; again: it has had one of these before;
+    // back: its window was left open as the shell restarted). It
     // comes down a pipe, not in the environment, which whatever is started
     // from here would inherit
     readonly property var given: AppLine.begin()

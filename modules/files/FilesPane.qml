@@ -201,6 +201,33 @@ Item {
         placesList.unmount(place, eject);
     }
 
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the folder and the row of each pane, and which has the keys (the
+    // sorts and the like are in files.json). Not the terminal: its shell
+    // went with the old one.
+    function leaves(): var {
+        return {
+            side: activeSide,
+            panes: panes.map(p => ({
+                        path: p.path,
+                        at: p.currentPath
+                    }))
+        };
+    }
+    function takes(c: var): void {
+        for (const [i, p] of panes.entries()) {
+            const to = String(c.panes?.[i]?.path ?? "");
+            if (to === "trash:" || (to.startsWith("/") && FileFacts.exists(to)))
+                p.go(to, true, String(c.panes[i].at ?? ""));
+            else
+            // (gone since: not an empty pane on nothing)
+            if (!FileFacts.exists(p.path))
+                p.go(Files.home, false, "");
+        }
+        activeSide = c.side === 1 ? 1 : 0;
+        here.focusView();
+    }
+
     Component.onCompleted: {
         // as it was left, unless asked for somewhere
         leftPane.recall(Files.view.panes?.[0]);

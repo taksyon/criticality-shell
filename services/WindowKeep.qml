@@ -5,12 +5,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Criticality
+import qs.config
 
 // What the shell keeps of one app's window while the window itself comes
 // and goes: it brings it to you, gives it the keyboard as it comes up if
-// its app says so, knows the size you gave it and, for an app that says
-// `comesBack`, where it is, so that the shell coming back after a restart
-// puts it up again there. Windows (services) makes one for each app with
+// its app says so, knows the size you gave it, where it is and what it
+// shows, so that the shell coming back after a restart puts it up again
+// there, showing that. Windows (services) makes one for each app with
 // a title.
 Scope {
     id: root
@@ -25,7 +27,9 @@ Scope {
     readonly property HyprlandToplevel toplevel: up ? Hypr.shellToplevel(app.title) : null
     // its size and its place are followed: for the size you gave it, or
     // for its coming back
-    readonly property bool tracks: app.keepsSize || app.comesBack
+    readonly property bool tracks: app.keepsSize || returns
+    // it comes back after a restart
+    readonly property bool returns: app.comesBack && (app.alwaysBack || Config.windows.comeBack)
 
     // ---- it follows you ----
     property HyprlandToplevel summoned: null
@@ -109,14 +113,18 @@ Scope {
     // another size than it asked for (a tile, a rule of yours, a scale
     // that rounds), and that is not a size you gave it.
     property var came: null
-    // the size it opens at was that of a window the shell before this
-    // one left open, and is not yet in the file of sizes
+    // the size it opens at is one you gave it under the shell before this
+    // one, which left it open, and is not yet in the file of sizes
     property bool given: false
-    // Where it is: {x, y, w, h, ws, wsId, floating, pinned, fw, fh}.
+    // the size kept for it ([0, 0]: none) while it is open at another, the
+    // one it came back at, which you did not give it
+    property var own: null
+    // Where it is: {x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh}.
     // w and h are the window's own to say; the rest only Hyprland knows,
     // and says when asked: asked when the window comes up, is let go of,
     // or changes size, workspace, floating or pin. fw, fh: its size when
     // it last floated, which is not the one it has among the tiles.
+    // focus: it has the keyboard.
     property var place: null
 
     // the window's own size, as it changes (the frame says)
@@ -155,7 +163,8 @@ Scope {
             ws: String(o.workspace?.name ?? ""),
             wsId: Number(o.workspace?.id ?? 0),
             floating: o.floating === true,
-            pinned: o.pinned === true
+            pinned: o.pinned === true,
+            focus: toplevel.activated
         };
         // (fullscreen or maximised it has the screen's size, which is
         // not its own: the size it had before stays)
@@ -196,10 +205,16 @@ Scope {
             openW = s[0];
             openH = s[1];
             hub.saveSizes();
+        } else if (own) {
+            openW = own[0];
+            openH = own[1];
         }
+        own = null;
         given = false;
         place = null;
         was = null;
+        owed = null;
+        cameBack = false;
         ruleOff();
         came = null;
         settling.stop();
@@ -257,110 +272,207 @@ Scope {
         function onActivatedChanged(): void {
             if (!root.toplevel.activated)
                 root.hub.ask();
+            if (root.was || !root.place)
+                return;
+            root.place = Object.assign({}, root.place, {
+                focus: root.toplevel.activated
+            });
+            root.keep();
         }
         function onWorkspaceChanged(): void {
             root.hub.ask();
         }
     }
 
-    // ---- back after a restart (an app that says `comesBack`) ----
+    // ---- back after a restart (ShellApp.comesBack, windows.comeBack) ----
     // Its place is kept in a file in $XDG_RUNTIME_DIR as it changes:
-    // {open, x, y, w, h, ws, wsId, floating, pinned, fw, fh} and what its
-    // app carries with it, or {} while it is shut.
+    // {open, x, y, w, h, ws, wsId, floating, pinned, focus, fw, fh}, with
+    // `given` where you gave it its size (yours), what its app carries with it and, as `pane`, what its window says it shows
+    // (AppWindow.shows), or {} while it is shut. Windows.begin reads them
+    // all as the shell starts, and puts the windows up one after another.
     // what the shell before this one left, yet to be put back: the window
     // takes its size from it as it opens, and is sent to its place once
     // Hyprland lists it
     property var was: null
-    // the file has been read (resume): from then on it is written
+    // what its pane showed, yet to be given back to it
+    property var owed: null
+    // it was put up again by this shell, and not opened by you (the
+    // editor's session comes back then whatever editor.restore says)
+    property bool cameBack: false
+    // the file has been read (comeUp, passOver): from then on it is written
     property bool ready: false
     // what the file was last given (Hyprland is asked more often than its
     // answer changes)
     property string keptText: ""
 
     // its file is there: a shell has run in this login session (read by
-    // Windows.begin, before resume)
+    // Windows.begin, before anything is written)
     function kept(): bool {
         return app.comesBack && file.text() !== "";
     }
+    // its app turned off with the window open: the file stays as it is,
+    // so a shell that starts with the app on again puts it back
+    readonly property bool shelved: !app.on && !!app.holder && app.flag !== "" && app.holder[app.flag] === true
     function keep(): void {
-        if (!ready || !app.comesBack || ShellApps.leaving)
+        if (!ready || !returns || ShellApps.leaving || shelved)
             return;
-        // (its app turned off with the window open: the file stays as it
-        // is, so a shell that starts with the app on again puts it back)
-        if (!app.on && app.holder && app.flag && app.holder[app.flag] === true)
-            return;
-        const text = JSON.stringify(up ? Object.assign({}, place ?? {}, {
+        write(up ? now() : {});
+    }
+    function now(): var {
+        const n = Object.assign({}, place ?? {}, {
             open: true
-        }, app.carries ? app.carries() : {}) : {});
+        }, carried(), shown());
+        if (yours())
+            n.given = true;
+        return n;
+    }
+    function write(what: var): void {
+        const text = JSON.stringify(what);
         if (text === keptText)
             return;
         keptText = text;
         file.setText(text);
     }
-    // once, as the shell starts (Windows.begin): the window left open is
-    // open again. On Hyprland a rule is made first (Hypr.comeBackRule),
-    // so that it maps where it was; it is put up once Hyprland has the
-    // rule, or a moment later at most.
-    function resume(): void {
-        let j = null;
-        if (app.comesBack) {
-            try {
-                const o = JSON.parse(file.text());
-                j = o && o.open === true ? o : null;
-            } catch (err) {}
+    // What it shows, by its app's word and by its pane's. A pane still to
+    // be given what it showed shows that, for a shell that goes meanwhile.
+    function carried(): var {
+        try {
+            return app.carries ? app.carries() : {};
+        } catch (e) {
+            Logger.warn("windows", `${app.key} can't say what it shows: ${e?.message ?? e}`);
+            return {};
         }
-        if (!(j && app.on)) {
-            // (a rule left on by a shell that went before its window
-            // was listed)
-            if (app.comesBack && Hypr.available)
-                Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(app.key)]);
-            ready = true;
-            keep();
+    }
+    function shown(): var {
+        try {
+            const pane = owed ?? (window?.shows ? window.shows.leaves() : null);
+            return pane ? {
+                pane: pane
+            } : {};
+        } catch (e) {
+            Logger.warn("windows", `${app.key}'s window can't say what it shows: ${e?.message ?? e}`);
+            return {};
+        }
+    }
+    // Followed while it is up, and kept a moment after it changes (a page
+    // scrolled, a tab turned): a shell killed has it that recent. In two,
+    // so that a page scrolled does not write out a draft at each step.
+    readonly property bool following: ready && returns && up && !shelved
+    readonly property string carriedText: following ? JSON.stringify(carried()) : ""
+    readonly property string shownText: following ? JSON.stringify(shown()) : ""
+    onCarriedTextChanged: stirred()
+    onShownTextChanged: stirred()
+    function stirred(): void {
+        if (following && !contentLater.running)
+            contentLater.start();
+    }
+    Timer {
+        id: contentLater
+
+        interval: 300
+        onTriggered: root.keep()
+    }
+    // turned on or off while it is open (windows.comeBack)
+    onReturnsChanged: {
+        if (!ready)
             return;
+        if (returns) {
+            keep();
+            hub.ask();
+        } else
+            blank();
+    }
+    // no longer kept, or never: what an earlier shell left is not left for
+    // the next one
+    function blank(): void {
+        contentLater.stop();
+        if (kept())
+            write({});
+    }
+    // the shell is going: what it shows now, and nothing after (Windows
+    // calls it before any window goes)
+    function last(): void {
+        contentLater.stop();
+        if (ready && returns && up && !shelved)
+            write(now());
+        file.waitForJob();
+    }
+
+    // what the shell before this one left open, or null
+    function left(): var {
+        if (!returns || !app.on)
+            return null;
+        try {
+            const o = JSON.parse(file.text());
+            return o && o.open === true ? o : null;
+        } catch (e) {
+            return null;
         }
-        // (an app whose size is for the login session only, left open by
-        // a shell of a session before, takes its place and not its size:
-        // it opens at its own first size)
-        if (app.sessionSize && hub.newSession)
-            j = Object.assign({}, j, {
-                w: 0,
-                h: 0,
-                fw: 0,
-                fh: 0
-            });
-        place = j;
+    }
+    // it is not put up again: it was shut, or is not to come back
+    function passOver(): void {
+        ready = true;
+        if (returns)
+            keep();
+        else
+            blank();
+    }
+    // It is to be put up again as `j` says, once its turn comes (comeUp).
+    // On Hyprland a rule is made first (Windows, Hypr.comeBackRule), so
+    // that it maps where it was.
+    function expect(j: var): void {
+        const p = {};
+        for (const k of ["x", "y", "w", "h", "ws", "wsId", "floating", "pinned", "focus", "fw", "fh"])
+            if (k in j)
+                p[k] = j[k];
+        place = p;
         was = j;
         // (one left among the tiles opens at the size it floats at,
         // where that is known, and is tiled from there)
         const size = hub.floatSize(j) ?? (j.w > 0 && j.h > 0 ? [Number(j.w), Number(j.h)] : null);
-        if (size && app.keepsSize) {
-            given = Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1;
+        if (size && app.keepsSize && (Math.abs(openW - size[0]) > 1 || Math.abs(openH - size[1]) > 1)) {
+            given = j.given === true;
+            own = given ? null : [openW, openH];
             openW = size[0];
             openH = size[1];
         }
-        // (not gated on a Lua config, which Quickshell learns only a
-        // moment from now: with the classic one the eval fails at once)
-        if (Hypr.available) {
-            ruleSent = true;
-            ruling.exec(["hyprctl", "eval", Hypr.comeBackRule(app.key, app.title, j)]);
-            ruleLate.restart();
-        } else
-            comeUp();
     }
     // The window left open put up again, once. What its app carries with
     // it is given back only now: until the window is up, a plate put back
-    // meanwhile would take the tab for the shut window's.
+    // meanwhile would take the tab for the shut window's. (Opened by you
+    // while it waited its turn, it is left as you opened it.)
     function comeUp(): void {
-        ruleLate.stop();
         if (ready)
             return;
         if (was && !up) {
-            if (app.resumes)
-                app.resumes(was);
+            cameBack = true;
+            owed = was.pane && typeof was.pane === "object" ? was.pane : null;
+            if (app.resumes) {
+                try {
+                    app.resumes(was);
+                } catch (e) {
+                    Logger.warn("windows", `${app.key} comes back without what it showed: ${e?.message ?? e}`);
+                }
+            }
             app.raise();
         }
         ready = true;
         keep();
+    }
+    // its pane is made: what it showed is given back to it, once the whole
+    // of the window has settled
+    onWindowChanged: if (window && owed)
+        Qt.callLater(giveBack)
+    function giveBack(): void {
+        const c = owed;
+        if (!c || !window)
+            return;
+        owed = null;
+        try {
+            window.shows?.takes(c);
+        } catch (e) {
+            Logger.warn("windows", `${app.key}'s window comes back without what it showed: ${e?.message ?? e}`);
+        }
     }
     // the rule of Hypr.comeBackRule has been made (or may have been) and
     // is not yet turned off
@@ -370,26 +482,7 @@ Scope {
         if (!ruleSent)
             return;
         ruleSent = false;
-        // (its eval still on its way: the rule is turned off once that is
-        // done, as an off sent now could get there first and find none)
-        if (!ruling.running)
-            Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(app.key)]);
-    }
-    Process {
-        id: ruling
-
-        onExited: {
-            // (turned off while it was on its way)
-            if (!root.ruleSent)
-                Quickshell.execDetached(["hyprctl", "eval", Hypr.comeBackOff(root.app.key)]);
-            root.comeUp();
-        }
-    }
-    Timer {
-        id: ruleLate
-
-        interval: 1000
-        onTriggered: root.comeUp()
+        hub.ruleOff(app.key);
     }
     // Back where the shell before this one left it. Only once Hyprland
     // has said whose the window is (a new one is known by its title alone
@@ -405,6 +498,7 @@ Scope {
             return;
         }
         was = null;
+        fresh = false;
         ruleOff();
         // (a place no longer on a screen is not gone back to: the window
         // stays where it came up, on the workspace it was on)
@@ -422,6 +516,7 @@ Scope {
             Hypr.dispatch(req);
         else
             Quickshell.execDetached(["hyprctl", "--batch", req]);
+        hub.putBack(t, w);
         hub.ask();
     }
     FileView {

@@ -12,6 +12,7 @@ AppWindow {
     id: win
 
     app: "calendar"
+    shows: pane
     readonly property real part: Math.sqrt(Math.max(0.2, Math.min(0.9, Config.calendar.size)))
     firstWidth: Math.round((screen?.width ?? Tokens.t(2160)) * part)
     firstHeight: Math.round((screen?.height ?? Tokens.t(1480)) * part)
@@ -19,6 +20,8 @@ AppWindow {
     minimumSize: Qt.size(Tokens.s(860), Tokens.s(400))
 
     PlannerPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

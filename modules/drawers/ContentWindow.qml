@@ -44,6 +44,10 @@ PanelWindow {
 
     property bool barEnabled: true
 
+    // (the windows left open at a restart wait for the bar)
+    onBackingWindowVisibleChanged: if (backingWindowVisible)
+        Windows.framed = true
+
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     // requests over IPC and shortcuts go to the focused monitor's window
     readonly property bool focused: Hypr.focusedMonitor === monitor || !Hypr.available

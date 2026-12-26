@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "network"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     NetworkPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

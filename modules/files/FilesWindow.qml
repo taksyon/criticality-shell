@@ -9,6 +9,7 @@ AppWindow {
     id: win
 
     app: "files"
+    shows: pane
     // the settings window's share of the screen (settings.size), but never
     // under three quarters of its width: two panes side by side want room
     firstWidth: Math.round((screen?.width ?? Tokens.t(2160)) * Math.max(0.75, share))
@@ -18,6 +19,8 @@ AppWindow {
     minimumSize: Qt.size(Tokens.t(560), Tokens.t(380))
 
     FilesPane {
+        id: pane
+
         anchors.fill: parent
         // unloaded, not hidden: the docked terminal's shell goes with it
         onDismissed: win.dismiss()

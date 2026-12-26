@@ -63,6 +63,40 @@ Item {
     // pids in the order they were when the pointer came onto the list
     property var frozen: null
 
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the process picked is picked again once the list has been read
+    property int wanted: -1
+    function leaves(): var {
+        return {
+            sort: sortBy,
+            tree: tree,
+            query: query,
+            picked: wanted > 0 ? wanted : Processes.picked
+        };
+    }
+    function takes(c: var): void {
+        if (["cpu", "mem", "name", "pid"].includes(c.sort))
+            sortBy = c.sort;
+        tree = c.tree === true;
+        find.text = String(c.query ?? "");
+        wanted = Number(c.picked) || -1;
+        repick();
+    }
+    function repick(): void {
+        if (wanted <= 0 || Processes.total === 0)
+            return;
+        if (Processes.byPid[wanted])
+            Processes.pick(wanted);
+        wanted = -1;
+    }
+    Connections {
+        target: root.wanted > 0 ? Processes : null
+
+        function onByPidChanged(): void {
+            Qt.callLater(root.repick);
+        }
+    }
+
     function compare(a: var, b: var): int {
         switch (sortBy) {
         case "mem":
@@ -190,6 +224,8 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
                 SetField {
+                    id: find
+
                     Layout.fillWidth: true
                     scratch: true
                     hint: "name or PID"

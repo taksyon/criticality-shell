@@ -37,6 +37,21 @@ Item {
 
     readonly property var shown: Units.units.filter(u => (!onlyFailed || u.active === "failed") && (manager === "both" || (manager === "user") === u.user) && (filter === "" || u.name.toLowerCase().includes(filter.toLowerCase()) || u.description.toLowerCase().includes(filter.toLowerCase())))
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            query: search.text,
+            failed: onlyFailed,
+            manager: manager
+        };
+    }
+    function takes(c: var): void {
+        search.text = String(c.query ?? "");
+        onlyFailed = c.failed === true;
+        if (["both", "system", "user"].includes(c.manager))
+            manager = c.manager;
+    }
+
     function stateColour(active: string): color {
         return active === "failed" ? Colours.accent : active === "active" ? Colours.coolant : active === "inactive" ? Colours.label : Colours.hazard;
     }

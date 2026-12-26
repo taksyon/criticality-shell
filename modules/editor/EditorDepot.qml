@@ -15,6 +15,10 @@ Scope {
     // the last session comes back whatever editor.restore says: the editor
     // is a process of its own, and one before it had this shell's session
     property bool resumes: false
+    // The window was open as the shell restarted, and is back: so are the
+    // unsaved edits, as they were, with no question whether to keep them
+    // (a copy older than the file is never taken: CodeDocument).
+    property bool cameBack: false
 
     Component.onDestruction: if (Procedures.pane === pane)
         Procedures.pane = null
@@ -46,6 +50,10 @@ Scope {
     Component.onCompleted: {
         Procedures.pane = pane;
         pane.restore(resumes || Config.editor.restore ? Procedures.session() : null);
+        if (cameBack)
+            for (const b of pane.buffers)
+                if (b.doc.recovered)
+                    b.doc.keepRecovered();
         Procedures.paneReady = true;
         Procedures.drain();
         if (Procedures.seat)

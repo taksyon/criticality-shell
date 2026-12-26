@@ -100,6 +100,20 @@ Item {
     }
     readonly property bool dirty: Object.keys(edits).length > 0
 
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the profile and its tab. Never what was typed: a password can be
+    // among a profile's changes, and is what joining asks for.
+    function leaves(): var {
+        return {
+            picked: picked,
+            tab: tab
+        };
+    }
+    function takes(c: var): void {
+        picked = String(c.picked ?? "");
+        tab = String(c.tab ?? "") || "common";
+    }
+
     function apply(): void {
         if (!profile || !dirty)
             return;

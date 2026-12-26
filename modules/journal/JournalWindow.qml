@@ -12,6 +12,7 @@ AppWindow {
     id: win
 
     app: "journal"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     onBackingWindowVisibleChanged: Journal.windowShown = backingWindowVisible
@@ -26,6 +27,8 @@ AppWindow {
     }
 
     JournalPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

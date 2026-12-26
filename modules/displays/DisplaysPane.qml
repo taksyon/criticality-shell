@@ -34,6 +34,17 @@ Item {
     // the screen picked (its port), the focused one at first
     property string picked: ""
     readonly property var pickedMon: Displays.byName(picked)
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            picked: picked
+        };
+    }
+    function takes(c: var): void {
+        // (one unplugged since gives way to the focused one, below)
+        if (c.picked && (Displays.monitors.length === 0 || Displays.byName(c.picked)))
+            picked = c.picked;
+    }
     readonly property var pickedFields: pickedMon ? Displays.fields(pickedMon) : null
     Connections {
         target: Displays

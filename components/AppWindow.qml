@@ -36,6 +36,12 @@ FloatingWindow {
     readonly property ShellApp entry: app ? ShellApps.find(app) : null
     // what the shell keeps of it while it comes and goes
     readonly property WindowKeep keeper: app ? Windows.keeper(app) : null
+    // The pane that says what it shows, for the window coming back after
+    // a restart of the shell: `leaves()` gives an object of it (followed
+    // as a binding is), `takes(c)` has that object back once the window is
+    // made (services/WindowKeep.qml; the rules are ShellApp's `carries`).
+    // null: nothing it shows is lost with it.
+    property QtObject shows: null
     // the share of each side of the screen it opens at: settings.size is
     // a share of the screen's area, kept in the screen's shape
     readonly property real share: Math.sqrt(Math.max(0.1, Math.min(0.9, Config.settings.size)))

@@ -153,7 +153,8 @@ Scope {
             FilePicker.cancel(at);
     }
 
-    // this core has had one of it before
+    // this core has had one of it before (a core before this one had it,
+    // where its window came back after a restart: `back`)
     property bool ran: false
     // what the one starting is given: its first line on stdin, not its
     // environment, which all it starts would inherit (AppLine.begin)
@@ -174,7 +175,8 @@ Scope {
             turn: turn,
             w: s[0],
             h: s[1],
-            again: ran
+            again: ran,
+            back: Windows.keeper(app.key)?.cameBack ?? false
         };
         ran = true;
         run.running = true;

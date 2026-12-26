@@ -97,6 +97,23 @@ Item {
     function along(by: real): void {
         hx = Math.max(0, hx + by);
     }
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            down: downAt.at,
+            along: hx
+        };
+    }
+    function takes(c: var): void {
+        downAt.go(Number(c.down));
+        hx = Math.max(0, Number(c.along) || 0);
+    }
+    ScrollBack {
+        id: downAt
+
+        target: view
+    }
+
     function focusView(): void {
         keys.forceActiveFocus();
     }

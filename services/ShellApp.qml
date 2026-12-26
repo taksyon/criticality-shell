@@ -70,12 +70,26 @@ QtObject {
     // firstHeight), whatever an earlier session left in windows.json
     // (services/Windows.qml)
     property bool sessionSize: false
-    // left open when the shell restarts, it is put up again where it was
-    property bool comesBack: false
+    // Left open when the shell restarts, it is put up again where it was
+    // (windows.comeBack). Every app with a window of its own does: one
+    // with no title is no window but a layer over the whole screen (the
+    // mimic panel, the cheatsheet), which takes the keyboard from all
+    // else, and would come up over whatever you are at by then. The file
+    // picker, the darkroom and the tool rack's windows have no entry here
+    // and so no keeper: what asked for a file is gone with the shell, a
+    // shot's plates are its frame's, and the tools keep no place.
+    property bool comesBack: window !== "" && title !== ""
+    // ... with windows.comeBack off too
+    property bool alwaysBack: false
     // its file for that in $XDG_RUNTIME_DIR ("": criticality-window-<key>)
     property string keptAs: ""
-    // what is kept with its place (a function giving an object), and
-    // that given back before it is put up again (a function of it)
+    // What is kept with its place (a function giving an object, followed
+    // as a binding is), and that given back before it is put up again (a
+    // function of it), for what its service holds. What its pane holds the
+    // pane says itself (components/AppWindow.qml, `shows`). Only what is
+    // not on disk already; nothing secret (a passphrase, a feed's
+    // address); and nothing given back may do again what you did (a scan,
+    // a commit, a download). A file gone since is not given back.
     property var carries: null
     property var resumes: null
     // an IPC target of its own: toggle, open and close

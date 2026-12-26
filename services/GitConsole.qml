@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 
 // Configuration control, the git console (modules/gitconsole): status,
 // staging, commits, branches and history of one repository. Safe by
@@ -89,6 +90,23 @@ Singleton {
         Windows.summon("gitconsole", false);
         if (path)
             go(path);
+    }
+
+    // Back after a restart of the shell (ShellApp.resumes), before the
+    // window is open: its opening reads the repository, once GitTrust has
+    // let it, and with it the file or the commit that was picked. One gone
+    // since is left out.
+    function resume(c: var): void {
+        const top = String(c.repo ?? "");
+        if (!top.startsWith("/") || !FileFacts.exists(top))
+            return;
+        repo = top;
+        chosenPath = String(c.file ?? "");
+        chosenArea = ["staged", "unstaged", "untracked"].includes(c.area) ? c.area : "";
+        if (chosenArea === "")
+            chosenPath = "";
+        if (/^[0-9a-f]{7,64}$/.test(c.commit ?? ""))
+            chosenCommit = c.commit;
     }
 
     // ---- the runner -------------------------------------------------------

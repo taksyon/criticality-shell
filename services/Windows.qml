@@ -5,13 +5,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
+import Criticality
 
 // The keepers of the apps' windows (WindowKeep.qml), one for each app of
 // services/ShellApps.qml whose window has a title, and what they share:
 // one asking of Hyprland, the file of the sizes you gave
 // ($XDG_STATE_HOME/criticality/windows.json: {"storage": [1200, 800]}),
-// and the start, when a window left open by the shell before this one
-// is put up again (an app that says `comesBack`).
+// and the start, when the windows left open by the shell before this one
+// are put up again (windows.comeBack).
 // A service reads this only inside a function or a handler, never in a
 // binding or Component.onCompleted: making it makes ShellApps, which
 // reads most services.
@@ -51,16 +53,22 @@ Singleton {
         id: whereLater
 
         interval: 350
-        onTriggered: if (keepers.instances.some(k => k.toplevel))
-            Hyprland.refreshToplevels()
+        onTriggered: root.look()
     }
-    // floated, tiled or pinned by hand
+    function look(): void {
+        if (!keepers.instances.some(k => k.toplevel))
+            return;
+        Hyprland.refreshToplevels();
+        readOrder();
+    }
+    // floated, tiled or pinned by hand; or another window has the keyboard,
+    // which a click gives it and raises it with
     Connections {
         target: Hyprland
         enabled: keepers.instances.some(k => k.tracks && k.toplevel)
 
         function onRawEvent(event: HyprlandEvent): void {
-            if (event.name === "changefloatingmode" || event.name === "pin")
+            if (["changefloatingmode", "pin", "activewindowv2"].includes(event.name))
                 root.ask();
         }
     }
@@ -72,8 +80,8 @@ Singleton {
     Timer {
         interval: 4000
         repeat: true
-        running: keepers.instances.some(k => k.app.comesBack && (k.toplevel?.activated ?? false))
-        onTriggered: Hyprland.refreshToplevels()
+        running: keepers.instances.some(k => k.returns && (k.toplevel?.activated ?? false))
+        onTriggered: root.look()
     }
 
     // the most a side of a kept size can be
@@ -88,8 +96,9 @@ Singleton {
     // login, by builds before the session file too) says a shell has run
     // in this session already.
     property bool newSession: false
-    // once, from shell.qml: the sizes you gave, then the windows left open
-    // (the file was read as this was made: services/StateFile.qml). An
+    // Once, from shell.qml: the sizes you gave, then the windows left open
+    // (the file was read as this was made: services/StateFile.qml), but
+    // for those of a session before: a new login starts with none. An
     // app whose size is for the session only (ShellApp.sessionSize) takes
     // none in a new session: its window opens at its own first size.
     function begin(): void {
@@ -107,8 +116,325 @@ Singleton {
         }
         if (seeded || dropped)
             saveSizes();
+        // (once the log is open: Logging, made first, puts that off to here.
+        // It knows how the shell before this one ended.)
+        Qt.callLater(bringBack);
+    }
+
+    // ---- the windows left open, put up again ---------------------------
+    // One after another, with a breath between, the bar first: each holds
+    // the shell up while it is made. On Hyprland one eval makes a rule for
+    // each beforehand (Hypr.comeBackRule), so that it maps where it was;
+    // they are put up once Hyprland has the rules, or a moment later at
+    // most, and are then sent back once listed (WindowKeep.putBack).
+    property var queue: []
+    // those that came back, till the last is in its place
+    property var coming: []
+    // Hyprland has the rules (or is not waited for)
+    property bool ruled: false
+    // the bar is on the screen (modules/drawers/ContentWindow.qml says, or
+    // it is not waited for)
+    property bool framed: false
+    onFramedChanged: goOn()
+    // the first of them has been put up
+    property bool going: false
+    // the window that had the keyboard before the first came: Hyprland
+    // gives it to a new window the rule did not reach
+    property string had: ""
+
+    function bringBack(): void {
+        const back = newSession ? [] : keepers.instances.map(k => ({
+                    keeper: k,
+                    was: k.left()
+                })).filter(c => c.was);
+        // They have taken the shell down twice as they came: not a third
+        // time. (Counted up before they come, and forgotten once the shell
+        // has stood a while with them. One that was stopped, which its log
+        // says, did not fall; with no log any end so soon is a fall.)
+        const stopped = Logger.started && Logger.enabled && Logger.previousEnd !== "crashed";
+        const falls = newSession || stopped ? 0 : Number(fallsFile.text()) || 0;
+        const barred = back.length > 0 && falls >= mostFalls;
+        if (barred) {
+            const names = back.map(c => c.keeper.app.title).join(", ");
+            Logger.error("windows", `the shell went down ${falls} times just after its windows came back: none is brought back this time (${names})`);
+            Toasts.show("Windows left shut", `The shell went down ${falls} times just after its windows came back. Open them again by hand: ${names}.`, "warning", "warn", -1);
+        }
+        const now = barred ? [] : back;
+        fell(now.length > 0 ? falls + 1 : 0);
         for (const k of keepers.instances)
-            k.resume();
+            if (!now.some(c => c.keeper === k))
+                k.passOver();
+        queue = now.map(c => c.keeper);
+        coming = queue.slice();
+        for (const c of now)
+            c.keeper.expect(c.was);
+        // (not gated on a Lua config, which Quickshell learns only a
+        // moment from now: with the classic one the eval fails at once.
+        // The rules a shell that went before its windows were listed left
+        // on are turned off first.)
+        frameLate.restart();
+        if (!Hypr.available) {
+            ruled = true;
+            goOn();
+            return;
+        }
+        for (const c of now)
+            c.keeper.ruleSent = true;
+        ruling.exec(["hyprctl", "eval", [Hypr.comeBackOff("")].concat(now.map(c => `do ${Hypr.comeBackRule(c.keeper.app.key, c.keeper.app.title, c.was)} end`)).join("; ")]);
+        ruleLate.restart();
+    }
+    function goOn(): void {
+        if (going || !ruled || !framed || queue.length === 0)
+            return;
+        going = true;
+        had = Hyprland.activeToplevel?.address ?? "";
+        // Those in front of you first; of a workspace the tiles, from the
+        // left and the top as they are most often laid, then the floating
+        // ones from the lowest up.
+        const here = Hyprland.focusedWorkspace?.name ?? "";
+        const rank = k => {
+            const w = k.was ?? {};
+            const i = kept.indexOf(k.app.key);
+            return [w.pinned === true || w.ws === here ? 0 : 1, w.floating === false ? 0 : 1].concat(w.floating === false ? [Number(w.x) || 0, Number(w.y) || 0] : [i < 0 ? kept.length : i, 0]);
+        };
+        queue = queue.map(k => ({
+                    keeper: k,
+                    rank: rank(k)
+                })).sort((a, b) => a.rank.reduce((d, n, i) => d || n - b.rank[i], 0)).map(c => c.keeper);
+        next();
+    }
+    function next(): void {
+        if (queue.length === 0)
+            return;
+        const k = queue[0];
+        queue = queue.slice(1);
+        k.comeUp();
+        if (queue.length > 0) {
+            breath.restart();
+            return;
+        }
+        steady.restart();
+        orderLate.restart();
+    }
+    Timer {
+        id: breath
+
+        interval: 30
+        onTriggered: root.next()
+    }
+    Timer {
+        id: frameLate
+
+        interval: 3000
+        onTriggered: root.framed = true
+    }
+    Timer {
+        id: ruleLate
+
+        interval: 1000
+        onTriggered: {
+            root.ruled = true;
+            root.goOn();
+        }
+    }
+    Process {
+        id: ruling
+
+        onExited: {
+            root.ruled = true;
+            // (turned off while they were on their way: an off sent then
+            // could have got there first and found none)
+            root.turnOff(root.offs.splice(0));
+            root.goOn();
+        }
+    }
+    // the rules to turn off once they are made
+    readonly property var offs: []
+    function ruleOff(key: string): void {
+        if (ruling.running)
+            offs.push(key);
+        else
+            turnOff([key]);
+    }
+    function turnOff(keys: var): void {
+        if (keys.length > 0)
+            Quickshell.execDetached(["hyprctl", "eval", keys.map(k => Hypr.comeBackOff(k)).join("; ")]);
+    }
+    // One is back in its place (its keeper says). It takes no keyboard it
+    // had not got: where it took it all the same, that goes back to the
+    // window that has it, one of these or another.
+    function putBack(t: HyprlandToplevel, was: var): void {
+        if (was.focus === true)
+            had = t.address;
+        else if (was.focus === false && t.activated && had !== "" && had !== t.address)
+            Hypr.focusWindow(had);
+        if (coming.length > 0 && queue.length === 0 && !coming.some(k => k.was))
+            orderSoon.restart();
+    }
+
+    // ---- a shell that goes down as they come back ------------------------
+    readonly property int mostFalls: 2
+    // how long the shell has to stand with the last of them up
+    property int steadyMs: 15000
+    // (written there and then: what comes next may be the end)
+    function fell(times: int): void {
+        const text = String(times);
+        if (fallsFile.text() === text || (times === 0 && fallsFile.text() === ""))
+            return;
+        fallsFile.setText(text);
+        fallsFile.waitForJob();
+    }
+    Timer {
+        id: steady
+
+        interval: root.steadyMs
+        onTriggered: root.fell(0)
+    }
+    FileView {
+        id: fallsFile
+
+        path: root.runtime + "/criticality-windows-falls"
+        blockLoading: true
+        printErrors: false
+    }
+    // Stopped, not fallen: what each shows now is kept, before any window
+    // goes.
+    Connections {
+        target: ShellApps
+
+        function onLeavingChanged(): void {
+            if (!ShellApps.leaving || !root.begun)
+                return;
+            for (const k of keepers.instances)
+                k.last();
+            orderFile.waitForJob();
+            root.fell(0);
+        }
+    }
+
+    // ---- which floating window is over which -------------------------------
+    // From the lowest up, an app's key for a window of the shell's and the
+    // address for another's (which outlives the shell's restart). Kept in
+    // $XDG_RUNTIME_DIR as Hyprland says it, asked with the rest (ask), and
+    // only while a window that is to come back is up.
+    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property var kept: {
+        try {
+            const l = JSON.parse(orderFile.text());
+            return Array.isArray(l) ? l.map(String) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+    FileView {
+        id: orderFile
+
+        path: root.runtime + "/criticality-windows-order"
+        blockLoading: true
+        printErrors: false
+    }
+    function readOrder(): void {
+        if (Hypr.available && !asking.connected && keepers.instances.some(k => k.returns && k.toplevel)) {
+            asking.said = "";
+            asking.connected = true;
+        }
+    }
+    Socket {
+        id: asking
+
+        property string said: ""
+        path: Hyprland.requestSocketPath
+        onConnectedChanged: {
+            if (connected) {
+                write("j/clients");
+                flush();
+            } else if (said !== "")
+                root.ordered(said);
+        }
+        parser: SplitParser {
+            splitMarker: ""
+            // (let go of as soon as it is all there: Hyprland shuts it after
+            // its answer, which would be logged as an error each time)
+            onRead: data => {
+                asking.said += data;
+                if (!/\]\s*$/.test(data))
+                    return;
+                try {
+                    JSON.parse(asking.said);
+                    asking.connected = false;
+                } catch (e) {
+                    // more is to come
+                }
+            }
+        }
+    }
+    function ordered(text: string): void {
+        let now = [];
+        try {
+            now = JSON.parse(text).filter(c => c.mapped && c.floating).map(c => {
+                const a = String(c.address).replace(/^0x/, "");
+                return {
+                    name: keepers.instances.find(k => k.returns && k.toplevel?.address === a)?.app.key ?? "0x" + a,
+                    address: "0x" + a
+                };
+            });
+        } catch (e) {
+            return;
+        }
+        if (coming.length > 0) {
+            if (restacks)
+                restack(now);
+            return;
+        }
+        const next = JSON.stringify(now.map(w => w.name));
+        if (next !== orderText) {
+            orderText = next;
+            orderFile.setText(next);
+        }
+    }
+    property string orderText: ""
+    // All are back: stacked as they were among themselves and the other
+    // programs' floating windows, from the first that is not where it was;
+    // one floated since stays on top. (Hyprland puts a new window over all.)
+    property bool restacks: false
+    function restack(now: var): void {
+        const names = now.map(w => w.name);
+        const want = kept.filter(n => names.includes(n));
+        const all = want.concat(names.filter(n => !want.includes(n)));
+        const from = all.findIndex((n, i) => n !== names[i]);
+        restacks = false;
+        coming = [];
+        if (from >= 0) {
+            const steps = all.slice(from).map(n => "address:" + now.find(w => w.name === n).address);
+            if (Hyprland.usingLua)
+                Hypr.dispatch(`function() ${steps.map(a => `hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = ${Hypr.lua(a)} }))`).join("; ")} end`);
+            else
+                Quickshell.execDetached(["hyprctl", "--batch", steps.map(a => `dispatch alterzorder top,${a}`).join("; ")]);
+        }
+        ask();
+    }
+    function settleOrder(): void {
+        if (coming.length === 0)
+            return;
+        orderLate.stop();
+        restacks = true;
+        if (Hypr.available)
+            readOrder();
+        else
+            coming = [];
+    }
+    Timer {
+        id: orderSoon
+
+        interval: 150
+        onTriggered: root.settleOrder()
+    }
+    // (one that never came up is not waited for)
+    Timer {
+        id: orderLate
+
+        interval: 5000
+        onTriggered: root.settleOrder()
     }
     // The sizes the file gives: at the start, and when it is changed
     // elsewhere (`outside`), when a shut window whose size is gone from it
@@ -136,7 +462,7 @@ Singleton {
     function sizesValue(): var {
         const out = {};
         for (const k of keepers.instances) {
-            const s = (k.up ? k.yours() : null) ?? [k.openW, k.openH];
+            const s = (k.up ? k.yours() ?? k.own : null) ?? [k.openW, k.openH];
             if (s[0] > 0 && s[1] > 0)
                 out[k.app.key] = s;
         }

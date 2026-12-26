@@ -28,6 +28,7 @@ AppWindow {
     id: win
 
     app: "alarms"
+    shows: win
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     // 0 the alarms, 1 the journal, 2 the shell's log
@@ -44,6 +45,37 @@ AppWindow {
             journal.read();
         if (book === 2)
             shellLog.read();
+    }
+
+    // What comes back with the window after a restart (AppWindow.shows):
+    // the book, its filters and the entry read
+    function leaves(): var {
+        return {
+            book: book,
+            query: query,
+            picked: pickedId,
+            window: tileKey,
+            trips: tripsOnly,
+            boot: journal.boot,
+            priority: journal.priority,
+            worst: shellLog.worst
+        };
+    }
+    function takes(c: var): void {
+        tileKey = String(c.window ?? "");
+        tripsOnly = c.trips === true;
+        // (both set before the journal is read, once, as its book opens)
+        journal.held = true;
+        journal.boot = Number(c.boot) || 0;
+        if ([2, 3, 4].includes(c.priority))
+            journal.priority = c.priority;
+        journal.held = false;
+        if (["E", "W", ""].includes(c.worst))
+            shellLog.worst = c.worst;
+        search.text = String(c.query ?? "");
+        if ([0, 1, 2].includes(c.book))
+            tabs.currentIndex = c.book;
+        pickedId = String(c.picked ?? "");
     }
 
     readonly property var levels: ["EMERG", "ALERT", "CRIT", "ERR", "WARN", "NOTICE", "INFO", "DEBUG"]
@@ -178,6 +210,8 @@ AppWindow {
         // worst priority read: 3 errors and worse
         property int boot: 0
         property int priority: 3
+        // its filters are being set: not read at each
+        property bool held: false
         property var boots: []
         property var entries: []
         property bool loaded: false
@@ -186,6 +220,8 @@ AppWindow {
         readonly property int limit: 3000
 
         function read(): void {
+            if (held)
+                return;
             loaded = true;
             failed = "";
             if (!bootsProc.running)

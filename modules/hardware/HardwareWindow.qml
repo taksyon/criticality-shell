@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "hardware"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
     HardwarePane {
+        id: pane
+
         anchors.fill: parent
     }
 }

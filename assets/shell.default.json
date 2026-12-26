@@ -25,6 +25,7 @@
     },
     "windows": {
         "unfocusOnLeave": true,
+        "comeBack": true,
         "tile": true,
         "holdTextOnResize": false,
         "vimFields": false,

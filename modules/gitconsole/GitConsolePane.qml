@@ -37,6 +37,22 @@ Item {
     property string pickedBranch: ""
     readonly property var picked: GitConsole.branches.find(b => b.name === pickedBranch) ?? null
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    // (the repository and what is picked in it are GitConsole's)
+    function leaves(): var {
+        return {
+            page: page,
+            branch: pickedBranch,
+            message: message.text
+        };
+    }
+    function takes(c: var): void {
+        if (["changes", "branches", "history"].includes(c.page))
+            page = c.page;
+        pickedBranch = String(c.branch ?? "");
+        message.text = String(c.message ?? "");
+    }
+
     function codeColour(c: string): color {
         return c === "A" || c === "?" ? Colours.coolant : c === "D" ? Colours.accent : c === "U" ? Colours.hazard : c === "R" || c === "C" ? Colours.ion : Colours.uranium;
     }

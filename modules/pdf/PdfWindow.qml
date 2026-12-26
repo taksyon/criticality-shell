@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "pdf"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     PdfPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

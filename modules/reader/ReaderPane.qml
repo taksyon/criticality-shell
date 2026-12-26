@@ -53,6 +53,28 @@ Item {
         }
     }
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            read: readAt.at,
+            edit: editAt.at
+        };
+    }
+    function takes(c: var): void {
+        readAt.go(Number(c.read));
+        editAt.go(Number(c.edit));
+    }
+    ScrollBack {
+        id: readAt
+
+        target: reading
+    }
+    ScrollBack {
+        id: editAt
+
+        target: editing
+    }
+
     focus: true
     Keys.onPressed: event => root.keyed(event)
     Component.onCompleted: Reader.pane = root

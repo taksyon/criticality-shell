@@ -9,9 +9,12 @@ AppWindow {
     id: win
 
     app: "units"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
     UnitsPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

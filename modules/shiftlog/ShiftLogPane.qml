@@ -282,6 +282,72 @@ Item {
         if (!left)
             still.forceActiveFocus();
     }
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the rack's tab, the search, the report open, the order being changed
+    // or summed up with what its fields hold, what is typed and not hung or
+    // logged yet, the notes being written, and how far down the page is
+    function leaves(): var {
+        const c = {
+            rack: rackTab,
+            finding: searching ? words : null,
+            writing: notesEditing,
+            reading: reading,
+            title: order.text,
+            text: orderDesc.text,
+            priority: priority,
+            entry: entry.text,
+            down: downAt.at
+        };
+        if (changing !== "")
+            c.order = {
+                id: changing,
+                title: draftTitle,
+                text: draftText,
+                priority: draftPriority,
+                estimate: draftEstimate
+            };
+        if (summing !== "")
+            c.sum = {
+                id: summing,
+                text: draftSummary
+            };
+        return c;
+    }
+    function takes(c: var): void {
+        if (["tags", "overview"].includes(c.rack))
+            rackTab = c.rack;
+        notesEditing = c.writing === true;
+        if (typeof c.finding === "string") {
+            searching = true;
+            finder.text = c.finding;
+        }
+        reading = String(c.reading ?? "");
+        order.text = String(c.title ?? "");
+        orderDesc.text = String(c.text ?? "");
+        entry.text = String(c.entry ?? "");
+        if (ShiftLog.priorities.some(p => p.key === c.priority))
+            priority = c.priority;
+        const o = c.order;
+        // (one cleared or scrapped since is not opened again)
+        if (o && ShiftLog.orders.some(x => x.id === o.id && x.open)) {
+            draftTitle = String(o.title ?? "");
+            draftText = String(o.text ?? "");
+            draftPriority = String(o.priority ?? "normal");
+            draftEstimate = String(o.estimate ?? "");
+            changing = o.id;
+        }
+        const s = c.sum;
+        if (s && ShiftLog.orders.some(x => x.id === s.id && !x.open)) {
+            draftSummary = String(s.text ?? "");
+            summing = reading = s.id;
+        }
+        downAt.go(Number(c.down));
+    }
+    ScrollBack {
+        id: downAt
+
+        target: page
+    }
     // the shot bar (a shot in hand) into view: it is part of the page
     function showShotBar(): void {
         const top = shotBar.mapToItem(page.contentItem, 0, 0).y - Tokens.t(8);

@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "processes"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     ProcessesPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

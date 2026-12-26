@@ -93,6 +93,31 @@ Singleton {
         missing = false;
         took("");
     }
+    // What comes back with the window after a restart of the shell
+    // (ShellApp.carries): the file, READ or EDIT, and what was typed and
+    // not saved, up to a length that is still written at once.
+    readonly property int mostDraft: 256 * 1024
+    function carried(): var {
+        const c = {
+            path: path,
+            editing: editing
+        };
+        if (dirty && draft.length <= mostDraft)
+            c.draft = draft;
+        return c;
+    }
+    // (a file gone since is not opened, unless there is typing for it)
+    function resume(c: var): void {
+        const f = String(c.path ?? "");
+        const typed = typeof c.draft === "string";
+        if (!f.startsWith("/") || path !== "" || !(typed || FileFacts.exists(f)))
+            return;
+        path = f;
+        admit();
+        if (typed)
+            draft = c.draft;
+        editing = c.editing === true;
+    }
     function expand(f: string): string {
         const home = Quickshell.env("HOME") ?? "";
         if (f.startsWith("file://"))

@@ -63,6 +63,38 @@ Item {
 
     property var frozen: null
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            tab: tab,
+            sort: sortBy,
+            query: query,
+            marked: markedOnly,
+            local: local,
+            program: program,
+            programName: programName,
+            iface: iface,
+            event: eventId,
+            picked: NetMon.picked || NetMon.wanted
+        };
+    }
+    function takes(c: var): void {
+        if (["conns", "ports", "programs", "ids", "refused"].includes(c.tab))
+            tab = c.tab;
+        if (["marks", "rate", "name"].includes(c.sort))
+            sortBy = c.sort;
+        find.text = String(c.query ?? "");
+        markedOnly = c.marked === true;
+        local = c.local === true;
+        program = String(c.program ?? "");
+        programName = String(c.programName ?? "");
+        iface = String(c.iface ?? "");
+        eventId = String(c.event ?? "");
+        // (once it is read again, if it is still there)
+        NetMon.wanted = String(c.picked ?? "");
+        NetMon.pickWanted();
+    }
+
     function worst(o: var): int {
         // an alert: by its severity; a refused one: its source bursting
         if (o.sig !== undefined)
@@ -432,6 +464,8 @@ Item {
                     font.pixelSize: Tokens.font.tiny
                 }
                 SetField {
+                    id: find
+
                     Layout.fillWidth: true
                     scratch: true
                     hint: root.tab === "ids" ? "signature, category, address or port" : root.tab === "refused" ? "address, port or interface" : "program, address, host, port or PID"

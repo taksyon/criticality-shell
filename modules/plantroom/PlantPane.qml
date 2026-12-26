@@ -39,6 +39,26 @@ Item {
     property int deleteArmed: 0
     readonly property var pickedGen: NixStore.generations.find(g => g.gen === picked) ?? null
 
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the generation picked, once they are read
+    property int wanted: 0
+    function leaves(): var {
+        return {
+            picked: wanted || picked
+        };
+    }
+    function takes(c: var): void {
+        wanted = Number(c.picked) || 0;
+        repick();
+    }
+    function repick(): void {
+        if (wanted === 0 || NixStore.generations.length === 0)
+            return;
+        if (NixStore.generations.some(g => g.gen === wanted))
+            pick(wanted);
+        wanted = 0;
+    }
+
     function pick(gen: int): void {
         picked = gen;
         deleteArmed = 0;
@@ -56,6 +76,7 @@ Item {
         target: NixStore
 
         function onGenerationsChanged(): void {
+            win.repick();
             if (!NixStore.generations.some(g => g.gen === win.picked) && NixStore.generations.length > 0)
                 win.pick(NixStore.current?.gen ?? NixStore.generations[0].gen);
         }

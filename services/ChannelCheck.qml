@@ -125,6 +125,19 @@ Singleton {
         }
     }
 
+    // Back after a restart of the shell (ShellApp.resumes): the two sides,
+    // compared again as the window opens. With either gone since, neither:
+    // A left alone would be compared with git.
+    function resume(c: var): void {
+        const a = String(c.left ?? ""), b = String(c.right ?? "");
+        unified = c.unified === true;
+        if (a === "" || !FileFacts.exists(a) || (b !== "" && !FileFacts.exists(b)))
+            return;
+        left = a;
+        right = b;
+        revision = String(c.revision ?? "");
+    }
+
     IpcHandler {
         target: "diff"
 

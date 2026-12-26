@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "diff"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
 
     DiffPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

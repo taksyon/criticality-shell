@@ -33,6 +33,17 @@ Item {
     readonly property JournalModel lines: Journal.lines
     readonly property var names: ["EMERG", "ALERT", "CRIT", "ERR", "WARN", "NOTICE", "INFO", "DEBUG"]
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    // (the unit and the priority are its service's: ShellApps)
+    function leaves(): var {
+        return {
+            query: search.text
+        };
+    }
+    function takes(c: var): void {
+        search.text = String(c.query ?? "");
+    }
+
     function tone(p: int): color {
         return p <= 2 ? Colours.accent : p === 3 ? Colours.peach : p === 4 ? Colours.hazard : p === 5 ? Colours.ion : p === 6 ? Colours.coolant : Colours.engraving;
     }

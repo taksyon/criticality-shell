@@ -37,6 +37,19 @@ Item {
     property string forgetArmed: ""
     property bool showUnnamed: false
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    // (not a scan: it is started by hand)
+    function leaves(): var {
+        return {
+            adapter: adapterPath,
+            unnamed: showUnnamed
+        };
+    }
+    function takes(c: var): void {
+        adapterPath = String(c.adapter ?? "");
+        showUnnamed = c.unnamed === true;
+    }
+
     function deviceIcon(icon: string): string {
         if (icon.includes("headset") || icon.includes("headphone"))
             return "headphones";

@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 
 // The spent fuel pool: what fills a filesystem. STORAGE POOL LEVEL HI says
 // one is nearly full; this says with what. The mounts come from df; a
@@ -44,6 +45,34 @@ Singleton {
         Windows.summon("storage", false);
         if (where)
             go(where);
+    }
+
+    // What comes back with the window after a restart of the shell
+    // (ShellApp.carries): the directory, and what du said of it, as a scan
+    // can take minutes and is not to start by itself. One with too many
+    // directories in it to write down each time comes back unread.
+    readonly property int mostKept: 400
+    function carried(): var {
+        const c = {
+            path: path,
+            mount: mount
+        };
+        if (current && current.children.length <= mostKept)
+            c.read = current;
+        return c;
+    }
+    function resume(c: var): void {
+        const was = String(c.path ?? ""), on = String(c.mount ?? "") || "/";
+        // (gone since: the pool it was in, unread. With no directory at all
+        // the fullest pool would be scanned as the window opens)
+        const p = [was, on, "/"].find(d => d.startsWith("/") && FileFacts.exists(d));
+        path = p;
+        mount = p === "/" ? "/" : on;
+        if (p === was && Array.isArray(c.read?.children) && c.read.total >= 0) {
+            const known = {};
+            known[p] = c.read;
+            cache = known;
+        }
     }
 
     function refreshMounts(): void {

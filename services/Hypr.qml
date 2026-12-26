@@ -674,7 +674,8 @@ Singleton {
     // (`title`), and Hypr.comeBackOff turns it off once the window is
     // listed. One rule for each app (`key`), kept in the Lua global
     // criticalityComeBack: the one before is turned off as a new one is
-    // made. Made anew each time, with no name: a rule made again by name
+    // made. One that had not the keyboard (`focus` false) does not take it
+    // as it maps. Made anew each time, with no name: a rule made again by name
     // adds to what it did. `move` is from the corner of the window's
     // monitor, and only if the middle of the window is on a screen still
     // (as Hypr.onScreen, in Lua: Hyprland's monitors may not be known
@@ -705,13 +706,17 @@ Singleton {
             if (pinned)
                 effects.push("pin = true");
         }
+        if (was.focus === false)
+            effects.push("no_initial_focus = true");
         const t = "^(" + String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")$";
         return `${comeBackOff(key)}; ${here}`
             + `_G.criticalityComeBack[${lua(key)}] = hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua(t)} }, ${effects.join(", ")} })`;
     }
 
-    // that rule turned off (nothing, where there is none)
+    // that rule turned off (nothing, where there is none); "": every one
     function comeBackOff(key: string): string {
+        if (key === "")
+            return "_G.criticalityComeBack = _G.criticalityComeBack or {}; for _, r in pairs(_G.criticalityComeBack) do r:set_enabled(false) end";
         const k = `_G.criticalityComeBack[${lua(key)}]`;
         return `_G.criticalityComeBack = _G.criticalityComeBack or {}; if ${k} then ${k}:set_enabled(false) end`;
     }

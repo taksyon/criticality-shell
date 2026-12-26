@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "plant"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(900), Tokens.t(380))
 
     PlantPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

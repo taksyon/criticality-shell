@@ -10,9 +10,12 @@ AppWindow {
     id: win
 
     app: "displays"
+    shows: pane
     minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
     DisplaysPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

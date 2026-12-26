@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Criticality
 
 // RECORDS ROOM, the PDF reader (modules/pdf): what the open document
 // is, and its pages rendered to PNG by poppler's pdftocairo, one page at the
@@ -79,6 +80,16 @@ Singleton {
         // (through its keeper: open elsewhere, it comes to you)
         Windows.summon("pdf", false);
         if (p)
+            load(p);
+    }
+
+    // back after a restart of the shell (ShellApp.resumes); a file gone
+    // since is not opened
+    function resume(c: var): void {
+        if (modes.includes(c.mode))
+            mode = c.mode;
+        const p = String(c.path ?? "");
+        if (p.startsWith("/") && FileFacts.exists(p))
             load(p);
     }
 

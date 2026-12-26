@@ -83,6 +83,67 @@ Item {
             return;
         view.positionViewAtIndex(Math.max(0, Math.min(PdfReader.pages - 1, page - 1)), ListView.Beginning);
     }
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the page at the top and how far into it, and how the pages are
+    // fitted. Given back once the pages are read, and again while the
+    // window finds its size, until you scroll.
+    property var wanted: null
+    readonly property var topAt: {
+        view.contentY;
+        const i = view.indexAt(view.width / 2, view.contentY + 1);
+        const it = i < 0 ? null : view.itemAtIndex(i);
+        return {
+            page: i + 1,
+            into: it && it.height > 0 ? Math.round((view.contentY - it.y) / it.height * 1000) / 1000 : 0
+        };
+    }
+    function leaves(): var {
+        return wanted ?? {
+            page: topAt.page,
+            into: topAt.into,
+            fit: fit,
+            zoomed: zoomed
+        };
+    }
+    function takes(c: var): void {
+        if (PdfReader.path === "")
+            return;
+        wanted = c;
+        if (["width", "page", "free"].includes(c.fit))
+            fit = c.fit;
+        if (c.zoomed >= 0.2 && c.zoomed <= 6)
+            zoomed = c.zoomed;
+        Qt.callLater(land);
+    }
+    function land(): void {
+        if (!wanted || PdfReader.phase !== "ready")
+            return;
+        go(Number(wanted.page) || 1);
+        const it = view.itemAtIndex(view.indexAt(view.width / 2, view.contentY + 1));
+        if (it)
+            view.contentY += Math.max(0, Math.min(1, Number(wanted.into) || 0)) * it.height;
+        landed.restart();
+    }
+    Timer {
+        id: landed
+
+        interval: 1000
+        onTriggered: pane.wanted = null
+    }
+    Connections {
+        target: pane.wanted ? view : null
+
+        function onWidthChanged(): void {
+            Qt.callLater(pane.land);
+        }
+        function onHeightChanged(): void {
+            Qt.callLater(pane.land);
+        }
+        function onMovementStarted(): void {
+            pane.wanted = null;
+        }
+    }
+
     function nextHit(by: int): void {
         const hs = PdfReader.hits;
         if (hs.length === 0)
@@ -132,6 +193,10 @@ Item {
         function onPhaseChanged(): void {
             if (PdfReader.phase === "reading")
                 pane.asking = false;
+            else if (PdfReader.phase === "ready")
+                Qt.callLater(pane.land);
+            else
+                pane.wanted = null;
         }
         function onHitsChanged(): void {
             pane.hit = -1;

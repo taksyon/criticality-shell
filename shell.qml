@@ -223,7 +223,11 @@ ShellRoot {
     LazyLoader {
         active: Procedures.started && !Procedures.apart
 
-        EditorDepot {}
+        // (its window left open at a restart: with the files it had)
+        EditorDepot {
+            resumes: cameBack
+            cameBack: Windows.keeper("editor")?.cameBack ?? false
+        }
     }
 
     // the windows of the shell's own apps (services/ShellApps.qml), each

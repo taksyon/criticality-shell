@@ -76,6 +76,47 @@ Item {
         }
     }
 
+    // what comes back with the window after a restart (AppWindow.shows):
+    // the day, the subscriptions' side, and an entry being written (not
+    // a feed's address, which can hold a key)
+    function leaves(): var {
+        const c = {
+            day: selKey,
+            importing: importing
+        };
+        if (editing !== "")
+            c.form = {
+                id: editing,
+                day: formKey,
+                title: titleIn.text,
+                time: timeIn.text,
+                repeat: repeat,
+                remind: remind
+            };
+        return c;
+    }
+    function takes(c: var): void {
+        if (Agenda.validDay(String(c.day ?? "")))
+            pick(c.day);
+        if (c.importing === true) {
+            beginImport();
+            return;
+        }
+        const f = c.form;
+        // (an entry gone since is not made again)
+        if (!f || !(f.id === "new" || Agenda.find(f.id)))
+            return;
+        begin(f.id === "new" ? "" : f.id);
+        if (Agenda.validDay(String(f.day ?? "")))
+            formKey = f.day;
+        titleIn.start(String(f.title ?? ""));
+        timeIn.start(String(f.time ?? ""));
+        if (Agenda.repeats.some(r => r.key === f.repeat))
+            repeat = f.repeat;
+        if (Agenda.leads.some(l => l.minutes === f.remind))
+            remind = f.remind;
+    }
+
     function beginImport(): void {
         editing = "";
         fault = "";

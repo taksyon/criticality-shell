@@ -50,6 +50,8 @@ Singleton {
             holder: Files
             flag: "windowOpen"
             opens: () => Files.show("")
+            // (its folders are in files.json; its pane says the rest)
+            resumes: () => Files.readPlaces()
             window: "qs.modules.files.FilesWindow"
             title: "Fuel handling"
             command: "files"
@@ -67,6 +69,8 @@ Singleton {
             flag: "windowOpen"
             isOpen: Procedures.windowOpen && Config.editor.enabled
             opens: () => Procedures.show("")
+            // (the files open, the tree and the vty are in its session)
+            resumes: () => Procedures.started = true
             window: "qs.modules.editor.EditorWindow"
             // (editor.ownProcess)
             process: Procedures.apart ? "editor" : ""
@@ -85,6 +89,8 @@ Singleton {
             holder: Reader
             flag: "windowOpen"
             opens: () => Reader.show("")
+            carries: () => Reader.carried()
+            resumes: c => Reader.resume(c)
             window: "qs.modules.reader.ReaderWindow"
             title: "Document control"
             command: "md"
@@ -101,6 +107,13 @@ Singleton {
             holder: ChannelCheck
             flag: "open"
             opens: () => ChannelCheck.show("", "", "")
+            carries: () => ({
+                        left: ChannelCheck.left,
+                        right: ChannelCheck.right,
+                        revision: ChannelCheck.revision,
+                        unified: ChannelCheck.unified
+                    })
+            resumes: c => ChannelCheck.resume(c)
             window: "qs.modules.diff.DiffWindow"
             title: "Channel check"
             command: "diff"
@@ -117,6 +130,11 @@ Singleton {
             holder: PdfReader
             flag: "open"
             opens: () => PdfReader.show("")
+            carries: () => ({
+                        path: PdfReader.path,
+                        mode: PdfReader.mode
+                    })
+            resumes: c => PdfReader.resume(c)
             window: "qs.modules.pdf.PdfWindow"
             title: "Records room"
             command: "pdf"
@@ -138,8 +156,8 @@ Singleton {
             // you gave it)
             sessionSize: true
             // (left open when the shell restarts, it is put up again
-            // where it was, on its tab)
-            comesBack: true
+            // where it was, on its tab, whatever windows.comeBack says)
+            alwaysBack: true
             keptAs: "criticality-assistant-window"
             carries: () => ({
                         tab: Assistant.windowTab
@@ -191,6 +209,7 @@ Singleton {
             flag: "grapherOpen"
             grabs: true
             window: "qs.modules.grapher.Grapher"
+            // (what it shows, the sheet and the view of it, is in grapher.json)
             title: "Graphing calculator"
             // the graphing calculator
             ipc: "grapher"
@@ -262,6 +281,11 @@ Singleton {
             // (a clipboard's size the first time in a session, then the
             // size you gave it)
             sessionSize: true
+            carries: () => ({
+                        page: ShiftLog.page,
+                        leaf: ShiftLog.leaf
+                    })
+            resumes: c => ShiftLog.resume(c)
             window: "qs.modules.shiftlog.ShiftLogWindow"
             title: "Shift Log"
         },
@@ -327,6 +351,14 @@ Singleton {
             holder: Units
             flag: "windowOpen"
             opens: () => Units.show("", null)
+            carries: () => ({
+                        unit: Units.picked,
+                        user: Units.pickedUser
+                    })
+            resumes: c => {
+                if (typeof c.unit === "string" && c.unit !== "")
+                    Units.pick(c.unit, c.user === true);
+            }
             window: "qs.modules.units.UnitsWindow"
             title: "Units"
         },
@@ -340,6 +372,8 @@ Singleton {
             holder: Storage
             flag: "open"
             opens: () => Storage.show("")
+            carries: () => Storage.carried()
+            resumes: c => Storage.resume(c)
             window: "qs.modules.storage.StorageWindow"
             title: "Spent fuel pool"
         },
@@ -352,6 +386,16 @@ Singleton {
             lamp: Colours.coolant
             holder: Journal
             flag: "open"
+            carries: () => ({
+                        unit: Journal.lines.unit,
+                        priority: Journal.lines.priority,
+                        text: Journal.lines.text
+                    })
+            resumes: c => {
+                Journal.lines.unit = String(c.unit ?? "");
+                Journal.lines.priority = Number(c.priority ?? 7);
+                Journal.lines.text = String(c.text ?? "");
+            }
             window: "qs.modules.journal.JournalWindow"
             title: "Sequence of events"
             // the sequence of events: the journal, live
@@ -388,6 +432,13 @@ Singleton {
             holder: GitConsole
             flag: "open"
             opens: () => GitConsole.show("")
+            carries: () => ({
+                        repo: GitConsole.repo,
+                        file: GitConsole.chosenPath,
+                        area: GitConsole.chosenArea,
+                        commit: GitConsole.chosenCommit
+                    })
+            resumes: c => GitConsole.resume(c)
             window: "qs.modules.gitconsole.GitConsoleWindow"
             title: "Configuration control"
             command: "git"
@@ -709,6 +760,11 @@ Singleton {
             lamp: Colours.coolant
             holder: Sysmon
             flag: "open"
+            // (not that it was held: what it held is gone)
+            carries: () => ({
+                        tab: Sysmon.tab
+                    })
+            resumes: c => Sysmon.go(String(c.tab ?? ""))
             window: "qs.modules.sysmon.SysmonWindow"
             title: "Parameter display"
             command: "system"

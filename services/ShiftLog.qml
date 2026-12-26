@@ -770,6 +770,14 @@ Singleton {
         Windows.summon("shiftlog", false);
     }
 
+    // back after a restart of the shell (ShellApp.resumes)
+    function resume(c: var): void {
+        if (/^\d{4}-\d\d-\d\d$/.test(c.page ?? ""))
+            page = c.page;
+        if (["orders", "log", "notes"].includes(c.leaf))
+            leaf = c.leaf;
+    }
+
     // ---- the file --------------------------------------------------------
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality"
 

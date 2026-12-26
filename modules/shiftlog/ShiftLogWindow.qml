@@ -9,6 +9,7 @@ AppWindow {
     id: win
 
     app: "shiftlog"
+    shows: pane
     // With no size of yours kept, a clipboard's: portrait, in the shape
     // of a board of 9 x 12.5 in, most of the height the bar and the frame
     // leave (no lower than the least height), held to their room in that
@@ -26,6 +27,8 @@ AppWindow {
     minimumSize: Qt.size(Tokens.t(432), Tokens.t(380))
 
     ShiftLogPane {
+        id: pane
+
         anchors.fill: parent
         host: win
     }

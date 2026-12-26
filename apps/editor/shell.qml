@@ -65,7 +65,8 @@ ShellRoot {
         active: CoreLink.supervised
 
         EditorDepot {
-            resumes: CoreLink.given.again === true
+            resumes: CoreLink.given.again === true || cameBack
+            cameBack: CoreLink.given.back === true
         }
     }
 

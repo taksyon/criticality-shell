@@ -603,6 +603,13 @@ Singleton {
                 // Hyprland's `input:follow_mouse` at `1` (its default).
                 // `false`: focus stays until another window takes it.
                 property bool unfocusOnLeave: true
+                // The shell's app windows that are open when the shell
+                // restarts (its restart key, a rebuild, a crash) are open
+                // again once it is back: where they were, tiled or floating
+                // as they were, showing what they showed. Not after a new
+                // login, and not one you closed. `false`: only the
+                // assistant's comes back.
+                property bool comeBack: true
                 // The shell's app windows (settings, files, the assistant,
                 // the shift log and the rest) take a tile in Hyprland's
                 // layout as they open. `false`: they float instead, centred,

@@ -23,6 +23,7 @@ AppWindow {
     id: win
 
     app: "settings"
+    shows: desk
     minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
 
     Schema {
@@ -127,6 +128,28 @@ AppWindow {
             return plan.fields.filter(fd => fd.section === i);
         }
 
+        // what comes back with the window after a restart (AppWindow.shows):
+        // the page and how far down it is, by the section's name, as a new
+        // build may have others
+        function leaves(): var {
+            return {
+                section: all ? "all" : here.id,
+                page: page,
+                query: query,
+                down: downAt.at
+            };
+        }
+        function takes(c: var): void {
+            go(String(c.section ?? ""));
+            page = all ? 0 : Math.max(0, Math.min(here.pages.length - 1, Number(c.page) || 0));
+            search.text = String(c.query ?? "");
+            downAt.go(Number(c.down));
+        }
+        ScrollBack {
+            id: downAt
+
+            target: pane
+        }
         function go(name: string): void {
             const i = name === "all" ? plan.sections.length : plan.sections.findIndex(s => s.id === name);
             if (i >= 0) {

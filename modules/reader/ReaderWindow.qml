@@ -10,11 +10,14 @@ AppWindow {
     id: win
 
     app: "reader"
+    shows: pane
     firstWidth: Math.min(Tokens.t(900), Math.round((screen?.width ?? 1600) * 0.6))
     firstHeight: Math.min(Tokens.t(1000), Math.round((screen?.height ?? 1000) * 0.85))
     minimumSize: Qt.size(Tokens.t(480), Tokens.t(360))
 
     ReaderPane {
+        id: pane
+
         anchors.fill: parent
     }
 }

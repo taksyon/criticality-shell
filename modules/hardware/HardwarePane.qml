@@ -32,6 +32,16 @@ Item {
     property string picked: "usb"
     readonly property var group: Hardware.groups.find(g => g.key === picked) ?? Hardware.groups[0] ?? null
 
+    // what comes back with the window after a restart (AppWindow.shows)
+    function leaves(): var {
+        return {
+            picked: picked
+        };
+    }
+    function takes(c: var): void {
+        picked = String(c.picked ?? "");
+    }
+
     function stateColour(s: string): color {
         return s === "warn" ? Colours.hazard : s === "live" ? Colours.coolant : Colours.label;
     }
