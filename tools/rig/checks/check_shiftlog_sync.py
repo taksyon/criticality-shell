@@ -237,6 +237,57 @@ def check_sync_takes_the_newer_edit(rig):
     assert {o["id"]: o["title"] for o in b["orders"]} == {"e1": "the fan, as B has it", "e2": "the pump, newer here"}, b
 
 
+def check_sync_keeps_a_time_to_clear_an_older_build_drops(rig):
+    """A machine on a build from before orders had a time to clear knows no
+    `spent` and leaves it out: its newer edit wins, the time stays. So does
+    one it left out of this machine's own file. A time taken off on a
+    build that knows it stays off."""
+    w = _world(rig, "older")
+    done = {"open": False, "closed": 1797900001000}
+    _machine(rig, w["a"], {"orders": [_order("t1", "the fan", 1797900000000, spent="40 min", **done),
+                                      _order("t2", "the pump", 1797900000000, spent="2 h", **done)]})
+    assert _sync(rig) == "SYNCED: pushed"
+    a = _saved(rig)
+
+    def older(state, oid, **changes):
+        """The state as the older build writes it once it changed one."""
+        out = json.loads(json.dumps(state))
+        for o in out["orders"]:
+            del o["spent"]
+            if o["id"] == oid:
+                o.update(changes, changed=o["changed"] + 5000)
+        return out
+
+    # its own sync: the file without the key
+    _git(rig, w["b"], "pull", "-q")
+    with open(os.path.join(w["b"], FILE), "w") as f:
+        f.write(json.dumps(older(_remote(rig, w), "t1", summary="new bearing"), indent=1) + "\n")
+    _git(rig, w["b"], "commit", "-q", "-am", "B's sync")
+    _git(rig, w["b"], "push", "-q")
+    _machine(rig, w["a"], a)
+    assert _sync(rig).startswith("SYNCED")
+    a = _saved(rig)
+    says = lambda s: {o["id"]: (o["spent"], o["summary"]) for o in s["orders"]}  # noqa: E731
+    want = {"t1": ("40 min", "new bearing"), "t2": ("2 h", "")}
+    assert says(a) == want and says(_remote(rig, w)) == want, (says(a), says(_remote(rig, w)))
+
+    # the machine then brought up to date: its own file has no key yet
+    _machine(rig, w["b"], older(a, "t2", summary="new seal"))
+    assert _sync(rig).startswith("SYNCED")
+    want["t2"] = ("2 h", "new seal")
+    b = _saved(rig)
+    assert says(b) == want and says(_remote(rig, w)) == want, (says(b), says(_remote(rig, w)))
+
+    # and taken off here: off everywhere
+    assert rig.ipc("shiftlog", "spent", "t2", "").startswith("time to clear taken off")
+    assert _sync(rig) == "SYNCED: pushed"
+    _machine(rig, w["a"], a)
+    _sync(rig)
+    want["t2"] = ("", "new seal")
+    assert says(_saved(rig)) == want, says(_saved(rig))
+    rig.write_config({"shiftlog": {"sync": ""}})
+
+
 def check_sync_carries_a_scrap(rig):
     w = _world(rig, "scrap")
     _machine(rig, w["a"], {"orders": [_order("s1", "hung by mistake", 1797900000000),

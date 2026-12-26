@@ -457,7 +457,7 @@ def check_order_time_to_clear(rig):
                  {"title": "Oil the door"}])
     mark = rig.mark()
     card = "root.find(%s, 'objectName', 'card-o0')" % PANE
-    spent = "ShiftLog.orders.find(o => o.id === 'o0').spent"
+    spent = "(ShiftLog.orders.find(o => o.id === 'o0').spent ?? '')"
     try:
         # an order from before there was one reads as none
         rig.wait_probe(spent, "")

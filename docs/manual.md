@@ -2380,7 +2380,9 @@ ringing.
     pictures too: a picture attached to an order on one machine is lost
     from it when the order is then changed on another machine that had
     not synced the picture yet (the picture's file stays where it was
-    taken; attach it again). Sync before working on the same order
+    taken; attach it again). Its time to clear alone is kept from the
+    older version where the newer one was written by a version of the
+    shell that knows no such time. Sync before working on the same order
     elsewhere. An order written into the file by hand without an ID is
     given one made of its title and when it was hung, the same on every
     machine, so it is not hung twice;

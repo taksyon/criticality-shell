@@ -35,7 +35,9 @@ import qs.config
 // nothing else in the checkout has changed), the orders here and there
 // are merged by id (the newer version of each wins whole, its list of
 // pictures too: a union would bring back a picture removed on one
-// machine; a scrap newer than the order wins over it), and the set is
+// machine; only a time to clear is kept from the older, where the newer
+// was written by a build that knows none; a scrap newer than the order
+// wins over it), and the set is
 // written here and there, that file alone committed and pushed (only
 // when every commit not pushed is a sync's own). Pictures stay where
 // they were taken: their names travel, a missing one shows as missing.
@@ -840,8 +842,10 @@ Singleton {
                 description: typeof o.description === "string" ? o.description : "",
                 priority: priorities.some(x => x.key === o.priority) ? o.priority : "normal",
                 estimate: typeof o.estimate === "string" ? o.estimate.slice(0, estimateLength) : "",
-                // (none in a file from before it was kept)
-                spent: typeof o.spent === "string" ? timeText(o.spent) : "",
+                // (undefined, and so left out when written, in a file from
+                // before it was kept: "" says there is none, this that it
+                // is not known, and a merge takes it from the other side)
+                spent: typeof o.spent === "string" ? timeText(o.spent) : undefined,
                 open: o.open !== false,
                 created: created,
                 closed: closed,
@@ -973,7 +977,9 @@ Singleton {
     // The newer version of each order of two sets ({ orders, scrapped },
     // as kept), and every scrap: a scrap as new as an order or newer takes
     // it away. Two versions of one time go by their text, so that every
-    // machine picks the same one.
+    // machine picks the same one. A build from before orders had a time to
+    // clear leaves `spent` out of all it writes: where the version that
+    // wins has none at all, the other's stays.
     function mergeOrders(a: var, b: var): var {
         const gone = {};
         for (const g of [...a.scrapped, ...b.scrapped])
@@ -981,8 +987,11 @@ Singleton {
         const best = {};
         for (const o of [...a.orders, ...b.orders]) {
             const was = best[o.id];
-            if (!was || o.changed > was.changed || o.changed === was.changed && JSON.stringify(o) > JSON.stringify(was))
-                best[o.id] = o;
+            const wins = !was || o.changed > was.changed || o.changed === was.changed && JSON.stringify(o) > JSON.stringify(was);
+            const newer = wins ? o : was, other = wins ? was : o;
+            best[o.id] = newer.spent === undefined && other?.spent !== undefined ? Object.assign({}, newer, {
+                spent: other.spent
+            }) : newer;
         }
         return {
             orders: sortForFile(Object.values(best).filter(o => !(gone[o.id] >= o.changed))),
