@@ -108,6 +108,15 @@ def check_low_window_keeps_room_to_read(rig):
         print("low 875x510: %d of %d px to read (%d%%)" % (p["talkView"]["h"], low["h"], share * 100))
         assert share > 0.7, "only %d%% of a low window is for reading: %r" % (share * 100, low)
 
+        # at a larger text size too: the code tab's name goes short for it
+        rig.probe("Config.appearance.fontScale = 1.28")
+        large = sized(rig, 875, 510)
+        holds("low, large text", large)
+        q = large["parts"]
+        assert "headTitle" not in q and abs((q["chatKey"]["y"] + q["chatKey"]["h"] / 2) - (q["historyKey"]["y"] + q["historyKey"]["h"] / 2)) <= 1, q
+        print("low 875x510, text x1.28: %d of %d px to read (%d%%)" % (q["talkView"]["h"], large["h"], q["talkView"]["h"] / large["h"] * 100))
+        rig.probe("Config.appearance.fontScale = 1.1")
+
         narrow = sized(rig, 440, 510)
         holds("narrow", narrow)
         n = narrow["parts"]
@@ -122,7 +131,7 @@ def check_low_window_keeps_room_to_read(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("(function(c) { if (c.lingering || c.busy) c.stop(); })(Assistant.code)")
-        rig.probe("Assistant.code.clear()")
+        rig.probe("(Assistant.code.clear(), Config.appearance.fontScale = 1.1)")
         rig.probe("(Assistant.used5h = -1, Assistant.used7d = -1)")
         rig.ipc("assistant-window", "close")
         rig.wait_probe("Assistant.windowOpen", False, 10)

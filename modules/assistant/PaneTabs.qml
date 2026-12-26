@@ -36,12 +36,14 @@ Row {
     }
 
     // In a low pane the tabs are up in the header, in the place of
-    // its name, where the longest name can still be read whole beside
-    // the plan's use and the header's keys; narrower, they keep a row
-    // of their own.
+    // its name, where the longest name, short of its CLAUDE, can still be
+    // read whole beside the plan's use and the header's keys (a row of
+    // their own is a line or two less to read); narrower, they keep a
+    // row.
+    readonly property real shortRoom: Math.ceil(tabShort.implicitWidth) + Tokens.s(14) + caretRoom
     readonly property real headFrom: tabs.header.lockKey.visible ? tabs.header.lockKey.x + tabs.header.lockKey.width + Tokens.s(8) : Tokens.s(10)
     readonly property real headRoom: (tabs.header.usage.visible ? tabs.header.usage.x : tabs.header.headKeys.x) - Tokens.s(10) - headFrom
-    readonly property bool inHead: tabs.pane.low && headRoom >= (nameRoom + Tokens.s(8)) * 2 + spacing + (tabs.pane.benchOn ? benchSmall + spacing : 0)
+    readonly property bool inHead: tabs.pane.low && headRoom >= shortRoom * 2 + spacing + (tabs.pane.benchOn ? benchSmall + spacing : 0)
     readonly property real tall: inHead ? Tokens.s(26) : tabs.pane.low ? Tokens.s(28) : Tokens.s(38)
 
     x: inHead ? headFrom : 0
@@ -57,6 +59,15 @@ Row {
         // (the longest the code key can read: a tab's number, or a
         // longer name you gave one)
         text: tabs.pane.codeTabs.reduce((a, c) => c.title.length > a.length ? c.title : a, "CLAUDE CODE 5")
+        label: true
+        font.pixelSize: Tokens.font.small
+        font.weight: Font.Bold
+    }
+    Txt {
+        id: tabShort
+
+        visible: false
+        text: tabs.pane.codeTabs.map(c => c.label === "" ? c.title.replace("CLAUDE ", "") : c.title).reduce((a, t) => t.length > a.length ? t : a, "CLAUDE")
         label: true
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold

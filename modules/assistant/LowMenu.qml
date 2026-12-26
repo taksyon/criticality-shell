@@ -257,7 +257,8 @@ Item {
         // and a choice's word on itself want, if the pane is
         width: Math.min(parent.width, Math.max(lowMenu.list !== null ? 0 : measure.width + pad * 2, lowMenu.first ? 0 : Tokens.s(560)))
         height: Math.min(most, wanted + headed + pad * 2 + Tokens.s(3))
-        x: 0
+        // (over its key; on a desk that is in the middle column)
+        x: Math.max(0, Math.min(at.x, parent.width - width))
         y: at.y - gap - height
 
         // (its own presses stop here)
@@ -282,7 +283,7 @@ Item {
             color: Colours.peach
         }
         Rectangle {
-            x: plate.at.x + lowMenu.key.width / 2 - width / 2
+            x: plate.at.x - plate.x + lowMenu.key.width / 2 - width / 2
             y: parent.height - height - 1
             width: Tokens.s(18)
             height: Tokens.s(2)
