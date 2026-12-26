@@ -322,7 +322,8 @@ def check_null_section_in_the_entry(rig):
     text = _text(rig)
     base = json.loads(text)
     defaults = rig.probe("Config.defaultOf('files')")
-    assert defaults == {"inShell": False, "vimKeys": False, "preview": True}, "files' defaults changed (%r): fix the check" % defaults
+    # (a key the section gains later is written with the rest of them)
+    assert (defaults["inShell"], defaults["vimKeys"], defaults["preview"]) == (False, False, True), "files' defaults changed (%r): fix the check" % defaults
     shared = {"inShell": False, "vimKeys": True, "preview": False, "rigOnly": 1}
 
     def entry():
@@ -342,7 +343,7 @@ def check_null_section_in_the_entry(rig):
         assert rig.probe("ShellJson.put('files.preview', false)") == ""
         after = json.loads(_text(rig))
         assert after["files"] == shared, "the put went to the shared section: %r" % after["files"]
-        assert entry() == {"inShell": False, "vimKeys": False, "preview": False, "rigOnly": None}, \
+        assert entry() == dict(defaults, preview=False, rigOnly=None), \
             "the null did not give way to the section's defaults and the key: %r" % entry()
         rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, False], 10)
 
@@ -352,7 +353,7 @@ def check_null_section_in_the_entry(rig):
         rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [False, True], 10)
         rig.wait_for(lambda: rig.probe(BOOK + ".value('files.preview')") is True, 10, what="the window to read the null again")
         rig.probe(BOOK + ".set('files.vimKeys', true)")
-        rig.wait_for(lambda: entry() == {"inShell": False, "vimKeys": True, "preview": True, "rigOnly": None}, 10,
+        rig.wait_for(lambda: entry() == dict(defaults, vimKeys=True, rigOnly=None), 10,
                      what="the window's write to replace the null with the defaults and the key")
         assert json.loads(_text(rig))["files"] == shared, "the window's write changed the shared section"
         rig.wait_probe("[Config.files.vimKeys, Config.files.preview]", [True, True], 10)
