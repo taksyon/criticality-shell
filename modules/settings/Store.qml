@@ -281,6 +281,15 @@ Item {
         onTriggered: file.setText(JSON.stringify(root.doc, null, 4) + "\n")
     }
 
+    // shut before a change was written (the timer goes with the window):
+    // written now, before it goes
+    Component.onDestruction: {
+        if (!pending)
+            return;
+        file.blockWrites = true;
+        file.setText(JSON.stringify(doc, null, 4) + "\n");
+    }
+
     FileView {
         id: file
 

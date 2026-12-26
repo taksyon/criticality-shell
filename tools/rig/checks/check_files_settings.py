@@ -95,6 +95,27 @@ def check_settings_sheet_from_the_edit_menu(rig):
         _shut(rig)
 
 
+def check_a_change_is_kept_though_the_sheet_shuts_at_once(rig):
+    """A row set and the sheet shut in the same breath: the change is in
+    shell.json and in force all the same (what it is written by, a moment
+    later, goes with the sheet)."""
+    mark = rig.mark()
+    _open(rig, rig.home)
+    try:
+        rig.key_until("ctrl+comma", lambda: rig.probe(SHEET + " !== null"), what="the sheet")
+        row = "root.find(%s, 'objectName', 'setting files.fullDates')" % SHEET
+        rig.wait_probe(row + " !== null", True, 5)
+        assert rig.probe("Config.files.fullDates") is False
+        rig.probe("((sheet, row) => { row.store.set('files.fullDates', true); sheet.closed(); return true; })(%s, %s)" % (SHEET, row))
+        rig.wait_probe(SHEET + " === null", True, 5)
+        rig.wait_probe("Config.files.fullDates", True, 5)
+        assert _kept(rig, "fullDates") is True
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Files.option('fullDates', false)")
+        _shut(rig)
+
+
 def check_settings_do_what_they_say(rig):
     """The rows' height, the whole date, folders among the files, how many
     recent folders are listed, and the folder it opens in."""

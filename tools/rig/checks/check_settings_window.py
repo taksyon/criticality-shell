@@ -70,6 +70,27 @@ def _apart(a, b):
     return a[0] + a[2] <= b[0] + 0.5 or b[0] + b[2] <= a[0] + 0.5 or a[1] + a[3] <= b[1] + 0.5 or b[1] + b[3] <= a[1] + 0.5
 
 
+def check_a_change_is_kept_though_the_window_shuts_at_once(rig):
+    """A setting changed and the window shut in the same breath: the change
+    is in shell.json and in force all the same (what it is written by, a
+    moment later, goes with the window)."""
+    mark = rig.mark()
+    try:
+        _open(rig, "bar", (1300, 800))
+        assert rig.probe("Config.bar.clickToOpen") is False
+        row = ("(top => { const at = i => { if (i.fd !== undefined && i.store !== undefined) return i;"
+               " for (const c of i.children) { const f = at(c); if (f) return f; } return null; }; return at(top); })(%s)" % TOP)
+        rig.wait_probe(row + " !== null", True, 5)
+        rig.probe("(row => { row.store.set('bar.clickToOpen', true); ShellState.settingsOpen = false; return true; })(%s)" % row)
+        rig.wait_probe(TOP + " === null", True, 10)
+        rig.wait_probe("Config.bar.clickToOpen", True, 5)
+        assert rig.read_config()["bar"]["clickToOpen"] is True
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("settings", "close")
+        rig.write_config({"bar": {"clickToOpen": False}})
+
+
 def check_table_tools_reflow(rig):
     """"Only what is off its default" and the filter beside it stand clear
     of the title and of each other, and inside the window, from a wide
