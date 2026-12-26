@@ -599,6 +599,13 @@ Singleton {
                 // hyprland.conf, write the window rule for class
                 // `org.quickshell` yourself.
                 property bool tile: true
+                // When the shell restarts (its key, `crit-shell-restart`, a
+                // rebuild), a stand-in with its picture holds the place of
+                // each app window that was open until the new shell has
+                // opened it again, so nothing beside it moves. `false`: the
+                // windows beside them grow into the gap and shrink back.
+                // Needs Hyprland's Lua config.
+                property bool standIns: true
                 // While a heavy window (the editor, the assistant, the shift
                 // log, the grapher) is being resized, its text (the
                 // grapher's paper) keeps the size it had and is laid out

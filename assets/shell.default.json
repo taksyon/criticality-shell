@@ -26,6 +26,7 @@
     "windows": {
         "unfocusOnLeave": true,
         "tile": true,
+        "standIns": true,
         "holdTextOnResize": false,
         "vimFields": false,
         "keepAlive": 60,
