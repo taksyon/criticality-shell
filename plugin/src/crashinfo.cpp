@@ -4,9 +4,11 @@
 
 #include <QCoreApplication>
 
+#include <csignal>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -53,9 +55,39 @@ void repeatCrashInfo()
     closedir(dir);
 }
 
+void widenCrashStack()
+{
+    // six times what the handler was seen to use; a page never touched
+    // takes no memory
+    constexpr size_t Size = 256 * 1024;
+    stack_t now{};
+    // none set: no crash handler here (QS_DISABLE_CRASH_HANDLER). One as
+    // large: Quickshell sees to it itself
+    if (sigaltstack(nullptr, &now) != 0 || (now.ss_flags & SS_DISABLE) || now.ss_size >= Size)
+        return;
+    const size_t guard = size_t(sysconf(_SC_PAGESIZE));
+    void *at = mmap(nullptr, guard + Size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_STACK, -1, 0);
+    if (at == MAP_FAILED)
+        return;
+    stack_t wide{};
+    wide.ss_sp = static_cast<char *>(at) + guard;
+    wide.ss_size = Size;
+    if (mprotect(wide.ss_sp, Size, PROT_READ | PROT_WRITE) != 0 || sigaltstack(&wide, nullptr) != 0)
+        munmap(at, guard + Size);
+    // (the one before is Quickshell's, and is left to it)
+}
+
 } // namespace criticality
 
 // as the plugin loads: long before the shell is 10 s old, and a younger one
 // is not started again
-using criticality::repeatCrashInfo;
-Q_COREAPP_STARTUP_FUNCTION(repeatCrashInfo)
+static void readyForACrash()
+{
+    criticality::repeatCrashInfo();
+    // A signal stack is its thread's own, and the QML engine may load the
+    // plugin on another: the GUI thread sets its own (at once, if this is
+    // it). Quickshell set the one before on that thread before there was an
+    // application, so it can't come after this one
+    QMetaObject::invokeMethod(QCoreApplication::instance(), &criticality::widenCrashStack);
+}
+Q_COREAPP_STARTUP_FUNCTION(readyForACrash)

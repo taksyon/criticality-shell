@@ -66,7 +66,8 @@
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
 #   (crashinfo: Quickshell's record for starting the shell again after a
-#   crash, made safe for the two processes that read it at once)
+#   crash, made safe for the two processes that read it at once, and a stack
+#   its crash handler fits on)
 #   (childprocess: the scrubbed environment and death signal they share)
 #   (serversetup: what a server needs in a project beyond its command:
 #   clangd's compile database and include folders, qmlls's import paths)

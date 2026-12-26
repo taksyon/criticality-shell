@@ -21,4 +21,16 @@ namespace criticality {
 // some other way finds it at the start of the file as before.
 void repeatCrashInfo();
 
+// Gives the calling thread, the GUI thread, a signal stack Quickshell's
+// crash handler fits on. The handler runs on one of its own, so that a
+// shell out of stack can be started again too, but 0.3.2 makes that
+// SIGSTKSZ long (about 14 KB) from the heap, and the handler uses about
+// three times as much (the stack trace and the new shell's environment are
+// arrays on it). The rest went over whatever the heap had below it: mostly
+// nothing that mattered, but now and then the handler crashed itself and no
+// shell came back. This one has the room, and a page under it that can't be
+// written, so that running out is a clean end. It goes once Quickshell's
+// own is large enough (it is then left alone).
+void widenCrashStack();
+
 } // namespace criticality
