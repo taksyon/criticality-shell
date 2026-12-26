@@ -30,6 +30,10 @@
 #   LanguagePool  the editor's server and formatter tables, one server per project
 #   CodeAssist    one buffer's link to its server: sync, faults, completion,
 #                 hover, definition, formatting
+#   CodeHover     its question what a word is, put to the server when it can
+#                 answer, and to the shell's own docs (internal to CodeAssist;
+#                 worddocs: the tables of assets/docs, pythondocs: python's
+#                 own, hovertidy: the answers made one)
 #   Formatter     runs an external formatter over a buffer's text
 #   DirModel      one directory for the file manager: read, sorted and watched
 #                 off the GUI thread
@@ -117,6 +121,10 @@ qt_add_qml_module(criticality
         src/languagepool.h src/languagepool.cpp
         src/formatter.h src/formatter.cpp
         src/codeassist.h src/codeassist.cpp
+        src/codehover.h src/codehover.cpp
+        src/worddocs.h src/worddocs.cpp src/wordtable.h src/wordtext.h
+        src/hovertidy.h src/hovertidy.cpp
+        src/pythondocs.h src/pythondocs.cpp
         src/fileutil.h src/fileutil.cpp
         src/plainfile.h src/plainfile.cpp
         src/foldertrust.h src/foldertrust.cpp

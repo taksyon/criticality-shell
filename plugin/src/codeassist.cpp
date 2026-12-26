@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "codeassist.h"
 #include "childprocess.h"
+#include "codehover.h"
 #include "foldertrust.h"
 
 #include <QDir>
@@ -61,8 +62,10 @@ QVariantMap rangeEdit(const QJsonObject &range, const QString &text)
 
 } // namespace
 
-CodeAssist::CodeAssist(QObject *parent) : QObject(parent)
+CodeAssist::CodeAssist(QObject *parent) : QObject(parent), m_hover(new CodeHover(this))
 {
+    connect(m_hover, &CodeHover::answered, this, &CodeAssist::hovered);
+    connect(m_hover, &CodeHover::stale, this, [this] { Q_EMIT stale(QStringLiteral("hover")); });
     m_changeTimer.setSingleShot(true);
     m_changeTimer.setInterval(ChangeDelayMs);
     connect(&m_changeTimer, &QTimer::timeout, this, &CodeAssist::flushChange);
@@ -174,6 +177,7 @@ void CodeAssist::setClient(LanguageClient *c)
         c->hold();
         connect(c, &LanguageClient::stateChanged, this, [this] {
             sync();
+            m_hover->serverMoved();
             Q_EMIT canFormatChanged();
         });
         connect(c, &LanguageClient::capabilitiesChanged, this, &CodeAssist::canFormatChanged);
@@ -199,6 +203,7 @@ void CodeAssist::onClientGone()
         ++m_formatSeq;
         formatExternal(m_formatRevision, m_formatCursor, QStringLiteral("the server went away"));
     }
+    m_hover->serverMoved();
     if (was)
         Q_EMIT connectedChanged();
     Q_EMIT clientChanged();
@@ -214,6 +219,22 @@ void CodeAssist::setFormatter(const QString &v)
     m_formatterInstalled = !argv.isEmpty() && !criticality::findProgram(argv.first()).isEmpty();
     Q_EMIT formatterChanged();
     Q_EMIT canFormatChanged();
+}
+
+void CodeAssist::setDocsFolder(const QString &v)
+{
+    if (v == m_docsFolder)
+        return;
+    m_docsFolder = v;
+    Q_EMIT docsChanged();
+}
+
+void CodeAssist::setPythonHelper(const QString &v)
+{
+    if (v == m_pythonHelper)
+        return;
+    m_pythonHelper = v;
+    Q_EMIT docsChanged();
 }
 
 void CodeAssist::setFormatTimeout(int v)
@@ -445,11 +466,9 @@ void CodeAssist::cancel()
 {
     if (m_client && m_completeId >= 0)
         m_client->cancel(m_completeId);
-    if (m_client && m_hoverId >= 0)
-        m_client->cancel(m_hoverId);
-    m_completeId = m_hoverId = -1;
+    m_completeId = -1;
     ++m_completeSeq;
-    ++m_hoverSeq;
+    m_hover->cancel();
 }
 
 void CodeAssist::complete(int pos)
@@ -628,38 +647,14 @@ QString CodeAssist::hoverText(const QJsonValue &contents, bool *markdown)
     return one(contents, markdown);
 }
 
-void CodeAssist::hover(int pos)
+void CodeAssist::hover(int pos, bool keyed)
 {
-    if (!ready() || !m_client->canHover()) {
-        Q_EMIT hovered(pos, QString(), false);
-        return;
-    }
-    flushChange();
-    if (m_hoverId >= 0)
-        m_client->cancel(m_hoverId);
-    const QJsonObject params{{QStringLiteral("textDocument"), textDocumentId()},
-                             {QStringLiteral("position"), position(pos)}};
-    const int seq = ++m_hoverSeq;
-    const int revision = m_document->revision();
-    QPointer<CodeAssist> self(this);
-    m_hoverId = m_client->call(QStringLiteral("textDocument/hover"), params,
-                                  [self, seq, revision, pos](const QJsonValue &result, const QJsonObject &error) {
-                                      if (!self || seq != self->m_hoverSeq)
-                                          return;
-                                      self->m_hoverId = -1;
-                                      if (!self->m_document)
-                                          return;
-                                      if (self->m_document->revision() != revision) {
-                                          Q_EMIT self->stale(QStringLiteral("hover"));
-                                          return;
-                                      }
-                                      bool markdown = false;
-                                      const QString text =
-                                          error.isEmpty() && result.isObject()
-                                              ? hoverText(result.toObject().value(QStringLiteral("contents")), &markdown)
-                                              : QString();
-                                      Q_EMIT self->hovered(pos, text.trimmed(), markdown);
-                                  });
+    m_hover->ask(pos, keyed);
+}
+
+void CodeAssist::cancelHover()
+{
+    m_hover->cancel();
 }
 
 void CodeAssist::definition(int pos)

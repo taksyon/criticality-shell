@@ -38,6 +38,8 @@ class QTextDocument;
 // colour. Precedence inside a block: link, code, then the block's own
 // (heading, quote, table), then strong and emphasis.
 //
+// `codeFace` is the font family inline code is set in ("" Qt's fixed one).
+//
 // `html` (the document reader's, for a file the user opened) takes the
 // common inline HTML of a Markdown file as what it means, and draws
 // pictures from files on this machine, from `folder` when relative
@@ -56,6 +58,7 @@ class MarkdownInk : public QObject
     QML_ELEMENT
     Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(QVariantMap colours READ colours WRITE setColours NOTIFY coloursChanged)
+    Q_PROPERTY(QString codeFace READ codeFace WRITE setCodeFace NOTIFY codeFaceChanged)
     Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
     Q_PROPERTY(bool html READ html WRITE setHtml NOTIFY htmlChanged)
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
@@ -70,6 +73,8 @@ public:
     void setDocument(QQuickTextDocument *d);
     QVariantMap colours() const { return m_colours; }
     void setColours(const QVariantMap &c);
+    QString codeFace() const { return m_codeFace; }
+    void setCodeFace(const QString &f);
     QString markdown() const { return m_markdown; }
     void setMarkdown(const QString &md);
     bool html() const { return m_html; }
@@ -99,6 +104,7 @@ public:
 signals:
     void documentChanged();
     void coloursChanged();
+    void codeFaceChanged();
     void markdownChanged();
     void htmlChanged();
     void folderChanged();
@@ -116,6 +122,7 @@ private:
     QPointer<QQuickTextDocument> m_quick;
     QPointer<QTextDocument> m_doc;
     QVariantMap m_colours;
+    QString m_codeFace;
     QString m_markdown;
     QString m_folder;
     QPointer<PictureBudget> m_budget;

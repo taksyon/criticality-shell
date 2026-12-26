@@ -16,6 +16,8 @@
 #include "formatter.h"
 #include "languageclient.h"
 
+class CodeHover;
+
 // One editor buffer's link to its language server and formatter.
 //
 // Give it the buffer's CodeDocument and the client LanguagePool picked for
@@ -36,7 +38,8 @@
 // error of the file (they follow from the missing header: unknown types
 // down the whole file). `hidden` counts those and hiddenWhy names the first
 // missing header. complete(), hover() and definition() answer
-// with signals; a newer request of the same kind cancels the older one, and a
+// with signals, hover() also from the shell's own docs and once the server is
+// ready for it (codehover.h); a newer request of the same kind cancels the older one, and a
 // completion or hover answer that arrives after the text has changed is
 // dropped (stale(kind) says so). format() uses the server when it can format
 // and falls back to the formatter command when it can't or answers with an
@@ -70,6 +73,11 @@ class CodeAssist : public QObject
     // installed formatter
     Q_PROPERTY(bool canFormat READ canFormat NOTIFY canFormatChanged)
     Q_PROPERTY(bool formatting READ formatting NOTIFY formattingChanged)
+    // the shell's own docs for hover(): the folder of the tables
+    // (assets/docs; "" none), and the script Python's own come through
+    // (modules/editor/python_docs.py)
+    Q_PROPERTY(QString docsFolder READ docsFolder WRITE setDocsFolder NOTIFY docsChanged)
+    Q_PROPERTY(QString pythonHelper READ pythonHelper WRITE setPythonHelper NOTIFY docsChanged)
 
 public:
     explicit CodeAssist(QObject *parent = nullptr);
@@ -91,13 +99,21 @@ public:
     QString hiddenWhy() const { return m_hiddenWhy; }
     bool canFormat() const;
     bool formatting() const { return m_formatting; }
+    QString docsFolder() const { return m_docsFolder; }
+    void setDocsFolder(const QString &v);
+    QString pythonHelper() const { return m_pythonHelper; }
+    void setPythonHelper(const QString &v);
 
     // completions(pos, items, incomplete); items: [{label, detail, kind,
     // insertText, filterText, sortText, documentation, edit: {line, column,
     // endLine, endColumn, text} or null, extraEdits: [...]}], sorted
     Q_INVOKABLE void complete(int pos);
-    // hovered(pos, text, markdown); text "" when there is nothing
-    Q_INVOKABLE void hover(int pos);
+    // hovered(pos, answer); its text "" when there is nothing. It works
+    // without a server, from the shell's own docs, and may answer more
+    // than once: `waits` says what is still waited for
+    // ("rust-analyzer: Indexing"), "" with the last one. `keyed`: at the
+    // cursor, where the word ending there counts
+    Q_INVOKABLE void hover(int pos, bool keyed = false);
     // located(path, line, column), or notFound()
     Q_INVOKABLE void definition(int pos);
     // formatted(ok, message, cursor): cursor is where the cursor at
@@ -112,6 +128,8 @@ public:
     Q_INVOKABLE int accept(const QVariantMap &item, int pos);
     // forget a completion or hover asked for (the popup closed)
     Q_INVOKABLE void cancel();
+    // the hover alone
+    Q_INVOKABLE void cancelHover();
     // a character typed here opens completion (the server's trigger
     // characters)
     Q_INVOKABLE bool triggers(const QString &typed) const;
@@ -127,7 +145,11 @@ Q_SIGNALS:
     void formattingChanged();
 
     void completions(int pos, const QVariantList &items, bool incomplete);
-    void hovered(int pos, const QString &text, bool markdown);
+    void docsChanged();
+    // {text, markdown, source (where the words are from, for small print),
+    // waits, word (the place is a name in the code, not in a comment, a
+    // string or between words)}
+    void hovered(int pos, const QVariantMap &answer);
     void located(const QString &path, int line, int column);
     void notFound();
     void formatted(bool ok, const QString &message, int cursor);
@@ -137,6 +159,8 @@ Q_SIGNALS:
     void stale(const QString &kind);
 
 private:
+    friend class CodeHover;
+
     bool ready() const;
     // the formatter may run in the file's folder (FolderTrust)
     bool formatterTrusted() const;
@@ -182,8 +206,9 @@ private:
 
     int m_completeId = -1;
     int m_completeSeq = 0;
-    int m_hoverId = -1;
-    int m_hoverSeq = 0;
+    CodeHover *m_hover;
+    QString m_docsFolder;
+    QString m_pythonHelper;
     int m_definitionId = -1;
     int m_definitionSeq = 0;
 

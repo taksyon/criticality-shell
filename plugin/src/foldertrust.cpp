@@ -53,6 +53,10 @@ const QStringList &strayNames()
         QStringLiteral("Cargo.toml"),
         // clangd looks in build/ of every folder above too
         QStringLiteral("build/compile_commands.json"),
+        // maven looks for .mvn (its extensions, the JVM's options) and a
+        // parent's pom.xml, gradle for its settings, which are code
+        QStringLiteral(".mvn"), QStringLiteral("pom.xml"), QStringLiteral("settings.gradle"),
+        QStringLiteral("settings.gradle.kts"),
         // prettier's configs in TypeScript run code as well
         QStringLiteral(".prettierrc.ts"), QStringLiteral(".prettierrc.mts"), QStringLiteral(".prettierrc.cts"),
         QStringLiteral("prettier.config.ts"), QStringLiteral("prettier.config.mts"), QStringLiteral("prettier.config.cts"),

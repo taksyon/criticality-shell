@@ -96,6 +96,9 @@ public:
     // is what a running server can't do in this folder (no compile
     // database, no Cargo.toml), detail what was found for it
     Q_INVOKABLE QVariantMap statusFor(const QString &languageId, const QString &path) const;
+    // where a language's server is to be had, by package manager ("" for a
+    // command of the user's own)
+    Q_INVOKABLE QString packageFor(const QString &languageId) const;
     // what the trust gate holds for a file (FolderTrust): {root (real), server
     // and formatter (the program names that would run there, "" none),
     // trusted, above (stray files over a trusted root), target (the folder

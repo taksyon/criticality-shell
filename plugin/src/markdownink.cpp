@@ -83,6 +83,15 @@ void MarkdownInk::setMarkdown(const QString &md)
     render();
 }
 
+void MarkdownInk::setCodeFace(const QString &f)
+{
+    if (f == m_codeFace)
+        return;
+    m_codeFace = f;
+    emit codeFaceChanged();
+    schedule();
+}
+
 void MarkdownInk::setHtml(bool on)
 {
     if (on == m_html)
@@ -332,6 +341,13 @@ void MarkdownInk::apply()
             if (!frag.isValid())
                 continue;
             const QTextCharFormat cf = frag.charFormat();
+            if (cf.fontFixedPitch() && !m_codeFace.isEmpty() && cf.fontFamilies().toStringList() != QStringList{m_codeFace}) {
+                cursor.setPosition(frag.position());
+                cursor.setPosition(frag.position() + frag.length(), QTextCursor::KeepAnchor);
+                QTextCharFormat f;
+                f.setFontFamilies({m_codeFace});
+                cursor.mergeCharFormat(f);
+            }
             QColor ink;
             if (cf.isAnchor() && link.isValid())
                 ink = link;

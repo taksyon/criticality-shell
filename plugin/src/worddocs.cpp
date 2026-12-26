@@ -1,0 +1,752 @@
+// plugin/src/worddocs.cpp
+// SPDX-License-Identifier: GPL-3.0-only
+#include "worddocs.h"
+#include "wordtable.h"
+#include "wordtext.h"
+
+#include <QHash>
+#include <QRegularExpression>
+#include <QSet>
+
+#include <algorithm>
+#include <memory>
+#include <vector>
+
+namespace criticality {
+
+using namespace words;
+
+namespace {
+
+// ---- JavaScript --------------------------------------------------------------
+
+QString fence(const QString &lang, const QString &code)
+{
+    return code.isEmpty() ? QString() : QStringLiteral("```%1\n%2\n```").arg(lang, code);
+}
+
+QString joined(std::initializer_list<QString> parts)
+{
+    QStringList out;
+    for (const QString &p : parts) {
+        if (!p.isEmpty())
+            out << p;
+    }
+    return out.join(QStringLiteral("\n\n"));
+}
+
+// a member's signature under its type's name: "Array.map<U>(...)"
+QString under(const Entry &e)
+{
+    const QString owner = e.key.section(u'.', 0, 0);
+    if (e.signature.isEmpty())
+        return e.key;
+    if (!e.key.contains(u'.') || e.signature.startsWith(owner + u'.'))
+        return e.signature;
+    QStringList lines = e.signature.split(u'\n');
+    for (QString &l : lines)
+        l.prepend(owner + u'.');
+    return lines.join(u'\n');
+}
+
+WordDoc jsDoc(const QList<Entry> &entries, const Entry &word)
+{
+    WordDoc out;
+    QStringList parts;
+    QSet<QString> said;
+    for (const Entry &e : entries) {
+        parts << fence(QStringLiteral("ts"), under(e));
+        if (!e.text.isEmpty() && !said.contains(e.text)) {
+            said.insert(e.text);
+            parts << e.text;
+        }
+        const QString since = e.of.section(u':', 0, 0);
+        if (!since.isEmpty())
+            parts << QStringLiteral("*Since %1.*").arg(since);
+        out.builtins << e.key;
+    }
+    // a constant or a keyword: how it is written, and the words by hand
+    if (word.isValid()) {
+        if (parts.isEmpty())
+            parts << fence(QStringLiteral("js"), word.signature);
+        parts << word.text;
+        if (entries.isEmpty() && !word.of.isEmpty())
+            parts << QStringLiteral("*Since %1.*").arg(word.of);
+        if (entries.isEmpty() && word.signature.contains(u'('))
+            out.builtins << word.key;
+    }
+    parts.removeAll(QString());
+    out.text = parts.join(QStringLiteral("\n\n"));
+    if (!out.text.isEmpty())
+        out.source = QStringLiteral("JavaScript");
+    return out;
+}
+
+// the types a method of a value of unknown type may be of, likeliest first
+const QStringList &jsValueTypes()
+{
+    static const QStringList types = {QStringLiteral("Array"),  QStringLiteral("String"),  QStringLiteral("Map"),
+                                      QStringLiteral("Set"),    QStringLiteral("Promise"), QStringLiteral("Date"),
+                                      QStringLiteral("RegExp"), QStringLiteral("Number"),  QStringLiteral("Function"),
+                                      QStringLiteral("Object"), QStringLiteral("Uint8Array")};
+    return types;
+}
+
+// names the text gives a meaning of its own: variables, parameters,
+// functions
+QSet<QString> declared(const Text &t)
+{
+    QSet<QString> out;
+    for (int i = 0; i < t.size(); ++i) {
+        if (!t.isName(i) && !t.is(i, "=>"))
+            continue;
+        const QStringView w = t.at(i);
+        if (w == u"let" || w == u"const" || w == u"var") {
+            // (let {a, b} = ..., const [x, y] = ...)
+            if (t.is(i + 1, "{") || t.is(i + 1, "[")) {
+                for (int k = i + 2; k < t.size() && !t.is(k, "}") && !t.is(k, "]"); ++k) {
+                    if (t.isName(k))
+                        out.insert(t.at(k).toString());
+                }
+            } else if (t.isName(i + 1)) {
+                out.insert(t.at(i + 1).toString());
+            }
+        } else if (w == u"function") {
+            int k = i + 1;
+            if (t.isName(k))
+                out.insert(t.at(k++).toString());
+            for (; k < t.size() && !t.is(k, ")"); ++k) {
+                if (t.isName(k) && !t.is(k - 1, ":"))
+                    out.insert(t.at(k).toString());
+            }
+        } else if (w == u"catch" && t.is(i + 1, "(") && t.isName(i + 2)) {
+            out.insert(t.at(i + 2).toString());
+        } else if (w == u"=>") {
+            if (t.isName(i - 1)) {
+                out.insert(t.at(i - 1).toString());
+            } else if (t.is(i - 1, ")")) {
+                for (int k = i - 2; k >= 0 && !t.is(k, "("); --k) {
+                    if (t.isName(k))
+                        out.insert(t.at(k).toString());
+                }
+            }
+        }
+    }
+    return out;
+}
+
+WordDoc jsWord(const WordQuery &q, const Text &t, int i, bool alone)
+{
+    const auto js = table(q.folder, "js.tsv");
+    const auto words = table(q.folder, "words.tsv");
+    const QString name = t.at(i).toString();
+    QString literal;
+    const QStringList before = chainBefore(t, i, &literal);
+    if (before.isEmpty() && literal.isEmpty()) {
+        const Entry word = words->one(QStringLiteral("js:") + name);
+        // `of`, `get`, `set`, ... are words only where the language has them
+        static const QSet<QString> soft = {QStringLiteral("of"), QStringLiteral("get"), QStringLiteral("set"), QStringLiteral("static")};
+        if (soft.contains(name) && !t.isName(i - 1) && !t.isName(i + 1) && !t.is(i + 1, "[") && !t.is(i + 1, "{"))
+            return WordDoc();
+        // an object's key, a member's name in a class
+        if (t.is(i + 1, ":") && !(name == u"default") && (t.is(i - 1, "{") || t.is(i - 1, ",")))
+            return WordDoc();
+        if (!alone && declared(t).contains(name))
+            return WordDoc();
+        const Entry e = js->one(name);
+        return jsDoc(e.isValid() ? QList<Entry>{e} : QList<Entry>(), word);
+    }
+    const QString owner = before.size() == 1 && literal.isEmpty() ? before.first() : QString();
+    if (!owner.isEmpty() && !declared(t).contains(owner)) {
+        const Entry word = words->one(QStringLiteral("js:%1.%2").arg(owner, name));
+        if (word.isValid()) {
+            Entry shown = word;
+            shown.key = owner + u'.' + name;
+            WordDoc out = jsDoc({}, Entry{shown.key, shown.kind, shown.of, owner + u'.' + shown.signature, shown.text});
+            out.builtins = {shown.key};
+            return out;
+        }
+        const Entry e = js->one(owner + u'.' + name);
+        if (e.isValid())
+            return jsDoc({e}, Entry());
+        // a built-in type with no such member: nothing to guess
+        if (js->one(owner).isValid())
+            return WordDoc();
+    }
+    // a value's member: of the type it is written as, else of any
+    QStringList types;
+    if (before.isEmpty() && literal == u"string")
+        types = {QStringLiteral("String")};
+    else if (before.isEmpty() && literal == u"array")
+        types = {QStringLiteral("Array")};
+    else if (before.isEmpty() && literal == u"regex")
+        types = {QStringLiteral("RegExp")};
+    else if (before.isEmpty() && literal == u"number")
+        types = {QStringLiteral("Number")};
+    else
+        types = jsValueTypes();
+    const bool called = t.is(i + 1, "(") || t.is(i + 1, "?.");
+    QList<Entry> found;
+    for (const QString &type : std::as_const(types)) {
+        const Entry e = js->one(type + u'.' + name);
+        // (Number.isNaN is the type's own, not a value's)
+        if (!e.isValid() || e.signature.startsWith(type + u'.') || (e.kind == u"method") != called)
+            continue;
+        // what every value has (toString) is said of an object, once
+        if (type == u"Uint8Array" && !found.isEmpty())
+            continue;
+        found << e;
+        if (found.size() == 3)
+            break;
+    }
+    return jsDoc(found, Entry());
+}
+
+// ---- QML ----------------------------------------------------------------------
+
+// an object (or a group, or a block of script) open round a place
+struct Frame
+{
+    QString type;  // "" not an object's
+    QString group; // anchors { }
+    bool script = false;
+};
+
+class Qml
+{
+public:
+    Qml(const WordQuery &q, const Text &text) : m_q(q), t(text), m_table(table(q.folder, "qml.tsv")) {}
+
+    WordDoc word(int i)
+    {
+        read(i);
+        const QString name = t.at(i).toString();
+        QString literal;
+        const QStringList before = chainBefore(t, i, &literal);
+        const Frame here = m_open.isEmpty() ? Frame() : m_open.last();
+        // written as a property's name: `width: ...`, `anchors.fill: ...`
+        const bool bound = !here.script && starts(i - 2 * int(before.size())) && literal.isEmpty()
+                           && (t.is(i + 1, ":") || t.is(i + 1, "{") || t.is(i + 1, "."));
+
+        if (before.isEmpty() && literal.isEmpty()) {
+            // QML's own words, where it has them
+            const Entry own = table(m_q.folder, "words.tsv")->one(QStringLiteral("qml:") + name);
+            if (own.isValid() && qmlWord(i, name))
+                return say(own, QStringLiteral("QML"));
+            const bool object = t.is(i + 1, "{") || t.is(i + 1, ".") || t.isName(i + 1);
+            if (name.at(0).isUpper() && (object || !bound)) {
+                const Entry type = typeEntry(name);
+                // (Date and Number: JavaScript's, with what Qt adds said there)
+                if (type.isValid() && !table(m_q.folder, "js.tsv")->one(name).isValid())
+                    return say(type);
+            }
+            // a property's type: `property color ink`
+            if (t.is(i - 1, "property") || t.is(i - 1, "list") || t.is(i - 1, "<") || t.is(i - 1, ":")) {
+                const Entry value = m_table->one(name);
+                if (value.isValid() && value.kind == u"value")
+                    return say(value);
+            }
+            if (bound) {
+                const WordDoc doc = member(here.type, here.group.isEmpty() ? name : here.group + u'.' + name);
+                return doc.text.isEmpty() ? own_(name) : doc;
+            }
+            const bool local = m_declared.contains(name);
+            if (!local) {
+                const WordDoc js = jsWord(m_q, t, i, true);
+                if (!js.text.isEmpty())
+                    return js;
+                // Qt's functions with no `Qt.`: qsTr
+                const Entry global = m_table->one(QStringLiteral("Qt.") + name);
+                if (global.isValid() && t.is(i + 1, "("))
+                    return say(global);
+            }
+            const WordDoc mine = own_(name);
+            if (!mine.text.isEmpty() || local)
+                return mine;
+            if (m_ids.contains(name))
+                return say(typeEntry(m_ids.value(name)));
+            // a name in an expression: this object's, then those round it
+            for (auto f = m_open.crbegin(); f != m_open.crend(); ++f) {
+                if (f->type.isEmpty())
+                    continue;
+                const WordDoc doc = member(f->type, name, true);
+                if (!doc.text.isEmpty())
+                    return doc;
+            }
+            return WordDoc();
+        }
+
+        const QString path = (before + QStringList{name}).join(u'.');
+        if (literal.isEmpty()) {
+            QStringList rest = before;
+            const QString first = rest.takeFirst();
+            // Layout.fillWidth, Qt.rgba, Text.AlignHCenter; T.Button of an
+            // import with a name
+            if (first.at(0).isUpper() && !m_declared.contains(first)) {
+                if (m_aliases.contains(first) && rest.isEmpty() && name.at(0).isUpper())
+                    return say(typeEntry(name));
+                const QString owner = m_aliases.contains(first) && !rest.isEmpty() ? rest.takeFirst() : first;
+                const WordDoc doc = ofType(owner, (rest + QStringList{name}).join(u'.'), name);
+                if (!doc.text.isEmpty())
+                    return doc;
+                return jsWord(m_q, t, i, false);
+            }
+            if (bound)
+                return member(here.type, path);
+            // an id's object, or the one round it
+            const QString type = first == u"parent" ? QStringLiteral("Item") : m_declared.contains(first) ? QString() : m_ids.value(first);
+            if (!type.isEmpty()) {
+                const WordDoc doc = member(type, (rest + QStringList{name}).join(u'.'), true);
+                if (!doc.text.isEmpty())
+                    return doc;
+                if (rest.isEmpty()) {
+                    const WordDoc mine = own_(name);
+                    if (!mine.text.isEmpty())
+                        return mine;
+                }
+            } else if (!m_declared.contains(first)) {
+                // font.pixelSize in an expression
+                for (auto f = m_open.crbegin(); f != m_open.crend(); ++f) {
+                    const WordDoc doc = f->type.isEmpty() ? WordDoc() : member(f->type, path, true);
+                    if (!doc.text.isEmpty())
+                        return doc;
+                }
+            }
+        }
+        const WordDoc js = jsWord(m_q, t, i, false);
+        if (!js.text.isEmpty())
+            return js;
+        // a value of a type the text does not say: what every item has
+        return literal.isEmpty() ? member(QStringLiteral("Item"), name, true) : WordDoc();
+    }
+
+private:
+    // the token at i begins a member of an object
+    bool starts(int i) const
+    {
+        if (i <= 0)
+            return true;
+        const Token &b = t.tokens()[size_t(i - 1)], &a = t.tokens()[size_t(i)];
+        if (t.is(i - 1, "{") || t.is(i - 1, "}") || t.is(i - 1, ";") || b.kind == Comment)
+            return true;
+        return m_q.text.mid(b.end(), a.start - b.end()).contains(u'\n') && !t.is(i - 1, ":") && !t.is(i - 1, "+");
+    }
+    bool qmlWord(int i, const QString &name) const
+    {
+        if (name == u"id")
+            return t.is(i + 1, ":");
+        if (name == u"parent")
+            return !m_declared.contains(name);
+        if (name == u"import" || name == u"pragma")
+            return m_open.isEmpty();
+        if (name == u"on")
+            return t.isName(i - 1) && t.isName(i + 1);
+        if (!m_open.isEmpty() && m_open.last().script)
+            return false;
+        return t.isName(i + 1) && (starts(i) || t.isName(i - 1));
+    }
+
+    WordDoc say(const Entry &e, const QString &from = QString()) const
+    {
+        WordDoc out;
+        if (!e.isValid())
+            return out;
+        const bool isType = e.kind == u"type" || (e.kind == u"value" && from.isEmpty());
+        const QString module = isType ? e.of.section(u':', 0, 0) : QString();
+        const QString base = isType ? e.of.section(u':', 1) : QString();
+        QString signature = e.signature;
+        const QString owner = e.key.section(u'.', 0, 0);
+        if (isType && !base.isEmpty())
+            signature += QStringLiteral(" : ") + base;
+        else if (!isType && from.isEmpty() && !signature.contains(owner + u'.') && e.kind != u"method" && e.kind != u"signal")
+            signature.prepend(owner + u'.');
+        out.text = joined({fence(QStringLiteral("qml"), signature), e.text});
+        if (!from.isEmpty()) {
+            out.source = from;
+            return out;
+        }
+        QStringList source{QStringLiteral("Qt %1").arg(m_table->version())};
+        source << (module.isEmpty() ? owner : QStringLiteral("import ") + module);
+        if (!isType && !e.of.isEmpty())
+            source << QStringLiteral("since ") + e.of;
+        out.source = source.join(QStringLiteral(" · "));
+        return out;
+    }
+
+    // a type by name: of the modules the file imports first
+    Entry typeEntry(const QString &name) const
+    {
+        const QList<Entry> found = m_table->all(name);
+        Entry best;
+        for (const Entry &e : found) {
+            if (e.kind != u"type" && e.kind != u"value")
+                continue;
+            if (m_imports.contains(e.of.section(u':', 0, 0)))
+                return e;
+            if (!best.isValid())
+                best = e;
+        }
+        return best;
+    }
+
+    // a member of a type or of what it inherits, handlers taken as what
+    // they handle; `strict`: not of Item when the type is not known
+    WordDoc member(const QString &type, const QString &name, bool strict = false) const
+    {
+        if (type.isEmpty() || name.isEmpty())
+            return WordDoc();
+        QString at = m_bases.value(type, type);
+        QStringList line;
+        while (!at.isEmpty() && line.size() < 12) {
+            line << at;
+            const Entry e = typeEntry(at);
+            // the project's own type: most are items
+            const QString base = e.isValid() ? e.of.section(u':', 1) : (line.contains(QStringLiteral("Item")) || strict) ? QString() : QStringLiteral("Item");
+            at = base == at ? QString() : base;
+        }
+        const auto find = [&](const QString &n) {
+            for (const QString &owner : std::as_const(line)) {
+                const Entry e = m_table->one(owner + u'.' + n);
+                if (e.isValid())
+                    return e;
+            }
+            return Entry();
+        };
+        Entry e = find(name);
+        if (e.isValid())
+            return say(e);
+        // font.pixelSize: a member of a property's value type
+        if (name.contains(u'.')) {
+            const Entry group = find(name.section(u'.', 0, 0));
+            const QString of = group.signature.section(QStringLiteral(" : "), 1).section(u' ', 0, 0);
+            if (!of.isEmpty()) {
+                e = m_table->one(of + u'.' + name.section(u'.', 1));
+                if (e.isValid())
+                    return say(e);
+            }
+        }
+        // onTriggered: triggered; onWidthChanged: width
+        if (name.size() > 2 && name.startsWith(QLatin1String("on")) && name.at(2).isUpper()) {
+            const QString signal = name.at(2).toLower() + name.mid(3);
+            e = find(signal);
+            if (e.isValid())
+                return say(e);
+            if (signal.endsWith(QLatin1String("Changed"))) {
+                const QString property = signal.chopped(7);
+                e = find(property);
+                if (e.isValid()) {
+                    Entry handler = e;
+                    handler.text = joined({QStringLiteral("Called each time `%1` changes.").arg(property), e.text});
+                    return say(handler);
+                }
+                if (m_own.contains(property))
+                    return own_(property, QStringLiteral("Called each time `%1` changes.").arg(property));
+            }
+        }
+        return WordDoc();
+    }
+
+    // Layout.fillWidth, Component.onCompleted, Text.AlignHCenter
+    WordDoc ofType(const QString &type, const QString &path, const QString &name) const
+    {
+        const WordDoc doc = member(type, path, true);
+        if (!doc.text.isEmpty())
+            return doc;
+        if (!name.at(0).isUpper())
+            return WordDoc();
+        // a value: of a property whose words list it, its own type's first
+        const QString value = type + u'.' + name;
+        const QString quoted = u'`' + value + u'`';
+        Entry e;
+        QString at = m_bases.value(type, type);
+        for (int k = 0; !at.isEmpty() && k < 12 && !e.isValid(); ++k) {
+            e = m_table->naming(at, quoted);
+            at = typeEntry(at).of.section(u':', 1);
+        }
+        if (!e.isValid())
+            e = m_table->naming(QString(), quoted);
+        if (!e.isValid())
+            return WordDoc();
+        WordDoc out = say(e);
+        const QString property = e.key.section(u'.', 1);
+        // its own line of the table of values, when there is one
+        QString of = QStringLiteral("A value of `%1`.").arg(property);
+        const QStringList lines = e.text.split(u'\n');
+        for (const QString &l : lines) {
+            if (l.startsWith(QStringLiteral("* ") + quoted + QStringLiteral(": ")))
+                of = QStringLiteral("A value of `%1`: %2").arg(property, l.mid(quoted.size() + 4));
+        }
+        out.text = joined({fence(QStringLiteral("qml"), value), of, out.text});
+        return out;
+    }
+
+    // what the file itself declares: its line, as written
+    WordDoc own_(const QString &name, const QString &words = QString()) const
+    {
+        const auto it = m_own.constFind(name);
+        if (it == m_own.cend())
+            return WordDoc();
+        WordDoc out;
+        out.text = joined({fence(QStringLiteral("qml"), it.value()), words});
+        out.source = QStringLiteral("this file");
+        return out;
+    }
+
+    // the objects open at the token `until`, and what the whole file names
+    void read(int until)
+    {
+        QList<Frame> stack;
+        static const QSet<QString> blocks = {QStringLiteral("else"), QStringLiteral("try"), QStringLiteral("finally"), QStringLiteral("do")};
+        for (int i = 0; i < t.size(); ++i) {
+            if (i == until)
+                m_open = stack;
+            if (t.is(i, "}")) {
+                if (!stack.isEmpty())
+                    stack.removeLast();
+                continue;
+            }
+            if (t.is(i, "{") || t.is(i, "${")) {
+                Frame f;
+                const bool inScript = !stack.isEmpty() && stack.last().script;
+                const QString prev = t.isName(i - 1) ? t.at(i - 1).toString() : QString();
+                f.script = true;
+                if (!inScript && !prev.isEmpty() && !blocks.contains(prev)) {
+                    if (prev.at(0).isUpper()) {
+                        f.script = false;
+                        f.type = prev;
+                        if (t.is(i - 2, ":") && t.isName(i - 3) && t.is(i - 4, "component"))
+                            m_bases.insert(t.at(i - 3).toString(), prev);
+                    } else if (t.is(i - 2, "on") || (t.isName(i - 2) && t.is(i - 2, "enum"))) {
+                        // NumberAnimation on x {
+                        f.script = false;
+                        f.type = t.is(i - 2, "on") && t.isName(i - 3) ? t.at(i - 3).toString() : QString();
+                    } else if (starts(i - 1)) {
+                        f.script = false;
+                        f.group = prev;
+                        f.type = stack.isEmpty() ? QString() : stack.last().type;
+                    }
+                }
+                stack << f;
+                continue;
+            }
+            if (!t.isName(i))
+                continue;
+            const QStringView w = t.at(i);
+            const bool script = !stack.isEmpty() && stack.last().script;
+            if (w == u"id" && !script && t.is(i + 1, ":") && t.isName(i + 2) && !stack.isEmpty()) {
+                m_ids.insert(t.at(i + 2).toString(), stack.last().type);
+            } else if (w == u"import" && stack.isEmpty()) {
+                QString module;
+                int k = i + 1;
+                while (t.isName(k) && !t.is(k, "as")) {
+                    module += t.at(k).toString();
+                    if (!t.is(k + 1, "."))
+                        break;
+                    module += u'.';
+                    k += 2;
+                }
+                if (!module.isEmpty())
+                    m_imports.insert(module);
+                for (k = i + 1; k < t.size() && k < i + 14 && !t.is(k, "import"); ++k) {
+                    if (t.is(k, "as") && t.isName(k + 1)) {
+                        m_aliases.insert(t.at(k + 1).toString());
+                        break;
+                    }
+                }
+            } else if (!script && (w == u"property" || w == u"signal" || w == u"function") && !stack.isEmpty()) {
+                // property list<Item> kids: 0, signal picked(int i)
+                int k = i + 1;
+                if (w == u"property") {
+                    while (k < t.size() && (t.is(k + 1, ".") || t.is(k + 1, "<") || t.is(k, "<") || t.is(k, ".") || t.is(k + 1, ">") || t.is(k, ">")) && k < i + 10)
+                        ++k;
+                    ++k;
+                    if (t.is(i + 1, "alias"))
+                        k = i + 2;
+                }
+                if (t.isName(k) && !m_own.contains(t.at(k).toString()))
+                    m_own.insert(t.at(k).toString(), lineOf(i));
+            }
+        }
+        if (until >= t.size())
+            m_open = stack;
+        m_declared = declared(t);
+        // (a function of the file is both: it is the file's own)
+        for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
+            m_declared.remove(it.key());
+    }
+    QString lineOf(int i) const
+    {
+        const int at = t.tokens()[size_t(i)].start;
+        const qsizetype from = m_q.text.lastIndexOf(u'\n', at) + 1;
+        qsizetype to = m_q.text.indexOf(u'\n', at);
+        if (to < 0)
+            to = m_q.text.size();
+        QString line = m_q.text.mid(from, std::min<qsizetype>(to - from, 200)).trimmed();
+        if (line.endsWith(QLatin1String(" {")))
+            line.chop(2);
+        return line;
+    }
+
+    const WordQuery &m_q;
+    const Text &t;
+    std::shared_ptr<const Table> m_table;
+    QList<Frame> m_open;
+    QHash<QString, QString> m_ids;     // id -> type
+    QHash<QString, QString> m_own;     // declared in the file -> its line
+    QHash<QString, QString> m_bases;   // component Name: Base
+    QSet<QString> m_imports, m_aliases, m_declared;
+};
+
+// ---- Python ---------------------------------------------------------------------
+
+WordDoc pythonWord(const WordQuery &q, const Text &t, int i)
+{
+    const QString name = t.at(i).toString();
+    QString literal;
+    const QStringList before = chainBefore(t, i, &literal);
+    WordDoc out;
+    if (before.isEmpty() && literal.isEmpty()) {
+        const Entry word = table(q.folder, "words.tsv")->one(QStringLiteral("python:") + name);
+        // (match, case, type and self are names too)
+        const bool soft = name == u"match" || name == u"case" || name == u"type";
+        if (word.isValid() && !(soft && (t.is(i + 1, "(") || t.is(i + 1, "=") || t.is(i + 1, ".") || !t.isName(i + 1)))) {
+            out.text = joined({fence(QStringLiteral("python"), word.signature), word.text});
+            out.source = QStringLiteral("Python");
+            return out;
+        }
+    }
+    // what the imports make of names: the line's tokens after `import`
+    QHash<QString, QString> made;
+    QSet<QString> own;
+    for (int k = 0; k < t.size(); ++k) {
+        if (!t.isName(k))
+            continue;
+        const QStringView w = t.at(k);
+        const auto dotted = [&t](int *at) {
+            QString s;
+            while (t.isName(*at)) {
+                s += t.at(*at).toString();
+                ++*at;
+                if (!t.is(*at, "."))
+                    break;
+                s += u'.';
+                ++*at;
+            }
+            return s;
+        };
+        if (w == u"from" && t.isName(k + 1)) {
+            int at = k + 1;
+            const QString module = dotted(&at);
+            if (!t.is(at, "import"))
+                continue;
+            // the place is the module's own name in the line
+            const bool brackets = t.is(++at, "(");
+            if (brackets)
+                ++at;
+            while (t.isName(at)) {
+                const QString what = t.at(at).toString();
+                QString as = what;
+                if (at == i)
+                    out.python = module + u'.' + what;
+                ++at;
+                if (t.is(at, "as") && t.isName(at + 1)) {
+                    as = t.at(at + 1).toString();
+                    at += 2;
+                }
+                made.insert(as, module + u'.' + what);
+                if (!t.is(at, ","))
+                    break;
+                ++at;
+            }
+            k = std::max(k, at - 1);
+        } else if (w == u"import") {
+            int at = k + 1;
+            while (t.isName(at)) {
+                const QString module = dotted(&at);
+                if (t.is(at, "as") && t.isName(at + 1)) {
+                    made.insert(t.at(at + 1).toString(), module);
+                    at += 2;
+                } else {
+                    // `import os.path` gives the name os
+                    made.insert(module.section(u'.', 0, 0), module.section(u'.', 0, 0));
+                }
+                if (!t.is(at, ","))
+                    break;
+                ++at;
+            }
+            k = std::max(k, at - 1);
+        } else if ((w == u"def" || w == u"class") && t.isName(k + 1)) {
+            own.insert(t.at(k + 1).toString());
+        } else if (t.is(k + 1, "=") && !t.is(k + 2, "=") && !t.is(k - 1, ".") && !t.is(k - 1, "(") && !t.is(k - 1, ",")) {
+            own.insert(w.toString());
+        }
+    }
+    if (!out.python.isEmpty())
+        return out;
+    // `from os.path import ...`: the module itself
+    int start = i;
+    while (t.is(start - 1, "."))
+        start -= 2;
+    const bool module = t.is(start - 1, "from") || t.is(start - 1, "import") || (t.is(start - 1, ",") && made.contains(name));
+    const QString path = (before + QStringList{name}).join(u'.');
+    if (literal == u"string" && before.isEmpty())
+        out.python = QStringLiteral("builtins.str.") + name;
+    else if (literal == u"array" && before.isEmpty())
+        out.python = QStringLiteral("builtins.list.") + name;
+    else if (!literal.isEmpty())
+        out.python.clear();
+    else if (module)
+        out.python = path;
+    else {
+        const QString first = before.isEmpty() ? name : before.first();
+        if (made.contains(first))
+            out.python = made.value(first) + path.mid(first.size());
+        else if (!own.contains(first) && !(before.isEmpty() && t.is(i + 1, "=") && !t.is(i + 2, "=")))
+            out.python = QStringLiteral("builtins.") + path;
+    }
+    return out;
+}
+
+} // namespace
+
+WordDoc wordDoc(const WordQuery &q)
+{
+    WordDoc out;
+    if (q.languageId.isEmpty() || q.pos < 0 || q.pos >= q.text.size())
+        return out;
+    const bool js = q.languageId.startsWith(QLatin1String("javascript")) || q.languageId.startsWith(QLatin1String("typescript"));
+    const bool qml = q.languageId == QLatin1String("qml");
+    const bool python = q.languageId == QLatin1String("python");
+    const bool rust = q.languageId == QLatin1String("rust");
+    const bool cLike = q.languageId == QLatin1String("c") || q.languageId == QLatin1String("cpp") || q.languageId == QLatin1String("java");
+    if (!js && !qml && !python && !rust && !cLike)
+        return out;
+
+    const Text text(q.text, q.languageId);
+    const int i = text.over(q.pos);
+    if (i < 0)
+        return out;
+    if (text.kind(i) != Name) {
+        out.prose = text.kind(i) == Comment || text.kind(i) == String;
+        return out;
+    }
+    const QString name = text.at(i).toString();
+    if (js)
+        return jsWord(q, text, i, false);
+    if (qml)
+        return Qml(q, text).word(i);
+    if (python)
+        return pythonWord(q, text, i);
+    // a member or a path's part is never the keyword or the primitive
+    if (text.is(i - 1, ".") || (text.is(i - 1, "::") && !rust))
+        return out;
+    const Entry e = rust ? table(q.folder, "rust.tsv")->one(name)
+                         : table(q.folder, "words.tsv")->one(q.languageId + u':' + name);
+    if (!e.isValid())
+        return out;
+    out.text = joined({fence(q.languageId, e.signature), e.text, e.of.isEmpty() ? QString() : QStringLiteral("*Since %1.*").arg(e.of)});
+    out.source = rust ? QStringLiteral("Rust") : q.languageId == u"java" ? QStringLiteral("Java") : q.languageId == u"cpp" ? QStringLiteral("C++") : QStringLiteral("C");
+    return out;
+}
+
+} // namespace criticality

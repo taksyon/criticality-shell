@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -130,6 +131,8 @@ public:
     qint64 pid() const;
     int holds() const { return m_holds; }
     bool isReady() const { return m_state == QLatin1String("ready"); }
+    // ms since it answered initialize (it may still be reading the project)
+    qint64 readyFor() const { return isReady() ? m_readySince.elapsed() : 0; }
     // still of use: not failed or stopped
     bool isAlive() const;
 
@@ -227,6 +230,7 @@ private:
     QStringList m_progressOrder;
     QString m_progressText;
     int m_holds = 0;
+    QElapsedTimer m_readySince;
 
     QProcess *m_process = nullptr;
     QByteArray m_in;

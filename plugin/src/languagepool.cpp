@@ -49,6 +49,10 @@ const QHash<QString, Server> &serverTable()
         {QStringLiteral("go"), {"gopls", list({"go.work", "go.mod"}), {}}},
         {QStringLiteral("rust"), {"rust-analyzer", list({"Cargo.toml", "rust-project.json", ".rust-project.json"}), {}}},
         {QStringLiteral("python"), {"pylsp", list({"pyproject.toml", "setup.py", "setup.cfg"}), list({"requirements.txt"})}},
+        // (a project's top is where its wrapper or settings are: every
+        // module has a pom.xml or a build.gradle)
+        {QStringLiteral("java"), {"jdtls", list({"settings.gradle", "settings.gradle.kts", "gradlew", "mvnw", ".mvn"}),
+                                  list({"pom.xml", "build.gradle", "build.gradle.kts", ".classpath"})}},
         {QStringLiteral("javascript"), {"deno lsp", js, {}}},
         {QStringLiteral("typescript"), {"deno lsp", js, {}}},
         {QStringLiteral("javascriptreact"), {"deno lsp", js, {}}},
@@ -61,6 +65,28 @@ const QHash<QString, Server> &serverTable()
     };
     return table;
 }
+
+// the package each built-in server is in: nixpkgs', and Arch's
+struct Package
+{
+    const char *program, *nix, *arch;
+};
+const Package packages[] = {
+    {"nil", "nil", "nil (AUR)"},
+    {"clangd", "clang-tools", "clang"},
+    {"qmlls", "qt6.qtdeclarative", "qt6-declarative"},
+    {"lua-language-server", "lua-language-server", "lua-language-server"},
+    {"gopls", "gopls", "gopls"},
+    {"rust-analyzer", "rust-analyzer", "rust-analyzer"},
+    {"pylsp", "python3Packages.python-lsp-server", "python-lsp-server"},
+    {"jdtls", "jdt-language-server", "jdtls (AUR)"},
+    {"deno", "deno", "deno"},
+    {"bash-language-server", "bash-language-server", "bash-language-server"},
+    {"marksman", "marksman", "marksman"},
+    {"yaml-language-server", "yaml-language-server", "yaml-language-server"},
+    {"taplo", "taplo", "taplo-cli"},
+    {"cmake-language-server", "cmake-language-server", "cmake-language-server (AUR)"},
+};
 
 const QHash<QString, QString> &formatterTable()
 {
@@ -349,6 +375,23 @@ QVariantMap LanguagePool::statusFor(const QString &languageId, const QString &pa
         out[QStringLiteral("state")] = QStringLiteral("idle");
     }
     return out;
+}
+
+QString LanguagePool::packageFor(const QString &languageId) const
+{
+    const QStringList argv = argvFor(languageId);
+    if (argv.isEmpty())
+        return QString();
+    for (const Package &p : packages) {
+        if (argv.first() != QLatin1String(p.program))
+            continue;
+        QString how = QStringLiteral("nixpkgs: %1. Arch: %2").arg(QLatin1String(p.nix), QLatin1String(p.arch));
+        // rustup's own name for it is already on PATH, and does nothing
+        if (argv.first() == QLatin1String("rust-analyzer"))
+            how += QStringLiteral(". rustup: rustup component add rust-analyzer");
+        return how;
+    }
+    return QString();
 }
 
 // ---- clients --------------------------------------------------------------

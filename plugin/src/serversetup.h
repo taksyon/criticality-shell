@@ -43,6 +43,11 @@
 // deno. Its server does nothing in a folder without a deno.json until the
 // client's settings say `enable`: `settings` answers its
 // workspace/configuration.
+//
+// jdtls. It keeps an index of each project in a data folder, which its own
+// script names after the last part of the project's path: two projects
+// called app would share one, and only one server may hold it. It is given
+// one of the project's own, under $XDG_CACHE_HOME/criticality/jdtls.
 namespace criticality {
 
 struct ServerSetup

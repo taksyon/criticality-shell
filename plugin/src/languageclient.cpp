@@ -679,6 +679,7 @@ void LanguageClient::onInitialized(const QJsonValue &result, const QJsonObject &
                           {QStringLiteral("method"), QStringLiteral("initialized")},
                           {QStringLiteral("params"), QJsonObject{}}};
     sendNow(QJsonDocument(msg).toJson(QJsonDocument::Compact));
+    m_readySince.start();
     setState(QStringLiteral("ready"));
     Q_EMIT capabilitiesChanged();
     flushQueue();

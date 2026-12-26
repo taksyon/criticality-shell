@@ -166,6 +166,18 @@ void denoSetup(ServerSetup &out)
     out.settings.insert(QStringLiteral("deno"), deno);
 }
 
+void jdtlsSetup(const QStringList &argv, const QString &root, ServerSetup &out)
+{
+    if (argv.contains(QStringLiteral("-data")))
+        return;
+    QString cache = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation);
+    if (cache.isEmpty())
+        cache = QDir::homePath() + QStringLiteral("/.cache");
+    const QString hash =
+        QString::fromLatin1(QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    out.arguments << QStringLiteral("-data") << cache + QStringLiteral("/criticality/jdtls/") + hash;
+}
+
 } // namespace
 
 QString compileDatabaseDir(const QString &root)
@@ -322,6 +334,8 @@ ServerSetup serverSetup(const QStringList &argv, const QString &root)
         qmllsSetup(argv, root, out);
     else if (program == QLatin1String("deno") && argv.contains(QStringLiteral("lsp")))
         denoSetup(out);
+    else if (program == QLatin1String("jdtls"))
+        jdtlsSetup(argv, root, out);
     return out;
 }
 
