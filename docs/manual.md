@@ -1533,7 +1533,10 @@ it did not, pinned if it was, with the floating windows over one another
 as they were, those of other programs among them. The keyboard goes to the
 window that had it, and to no other, and the workspace in front of you
 stays. The bar comes first, then the windows one after another, those in
-front of you before the rest. Off, only the
+front of you before the rest. Over a restart by the key, by
+`crit-shell-restart` or by a rebuild you see nothing of that: a stand-in
+with its picture holds each one's place until it is there and has drawn
+itself ([how](#the-windows-over-a-restart)). Off, only the
 [assistant's window](#in-a-window-of-its-own) comes back.
 
 What each shows again:
@@ -1575,9 +1578,10 @@ None comes back in a new login session. Nor do they if the shell goes
 down twice within 15 seconds of bringing them back: the next start brings
 none, says so in the log and in a toast that names them, and you open
 them again by hand. (A shell that was stopped, which its log says, did not go
-down; with `logging.enabled` off any end so soon counts.) A window's
-fullscreen is not put back, and Hyprland's layout decides which tile a
-tiled one gets.
+down; with `logging.enabled` off any end so soon counts.) After a crash or
+a kill, when there was no time for stand-ins (or with them off), a
+window's fullscreen is not put back, and Hyprland's layout decides which
+tile a tiled one gets.
 
 
 ### Vigilance device
@@ -6619,11 +6623,16 @@ old shell is stopped, `crit-shell-restart` starts `crit-shell standins`: a small
 process that takes a picture of each open window of the shell's and, as
 the window goes, puts one of its own with that picture in its very place
 (tile, floating, pinned, fullscreen, in a group, on whichever workspace).
-The new shell's window changes places with it once it is up. Nothing on
+The new shell's window (every one [comes back](#windows-after-a-restart))
+changes places with it as it opens, and the stand-in stays in front of it
+until it has what it showed and has drawn itself. Nothing on
 the screen moves, the other programs are told of nothing, and the keyboard
 goes back to the window that had it; what you type meanwhile goes nowhere.
-A place no window comes back to is given up about three seconds after the
-new shell is on screen, and all of them if it never comes.
+A place no window comes back to (the file picker's, a tool's, every one
+but the assistant's with `windows.comeBack` off) is given up as soon as
+the new shell says so, three seconds after it is on screen at the latest;
+one whose window is late is kept ten seconds more. If the new shell never
+comes, all are given up.
 
 - `windows.standIns` turns it off (Settings, Appearance, "Places held over
   a restart"); `CRITICALITY_STAND_INS=0 crit-shell-restart` does for once.

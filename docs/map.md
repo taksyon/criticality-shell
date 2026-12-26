@@ -773,7 +773,7 @@ The Hyprland side: the Lua the user's config requires.
 - `shell.qml`: What the restart tests run in the shell's place: a bar on the layer hypr/restart.sh waits for, and the app windows /tmp/q/windows.json lists: { ...
 - `standins-test.nix`: The restart (hypr/restart.sh) and its stand-ins (hypr/standins/), live in a Hyprland inside a NixOS test VM (QEMU, in the Nix build sandbox; nothing ...
 - `standins-test.py`: The sections of the restart's VM suite (standins-test.nix runs this as its test script, with SECTIONS set)
-- `watch.py`: watch.py boxes\|screen OUT: until /tmp/q/stop is there
+- `watch.py`: watch.py boxes\|screen\|film OUT: until /tmp/q/stop is there
 
 ## hyprland-plugin
 
