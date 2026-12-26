@@ -17,9 +17,9 @@ hypr/tests/run.sh --flake ~/nixos --host myhost --sections tiled,several
 
 `--flake` and `--host` name a NixOS configuration: the suite tests with its
 Hyprland and Quickshell. It tests the working tree (files git tracks; `git
-add` a new one), or HEAD with `--committed`. A section takes 15 to 60
-seconds, so give two or three to a run and start two runs side by side
-rather than all of them in one (about 15 minutes). The results go to a new
+add` a new one), or HEAD with `--committed`. A section takes 15
+seconds to three minutes, so give two or three to a run and start two runs side by side
+rather than all of them in one (over 20 minutes). The results go to a new
 directory that is printed at the end: `results-summary.txt` with a line a
 check, the pictures that differed, and Hyprland's log. Exit status 1 is a
 failed check, 2 a run that did not get to its end.
