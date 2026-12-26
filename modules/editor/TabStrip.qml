@@ -42,15 +42,17 @@ Item {
         const dir = b.path.slice(0, b.path.lastIndexOf("/"));
         return dir.slice(dir.lastIndexOf("/") + 1) + "/" + n;
     }
+    // (by where the tab will be: the row lays its tabs out with the next
+    // frame, and until then a new one is at its start)
     function show(i: int): void {
-        const tab = tabs.itemAt(i);
         // (held, the tabs stay where the pointer has them)
-        if (!tab || held > 0)
+        if (i < 0 || i >= buffers.length || held > 0)
             return;
-        if (tab.x < flick.contentX)
-            flick.contentX = tab.x;
-        else if (tab.x + tab.width > flick.contentX + flick.width)
-            flick.contentX = tab.x + tab.width - flick.width;
+        const x = i * (each + gap);
+        if (x < flick.contentX)
+            flick.contentX = x;
+        else if (x + each > flick.contentX + flick.width)
+            flick.contentX = x + each - flick.width;
     }
     onCurrentChanged: Qt.callLater(() => strip.show(strip.current))
 

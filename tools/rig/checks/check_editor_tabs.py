@@ -4,6 +4,7 @@ their names, and with the pointer on the strip the × of the next tab comes
 under it after each close, in the middle and at the end, with few tabs and
 with more than fit; the widths go back as the pointer leaves."""
 
+import json
 import os
 
 RIG = {"group": "editor-tabs", "timeout": 180, "config": {"editor": {"restore": False}}}
@@ -109,6 +110,29 @@ def check_tabs_close_in_place(rig):
             rig.shot("editor-tabs-held")
         # and to the end of them, then the one before
         assert _close_here(rig, at, 3) == NAMES[6:] + NAMES[:1]
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_a_new_tab_is_shown_before_it_is_laid_out(rig):
+    """A tab opened past the edge is scrolled to by where it will be: the
+    row places it with the next frame, and on a busy machine it was asked
+    for before that, taken to be at the row's start, and never shown."""
+    names = ["file_%02d.txt" % i for i in range(24)]
+    mark = rig.mark()
+    try:
+        _open(rig, names)
+        more = os.path.join(rig.home, "tabs", "more.txt")
+        with open(more, "w") as f:
+            f.write("more\n")
+        row = "root.find(%s, 'objectName', 'tabRow')" % PANE
+        # (all in one turn of the shell's loop: no frame comes between)
+        at, end = rig.probe("((p, r) => { const f = r.parent.parent, s = f.parent; p.open(%s, 0, 0); s.show(24); return [f.contentX + f.width, 25 * (s.each + s.gap) - s.gap]; })(%s, %s)" % (json.dumps(more), PANE, row))
+        assert abs(at - end) < 1, "the row is scrolled to %s, and the new tab ends at %s" % (at, end)
+        rig.settle(0.5)
+        last = _tabs(rig, 25)[-1]
+        assert last[1] + last[2] <= _rect(rig)[2] + 1, last
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig)
