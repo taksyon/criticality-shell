@@ -3,9 +3,9 @@
 #include "codedocument.h"
 #include "codefiles.h"
 #include "codehighlighter.h"
+#include "lastcall.h"
 #include "plainfile.h"
 
-#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -312,9 +312,9 @@ CodeDocument::CodeDocument(QObject *parent) : QObject(parent)
     connect(&m_findTimer, &QTimer::timeout, this, &CodeDocument::recomputeMatches);
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_diskTimer.start(); });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_diskTimer.start(); });
-    // quitting inside the two seconds still leaves a copy (while the
+    // told to go inside the two seconds, it still leaves a copy (while the
     // TextEdit's document is still there to read)
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &CodeDocument::settle);
+    connect(LastCall::bell(), &LastCall::called, this, &CodeDocument::settle);
 }
 
 CodeDocument::~CodeDocument()
@@ -903,7 +903,9 @@ bool CodeDocument::load(const QString &path)
     updateHighlighting(m_size);
 
     QString copy;
-    const bool recovered = readBackup(m_stamp.modified, &copy) && copy != d.text;
+    bool behind = false;
+    m_base = m_stamp.hash;
+    const bool recovered = readBackup(&m_stamp, &copy, &behind) && copy != d.text;
 
     m_loading = true;
     if (m_doc) {
@@ -917,6 +919,11 @@ bool CodeDocument::load(const QString &path)
     if (!recovered)
         removeBackup();
     setRecovered(recovered);
+    if (recovered && behind)
+        m_base.clear();
+    // (the edits are of what the file held before: asked about, as it would
+    // have been had it changed under the open buffer)
+    setChangedOnDisk(recovered && behind);
     detectIndentation();
     setStatus(QStringLiteral("ready"), QString());
     watch();
@@ -946,6 +953,7 @@ void CodeDocument::reloadFrom(const QByteArray &bytes)
         applyLines(d.text, -1, nullptr);
         m_doc->setModified(false);
     }
+    m_base = m_stamp.hash;
     m_backupTimer.stop();
     removeBackup();
     setChangedOnDisk(false);
@@ -1021,6 +1029,7 @@ bool CodeDocument::writeTo(const QString &path, bool inPlace)
     if (existed && QFile::permissions(target) != mode)
         QFile::setPermissions(target, mode);
     m_stamp = stampOf(bytes);
+    m_base = m_stamp.hash;
     m_size = bytes.size();
     updateHighlighting(m_size);
     m_backupTimer.stop();
@@ -1122,7 +1131,13 @@ void CodeDocument::keepMine()
         if (criticality::readPlainFile(m_path, m_maxBytes, &bytes) == criticality::PlainRead::Ok)
             m_stamp = stampOf(bytes);
     }
+    m_base = m_stamp.hash;
     setChangedOnDisk(false);
+    // (answered: a copy from before the answer would have it asked again)
+    if (modified()) {
+        m_backupTimer.stop();
+        writeBackup();
+    }
 }
 
 void CodeDocument::discardRecovery()
@@ -1277,12 +1292,13 @@ bool CodeDocument::create(const QString &path)
     m_latin1 = false;
     Q_EMIT formatChanged();
     m_stamp = Stamp();
+    m_base.clear();
     m_size = 0;
     updateLanguage(0);
 
     // edits typed into it before a restart
     QString copy;
-    const bool recovered = readBackup(QDateTime(), &copy) && !copy.isEmpty();
+    const bool recovered = readBackup(nullptr, &copy, nullptr) && !copy.isEmpty();
     m_loading = true;
     if (m_doc) {
         m_doc->setPlainText(recovered ? copy : QString());
@@ -1338,10 +1354,15 @@ QString CodeDocument::backupPath() const
 
 QString CodeDocument::backupPathFor(const QString &path) const
 {
-    if (m_backupDir.isEmpty() || path.isEmpty())
+    return copyOf(m_backupDir, path);
+}
+
+QString CodeDocument::copyOf(const QString &dir, const QString &path)
+{
+    if (dir.isEmpty() || path.isEmpty())
         return QString();
     const QByteArray id = QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha1).toHex();
-    return QDir(m_backupDir).filePath(QString::fromLatin1(id) + QStringLiteral(".txt"));
+    return QDir(dir).filePath(QString::fromLatin1(id) + QStringLiteral(".txt"));
 }
 
 void CodeDocument::writeBackup()
@@ -1352,10 +1373,13 @@ void CodeDocument::writeBackup()
     if (!QDir().mkpath(m_backupDir))
         return;
     QFile::setPermissions(m_backupDir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-    // a line of JSON saying whose it is, then the text
+    // a line of JSON saying whose it is and what the file held that these
+    // are edits of ("": there was no file, or it was too big to read), then
+    // the text
     QJsonObject head;
     head[QStringLiteral("path")] = m_path;
     head[QStringLiteral("time")] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    head[QStringLiteral("base")] = QString::fromLatin1(m_base.toHex());
     QSaveFile out(to);
     if (!out.open(QIODevice::WriteOnly))
         return;
@@ -1380,14 +1404,10 @@ void CodeDocument::removeBackup()
         QFile::remove(at);
 }
 
-bool CodeDocument::readBackup(const QDateTime &fileModified, QString *text) const
+bool CodeDocument::readBackup(const Stamp *file, QString *text, bool *behind) const
 {
     const QString at = backupPath();
     if (at.isEmpty())
-        return false;
-    const QFileInfo info(at);
-    // (a file not made yet has no time: any copy is newer)
-    if (!info.exists() || (fileModified.isValid() && info.lastModified() <= fileModified))
         return false;
     // (the copy is the shell's own, but a link there is still not read
     // through to a device)
@@ -1400,6 +1420,13 @@ bool CodeDocument::readBackup(const QDateTime &fileModified, QString *text) cons
     if (meta.value(QStringLiteral("path")).toString() != m_path)
         return false;
     *text = nl < 0 ? QString() : QString::fromUtf8(all.mid(nl + 1));
+    if (file && behind) {
+        // (a copy of an earlier version's says nothing of the file: there
+        // the times do)
+        const QJsonValue base = meta.value(QStringLiteral("base"));
+        *behind = base.isString() ? base.toString() != QString::fromLatin1(file->hash.toHex())
+                                  : QFileInfo(at).lastModified() <= file->modified;
+    }
     return true;
 }
 

@@ -16,8 +16,9 @@ Scope {
     // is a process of its own, and one before it had this shell's session
     property bool resumes: false
     // The window was open as the shell restarted, and is back: so are the
-    // unsaved edits, as they were, with no question whether to keep them
-    // (a copy older than the file is never taken: CodeDocument).
+    // unsaved edits, as they were, with no question whether to keep them.
+    // (Where the file was changed on disk meanwhile, or before, it is that
+    // which is asked, as while the shell runs: CodeDocument, changedOnDisk.)
     property bool cameBack: false
 
     Component.onDestruction: if (Procedures.pane === pane)

@@ -51,6 +51,8 @@ public:
     // where a program is on PATH (or the path itself, when it names a file
     // that can be run); "" when there is none (editor.engine's nvim)
     Q_INVOKABLE QString which(const QString &program) const;
+    // unsaved edits of `path` are kept in `dir` (CodeDocument's backupDir)
+    Q_INVOKABLE bool hasCopy(const QString &dir, const QString &path) const;
 
     // shared with CodeDocument
     static QString languageIdFor(const QString &definitionName);

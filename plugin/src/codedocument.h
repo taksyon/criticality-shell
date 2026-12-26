@@ -39,9 +39,10 @@ class QTextDocument;
 //   a modified one changedOnDisk is set; missing when it goes away. Its own
 //   saves don't count.
 // - Recovery copies. While modified, the text goes to backupDir two seconds
-//   after the last change; load() offers a copy newer than the file
-//   (recovered, and the buffer modified). Saving or going back to the saved
-//   text removes it.
+//   after the last change, or as the process is told to go; load() offers
+//   the copy (recovered, and the buffer modified), with changedOnDisk set
+//   as well where the file is no longer the one those edits were made in.
+//   Saving or going back to the saved text removes it, and nothing else.
 // - Syntax colours (CodeHighlighter: KSyntaxHighlighting, coloured by
 //   styles), and the marks CodeMarks draws: diagnostics (squiggles) and find
 //   matches (boxes), in the styles' "error" ... "match" colours.
@@ -127,6 +128,10 @@ class CodeDocument : public QObject
     Q_PROPERTY(QString findError READ findError NOTIFY matchesChanged)
 
 public:
+    // where the recovery copy of `path` is, in `dir`, whether there is one
+    // or not ("": none is kept)
+    static QString copyOf(const QString &dir, const QString &path);
+
     // a diagnostic, for CodeMarks and CodeGutter
     struct Fault
     {
@@ -362,7 +367,8 @@ private:
     bool diskDiffers();
     void writeBackup();
     void removeBackup();
-    bool readBackup(const QDateTime &fileModified, QString *text) const;
+    // the copy's text; `behind`: `file` is not what its edits are edits of
+    bool readBackup(const Stamp *file, QString *text, bool *behind) const;
 
     void recomputeMatches();
     void updateMatchIndex();
@@ -420,6 +426,10 @@ private:
     QHash<QString, QColor> m_markColours;
 
     Stamp m_stamp;
+    // the hash of what the file held that the edits here are edits of: the
+    // stamp's, but for a recovered copy of an older one (none then: it is
+    // behind whatever the file holds)
+    QByteArray m_base;
     QFileSystemWatcher m_watcher;
     QTimer m_diskTimer;
     QTimer m_backupTimer;

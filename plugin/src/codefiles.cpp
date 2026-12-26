@@ -1,6 +1,7 @@
 // plugin/src/codefiles.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "codefiles.h"
+#include "codedocument.h"
 #include "plainfile.h"
 #include "codehighlighter.h"
 
@@ -126,6 +127,12 @@ QString CodeFiles::languageIdFor(const QString &name)
     if (name.isEmpty())
         return QString();
     return ids.value(name, name.toLower());
+}
+
+bool CodeFiles::hasCopy(const QString &dir, const QString &path) const
+{
+    const QString at = CodeDocument::copyOf(dir, path);
+    return !at.isEmpty() && QFileInfo::exists(at);
 }
 
 QString CodeFiles::which(const QString &program) const

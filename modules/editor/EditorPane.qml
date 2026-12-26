@@ -1976,8 +1976,8 @@ FocusScope {
         function onRootChanged(): void {
             pane.keep();
         }
-        // the editor's process is to end: the edits not in their recovery
-        // copies yet, and the session as it is now
+        // the shell, or the editor's process, is to end: the edits not in
+        // their recovery copies yet, and the session as it is now
         function onSettling(): void {
             for (const b of pane.buffers)
                 b.doc.settle();
@@ -2005,7 +2005,8 @@ FocusScope {
                 tree.expanded = e;
             }
             for (const f of s.files ?? [])
-                if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists))
+                // (one deleted meanwhile, with edits here: as a new file)
+                if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists || CodeFiles.hasCopy(Procedures.backupDir, f.path)))
                     open(f.path, f.line ?? -1, f.column ?? 0);
             // the tab shown, by its path (an index from an older session)
             const active = typeof s.active === "string" ? buffers.findIndex(b => b.path === s.active) : s.active;
