@@ -67,7 +67,7 @@ ShellRoot {
     }
     function hold(): void {
         const slots = windows.map(w => "{" + Object.keys(w).map(k => `${k} = ${typeof w[k] === "string" ? quoted(w[k]) : w[k]}`).join(", ") + "}");
-        holding.exec(["hyprctl", "eval", `${lua}.hold({ pid = ${Quickshell.processId}, pids = { ${pids.join(", ")} }, life = ${life}, drawn = { ${drawn.join(", ")} }, locked = ${locked}, settle = ${settle > 0 ? settle : "nil"}, slots = { ${slots.join(", ")} } })`]);
+        holding.exec(["hyprctl", "eval", `${lua}.hold({ pid = ${Quickshell.processId}, pids = { ${pids.join(", ")} }, life = ${life}, drawn = { ${drawn.join(", ")} }, settle = ${settle > 0 ? settle : "nil"}, slots = { ${slots.join(", ")} } })`]);
     }
     // (the result itself is kept: the image goes with it)
     function picture(n: int, result: var): void {

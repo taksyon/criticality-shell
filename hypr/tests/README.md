@@ -8,7 +8,8 @@ build sandbox. Nothing is started on your machine but `nix build`, and
 nothing here talks to the Hyprland you are sitting in. It needs `/dev/kvm`.
 What needs no Hyprland (when the script takes stand-ins, in what order, the
 setting, two restarts at once) is in the rig:
-`tools/rig/run 'restart_script*'`.
+`tools/rig/run 'restart_script*'`. A build there takes as many jobs and cores
+as Nix is set to: `NIX_CONFIG` narrows it for a run.
 
 ```bash
 hypr/tests/run.sh --flake ~/nixos --host myhost --sections tiled,several
@@ -18,7 +19,7 @@ hypr/tests/run.sh --flake ~/nixos --host myhost --sections tiled,several
 Hyprland and Quickshell. It tests the working tree (files git tracks; `git
 add` a new one), or HEAD with `--committed`. A section takes 15 to 60
 seconds, so give two or three to a run and start two runs side by side
-rather than all of them in one (about 8 minutes). The results go to a new
+rather than all of them in one (about 15 minutes). The results go to a new
 directory that is printed at the end: `results-summary.txt` with a line a
 check, the pictures that differed, and Hyprland's log. Exit status 1 is a
 failed check, 2 a run that did not get to its end.
@@ -37,18 +38,23 @@ handful of px of blur aside).
 | `several` | three that come back out of order, one by one |
 | `float` | floating ones between other programs', one pinned: the order too |
 | `full` | fullscreen, maximised, a floating one fullscreen |
+| `under` | under another program's fullscreen or maximised window, with floating ones hidden there and over it; on another workspace; the shell's own fullscreen with a terminal over it |
 | `spaces` | other and special workspaces, a named one, a second monitor |
-| `group` | in a group: in front, behind, in a locked one |
+| `group` | in a group: in front, behind, in a locked one, in one that floats |
+| `pseudo` | a pseudotiled window |
 | `keys` | typing all through it reaches nobody else, or whom it was for |
+| `close` | the same with `input.focus_on_close = 1`, the pointer over the window itself and over a terminal |
+| `again` | a second restart while the first one's stand-ins are up |
 | `reload` | a config reload at each stage |
 | `fail` | no new shell, a window that does not come, the script or the stand-ins killed |
 | `plain` | nothing to stand in for, turned off, animations off, two at once |
-| `lock` | under a lock screen |
+| `lock` | under a lock screen, and unlocked in the middle of it |
 | `rule` | the shell has a rule of its own for the window (`Hypr.comeBackRule`) |
 | `layouts` | master and scrolling, and scales 1 and 1.25 (all else is at 1.6) |
 | `time` | how long it takes with and without (notes, no check) |
-| `real` | by name only, as the next three: the shell itself, built from the tree, with the assistant's window |
+| `real` | by name only, as the next four: the shell itself, built from the tree, with the assistant's window |
 | `real_key` | the shell with five windows among terminals (tiles, a floating one between two others, one on another workspace), restarted by its key |
+| `real_under` | the same windows, with a terminal fullscreen over them |
 | `real_hook` | the same, as the Home Manager hook does it: a config reload, then the restart |
 | `real_kill` | the same shell killed outright and started again: no stand-ins, and the windows are back |
 

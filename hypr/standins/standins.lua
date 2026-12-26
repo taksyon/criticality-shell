@@ -143,10 +143,9 @@ function S.list(pids)
     return json({ windows = list, ask = hl.get_config("ecosystem.enforce_permissions") == true })
 end
 
--- The slots { pid = the process, pids = the old shells', life = ms, locked =
--- the screen is, settle = ms in place of SETTLE, drawn = the slots whose
--- stand-in shows its picture already,
--- slots = the list } held from here on.
+-- The slots { pid = the process, pids = the old shells', life = ms, settle =
+-- ms in place of SETTLE, drawn = the slots whose stand-in shows its picture
+-- already, slots = the list } held from here on.
 function S.hold(o)
     local before = _G.criticalityStandIns
     if before then
@@ -183,24 +182,66 @@ function S.hold(o)
         return w.at.x < AWAY_BEFORE
     end
 
-    -- windows brought above all others, in the order given
-    local function raise(list)
-        for _, w in ipairs(list) do
-            run(hl.dsp.window.alter_zorder({ mode = "top", window = w }))
+    local function index(group, w)
+        for i, m in ipairs(group.members) do
+            if same(m, w) then return i end
         end
     end
-    -- the floating windows over `w`, lowest first, but `not_this` and the
-    -- stand-ins that wait
-    local function above(w, not_this)
-        local list, seen = {}, false
+
+    -- Under a fullscreen or a maximised window nothing of the others is
+    -- drawn, but for those Hyprland has marked as allowed over it: one that
+    -- opens floating, is focused or is brought to the top. The mark stays
+    -- until the window is sent to the bottom, or the fullscreen changes. So
+    -- what was hidden there must not go to the top, or it is out in front.
+    -- (The fullscreen one itself, its group and the pinned are never hidden.)
+    local function beneath(w)
+        local ws = w.workspace
+        if not ws or not ws.has_fullscreen or w.pinned or w.allowed_over_fullscreen then return false end
+        local full = ws.fullscreen_window
+        return not same(full, w) and not (full and full.group and index(full.group, w))
+    end
+    -- in sight on a workspace where another may be hidden
+    local function in_front(w)
+        return w.workspace and w.workspace.has_fullscreen and not beneath(w)
+    end
+    local function raise(w)
+        run(hl.dsp.window.alter_zorder({ mode = "top", window = w }))
+    end
+    local function lower(w)
+        run(hl.dsp.window.alter_zorder({ mode = "bottom", window = w }))
+    end
+
+    -- `new` just over the floating window `was` among the others. There is
+    -- only "to the top" and "to the bottom": it and all that were over it
+    -- are brought to the top in their order, or, where one of those is
+    -- hidden, all that were under it to the bottom. (Two of one workspace
+    -- can change places so, if one is hidden there and the other is not:
+    -- that is seen once nothing is fullscreen any more.)
+    local function stack(was, new)
+        local under, over, seen = {}, {}, false
+        local down = beneath(was)
+        local up = in_front(was)
         for _, x in ipairs(windows()) do
-            if same(x, w) then
+            if same(x, was) then
                 seen = true
-            elseif seen and x.floating and not same(x, not_this) and not away(x) then
+            elseif x.floating and not same(x, new) and not away(x) then
+                local list = seen and over or under
                 list[#list + 1] = x
+                if seen and not up and beneath(x) then down = true end
             end
         end
-        return list
+        if down then
+            lower(new)
+            lower(was)
+            for i = #under, 1, -1 do
+                if not in_front(under[i]) then lower(under[i]) end
+            end
+        else
+            raise(new)
+            for _, x in ipairs(over) do
+                if not beneath(x) then raise(x) end
+            end
+        end
     end
 
     local function fullscreen(w, internal, client)
@@ -221,17 +262,19 @@ function S.hold(o)
         end
         place(w, x, y)
     end
-    local function index(group, w)
-        for i, m in ipairs(group.members) do
-            if same(m, w) then return i end
-        end
-    end
     -- the group's tab `was` in front again, if another was put there
     local function front(group, was)
         local i = index(group, was)
         if i and i ~= group.current_index then
             run(hl.dsp.group.active({ index = i, window = was }))
         end
+    end
+
+    local function pseudo(w, how)
+        run(hl.dsp.window.pseudo({ window = w, action = how }))
+    end
+    local function sized(w, size)
+        return w.size.x == size.x and w.size.y == size.y
     end
 
     -- another program's window is not animated for a moment. (It is looked
@@ -247,6 +290,24 @@ function S.hold(o)
         hl.timer(function() tag("-") end, { timeout = 100, type = "oneshot" })
     end
 
+    -- With input.focus_on_close = 1 the keyboard goes to the window under the
+    -- pointer as the one that has it closes, after the event it is given to
+    -- the stand-in in: so it is the next one's, which is that, until just
+    -- after. (More may close before then: the first value read is yours.)
+    local on_close
+    local function keep_keys()
+        on_close = on_close or hl.get_config("input.focus_on_close")
+        if on_close ~= 1 then
+            on_close = nil
+            return
+        end
+        hl.config({ input = { focus_on_close = 0 } })
+        hl.timer(function()
+            if on_close then hl.config({ input = { focus_on_close = on_close } }) end
+            on_close = nil
+        end, { timeout = 1, type = "oneshot" })
+    end
+
     -- `new` where `was` is: `was` floats out of the way (or is still in the
     -- group beside it) afterwards. `stays`: the keyboard stays with it
     local function change(was, new, stays)
@@ -257,6 +318,16 @@ function S.hold(o)
         if keys and keys.pid ~= o.pid and not shells[keys.pid] and not same(keys, new) then
             calm(keys.address)
         end
+        local hidden = beneath(was)
+        -- (what lies over a fullscreen window is hidden by its going and
+        -- coming back)
+        local front_ones = {}
+        for _, x in ipairs(windows()) do
+            if x.floating and x.workspace and was.workspace and x.workspace.addressable_name == was.workspace.addressable_name
+                and in_front(x) and (x.fullscreen or 0) == 0 and not same(x, new) and not away(x) then
+                front_ones[#front_ones + 1] = same(x, was) and new or x
+            end
+        end
         local internal, client = was.fullscreen or 0, was.fullscreen_client or 0
         if internal ~= 0 or client ~= 0 then fullscreen(was, 0, 0) end
         local group = was.group
@@ -266,22 +337,40 @@ function S.hold(o)
             group:add(new, index(group, was))
             if not same(cur, was) then front(group, cur) end
             if locked then run(hl.dsp.group.lock({ window = new, action = "enable" })) end
+            if was.floating then stack(was, new) end
         elseif was.floating then
             local at, size, pinned = was.at, was.size, was.pinned
-            local over = above(was, new)
             fit(new, at.x, at.y, size.x, size.y)
             if pinned and not new.pinned then run(hl.dsp.window.pin({ window = new, action = "enable" })) end
-            raise({ new })
-            raise(over)
+            stack(was, new)
         else
+            local size = was.size
             run(hl.dsp.window.swap({ window = new, target = was }))
             -- (the swap lays them out while each still counts as what it
             -- was, so without the tile's gaps and border: its box again)
-            run(hl.dsp.window.pseudo({ window = new, action = "enable" }))
-            run(hl.dsp.window.pseudo({ window = new, action = "disable" }))
+            pseudo(new, "enable")
+            pseudo(new, "disable")
+            -- One that did not fill its tile was pseudotiled, which Hyprland
+            -- has no other way to say: so is this one.
+            if not sized(new, size) then
+                pseudo(new, "enable")
+                if not sized(new, size) then run(hl.dsp.window.resize({ window = new, x = size.x, y = size.y })) end
+                if not sized(new, size) then pseudo(new, "disable") end
+                pseudo(was, "disable")
+            end
         end
         if internal ~= 0 or client ~= 0 then fullscreen(new, internal, client) end
-        if keys and not o.locked and not same(keys, hl.get_active_window()) then
+        -- (it opened floating, so it is allowed in front)
+        if hidden and not beneath(new) then lower(new) end
+        for _, x in ipairs(front_ones) do
+            if beneath(x) then
+                for _, y in ipairs(front_ones) do raise(y) end
+                break
+            end
+        end
+        -- (under a lock screen Hyprland refuses it, and may be unlocked at
+        -- any moment: that is not asked here)
+        if keys and not same(keys, hl.get_active_window()) then
             run(hl.dsp.focus({ window = keys }))
         end
     end
@@ -319,7 +408,7 @@ function S.hold(o)
             if new and new.mapped then
                 if slot.later then change(s, new) end
                 run(hl.dsp.window.tag({ tag = "-" .. VEILED, window = new }))
-                if same(hl.get_active_window(), s) and not o.locked then run(hl.dsp.focus({ window = new })) end
+                if same(hl.get_active_window(), s) then run(hl.dsp.focus({ window = new })) end
             end
             dismiss(slot)
         end)
@@ -328,7 +417,8 @@ function S.hold(o)
     -- the rules of a slot: the stand-in's own (it opens out of sight), and
     -- the new window's
     local function own_rule(slot)
-        hl.window_rule({
+        if slot.own then slot.own:set_enabled(false) end
+        slot.own = hl.window_rule({
             match = { class = exactly(slot.class), title = exactly(slot.title .. MARK:rep(slot.n)) },
             float = true,
             no_anim = true,
@@ -363,6 +453,7 @@ function S.hold(o)
             return
         end
         slot.held = true
+        if same(hl.get_active_window(), old) then keep_keys() end
         local ok = quietly(function()
             -- (as it stands now: you may have moved it since)
             slot.workspace = selector(old.workspace) or slot.workspace
@@ -380,11 +471,12 @@ function S.hold(o)
 
     -- The new shell's window is up: into the stand-in's place, and the
     -- stand-in just over it for as long as it settles. (Behind another tab
-    -- of a group there is nothing to see of either.) `again`: after a config
+    -- of a group, or under a fullscreen window, there is nothing to see of
+    -- either.) `again`: after a config
     -- reload, which it may have opened before
     local function give(slot, new, again)
         local s = slot.window
-        local seen = not s.hidden
+        local seen = not s.hidden and not beneath(s)
         slot.new = new
         local ok = quietly(function()
             local there = again and s.floating and not new.floating
@@ -398,15 +490,13 @@ function S.hold(o)
             end
             if not there then change(s, new, seen) end
             if not seen then return end
-            local over = new.floating and above(new, s)
             loose(s)
             fit(s, new.at.x, new.at.y, new.size.x, new.size.y)
-            if over then
-                raise({ s })
-                raise(over)
+            if new.floating then
+                stack(new, s)
             else
                 -- (above the tiles, under every other floating window)
-                run(hl.dsp.window.alter_zorder({ mode = "bottom", window = s }))
+                lower(s)
             end
             if new.pinned then run(hl.dsp.window.pin({ window = s, action = "enable" })) end
         end)
@@ -439,7 +529,8 @@ function S.hold(o)
         for _, slot in ipairs(slots) do
             if slot.new then unveil(slot) end
             if slot.rule then slot.rule:set_enabled(false) end
-            slot.rule = nil
+            if slot.own then slot.own:set_enabled(false) end
+            slot.rule, slot.own = nil, nil
         end
         veil:set_enabled(false)
         still:set_enabled(false)

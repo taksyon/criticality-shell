@@ -219,7 +219,10 @@ def s_tiled():
     term("One"); shell(); find("Assistant"); term("Two")
     focus("Assistant"); time.sleep(1.5)
     before = state(); n = told("One"), told("Two")
+    lua("_G.made = {}; local make = hl.window_rule; hl.window_rule = function(t) local r = make(t); _G.made[#_G.made + 1] = r; return r end")
     r = restart("tiled")
+    rules = ctl("repl " + shlex.quote("local on = 0; for _, r in ipairs(_G.made) do if r:is_enabled() then on = on + 1 end end; return on .. ' of ' .. #_G.made"))
+    check("tiled.no-rule-left-on", rules.strip().startswith("0 of ") and not rules.strip().endswith(" 0"), rules)
     still("tiled", r, ["One", "Two", "Assistant"]); holes("tiled", r, "Assistant")
     check("tiled.same-after", state() == before, (before, state()))
     check("tiled.neighbours-told-nothing", (told("One"), told("Two")) == n, (n, told("One"), told("Two")))
@@ -333,6 +336,21 @@ def s_group():
         check(f"{name}.same-tabs", now == was, (was, now))
         check(f"{name}.focus-back", active() == current, active())
         clear()
+    # one that floats, under another program's window
+    windows({"title": "Assistant"})
+    term("One"); term("Two"); shell(); find("Assistant"); term("Float-top")
+    lua(f"""hl.dispatch(hl.dsp.group.toggle({{ window = {addr("Two")} }}))
+        hl.get_window({addr("Two")}).group:add(hl.get_window({addr("Assistant")}))""")
+    focus("Assistant")
+    dsp(f'window.float({{ window = {addr("Assistant")}, action = "enable" }})')
+    dsp(f'window.alter_zorder({{ mode = "top", window = {addr("Float-top")} }})')
+    time.sleep(1.5)
+    before = state(); z = order()
+    r = restart("group-floating")
+    still("group-floating", r, ["One", "Two", "Assistant", "Float-top"])
+    check("group-floating.same-after", state() == before, (before, state()))
+    check("group-floating.under-what-it-was", z.endswith("Float-top") and order().endswith("Float-top"), (z, order()))
+    check("group-floating.focus-back", active() == "Assistant", active())
 
 
 def s_time():
@@ -381,6 +399,141 @@ def s_keys():
     check("keys-other.nothing-typed-elsewhere", typed("One") == "", typed("One"))
 
 
+def s_close():
+    """input.focus_on_close = 1, by which the window under the pointer has
+    the keyboard once the one that had it closes: not over a restart."""
+    for name, title in (("close-over-itself", "Float A"), ("close-elsewhere", "Assistant"), ("close-float-elsewhere", "Float A")):
+        windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+        for t in ("One", "Two"):
+            bg(f"foot -T {t} sh -c 'exec cat > /tmp/q/{t}.typed'"); find(t)
+        shell(); find("Assistant"); find("Float A")
+        lua("hl.config({ input = { focus_on_close = 1 } })")
+        # (over a terminal, all of it)
+        dsp(f"window.move({{ window = {addr('Float A')}, x = 100, y = 60 }})")
+        over = find("Float A" if name == "close-over-itself" else "Two")
+        x, y = (over["at"][i] + over["size"][i] - 30 for i in (0, 1))
+        lua("hl.config({ cursor = { no_warps = true } })")
+        dsp(f"cursor.move({{ x = {x}, y = {y} }})")
+        focus(title); time.sleep(1)
+        under = [c["title"] for c in clients() if c["at"][0] <= x < c["at"][0] + c["size"][0] and c["at"][1] <= y < c["at"][1] + c["size"][1]]
+        check(f"{name}.as-meant", (title in under) == (name == "close-over-itself") and set(under) & {"One", "Two"}, (under, ctl("cursorpos")))
+        machine.succeed("echo 1.5 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+        before = state()
+
+        def typing(t0):
+            while time.time() - t0 < 6:
+                machine.execute("ydotool type --key-delay 10 'secret\\n'")
+                time.sleep(0.05)
+
+        restart(name, during=typing, screen=False)
+        check(f"{name}.nothing-typed-elsewhere", typed("One") == typed("Two") == "", (len(typed("One")), len(typed("Two"))))
+        check(f"{name}.focus-back", active() == title, active())
+        check(f"{name}.same-after", state() == before, (before, state()))
+        check(f"{name}.setting-as-it-was", "int: 1" in ctl("getoption input:focus_on_close"), ctl("getoption input:focus_on_close"))
+        clear()
+
+
+def fronts():
+    """Which windows Hyprland has as allowed over a fullscreen one."""
+    return {c["title"]: c["allowedOverFullscreen"] for c in clients()}
+
+
+def s_under():
+    """Under another program's fullscreen or maximised window: what was
+    hidden there stays hidden, what lay over it stays there."""
+    for name, mode in (("under", "fullscreen"), ("under-maximised", "maximized")):
+        windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"}, {"title": "Float B", "color": "#105020"})
+        term("One"); shell(); [find(t) for t in ("Assistant", "Float A", "Float B")]; term("Two")
+        term("Float-low"); term("Float-top"); term("Float-over")
+        lua("hl.config({ misc = { on_focus_under_fullscreen = 2 } })")
+        for t, x, y in (("Float-low", 60, 60), ("Float A", 160, 120), ("Float-top", 260, 180), ("Float-over", 700, 60), ("Float B", 760, 260)):
+            dsp(f"window.resize({{ window = {addr(t)}, x = 330, y = 260 }})")
+            dsp(f"window.move({{ window = {addr(t)}, x = {x}, y = {y} }})")
+            dsp(f'window.alter_zorder({{ mode = "top", window = {addr(t)} }})')
+        focus("Two")
+        dsp(f'window.fullscreen({{ mode = "{mode}", window = {addr("Two")} }})'); time.sleep(0.5)
+        # two of them are brought out over it, one of each
+        for t in ("Float-over", "Float B"):
+            dsp(f'window.alter_zorder({{ mode = "top", window = {addr(t)} }})')
+        focus("Two"); time.sleep(1.5)
+        before = state(); z = order(); f = fronts()
+        check(f"{name}.as-meant", {t for t, over in f.items() if over} >= {"Float-over", "Float B"} and not any(f[t] for t in ("One", "Assistant", "Float-low", "Float A", "Float-top")), f)
+        r = restart(name)
+        still(name, r, ["One", "Two", "Assistant", "Float-low", "Float A", "Float-top", "Float-over", "Float B"], bar=mode == "fullscreen")
+        check(f"{name}.same-after", state() == before, (before, state()))
+        check(f"{name}.same-ones-in-front", {k: v for k, v in fronts().items() if k != "Two"} == {k: v for k, v in f.items() if k != "Two"}, (f, fronts()))
+        check(f"{name}.same-order", order() == z, (z, order()))
+        check(f"{name}.focus-back", active() == "Two", active())
+        dsp(f'window.fullscreen({{ mode = "{mode}", window = {addr("Two")} }})'); time.sleep(0.5)
+        check(f"{name}.same-order-out-of-it", order() == z, (z, order()))
+        clear()
+    # the fullscreen one on a workspace of its own, with a floating one
+    # hidden there that lies over all of the shell's; and one of the
+    # shell's own fullscreen, with a terminal over it
+    for name in ("under-elsewhere", "under-its-own"):
+        windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+        term("One"); shell(); find("Assistant"); find("Float A"); term("Two"); term("Float-top"); term("Float-over")
+        if name == "under-elsewhere":
+            full, there = "Two", "3"
+            for t in ("Two", "Float-top"):
+                dsp(f'window.move({{ window = {addr(t)}, workspace = "3", follow = false }})')
+            dsp('focus({ workspace = "3" })'); focus("Two")
+        else:
+            full, there = "Assistant", "1"
+            focus("Assistant")
+        dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr(full)} }})'); time.sleep(0.5)
+        dsp(f'window.alter_zorder({{ mode = "top", window = {addr("Float-over")} }})')
+        dsp('focus({ workspace = "1" })')
+        if name == "under-its-own":
+            focus(full)
+        time.sleep(1.5)
+        before = state(); z = order(); f = fronts(); had = active()
+        check(f"{name}.as-meant", f["Float-over"] and not f["Float-top"], f)
+        r = restart(name)
+        still(name, r, ["One", "Two", "Assistant", "Float A", "Float-top", "Float-over"], bar=True)
+        check(f"{name}.same-after", state() == before, (before, state()))
+        here = ("Float-top", "Float-over") + (("Float A", "One", "Two") if name == "under-its-own" else ())
+        check(f"{name}.same-ones-in-front", all(fronts()[t] == f[t] for t in here), (f, fronts()))
+        check(f"{name}.same-order", order() == z, (z, order()))
+        check(f"{name}.focus-back", active() == had, (had, active()))
+        clear()
+
+
+def s_again():
+    """A second restart just after the first, whose stand-ins are up yet."""
+    windows({"title": "Assistant"}, {"title": "Files", "color": "#502010"})
+    term("One"); shell(); find("Assistant"); term("Two"); find("Files"); term("Three")
+    focus("Files"); time.sleep(1.5)
+    before = state(); n = {t: told(t) for t in ("One", "Two", "Three")}
+    alice("CRITICALITY_STAND_INS_WAIT=16 CRITICALITY_STAND_INS_SETTLE=6000 crit-shell-restart")
+    r = restart("again", screen=False)
+    check("again.reached", any("\u2060" in w["title"] and w["at"][0] > -15000 for w in r["rows"][0][1].values()), [w["title"] for w in r["rows"][0][1].values()])
+    still("again", r, ["One", "Two", "Three", "Assistant", "Files"], seen=False)
+    check("again.same-after", state() == before, (before, state()))
+    now = {t: told(t) for t in n}
+    check("again.neighbours-told-nothing", now == n, (n, now))
+    check("again.focus-back", active() == "Files", active())
+
+
+def s_pseudo():
+    """A pseudotiled window: smaller than its tile, and so again."""
+    windows({"title": "Assistant", "w": 240, "h": 200})
+    term("One"); shell(); find("Assistant"); term("Two")
+    dsp(f'window.pseudo({{ window = {addr("Assistant")}, action = "enable" }})')
+    for _ in range(6):
+        # (it goes by the difference, from a size larger than its tile)
+        dsp(f'window.resize({{ window = {addr("Assistant")}, x = 260, y = 220 }})')
+    focus("Assistant"); time.sleep(1.5)
+    before = state()
+    check("pseudo.as-meant", find("Assistant")["size"] == [260, 220], before)
+    r = restart("pseudo")
+    still("pseudo", r, ["One", "Two", "Assistant"])
+    check("pseudo.same-after", state() == before, (before, state()))
+    dsp(f'window.pseudo({{ window = {addr("Assistant")}, action = "disable" }})'); time.sleep(0.5)
+    size = find("Assistant")["size"]
+    check("pseudo.and-out-of-it", size[0] * size[1] > 2 * 260 * 220, size)
+
+
 def until(pred, wait=15):
     end = time.time() + wait
     while time.time() < end:
@@ -422,7 +575,7 @@ def s_reload():
 
 def options():
     """What a restart may have changed for a moment."""
-    names = ("cursor:no_warps", "misc:new_float_force_onscreen", "group:auto_group", "animations:enabled")
+    names = ("input:focus_on_close", "cursor:no_warps", "misc:new_float_force_onscreen", "group:auto_group", "animations:enabled")
     return [ctl(f"getoption {n}").strip().split("\n")[0] for n in names]
 
 
@@ -564,6 +717,32 @@ def s_lock():
     time.sleep(1)
     check("lock.same-after", state() == before, (before, state()))
     note("lock.focus-after", active())
+    # unlocked while the stand-ins hold the places: the keyboard is with one
+    # of them then, and with its window afterwards
+    # (Hyprland gives it to the window under the pointer: at the corner of
+    # the tile, beside the floating one)
+    c = find("Assistant")
+    lua("hl.config({ cursor = { no_warps = true } })")
+    dsp(f"cursor.move({{ x = {c['at'][0] + c['size'][0] - 20}, y = {c['at'][1] + 20} }})")
+    focus("Assistant"); time.sleep(0.5)
+    before = state()
+    machine.execute("rm -f /tmp/q/unlock")
+    bg("quickshell -p /etc/lock.qml", "/tmp/q/lock.out")
+    check("unlock.locked", until(lambda: ctl("locked").strip() == "true"), ctl("locked"))
+    time.sleep(1)
+    machine.succeed("echo 2 > /tmp/q/slow; chmod 666 /tmp/q/slow")
+
+    def unlock(t0):
+        check("unlock.held", until(lambda: standins() and not any(c["title"] == "Assistant" for c in clients())))
+        machine.succeed("touch /tmp/q/unlock")
+        check("unlock.unlocked", until(lambda: ctl("locked").strip() == "false"), ctl("locked"))
+        time.sleep(0.3)
+        check("unlock.a-stand-in-has-it", (active() or "").startswith("Assistant\u2060"), active())
+
+    r = restart("unlock", during=unlock, screen=False)
+    still("unlock", r, ["One", "Two", "Assistant", "Float A"], seen=False)
+    check("unlock.same-after", state() == before, (before, state()))
+    check("unlock.focus-back", active() == "Assistant", active())
 
 
 def s_rule():
@@ -652,7 +831,7 @@ def desk():
     between two terminals, one floating between two of theirs, one on another
     workspace beside a third."""
     alice("mkdir -p ~/.config/criticality; echo '{}' > ~/.config/criticality/shell.json")
-    bg("crit-shell -d")
+    bg("crit-shell -d", "/tmp/q/shell.out")
     check("desk.up", until(lambda: "namespace: criticality-shell" in ctl("layers"), 60))
     time.sleep(5)
 
@@ -747,6 +926,20 @@ def s_real_key():
     check("key.floats-at-its-own-size", max(abs(size[0] - kept["fw"]), abs(size[1] - kept["fh"])) <= 1 and size[0] > 900, (size, kept))
 
 
+def s_real_under():
+    """... under another program's fullscreen window, with the keyboard going
+    by the pointer as a window closes."""
+    desk()
+    lua("hl.config({ input = { focus_on_close = 1 }, misc = { on_focus_under_fullscreen = 2 } })")
+    focus("One")
+    dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr("One")} }})'); time.sleep(1)
+    was = fronts()
+    check("covered.as-meant", not any(was[t] for t in ("Two", "Float-term", "Float-top", DESK["calendar"], DESK["files"])), was)
+    r = restart_desk("covered", lambda: bg("crit-shell-restart"))
+    stood("covered", r)
+    check("covered.same-ones-in-front", all(fronts()[t] == over for t, over in was.items() if t != "One"), (was, fronts()))
+
+
 def s_real_hook():
     """... as the Home Manager hook does it, a config reload just before."""
     desk()
@@ -802,6 +995,7 @@ for name in [n for n in ALL if not n.startswith("real")] if SECTIONS == "all" el
         check(f"{name}.ran", False, repr(e)[:600])
         shot(f"{name}-broke")
         print(ctl("clients"), flush=True)
+        print(machine.execute("tail -n 80 /tmp/q/shell.out /home/alice/.local/state/criticality/shell.log 2>/dev/null")[1], flush=True)
     clear()
 
 check("hyprland.alive", ctl("version"))
