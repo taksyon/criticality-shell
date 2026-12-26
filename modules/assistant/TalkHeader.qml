@@ -1,4 +1,4 @@
-// modules/assistant/PaneHeader.qml
+// modules/assistant/TalkHeader.qml
 pragma ComponentBehavior: Bound
 
 import QtQuick

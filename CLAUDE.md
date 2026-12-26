@@ -77,6 +77,8 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 - Line 1 of every new file is a comment with its repo-relative path. A QML
   file's `//` comment right over its root object says what it is: its first
   sentence becomes the file's line in `docs/map.md`.
+  Give a type a name no other directory has: an imported type wins over
+  the file beside it, and only `run static` says so.
 - Every px goes through `Tokens.s(n)` (frame, bar, plates, some app
   windows) or `Tokens.t(n)` (form windows such as settings and files,
   which follow the text size): use the one the file you are in uses. Text
@@ -114,7 +116,7 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
    feature list in the same change.
 3. Check, cheapest first:
    - `tools/rig/run static`: about 5 s, no rig. `check_static.py` only:
-     the three scripts above, qmllint, sound names.
+     the three scripts above, qmllint, type names, sound names.
    - `tools/rig/run --changed`: what the diff can break, plus every
      `@static` check of the other files (path comments, shortcuts,
      plates, schemes); `--changed --list` says what and how long. A

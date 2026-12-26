@@ -11,7 +11,7 @@ import qs.components
 // folds, the folder and file lists, the words selected and what is asked
 // before it is done. How it says things is its base type's (PaneWords).
 // AssistantPane.qml is this with its parts laid out in it, and each part
-// (PaneHeader, Conversation, PaneFoot ...) is handed it as `pane`.
+// (TalkHeader, Conversation, PaneFoot ...) is handed it as `pane`.
 PaneWords {
     id: root
 

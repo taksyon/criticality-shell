@@ -13,7 +13,7 @@ Row {
     id: tabs
 
     required property PaneState pane
-    required property PaneHeader header
+    required property TalkHeader header
 
     // On a narrow plate (or at a big text size) the EDITOR key
     // keeps only its glyph (1), then the tabs lose theirs (2),

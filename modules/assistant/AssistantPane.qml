@@ -13,7 +13,7 @@ import qs.modules.settings
 // The assistant's pane: Claude (services/Assistant.qml, through the Claude
 // Code CLI and its sign-in), as the plate out of the frame shows it
 // (AssistantPlate.qml) and the window of its own does (AssistantWindow.qml).
-// This lays its parts out, each a file beside it (PaneHeader, PaneTabs,
+// This lays its parts out, each a file beside it (TalkHeader, PaneTabs,
 // Conversation, PaneSheets, PaneFoot, and what comes up over them; in a
 // wide window, the desk's: SideColumn or SideRail, DeskBar, WorkColumn);
 // what they share, the tab on show, what is open and what the keys do, is its
@@ -344,7 +344,7 @@ PaneState {
     }
 
     // ---- the header and the tabs, where there is no desk ----
-    PaneHeader {
+    TalkHeader {
         id: header
 
         pane: root

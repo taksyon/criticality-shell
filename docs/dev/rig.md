@@ -65,7 +65,7 @@ right: fix the line in the same change.
 
 ## Generated pages: one source, a made file, a checker with `--write`
 
-- Never edit a made part by hand. `--write` writes only when there are no problems. `checks/check_static.py` runs the three checkers plus qmllint, the alarm board list and sound names.
+- Never edit a made part by hand. `--write` writes only when there are no problems. `checks/check_static.py` runs the three checkers plus qmllint, type names two directories share, the alarm board list and sound names.
 - `tools/check-settings.py`: source `config/Config.qml` (key, type, default, and the `//` comment right over it, in Markdown). Makes `assets/shell.default.json` and the tables between `<!-- keys SECTION -->` and `<!-- /keys -->` in `docs/config.md`. Also demands one field of a fitting kind per key in `modules/settings/Schema.qml`. A new section needs its alias in Config.qml and, by hand in docs/config.md, a heading, prose and the two marks.
 - `tools/check-ipc.py`: source is the `//` comment right over each function of an `IpcHandler` (and over each `ipc:` line in `services/ShellApps.qml`). Makes the COMMANDS part of `docs/crit-shell.txt`; the rest of that page is by hand, every line at most 72 columns. A new target goes into `GROUPS` in the tool. `assistant` and `assistant-window` are `HAND_KEPT`: their lines are edited on the page itself. It also fails on any `ipc call <target> <fn>` in README.md, docs/manual.md, docs/config.md, hypr/ or QML comments and strings that names no real call.
 - `docs/crit-shell.txt` is what `crit-shell help` prints and becomes the man page (`nix/package.nix`): plain text, no Markdown, no marker lines.

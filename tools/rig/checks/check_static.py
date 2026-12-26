@@ -76,6 +76,44 @@ def check_qml_syntax():
     assert not bad, "%d syntax errors:\n%s" % (len(bad), "\n".join(bad[:30]))
 
 
+def check_no_type_name_means_two_files():
+    """No QML file uses a type whose name two of the directories it reads
+    from have: its own, and each it imports (`import qs.modules.settings`,
+    `import "../x"`). An import wins over the file beside it, and git and
+    qmllint say nothing, so two branches that each add a PaneHeader.qml
+    join into a shell that does not start. (apps/ is left out: `qs.` is
+    another tree there.)"""
+    import re
+    # an import given a name (`as X`) puts no bare name in reach
+    module = re.compile(r"^import qs\.([\w.]+)[ \t]*(?://.*)?$", re.M)
+    beside = re.compile(r"^import \"([^\"]+)\"[ \t]*(?://.*)?$", re.M)
+    unsaid = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|//[^\n]*|/\*.*?\*/", re.S)
+    held = {}
+
+    def types(d):
+        if d not in held:
+            held[d] = {f[:-4] for f in os.listdir(d) if f.endswith(".qml") and f[0].isupper()} if os.path.isdir(d) else set()
+        return held[d]
+
+    two, read = [], 0
+    for path in qml_files():
+        if os.path.relpath(path, REPO).startswith("apps" + os.sep):
+            continue
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        own = os.path.dirname(path)
+        dirs = {own} | {os.path.join(REPO, *m.split(".")) for m in module.findall(text)}
+        dirs |= {os.path.normpath(os.path.join(own, d)) for d in beside.findall(text)}
+        read += len(dirs) > 1
+        words = set(re.findall(r"\b[A-Z]\w*", unsaid.sub(" ", text)))
+        for name in sorted(words):
+            where = sorted(os.path.relpath(d, REPO) for d in dirs if name in types(d))
+            if len(where) > 1:
+                two.append("%s: %s is in %s" % (os.path.relpath(path, REPO), name, " and ".join(where)))
+    assert read > 100, "only %d files import a directory: has the import changed its form?" % read
+    assert not two, "one name for two types (rename one):\n  " + "\n  ".join(two)
+
+
 def check_alarm_board_list():
     """ALARM_BOARD in rig.py (the annunciator windows a rig starts with
     switched off) names every window docs/config.md lists for
