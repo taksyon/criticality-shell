@@ -113,7 +113,10 @@ before the next core starts one. The plugin's `AppLine`
   same pid: no parent died, no death signal comes, and the app is still its
   child. But the app's stdin is a pipe whose other end the core holds, and
   that end closes on exec. (Quickshell does this only for a shell ten
-  seconds old.)
+  seconds old. Two faults that kept it from working now and then are mended
+  by `plugin/src/crashinfo.h`; it nearly always works now, but a crash can
+  still break what it needs, see native.md. A core that ends instead is the
+  case above.)
 - **The core quits** (`crit-shell kill`): its `Process` objects would kill
   what they started outright, so as its root object goes it tells its apps
   and waits for them (`AppLine.endAppsWith`).

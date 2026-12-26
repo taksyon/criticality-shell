@@ -6259,9 +6259,10 @@ the session before never wrote its stop,
 the new one says so, when it last wrote, and whether the machine went down
 with it (a new boot) or only the shell (killed or crashed).
 
-A shell that crashes is started again by Quickshell, unless it had been up
-for less than 10 seconds (so that a shell that can't start doesn't go round
-for ever). Then, start it with `crit-shell -d`. Quickshell's crash report
+A shell that crashes is nearly always started again by Quickshell. It is not
+when it had been up for less than 10 seconds (so that a shell that can't
+start doesn't go round for ever), or when the crash broke what the restart
+needs. Then, start it with `crit-shell -d`. Quickshell's crash report
 opens in a window, and its files are under `~/.cache/quickshell/crashes`.
 
 ```text

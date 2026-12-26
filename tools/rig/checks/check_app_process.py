@@ -166,11 +166,13 @@ def _stamps(rig):
 def _crash(rig):
     """SIGSEGV to the rig's own shell, old enough for Quickshell to relaunch
     it, and the relaunched one, in the same pid, answering. What was done to
-    the shell by the probe is gone with it. Now and then the relaunched one
-    reads an empty note of what it was and ends (its crash reporter reads
-    the same file at the same moment); kept to one processor the two hardly
-    ever meet, and when they do the shell is started afresh and False
-    returned."""
+    the shell by the probe is gone with it. Two faults that kept it
+    from coming back now and then are mended (plugin/src/crashinfo.h, tried
+    by check_crash.py), but a crash can still break what a relaunch needs,
+    and the checks here are not about that: should the shell end, it is
+    started afresh and False returned, for the caller to try again. It is
+    kept to one processor meanwhile, where the relaunched shell and the
+    crash reporter, which read one file, hardly ever meet."""
     pid = rig.shell_pid()
     with open("/proc/%d/stat" % pid) as f:
         began = int(f.read().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")
