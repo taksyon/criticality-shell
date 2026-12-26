@@ -478,7 +478,8 @@ def _sharp(rig, win, corner, patches):
 
 
 def check_a_pinched_editors_text_is_drawn_larger(rig):
-    """The editor's text, its line numbers and its terminal at three times
+    """The editor's text, its line numbers, its terminal and the words and
+    code of its hover card at three times
     the size are drawn at that size, compared pixel by pixel with what
     was there before the pinch: a TextEdit keeps the letters it has when
     only its render type changes, and what C++ paints keeps its picture."""
@@ -499,12 +500,23 @@ def check_a_pinched_editors_text_is_drawn_larger(rig):
         rig.settle(1.5)
         edit, gutter = "Procedures.pane.buffer.edit", "root.find(%s.zoomStage, 'currentLine', 0)" % win
         # (below the first line, whose tint and cursor are another matter)
-        return _sharp(rig, win, corner, {
+        said = _sharp(rig, win, corner, {
             "text": _patch(rig, win, edit, (4, 60)),
             "line numbers": _patch(rig, win, gutter, (0, 60)),
             "terminal": _patch(rig, win, term, (0, 0), (220, 40)),
         })
+        # and the hover card over it: its words and its code
+        rig.probe("Procedures.pane.hoverAt(Procedures.pane.buffer, %s.getText(0, 200).indexOf('return') + 2, true)" % edit)
+        card = "Procedures.pane.hoverCard"
+        for part in ("word", "wordCode"):
+            rig.wait_for(lambda: rig.probe("(root.find(%s, 'objectName', '%s')?.height ?? 0) > 5" % (card, part)), 10, what="the hover card's %s" % part)
+        rig.settle(1)
+        return said + ", " + _sharp(rig, win, corner, {
+            "card's words": _patch(rig, win, "root.find(%s, 'objectName', 'word')" % card),
+            "card's code": _patch(rig, win, "root.find(%s, 'objectName', 'wordCode')" % card),
+        })
     finally:
+        rig.probe("Procedures.pane?.closeHover()")
         rig.probe("(Procedures.pane.vty.open = false)")
         rig.ipc("editor", "close")
         assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)

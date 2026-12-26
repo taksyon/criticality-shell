@@ -90,7 +90,7 @@ Column {
             readOnly: true
             activeFocusOnPress: false
             selectByMouse: false
-            color: Colours.text
+            color: Zoom.ink(prose, Colours.text)
             font.family: Tokens.font.mono
             font.pixelSize: Tokens.font.small
             renderType: Zoom.renderType(prose)
