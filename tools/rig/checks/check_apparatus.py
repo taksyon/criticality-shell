@@ -20,7 +20,7 @@ RACK = "root.panel('apps', '')"
 OFF_RACK = {}
 
 # the tool rack's tools that came after the rack's keys first stood
-NEW_KEYS = ["hash", "scratch", "regex", "converter"]
+NEW_KEYS = ["hash", "scratch", "regex", "converter", "sysmon"]
 
 
 def _registry():
@@ -270,7 +270,7 @@ def check_not_on_the_rack(rig):
     """The dashboard, the launcher and the simulator have no key."""
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
-    assert len(keys) == 48, len(keys)
+    assert len(keys) == 49, len(keys)
 
 
 def check_sound_trimmer_has_a_key(rig):

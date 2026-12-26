@@ -11,7 +11,7 @@ AppWindow {
     id: win
 
     app: "sysmon"
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(420))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     onBackingWindowVisibleChanged: Sysmon.windowShown = backingWindowVisible
     Component.onCompleted: Sysmon.windowShown = backingWindowVisible
