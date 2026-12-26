@@ -1446,8 +1446,9 @@ FocusScope {
             if (!answer.ok)
                 return;
             // over a file open in a tab of its own, two tabs would hold one
-            // file and the last saved win
-            if (answer.path !== b.path && buffers.some(o => o.path === answer.path))
+            // file and the last saved win (by whatever path: through a
+            // linked folder it is the same file)
+            if (answer.path !== b.path && buffers.some(o => o !== b && Files.ops.sameFile(o.path, answer.path)))
                 Toasts.show("Can't save as " + base(answer.path), "It is open in another tab", "block", "warn", -1, Procedures.toastFrom);
             else
                 b.doc.saveAs(answer.path, answer.replace);

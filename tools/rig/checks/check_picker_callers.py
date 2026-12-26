@@ -106,6 +106,54 @@ def check_picker_from_the_editor(rig):
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
+def check_picker_save_over_by_a_link(rig):
+    """Save as: a file open in another tab is not saved over through a
+    linked folder either; and a file that can be written to in a folder that
+    cannot is left alone, since it could only be written over in place, and
+    a write that failed half way would leave neither."""
+    mark = rig.mark()
+    d = picker.folder(rig)
+    note = os.path.join(d, "note.txt")
+    other = os.path.join(d, "sub", "other.txt")
+    shut = os.path.join(d, "other")
+    for path in (other, os.path.join(shut, "alone.txt")):
+        with open(path, "w") as f:
+            f.write("other\n")
+    os.symlink(os.path.join(d, "sub"), os.path.join(d, "linked"))
+
+    # (tabs of the checks before may still be there)
+    paths = "%s.buffers.map(b => b.path)" % EDITOR
+
+    def save_as(path):
+        rig.probe("(e => e.saveAs(e.buffers.find(b => b.path === %s)) ?? 0)(%s)" % (json.dumps(note), EDITOR))
+        picker.up(rig)
+        rig.probe("FilePicker.requests[0].take([%s], true, [])" % json.dumps(path))
+        picker.gone(rig)
+        rig.settle(0.4)
+
+    try:
+        rig.ipc("editor", "open", note)
+        rig.wait_probe("(%s?.buffer?.path ?? '')" % EDITOR, note, 12)
+        rig.ipc("editor", "open", other)
+        rig.wait_for(lambda: {note, other} <= set(rig.probe(paths)), 8, what="both files in tabs")
+        os.chmod(shut, 0o555)
+        for path, real in ((os.path.join(d, "linked", "other.txt"), other), (os.path.join(shut, "alone.txt"), os.path.join(shut, "alone.txt"))):
+            save_as(path)
+            with open(real) as f:
+                assert f.read() == "other\n", "saved over " + path
+            assert note in rig.probe(paths) and path not in rig.probe(paths)
+        # its own file by another path is no other tab's
+        os.symlink(note, os.path.join(d, "mine.txt"))
+        save_as(os.path.join(d, "mine.txt"))
+        assert os.path.join(d, "mine.txt") in rig.probe(paths) and note not in rig.probe(paths)
+        assert os.path.islink(os.path.join(d, "mine.txt"))
+    finally:
+        os.chmod(shut, 0o755)
+        rig.probe("Toasts.dismissTitled(\"Can't save as other.txt\")")
+        rig.ipc("editor", "close")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
 def check_picker_in_the_settings(rig):
     """The key beside a folder's field brings the picker up for a folder,
     and what is picked is set, with ~ for the home directory; a setting

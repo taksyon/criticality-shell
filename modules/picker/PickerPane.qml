@@ -17,8 +17,9 @@ import qs.modules.settings
 //   folder       the folder marked, or with none marked the one on show;
 //                Enter goes into a folder, Ctrl+Enter takes it
 //   save         the name (or a whole path) typed, Enter; the ending is
-//                put back if it is left out, a file of that name is asked
-//                about, and Ctrl+Shift+N makes a folder
+//                put back if it is left out (a file picked in the list keeps
+//                the name it has), a file of that name is asked about, and
+//                Ctrl+Shift+N makes a folder
 // A path can be typed at the top in every mode (Ctrl+L), and the file
 // manager's keys work, vim's too with files.vimKeys: the table is its own
 // (FileActions.qml), less what changes files. Escape backs out of what is
@@ -45,7 +46,7 @@ Item {
     // a file opened in the pane: that one, or all that are marked with it
     function take(path: string): void {
         if (saving)
-            submit(path);
+            saveTo(path);
         else if (!one && pane.chosen[path])
             accept();
         else
@@ -117,7 +118,7 @@ Item {
     // the key under it all, or Ctrl+Enter from anywhere
     function accept(): void {
         if (saving)
-            submit(nameField.text);
+            submit();
         else if (picks.length > 0)
             answer(one ? [picks[0]] : picks, false);
         else if (pane.rowAt(pane.current)?.dir)
@@ -139,6 +140,9 @@ Item {
     property string replacing: ""
     property var replacingFacts: null
     property string wanted: ""
+    // the file clicked, whose name is in the field: it is saved over under
+    // the name it has, spaces, ending and all ("" once the name is typed in)
+    property string clicked: ""
     // describe()'s tickets: of the path itself, then of the folder it is in
     property int fileTicket: 0
     property int dirTicket: 0
@@ -170,8 +174,13 @@ Item {
             return whole === "/" ? whole : whole + "/";
         return Files.dirOf(whole).replace(/\/$/, "") + "/" + ended(Files.base(whole));
     }
-    function submit(text: string): void {
-        const to = target(text);
+    function aim(): string {
+        return clicked || target(nameField.text);
+    }
+    function submit(): void {
+        saveTo(aim());
+    }
+    function saveTo(to: string): void {
         replacing = "";
         wanted = "";
         if (to === "") {
@@ -194,6 +203,7 @@ Item {
     function goInto(dir: string): void {
         said = "";
         pane.submitPath(dir);
+        clicked = "";
         nameField.text = request.name;
         pickStem();
     }
@@ -259,11 +269,13 @@ Item {
             const r = pane.rowOf(Object.keys(pane.chosen)[0]);
             if (r && !r.dir) {
                 nameField.text = r.raw;
+                root.clicked = r.path;
                 root.said = "";
                 root.replacing = "";
             }
         }
         function onPathChanged(): void {
+            root.clicked = "";
             root.said = "";
             root.replacing = "";
         }
@@ -473,9 +485,10 @@ Item {
                         root.said = "";
                         root.replacing = "";
                         root.wanted = "";
+                        root.clicked = "";
                     }
-                    Keys.onReturnPressed: root.submit(text)
-                    Keys.onEnterPressed: root.submit(text)
+                    Keys.onReturnPressed: root.submit()
+                    Keys.onEnterPressed: root.submit()
                     Keys.onDownPressed: pane.focusView()
                     Keys.onEscapePressed: pane.focusView()
                 }
@@ -571,7 +584,7 @@ Item {
                             return root.said;
                         if (!root.saving)
                             return root.foldersOnly ? "Space marks a folder, Ctrl+Enter takes it" : root.one ? "" : "Space marks a file, Enter takes them";
-                        const to = root.target(nameField.text);
+                        const to = root.aim();
                         return to === "" || to.endsWith("/") ? "" : "Saves as " + pane.shortDir(to);
                     }
                 }

@@ -86,7 +86,11 @@ QString Snapshot::keepAs(const QString &from, const QString &to, bool replace)
         return {};
     QFile in(from);
     QSaveFile out(path);
-    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly) || out.write(in.readAll()) < 0 || !out.commit())
+    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly))
+        return {};
+    const QByteArray bytes = in.readAll();
+    // (a shot read only in part is not put in the place of a whole file)
+    if (in.error() != QFileDevice::NoError || out.write(bytes) != bytes.size() || !out.commit())
         return {};
     return path;
 }

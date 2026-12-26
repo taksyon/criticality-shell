@@ -100,8 +100,17 @@ Singleton {
                 tag: null
             });
         const name = what.name ?? (mode === "save" && whole !== "" ? Files.base(whole) : "");
+        // one question at a time from one asker: a second key press is
+        // the first one's window anew, not two of them
+        const owner = what.owner ?? null;
+        const before = what.several ? [] : requests.filter(r => r.caller === caller && r.owner === owner);
+        const others = requests.filter(r => !before.includes(r)).map(r => r.number);
+        let number = 1;
+        while (others.includes(number))
+            number++;
         const request = maker.createObject(root, {
             ticket: ++lastTicket,
+            number: number,
             caller: caller,
             mode: mode,
             title: what.title || titles[mode],
@@ -117,13 +126,10 @@ Singleton {
             filters: filters,
             filter: Math.max(0, Math.min(filters.length - 1, what.filter ?? 0)),
             choices: what.choices ?? [],
-            owned: !!what.owner,
-            owner: what.owner ?? null
+            owned: !!owner,
+            owner: owner
         });
         request.answered.connect(answer => finish(request, answer, done));
-        // one question at a time from one asker: a second key press is
-        // the first one's window anew, not two of them
-        const before = what.several ? [] : requests.filter(r => r.caller === caller && r.owner === request.owner);
         Files.readPlaces();
         requests = requests.concat([request]);
         for (const r of before)

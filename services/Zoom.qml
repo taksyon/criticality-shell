@@ -9,8 +9,9 @@ import Quickshell
 // does the drawing), changed with a touchpad pinch or Ctrl and plus, minus
 // or 0 over the window, and kept by window in
 // $XDG_STATE_HOME/criticality/zoom.json ({"settings": 1.25}) across
-// restarts. A window is known by its app's key, or by its title for a
-// window with no app (the tool rack's).
+// restarts. A window is known by its app's key; a
+// window with no app by its title (the tool rack's) or a name of its own
+// (the file picker's, whose title is numbered).
 Singleton {
     id: root
 

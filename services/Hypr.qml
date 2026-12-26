@@ -333,7 +333,7 @@ Singleton {
             + `_G.criticalityTiles:set_enabled(${tile}); `
             + `if _G.criticalityFloats then _G.criticalityFloats:set_enabled(${!tile}) end; `
             + `_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { ${shell}, title = "^(Exposure)$" }, float = true, center = true }); `
-            + `_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { ${shell}, title = "^(File picker)$" }, float = true, center = true })`;
+            + `_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { ${shell}, title = "^(File picker( [0-9]+)?)$" }, float = true, center = true })`;
     }
 
     onLayoutLuaChanged: {
@@ -363,7 +363,7 @@ Singleton {
         const tile = Config.windows.tile;
         for (const t of Hyprland.toplevels.values) {
             const o = t.lastIpcObject;
-            if (!o || o.class !== "org.quickshell" || (o.pid ?? pid) !== pid || t.title === "Exposure" || t.title === "File picker" || o.floating === !tile)
+            if (!o || o.class !== "org.quickshell" || (o.pid ?? pid) !== pid || t.title === "Exposure" || /^File picker( \d+)?$/.test(t.title) || o.floating === !tile)
                 continue;
             dispatch(relayRequest(t.address, tile, Hyprland.usingLua));
         }

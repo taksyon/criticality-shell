@@ -114,6 +114,17 @@ QByteArray baseOf(const QByteArray &path)
     return p.mid(p.lastIndexOf('/') + 1);
 }
 
+QByteArray realOf(const QByteArray &path)
+{
+    char buf[PATH_MAX];
+    if (::realpath(path.constData(), buf))
+        return QByteArray(buf);
+    if (!::realpath(parentOf(path).constData(), buf))
+        return trimmed(path);
+    const QByteArray dir(buf);
+    return (dir == "/" ? dir : dir + '/') + baseOf(path);
+}
+
 QString why(int err)
 {
     switch (err) {

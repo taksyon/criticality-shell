@@ -993,7 +993,7 @@ bool CodeDocument::reload()
     return true;
 }
 
-bool CodeDocument::writeTo(const QString &path)
+bool CodeDocument::writeTo(const QString &path, bool inPlace)
 {
     if (path.isEmpty() || !m_doc) {
         Q_EMIT failed(tr("Nowhere to save to"));
@@ -1014,8 +1014,11 @@ bool CodeDocument::writeTo(const QString &path)
     const QFile::Permissions mode = existed ? QFile::permissions(target) : QFile::Permissions();
     const QByteArray bytes = encode();
     QSaveFile out(target);
-    // a writable file in a folder we can't create files in: write it in place
-    out.setDirectWriteFallback(true);
+    // a writable file in a folder we can't create files in: write it in
+    // place. Only this document's own file: a write that fails half way
+    // leaves the rest of that here to save again, and another file, saved
+    // over, would be gone
+    out.setDirectWriteFallback(inPlace);
     if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
         Q_EMIT failed(tr("Couldn't save %1: %2").arg(link.fileName(), out.errorString()));
         return false;
@@ -1062,7 +1065,7 @@ bool CodeDocument::save()
         Q_EMIT failed(tr("%1 changed on disk: reload it, or keep yours and save again").arg(name()));
         return false;
     }
-    if (!writeTo(m_path))
+    if (!writeTo(m_path, true))
         return false;
     watch();
     Q_EMIT saved(m_path);
@@ -1088,7 +1091,7 @@ bool CodeDocument::saveAs(const QString &path, bool overwrite)
     }
     const QString old = m_path;
     m_path = abs;
-    if (!writeTo(abs)) {
+    if (!writeTo(abs, abs == old)) {
         // the old name's recovery copy stays until something is written
         m_path = old;
         return false;

@@ -197,8 +197,11 @@ public:
     // the text being typed, kept (a mark) or dropped
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
-    // the picture with its marks, as a PNG, at full size
-    Q_INVOKABLE bool save(const QString &path);
+    // the picture with its marks, as a PNG, at full size; false if it
+    // couldn't be written, or if `path` is there already and `replace` is
+    // not set. What is there is only gone once the whole of the new one is
+    // written
+    Q_INVOKABLE bool save(const QString &path, bool replace = false);
 
     // the pointer, in item coordinates. The mouse handlers come through
     // these; they are also how a script draws.

@@ -1622,6 +1622,13 @@ int FileOps::search(const QString &root, const QString &pattern, bool hidden)
     return ticket;
 }
 
+bool FileOps::sameFile(const QString &a, const QString &b)
+{
+    if (a.isEmpty() || b.isEmpty())
+        return false;
+    return a == b || realOf(toBytes(a)) == realOf(toBytes(b));
+}
+
 int FileOps::describe(const QString &path)
 {
     const int ticket = m_nextTicket++;

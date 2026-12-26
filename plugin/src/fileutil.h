@@ -35,6 +35,9 @@ bool isEscaped(const QString &text);
 QByteArray trimmed(QByteArray path);
 QByteArray parentOf(const QByteArray &path);
 QByteArray baseOf(const QByteArray &path);
+// the path with every link in it followed; for a file that is not there
+// (yet), its folder's with the name on it
+QByteArray realOf(const QByteArray &path);
 // strerror, lower case as the kernel words it
 QString why(int err);
 

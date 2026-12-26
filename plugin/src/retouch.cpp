@@ -15,6 +15,7 @@
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QQuickWindow>
+#include <QSaveFile>
 #include <QtMath>
 
 #include <algorithm>
@@ -1567,14 +1568,20 @@ void Retouch::cancel()
     update();
 }
 
-bool Retouch::save(const QString &path)
+bool Retouch::save(const QString &path, bool replace)
 {
     commit();
     if (m_flat.isNull() || m_crop.isEmpty() || path.isEmpty())
         return false;
-    if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+    const QFileInfo there(path);
+    if (there.isDir() || (there.exists() && !replace))
         return false;
-    return m_flat.copy(m_crop).save(path, "PNG");
+    if (!QDir().mkpath(there.absolutePath()))
+        return false;
+    // (beside it first, then renamed over it: a disk that fills up half way
+    // leaves the file that was there as it was)
+    QSaveFile out(there.absoluteFilePath());
+    return out.open(QIODevice::WriteOnly) && m_flat.copy(m_crop).save(&out, "PNG") && out.commit();
 }
 
 void Retouch::press(qreal x, qreal y, bool constrain)

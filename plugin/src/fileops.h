@@ -114,6 +114,9 @@ public:
     Q_INVOKABLE int search(const QString &root, const QString &pattern, bool hidden);
     Q_INVOKABLE int describe(const QString &path);
     Q_INVOKABLE void stop(int ticket);
+    // two paths of one file: the same, or the same once the links in them
+    // are followed (false for "")
+    Q_INVOKABLE static bool sameFile(const QString &a, const QString &b);
 
     struct Core;
     struct Job;

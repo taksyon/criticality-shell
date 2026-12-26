@@ -6,16 +6,18 @@ import qs.components
 
 // THE FILE PICKER's window, one for each request out (services/
 // FilePicker.qml; PickerPane.qml is what it shows). It floats whatever
-// windows.tile says (services/Hypr.qml, layoutLua: found by its title,
-// which is every picker's), and opens at the size you last gave it.
+// windows.tile says (services/Hypr.qml, layoutLua: found by its title),
+// and opens at the size you last gave it.
 // Closed by you or by the compositor, the request is cancelled.
 AppWindow {
     id: win
 
     required property FilePick modelData
 
-    // (a window with no app, so the zoom goes by the title)
-    title: "File picker"
+    // (numbered while others are out: the title is what Hyprland's list
+    // knows a window by, and two alike could not be told apart there)
+    title: modelData?.number > 1 ? "File picker " + modelData.number : "File picker"
+    zoomAs: "File picker"
     firstWidth: Math.min(roomWidth, FilePicker.view.w > 0 ? FilePicker.view.w : Tokens.t(1000))
     firstHeight: Math.min(roomHeight, FilePicker.view.h > 0 ? FilePicker.view.h : Tokens.t(660))
     minimumSize: Qt.size(Tokens.t(560), Tokens.t(400))

@@ -8,7 +8,10 @@ name, asks before a file is replaced and makes a folder."""
 
 import json
 import os
+import re
 import shutil
+
+from rig import on_rig
 
 RIG = {"group": "picker", "timeout": 240}
 
@@ -50,7 +53,8 @@ class Asker:
 
 
 def rects(rig):
-    return [w["rect"] for w in rig.windows() if w["title"] == TITLE]
+    # (one asked for while another is out has a number after its title)
+    return [w["rect"] for w in rig.windows() if re.fullmatch(TITLE + r"( \d+)?", w["title"])]
 
 
 def up(rig):
@@ -245,6 +249,44 @@ def check_picker_save(rig):
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
+def check_picker_save_over_as_named(rig):
+    """Save: a file picked in the list is saved over under the very name it
+    has, though that has no ending, another one or a space at its end: by a
+    double click, and by a click and the key. The name typed in after a
+    click is a name typed."""
+    mark = rig.mark()
+    d = folder(rig)
+    spaced = os.path.join(d, "spaced.png ")
+    with open(spaced, "w") as f:
+        f.write("s")
+    asker = Asker(rig)
+    n = 0
+    for path, forced in ((os.path.join(d, "run"), False), (spaced, False), (os.path.join(d, "note.txt"), True)):
+        for double in (True, False):
+            asker.ask(caller="rig-named", mode="save", folder=d, name="shot.png", forced=forced)
+            at = row(rig, path)
+            rig.click(*at)
+            if double:
+                rig.click(*at)
+            else:
+                rig.wait_probe(item("pickerName") + ".text", os.path.basename(path), 5)
+                assert rig.probe(item("pickerSaid") + ".text") == "Saves as ~/Pictures/pick/" + os.path.basename(path)
+                press(rig, "pickerAccept")
+            rig.wait_probe(item("pickerReplace") + " !== null", True, 5)
+            press(rig, "pickerReplace")
+            n += 1
+            a = asker.answer(n)
+            assert a["path"] == path and a["replace"] is True, (path, double, a)
+    asker.ask(caller="rig-named", mode="save", folder=d, name="shot.png")
+    rig.click(*row(rig, os.path.join(d, "run")))
+    press(rig, "pickerName")
+    rig.key("ctrl+a")
+    rig.type("runs")
+    rig.key("Return")
+    assert asker.answer(n + 1)["path"] == os.path.join(d, "runs.png")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
 def check_picker_answers_once(rig):
     """CANCEL, Ctrl+W, cancel(ticket), the window closed by the compositor
     and a second ask from the same asker each answer once, with a cancel;
@@ -290,4 +332,44 @@ def check_picker_answers_once(rig):
     # (the probe knows one window by a title: the other's went with it)
     rig.probe("FilePicker.cancel(%s.ticket)" % asker.me)
     cancelled(6)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+# (the fake Hyprland has no way to take a window off its list: a rig of its
+# own, or later pickers would be found there under these)
+@on_rig(group="picker-two")
+def check_picker_two_out(rig):
+    """Two pickers out at once: each knows its own window in Hyprland's
+    list, whatever order that is in, and the one that comes up is the one
+    given the keyboard. The number is free again once its window went, and
+    the zoom is one for them all."""
+    mark = rig.mark()
+    d = folder(rig)
+    pid = rig.probe("Quickshell.processId")
+    first, second = Asker(rig), Asker(rig)
+    for a, caller in ((first, "rig-one"), (second, "rig-two")):
+        rig.probe("%s.ask({ caller: '%s', folder: %s })" % (a.me, caller, json.dumps(d)))
+    rig.wait_for(lambda: len(rects(rig)) == 2, 10, what="two pickers side by side")
+    titles = sorted(w["title"] for w in rig.windows() if w["title"].startswith(TITLE))
+    assert titles == [TITLE, TITLE + " 2"], titles
+    # listed the second one first
+    for title in reversed(titles):
+        n = len(rig.dispatches())
+        address = rig.ctl("client", 2, "org.quickshell", title, pid)
+        rig.wait_for(lambda: [x for x in rig.dispatches(n) if "focus" in x], 8, what="the keyboard given to " + title)
+        rig.settle(0.4)
+        sent = [x for x in rig.dispatches(n) if "focus" in x]
+        assert len(sent) == 1 and address in sent[0], (title, address, sent)
+    assert rig.probe(WIN + ".zoomKey") == TITLE
+    # the first one shut: its number is the next one's
+    rig.probe("FilePicker.cancel(%s.ticket)" % first.me)
+    rig.wait_for(lambda: len(rects(rig)) == 1, 10, what="the first one to go")
+    rig.probe("%s.ask({ caller: 'rig-one', folder: %s })" % (first.me, json.dumps(d)))
+    assert rig.probe("FilePicker.requests.map(r => r.number)") == [2, 1]
+    # asked again by the same asker, it takes the place of the one before
+    rig.probe("%s.ask({ caller: 'rig-one', folder: %s })" % (first.me, json.dumps(d)))
+    assert rig.probe("FilePicker.requests.map(r => r.number)") == [2, 1]
+    for a in (first, second):
+        rig.probe("FilePicker.cancel(%s.ticket)" % a.me)
+    gone(rig)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

@@ -2644,8 +2644,9 @@ typed in each of their fields.
   PICK, takes the one marked, or the one on show.
 - **To save**: the name is in the field at the foot, picked up to its ending.
   A name typed with no ending gets the one it had, and the line under the
-  field says where that comes to. A file of that name is asked about first:
-  REPLACE, or BACK (which is what Enter does).
+  field says where that comes to; a file picked in the list keeps the name it
+  has. A file of that name is asked about first: REPLACE, or BACK (which is
+  what Enter does). The old file goes only once the new one is written whole.
 - **NEW FOLDER** (Ctrl+Shift+N) makes one where you are.
 - **Ctrl+L** takes a path typed or pasted; so does the name field (from `/`
   or `~`, or with a `/` in it).

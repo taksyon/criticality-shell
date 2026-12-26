@@ -19,7 +19,9 @@ state (picked up, revision, undo) through the probe."""
 
 import json
 import os
+import random
 import struct
+import subprocess
 import sys
 import time
 import zlib
@@ -861,6 +863,125 @@ def check_save_as(rig):
     time.sleep(0.3)
     errors = rig.log_errors(since=mark)
     assert not errors, "\n".join(errors[:12])
+
+
+def _marked(rig, path):
+    """The shot at `path` held up with a rectangle on it, and a folder
+    beside the screenshots' for what it is saved to."""
+    rig.ipc("screenshot", "open", path)
+    win = _window(rig)
+    rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+    rig.settle(0.8)
+    title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+    rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+    rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+    rig.settle(0.8)
+    rig.probe("%s.tool = 'rect'" % DESK)
+    rig.probe("(d => { d.press(100, 100); d.drag(250, 200); d.release(250, 200); })(%s)" % DESK)
+    rig.wait_probe(PREVIEW + ".edited", True, 5)
+    folder = os.path.join(rig.work_dir, "rig-darkroom-kept")
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _put_away(rig, path):
+    rig.ipc("screenshot", "close")
+    if os.path.exists(path):
+        os.remove(path)
+    rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 15, what="the preview to go")
+
+
+# A small disk mounted in the shell's own mount namespace (rig.py's sandbox):
+# only the shell sees it, and this file through /proc/PID/root
+SMALL_DISK = r"""
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+fds = [(os.open("/proc/%s/ns/%s" % (sys.argv[1], ns), os.O_RDONLY), flag) for ns, flag in (("user", 0x10000000), ("mnt", 0x20000))]
+for fd, flag in fds:
+    if libc.setns(fd, flag) != 0:
+        raise OSError(ctypes.get_errno(), "setns")
+if libc.mount(b"tmpfs", sys.argv[2].encode(), b"tmpfs", 0, b"size=128k,mode=777") != 0:
+    raise OSError(ctypes.get_errno(), "mount")
+"""
+
+
+def check_save_over_on_a_full_disk(rig):
+    """A shot with marks saved over a file on a disk too small for it: it
+    says it could not, and the file that was there is whole still, with
+    nothing half made beside it."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-noise.png")
+    w, h = SIZE
+    noise = random.Random(7)
+    # (noise: it takes hundreds of kB however well it is packed)
+    raw = zlib.compress(b"".join(b"\0" + noise.randbytes(w * 3) for _ in range(h)))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", raw) + chunk(b"IEND", b""))
+    try:
+        folder = _marked(rig, path)
+        small = os.path.join(folder, "small")
+        os.makedirs(small, exist_ok=True)
+        pid = rig.probe("Quickshell.processId")
+        made = subprocess.run([sys.executable, "-I", "-c", SMALL_DISK, str(pid), small], capture_output=True, text=True, timeout=20)
+        assert made.returncode == 0, made.stderr
+        seen = "/proc/%d/root%s" % (pid, small)
+        old = os.path.join(small, "old.png")
+        before = b"the picture that was there\n" * 1500
+        with open(os.path.join(seen, "old.png"), "wb") as f:
+            f.write(before)
+        assert os.statvfs(seen).f_blocks * os.statvfs(seen).f_frsize == 128 * 1024, "the small disk is not there"
+        rig.probe("%s.saveTo(%s, true)" % (PREVIEW, json.dumps(old)))
+        assert rig.probe(PREVIEW + ".saveFault").startswith("COULDN'T SAVE TO"), rig.probe(PREVIEW + ".saveFault")
+        with open(os.path.join(seen, "old.png"), "rb") as f:
+            assert f.read() == before, "the save that failed took the old file with it"
+        assert os.listdir(seen) == ["old.png"], os.listdir(seen)
+    finally:
+        _put_away(rig, path)
+
+
+def check_save_over_only_when_told(rig):
+    """A shot with marks is not saved over a file that is there unless
+    `replace` is said, and with it said it is."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-told.png")
+    _png(path, SIZE, GROUND)
+    try:
+        there = os.path.join(_marked(rig, path), "there.png")
+        with open(there, "w") as f:
+            f.write("somebody's")
+        rig.probe("%s.saveTo(%s, false)" % (PREVIEW, json.dumps(there)))
+        with open(there, "rb") as f:
+            assert f.read() == b"somebody's", "replaced without being told to"
+        assert rig.probe(PREVIEW + ".saveFault").startswith("COULDN'T SAVE TO"), rig.probe(PREVIEW + ".saveFault")
+        rig.probe("%s.saveTo(%s, true)" % (PREVIEW, json.dumps(there)))
+        assert rig.probe(PREVIEW + ".saveFault") == "" and rig.probe(PREVIEW + ".savedPath") == there
+        with open(there, "rb") as f:
+            assert f.read(8) == b"\x89PNG\r\n\x1a\n"
+    finally:
+        _put_away(rig, path)
+
+
+def check_save_over_the_shot_by_a_link(rig):
+    """The shot being marked is not saved over through a linked folder
+    either, nor through a link to it."""
+    path = os.path.join(rig.work_dir, "rig-darkroom-linked.png")
+    _png(path, SIZE, GROUND)
+    with open(path, "rb") as f:
+        before = f.read()
+    try:
+        folder = _marked(rig, path)
+        for name, target, to in (("dir", rig.work_dir, "dir/" + os.path.basename(path)), ("one.png", path, "one.png")):
+            link = os.path.join(folder, name)
+            if not os.path.islink(link):
+                os.symlink(target, link)
+            rig.probe("%s.saveTo(%s, true)" % (PREVIEW, json.dumps(os.path.join(folder, to))))
+            with open(path, "rb") as f:
+                assert f.read() == before, "saved over the shot being marked, through " + to
+            assert rig.probe(PREVIEW + ".saveFault").startswith("THAT IS THE SHOT"), rig.probe(PREVIEW + ".saveFault")
+    finally:
+        _put_away(rig, path)
 
 
 # ---- the mark menu -----------------------------------------------------

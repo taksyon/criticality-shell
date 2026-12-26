@@ -81,10 +81,12 @@ FloatingWindow {
     }
 
     // The zoom: what the content is laid out at and drawn by (1: as
-    // designed). Kept by app, or by title for a window with no app.
+    // designed). Kept by app; for a window with no app by `zoomAs`, or by
+    // its title.
     // (Not `zoom`: Zoom.renderType knows an app window by this name, and
     // other windows have a zoom of their own, the lens's, the map's.)
-    readonly property string zoomKey: app || title
+    property string zoomAs: ""
+    readonly property string zoomKey: app || zoomAs || title
     readonly property real appZoom: Zoom.factor(zoomKey)
     // the stage the content is on, and the pinch over it: for the rig,
     // which drives the pinch's handler as a touchpad would

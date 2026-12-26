@@ -483,11 +483,11 @@ Scope {
         }
         // (the desk still reads the shot its marks are on, and an undo
         // would bring back one that is no longer there)
-        if (to === path || to === plainPath) {
+        if (Files.ops.sameFile(to, path) || Files.ops.sameFile(to, plainPath)) {
             saveFault = "THAT IS THE SHOT BEING MARKED: SAVE IT UNDER ANOTHER NAME";
             return;
         }
-        saveFault = desk.save(to) ? "" : couldNot(to);
+        saveFault = desk.save(to, replace) ? "" : couldNot(to);
         if (!saveFailed) {
             markedPath = to;
             markedRevision = revision;

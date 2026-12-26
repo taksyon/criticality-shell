@@ -9,6 +9,8 @@ QtObject {
     id: root
 
     required property int ticket
+    // its window's among those out: the lowest free as it was asked for
+    property int number: 1
     // who asks ("darkroom", "portal:org.gimp.GIMP"): the last folder is
     // remembered by it
     property string caller: ""
@@ -24,7 +26,8 @@ QtObject {
     property string cursor: ""
     // save: the name in the field at first, and the ending a name typed
     // without one is given (".png"); `forced`, the ending it gets whatever
-    // it was typed with (the writer writes nothing else)
+    // it was typed with (the writer writes nothing else). A file picked in
+    // the list keeps its own name
     property string name: ""
     property string ending: ""
     property bool forced: false

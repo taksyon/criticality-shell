@@ -333,7 +333,8 @@ private:
     Decoded decode(const QByteArray &bytes) const;
     QByteArray encode();
     Stamp stampOf(const QByteArray &bytes) const;
-    bool writeTo(const QString &path);
+    // `inPlace`: where no file can be made beside it, written straight onto
+    bool writeTo(const QString &path, bool inPlace);
     void refuse(const QString &why);
     void setStatus(const QString &status, const QString &error);
     void setReadOnly(bool v);
