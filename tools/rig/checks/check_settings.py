@@ -36,9 +36,10 @@ UNDO_BUTTON = (24, 44)
 CLICK_TO_OPEN_SWITCH = (463, 265)
 
 # IPC targets of the QML that docs/crit-shell.txt does not list: the rig's
-# own probe (modules/rig/RigProbe.qml), not in a normal session. The page's
-# list is made by tools/check-ipc.py, which keeps the same out (OFF_PAGE).
-IPC_PERMANENT = ("rig",)
+# own probe (modules/rig/RigProbe.qml), not in a normal session, and the two
+# ends of an app process's line to the core. The page's list is made by
+# tools/check-ipc.py, which keeps the same out (OFF_PAGE).
+IPC_PERMANENT = ("rig", "app", "app-host")
 
 # Files whose first line (after a shebang) is not the comment with their
 # path. None on HEAD.
@@ -966,7 +967,7 @@ def ipc_gaps():
 @static
 def check_ipc_is_documented():
     """Every IpcHandler target and function of the QML is in
-    docs/crit-shell.txt (but the rig's own, IPC_PERMANENT), and the page
+    docs/crit-shell.txt (but those kept off it, IPC_PERMANENT), and the page
     names no target the QML lacks."""
     handlers, docs, targets, functions = ipc_gaps()
     new_targets = ["%s (%s)" % (t, handlers[t]["file"]) for t in targets if t not in IPC_PERMANENT]
@@ -976,7 +977,7 @@ def check_ipc_is_documented():
     gone = sorted(t for t in docs if t not in handlers)
     assert not gone, "docs/crit-shell.txt lists targets the QML does not have: " + ", ".join(gone)
     shown = sorted(t for t in IPC_PERMANENT if t in docs)
-    assert not shown, "docs/crit-shell.txt lists the rig's own target: " + ", ".join(shown)
+    assert not shown, "docs/crit-shell.txt lists a target kept off it: " + ", ".join(shown)
 
 
 def config_doc_rows():

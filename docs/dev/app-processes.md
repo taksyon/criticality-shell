@@ -222,10 +222,10 @@ Measured on the rig as the grapher was, on a file of 300 lines
 
 | | Window, first | Again | Memory |
 |---|---|---|---|
-| In the core | 0.15 to 0.25 s | 0.12 to 0.17 s | the core grows by 76 to 94 MB PSS |
-| Own process | 0.41 to 0.46 s | 0.07 to 0.11 s | 180 MB PSS (320 MB RSS) of its own |
+| In the core | 0.15 to 0.25 s | 0.12 to 0.36 s | the core grows by 76 to 104 MB PSS |
+| Own process | 0.41 to 0.46 s | 0.07 to 0.11 s | 178 to 185 MB PSS (320 MB RSS) of its own |
 
-So it costs about 100 MB more while it is loaded, and nothing once it has
+So it costs about 80 to 100 MB more while it is loaded, and nothing once it has
 ended.
 
 ## What the rig cannot say

@@ -4044,7 +4044,7 @@ call editor`. What differs:
   `criticality:editorBench` and `editor bench` open the editor's window.
 - The first opening is slower (the process starts: about 0.4 s against
   0.2 s), the next ones quicker (about 0.1 s). While it is loaded it takes
-  about 180 MB, where the editor in the shell adds about 80 to 90 MB.
+  about 180 MB, where the editor in the shell adds 80 to 100 MB.
 - Closed, it is hidden with everything in it, as ever. After
   `windows.keepAlive` minutes (60) it ends, and the next opening brings the
   session back: the files, your place in them, the tree and the vty, but not

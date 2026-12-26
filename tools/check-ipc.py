@@ -70,7 +70,7 @@ APPS = "services/ShellApps.qml"
 
 # the rig's own probe (modules/rig/RigProbe.qml), made only in a rig, and
 # the two ends of an app process's line to the core (services/CoreLink.qml,
-# services/AppProcesses.qml), which nobody is to call by hand
+# services/AppProcesses.qml; its status, stop and kill are in the manual)
 OFF_PAGE = {"rig", "app", "app-host"}
 # Targets whose lines on the page are written by hand, not made from
 # comments: the assistant's two (their handlers are in services/ShellState.qml),
