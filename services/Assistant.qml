@@ -1963,7 +1963,8 @@ Singleton {
             stdout: StdioCollector {
                 id: readSaid
             }
-            onExited: {
+            onExited: root.timed("reading an attachment", arrived)
+            function arrived(): void {
                 const job = ch.reading[0];
                 ch.reading = ch.reading.slice(1);
                 const out = readSaid.text;
@@ -2586,6 +2587,36 @@ Singleton {
         // one record of a job's journal, as the relay prints it:
         // `<kind> <epoch ms> <text>` (services/assistant-host.py)
         function record(line: string): void {
+            const past = replaying;
+            const from = Date.now();
+            root.timing = true;
+            try {
+                takeRecord(line);
+            } finally {
+                root.timing = false;
+                spent += Date.now() - from;
+                spentPast = spentPast || past;
+                // (all that came at once are taken in one go: one sum)
+                if (!spending) {
+                    spending = true;
+                    Qt.callLater(tellSpent);
+                }
+            }
+        }
+        // ms the records of this turn of the event loop have taken, and
+        // whether any was from a journal's past
+        property real spent: 0
+        property bool spentPast: false
+        property bool spending: false
+        function tellSpent(): void {
+            const ms = spent;
+            const past = spentPast;
+            spent = 0;
+            spentPast = false;
+            spending = false;
+            root.tellHeld((past ? "catching up (" : "taking the reply (") + key + ")", ms);
+        }
+        function takeRecord(line: string): void {
             const b = line.indexOf(" ", 2);
             if (line[1] !== " " || b < 0)
                 return;
@@ -2754,7 +2785,7 @@ Singleton {
             const sent = attachments;
             if ((said === "" && sent.length === 0) || reading.length > 0 || folderGone())
                 return false;
-            const e = make(said, sent);
+            const e = root.timed("making a message", () => make(said, sent));
             attachments = [];
             deliver(e);
             return true;
@@ -3335,7 +3366,7 @@ Singleton {
         // word: each time, its Markdown is laid out again
         readonly property Timer flusher: Timer {
             interval: 100
-            onTriggered: ch.flush()
+            onTriggered: root.timed("showing the reply (" + ch.key + ")", ch.flush)
         }
 
         // how long the CLI has, after the last of the background is done,
@@ -3520,6 +3551,46 @@ Singleton {
 
     property bool loaded: false
 
+    // ---- how long the shell is held ----
+
+    // All of this is done on the thread that draws the bar and the frame,
+    // which stand still for as long as one piece of it takes. A piece that
+    // takes longer than this (ms) is one line in the log, with what it was
+    // and never a word of what was said: "held the shell 120 ms: catching
+    // up (code)". Nothing ticks for it.
+    readonly property int heldLimit: 50
+    // a piece is being timed: one within it is part of it, not another
+    property bool timing: false
+    // the last line of each kind: {what: {at, ms}}
+    property var heldTold: ({})
+
+    function timed(what: string, work: var): var {
+        if (timing)
+            return work();
+        const from = Date.now();
+        timing = true;
+        try {
+            return work();
+        } finally {
+            timing = false;
+            tellHeld(what, Date.now() - from);
+        }
+    }
+
+    // (the same again within ten seconds only if it was longer: a slow
+    // reply is laid out ten times a second)
+    function tellHeld(what: string, ms: real): void {
+        const last = heldTold[what];
+        const at = Date.now();
+        if (ms <= heldLimit || (last && at - last.at < 10000 && ms <= last.ms))
+            return;
+        heldTold[what] = {
+            at: at,
+            ms: ms
+        };
+        Logger.info("assistant", `held the shell ${Math.round(ms)} ms: ${what}`);
+    }
+
     // The tabs and their conversations (assistant.json), at most turns'
     // events. Not the conversations put away: they are in their own file
     // (saveArchive), but for while that file does not hold them (not
@@ -3527,8 +3598,10 @@ Singleton {
     // or not written), when they stay in their old place here too, so no
     // restart can lose them.
     function save(): void {
-        if (!loaded)
-            return;
+        if (loaded)
+            timed("keeping the conversations", writeAll);
+    }
+    function writeAll(): void {
         // each tab open, by its key; `tabs` names them
         const out = {
             tabs: openTabs,
@@ -3576,12 +3649,16 @@ Singleton {
             if (c.opened)
                 out[c.key] = c.carried();
         liveStore.save(out);
+        Qt.callLater(flushLive);
+    }
+    function flushLive(): void {
+        timed("keeping what is under way", liveStore.flush);
     }
 
     // the same, and on the disk before this returns: before a message goes
     function keepLive(): void {
         saveLive();
-        liveStore.flush();
+        flushLive();
     }
 
     // the conversations have been read (store), or there are none

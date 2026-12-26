@@ -2219,7 +2219,7 @@ Item {
                 // of another conversation, given a row of the same number
                 // in this one, kept the words of the row it was made for)
                 reuseItems = false;
-                model = rows;
+                Assistant.timed("putting a conversation up", () => model = rows);
                 reuseItems = true;
                 // (a new model makes its first row current, and the current
                 // row is kept made wherever the view is)
@@ -2229,10 +2229,14 @@ Item {
             onRowsChanged: take()
             function settled(): void {
                 settling = false;
-                if (kept >= 0)
-                    back();
-                else if (stick)
-                    toEnd();
+                // (its rows are made and laid out here, at the place it is
+                // to be at)
+                Assistant.timed("putting a conversation up", () => {
+                    if (kept >= 0)
+                        back();
+                    else if (stick)
+                        toEnd();
+                });
             }
             onCountChanged: {
                 if (settling)

@@ -3684,6 +3684,16 @@ seconds. A program that made itself a daemon is no descendant of Claude's
 any more and is left alone: a shell that Claude restarted from the code
 tab is one. Claude leaving by itself ends nothing it started, as before.
 
+The bar and the frame are drawn by the thread that reads the journal and
+keeps the conversations. When one piece of that work holds it for more
+than 50 ms, the shell's log has a line that says so, how long and at
+what, with none of the conversation's words ("held the shell 120 ms:
+catching up (code)"):
+
+```sh
+grep "held the shell" "$(crit-shell ipc call log path)"
+```
+
 To see what is running, and to stop a job that no shell is looking after:
 
 ```sh

@@ -630,3 +630,50 @@ def check_lean_relay_is_the_same_conversation(rig):
         same = [r for r in got[0]["log"] if r[1].startswith("The same words")]
         assert len(same) == 2 and got[0]["log"][-2][1] == "Never to be finished", got[0]["log"]
         assert {k: v for k, v in got[0].items() if k != "log"} == {k: v for k, v in got[1].items() if k != "log"}, got
+
+
+# ---- how long the shell is held -----------------------------------------
+
+
+def held(rig, mark):
+    """What the shell's own log has of it since that place in it."""
+    return [line.split("held the shell ", 1)[1] for line in rig.log_file()[mark:].splitlines() if "held the shell " in line]
+
+
+def check_hold_is_logged(rig):
+    """Work of the assistant's that holds the shell is one line in the log,
+    with how long and what, and none of the words; quick work is none."""
+    with scene(rig):
+        # (thrice at most: on a busy machine anything can be slow once)
+        for _ in range(3):
+            time.sleep(0.5)
+            rig.probe("Assistant.heldTold = {}")
+            mark = len(rig.log_file())
+            rig.probe("Assistant.save()")
+            time.sleep(0.3)
+            if not held(rig, mark):
+                break
+        assert not held(rig, mark), held(rig, mark)
+        # A save made slow: a conversation too long for any that is had,
+        # on a tab that no pane shows
+        try:
+            rig.probe("(function(c) { c.opened = true; for (let i = 0; i < 24; i++) c.add('claude', 'zebra '.repeat(500000)); })(Assistant.channel('codee'))")
+            rig.probe("Assistant.heldTold = {}")
+            mark = len(rig.log_file())
+            for _ in range(3):
+                rig.probe("Assistant.save()")
+            time.sleep(0.3)
+            lines = [line for line in held(rig, mark) if line.endswith(": keeping the conversations")]
+            assert lines, held(rig, mark)
+            times = [int(line.split(" ms: ")[0]) for line in lines]
+            # (the same again only when it was longer than the last told)
+            assert times[0] > 50 and times == sorted(set(times)), lines
+            # Records are counted together, and what is within them is theirs
+            rig.probe("Assistant.heldTold = {}")
+            mark = len(rig.log_file())
+            rig.probe("(function(c) { const t = Date.now(); for (let i = 0; i < 3; i++) { c.record('N ' + t + ' zebra'); c.spent += 30; } })(Assistant.chat)")
+            time.sleep(0.3)
+            assert len(held(rig, mark)) == 1 and held(rig, mark)[0].endswith(" ms: taking the reply (chat)"), held(rig, mark)
+            assert "zebra" not in rig.log_file()
+        finally:
+            rig.probe("(function(c) { c.clear(); c.opened = false; Assistant.save(); })(Assistant.channel('codee'))")
