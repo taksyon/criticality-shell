@@ -668,7 +668,8 @@ def check_app_goes_with_its_core(rig):
             rig.wait_for(lambda: not _alive(pid), 10, what="the app gone with the core (%s)" % sig)
         finally:
             rig.start_shell()
-    assert not _windows(rig)
+    # (the window left open comes back, in a moment: the new shell's own)
+    assert not [w for w in _windows(rig) if w["pid"] == pid], _windows(rig)
 
 
 def check_a_stranger_is_told_and_ends(rig):

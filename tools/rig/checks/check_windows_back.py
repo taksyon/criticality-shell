@@ -283,8 +283,9 @@ def _show(rig, g):
 
     p = {k: _pane(k) for k in BACK}
     set_("files", ["%s.go(%s, true, %s)" % ("%s.panes[0]" % p["files"], js(g["dir"]), js(g["b"])),
-                   "%s.panes[1].go(%s, true, '')" % (p["files"], js(g["pool"])), "%s.activeSide = 1" % p["files"]],
-         (p["files"] + ".panes.map(x => x.path)", [g["dir"], g["pool"]]), (p["files"] + ".panes[0].currentPath", g["b"]), (p["files"] + ".activeSide", 1))
+                   "%s.panes[1].go(%s, true, '')" % (p["files"], js(g["pool"])), "%s.activeSide = 1" % p["files"], "%s.panes[1].search = 'rod'" % p["files"]],
+         (p["files"] + ".panes.map(x => x.path)", [g["dir"], g["pool"]]), (p["files"] + ".panes[0].currentPath", g["b"]), (p["files"] + ".activeSide", 1),
+         (p["files"] + ".panes.map(x => x.search)", ["", "rod"]), (p["files"] + ".panes[1].count", 1))
     set_("reader", ["Reader.show(%s)" % js(g["md"])], ("Reader.path", g["md"]), ("Reader.editing", False))
     set_("diff", ["ChannelCheck.show(%s, %s, '')" % (js(g["a"]), js(g["b"])), "ChannelCheck.unified = true"],
          ("[ChannelCheck.left, ChannelCheck.right, ChannelCheck.unified]", [g["a"], g["b"], True]))
@@ -393,6 +394,83 @@ def check_a_draft_in_the_reader_comes_back(rig):
         rig.probe("(Reader.revert(), 1)")
 
 
+def check_a_draft_deleted_whole_comes_back(rig):
+    """All of the text deleted in the document reader, and not saved, is a
+    draft as any other: it is there again, empty, and can be taken back."""
+    path = _write(os.path.join(rig.home, "back", "emptied.md"), "# Draft\n")
+    with _scene(rig):
+        _open(rig, "reader")
+        rig.probe("(Reader.show(%s), Reader.edit(true), 1)" % json.dumps(path))
+        rig.wait_probe("Reader.text", "# Draft\n")
+        rig.probe("(Reader.draft = '', 1)")
+        rig.settle(0.6)
+        rig.restart_shell("KILL")
+        _up(rig, ["reader"])
+        rig.wait_probe("Reader.read", True, 10)
+        rig.settle(0.5)
+        assert rig.probe("[Reader.draft, Reader.dirty, Reader.text]") == ["", True, "# Draft\n"], rig.probe("[Reader.draft, Reader.dirty, Reader.text]")
+        rig.probe("(Reader.revert(), 1)")
+        assert rig.probe("[Reader.draft, Reader.dirty]") == ["# Draft\n", False]
+
+
+def check_a_draft_too_long_is_said_to_be_lost(rig):
+    """A draft longer than is kept (256 KiB) is not in the window's file,
+    and the window that comes back without it says so in a toast."""
+    path = _write(os.path.join(rig.home, "back", "long.md"), "# Draft\n")
+    with _scene(rig):
+        _open(rig, "reader")
+        rig.probe("(Reader.show(%s), Reader.edit(true), 1)" % json.dumps(path))
+        rig.wait_probe("Reader.text", "# Draft\n")
+        rig.probe("(Reader.draft = 'long '.repeat(60000), 1)")
+        rig.settle(0.8)
+        assert len(_text(rig, _file("reader"))) < 10000
+        rig.restart_shell()
+        _up(rig, ["reader"])
+        rig.wait_probe("Toasts.toasts.map(t => t.title)", ["Draft not kept"], 5)
+        rig.wait_probe("[Reader.path, Reader.draft, Reader.dirty]", [path, "# Draft\n", False], 10)
+        rig.ipc("toast", "clear")
+        # said once: the next has nothing to say
+        rig.settle(0.6)
+        rig.restart_shell()
+        _up(rig, ["reader"])
+        rig.settle(1)
+        assert rig.probe("Toasts.toasts.map(t => t.title)") == []
+
+
+def check_a_log_entry_being_changed_comes_back(rig):
+    """An entry of the shift log half changed is half changed again, its
+    line holding what was typed, with the entry as it was till Enter; so is
+    the time a done order took."""
+    log = _pane("shiftlog")
+    note = "ShiftLog.entries(ShiftLog.page).find(n => n.text.startsWith('Back check'))"
+    with _scene(rig):
+        _open(rig, "shiftlog")
+        rig.probe("(ShiftLog.show(Agenda.todayKey, 'log'), ShiftLog.add('Back check: pump B warm', Agenda.todayKey, '07:15'), ShiftLog.addOrder('Back check: valve', 'low', ''), 1)")
+        try:
+            rig.wait_probe("%s?.text" % note, "Back check: pump B warm")
+            rig.probe("(%s.beginNote(%s), 1)" % (log, note))
+            rig.settle(0.3)
+            assert rig.probe(log + ".draftNote") == "07:15 Back check: pump B warm"
+            field = "root.find(%s, 'text', '07:15 Back check: pump B warm')" % log
+            rig.probe("(f => { f.text = '07:20 Back check: pump B hot'; return 1; })(%s)" % field)
+            rig.wait_probe(log + ".draftNote", "07:20 Back check: pump B hot")
+            rig.settle(0.6)
+            for sig in ("KILL", "TERM"):
+                rig.restart_shell(sig)
+                _up(rig, ["shiftlog"])
+                rig.wait_probe("[%s.editing !== '' && %s.editing === %s?.id, %s.draftNote]" % (log, log, note, log), [True, "07:20 Back check: pump B hot"], 10)
+                rig.wait_probe("!!root.find(%s, 'text', '07:20 Back check: pump B hot')" % log, True, 5)
+                assert rig.probe(note + ".text") == "Back check: pump B warm"
+            # the time a done order took, being written
+            rig.probe("(%s.editing = '', (o => { ShiftLog.setOpen(o.id, false); %s.timing = o.id; %s.draftSpent = '1h 4'; })(ShiftLog.orders.find(o => o.title === 'Back check: valve')), 1)" % (log, log, log))
+            rig.settle(0.6)
+            rig.restart_shell("KILL")
+            _up(rig, ["shiftlog"])
+            rig.wait_probe("[ShiftLog.orders.find(o => o.id === %s.timing)?.title ?? '', %s.draftSpent, %s.editing]" % (log, log, log), ["Back check: valve", "1h 4", ""], 10)
+        finally:
+            rig.probe("(%s.window && (%s.editing = %s.timing = ''), (n => n && ShiftLog.remove(ShiftLog.page, n.id))(%s), ShiftLog.orders.filter(o => o.title.startsWith('Back check')).forEach(o => ShiftLog.removeOrder(o.id)), 1)" % (_keeper("shiftlog"), log, log, note))
+
+
 def _editor(rig, sig):
     """An unsaved edit and the file it is in, over a restart."""
     path = _write(os.path.join(rig.home, "back", "rods.txt"), "one\ntwo\n")
@@ -425,6 +503,62 @@ def check_the_editor_comes_back_with_an_unsaved_edit(rig):
     too; opened by you it asks as ever (check_editor_process)."""
     _editor(rig, "TERM")
     _editor(rig, "KILL")
+
+
+def check_an_unsaved_edit_outlives_a_change_of_its_file(rig):
+    """A file changed on disk (or deleted) while there were unsaved edits
+    of it, before the restart, during it or both: the edits are back,
+    unsaved, and it is asked which to keep, as while the shell runs; over a
+    second restart too. Their recovery copy goes only with an answer: kept,
+    the question does not come again."""
+    path = _write(os.path.join(rig.home, "back", "both.txt"), "one\ntwo\n")
+    gone = _write(os.path.join(rig.home, "back", "gone.txt"), "here\n")
+    buf = "Procedures.pane?.buffer"
+    state = "(b => [b?.path, b?.edit.text.split('\\n')[0], b?.doc.modified, b?.doc.changedOnDisk])(%s)" % buf
+    copies = lambda: sorted(glob.glob(rig.state_path("procedures") + "/*.txt"))
+    with _scene(rig):
+        try:
+            assert rig.ipc("editor", "open", path) == ""
+            rig.wait_probe("(b => [b?.path, b?.doc.status])(%s)" % buf, [path, "ready"], 15)
+            rig.probe("(%s.edit.insert(0, 'over '), 1)" % buf)
+            rig.settle(2.6)
+            assert len(copies()) == 1, copies()
+            _write(path, "someone else's\n")
+            rig.wait_probe(state, [path, "over one", True, True], 10)
+            for sig in ("TERM", "KILL"):
+                rig.restart_shell(sig)
+                _up(rig, ["editor"])
+                rig.wait_probe(state, [path, "over one", True, True], 15)
+                assert len(copies()) == 1, copies()
+            # changed while the shell was down, and after the copy
+            rig.probe("(%s.doc.keepMine(), 1)" % buf)
+            rig.wait_probe(state, [path, "over one", True, False], 5)
+            rig.stop_shell()
+            _write(path, "and again\n")
+            rig.start_shell()
+            _up(rig, ["editor"])
+            rig.wait_probe(state, [path, "over one", True, True], 15)
+            # answered, it is not asked again
+            rig.probe("(%s.doc.keepMine(), 1)" % buf)
+            rig.restart_shell("KILL")
+            _up(rig, ["editor"])
+            rig.wait_probe(state, [path, "over one", True, False], 15)
+            with open(path) as f:
+                assert f.read() == "and again\n"
+            # deleted while the shell was down
+            rig.probe("(Procedures.pane.closeBuffer(0, true), 1)")
+            assert rig.ipc("editor", "open", gone) == ""
+            rig.wait_probe("(b => [b?.path, b?.doc.status])(%s)" % buf, [gone, "ready"], 15)
+            rig.probe("(%s.edit.insert(0, 'still '), 1)" % buf)
+            rig.settle(0.2)
+            rig.stop_shell()
+            os.remove(gone)
+            rig.start_shell()
+            _up(rig, ["editor"])
+            rig.wait_probe("(b => [b?.path, b?.edit.text.split('\\n')[0], b?.doc.modified])(%s)" % buf, [gone, "still here", True], 15)
+            assert not os.path.exists(gone)
+        finally:
+            rig.probe("(Procedures.pane && [...Procedures.pane.buffers].forEach(() => Procedures.pane.closeBuffer(0, true)), 1)")
 
 
 def check_what_is_gone_is_left_out(rig):
@@ -766,6 +900,212 @@ def check_a_window_behind_its_stand_in_is_let_be(rig):
             desk.shut()
 
 
+def check_a_title_like_a_stand_ins_is_no_stand_in(rig):
+    """Another program's window whose title ends in the mark of a
+    stand-in's (a web page may write one) is a window like any other: in the
+    switcher, the finder and the fuel map, the windows that come back are
+    stacked as they were, and Hyprland is asked no more than ever. One of
+    Quickshell's own is a stand-in, and in none of the three; for a
+    window that is not one of ours it is not waited for either."""
+    mark = "\u2060"
+    with _scene(rig):
+        desk = Desk(rig)
+        page = rig.ctl("client", 3, "firefox", "A page" + mark, 999999)
+        ours = other = None
+        try:
+            rig.ctl("workspace", 3)
+            rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+            _open(rig, "units", "journal")
+            desk.look()
+            rig.settle(0.5)
+            for a in (desk.address("journal"), page, desk.address("units")):
+                rig.ctl("focus", a)
+            rig.wait_for(lambda: json.loads(_text(rig, ORDER) or "[]")[-3:] == ["journal", page, "units"], 12, what="the order kept, the page in it")
+            rig.stop_shell()
+            desk.shut()
+            other = rig.ctl("client", 3, "org.quickshell", "Someone's panel" + mark, 999997)
+            rig.start_shell()
+            _back(rig, desk, ["units", "journal"])
+            assert rig.probe("Windows.stoodIn") is False
+            rig.wait_for(lambda: [a for a in json.loads(rig.ctl("stack")) if a in (page, desk.address("units"), desk.address("journal"))] == [desk.address("journal"), page, desk.address("units")],
+                         6, what="the windows stacked as they were")
+            rig.ctl("focus", desk.address("units"))
+            # at rest nobody asks for the list but the now and then of a
+            # window with the keyboard
+            rig.settle(3)
+            before = _asked(rig)
+            rig.settle(6)
+            assert _asked(rig) - before <= 2, "the windows were asked for %d times in six seconds" % (_asked(rig) - before)
+
+            ours = rig.ctl("client", 3, "org.quickshell", "Processes" + mark, 999998)
+            rig.wait_probe("Hyprland.toplevels.values.some(t => t.title === 'Processes%s' && t.lastIpcObject.class)" % mark, True, 5)
+            titles = lambda js: sorted(t.replace(mark, "~") for t in rig.probe(js))
+            want = ["A page~", "Sequence of events", "Units"]
+            rig.ipc("switcher", "open")
+            rig.wait_probe("root.switcher.item?.loaded ?? false", True, 5)
+            got = titles("root.switcher.item.wins.map(w => w.title)")
+            rig.ipc("switcher", "close")
+            assert [t for t in got if t in want] == want and not any("Processes" in t or "Someone" in t for t in got), got
+            got = titles("['a page', 'units', 'sequence', 'processes', 'someone'].reduce((l, q) => l.concat(Finder.windows(q).map(w => w.title)), [])")
+            assert sorted(set(got)) == want, got
+            rig.ipc("fuelmap", "open")
+            rig.wait_probe("root.fuelMap.item?.loaded ?? false", True, 5)
+            got = titles("(root.fuelMap.item.windows[3] ?? []).map(w => w.title)")
+            rig.ipc("fuelmap", "close")
+            rig.wait_probe("FuelMap.open", False, 10)
+            assert [t for t in got if t in want] == want and not any("Processes" in t or "Someone" in t for t in got), got
+        finally:
+            for a in (page, ours, other):
+                if a:
+                    rig.ctl("shut", a)
+            desk.shut()
+
+
+def _asked(rig):
+    """How many times Hyprland was asked for its windows."""
+    return json.loads(rig.ctl("asked")).get("clients", 0)
+
+
+def check_the_windows_place_is_asked_for_once_at_a_time(rig):
+    """While a window that comes back has the keyboard its place is asked
+    for every four seconds, once each time: not the whole list twice."""
+    with _scene(rig):
+        desk = Desk(rig)
+        try:
+            _open(rig, "units")
+            desk.look()
+            rig.ctl("focus", desk.address("units"))
+            rig.settle(5)
+            before = _asked(rig)
+            rig.settle(8.3)
+            n = _asked(rig) - before
+            assert 1 <= n <= 3, "asked %d times in eight seconds" % n
+        finally:
+            desk.shut()
+
+
+def check_windows_wait_for_the_bar_and_come_in_order(rig):
+    """The windows come up only once the bar is on the screen (its panel's
+    say: three seconds later where it says nothing), and then those of the
+    workspace in front first, its tiles before its floating ones, the
+    tiles from the left, the floating ones from the lowest up."""
+    with _scene(rig):
+        desk = Desk(rig)
+        try:
+            keys = ["storage", "journal", "units", "processes", "netmon"]
+            _open(rig, *keys)
+            rig.ctl("workspace", 3)
+            rig.wait_probe("Hyprland.focusedWorkspace?.id", 3)
+            rig.settle(1)
+            had = {k: _kept(rig, k) for k in keys}
+            rig.stop_shell()
+            # (each file as Hyprland would have had it said)
+            for key, more in (("storage", {"ws": "5", "wsId": 5, "floating": True}), ("journal", {"ws": "3", "wsId": 3, "floating": True}),
+                              ("units", {"ws": "3", "wsId": 3, "floating": True}), ("processes", {"ws": "3", "wsId": 3, "floating": False, "x": 1000, "y": 40}),
+                              ("netmon", {"ws": "3", "wsId": 3, "floating": False, "x": 10, "y": 40})):
+                _write(_path(rig, _file(key)), json.dumps(dict(had[key], x=300, y=200, w=700, h=500, pinned=False, focus=False) | more))
+            _write(_path(rig, ORDER), json.dumps(["storage", "units", "journal"]))
+            # (put into the copy the shell runs from: when each window is
+            # raised, and whether the bar was there)
+            rig.sync_tree()
+            at = os.path.join(rig.shell_dir, "services", "Windows.qml")
+            with open(at) as f:
+                code = f.read()
+            assert code.count("        k.comeUp();\n") == 1
+            code = code.replace("        k.comeUp();\n", "        came.push(k.app.key);\n        k.comeUp();\n").replace(
+                "    property bool ruled: false\n", "    property bool ruled: false\n    property var came: []\n    property bool unframed: false\n", 1)
+            code = code.replace("    onFramedChanged: goOn()\n", "    onFramedChanged: {\n        unframed = came.length > 0 || Hyprland.focusedWorkspace === undefined;\n        goOn();\n    }\n", 1)
+            with open(at, "w") as f:
+                f.write(code)
+            rig.start_shell(sync=False)
+            rig.wait_probe("Windows.came.length", len(keys), 15)
+            came = rig.probe("Windows.came")
+            assert came == ["netmon", "processes", "units", "journal", "storage"], came
+            assert rig.probe("Windows.unframed") is False, "one was up before the bar"
+
+            # a bar that is late: they wait for it
+            rig.stop_shell()
+            bar = os.path.join(rig.shell_dir, "modules", "drawers", "ContentWindow.qml")
+            with open(bar) as f:
+                drawn = f.read()
+            assert drawn.count("        Windows.framed = true") == 1
+            with open(bar, "w") as f:
+                f.write(drawn.replace("        Windows.framed = true", "        Windows.barUp = true"))
+            with open(at, "w") as f:
+                f.write(code.replace("    property bool ruled: false\n", "    property bool ruled: false\n    property bool barUp: false\n", 1).replace("        interval: 3000\n", "        interval: 6000\n", 1))
+            rig.start_shell(sync=False)
+            rig.wait_probe("Windows.barUp && Windows.ruled", True, 10)
+            assert rig.probe("[Windows.came, Windows.framed]") == [[], False]
+            assert rig.windows() == []
+            rig.wait_probe("Windows.came.length", len(keys), 15)
+        finally:
+            rig.stop_shell()
+            rig.start_shell()
+            desk.shut()
+
+
+def check_a_resize_is_written_once(rig):
+    """A window resized a step at a time writes its kept file when that has
+    rested a moment, not at every step; where it is maximised or
+    fullscreen that size is not kept as its own, though Hyprland tells
+    every window that it is maximised."""
+    keep = _keeper("units")
+    with _scene(rig):
+        desk = Desk(rig)
+        try:
+            _open(rig, "units")
+            # (before Hyprland lists it, where the size is the window's to
+            # say; and after)
+            for listed in (False, True):
+                if listed:
+                    desk.look()
+                    rig.wait_probe(keep + ".place?.ws !== undefined && !!%s.toplevel?.lastIpcObject?.size" % keep, True, 10)
+                rig.settle(1.5)
+                n = rig.probe("""(k => { let n = 0; const c = () => n++; k.keptTextChanged.connect(c);
+                    for (let i = 0; i < 60; i++) k.sized(700 + i, 500 + i);
+                    k.keptTextChanged.disconnect(c); return n; })(%s)""" % keep)
+                assert n == 0, "written %d times in sixty steps%s" % (n, ", listed" if listed else "")
+                if not listed:
+                    _placed(rig, "units", w=759, h=559)
+                    # maximised, by the word that says nothing: it is
+                    # reported all the same. (Read at once: sway answers
+                    # that it is not.)
+                    got = rig.probe("""(k => { k.window.maximized = true; const m = k.window.maximized;
+                        k.window.tell(); const w = k.place.w; k.window.maximized = false; return [m, w === Math.round(k.window.width)]; })(%s)""" % keep)
+                    assert got == [True, True], got
+            # what Hyprland says decides
+            win = keep + ".window"
+            rig.ctl("place", desk.address("units"), 100, 100, 720, 540)
+            rig.probe("(%s.tell(), 1)" % win)
+            _placed(rig, "units", w=720, h=540)
+            rig.ctl("fullscreen", 1, desk.address("units"))
+            rig.wait_probe("Number(%s.toplevel?.lastIpcObject?.fullscreen) > 0" % keep, True, 8)
+            was = _kept(rig, "units")
+            rig.probe("(%s.tell(), %s.sized(2000, 1250), 1)" % (win, keep))
+            rig.settle(1)
+            now = _kept(rig, "units")
+            assert (now["w"], now["h"]) == (was["w"], was["h"]), (was, now)
+        finally:
+            rig.ctl("fullscreen", 0)
+            desk.shut()
+
+
+def check_a_view_waits_for_what_it_scrolls(rig):
+    """How far down a window was is given back to it when what it shows is
+    slow to be read: two seconds with nothing there, and a heading alone
+    for two more."""
+    rig.probe("""(root.make('import QtQuick\\nimport qs.components\\nItem { property alias view: f; property alias back: b; Flickable { id: f; width: 100; height: 400; contentHeight: 0 } ScrollBack { id: b; target: f } }'), 1)""")
+    it = "root.made[root.made.length - 1]"
+    rig.probe("(%s.back.go(0.5), 1)" % it)
+    rig.settle(2)
+    rig.probe("(%s.view.contentHeight = 60, 1)" % it)
+    rig.settle(2)
+    rig.probe("(%s.view.contentHeight = 3000, 1)" % it)
+    rig.wait_probe(it + ".view.contentY", 1500, 3)
+    # there, and rested: it is yours to scroll
+    rig.wait_probe(it + ".back.wanted", 0, 5)
+
+
 def check_a_window_that_came_back_does_not_call(rig):
     """Hyprland marks a window that comes back without the keyboard as
     calling for you: the shell shows no mark for it, on the bar or the fuel
@@ -773,6 +1113,17 @@ def check_a_window_that_came_back_does_not_call(rig):
     and so does this one from then on."""
     marked = "Hyprland.workspaces.values.filter(w => w.urgent).map(w => w.id).sort()"
     calling = "Hyprland.workspaces.values.filter(w => Hypr.callsFrom(w)).map(w => w.id).sort()"
+    # as they are drawn: the bar's cell and the fuel map's card
+    cell = lambda n: rig.probe("root.find(root.frame('').contentItem, 'wsId', %d)?.urgent ?? null" % n)
+
+    def card(n):
+        rig.ipc("fuelmap", "open")
+        rig.wait_probe("root.fuelMap.item?.loaded ?? false", True, 5)
+        try:
+            return rig.wait_for(lambda: [rig.probe("root.find(root.fuelMap.item.contentItem, 'ws', %d)?.urgent ?? null" % n)], 5)[0]
+        finally:
+            rig.ipc("fuelmap", "close")
+            rig.wait_probe("FuelMap.open", False, 10)
     with _scene(rig):
         desk = Desk(rig)
         other = rig.ctl("client", 4, "foot", "a terminal", 999999)
@@ -792,9 +1143,11 @@ def check_a_window_that_came_back_does_not_call(rig):
             rig.ctl("urgent", desk.address("units"))
             rig.wait_probe(marked, [3])
             assert rig.probe(calling) == [], rig.probe(calling)
+            assert (cell(3), card(3)) == (False, False), "marked, as drawn on the bar and the fuel map: %s, %s" % (cell(3), card(3))
             rig.ctl("urgent", 5)
             rig.wait_probe(calling, [5])
             rig.wait_probe(marked, [3, 5])
+            assert (cell(5), card(5)) == (True, True), "not marked, as drawn"
             rig.ctl("workspace", 5)
             rig.wait_probe(marked, [3])
             # been to, it is a window like any other

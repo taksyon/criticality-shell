@@ -40,6 +40,8 @@ Drive it from another shell:
                                            as JSON)
     ./fake-hyprland.py ctl evals           (every `hyprctl eval` the shell
                                            sent, made or refused, as JSON)
+    ./fake-hyprland.py ctl asked           (how often each list was asked
+                                           for, as JSON: {"clients": 12})
     ./fake-hyprland.py ctl evaldelay SECONDS  (the eval that makes them is
                                            done that much later; 0 to stop)
     ./fake-hyprland.py ctl group ADDRESS on | off | into | outof
@@ -170,6 +172,8 @@ class Desktop:
         # every eval it was sent, taken or refused, in order (ctl evals):
         # what the shell told Hyprland, where the fake does not act on it
         self.said = []
+        # how often each of the lists (hyprctl clients ...) was asked for
+        self.asked = {}
         # seconds the eval that makes that rule waits before it is done
         # (ctl evaldelay); with ctl evalhold, it waits until ctl evalgo
         # (a minute at most) as well
@@ -661,6 +665,7 @@ def answer(req):
         if cmd == "status" and LUA:
             return json.dumps({"configProvider": "lua"})
         if cmd in table:
+            D.asked[cmd] = D.asked.get(cmd, 0) + 1
             return json.dumps(table[cmd]())
         return "unknown request"
 
@@ -819,6 +824,10 @@ def serve_control():
             elif what == "shapes":
                 D.shapes = args[1] == "on"
                 D.shapes_delay = float(args[2]) if len(args) > 2 else 0.0
+            elif what == "asked":
+                c.sendall(json.dumps(D.asked).encode())
+                c.close()
+                continue
             elif what == "evals":
                 c.sendall(json.dumps(D.said).encode())
                 c.close()

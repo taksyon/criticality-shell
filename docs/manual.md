@@ -1544,15 +1544,16 @@ What each shows again:
 
 | Window | What is there again |
 | --- | --- |
-| Fuel handling | both panes' folders and the row each was on, and which has the keys; not the terminal under them, whose shell went with the old one |
-| Procedures (the editor) | its files, tree and vty, whatever `editor.restore` says, and with `editor.recovery` the unsaved edits as they were, with no question; [in a process of its own](#the-editor-in-a-process-of-its-own) too |
-| Document control | the file, READ or EDIT, how far down, and what was typed and not saved (up to 256 KiB) |
+| Fuel handling | both panes' folders, the row each was on and its filter, and which has the keys; not the terminal under them, whose shell went with the old one |
+| Procedures (the editor) | its files, tree and vty, whatever `editor.restore` says, and with `editor.recovery` the unsaved edits as they were, with no question unless the file was changed on disk as well: then which to keep; [in a process of its own](#the-editor-in-a-process-of-its-own) too |
+| Assistant | its tab, the words typed on each tab, back in the box and never sent by themselves (up to 256 KiB), the desk's columns, and the editor beside the conversation with its unsaved edits; not what was attached to a message being written |
+| Document control | the file, READ or EDIT, how far down, and what was typed and not saved, all of it deleted too (up to 256 KiB) |
 | Channel check | the two sides, or the file and its revision, one column or two, and how far down |
 | Records room | the document, the page and how far into it, the fit, the zoom and the colours |
 | Settings | the section, the page, the search and how far down |
 | Graphing calculator | its sheet and view (in `grapher.json` as ever) |
 | Shift calendar | the day, and an entry being written |
-| Shift log | the page, its tab, the rack's tab and search, the order being changed or summed up, what was typed and not hung or logged, and how far down |
+| Shift log | the page, its tab, the rack's tab and search, the order being changed or summed up or its time being written, the log's entry being changed, what was typed and not hung or logged, and how far down |
 | Alarm history | the book, its filters and the entry read |
 | Processes | the order, the tree, the search and the process picked, if it still runs |
 | Effluent monitor | the tab, the order, the filters and what was picked |
@@ -1565,7 +1566,13 @@ What each shows again:
 | Bluetooth settings | the adapter, and whether nameless devices show; no scan is started |
 | Parameter display | its tab, live |
 
-Nothing you did is done again: no scan, commit, deletion or download.
+All of this is as it was at the moment the shell was told to go. After a
+crash or a kill it is as it was a third of a second before, and an unsaved
+edit in the editor two seconds. Something typed that was too long to be
+kept is said to be lost in a toast.
+
+Nothing you did is done again: no scan, commit, deletion or download, and
+no message sent.
 Nothing secret is kept (a passphrase, the address of a feed being typed).
 What is gone since, a file or a folder, is left out, and its window opens
 as it does with nothing to show. A window you shut stays shut.
@@ -4640,13 +4647,16 @@ as they are. The table:
 **Sessions and recovery.** With `editor.restore`, the next start reopens
 the last session's folder, files, tree and vty. With `editor.recovery`,
 unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
-type. A restart or a crash of the shell with the window open
+type (two seconds after the last change, and as the shell is stopped).
+A restart or a crash of the shell with the window open
 [brings it back](#windows-after-a-restart) with them as they were;
 otherwise the file comes back with them and the
 prompt offers KEEP (the edits stay, still unsaved) or DISCARD (back to the
 file on disk). A new file not saved yet (NEW FILE) is kept the same way.
 A file changed on disk while it has no edits here is read again; with
-edits, the prompt offers RELOAD or KEEP MINE. A save checks the file is
+edits, the prompt offers RELOAD or KEEP MINE, after a restart too if it
+changed before or during one: edits are never dropped for it unasked, and
+those of a file deleted meanwhile are there as a new file. A save checks the file is
 still what was read, so a change the editor wasn't told of (a network
 mount) brings up the same prompt rather than being overwritten. A file
 that grows past `editor.maxFileMiB` on disk isn't read back: it is
@@ -6672,9 +6682,14 @@ in the runtime directory and are gone after one. It holds:
 
 Each start writes a line with the kernel's boot id, the one
 `journalctl --list-boots` shows, and each end a stop line: on quitting, and
-on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell). If
-the session before never wrote its stop,
-the new one says so, when it last wrote, and whether the machine went down
+on SIGTERM, SIGINT or SIGHUP (how a logout or shutdown ends the shell). A
+shell told to go first writes what was waiting to be written, the state of
+its windows, the text typed that moment, a setting just changed, and logs
+how long that took: a few milliseconds with every window open. One that
+hangs is not waited for longer than a second and a half, and its log says
+that nothing could be written. A crash on the way out is still a stop:
+nothing starts the shell again. If the session before never wrote its
+stop, the new one says so, when it last wrote, and whether the machine went down
 with it (a new boot) or only the shell (killed or crashed).
 
 A shell that crashes is nearly always started again by Quickshell. It is not
@@ -6758,21 +6773,23 @@ HYPRLAND_INSTANCE_SIGNATURE=fake QML_IMPORT_PATH=$PWD/build/qml quickshell -p .
 HYPRLAND_INSTANCE_SIGNATURE=fake python3 tools/fake-hyprland.py ctl workspace 5
 ```
 
-The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>`,
-`title <text>`, `fullscreen 1|0 [<address>]` (with an address, that window
+The `ctl` commands are `workspace <n>`, `special <name>`, `urgent <n>|<address>`,
+`title <text>`, `submap <name>|reset`, `fullscreen 1|0 [<address>]` (with an address, that window
 alone), `layout <name>`, `client <workspace> <class>
 <title> [pid] [tiled] [new]` (one window more; prints its address; `new`:
 it takes the keyboard, as a new window does), `shut <address>` (that
 window closed), `where <address>`,
 and for a window by its address `place <address> <x> <y> [<w> <h>]` (a
 floating one dragged there), `float` and `pin <address> on|off|toggle`,
-and `focus <address>` (the window clicked); `rule` prints the window
+and `focus <address>` (the window clicked: raised too); `stack` prints the
+windows on view as they are drawn, the front one last, as JSON; `rule` prints the window
 rules the shell made to put its windows back after a restart (the last
 one, and all by app), and every
 eval that named one, as JSON; `evaldelay <seconds>` makes the eval that
 makes those rules answer that much later (0 for at once), and `evalhold`
 holds it after that too, until `evalgo` (a minute at most); `evals`
-prints every `hyprctl eval` it was sent, refused or not, as JSON;
+prints every `hyprctl eval` it was sent, refused or not, as JSON, and
+`asked` how often each of its lists was asked for;
 `group <address> on|off|into|outof` groups a window or takes it out, with
 Hyprland's event for it (`togglegroup`, `moveintogroup`, `moveoutofgroup`);
 `shapes on [<seconds>]` answers the shell's question whether hyprshapes
@@ -6904,11 +6921,23 @@ What is checked of the apps' windows, and where:
 | `check_windows_back.check_every_app_with_a_window_was_thought_of` | an app new in `ShellApps.qml` with a window and a title is in the check's list, or says it does not come back |
 | `check_windows_back.check_windows_come_back_showing_what_they_showed`, `..._after_a_kill` | folders, files, pages, filters, picks, half-written words and how far down, after a stop and after a kill; a directory's sizes with no new scan |
 | `check_windows_back.check_a_draft_in_the_reader_comes_back`, `check_the_editor_comes_back_with_an_unsaved_edit` | what was typed and not saved is there, still unsaved, and the file is as it was |
+| `check_windows_back.check_a_draft_deleted_whole_comes_back`, `check_a_draft_too_long_is_said_to_be_lost` | a reader's draft with all of the text deleted is one; one over 256 KiB is not kept, and a toast says so, once |
+| `check_windows_back.check_an_unsaved_edit_outlives_a_change_of_its_file` | a file changed on disk, or deleted, before or during the restart: the unsaved edits are back and which to keep is asked, till it is answered |
+| `check_windows_back.check_a_log_entry_being_changed_comes_back` | an entry of the shift log half changed, and the time a done order took |
 | `check_windows_back.check_what_is_gone_is_left_out` | the files deleted meanwhile: each window opens as with nothing to show, with no error and no toast |
 | `check_windows_back.check_nothing_secret_is_kept` | a passphrase and a feed's address being typed are in none of the kept files |
 | `check_windows_back.check_places_and_keyboard`, `check_places_with_the_classic_syntax` | floating, tiled and pinned on several workspaces: mapped where they were by one eval, with nothing sent after (sent back, in the classic syntax); the keyboard and the workspace in front as they were |
 | `check_windows_back.check_the_keyboard_stays_with_another_programs_window` | no window that comes back takes the keyboard from the terminal that had it, by the rule and with the rule late |
 | `check_windows_back.check_floating_windows_keep_their_order` | which floating window is over which, another program's among them |
+| `check_windows_back.check_windows_wait_for_the_bar_and_come_in_order` | no window before the bar is on the screen; then the workspace in front first, tiles from the left, floating ones from the lowest up |
+| `check_windows_back.check_a_title_like_a_stand_ins_is_no_stand_in` | another program's title with the stand-ins' mark is a window as any other, in the switcher, the finder and the fuel map, and nothing is polled for it; a true stand-in is in none of the three |
+| `check_windows_back.check_a_window_that_came_back_does_not_call` | one that comes back out of sight is not marked as calling, as the bar's cell and the fuel map's card draw it, till you have been to it |
+| `check_windows_back.check_a_resize_is_written_once`, `check_the_windows_place_is_asked_for_once_at_a_time` | sixty steps of a resize write the kept file once, after; a maximised size is not kept; Hyprland is asked for the places once every four seconds |
+| `check_windows_back.check_a_view_waits_for_what_it_scrolls` | how far down a view was is given back though its content comes seconds late |
+| `check_last_call.check_stopped_it_writes_what_waits` | typed and changed that very moment, then SIGTERM, SIGINT, SIGHUP, `Qt.quit()` or `crit-shell kill`: windows, editor and state files have it, the log has the stop, and no crash or fall is counted |
+| `check_last_call.check_a_stop_is_quick`, `check_a_stuck_shell_still_goes` | with every window open the shell is gone in well under 1.5 s; with its main thread stuck, in under 3 s and by the signal |
+| `check_last_call.check_a_crash_on_the_way_out_is_no_crash` | a crash while it writes what waits ends the shell: Quickshell starts no other |
+| `check_assistant.check_restart_restores_what_was_typed`, `check_restart_says_a_draft_was_too_long`, `check_restart_restores_the_editor_beside_the_conversation` | the words typed on each tab are back in the box and not sent; the editor beside them with its unsaved edit and no question, and the keys where they were |
 | `check_windows_back.check_setting_off_brings_only_the_assistant` | `windows.comeBack` off: the assistant's alone, and nothing kept of the others |
 | `check_windows_back.check_a_new_login_starts_with_none` | another Hyprland's name in the session file: no window comes, nor at the restart after |
 | `check_windows_back.check_not_a_third_time_after_two_falls` | killed twice just after its windows came back, the shell starts with none and says so; stopped, or up a while, it counts anew |
@@ -7465,6 +7494,7 @@ awkward at:
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
 | `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
+| `LastCall` | Said once as the shell is told to go (a signal, Quickshell's quit or kill), with every window still there, for whatever waits on a timer to be written; nothing of it runs in the signal handler, and a hung main thread is not waited for. |
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
 | `NetSockets` | The effluent monitor's reading: every TCP and UDP socket from the kernel's socket diagnostics (netlink `sock_diag`, as `ss` reads them), with TCP's byte counts, the owner of each of the user's own through `/proc/<pid>/fd`, and `/proc/net/dev`, read on a worker thread. |

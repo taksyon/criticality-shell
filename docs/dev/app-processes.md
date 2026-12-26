@@ -130,7 +130,8 @@ before the next core starts one. The plugin's `AppLine`
 
 SIGTERM and the end of the pipe are the same to an app: `CoreLink.ending`,
 where the root writes what waits (the editor's session and its recovery
-copies: `Procedures.settle`), then it quits. One still there
+copies: `Procedures.settle`), then it quits, at which `LastCall` is made as
+in the shell (native.md). One still there
 after `AppLine.GraceMs` is ended by a thread of its own, whatever its main
 thread is at. Only a SIGKILL of the app itself, or a crash, is sudden, and
 then the recovery copies are at most two seconds old.

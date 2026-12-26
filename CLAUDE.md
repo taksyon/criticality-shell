@@ -27,7 +27,7 @@ This page is the short map: read it, then go to the one page under
 
 | Path | What is there |
 |---|---|
-| `shell.qml` | The only root: the frame per screen, lazy loaders, one loader per app window |
+| `shell.qml` | The shell's root: the frame per screen, lazy loaders, one loader per app window (not the only root: `apps/`, and `hypr/standins/shell.qml`) |
 | `config/` | `Config` (shell.json, live), `Tokens` (sizes, type, motion), `Assets` |
 | `services/` | Singletons: state, system access, IPC handlers. Nothing drawn |
 | `components/` | Shared drawn parts: `Txt`, plates, keys, `Drive`, `Coast` |
@@ -37,7 +37,8 @@ This page is the short map: read it, then go to the one page under
 | `modules/rig/` | The test rig's probe |
 | `plugin/src/` | C++ types: what QML should not compute |
 | `helper/` | `crit-gpu-sampler.c`, a small privileged program the shell runs |
-| `hypr/`, `hyprland-plugin/` | The Lua the user's Hyprland config requires; the compositor plugin |
+| `hypr/` | The Lua the user's Hyprland config requires; the restart (`restart.sh`) with the stand-ins that hold the windows' places over it (`standins/`, a Quickshell of its own); its tests on a real Hyprland in a VM (`tests/`) |
+| `hyprland-plugin/` | The compositor plugin |
 | `nix/`, `packaging/` | The package (`nix/local.nix` is what is built), modules, Arch |
 | `tools/` | Generators, the three `check-*.py`, the rig (`tools/rig/`) |
 | `apps/` | Roots of apps that run as processes of their own (links, and stand-ins for the core's services): the editor's (`editor.ownProcess`), and the grapher's for the rig |

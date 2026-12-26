@@ -1260,7 +1260,8 @@ def restart_and_restore(rig, how, late=False):
         rig.ctl("float", old, "off")
         want = {"x": 140, "y": 90, "w": 640, "h": 520, "ws": "5", "wsId": 5, "floating": False, "pinned": False, "fw": 640, "fh": 520}
     # (another window has the keyboard by then: workspace 3 is gone to last)
-    want.update({"focus": False, "given": True, "open": True, "tab": "chat"})
+    # (nothing is typed, and no editor beside the conversation)
+    want.update({"focus": False, "given": True, "open": True, "tab": "chat", "bench": False, "pane": {"editing": False, "drafts": {}}})
     rig.wait_for(lambda: runtime_json(rig, WINDOW_FILE) == want, 10, what="the window's place in its file, last %s" % runtime_json(rig, WINDOW_FILE))
     # the plate out as well, on the other tab
     rig.ipc("assistant", "code")
@@ -1466,6 +1467,130 @@ def check_restart_restores_a_shut_assistant_shut(rig):
         # the tab last on show is kept with the conversations: a shut
         # window opens on it after a restart too
         assert rig.probe("[Assistant.lastTab, Assistant.windowTab]") == ["code", "code"]
+
+
+def _list_window(rig):
+    """The restarted shell's window in the fake Hyprland, the ones of the
+    shell before it gone from there."""
+    rig.wait_for(lambda: sway_window(rig), 25, what="the assistant's window back")
+    for address in getattr(rig, "_assistant_windows", []):
+        rig.ctl("shut", address)
+    rig._assistant_windows = []
+    return hypr_window(rig, 2)
+
+
+def check_restart_restores_what_was_typed(rig):
+    """The words typed on each tab of the window and not sent are each in
+    their tab's box after a restart, by SIGTERM the moment after a key and
+    by a kill; the box has the keys to go on with them, and nothing is sent
+    till you send it."""
+    with scene(rig):
+        asked = len(rig.claude_calls())
+        open_window(rig, "code")
+        keyboard_to(rig, "window")
+        typed(rig, "window", "words for code")
+        rig.ipc("assistant-window", "chat")
+        wait_pane(rig, "window", tab="chat")
+        rig.settle(0.8)
+        keyboard_to(rig, "window")
+        typed(rig, "window", "half a question")
+        rig.restart_shell("TERM")
+        _list_window(rig)
+        assert wait_pane(rig, "window", 15, tab="chat", draft="half a question")
+        rig.settle(1)
+        rig.restart_shell("KILL")
+        _list_window(rig)
+        assert wait_pane(rig, "window", 15, tab="chat", draft="half a question")
+        rig.ipc("assistant-window", "code")
+        assert wait_pane(rig, "window", tab="code", draft="words for code")
+        rig.settle(1.5)
+        assert rows(rig, "chat") == [] and rows(rig, "code") == []
+        assert len(rig.claude_calls()) == asked, "sent by itself: %s" % rig.claude_calls()[asked:]
+        # gone on with, and sent by you
+        rig.ipc("assistant-window", "chat")
+        wait_pane(rig, "window", tab="chat")
+        rig.wait_probe((PANE % "window") + ".draft()", "half a question", 5)
+        keyboard_to(rig, "window")
+        typed(rig, "window", " more")
+        rig.key("Return")
+        rig.wait_for(lambda: len(rows(rig, "chat")) == 2, 20, what="the reply")
+        assert [c["text"] for c in rig.claude_calls()[asked:]] == ["half a question more"]
+        # sent, it is no draft
+        rig.wait_probe("Assistant.chat.busy", False, 20)
+        rig.settle(0.8)
+        rig.restart_shell("TERM")
+        _list_window(rig)
+        assert wait_pane(rig, "window", 15, tab="chat", draft="")
+        rig.probe("((p, d) => { p.takeDraft(); for (const k of Object.keys(d)) delete d[k]; })(%s, %s.drafts)" % (PANE % "window", PANE % "window"))
+
+
+def check_restart_says_a_draft_was_too_long(rig):
+    """More typed than is kept (256 KiB) does not go in the window's file,
+    and a toast says so when the window is back."""
+    with scene(rig):
+        open_window(rig, "chat")
+        rig.probe("(%s.takes({ drafts: { chat: 'long '.repeat(60000) } }), 1)" % (PANE % "window"))
+        rig.settle(0.8)
+        assert len(json.dumps(runtime_json(rig, WINDOW_FILE))) < 5000
+        rig.restart_shell("TERM")
+        _list_window(rig)
+        wait_pane(rig, "window", 15, tab="chat", draft="")
+        rig.wait_probe("Toasts.toasts.map(t => t.title)", ["Draft not kept"], 5)
+        rig.ipc("toast", "clear")
+
+
+def check_restart_restores_the_editor_beside_the_conversation(rig):
+    """The window left open with the editor beside the conversation is back
+    with it, a file open in it and an edit of that moment unsaved, with no
+    question whether to keep it; the keys are where they were, in the box
+    or in the editor. Closed and opened again the window is without it."""
+    path = os.path.join(rig.home, "beside.txt")
+    with open(path, "w") as f:
+        f.write("one\ntwo\n")
+    held = "Procedures.seat !== null && Procedures.seat === Procedures.assistantSeat"
+    buf = "(b => [b?.path, b?.edit.text.split('\\n')[0], b?.doc.modified, b?.doc.recovered])(Procedures.pane?.buffer)"
+    with scene(rig):
+        try:
+            open_window(rig, "chat")
+            click_item(rig, "window", "objectName", "benchKey")
+            rig.wait_probe(held, True, 15)
+            rig.wait_probe("Procedures.pane !== null && Procedures.paneReady", True, 15)
+            # (over IPC it would open in the editor's own window)
+            rig.probe("(Procedures.pane.open(%s, -1, 0), 1)" % json.dumps(path))
+            rig.wait_probe("(b => [b?.path, b?.doc.status])(Procedures.pane.buffer)", [path, "ready"], 15)
+            assert rig.probe("[Assistant.windowBench, %s]" % held) == [True, True]
+            for engaged, text in ((True, "in the editor "), (False, "in the box ")):
+                if engaged:
+                    wx, wy = sway_window(rig)["rect"][:2]
+                    x, y = rig.probe("root.spot(Procedures.seat)")
+                    rig.click(round(wx + x), round(wy + y))
+                else:
+                    keyboard_to(rig, "window")
+                keys = "[%s.editorEngaged, Procedures.pane?.buffer?.edit.activeFocus ?? false]" % (KEEPER + ".window")
+                rig.wait_probe(keys, [engaged, engaged], 5)
+                rig.probe("(Procedures.pane.buffer.edit.insert(0, %s), 1)" % json.dumps(text))
+                first = rig.probe(buf)[1]
+                assert first.startswith(text)
+                rig.restart_shell("TERM")
+                _list_window(rig)
+                rig.wait_probe("Assistant.windowBench", True, 10)
+                rig.wait_probe(held, True, 15)
+                rig.wait_probe(buf, [path, first, True, False], 15)
+                rig.settle(1.2)
+                rig.wait_probe(keys, [engaged, engaged], 5)
+                # typed on where it was
+                rig.type("on")
+                rig.settle(0.5)
+                assert ("on" in rig.probe((PANE % "window") + ".draft()")) is not engaged
+                rig.probe("(%s.takeDraft(), 1)" % (PANE % "window"))
+            rig.ipc("assistant-window", "close")
+            rig.wait_for(lambda: sway_window(rig) is None, 10, what="the window to go")
+            forget(rig)
+            open_window(rig, "chat")
+            rig.settle(0.5)
+            assert rig.probe("Assistant.windowBench") is False
+        finally:
+            rig.probe("(Procedures.pane && [...Procedures.pane.buffers].forEach(() => Procedures.pane.closeBuffer(0, true)), 1)")
 
 
 def check_turned_off_while_open_still_comes_back(rig):
