@@ -1,0 +1,8 @@
+# packaging/criticality.portal
+# The shell as xdg-desktop-portal's file chooser. Nothing uses it for being
+# installed: portals.conf has to name it (docs/manual.md, "File picker"), and
+# UseIn is a desktop there isn't.
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.criticality
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=criticality;

@@ -56,7 +56,8 @@ from vptr import VirtualPointer  # noqa: E402
 # what the shell is made of: copied into the scratch dir at every start
 TREE = ["assets", "components", "config", "hypr", "modules", "services", "tools"]
 # the package is built again only when one of these changes
-PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt", "packaging/criticality-reader.desktop"]
+PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt", "packaging/criticality-reader.desktop",
+                  "packaging/criticality.portal", "packaging/criticality-portal.service.in"]
 # the programs a rig needs (nix/rig.nix lists the same)
 TOOLS = ["sway", "swaymsg", "grim", "wtype", "dbus-daemon", "dbus-send"]
 # and what the static checks use

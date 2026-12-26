@@ -24,6 +24,18 @@ add_subdirectory(plugin)
 add_executable(crit-gpu-sampler helper/crit-gpu-sampler.c)
 install(TARGETS crit-gpu-sampler RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
 
+# The file chooser portal: what answers for the shell while it is away
+# (started by D-Bus), and the two files that name it. Installed, it is used
+# by nobody until portals.conf says so.
+add_executable(crit-portal helper/crit-portal.cpp)
+target_compile_features(crit-portal PRIVATE cxx_std_20)
+target_link_libraries(crit-portal PRIVATE Qt6::Core Qt6::DBus)
+install(TARGETS crit-portal RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
+configure_file(packaging/criticality-portal.service.in org.freedesktop.impl.portal.desktop.criticality.service @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.freedesktop.impl.portal.desktop.criticality.service"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services")
+install(FILES packaging/criticality.portal DESTINATION "${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals")
+
 if(INSTALL_SHELL)
     # The shell's QML, compiled to bytecode: parsing it all took 0.8 s of a
     # 2 s start. plugin/src/compiledqml.h says how the units are found, and

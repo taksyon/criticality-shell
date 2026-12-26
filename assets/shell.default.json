@@ -490,7 +490,8 @@
     "files": {
         "inShell": false,
         "vimKeys": false,
-        "preview": true
+        "preview": true,
+        "portal": false
     },
     "editor": {
         "enabled": true,

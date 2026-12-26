@@ -85,6 +85,8 @@ ShellRoot {
         // touchpad's scroll factors are read from Hyprland
         NightLight.enabled;
         Scroll.layerFactor;
+        // other applications' file dialogs are answered from the start
+        FilePortal.serving;
         // whose sounds are heard is settled at the start (sounds.source)
         Sounds.on;
         // the on-screen keyboard's input method, bound from the start so it

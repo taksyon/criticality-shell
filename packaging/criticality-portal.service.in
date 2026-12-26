@@ -1,0 +1,6 @@
+# packaging/criticality-portal.service.in
+# D-Bus starts the relay when the shell doesn't have the name itself: it
+# passes the calls on to another backend (helper/crit-portal.cpp)
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.criticality
+Exec=@CMAKE_INSTALL_FULL_LIBEXECDIR@/crit-portal

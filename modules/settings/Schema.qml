@@ -819,7 +819,8 @@ QtObject {
                                 ck("drives.toast", "Toasts", "A toast as a drive comes in, and once it is safe to pull."),
                                 ck("files.inShell", "Shell file manager", "Open folders in the shell's own file manager (Fuel handling) rather than the desktop's."),
                                 ck("files.vimKeys", "Vim keys in the file manager", "h j k l, gg/G, / to search, yy dd p, v for a range, r to rename, a/A for a new file or folder, D to the trash, u to undo. Typing then no longer starts a search; the usual keys still work. F1 (or ?) lists them all."),
-                                ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away.")
+                                ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away."),
+                                ck("files.portal", "Other applications' file dialogs", "Answer the open and save dialogs of applications that go through xdg-desktop-portal with the shell's file picker. The portal has to be told too (filePortal.enable in the Home Manager or NixOS module, or portals.conf): the manual says how.")
                             ]
                         },
                         {

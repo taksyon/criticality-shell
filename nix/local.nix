@@ -20,6 +20,8 @@
       ../tools/gen-schemes.py
       ../docs/crit-shell.txt
       ../packaging/criticality-reader.desktop
+      ../packaging/criticality.portal
+      ../packaging/criticality-portal.service.in
     ];
   };
 }

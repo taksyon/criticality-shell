@@ -2013,6 +2013,13 @@ Singleton {
                 // (made by ffmpeg, kept under `~/.cache/criticality`). Its head
                 // folds it; `false` is folded, and reads nothing.
                 property bool preview: true
+                // Other applications' open and save dialogs in the shell's
+                // file picker, through xdg-desktop-portal. It needs the
+                // portal told as well, which the Home Manager and NixOS
+                // modules do (`filePortal.enable`): see [the
+                // manual](manual.md#other-applications-file-dialogs). With the
+                // shell stopped, or this off, they get another portal's.
+                property bool portal: false
             }
 
             // PROCEDURES: the text editor (modules/editor), in a window of its
