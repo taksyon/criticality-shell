@@ -23,6 +23,8 @@ ShellRoot {
     }
 
     PanelWindow {
+        // (the same one each time: which is the first in the list varies)
+        screen: [...Quickshell.screens].sort((a, b) => a.x - b.x)[0]
         WlrLayershell.namespace: "criticality-shell"
         anchors.top: true
         anchors.left: true
