@@ -35,7 +35,8 @@
 //              one, everything outside them all)
 //   text       click, type, Enter (Shift+Enter: a new line; Esc: drop it)
 //   textbox    drag out a box and type: the text wraps inside it, and the
-//              box grows down to hold what is typed. With `fill` the box
+//              box grows down to hold what is typed (up, at the foot of
+//              the picture, while there is room). With `fill` the box
 //              is the colour and its text black or white; else only the
 //              text is drawn. A click makes a box of one line. Keys as
 //              for text, and the arrows, Home, End and Delete too; its
@@ -153,6 +154,7 @@ public:
     // the picture is pulled (held inside the picture)
     Q_INVOKABLE void panBy(qreal dx, qreal dy);
 
+    // (while a text is typed, what was typed: redo() brings it back)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     // every mark off
@@ -314,7 +316,7 @@ private:
     // the dashed box round a mark in hand, and its handles
     void drawPicked(QPainter &p, const Mark &m, bool handles) const;
     // a text box widened and made tall enough for its text, away from the
-    // side `handle` moves (down, for none)
+    // side `handle` moves (down, for none), and moved to stay in the picture
     void grow(Mark &m, int handle) const;
     // the text box being typed in, as it was drawn or as tall as its text
     void fitLive();

@@ -194,6 +194,112 @@ def check_opens_again_with_either_text_tool(rig):
         _end(rig, mark, path)
 
 
+def check_the_foot_of_the_box_stays_in_the_picture(rig):
+    """Drawn near the foot of the picture, the box moves up as its text
+    needs more lines than there is room for under it, so that every line
+    is seen and saved, and comes down again as the lines go; one drawn out
+    past the foot ends at it. Taller than the picture, it starts at the
+    top."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    foot = dark.SIZE[1]
+    try:
+        red = dark._palette(rig)[0]
+        _take(rig, "shift+t", "textbox")
+        rig.drag(desk.at((60, 345)), desk.at((200, 385)))
+        rig.wait_probe(DESK + ".typing", True)
+        drawn = _box(rig)
+        rig.type(WORDS)
+        rig.wait_for(lambda: _typed(rig) == WORDS, 5, what="the words typed")
+        at = _box(rig)
+        assert at[3] - at[1] > foot - drawn[1] + 5, "the words fit under it: nothing is checked (%r)" % (at,)
+        assert at[3] <= foot + 0.01, "the box runs past the picture's foot (%d): %r" % (foot, at)
+        assert abs(at[3] - foot) < 0.01 and at[0] == drawn[0], "it moved further than it had to: %r" % (at,)
+        rig.key(*["BackSpace"] * (len(WORDS) - 3))
+        rig.wait_for(lambda: _typed(rig) == WORDS[:3], 5, what="most of it taken out again")
+        assert _box(rig) == drawn, "with one line it is not where it was drawn: %r, not %r" % (_box(rig), drawn)
+        rig.type(WORDS[3:])
+        rig.key("Return")
+        rig.wait_probe(DESK + ".typing", False)
+        # its last line is on the picture (clear of the frame's corner marks)
+        dark._wait_colour(desk, ((at[0], foot - 24), (at[2], foot - 4)), red, 20, "the last line of it")
+        # drawn from above the foot to well past it
+        rig.drag(desk.at((330, 340)), desk.at((420, foot + 30)))
+        rig.wait_probe(DESK + ".typing", True)
+        at = _box(rig)
+        assert abs(at[3] - foot) < 0.01 and abs(at[1] - 340) <= 3, "drawn out past the foot: %r" % (at,)
+        many = " ".join([WORDS] * 6)
+        rig.type(many)
+        rig.wait_for(lambda: _typed(rig) == many, 20, what="many words typed")
+        at = _box(rig)
+        assert at[3] - at[1] > foot, "all of it fits the picture: nothing is checked (%r)" % (at,)
+        assert abs(at[1]) < 0.01, "taller than the picture, it does not start at its top: %r" % (at,)
+        rig.key("Escape")
+    finally:
+        _end(rig, mark, path)
+
+
+def check_undo_while_typing_can_be_taken_back(rig):
+    """Ctrl+Z while a text is typed takes it off, and Ctrl+Y brings it
+    back, with either text tool and for a placed text opened again (which
+    goes back to how it was). With nothing typed it only ends the typing:
+    no earlier change is undone by it."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    ends = lambda what: (rig.key("ctrl+z"), rig.wait_for(lambda: rig.probe(DESK + ".typing") is False, 5, what=what))  # noqa: E731
+
+    def opened(at, want):
+        rig.click(*desk.at(at))
+        rig.wait_for(lambda: _typed(rig) == want, 5, what="the text opened again as %r (%r)" % (want, _typed(rig)))
+
+    try:
+        red = dark._palette(rig)[0]
+        for key, tool, spot, on in (("shift+t", "textbox", (BOX[0], (260, 160)), (70, 72)), ("t", "text", ((60, 285), (360, 315)), (70, 300))):
+            _take(rig, key, tool)
+            if tool == "textbox":
+                rig.drag(desk.at(BOX[0]), desk.at(BOX[1]))
+            else:
+                rig.click(*desk.at((60, 300)))
+            rig.wait_probe(DESK + ".typing", True)
+            rig.type(WORDS)
+            rig.wait_for(lambda: _typed(rig) == WORDS, 5, what="the words typed")
+            ends("Ctrl+Z to end the typing (%s)" % tool)
+            dark._wait_gone(desk, spot, red, "Ctrl+Z to take the text off (%s)" % tool, most=0)
+            assert rig.probe(DESK + ".canRedo") is True, "nothing to bring back after Ctrl+Z while typing (%s)" % tool
+            rig.key("ctrl+y")
+            dark._wait_colour(desk, spot, red, 100, "Ctrl+Y to bring the text back (%s)" % tool)
+            # opened again and nothing changed: only the typing ends
+            opened(on, WORDS)
+            ends("Ctrl+Z to end the typing of a text not changed")
+            dark._wait_colour(desk, spot, red, 100, "the text as it was (%s)" % tool)
+            # and changed: on to the change and back from it
+            opened(on, WORDS)
+            rig.key("BackSpace" if tool == "text" else "Delete")
+            rig.wait_for(lambda: len(_typed(rig)) == len(WORDS) - 1, 5, what="one letter less")
+            less = _typed(rig)
+            ends("Ctrl+Z to end the typing of a changed text")
+            rig.key("ctrl+y")
+            rig.wait_probe(DESK + ".canRedo", False)
+            opened(on, less)
+            rig.key("Escape")
+            rig.wait_probe(DESK + ".typing", False)
+            rig.key("ctrl+z")
+            rig.settle(0.3)
+            opened(on, WORDS)
+            rig.key("Escape")
+            rig.wait_probe(DESK + ".typing", False)
+        # a new box with nothing in it: the texts already there stay
+        _take(rig, "shift+t", "textbox")
+        rig.drag(desk.at((330, 200)), desk.at((430, 240)))
+        rig.wait_probe(DESK + ".typing", True)
+        revision = rig.probe(DESK + ".revision")
+        ends("Ctrl+Z in an empty box")
+        assert rig.probe(DESK + ".revision") == revision, "an empty box's Ctrl+Z undid something else"
+        dark._wait_colour(desk, spot, red, 100, "the texts still there")
+    finally:
+        _end(rig, mark, path)
+
+
 def check_fill_and_the_rest_of_the_desk(rig):
     """FILL makes the box the colour in hand and its letters read on it,
     while it is typed in and after; a colour, a weight, a move, a side

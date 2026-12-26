@@ -1111,8 +1111,16 @@ void Retouch::grow(Mark &m, int handle) const
     if (box.width() < wide)
         handle & Left ? box.setLeft(box.right() - wide) : box.setRight(box.left() + wide);
     const qreal tall = TextBox::heightFor({m.text, m_fontFamily, m.width}, box.width());
-    if (box.height() < tall)
+    if (box.height() < tall) {
         handle & Top ? box.setTop(box.bottom() - tall) : box.setBottom(box.top() + tall);
+        // (kept in the picture while there is room on its other side: a
+        // line past the edge is neither seen nor saved)
+        const QRectF keep(m_crop);
+        if (box.bottom() > keep.bottom())
+            box.translate(0, -std::min(box.bottom() - keep.bottom(), std::max<qreal>(0, box.top() - keep.top())));
+        else if (box.top() < keep.top())
+            box.translate(0, std::min(keep.top() - box.top(), keep.bottom() - box.bottom()));
+    }
     m.points = {box.topLeft(), box.bottomRight()};
 }
 
@@ -1446,8 +1454,14 @@ void Retouch::setTyping(bool typing)
 void Retouch::undo()
 {
     if (m_typing) {
-        cancel();
-        return;
+        // The text is kept first, as a change like any other, and that
+        // taken back: redo has it still. With nothing typed there is no
+        // change, and only the typing ends. (A text opened again has its
+        // change on the list already.)
+        const qsizetype before = m_past.size() - (m_reopened >= 0 ? 1 : 0);
+        commit();
+        if (m_past.size() <= before)
+            return;
     }
     if (m_past.isEmpty())
         return;
@@ -1898,6 +1912,9 @@ void Retouch::release(qreal x, qreal y, bool constrain)
         // drawn: now it is typed in. (A click is a box of one line, as
         // wide as there is room for)
         m_boxDrawn = coreOf(m_live);
+        // (dragged out past the picture's edge, it ends at it)
+        if (const QRectF seen = m_boxDrawn & QRectF(m_crop); !seen.isEmpty())
+            m_boxDrawn = seen;
         if (std::max(m_boxDrawn.width(), m_boxDrawn.height()) < 4 * m_density)
             m_boxDrawn.setWidth(std::min(14 * m_live.width, m_crop.right() + 1 - m_boxDrawn.left()));
         m_caret = 0;

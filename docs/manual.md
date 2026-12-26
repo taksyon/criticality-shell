@@ -6157,12 +6157,14 @@ click it with the text tool, double-click it with the select tool, or pick
 it up and press Enter. The cursor is at its end: Backspace takes letters
 off, typing adds them, and a colour or weight key changes the whole text.
 Enter keeps it as one change for Ctrl+Z, Esc puts it back as it was, and
-emptying it takes it off.
+emptying it takes it off. Ctrl+Z while you type takes the text off (or puts
+it back as it was), and Ctrl+Y brings back what you had typed.
 
 **The text box** (Shift+T, or the dotted square with Aa in it, next to the
 text tool). Drag out a box and type: the text wraps inside it, and the box
-grows down to hold it all. A plain click makes a box of one line. With FILL
-off only the text is drawn; with FILL lit the box is filled with the colour
+grows down to hold it all; at the foot of the picture it moves up instead,
+as long as there is room above. A plain click makes a box of one line. With
+FILL off only the text is drawn; with FILL lit the box is filled with the colour
 in hand and its text is black or white, whichever reads on it (the FILL key
 goes for the box you are typing in, too). Enter keeps it, Shift+Enter starts
 a new line, Esc drops it, and in a box the arrows, Home, End, Delete and a
