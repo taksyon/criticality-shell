@@ -15,8 +15,9 @@ Singleton {
         CoreLink.tell("toast", {
             title: title,
             // (no more than a toast can show, and never more than a message
-            // can hold: a language server's error can be pages)
-            message: String(message ?? "").slice(0, 4000),
+            // can hold: a language server's error can be pages. Not half an
+            // emoji at the cut: it can't be encoded, and nothing would go)
+            message: String(message ?? "").slice(0, 4000).replace(/[\uD800-\uDBFF]$/, ""),
             icon: icon ?? "",
             level: level ?? "",
             timeout: timeout ?? -1,
