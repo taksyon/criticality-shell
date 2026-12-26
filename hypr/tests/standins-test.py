@@ -499,6 +499,37 @@ def s_under():
         clear()
 
 
+def s_many():
+    """Twenty floating windows, eight of them the shell's: Hyprland stops
+    what an event has it do after 50 ms, and it is to be done long before."""
+    mine = [f"Float {c}" for c in "ABCDEFGH"]
+    windows(*[{"title": t, "w": 240, "h": 180} for t in mine])
+    term("One"); shell(); [find(t) for t in mine]; term("Two")
+    others = [f"Float-{i}" for i in range(12)]
+    for t in others:
+        term(t)
+    every = [t for pair in zip(others, mine + [None] * 4) for t in pair if t]
+    for i, t in enumerate(every):
+        dsp(f"window.resize({{ window = {addr(t)}, x = 240, y = 180 }})")
+        dsp(f"window.move({{ window = {addr(t)}, x = {30 + 45 * i}, y = {40 + 25 * i} }})")
+    for full in (False, True):
+        for t in every:
+            dsp(f'window.alter_zorder({{ mode = "top", window = {addr(t)} }})')
+        focus("Two")
+        if full:
+            dsp(f'window.fullscreen({{ mode = "fullscreen", window = {addr("Two")} }})')
+        time.sleep(1.5)
+        name = "many-hidden" if full else "many"
+        before = state(); z = order(); f = fronts()
+        lua("_G.longest = 0; _G.on_ = _G.on_ or hl.on; hl.on = function(e, f) return _G.on_(e, function(...) local t = os.clock(); f(...); _G.longest = math.max(_G.longest, os.clock() - t) end) end")
+        r = restart(name, screen=False)
+        check(f"{name}.same-after", state() == before, (before, state()))
+        check(f"{name}.same-order", order() == z, (z, order()))
+        check(f"{name}.same-ones-in-front", not full or {k: v for k, v in fronts().items() if k != "Two"} == {k: v for k, v in f.items() if k != "Two"}, (f, fronts()))
+        took = ctl("repl 'return _G.longest * 1000'").strip()
+        check(f"{name}.quick", 0 < float(took) < 25, f"the longest took {took} ms")
+
+
 def s_again():
     """A second restart just after the first, whose stand-ins are up yet."""
     windows({"title": "Assistant"}, {"title": "Files", "color": "#502010"})
@@ -658,8 +689,13 @@ def s_plain():
     term("One"); shell(); find("Assistant"); term("Two"); focus("Assistant"); time.sleep(1.5)
     before = state()
     # twice at once
-    r = restart("twice", during=lambda t0: bg("crit-shell-restart"), screen=False)
-    time.sleep(4)
+    def second(t0):
+        # (it waits for the first one's stand-ins, then puts up its own)
+        bg(f"{SLOW} crit-shell-restart; touch /tmp/q/second")
+        machine.wait_until_succeeds("test -e /tmp/q/second", timeout=60)
+
+    r = restart("twice", during=second, screen=False)
+    still("twice", r, ["One", "Two", "Assistant"], seen=False)
     find("Assistant")
     check("twice.one-shell", len(alice("crit-shell list --all", False).split("Shell ID: criticality\n")) == 2, alice("crit-shell list --all", False))
     check("twice.no-standin-left", not standins(), standins())

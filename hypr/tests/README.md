@@ -39,6 +39,7 @@ handful of px of blur aside).
 | `float` | floating ones between other programs', one pinned: the order too |
 | `full` | fullscreen, maximised, a floating one fullscreen |
 | `under` | under another program's fullscreen or maximised window, with floating ones hidden there and over it; on another workspace; the shell's own fullscreen with a terminal over it |
+| `many` | eight floating ones among twelve others, in sight and hidden: the order, and how long an event takes |
 | `spaces` | other and special workspaces, a named one, a second monitor |
 | `group` | in a group: in front, behind, in a locked one, in one that floats |
 | `pseudo` | a pseudotiled window |
