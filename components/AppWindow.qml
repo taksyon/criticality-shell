@@ -103,6 +103,11 @@ FloatingWindow {
     // the cut-corner plate the window is drawn as (a Panel's `plate`),
     // whose outline it takes with the plugin; null: a rectangle
     property CutBox shapePlate: null
+    // It opens in a solid colour and goes clear round the plate once the
+    // plugin has its shape. A surface asked for as solid can never do that:
+    // Hyprland then draws the clear part black, so ask for one that can.
+    // (Fixed once the window is made, so by what does not change.)
+    surfaceFormat.opaque: !(Hypr.available && shapePlate)
     readonly property WindowShape shape: shaper
 
     WindowShape {

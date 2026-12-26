@@ -282,6 +282,19 @@ def check_plate_stays_opaque_with_transparency(rig):
         rig.ipc("instruments", "close")
 
 
+def check_a_plate_window_can_go_clear(rig):
+    """A plate window opens solid and goes clear round its plate later,
+    which only a surface asked for as not solid can do (Quickshell fixes it
+    when the window is made; Hyprland draws the clear part of a solid one
+    black)."""
+    _open(rig, "Instruments.archiveOpen = true", TITLE, ARCHIVE)
+    try:
+        assert rig.probe(ARCHIVE + ".surfaceFormat.opaque") is False
+        assert "Cannot set window surface format" not in rig.log()
+    finally:
+        rig.ipc("instruments", "close")
+
+
 def check_asking_again_never_reads_as_no_plugin(rig):
     """The plugin there (the fake answers the shell's question "ok", a
     second late): asked again while an answer is out, as a setting and a
