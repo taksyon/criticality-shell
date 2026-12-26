@@ -83,6 +83,12 @@ class DirModel : public QAbstractListModel
     Q_PROPERTY(bool foldersFirst READ foldersFirst WRITE setFoldersFirst NOTIFY optionsChanged)
     // only names holding this, whatever the case
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY optionsChanged)
+    // only files of these kinds (folders always): name patterns ("*.png",
+    // whatever the case) and MIME types ("text/plain", "image/*"); empty for
+    // every file. The file picker's (modules/picker)
+    Q_PROPERTY(QStringList kinds READ kinds WRITE setKinds NOTIFY optionsChanged)
+    // folders alone, no files
+    Q_PROPERTY(bool foldersOnly READ foldersOnly WRITE setFoldersOnly NOTIFY optionsChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString error READ error NOTIFY statusChanged)
     Q_PROPERTY(QString nearest READ nearest NOTIFY statusChanged)
@@ -138,6 +144,10 @@ public:
     void setFoldersFirst(bool v);
     QString filter() const { return m_filter; }
     void setFilter(const QString &v);
+    QStringList kinds() const { return m_kinds; }
+    void setKinds(const QStringList &v);
+    bool foldersOnly() const { return m_foldersOnly; }
+    void setFoldersOnly(bool v);
     QString status() const { return m_status; }
     QString error() const { return m_error; }
     QString nearest() const { return m_nearest; }
@@ -156,6 +166,9 @@ public:
     // is the name taken, hidden or filtered out or not
     Q_INVOKABLE bool has(const QString &name) const;
     Q_INVOKABLE QStringList paths() const;
+    // would `kinds` and `foldersOnly` list this name (by the name alone):
+    // for what a search of the folders under this one found
+    Q_INVOKABLE bool takes(const QString &name, bool dir) const;
     // { files, folders, bytes } of the rows with these paths
     Q_INVOKABLE QVariantMap tally(const QStringList &paths) const;
     // names beginning with prefix, whatever the case: for completing a
@@ -201,6 +214,8 @@ private:
     bool m_reversed = false;
     bool m_foldersFirst = true;
     QString m_filter;
+    QStringList m_kinds;
+    bool m_foldersOnly = false;
     QString m_status = QStringLiteral("ready");
     QString m_error;
     QString m_nearest;

@@ -5,7 +5,9 @@
 #include "fileutil.h"
 
 #include <QCollator>
+#include <QMimeDatabase>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSet>
 #include <QThreadPool>
 
@@ -49,6 +51,8 @@ struct Request
     bool reversed;
     bool foldersFirst;
     QString filter;
+    QStringList kinds;
+    bool foldersOnly;
     std::shared_ptr<DirModel::Shared> shared;
 };
 
@@ -84,6 +88,64 @@ void fill(DirEntry &e, int dirfd, const char *name)
     e.size = e.dir ? 0 : st.st_size;
     e.mtime = st.st_mtime;
 }
+
+// What `kinds` lets through: a file whose name one of the patterns matches,
+// or whose MIME type is (or is a kind of) one of the types.
+class KindMatch
+{
+public:
+    explicit KindMatch(const QStringList &kinds)
+    {
+        for (const QString &k : kinds) {
+            if (k == QLatin1String("*") || k == QLatin1String("*/*") || k == QLatin1String("application/octet-stream")) {
+                m_any = true;
+            } else if (k.contains(u'/')) {
+                m_types.append(k.toLower());
+            } else if (!k.isEmpty()) {
+                m_names.append(QRegularExpression(QRegularExpression::wildcardToRegularExpression(k, QRegularExpression::NonPathWildcardConversion),
+                    QRegularExpression::CaseInsensitiveOption));
+            }
+        }
+        m_any = m_any || (m_types.isEmpty() && m_names.isEmpty());
+    }
+
+    // path: read for its first bytes where the name says no type (a script
+    // or a README with no ending); "" to go by the name alone
+    bool operator()(const QString &name, const QString &path) const
+    {
+        if (m_any)
+            return true;
+        for (const QRegularExpression &re : m_names)
+            if (re.match(name).hasMatch())
+                return true;
+        if (m_types.isEmpty())
+            return false;
+        QMimeType t = m_db.mimeTypeForFile(name, QMimeDatabase::MatchExtension);
+        if (t.isDefault() && !path.isEmpty())
+            t = m_db.mimeTypeForFile(path, QMimeDatabase::MatchContent);
+        for (const QString &want : m_types) {
+            if (!want.endsWith(QLatin1String("/*"))) {
+                if (t.inherits(want))
+                    return true;
+                continue;
+            }
+            const QString group = want.chopped(1);
+            if (t.name().startsWith(group))
+                return true;
+            // (an SVG is a kind of XML, and so of text)
+            const QStringList above = t.allAncestors();
+            if (std::any_of(above.begin(), above.end(), [&](const QString &a) { return a.startsWith(group); }))
+                return true;
+        }
+        return false;
+    }
+
+private:
+    bool m_any = false;
+    QStringList m_types;
+    QList<QRegularExpression> m_names;
+    QMimeDatabase m_db;
+};
 
 // the status for an errno from opendir
 QString statusOf(int err)
@@ -182,6 +244,7 @@ void arrange(const Request &rq, DirModel::Result &out)
 {
     const QList<DirEntry> &all = out.all;
     const QString needle = rq.filter.toLower();
+    const KindMatch wanted(rq.kinds);
     std::vector<int> idx;
     idx.reserve(all.size());
     for (int i = 0; i < all.size(); i++) {
@@ -190,6 +253,14 @@ void arrange(const Request &rq, DirModel::Result &out)
             continue;
         if (!needle.isEmpty() && !shown(e.name).toLower().contains(needle))
             continue;
+        if (!e.dir) {
+            if (rq.foldersOnly)
+                continue;
+            // (only a plain file is opened to see what it holds, and none
+            // once this answer is no longer wanted)
+            if (!wanted(shown(e.name), e.special || e.broken || rq.shared->cancel ? QString() : e.path))
+                continue;
+        }
         idx.push_back(i);
     }
     QCollator coll;
@@ -488,6 +559,31 @@ void DirModel::setFilter(const QString &v)
     request(false);
 }
 
+void DirModel::setKinds(const QStringList &v)
+{
+    if (v == m_kinds)
+        return;
+    m_kinds = v;
+    m_resetNext = true;
+    Q_EMIT optionsChanged();
+    request(false);
+}
+
+void DirModel::setFoldersOnly(bool v)
+{
+    if (v == m_foldersOnly)
+        return;
+    m_foldersOnly = v;
+    m_resetNext = true;
+    Q_EMIT optionsChanged();
+    request(false);
+}
+
+bool DirModel::takes(const QString &name, bool dir) const
+{
+    return dir || (!m_foldersOnly && KindMatch(m_kinds)(name, QString()));
+}
+
 void DirModel::refresh()
 {
     if (!m_path.isEmpty())
@@ -506,7 +602,7 @@ void DirModel::request(bool reread)
     if (!reread && m_shownPath != m_path)
         reread = true;
     m_shared = std::make_shared<Shared>();
-    Request rq{++m_gen, reread, m_path, reread ? QList<DirEntry>() : m_all, m_hidden, m_sortBy, m_reversed, m_foldersFirst, m_filter, m_shared};
+    Request rq{++m_gen, reread, m_path, reread ? QList<DirEntry>() : m_all, m_hidden, m_sortBy, m_reversed, m_foldersFirst, m_filter, m_kinds, m_foldersOnly, m_shared};
     if (!m_working) {
         m_working = true;
         Q_EMIT workingChanged();

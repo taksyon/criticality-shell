@@ -28,6 +28,10 @@ QtObject {
 
     // FilesPane: here/there, ask(), the prompts and panels
     required property var win
+    // the ids of the only ones there are (the file picker's few); empty:
+    // all of them
+    property var only: []
+    readonly property var table: only.length > 0 ? all.filter(a => only.includes(a.id)) : all
 
     readonly property bool vim: Config.files.vimKeys
 
@@ -767,7 +771,7 @@ QtObject {
     ]
 
     function byId(id: string): var {
-        return all.find(a => a.id === id);
+        return table.find(a => a.id === id);
     }
     function offered(a: var, c: var): bool {
         return a.where.includes(c.kind) && (!a.shown || a.shown(c));
@@ -796,7 +800,7 @@ QtObject {
         const out = [];
         const subs = {};
         let group = "";
-        for (const a of all) {
+        for (const a of table) {
             if (!offered(a, c))
                 continue;
             if (group !== "" && a.group !== group && out.length > 0 && out[out.length - 1] !== "-")
@@ -894,7 +898,7 @@ QtObject {
         const mods = event.modifiers & (Qt.ControlModifier | Qt.AltModifier);
         if (vim) {
             // Ctrl+D / Ctrl+U, vim's half pages
-            for (const a of all)
+            for (const a of table)
                 if (a.vim && a.vim.startsWith("Ctrl+") && matches(a.vim, event)) {
                     pending = "";
                     return tryRun(a);
@@ -902,14 +906,14 @@ QtObject {
             const t = event.text;
             if (!mods && t.length === 1 && t > " ") {
                 const cand = pending + t;
-                const hits = all.filter(a => a.vim === cand);
+                const hits = table.filter(a => a.vim === cand);
                 for (const a of hits)
                     if (tryRun(a)) {
                         pending = "";
                         chord.stop();
                         return true;
                     }
-                if (all.some(a => a.vim && a.vim.length > cand.length && a.vim.startsWith(cand))) {
+                if (table.some(a => a.vim && a.vim.length > cand.length && a.vim.startsWith(cand))) {
                     pending = cand;
                     chord.restart();
                     return true;
@@ -920,7 +924,7 @@ QtObject {
                 return true;
             }
         }
-        for (const a of all) {
+        for (const a of table) {
             if (["down", "up", "first", "last", "halfDown", "halfUp"].includes(a.id))
                 continue;
             if (matches(a.key, event) || matches(a.also, event)) {
@@ -946,7 +950,7 @@ QtObject {
         };
         const out = [];
         let head = "";
-        for (const a of all) {
+        for (const a of table) {
             if (!a.key && !a.vim)
                 continue;
             if (!root.vim && !a.key)

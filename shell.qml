@@ -39,6 +39,7 @@ import qs.modules.processes
 import qs.modules.radios
 import qs.modules.reader
 import qs.modules.pdf
+import qs.modules.picker
 import qs.modules.settings
 import qs.modules.shiftlog
 import qs.modules.storage
@@ -233,6 +234,13 @@ ShellRoot {
             // (the loader its parent: it is kept as long as the loader)
             component: Qt.createComponent(modelData.window.replace(/\.\w+$/, ""), modelData.window.replace(/^.*\./, ""), Component.PreferSynchronous, loader)
         }
+    }
+
+    // the file picker: a window for each thing asked of it
+    Variants {
+        model: FilePicker.requests
+
+        PickerWindow {}
     }
 
     // the tool rack's QR, ruler, magnifier and archive windows

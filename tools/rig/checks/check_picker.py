@@ -1,0 +1,293 @@
+# tools/rig/checks/check_picker.py
+"""The file picker (services/FilePicker.qml, modules/picker): asked for
+one file, several, a folder or a place to save, it answers once with what
+was picked, and once with a cancel when it is cancelled, its window is
+closed, the same asker asks again or the asker goes away; it lists only the
+kinds wanted, remembers the last folder by caller, keeps the ending of a
+name, asks before a file is replaced and makes a folder."""
+
+import json
+import os
+import shutil
+
+RIG = {"group": "picker", "timeout": 240}
+
+TITLE = "File picker"
+WIN = "Zoom.open['%s']" % TITLE
+TOP = "(%s?.zoomStage ?? null)" % WIN
+PANE = "root.find(%s, 'objectName', 'pickerPane')" % TOP
+
+
+def item(name):
+    return "root.find(%s, 'objectName', %s)" % (TOP, json.dumps(name))
+
+
+class Asker:
+    """Something in the shell that asks: an object with the answers it got."""
+
+    def __init__(self, rig):
+        self.rig = rig
+        rig.probe("root.make('import QtQuick; import qs.services; QtObject { property var got: []; property int ticket: 0;"
+                  " function ask(w) { w.owner = this; ticket = FilePicker.ask(w, a => got = got.concat([a])); return ticket; } }') && 0")
+        self.at = rig.probe("root.made.length - 1")
+        self.me = "root.made[%d]" % self.at
+
+    def ask(self, **what):
+        n = self.rig.probe("%s.got.length" % self.me)
+        ticket = self.rig.probe("%s.ask(%s)" % (self.me, json.dumps(what)))
+        assert self.rig.probe("%s.got.length" % self.me) == n, "answered before ask() returned"
+        up(self.rig)
+        return ticket
+
+    def got(self):
+        return self.rig.probe(self.me + ".got")
+
+    def answer(self, n):
+        """The nth answer (from 1), and no more than that."""
+        self.rig.wait_probe("%s.got.length" % self.me, n, 8)
+        gone(self.rig)
+        return self.got()[-1]
+
+
+def rects(rig):
+    return [w["rect"] for w in rig.windows() if w["title"] == TITLE]
+
+
+def up(rig):
+    rig.wait_for(lambda: len(rects(rig)) == 1, 10, what="the picker's window")
+    rig.wait_probe("%s?.model.status ?? ''" % PANE, "ready", 10)
+    rig.settle(0.4)
+
+
+def gone(rig):
+    rig.wait_for(lambda: not rects(rig), 10, what="the picker's window to go")
+    assert rig.probe("FilePicker.requests.length") == 0
+
+
+def press(rig, name):
+    """A click on one of the window's keys, by its objectName."""
+    at = rig.wait_for(lambda: rig.probe("root.spot(%s)" % item(name)), 5, what=name)
+    x, y = rects(rig)[0][:2]
+    rig.click(round(x + at[0]), round(y + at[1]))
+
+
+def row(rig, path, modifiers=""):
+    """Where the row of `path` is on the screen."""
+    at = rig.wait_for(lambda: rig.probe(
+        "(p => { const it = p.view.itemAtIndex(p.model.indexOfPath(%s)); return it ? root.spot(it) : null; })(%s)" % (json.dumps(path), PANE)), 5, what="the row of " + path)
+    x, y = rects(rig)[0][:2]
+    return round(x + at[0]), round(y + at[1])
+
+
+def chord_type(rig, mods, key, text):
+    """A chord that opens a field of the file pane, its text and Return, all
+    in one wtype run: between two runs the window has no keyboard, and those
+    fields go when they lose it."""
+    args = []
+    for m in mods:
+        args += ["-M", m, "-s", "25"]
+    args += ["-k", key]
+    for m in reversed(mods):
+        args += ["-s", "25", "-m", m]
+    rig._wtype(args + ["-s", "250", "-d", "15", text, "-s", "80", "-k", "Return"])
+
+
+def names(rig):
+    return [os.path.basename(p) for p in rig.probe(PANE + ".model.paths()")]
+
+
+def folder(rig):
+    """~/Pictures/pick, made anew: two pictures, a script with no ending, a
+    note and two folders."""
+    d = os.path.join(rig.probe("Files.home"), "Pictures", "pick")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, "sub"))
+    os.makedirs(os.path.join(d, "other"))
+    for name, text in (("a.png", "a"), ("B.PNG", "b"), ("note.txt", "words\n"), ("run", "#!/bin/sh\necho hi\n")):
+        with open(os.path.join(d, name), "w") as f:
+            f.write(text)
+    return d
+
+
+def check_picker_open_one_and_several(rig):
+    """Only the kinds wanted are listed (by ending whatever the case, or by
+    MIME type, a file with no ending by what is in it); Enter takes the file
+    under the cursor; with several wanted Space marks and Enter takes them
+    all; "Any file" lists the rest; the path of a file can be typed."""
+    mark = rig.mark()
+    d = folder(rig)
+    asker = Asker(rig)
+    asker.ask(caller="rig-open", folder=d, kinds=["png"])
+    assert sorted(names(rig)) == ["B.PNG", "a.png", "other", "sub"], names(rig)
+    rig.click(*row(rig, os.path.join(d, "a.png")))
+    rig.wait_probe(item("pickerSummary") + ".text", "~/Pictures/pick/a.png", 5)
+    rig.key("Return")
+    a = asker.answer(1)
+    assert a["ok"] is True and a["path"] == os.path.join(d, "a.png") and a["paths"] == [a["path"]], a
+
+    # several: marked with Space, one after another
+    asker.ask(caller="rig-open", folder=d, mode="many", kinds=["png"])
+    assert rig.probe(PANE + ".nChosen") == 0
+    rig.click(*row(rig, os.path.join(d, "a.png")))
+    rig.wait_probe(PANE + ".nChosen", 1, 5)
+    rig.key("ctrl+a")
+    rig.wait_probe(item("pickerSummary") + ".text", "2 files", 5)
+    rig.key("Return")
+    a = asker.answer(2)
+    assert sorted(a["paths"]) == [os.path.join(d, "B.PNG"), os.path.join(d, "a.png")], a
+
+    # by type: the script with no ending is text by its first bytes
+    asker.ask(caller="rig-open", folder=d, kinds=["text/*"])
+    assert sorted(names(rig)) == ["note.txt", "other", "run", "sub"], names(rig)
+    rig.probe("FilePicker.requests[0].filter = 1")
+    rig.wait_for(lambda: len(names(rig)) == 6, 5, what="every file, under Any file")
+    # a whole path typed: the cursor on it, and Enter takes it
+    rig.click(*row(rig, os.path.join(d, "run")))
+    chord_type(rig, ["ctrl"], "l", os.path.join(d, "note.txt"))
+    rig.wait_probe(PANE + ".currentPath", os.path.join(d, "note.txt"), 5)
+    rig.key("Return")
+    a = asker.answer(3)
+    assert a["path"] == os.path.join(d, "note.txt"), a
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_picker_folder(rig):
+    """A folder: no files listed; Enter goes in, Ctrl+Enter takes the one
+    on show, and a click on a folder marks it to be taken."""
+    mark = rig.mark()
+    d = folder(rig)
+    asker = Asker(rig)
+    asker.ask(caller="rig-folder", folder=d, mode="folder")
+    assert sorted(names(rig)) == ["other", "sub"], names(rig)
+    rig.click(*row(rig, os.path.join(d, "sub")))
+    rig.wait_probe(item("pickerSummary") + ".text", "~/Pictures/pick/sub", 5)
+    press(rig, "pickerAccept")
+    assert asker.answer(1)["path"] == os.path.join(d, "sub")
+    # (remembered for this caller: it opens on the folder picked)
+    asker.ask(caller="rig-folder", mode="folder", start="/")
+    assert rig.probe(PANE + ".path") == os.path.join(d, "sub")
+    rig.probe(PANE + ".up()")
+    rig.wait_probe(PANE + ".model.status + ' ' + %s.path" % PANE, "ready " + d, 5)
+    rig.click(*row(rig, os.path.join(d, "other")))
+    rig.key("Return")
+    rig.wait_probe(PANE + ".path", os.path.join(d, "other"), 5)
+    rig.key("ctrl+Return")
+    assert asker.answer(2)["path"] == os.path.join(d, "other")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_picker_save(rig):
+    """Save: the name comes up with its stem picked, so typing leaves the
+    ending; a name with no ending gets it back; a folder made with
+    Ctrl+Shift+N; a file of that name is asked about, BACK takes nothing and
+    REPLACE says so; a whole path typed is taken; a folder that is not there
+    is said."""
+    mark = rig.mark()
+    d = folder(rig)
+    asker = Asker(rig)
+
+    asker.ask(caller="rig-save", mode="save", start=d, name="shot.png")
+    press(rig, "pickerName")
+    rig.key("ctrl+a")
+    rig.type("mine")
+    rig.wait_probe(item("pickerSaid") + ".text", "Saves as ~/Pictures/pick/mine.png", 5)
+    # a folder made from the name field, and gone into
+    chord_type(rig, ["ctrl", "shift"], "n", "fresh")
+    rig.wait_for(lambda: os.path.isdir(os.path.join(d, "fresh")), 5, what="the folder made")
+    rig.wait_probe(PANE + ".currentPath", os.path.join(d, "fresh"), 5)
+    rig.key("Return")
+    rig.wait_probe(PANE + ".path", os.path.join(d, "fresh"), 5)
+    press(rig, "pickerAccept")
+    a = asker.answer(1)
+    assert a["path"] == os.path.join(d, "fresh", "mine.png") and a["replace"] is False, a
+
+    # the same caller again: where it saved last
+    with open(a["path"], "w") as f:
+        f.write("there")
+    asker.ask(caller="rig-save", mode="save", start=d, name="mine.png")
+    assert rig.probe(PANE + ".path") == os.path.join(d, "fresh")
+    press(rig, "pickerName")
+    rig.key("Return")
+    rig.wait_probe(item("pickerReplace") + " !== null", True, 5)
+    assert "is there already" in rig.probe(item("pickerSaid") + ".text")
+    # Enter on the question is BACK: nothing is replaced by a key held
+    rig.key("Return")
+    rig.wait_probe(item("pickerReplace"), None, 5)
+    assert len(asker.got()) == 1 and rects(rig)
+    rig.key("Return")
+    press(rig, "pickerReplace")
+    a = asker.answer(2)
+    assert a["path"] == os.path.join(d, "fresh", "mine.png") and a["replace"] is True, a
+
+    # a whole path; a folder that is not there; Escape closes nothing
+    asker.ask(caller="rig-save", mode="save", start=d, name="mine.png")
+    press(rig, "pickerName")
+    rig.key("ctrl+a")
+    rig.type("~/nowhere/x")
+    rig.key("Return")
+    rig.wait_probe(item("pickerSaid") + ".text", "No such folder: ~/nowhere", 5)
+    rig.key("Escape")
+    rig.key("Escape")
+    rig.settle(0.4)
+    assert rects(rig) and len(asker.got()) == 2, "Escape closed the picker"
+    press(rig, "pickerName")
+    rig.key("ctrl+a")
+    rig.type("~/Pictures/pick/../pick/sub/y")
+    rig.key("Return")
+    assert asker.answer(3)["path"] == os.path.join(d, "sub", "y.png")
+    # `forced`: the writer writes a PNG whatever is typed
+    asker.ask(caller="rig-save", mode="save", folder=d, name="z.png", forced=True)
+    press(rig, "pickerName")
+    rig.key("ctrl+a")
+    rig.type("z.jpg")
+    rig.key("Return")
+    assert asker.answer(4)["path"] == os.path.join(d, "z.jpg.png")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_picker_answers_once(rig):
+    """CANCEL, Ctrl+W, cancel(ticket), the window closed by the compositor
+    and a second ask from the same asker each answer once, with a cancel;
+    an asker destroyed takes its request and its window with it, uncalled;
+    another asker's request stands meanwhile."""
+    mark = rig.mark()
+    d = folder(rig)
+    asker = Asker(rig)
+
+    def cancelled(n):
+        a = asker.answer(n)
+        rig.settle(0.3)
+        assert len(asker.got()) == n and a["ok"] is False and a["paths"] == [], asker.got()
+
+    asker.ask(caller="rig-once", folder=d)
+    press(rig, "pickerCancel")
+    cancelled(1)
+    asker.ask(caller="rig-once", folder=d)
+    rig.click(*row(rig, os.path.join(d, "a.png")))
+    rig.key("ctrl+w")
+    cancelled(2)
+    ticket = asker.ask(caller="rig-once", folder=d)
+    rig.probe("FilePicker.cancel(%d)" % ticket)
+    rig.probe("FilePicker.cancel(%d)" % ticket)
+    cancelled(3)
+    asker.ask(caller="rig-once", folder=d)
+    rig.swaymsg('[title="^%s$"]' % TITLE, "kill")
+    cancelled(4)
+    # asked again while it is out: the first is a cancel, the second stands
+    asker.ask(caller="rig-once", folder=d)
+    rig.probe("%s.ask({ caller: 'rig-once', folder: %s })" % (asker.me, json.dumps(d)))
+    rig.wait_probe("%s.got.length" % asker.me, 5, 5)
+    up(rig)
+    # another asker beside it, whose object then goes: its window goes, and
+    # the one before is still up
+    other = Asker(rig)
+    rig.probe("%s.ask({ caller: 'rig-other', folder: %s })" % (other.me, json.dumps(d)))
+    rig.wait_for(lambda: len(rects(rig)) == 2, 10, what="two pickers side by side")
+    rig.probe("%s.destroy()" % other.me)
+    rig.wait_for(lambda: len(rects(rig)) == 1, 10, what="the window of the asker that went")
+    assert rig.probe("FilePicker.requests.map(r => r.caller)") == ["rig-once"]
+    assert len(asker.got()) == 5
+    # (the probe knows one window by a title: the other's went with it)
+    rig.probe("FilePicker.cancel(%s.ticket)" % asker.me)
+    cancelled(6)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

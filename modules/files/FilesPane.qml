@@ -93,21 +93,6 @@ Item {
     function placeMenu(pane: var, place: var, item: Item, x: real, y: real, touch: bool): void {
         menu.openFor(actions.placeContext(pane, place), item, x, y, touch, false);
     }
-    // where a pane has been, newest first
-    function historyMenu(pane: var, item: Item): void {
-        const list = pane.back.slice().reverse().slice(0, 14).map((p, i) => ({
-                    text: pane.shortDir(p),
-                    glyph: "history",
-                    where: [],
-                    run: c => {
-                        // back that many steps
-                        for (let k = 0; k <= i; k++)
-                            pane.goBack();
-                    }
-                }));
-        if (list.length > 0)
-            menu.openItems(list, pane, item, 0, item.height);
-    }
 
     // ---- the prompt along the foot ------------------------------------------
     // "" | "delete" (held) | "empty" (the trash, held) | "notrash" (a volume
@@ -187,125 +172,13 @@ Item {
         chooser.show(path);
     }
 
-    // ---- places ---------------------------------------------------------------
-    // what is in the trash, for the count beside Spent fuel (read off the
-    // GUI thread again after each job)
-    DirModel {
-        id: trashCount
-
-        path: "trash:"
-        showHidden: true
-    }
-    Connections {
-        target: Files
-
-        function onFinished(words: string, cmd: var, code: int): void {
-            trashCount.refresh();
-        }
-    }
-    // an unmounted volume clicked in the places: go there once it mounts
-    property string mountWanted: ""
-    Connections {
-        target: Drives
-
-        function onDrivesChanged(): void {
-            if (root.mountWanted === "")
-                return;
-            for (const d of Drives.drives)
-                for (const v of d.volumes)
-                    if (v.device === root.mountWanted && v.mountPoints.length > 0) {
-                        root.mountWanted = "";
-                        root.here.go(v.mountPoints[0], false, "");
-                        root.here.focusView();
-                        return;
-                    }
-        }
-    }
+    // ---- places (FilesPlaces.qml) ------------------------------------------
+    // (FileActions' menu of a place asks the window for these)
     function goPlace(place: var, pane: var): void {
-        if (place.volume && !place.path) {
-            mountWanted = place.volume.device;
-            Drives.mount(place.volume, false);
-            Sounds.play("tick");
-            return;
-        }
-        pane.go(place.path, false, "");
-        pane.focusView();
-        Sounds.play("tick");
+        placesList.goPlace(place, pane);
     }
-    // a volume out: the panes leave it first (a folder being shown keeps
-    // nothing open, but the docked terminal's shell sitting in it would)
     function unmount(place: var, eject: bool): void {
-        for (const p of panes)
-            if (place.path && (p.path === place.path || p.path.startsWith(place.path + "/")))
-                p.go(Files.home, false, "");
-        if (eject && place.drive)
-            Drives.eject(place.drive);
-        else
-            Drives.unmount(place.volume);
-        Sounds.play("tick");
-    }
-    // the places: [{ name, path, icon }], headed by kind
-    readonly property var places: {
-        const out = [
-            {
-                head: "Station"
-            },
-            {
-                name: "Home",
-                path: Files.home,
-                icon: "home"
-            },
-            {
-                name: "Root",
-                path: "/",
-                icon: "storage"
-            },
-            {
-                name: "Spent fuel",
-                path: "trash:",
-                icon: "delete"
-            }
-        ].concat(Files.xdg);
-        // every volume on a drive udisks lists (USB sticks and disks), the
-        // unmounted ones too: a click on one mounts it and goes there
-        const vols = [];
-        for (const d of Drives.drives)
-            for (const v of d.volumes) {
-                for (const m of v.mountPoints)
-                    vols.push({
-                        name: v.label || Files.base(m) || m,
-                        path: m,
-                        icon: "usb",
-                        volume: v,
-                        drive: d
-                    });
-                if (v.mountPoints.length === 0 && v.mountable)
-                    vols.push({
-                        name: Drives.volumeName(v),
-                        path: "",
-                        icon: "usb_off",
-                        volume: v,
-                        drive: d
-                    });
-            }
-        if (vols.length > 0)
-            out.push({
-                head: "Casks"
-            }, ...vols);
-        if (Files.bookmarks.length > 0)
-            out.push({
-                head: "Marked"
-            }, ...Files.bookmarks);
-        const recent = (Files.view.recent ?? []).filter(p => !Files.xdg.some(x => x.path === p) && !Files.bookmarks.some(b => b.path === p));
-        if (recent.length > 0)
-            out.push({
-                head: "Recent"
-            }, ...recent.map(p => ({
-                        name: Files.base(p) || "/",
-                        path: p,
-                        icon: "history"
-                    })));
-        return out;
+        placesList.unmount(place, eject);
     }
 
     Component.onCompleted: {
@@ -576,164 +449,14 @@ Item {
             border.color: Colours.displayEdge
             border.width: 1
 
-            ListView {
+            FilesPlaces {
                 id: placesList
-
-                Coast {
-                    target: placesList
-                }
 
                 x: 1
                 y: 1
                 width: parent.width - 2
                 height: parent.height - 2 - (deck.visible ? deck.height : 0) - (preview.visible ? preview.height : 0)
-                clip: true
-                model: root.places
-                boundsBehavior: Flickable.StopAtBounds
-                T.ScrollBar.vertical: T.ScrollBar {
-                    width: Tokens.t(6)
-                    visible: size < 1
-                    contentItem: Rectangle {
-                        color: Colours.edgeStrong
-                    }
-                }
-
-                delegate: Item {
-                    id: place
-
-                    required property var modelData
-                    readonly property bool isHead: modelData.head !== undefined
-                    readonly property bool isHere: !isHead && modelData.path !== "" && root.here.path === modelData.path
-                    readonly property bool mounted: !!modelData.volume && modelData.path !== ""
-                    readonly property string doing: modelData.volume ? (Drives.busy[modelData.volume.device] ?? "") : ""
-
-                    width: ListView.view.width
-                    height: isHead ? (root.slim ? Tokens.t(10) : Tokens.t(26)) : Tokens.t(32)
-
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: !place.isHead
-                        color: place.isHere ? Colours.alpha(Colours.coolant, 0.14) : placeHit.containsMouse ? Colours.surface1 : "transparent"
-                    }
-                    Rectangle {
-                        visible: place.isHere
-                        width: 2
-                        height: parent.height
-                        color: Colours.coolant
-                    }
-                    Txt {
-                        visible: place.isHead && !root.slim
-                        x: Tokens.t(10)
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: Tokens.t(4)
-                        label: true
-                        font.pixelSize: Tokens.font.tiny
-                        color: Colours.displayLabel
-                        text: place.modelData.head ?? ""
-                    }
-                    Rectangle {
-                        visible: place.isHead && root.slim
-                        anchors.centerIn: parent
-                        width: parent.width - Tokens.t(16)
-                        height: 1
-                        color: Colours.displayEdge
-                    }
-                    Icon {
-                        visible: !place.isHead
-                        x: root.slim ? Math.round((parent.width - width) / 2) : Tokens.t(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        size: 16
-                        text: place.modelData.icon ?? ""
-                        color: place.isHere ? Colours.coolant : Colours.displayLabel
-                    }
-                    Txt {
-                        visible: !place.isHead && !root.slim
-                        x: Tokens.t(34)
-                        width: parent.width - x - Tokens.t(8) - (ejectKey.visible ? ejectKey.width : 0) - (binCount.visible ? binCount.width + Tokens.t(6) : 0)
-                        anchors.verticalCenter: parent.verticalCenter
-                        elide: Text.ElideRight
-                        font.pixelSize: Tokens.font.small
-                        color: Colours.displayText
-                        text: place.modelData.name ?? ""
-                    }
-                    MouseArea {
-                        id: placeHit
-
-                        anchors.fill: parent
-                        enabled: !place.isHead
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton)
-                                root.placeMenu(root.here, place.modelData, place, mouse.x, mouse.y, false);
-                            else
-                                root.goPlace(place.modelData, root.here);
-                        }
-                        onPressAndHold: mouse => root.placeMenu(root.here, place.modelData, place, mouse.x, mouse.y, true)
-                    }
-                    // how much is in the trash
-                    Txt {
-                        id: binCount
-
-                        visible: place.modelData.path === "trash:" && !root.slim && trashCount.count > 0
-                        anchors.right: parent.right
-                        anchors.rightMargin: Tokens.t(10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: trashCount.count
-                        font.pixelSize: Tokens.font.tiny
-                        color: Colours.displayLabel
-                    }
-                    // a mounted volume: out with it
-                    MouseArea {
-                        id: ejectKey
-
-                        visible: place.mounted && !root.slim
-                        anchors.right: parent.right
-                        width: Tokens.t(34)
-                        height: parent.height
-                        hoverEnabled: true
-                        onClicked: root.unmount(place.modelData, false)
-
-                        Icon {
-                            anchors.centerIn: parent
-                            size: 16
-                            text: place.doing !== "" ? "progress_activity" : "eject"
-                            color: parent.containsMouse ? Colours.hazard : Colours.displayLabel
-
-                            RotationAnimation on rotation {
-                                running: place.doing !== "" && ejectKey.visible
-                                loops: Animation.Infinite
-                                from: 0
-                                to: 360
-                                duration: 900
-                            }
-                        }
-                    }
-                    // a drop on a place: into it
-                    DropArea {
-                        anchors.fill: parent
-                        enabled: !place.isHead && !!place.modelData.path
-                        keys: ["crit-files"]
-                        onDropped: drop => {
-                            const src = drop.source;
-                            if (!src || !place.modelData.path)
-                                return;
-                            if (place.modelData.path === "trash:")
-                                Files.trash(src.paths);
-                            else
-                                Files.transfer(src.paths, place.modelData.path, src.move);
-                            Sounds.play("drop");
-                            drop.accept(Qt.CopyAction);
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            visible: parent.containsDrag
-                            color: "transparent"
-                            border.color: Colours.coolant
-                            border.width: 1
-                        }
-                    }
-                }
+                win: root
             }
             // the sample deck, under the places: a sound or a video under
             // the cursor (the places give it room, keeping a few rows)
@@ -815,7 +538,7 @@ Item {
             onClosed: root.here.focusView()
         }
         // the key legend
-        Rectangle {
+        FilesLegend {
             id: legend
 
             visible: root.legendOpen
@@ -824,120 +547,8 @@ Item {
             width: paneArea.width
             height: paneArea.height
             z: 6
-            color: Colours.base
-            border.width: 1
-            border.color: Colours.coolant
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape || event.key === Qt.Key_F1 || event.text === "?" || event.key === Qt.Key_Q) {
-                    root.legendOpen = false;
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_J || event.key === Qt.Key_Down) {
-                    legendFlick.contentY = Math.min(Math.max(0, legendFlick.contentHeight - legendFlick.height), legendFlick.contentY + Tokens.t(60));
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_K || event.key === Qt.Key_Up) {
-                    legendFlick.contentY = Math.max(0, legendFlick.contentY - Tokens.t(60));
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
-                    event.accepted = true;
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-            }
-            Txt {
-                id: legendHead
-
-                x: Tokens.t(16)
-                y: Tokens.t(12)
-                text: "KEYS" + (actions.vim ? " · VIM KEYS ON" : "") + " · ESC CLOSES"
-                label: true
-                color: Colours.coolant
-                font.pixelSize: Tokens.font.small
-            }
-            Flickable {
-                id: legendFlick
-
-                x: Tokens.t(16)
-                y: legendHead.y + legendHead.height + Tokens.t(10)
-                width: parent.width - Tokens.t(32)
-                height: parent.height - y - Tokens.t(12)
-                clip: true
-                contentHeight: legendFlow.height
-                boundsBehavior: Flickable.StopAtBounds
-
-                Coast {
-                    target: legendFlick
-                }
-                T.ScrollBar.vertical: T.ScrollBar {
-                    width: Tokens.t(10)
-                    visible: size < 1
-                    contentItem: Rectangle {
-                        implicitWidth: Tokens.t(6)
-                        color: Colours.edgeStrong
-                    }
-                }
-                Flow {
-                    id: legendFlow
-
-                    // the keys' column, wide enough for "Backspace · Alt+Up"
-                    // at any text size
-                    readonly property real keyW: Math.round(Tokens.font.tiny * 15)
-                    readonly property int columns: Math.max(1, Math.floor(legendFlick.width / (keyW + Tokens.font.small * 14)))
-                    readonly property real colW: Math.floor((legendFlick.width - Tokens.t(12)) / columns)
-
-                    width: legendFlick.width
-                    flow: Flow.LeftToRight
-
-                    Repeater {
-                        model: actions.legend
-
-                        Item {
-                            id: lrow
-
-                            required property var modelData
-                            readonly property bool isHead: modelData.head !== undefined
-
-                            width: isHead ? legendFlow.width : legendFlow.colW
-                            height: isHead ? Tokens.t(30) : Math.max(Tokens.t(24), ltext.implicitHeight + Tokens.t(6))
-
-                            Txt {
-                                visible: lrow.isHead
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: Tokens.t(4)
-                                text: lrow.modelData.head ?? ""
-                                label: true
-                                font.pixelSize: Tokens.font.tiny
-                                color: Colours.hazard
-                            }
-                            Txt {
-                                id: lkey
-
-                                visible: !lrow.isHead
-                                width: legendFlow.keyW - Tokens.t(8)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: (lrow.modelData.vim ? lrow.modelData.vim + (lrow.modelData.key ? "   " : "") : "") + (lrow.modelData.key ?? "")
-                                font.family: Tokens.font.mono
-                                font.pixelSize: Tokens.font.tiny
-                                color: Colours.coolant
-                                elide: Text.ElideRight
-                            }
-                            Txt {
-                                id: ltext
-
-                                visible: !lrow.isHead
-                                x: legendFlow.keyW
-                                width: parent.width - x - Tokens.t(8)
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: lrow.modelData.text ?? ""
-                                font.pixelSize: Tokens.font.small
-                                color: Colours.text
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                    }
-                }
-            }
+            actions: actions
+            onClosed: root.legendOpen = false
         }
         // the jobs that ended, and what each could not do
         Rectangle {

@@ -42,6 +42,13 @@ Item {
     // FileActions and the window (FilesPane), for the keys and the menu
     required property var actions
     required property var win
+    // The file picker's pane (modules/picker/PickerPane.qml), or null in the
+    // file manager. A pane of the picker is asked for files and moves none:
+    // a click marks its row, nothing is dragged, what is opened goes to
+    // picker.take(path), only what picker.kinds (and foldersOnly) names is
+    // listed, one row at a time is marked with picker.one, and how it is
+    // shown is the picker's to remember (picker.remember).
+    property var picker: null
 
     property string path: Files.home
     readonly property bool inTrash: path === "trash:"
@@ -116,6 +123,13 @@ Item {
         return rowAt(indexOfPath(p));
     }
     function setChosen(c: var): void {
+        clickMarked = false;
+        const all = Object.keys(c);
+        // (the newest of them: a set keeps the order they were put in)
+        if (picker?.one && all.length > 1)
+            c = {
+                [all[all.length - 1]]: true
+            };
         chosen = c;
         nChosen = Object.keys(c).length;
         tally.restart();
@@ -153,7 +167,18 @@ Item {
                 tally.restart();
         }
     }
+    // the picker: the row marked was only clicked, so the cursor moving on
+    // takes the mark off it
+    property bool clickMarked: false
+    function clickMark(p: string): void {
+        setChosen({
+            [p]: true
+        });
+        clickMarked = true;
+    }
     function setCurrent(i: int): void {
+        if (clickMarked)
+            setChosen({});
         current = Math.max(0, Math.min(count - 1, i));
         sync();
         view.positionViewAtIndex(current, ListView.Contain);
@@ -180,10 +205,12 @@ Item {
     // last time the pane was in that folder)
     function go(p: string, keepHistory: bool, cursorOn: string): void {
         p = tidy(p);
-        if (p === "")
+        if (p === "" || (picker && p === "trash:"))
             return;
         if (p === path && !finding) {
             if (cursorOn) {
+                if (clickMarked)
+                    setChosen({});
                 wantPath = cursorOn;
                 settle();
                 view.positionViewAtIndex(current, ListView.Contain);
@@ -239,6 +266,21 @@ Item {
         forward = forward.slice(1);
         go(p, true, "");
     }
+    // where it has been, newest first, as a menu under `item`
+    function historyMenu(item: Item): void {
+        const list = back.slice().reverse().slice(0, 14).map((p, i) => ({
+                    text: shortDir(p),
+                    glyph: "history",
+                    where: [],
+                    run: c => {
+                        // back that many steps
+                        for (let k = 0; k <= i; k++)
+                            goBack();
+                    }
+                }));
+        if (list.length > 0)
+            win.menu.openItems(list, pane, item, 0, item.height);
+    }
     function refresh(): void {
         dir.refresh();
     }
@@ -247,6 +289,14 @@ Item {
             return;
         if (inTrash) {
             Toasts.show("In the trash", "Restore it to open it.", "delete", "info", 3000);
+            return;
+        }
+        if (picker) {
+            // (a result of a search too: it is the file that is wanted)
+            if (r.dir)
+                go(r.path, false, "");
+            else
+                picker.take(r.path);
             return;
         }
         if (finding) {
@@ -489,7 +539,7 @@ Item {
         function onFound(ticket: int, rows: var): void {
             if (ticket !== pane.ticket)
                 return;
-            for (const r of rows)
+            for (const r of rows.filter(r => !pane.picker || dir.takes(r.name, r.dir)))
                 found.append({
                     name: r.name,
                     raw: r.name,
@@ -547,13 +597,15 @@ Item {
         sortBy: pane.sortBy
         reversed: pane.reversed
         foldersFirst: pane.foldersFirst
+        kinds: pane.picker?.kinds ?? []
+        foldersOnly: pane.picker?.foldersOnly ?? false
         onRevisionChanged: pane.settle()
         onRowsReset: Qt.callLater(() => pane.view.positionViewAtIndex(pane.current, ListView.Contain))
         onStatusChanged: {
             // remembered (and put in the recent places) once it has been
             // read, so a mistyped path or a file never is
             if (status === "ready" && path === pane.path && !pane.inTrash)
-                Files.remember(pane.side, {
+                pane.remember({
                     path: path
                 });
             // gone from under the pane: the nearest folder above, and a word
@@ -575,22 +627,29 @@ Item {
                 dir.refresh();
         }
     }
-    onShowHiddenChanged: Files.remember(side, {
+    onShowHiddenChanged: remember({
         hidden: showHidden
     })
     onGridChanged: {
-        Files.remember(side, {
+        remember({
             grid: grid
         });
         Qt.callLater(() => view.positionViewAtIndex(current, ListView.Contain));
     }
     onSortByChanged: if (sortBy !== "deleted")
-        Files.remember(side, {
+        remember({
             sortBy: sortBy
         })
-    onReversedChanged: Files.remember(side, {
+    onReversedChanged: remember({
         reversed: reversed
     })
+    // for the next time the window opens
+    function remember(what: var): void {
+        if (picker)
+            picker.remember(what);
+        else
+            Files.remember(side, what);
+    }
     // what the window was showing the last time
     function recall(v: var): void {
         if (!v)
@@ -830,6 +889,10 @@ Item {
         // looked at first, off the GUI thread: a path that is not there
         // stays in the field, marked
         pathFault = "";
+        if (picker && t === "trash:") {
+            pathFault = "Nothing is picked out of the trash";
+            return;
+        }
         probing = t;
         if (probe.path === t)
             probe.refresh();
@@ -923,11 +986,11 @@ Item {
             // where the pane has been, as a menu
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: pane.win.historyMenu(pane, backKey)
+                onTapped: pane.historyMenu(backKey)
             }
             TapHandler {
                 acceptedDevices: PointerDevice.TouchScreen
-                onLongPressed: pane.win.historyMenu(pane, backKey)
+                onLongPressed: pane.historyMenu(backKey)
             }
         }
         SetButton {
@@ -1550,7 +1613,9 @@ Item {
                 } else if (m & Qt.ShiftModifier)
                     pane.selectRange(pane.anchor, i);
                 else {
-                    if (!wasChosen)
+                    if (!wasChosen && pane.picker)
+                        pane.clickMark(r.path);
+                    else if (!wasChosen)
                         pane.setChosen({});
                     pane.anchor = i;
                 }
@@ -1566,10 +1631,14 @@ Item {
                 if (button === Qt.RightButton)
                     pane.menuAt(i, downAt.x, downAt.y, false, false);
                 else if (button === Qt.MiddleButton) {
-                    if (r && r.dir && !pane.inTrash)
+                    if (r && r.dir && !pane.inTrash && !pane.picker)
                         Files.terminal(r.path);
-                } else if (r && wasChosen && pane.nChosen > 1 && !(downMods & (Qt.ControlModifier | Qt.ShiftModifier)))
-                    pane.setChosen({});
+                } else if (r && wasChosen && pane.nChosen > 1 && !(downMods & (Qt.ControlModifier | Qt.ShiftModifier))) {
+                    if (pane.picker)
+                        pane.clickMark(r.path);
+                    else
+                        pane.setChosen({});
+                }
             }
             // a right button held past a long press is no tap: the menu
             // opens as the hold is noticed instead (its release then lands
@@ -1591,6 +1660,7 @@ Item {
 
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
+            enabled: !pane.picker
             target: null
             dragThreshold: Tokens.t(8)
             onActiveChanged: {
@@ -1669,7 +1739,9 @@ Item {
                     // go; the second of a double tap sounds below)
                     if (pane.current !== i || (pane.nChosen > 0 && touchTap.tapCount < 2))
                         Sounds.play("tick");
-                    if (pane.nChosen > 0)
+                    if (pane.picker && (pane.nChosen === 0 || pane.clickMarked))
+                        pane.clickMark(r.path);
+                    else if (pane.nChosen > 0)
                         pane.toggle(r.path);
                     pane.current = i;
                     pane.anchor = i;
@@ -1832,6 +1904,8 @@ Item {
                         return "Nothing matches";
                     if (pane.inTrash)
                         return "The trash is empty";
+                    if (pane.picker && dir.total > 0)
+                        return pane.picker.foldersOnly ? "No folders in it" : "Nothing to pick · " + dir.total + " not shown";
                     return dir.total > 0 ? "Empty but for " + dir.total + " hidden" : "Empty";
                 }
             }

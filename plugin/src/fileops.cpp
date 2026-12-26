@@ -1655,6 +1655,8 @@ int FileOps::describe(const QString &path)
             m[QStringLiteral("changed")] = QDateTime::fromSecsSinceEpoch(st.st_ctime);
             m[QStringLiteral("accessed")] = QDateTime::fromSecsSinceEpoch(st.st_atime);
             m[QStringLiteral("mine")] = st.st_uid == getuid();
+            // may this user write to it (in it, for a folder)
+            m[QStringLiteral("writable")] = access(p.constData(), W_OK) == 0;
             char buf[4096];
             struct passwd pw, *pwr = nullptr;
             m[QStringLiteral("owner")] = getpwuid_r(st.st_uid, &pw, buf, sizeof buf, &pwr) == 0 && pwr ? QString::fromLocal8Bit(pw.pw_name) : QString::number(st.st_uid);
