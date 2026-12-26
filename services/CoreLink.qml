@@ -187,10 +187,13 @@ Singleton {
     IpcHandler {
         target: "app"
 
-        // a message of the core's, percent-encoded JSON
+        // a message of the core's, percent-encoded JSON, or a piece of one
         function say(message: string): void {
+            const word = queue.joined(message);
+            if (word === "")
+                return;
             try {
-                root.hear(JSON.parse(decodeURIComponent(message)));
+                root.hear(JSON.parse(decodeURIComponent(word)));
             } catch (e) {
                 Logger.warn("apps", `${Role.name}: a message that can't be read: ${e?.message ?? e}`);
             }

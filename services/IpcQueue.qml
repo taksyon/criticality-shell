@@ -10,8 +10,14 @@ import Quickshell.Io
 // percent-encoded JSON to the `say` of the target, since the IPC command
 // line reads a word that starts with a bracket as a list. A call that is
 // not answered, or could not be made, is made again a few times, then
-// given up (`refused`), and so is a message too long for a command line, at
-// once: the ones behind it always get their turn.
+// given up (`refused`), and so is a message too long to be sent, at once:
+// the ones behind it always get their turn.
+//
+// A long one goes in pieces, a call each, which the other end's queue puts
+// together (`joined`). Quickshell 0.3.2 reads a call from its socket only if
+// all of it is there at the first look: past some 30 KB it is a matter of
+// luck, and past the socket's buffer (212 KB, two bytes to a letter) it never
+// is, so that the call is never answered.
 Scope {
     id: root
 
@@ -30,8 +36,14 @@ Scope {
     property bool flying: false
     property int tries: 0
     readonly property int most: 3
-    // a word of a command line is 128 KB at most (Linux)
+    // the most letters to a message, and to a piece of one
     readonly property int longest: 131000
+    readonly property int step: 12000
+    // the pieces of `sending` still to go, and the long messages counted
+    property var pieces: []
+    property int number: 0
+    // the other end is another process than had the first of them
+    property bool afresh: false
 
     function wordOf(message: var): string {
         return encodeURIComponent(JSON.stringify(message));
@@ -55,14 +67,58 @@ Scope {
             call.running = false;
     }
 
-    onHeldChanged: next()
+    onHeldChanged: {
+        if (held)
+            afresh = true;
+        next();
+    }
+
+    // the words a message goes as: itself, or
+    // "+<sender's pid>.<message>.<piece>.<pieces>+<its part of it>" each
+    function cut(message: var): var {
+        const word = wordOf(message);
+        if (word.length <= step)
+            return [word];
+        const n = Math.ceil(word.length / step);
+        const id = Quickshell.processId + "." + ++number;
+        return Array.from({
+            length: n
+        }, (_, i) => `+${id}.${i}.${n}+` + word.slice(i * step, (i + 1) * step));
+    }
+    // what has come of a long message from the other end: {id, pieces}
+    property var coming: ({})
+    // a word as it came in: a whole message's, or "" with more to come (or
+    // for the last piece of one that was taken, said again)
+    function joined(word: string): string {
+        const m = /^\+(\d+\.\d+)\.(\d+)\.(\d+)\+/.exec(word);
+        if (!m)
+            return word;
+        if (coming.id !== m[1])
+            coming = {
+                id: m[1],
+                pieces: {}
+            };
+        coming.pieces[m[2]] = word.slice(m[0].length);
+        const n = Number(m[3]);
+        if (Object.keys(coming.pieces).length < n)
+            return "";
+        const whole = Array.from({
+            length: n
+        }, (_, i) => coming.pieces[i]).join("");
+        coming.pieces = {};
+        return whole;
+    }
 
     function next(): void {
         if (held || waiting.length === 0 || flying || again.running)
             return;
-        sending = waiting[0];
+        if (afresh || pieces.length === 0 || waiting[0] !== sending) {
+            sending = waiting[0];
+            pieces = cut(sending);
+            afresh = false;
+        }
         flying = true;
-        call.command = to.concat([wordOf(sending)]);
+        call.command = to.concat([pieces[0]]);
         late.restart();
         call.running = true;
     }
@@ -79,8 +135,14 @@ Scope {
             again.restart();
             return;
         }
-        const m = sending;
         tries = 0;
+        if (ok && pieces.length > 1) {
+            pieces = pieces.slice(1);
+            next();
+            return;
+        }
+        const m = sending;
+        pieces = [];
         waiting = waiting.slice(1);
         if (!ok)
             refused(m, words);

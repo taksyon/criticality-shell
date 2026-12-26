@@ -33,6 +33,8 @@ Scope {
     readonly property int pid: run.processId ?? 0
     // (the rig shuts its pipe, to see it end)
     readonly property alias child: run
+    // what waits to be told to it, and what has come of a long word of its
+    readonly property alias line: queue
     // it has said it is up: messages go from here
     property bool up: false
     // what its window was last told to be, and which showing that is
@@ -122,6 +124,9 @@ Scope {
     function tellPicked(ticket: int, answer: var): void {
         const message = {
             what: "picked",
+            // (said with it from the first, or it would be longer sent
+            // again than it was found to fit)
+            again: false,
             data: {
                 ticket: ticket,
                 answer: answer
@@ -285,7 +290,7 @@ Scope {
             // (somebody there waits for this one: it is told once it
             // answers, and you once that it does not)
             if (m.what === "picked") {
-                const said = m.again === true;
+                const said = m.again;
                 m.again = true;
                 queue.send(m);
                 if (said)

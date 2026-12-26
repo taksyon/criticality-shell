@@ -113,9 +113,7 @@ before the next core starts one. The plugin's `AppLine`
   same pid: no parent died, no death signal comes, and the app is still its
   child. But the app's stdin is a pipe whose other end the core holds, and
   that end closes on exec. (Quickshell does this only for a shell ten
-  seconds old, and not always: its crash reporter reads the same file at
-  the same time, and now and then the relaunched shell finds it empty and
-  ends.)
+  seconds old.)
 - **The core quits** (`crit-shell kill`): its `Process` objects would kill
   what they started outright, so as its root object goes it tells its apps
   and waits for them (`AppLine.endAppsWith`).
@@ -177,9 +175,13 @@ shell.json, and each process has its own copy of the settings in force
 The core counts an app's window as its own by process: `Hypr.ours(pid)`.
 Ask that, never `Quickshell.processId`, when a window may be an app's.
 
-A message is one word of a command line, 128 KB at most with every `/`
-escaped: `IpcQueue.send` refuses a longer one, and whoever sends a list of
-paths looks first (`Procedures.fits`).
+A message is 131,000 letters at most, with every `/` escaped as three:
+`IpcQueue.send` refuses a longer one, and whoever sends a list of paths
+looks first (`Procedures.fits`). Past 12,000 it goes in pieces, a call each,
+and the other end's queue puts it together (`IpcQueue.joined`): Quickshell
+0.3.2 loses a call whose bytes are not all there at its first look at the
+socket, which happens to a long one now and then and past some 100,000
+letters every time.
 
 ### A file picked
 

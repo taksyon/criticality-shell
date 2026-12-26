@@ -65,12 +65,17 @@ Singleton {
     IpcHandler {
         target: "app-host"
 
-        // a message of an app process's, percent-encoded JSON: "", or why
-        // it is not taken
+        // a message of an app process's, percent-encoded JSON, or a piece
+        // of one (services/IpcQueue.qml): "", or why it is not taken
         function say(message: string): string {
+            const pid = Number(/^\+(\d+)\./.exec(message)?.[1] ?? 0);
+            const by = pid > 0 ? keepers.instances.find(k => k.pid === pid) : null;
+            const word = by ? by.line.joined(message) : message;
+            if (by && word === "")
+                return "";
             let m = null;
             try {
-                m = JSON.parse(decodeURIComponent(message));
+                m = JSON.parse(decodeURIComponent(word));
             } catch (e) {}
             const k = root.find(String(m?.app ?? ""));
             // (one from a process that has gone since is nobody's; one still
@@ -79,7 +84,7 @@ Singleton {
                 k.hear(String(m.what), m.data ?? {});
                 return "";
             }
-            const why = `not an app of this shell's: ${m?.app ?? "?"}, pid ${m?.pid ?? "?"}`;
+            const why = `not an app of this shell's: ${m?.app ?? "?"}, pid ${m?.pid ?? (pid || "?")}`;
             Logger.info("apps", why);
             return why;
         }

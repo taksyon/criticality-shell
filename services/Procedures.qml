@@ -289,8 +289,8 @@ Singleton {
             sessionFile.save(state);
     }
 
-    // it goes between the editor's process and the core as one word of a
-    // command line, which can't be longer than this
+    // it goes between the editor's process and the core as one message,
+    // which can't be longer than this (services/IpcQueue.qml)
     function fits(data: var): bool {
         return encodeURIComponent(JSON.stringify(data)).length < 120000;
     }

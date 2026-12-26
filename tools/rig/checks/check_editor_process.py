@@ -584,6 +584,36 @@ def check_files_cut_and_renamed_reach_it(rig):
         _end(rig)
 
 
+def check_a_long_message_arrives(rig):
+    """The clipboard of files at its longest (some thousands of paths) goes
+    across whole, both ways, with what is said after it in its turn, and so
+    does one of any length on the way there."""
+    longest = ("(() => { const paths = []; const clip = { paths: paths, cut: false };"
+               " while (Procedures.fits(clip)) for (let i = 0; i < 20; i++) paths.push('/tmp/%s/a long name ' + paths.length);"
+               " paths.length -= 20; Files.clip = clip; return paths.length; })()")
+    try:
+        _, app = _open(rig, _file(rig, "far.txt"))
+        n = rig.probe(longest % "there")
+        assert n > 1000, n
+        rig.probe("Procedures.tell('textSize', { px: 3 })")
+        app.wait_probe("Procedures.zoom", 3, 10)
+        there = app.probe("[Files.clip.paths.length, Files.clip.paths[%d]]" % (n - 1))
+        assert there == [n, "/tmp/there/a long name %d" % (n - 1)], there
+        n = app.probe(longest % "back")
+        rig.wait_probe("[Files.clip.paths.length, Files.clip.paths[0]]", [n, "/tmp/back/a long name 0"], 10)
+        for size in (11900, 12100, 24000, 45000, 70000, 110000):
+            rig.probe("Procedures.tell('clip', { paths: ['x'.repeat(%d)], cut: false })" % size)
+            app.wait_probe("Files.clip.paths.map(p => p.length)", [size], 10)
+        # a piece said again, and one of a message left off half way
+        app.probe("Files.clip = { paths: [], cut: false }")
+        said = app.probe("(q => { return ['+1.1.0.2+abc', '+1.1.0.2+abc', '+1.1.1.2+def', '+1.1.1.2+def', '+1.2.0.2+gone', '+1.3.0.1+new', 'plain'].map(p => q.joined(p)); })"
+                         "(root.make('import qs.services; IpcQueue { to: [] }'))")
+        assert said == ["", "", "abcdef", "", "", "new", "plain"], said
+    finally:
+        rig.probe("(Procedures.zoom = 0, Files.copy([], false))")
+        _end(rig)
+
+
 # ---- the file picker is the core's ----------------------------------------------
 
 
@@ -666,7 +696,8 @@ def check_every_pick_is_answered_once(rig):
     """The same asker again takes the place of its first question, two
     askers have a window each, one that is gone takes its window along, and
     a message sent twice makes one picker. A question the core did not take
-    is a cancel, and so is an answer too long to send, said in a toast."""
+    is a cancel, and so is an answer too long to send, said in a toast; one
+    that would only be too long when it is sent again is one from the start."""
     try:
         _, app = _open(rig, _file(rig, "asks.txt"))
         a, b = _asker(app), _asker(app)
@@ -697,9 +728,20 @@ def check_every_pick_is_answered_once(rig):
         app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False], 8)
         rig.wait_probe("Toasts.toasts.some(t => t.title === 'Too many files at once')", True, 5)
 
+        # one that just fits but for the mark of being sent again, given up
+        # on once
+        app.probe("%s.ask({ caller: 'rig', title: 'edge', mode: 'many' })" % b)
+        rig.wait_probe(out, ["edge"], 8)
+        # (the name is in it twice: as path and in paths)
+        size = "%s.line.wordOf({ what: 'picked', data: { ticket: %s, answer: { ok: true, path: '', paths: [''], replace: false, filter: null, choices: [] } } }).length" % (KEEP, app.probe("FilePicker.lastTicket"))
+        name = rig.probe("Math.floor((%s.line.longest - %s) / 2)" % (KEEP, size))
+        rig.probe("(k => { k.up = false; FilePicker.requests[0].take(['x'.repeat(%d)], false, []); const m = k.line.waiting[0];"
+                  " k.line.drop(() => true); k.up = true; k.line.refused(m, ''); })(%s)" % (name, KEEP))
+        app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False, False], 8)
+
         # the core never took the question (its main thread held)
         app.probe("(t => CoreLink.refused('pick', { ticket: t }))(%s.ask({ caller: 'rig', title: 'unheard' }))" % b)
-        app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False, False], 8)
+        app.wait_probe("%s.got.map(x => x.ok)" % b, [True, False, False, False], 8)
         app.wait_probe("FilePicker.open", False, 5)
 
         app.probe("%s.ask({ caller: 'rig', title: 'orphan' })" % b)
@@ -710,6 +752,7 @@ def check_every_pick_is_answered_once(rig):
         assert app.probe("%s.got.length" % a) == 2
     finally:
         rig.probe("Toasts.dismissTitled('Too many files at once')")
+        rig.probe("Toasts.dismissTitled('Procedures does not answer')")
         _end(rig)
 
 
