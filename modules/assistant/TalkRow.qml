@@ -530,8 +530,10 @@ Item {
             // leaves it less than half the row
             readonly property bool under: toolRow.said || toolRow.whole || toolName.x + toolName.width > toolRow.width / 2
             readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated)
-            // (room for the key, while there is one)
-            readonly property real keyRoom: toolMore.visible ? toolMore.width + Tokens.s(10) : 0
+            // (room for the key, whether there is one or not: the room only
+            // while there is one would make the words narrower for being
+            // cut, which is what cuts them)
+            readonly property real keyRoom: toolMore.width + Tokens.s(10)
 
             visible: row.single
             x: Tokens.s(10)

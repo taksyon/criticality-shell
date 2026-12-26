@@ -213,6 +213,31 @@ def check_the_change_keeps_what_you_were_at(rig):
         _tidy(rig)
 
 
+def check_tool_rows_settle_at_any_width(rig):
+    """A tool's row laid out narrower, where its words are cut and get the
+    key that shows the whole of them, and wider again: its width is no
+    binding loop."""
+    mark = rig.mark()
+    try:
+        rig.probe("""(function(c) { c.clear();
+            for (let i = 0; i < 40; i++) {
+                c.add('tool', 'grep -n drain part.py' + ' && ls -la some/where'.repeat(i % 5), 'Bash', 'ok', 'u' + i);
+                if (i % 2) c.log.setProperty(c.log.count - 1, 'why', 'Look for the drain in the part and say where it is, and what holds it back');
+            } })(Assistant.code)""")
+        _open(rig, 900, 900)
+        cut = lambda: len(seen(rig, "toolMore", WINDOW))
+        few = cut()
+        for w in (300, 600, 900):
+            sized(rig, w, 900)
+            if w == 300:
+                assert cut() > few, "no row was cut by the narrow window: nothing to tell"
+        loops = [l for l in rig.log(since=mark).splitlines() if "inding loop" in l and "/assistant/" in l]
+        assert not loops, "%d of them: %s" % (len(loops), loops[0])
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
 def _row(rig, name, words, button="left"):
     """A press on the item of that name with those words in it."""
     x, y = rig.wait_for(lambda: rig.probe("""(function(p) { let at = null;
