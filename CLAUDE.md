@@ -64,6 +64,7 @@ Not where you would guess:
 | The frame, plates, registries, settings plumbing, bar and popouts | `docs/dev/skeleton.md` |
 | Anything drawn: scaling, components, motion, scrolling, colours, sounds | `docs/dev/components.md` |
 | C++, Hyprland, the Hyprland plugin, Nix, packaging, `crit-shell` | `docs/dev/native.md` |
+| The plain look (`appearance.look`), or a panel that is `dressed` for it | `docs/dev/looks.md` |
 | Running or writing checks, the generated pages, the docs | `docs/dev/rig.md` |
 | Apps as processes of their own: moving one, the core's keeper of them, what they may load | `docs/dev/app-processes.md` |
 

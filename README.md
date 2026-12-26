@@ -345,6 +345,8 @@ flicker of bad signal before they lock on.
   Cherenkov blue. ([manual](docs/manual.md#wallpaper))
 - **Eighteen colour schemes**, or one drawn from your wallpaper.
   ([manual](docs/manual.md#colours))
+- **A second look**, plain and modern, by a setting. Unfinished: the control
+  panel only, so far. ([manual](docs/manual.md#the-plain-look))
 - **Transparency** with Hyprland blur.
 - **UI scale** from the text size up.
 - **Panel sound board**: switches, drawers, the frame's own strokes, the

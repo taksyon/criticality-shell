@@ -72,6 +72,8 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Lamps.qml`: Lamps scripts light on the bar's status block (bar.status.lamps), below the shell's own: a VPN up, a build running, a backup overdue
 - `Logging.qml`: Feeds the shell's log (Criticality's Logger: the file, the heartbeat, the watchdog and every Qt message are its part) with the settings and the ...
 - `Login.qml`: Which login session this shell is in, and whether a shell has run in it before this one (a restart of the shell, a rebuild that restarts it, a ...
+- `Look.qml`: The shell's two looks (appearance.look): the reactor control room, and the plain one, which is modern and quiet and has no theme
+- `LookSet.qml`: What a thing on screen may ask about how it is drawn: the same names for both looks, with the reactor's values here and the plain ones laid over them ...
 - `Mimic.qml`: The MIMIC PANEL's state: whether the workspace overview is up
 - `NetMon.qml`: THE EFFLUENT MONITOR (modules/netmon): what goes out of the plant and comes in, and what of it looks wrong
 - `Network.qml`: Summary of the NetworkManager state for the bar lamp and popout
@@ -149,6 +151,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Display.qml`: A display window: the smoked glass a clock's digits, a counter or a chart trace sit behind
 - `Divider.qml`: A hairline between two things, lying or `vertical`, in the edge colour
 - `Drive.qml`: Drives a drawer out and back: `target.reveal` runs 0 (shut) .
+- `FoldTile.qml`: A row that opens: what it is and how it stands, and under it, once it is clicked, the controls that set it (the control panel's keep-awake and night ...
 - `FrameSlot.qml`: A lit slot machined into the right frame (or, `across`, lying along the top frame), which brings a drawer out when clicked: a strip lit from its ...
 - `Geom.qml`: Polygon geometry for the shell's machined shapes: cut-corner boxes, and the drawer plates that come out of the frame
 - `Glide.qml`: A smooth run with no detent or knock (Tokens.anim.strokes.slide): for things that follow your hand, like the dashboard's pages under a swipe
@@ -160,6 +163,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Key.qml`: A hardware push key: a cut-corner cap on a dark skirt, so it stands proud of the panel
 - `KeySwitch.qml`: A two-position panel switch: a lit window when on, dark when off
 - `Lamp.qml`: An annunciator window in the bar
+- `LevelRow.qml`: A level set by hand on one line: an icon, the track and the reading (the control panel's volume, brightness and night warmth)
 - `LeverSwitch.qml`: A console toggle on its own tile: what it controls engraved on the left, and on the right a panel toggle switch as it sits on an old control desk: a ...
 - `Lift.qml`: Something on the bar that flashes or ticks, drawn in a small window of its own while it does
 - `ListRow.qml`: One selectable line in a popout list (networks, devices, sinks)
@@ -167,6 +171,13 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Markdown.qml`: Markdown laid out to be read: the assistant's replies, the document reader's pages and the shift log's notes
 - `OperatorBadge.qml`: The operator on shift: a hexagonal photo (or their initial), full name from the passwd entry, and the login name as their ID
 - `Panel.qml`: A control-board panel: a cut-corner plate (square at the top left, where the coloured tab sits), a wide-tracked title, a dim tag on the right, a pair ...
+- `PlainKey.qml`: Key in the plain look: a flat rounded button, filled with the active colour while it is lit
+- `PlainMark.qml`: The round mark at the left of a control in the plain look: its icon on a disc, filled with the active colour while the control is on
+- `PlainRing.qml`: The plain look's focus ring: round the control the keyboard is on, clear of it by a little
+- `PlainSheet.qml`: The plain look's panel: a rounded sheet with a hairline and a soft shadow, standing clear of the frame
+- `PlainSlider.qml`: RodBar in the plain look: a thin track, filled up to a round knob that grows a little under the pointer
+- `PlainSwitch.qml`: The plain look's switch: a knob that slides along a track, which fills with the active colour while it is on
+- `PlainToggle.qml`: LeverSwitch in the plain look: a tile with a round mark, the name and the state under it
 - `Plate.qml`: A dark instrument plate with a 1px edge and two corners cut
 - `PlateMenu.qml`: A menu drawn as a plate that rises from the key it belongs to: cut corners, a lit rim, the row under the pointer or the keys lit, the chosen row ...
 - `PowerOn.qml`: A display powering on: `target` strikes, drops out, then holds, like a tube warming up
@@ -178,6 +189,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Tear.qml`: A display coming on with its scan out of step: for a few frames a band or two of `target` is drawn a few px to one side (a tear), with a thin line of ...
 - `TextScroll.qml`: Wheel and touchpad scrolling for a single-line text field: put one inside a TextInput or TextField
 - `TextSearch.qml`: A search of the contents of the files under a folder, drawing nothing: the editor's search panel and the file manager's both run theirs here
+- `Tile.qml`: The ground a control or a group of them stands on: a cut-corner plate lit by its lamp, or in the plain look a rounded tile, tinted while it is itself ...
 - `TouchSwipe.qml`: A one-finger stroke on a touchscreen, watched without taking the touch: whatever lies under it (a slot's click, a list's flick, a key) still gets the ...
 - `Txt.qml`: Text in the control-room face
 - `VimEdit.js`: Basic Vim editing for the shell's text fields (windows.vimFields), over whatever text a host hands it: normal, insert and visual modes, the motions h ...
@@ -847,6 +859,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_live_core.py`: The live wallpaper (modules/background/Core.qml): the coolant's place is added up a tick at a time, so a new memory figure moves no streak and only ...
 - `check_load.py`: The shell comes up clean on the rig, and the rig's own parts work
 - `check_lockkeys.py`: The bar's Caps and Num Lock lamps read the keyboard LEDs only while the screens are on, and read them again the moment they come back
+- `check_look.py`: The two looks (appearance.look, services/Look.qml; docs/dev/looks.md)
 - `check_netmon.py`: Effluent, the network monitor: the C++ reader (NetSockets) sees the sockets a helper opens in the shell's network namespace, with their owner and ...
 - `check_notif_history.py`: The event log at length: with 600 notifications on record (its most, notifications.history) adding one, opening the log with every one unread and ...
 - `check_pdf.py`: Records room, the PDF reader (services/PdfReader.qml, modules/pdf): a PDF made here by hand opens with its page count and sizes, only the pages in ...

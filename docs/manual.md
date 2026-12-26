@@ -567,6 +567,17 @@ The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
 
+### The plain look
+
+`appearance.look` (Settings, Appearance, "Look") is `"reactor"`, the control
+room, or `"plain"`: rounded corners, a sans face, sentence case and everyday
+names, with no levers, plates or engraving. It has the same controls and
+follows the same colour scheme, dark or light. It changes at once, both ways.
+
+**It is unfinished: only the [control panel](#control-panel) follows it yet**,
+and everything else stays as it is. The text is in `appearance.sansFont` if
+you have changed that from its default, else in your system's own sans.
+
 ## Frame tools
 
 The event log, the assistant, the level gauges, the calculator and the
@@ -1195,6 +1206,11 @@ frame until it goes. `controls.showOnHover` and `apps.showOnHover` set to
 The auxiliary bus comes out of its [hot corner](#hot-corners) (top right
 with the bar on the left), or with `crit-shell ipc call controls toggle` or
 the global shortcut `criticality:controls`. On it:
+
+With `appearance.look` `"plain"` it is a rounded sheet beside the corner, with
+the same controls ([The plain look](#the-plain-look)). Tab then goes from one
+control to the next, Space or Return presses it and the arrow keys move a
+level.
 
 - **Toggle switches** for Wi-Fi (NetworkManager), Bluetooth, the microphone and
   airplane mode (every radio, through rfkill): a chrome bat-handle lever through
