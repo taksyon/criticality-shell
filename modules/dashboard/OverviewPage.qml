@@ -28,6 +28,9 @@ Item {
     onLiveChanged: Players.glanced = live
     Component.onCompleted: Players.glanced = live
     Component.onDestruction: Players.glanced = false
+    SecondsReader {
+        on: root.live
+    }
 
     implicitHeight: column.implicitHeight
 
@@ -289,7 +292,7 @@ Item {
                         // nothing runs for it. Its own key: the bar's
                         // (appearance.animateCore) can be off and this one
                         // still turn.
-                        turning: root.onScreen && Config.dashboard.spinCore && Tokens.anim.speed > 0 && !ShellState.sessionLocked && !Idle.screensOff
+                        turning: root.onScreen && Config.dashboard.spinCore && Tokens.anim.speed > 0
                         width: Tokens.s(108)
                         height: Tokens.s(108)
                         activity: Plant.activity

@@ -1,5 +1,6 @@
 // modules/bar/Clock.qml
 import QtQuick
+import Quickshell
 import Criticality
 import qs.config
 import qs.services
@@ -60,6 +61,9 @@ Item {
         // the digits, lit behind their own glass. They tick, so the glass
         // is drawn by a small window of its own (see Lift): a second going
         // by redraws that and not the screen
+        SecondsReader {
+            on: Config.bar.clock.showSeconds && root.visible && (root.QsWindow.window?.barReveal ?? 1) > 0 && !ShellState.sessionLocked
+        }
         Lift {
             id: glass
 

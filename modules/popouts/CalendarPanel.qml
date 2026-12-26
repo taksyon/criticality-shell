@@ -44,6 +44,10 @@ Panel {
         return Math.ceil(((t - y0) / 86400000 + 1) / 7);
     }
 
+    SecondsReader {
+        on: root.visible && Idle.watched
+    }
+
     ColumnLayout {
         width: Tokens.s(300)
         spacing: Tokens.s(10)
