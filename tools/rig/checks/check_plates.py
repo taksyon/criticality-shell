@@ -1084,3 +1084,74 @@ def check_more_plates_size_by_their_edges(rig):
         rig.wait_for(lambda: key not in rig.read_state("plates.json", {}), what="%s out of plates.json" % key)
         rig.ipc(OPEN[key][0], "close")
         _reveal(rig, key, "=== 0")
+
+
+# every step of the bench's way, by the clock: [ms, how far out it is drawn,
+# how far out the plate is]
+BENCH_WATCH = """import QtQuick
+QtObject {
+    property var bench
+    property var seen: []
+    property int wait: 0
+    property Connections way: Connections {
+        target: bench
+        function onOutChanged() { seen = [[Date.now(), bench.shown, bench.assistant.reveal]]; wait = bench.soundWait; }
+        function onShownChanged() { seen.push([Date.now(), bench.shown, bench.assistant.reveal]); }
+    }
+}"""
+
+
+def check_bench_takes_its_time(rig):
+    """The editor's bench comes out of the assistant plate, and goes back
+    in, half as slow again to twice as slow as the shell's usual stroke
+    (260 ms on the servo curve, home at three fifths of it), at the
+    animation speed set; its sound waits so that its click (200 ms in) is
+    at the bench's coming home; and going in with the plate it is not left
+    standing out of the frame with the plate gone."""
+    usual = 260 * 0.61
+    watch = "root.made[root.made.length - 1]"
+    bench = "root.panel('bench', '')"
+
+    def stroke(out, speed):
+        rig.wait_probe(bench + ".shown === %d && !(%s.seen.length && Date.now() - %s.seen[%s.seen.length - 1][0] < 200)"
+                       % (out, watch, watch, watch), True, 10)
+        seen = rig.probe(watch + ".seen")
+        assert len(seen) > 4, "no stroke seen: %s" % seen
+        home = next(t for t, at, _ in seen if (at >= 1 if out else at <= 0)) - seen[0][0]
+        low, high = usual * 1.5 * speed, usual * 2 * speed
+        # (a frame late, or several on a busy machine; never early)
+        assert low <= home <= high + 120, "%s in %d ms, not %d to %d" % ("out" if out else "in", home, low, high)
+        return home
+
+    try:
+        rig.probe("(root.make(%s).bench = %s, true)" % (json.dumps(BENCH_WATCH), bench))
+        assert rig.probe("Tokens.anim.speed") == 1
+        rig.ipc("assistant", "open")
+        rig.wait_plate("assistant")
+        rig.settle(0.6)
+        # (the editor is made as it first comes out, which holds the frames
+        # up: the strokes timed are the ones after)
+        rig.ipc("editor", "bench", "")
+        rig.wait_probe("Procedures.seat !== null && %s.reveal === 1" % bench, True, 20)
+        rig.settle(0.5)
+        for speed in (1, 2):
+            rig.write_config({"appearance": {"animationSpeed": speed}})
+            rig.wait_probe("Tokens.anim.speed", speed)
+            rig.ipc("editor", "bench", "")
+            stroke(0, speed)
+            rig.ipc("editor", "bench", "")
+            home = stroke(1, speed)
+            # (the sound plays at its own speed whatever the stroke's)
+            click = rig.probe(watch + ".wait") + 200 / rig.probe("Sounds.speed")
+            assert -120 <= click - home <= 40, "the click %d ms in, the bench home %d ms in" % (click, home)
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.wait_probe("Tokens.anim.speed", 1)
+        # the plate put away with the bench out
+        rig.ipc("assistant", "close")
+        rig.wait_probe("%s.shown === 0 && %s.assistant.reveal === 0" % (bench, bench), True, 10)
+        left = [s for s in rig.probe(watch + ".seen") if s[2] < 1 and s[1] > s[2] + 0.001]
+        assert not left, "the bench further out than the plate it is under: %s" % left
+    finally:
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.ipc("assistant", "close")
+        rig.probe("(root.made = [], true)")
