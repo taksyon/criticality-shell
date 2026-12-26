@@ -10,8 +10,15 @@ import qs.components
 // shown is lit, an orange dot marks unsaved edits and a struck name a file
 // gone from the disk. A click shows one, a middle click or its × closes it
 // (asking first when it is unsaved). Two files of one name show their
-// folder too. More tabs than fit scroll sideways. A tab of editor.engine's
-// (nvim, Vim or a command in a terminal: TermBuffer) has a terminal glyph.
+// folder too. A tab of editor.engine's (nvim, Vim or a command in a
+// terminal: TermBuffer) has a terminal glyph.
+//
+// The tabs are all one width: narrower the more there are, down to a least,
+// past which they scroll sideways. A tab closed with the pointer on the
+// strip leaves the width and the place of the rest as they are until the
+// pointer goes, so the × of the next tab comes under the pointer and
+// several are closed by clicking on the spot. (With the last tab closed the
+// next is the one before it, so the row moves right by a tab.)
 Item {
     id: strip
 
@@ -37,7 +44,8 @@ Item {
     }
     function show(i: int): void {
         const tab = tabs.itemAt(i);
-        if (!tab)
+        // (held, the tabs stay where the pointer has them)
+        if (!tab || held > 0)
             return;
         if (tab.x < flick.contentX)
             flick.contentX = tab.x;
@@ -45,6 +53,72 @@ Item {
             flick.contentX = tab.x + tab.width - flick.width;
     }
     onCurrentChanged: Qt.callLater(() => strip.show(strip.current))
+
+    // ---- the tabs' width -------------------------------------------------
+    readonly property real gap: Tokens.t(3)
+    readonly property real most: Tokens.t(210)
+    readonly property real least: Tokens.t(144)
+    readonly property real share: buffers.length > 0 ? Math.floor((width + gap) / buffers.length - gap) : most
+    readonly property real natural: Math.max(least, Math.min(most, share))
+    // held while tabs are closed with the pointer here: the width, how far
+    // the row has moved right for last tabs closed, and where its right end
+    // was (0, 0 and 0 when not)
+    property real held: 0
+    property real lead: 0
+    property real reach: 0
+    // 1 while held, to 0 as it is let go
+    property real grip: 0
+    readonly property real each: held > 0 ? natural + (held - natural) * grip : natural
+    readonly property bool pointed: over.hovered
+    // the tabs as they last were, to tell which went
+    property var were: []
+
+    function letGo(): void {
+        if (held > 0 && !easing.running)
+            easing.restart();
+    }
+    function forget(): void {
+        easing.stop();
+        held = lead = reach = grip = 0;
+        flick.returnToBounds();
+        Qt.callLater(() => strip.show(strip.current));
+    }
+    onPointedChanged: if (!pointed)
+        letGo()
+    onWidthChanged: if (held > 0)
+        forget()
+    onBuffersChanged: {
+        const was = were;
+        were = buffers;
+        const fewer = was.length - buffers.length;
+        if (fewer <= 0 || buffers.length === 0 || !pointed) {
+            if (held > 0 && (fewer !== 0 || buffers.length === 0))
+                forget();
+            return;
+        }
+        // (each by the count before this: `natural` has the new one)
+        const wide = held > 0 ? natural + (held - natural) * grip : Math.max(least, Math.min(most, Math.floor((width + gap) / was.length - gap)));
+        easing.stop();
+        if (held === 0)
+            reach = was.length * (wide + gap) - gap;
+        held = wide;
+        grip = 1;
+        if (fewer === 1 && !buffers.includes(was[was.length - 1]))
+            lead += wide + gap;
+    }
+
+    HoverHandler {
+        id: over
+    }
+    Anim {
+        id: easing
+
+        target: strip
+        property: "grip"
+        to: 0
+        duration: Tokens.anim.fast
+        onFinished: strip.forget()
+    }
 
     Txt {
         id: probe
@@ -67,7 +141,7 @@ Item {
         id: flick
 
         anchors.fill: parent
-        contentWidth: row.width
+        contentWidth: Math.max(row.x + row.width, strip.reach * strip.grip)
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
@@ -80,8 +154,10 @@ Item {
         Row {
             id: row
 
+            objectName: "tabRow"
+            x: strip.lead * strip.grip
             height: flick.height
-            spacing: Tokens.t(3)
+            spacing: strip.gap
 
             Repeater {
                 id: tabs
@@ -96,7 +172,8 @@ Item {
                     readonly property bool lit: index === strip.current
                     readonly property bool gone: modelData.doc.missing
 
-                    width: Math.min(Tokens.t(280), glyph.width + name.implicitWidth + mark.width + shut.width + Tokens.t(40))
+                    objectName: "editorTab-" + index
+                    width: strip.each
                     height: row.height
 
                     CutBox {
@@ -140,7 +217,7 @@ Item {
                         anchors.left: glyph.right
                         anchors.leftMargin: Tokens.t(6)
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, tab.width - glyph.width - mark.width - shut.width - Tokens.t(40))
+                        width: Math.min(implicitWidth, tab.width - glyph.width - mark.width - shut.width - Tokens.t(mark.width > 0 ? 32 : 26))
                         text: strip.label(tab.modelData)
                         elide: Text.ElideMiddle
                         font.pixelSize: Tokens.font.small
@@ -176,6 +253,7 @@ Item {
                     Icon {
                         id: shut
 
+                        objectName: "editorTabShut"
                         anchors.right: parent.right
                         anchors.rightMargin: Tokens.t(6)
                         anchors.verticalCenter: parent.verticalCenter

@@ -4018,6 +4018,12 @@ Paths start from `/` or `~`: the shell runs in its own folder, not yours,
 so a relative path is refused with a message (`"$PWD/lib.nix"` gives it
 yours).
 
+The tabs are all one width, narrower the more files are open, and past a
+least width they scroll sideways. Close one with its × and the rest hold
+their width and place until the pointer leaves the strip, so the next
+tab's × comes under the pointer: click on the same spot to close one after
+another (past the last one, the tabs before it come along).
+
 Closing the window puts the editor away without losing anything: its
 tabs, their unsaved edits and undo, and the vty's shell are all there when
 it comes back.
@@ -6990,6 +6996,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
+| `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
