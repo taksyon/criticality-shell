@@ -233,7 +233,7 @@ Singleton {
     // status changes while the window is open: read the list and the
     // picked unit's status again now and then
     Timer {
-        running: root.windowOpen
+        running: root.windowOpen && Idle.watched
         repeat: true
         interval: 3000
         triggeredOnStart: true

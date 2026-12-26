@@ -4,7 +4,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Criticality
-import qs.config
 
 // The turbine generator: what the machine draws, in watts, read as the
 // plant's electrical output (1 W to the megawatt, so a laptop idles at
@@ -62,10 +61,12 @@ Singleton {
         id: pm
 
         running: true
-        interval: Config.plant.interval
+        // (slower with nobody at the machine, as the plant's samples are)
+        interval: Plant.pace
 
         onUpdated: {
             const now = Date.now();
+            const beats = Plant.beats(root.lastSample, now);
             const dt = root.lastSample > 0 ? Math.min(30, (now - root.lastSample) / 1000) : 0;
             root.lastSample = now;
             if (watts >= 0) {
@@ -73,9 +74,15 @@ Singleton {
                 root.energy += watts * dt / 3600;
                 root.metered += dt;
             }
-            const t = root.trace.slice(-(root.traceCapacity - 1));
-            t.push(Math.max(0, watts));
-            root.trace = t;
+            root.trace = Plant.traced(root.trace, Math.max(0, watts), beats, root.traceCapacity);
+        }
+    }
+    Connections {
+        target: Plant
+
+        function onRestingChanged(): void {
+            if (!Plant.resting && Date.now() - root.lastSample > 500)
+                pm.refresh();
         }
     }
 }

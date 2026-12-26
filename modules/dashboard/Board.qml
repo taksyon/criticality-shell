@@ -19,6 +19,8 @@ Item {
     property bool locked: false
     // the plate is out: pages may poll
     property bool active: false
+    // and somebody can see it
+    readonly property bool seen: active && Idle.watched
     // out and staying out: not stowed, and not on its way back up
     property bool down: false
     // the terminal tray's key, and whether the tray is out
@@ -380,36 +382,36 @@ Item {
 
                 x: 0
                 width: root.pageWidth
-                live: root.active && root.tab === 0
-                onScreen: root.down && root.tab === 0
+                live: root.seen && root.tab === 0
+                onScreen: root.down && Idle.watched && root.tab === 0
                 onOpenPage: t => root.tabRequested(t)
             }
             MediaPage {
                 x: (root.pageWidth + root.pageGap)
                 width: root.pageWidth
-                live: root.active && root.tab === 1
+                live: root.seen && root.tab === 1
             }
             PerformancePage {
                 x: (root.pageWidth + root.pageGap) * 2
                 width: root.pageWidth
-                live: root.active && root.tab === 2
+                live: root.seen && root.tab === 2
                 channelsOpen: root.channelsOpen
                 onChannelsRequested: root.channelsRequested()
             }
             WeatherPage {
                 x: (root.pageWidth + root.pageGap) * 3
                 width: root.pageWidth
-                live: root.active && root.tab === 3
+                live: root.seen && root.tab === 3
             }
             OperatorPage {
                 x: (root.pageWidth + root.pageGap) * 4
                 width: root.pageWidth
-                live: root.active && root.tab === 4
+                live: root.seen && root.tab === 4
             }
             SimulatorPage {
                 x: (root.pageWidth + root.pageGap) * 5
                 width: root.pageWidth
-                live: root.active && root.tab === 5
+                live: root.seen && root.tab === 5
             }
         }
     }

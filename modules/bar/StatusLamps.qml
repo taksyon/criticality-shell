@@ -169,10 +169,10 @@ Item {
     LockKeys {
         id: locks
 
-        // no polling for lamps turned off or on screens that are dark. Not
+        // no polling for lamps turned off, on dark screens or behind the lock. Not
         // gated on this item's visibility: `shown`, which the bar shows it
         // by, is made from the lamps themselves
-        running: Config.bar.status.lockKeys && !Idle.screensOff
+        running: Config.bar.status.lockKeys && Idle.watched
     }
 
     Plate {

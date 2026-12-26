@@ -220,6 +220,9 @@ Singleton {
     // the session is locked (the lock screen sets it): the idle countdown
     // stands down
     property bool sessionLocked: false
+    // somebody is at the lock: a key, a touch or the pointer in the last
+    // while (the lock screen sets it)
+    property bool lockAttended: false
     // the dashboard on the focused monitor listens for these; tab -1 keeps
     // the current one
     signal dashboardRequested(int tab, bool toggle)

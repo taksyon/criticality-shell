@@ -113,6 +113,20 @@ Singleton {
     // the backlight before dimming, to put back; -1 not dimmed
     property real undim: -1
     property bool screensOff: false
+    // Somebody can see the desktop: the screens on and the session open.
+    // What moves or reads only to be looked at stops without it. (Behind
+    // the lock the desktop's own surfaces get no frames, but what steps
+    // their parts would go on.)
+    readonly property bool watched: !screensOff && !ShellState.sessionLocked
+    // nobody at the machine: the screens off, or locked and left alone
+    readonly property bool unattended: screensOff || (ShellState.sessionLocked && !ShellState.lockAttended)
+    // the plant is sampled slower then. (Told from here: Plant is loaded by
+    // the apps' own processes too, which have no idle watch.)
+    Binding {
+        target: Plant
+        property: "resting"
+        value: root.unattended
+    }
 
     onVigilantChanged: {
         if (vigilant) {

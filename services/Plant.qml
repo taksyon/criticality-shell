@@ -35,6 +35,35 @@ Singleton {
     property var coreFlux: []
     readonly property int fluxCapacity: 90
 
+    // Nobody at the machine (services/Idle.qml sets it): a sample every
+    // `restful`th beat, for the alarms, which go by these readings with the
+    // screens off too. Not with the outlet within 5 degrees of its limit:
+    // that is watched at the full pace.
+    property bool resting: false
+    readonly property int restful: 5
+    readonly property bool slow: resting && !(hasTemperature && temperature >= tempWarn - 5)
+    // somebody is back: a sample at once (but not on the heels of the last:
+    // no time between two reads as no load)
+    onRestingChanged: if (!resting && pm.running && Date.now() - sampledAt > 500)
+        pm.refresh()
+    // from one sample to the next, ms (services/Generator.qml keeps it too)
+    readonly property int pace: Config.plant.interval * (slow ? restful : 1)
+    // when the last sample was, ms since the epoch
+    property real sampledAt: 0
+
+    // The beats a sample at `now` stands for, the last having been at
+    // `since`: a slow one for all of them, so that a trace keeps its time.
+    function beats(since: real, now: real): int {
+        return since > 0 ? Math.max(1, Math.min(restful, Math.round((now - since) / Config.plant.interval))) : 1;
+    }
+    // a trace of so many samples at most with `value` on its end, `n` times
+    function traced(trace: var, value: real, n: int, most: int): var {
+        const t = trace.slice(-(most - n));
+        for (let i = 0; i < n; i++)
+            t.push(value);
+        return t;
+    }
+
     // plant.hosts gives a machine its own tempWarn and sensor, as
     // idle.hosts does its timeouts: { "yoga9i": { "tempWarn": 98 } }
     readonly property string hostName: Config.hostName
@@ -84,26 +113,28 @@ Singleton {
     PlantMonitor {
         id: pm
 
-        interval: Config.plant.interval
+        interval: root.pace
         sensorHint: String(root.opt("sensor") ?? "")
 
         onUpdated: {
-            const next = 0.6 * root.population + 0.4 * Math.max(0.02, cpuUsage);
-            const k = next / root.population;
-            // a little inertia: real k_eff doesn't jump
-            root.keff = Math.max(0.9, Math.min(1.1, 0.5 * root.keff + 0.5 * k));
-            root.population = next;
+            // (the load is the mean since the last sample, however long)
+            const now = Date.now();
+            const beats = root.beats(root.sampledAt, now);
+            root.sampledAt = now;
 
-            const f = root.flux.slice(-(root.fluxCapacity - 1));
-            f.push(cpuUsage);
-            root.flux = f;
+            let keff = root.keff;
+            let population = root.population;
+            for (let n = 0; n < beats; n++) {
+                const next = 0.6 * population + 0.4 * Math.max(0.02, cpuUsage);
+                // a little inertia: real k_eff doesn't jump
+                keff = Math.max(0.9, Math.min(1.1, 0.5 * keff + 0.5 * next / population));
+                population = next;
+            }
+            root.keff = keff;
+            root.population = population;
 
-            const cores = coreUsage;
-            root.coreFlux = cores.map((u, i) => {
-                const c = (root.coreFlux[i] ?? []).slice(-(root.fluxCapacity - 1));
-                c.push(u);
-                return c;
-            });
+            root.flux = root.traced(root.flux, cpuUsage, beats, root.fluxCapacity);
+            root.coreFlux = coreUsage.map((u, i) => root.traced(root.coreFlux[i] ?? [], u, beats, root.fluxCapacity));
         }
     }
 }

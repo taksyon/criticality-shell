@@ -470,7 +470,7 @@ Singleton {
         onTriggered: root.refresh()
     }
     Timer {
-        running: root.enabled && root.watching
+        running: root.enabled && root.watching && Idle.watched
         interval: 3000
         repeat: true
         triggeredOnStart: true

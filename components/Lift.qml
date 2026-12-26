@@ -87,11 +87,24 @@ Item {
         onTriggered: root.place()
     }
 
-    // the bar's entries can move it (a lamp fitted above, say)
+    // The bar's entries can move it (a lamp fitted above, say): read through
+    // every item it lies in, so that this looks again as any of them moves,
+    // and a moment after, as a bar laid out again can move it there and back.
+    readonly property point lying: {
+        if (!afloat)
+            return Qt.point(0, 0);
+        for (let i = root; i; i = i.parent) {
+            i.x;
+            i.y;
+        }
+        return mapToItem(null, 0, 0);
+    }
+    onLyingChanged: if (afloat && !look.running)
+        look.start()
     Timer {
-        running: root.afloat
+        id: look
+
         interval: 250
-        repeat: true
         onTriggered: root.place()
     }
 

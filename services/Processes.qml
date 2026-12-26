@@ -127,7 +127,7 @@ Singleton {
         id: monitor
 
         everything: true
-        running: root.listeners > 0 && root.viewers > 0
+        running: root.listeners > 0 && root.viewers > 0 && Idle.watched
         interval: Math.max(1000, root.interval)
         onUpdated: if (root.listeners > 0)
             root.take(channels)

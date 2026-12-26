@@ -54,12 +54,13 @@ Singleton {
     // ---- the clock both read --------------------------------------------
 
     // the time now, ticking while something runs and someone is looking
-    // (a plate that is out counts itself in `watchers`)
+    // (a plate that is out counts itself in `watchers`; not behind the lock
+    // or dark screens. What goes off has a clock of its own, below)
     property real now: Date.now()
     property int watchers: 0
 
     Timer {
-        running: (root.running || root.swRunning) && root.watchers > 0
+        running: (root.running || root.swRunning) && root.watchers > 0 && Idle.watched
         interval: root.swRunning ? 31 : 200
         repeat: true
         triggeredOnStart: true

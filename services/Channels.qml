@@ -57,7 +57,7 @@ Singleton {
     ProcessMonitor {
         id: monitor
 
-        running: root.listeners > 0
+        running: root.listeners > 0 && Idle.watched
         interval: Config.plant.interval
         limit: Math.max(3, Math.min(16, Config.plant.channels))
         sortBy: root.sortBy
