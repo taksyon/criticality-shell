@@ -6,12 +6,20 @@ import qs.components
 
 // The field a Claude Code tab is named in, over its name on a row (Sheet,
 // SideTab): it has the keyboard as it comes, all of the name selected.
-// Enter gives `named`, Escape `givenUp`.
+// Enter gives `named`, Escape `givenUp`. Made again over a name half typed
+// (`typed`), it goes on from there.
 Rectangle {
     id: box
 
     // the name it starts with
     property string from: ""
+    // what was typed of the new one before, or null
+    property var typed: null
+    // whether it takes the keyboard as it comes
+    property bool takes: true
+    property bool up: false
+    // what is in it, as it comes and at each change
+    signal kept(string text)
     signal named(string name)
     signal givenUp
 
@@ -53,10 +61,16 @@ Rectangle {
         font.pixelSize: Tokens.font.small
         renderType: Zoom.renderType(field)
         Component.onCompleted: {
-            text = box.from;
-            forceActiveFocus();
-            selectAll();
+            text = box.typed ?? box.from;
+            if (box.takes)
+                forceActiveFocus();
+            if (text === box.from)
+                selectAll();
+            box.up = true;
+            box.kept(text);
         }
+        onTextChanged: if (box.up)
+            box.kept(text)
         onAccepted: box.named(text)
         Keys.onEscapePressed: box.givenUp()
     }

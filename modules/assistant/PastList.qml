@@ -18,6 +18,9 @@ Item {
 
     required property PaneState pane
     readonly property alias line: line
+    // the least of it there is any use in: the line, a day and a
+    // conversation
+    readonly property real least: line.height + Tokens.s(4 + 26 + 28)
     readonly property var talk: past.pane.talk
     // (a tab at work keeps its own conversation)
     readonly property bool shut: past.talk.busy
@@ -87,14 +90,6 @@ Item {
     }
     onRowsChanged: current = -1
 
-    Connections {
-        target: past.pane
-
-        function onSearchAsked(): void {
-            line.forceActiveFocus();
-            line.selectAll();
-        }
-    }
     SetField {
         id: line
 

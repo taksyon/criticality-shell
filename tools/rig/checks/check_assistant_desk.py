@@ -19,7 +19,7 @@ from check_assistant_place import FILL, VIEW, _same_words, _scroll, _still
 
 RIG = {
     "size": (1800, 1125),
-    "config": {"appearance": {"fontScale": 1.0}, "assistant": {"directory": "~", "measure": 760}},
+    "config": {"appearance": {"fontScale": 1.0}, "assistant": {"directory": "~", "measure": 760}, "editor": {"bench": True}},
     "sway_config": ['for_window [title="^Assistant$"] floating enable, border none', "floating_maximum_size -1 x -1",
                     "floating_minimum_size 100 x 100"],
     "group": "assistant-desk",
@@ -293,6 +293,124 @@ def check_the_left_column(rig):
         rig.key("Escape")
         _click(rig, "sideUnfold")
         rig.wait_for(lambda: box(rig, "sideColumn", WINDOW), 5, what="the column again")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def _keys(rig):
+    """Who has the keyboard (`focus`: a key sent from outside leaves the
+    rig's window inactive)."""
+    return rig.probe("""(function(p) { return p.entry.focus ? 'box'
+        : root.find(p, 'objectName', 'sheetNameField')?.focus ? 'name'
+        : root.find(p, 'objectName', 'pastSearch')?.focus ? 'search' : 'nobody'; })(%s)""" % WINDOW)
+
+
+def check_the_keyboard_outlives_the_column(rig):
+    """The keyboard in the left column's search line or in a tab's name as
+    the column goes (a narrower window, the rail, the fold key's Ctrl+B): it
+    is in the box, and a name half typed is there again with the column."""
+    mark = rig.mark()
+    try:
+        _open(rig, 1500, 900)
+        for w in (600, 760):
+            sized(rig, 1500, 900)
+            rig.probe("%s.searchAsked()" % WINDOW)
+            assert _keys(rig) == "search", _keys(rig)
+            sized(rig, w, 900)
+            assert _keys(rig) == "box", "searching, then %d px wide: the keyboard is with %s" % (w, _keys(rig))
+            rig.type("zq")
+            rig.wait_for(lambda: _is(rig, "entry.text") == "zq" or None, 5, what="what is typed in the box")
+            rig.probe("%s.entry.clear()" % WINDOW)
+        # Ctrl+B is the column's key from inside it too
+        sized(rig, 1500, 900)
+        rig.probe("%s.searchAsked()" % WINDOW)
+        rig.key("ctrl+b")
+        rig.wait_for(lambda: box(rig, "sideRail", WINDOW), 5, what="the rail by Ctrl+B from the search line")
+        assert _keys(rig) == "box", _keys(rig)
+        rig.key("ctrl+b")
+        rig.wait_for(lambda: box(rig, "sideColumn", WINDOW), 5, what="the column again")
+        # the editor brought out: the keys are its own, as they are from the box
+        rig.probe("%s.searchAsked()" % WINDOW)
+        rig.probe("%s.host.toggleBench()" % WINDOW)
+        rig.wait_for(lambda: _is(rig, "benchOut") and not _is(rig, "sideOpen") or None, 10, what="the editor, and the rail")
+        rig.wait_for(lambda: rig.probe("Procedures.pane?.focus ?? false") or None, 10, what="the editor with the keyboard")
+        assert _keys(rig) == "nobody" and _is(rig, "host.editorEngaged"), (_keys(rig), _is(rig, "host.editorEngaged"))
+        rig.probe("%s.host.toggleBench()" % WINDOW)
+        rig.wait_for(lambda: _is(rig, "sideOpen") or None, 5, what="the column again")
+        assert _keys(rig) == "box", _keys(rig)
+        # a name begun: its pencil shows with the pointer on the row
+        name = lambda: rig.probe("root.find(%s, 'objectName', 'sheetNameField')?.text ?? null" % WINDOW)
+        ox, oy = [w for w in rig.windows() if w["title"] == "Assistant"][0]["rect"][:2]
+        x, y = rig.probe("(function(p) { let r = null; (function walk(i) { if (!i || !i.visible) return; if (i.objectName === 'sideTab' && i.its.key === 'code') r = i; for (const k of (i.children || [])) walk(k); })(p); const a = r.mapToItem(null, r.width / 2, r.height / 2); return [a.x, a.y]; })(%s)" % WINDOW)
+        rig.move(round(ox + x), round(oy + y))
+        rig.wait_for(lambda: box(rig, "sideTabAct", WINDOW), 5, what="the pencil")
+        _click(rig, "sideTabAct")
+        rig.wait_for(lambda: _keys(rig) == "name" or None, 5, what="the name's field")
+        rig.type("reac")
+        rig.wait_for(lambda: name() == "reac" or None, 5, what="the name half typed")
+        sized(rig, 600, 900)
+        assert _keys(rig) == "box", "naming, then narrow: the keyboard is with %s" % _keys(rig)
+        rig.type("zq")
+        rig.wait_for(lambda: _is(rig, "entry.text") == "zq" or None, 5, what="what is typed in the box")
+        sized(rig, 1500, 900)
+        assert name() == "reac", "the name half typed is %r" % name()
+        assert _keys(rig) == "box", "the name's field took the keyboard from the box"
+        # taken up again, and still with the keyboard as the rows are made anew
+        _click(rig, "sheetNameField")
+        assert _keys(rig) == "name", _keys(rig)
+        rig.probe("Assistant.openTab()")
+        rig.settle(0.5)
+        assert _keys(rig) == "name" and name() == "reac", (_keys(rig), name())
+        rig.key("End")
+        rig.type("tor")
+        rig.wait_for(lambda: name() == "reactor" or None, 5, what="the rest of the name")
+        rig.key("Return")
+        rig.wait_probe("Assistant.code.label", "reactor", 5)
+        assert _keys(rig) == "box" and name() is None, (_keys(rig), name())
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(Assistant.renameTab('code', ''), %s.namingTab = '')" % WINDOW)
+        _tidy(rig)
+
+
+def check_a_low_column_draws_over_nothing(rig):
+    """A desk too low for its past conversations has one line for them,
+    which brings them up in the conversation's place, as Ctrl+H does; its
+    tabs scroll over that and the plan's figures."""
+    mark = rig.mark()
+    try:
+        _past(rig)
+        for w, h, tabs in ((1000, 360, 2), (1000, 360, 6), (1500, 500, 6)):
+            while rig.probe("Assistant.openTabs.length") < tabs:
+                rig.probe("Assistant.openTab()")
+            _open(rig, w, h)
+            what = "%dx%d with %d tabs" % (w, h, tabs)
+            rig.shot("desk-low-%d-%d" % (h, tabs))
+            side = box(rig, "sideColumn", WINDOW)
+            parts = {n: box(rig, n, WINDOW) for n in ("sideTabs", "historyKey", "pastSearch", "pastView", "usageRods")}
+            parts = {n: b for n, b in parts.items() if b}
+            assert "usageRods" in parts and ("pastSearch" in parts) is not ("historyKey" in parts), (what, parts)
+            for n, b in parts.items():
+                assert b["y"] >= side["y"] and b["y"] + b["h"] <= side["y"] + side["h"] + 0.5, "%s: %s hangs out of the column: %r of %r" % (what, n, b, side)
+                assert not [o for o, c in parts.items() if o != n and overlap(b, c)], "%s: %s is over another: %r" % (what, n, parts)
+            assert parts["sideTabs"]["h"] >= 40, (what, parts)
+            if "pastView" in parts:
+                assert parts["pastView"]["h"] >= 40, "%s: a list of no height: %r" % (what, parts)
+        sized(rig, 1000, 360)
+        assert box(rig, "historyKey", WINDOW), "a list of past conversations in a column with no room for it"
+        _click(rig, "historyKey")
+        rig.wait_for(lambda: _is(rig, "sheet") == "history" or None, 5, what="the list of past ones")
+        rig.probe("%s.sheet = ''" % WINDOW)
+        rig.key("ctrl+h")
+        rig.wait_for(lambda: _is(rig, "sheet") == "history" or None, 5, what="the list by Ctrl+H")
+        rig.probe("%s.sheet = ''" % WINDOW)
+        # searching as the window is made that low: the keys go to the box
+        sized(rig, 1000, 900)
+        rig.probe("%s.searchAsked()" % WINDOW)
+        assert _keys(rig) == "search", _keys(rig)
+        sized(rig, 1000, 360)
+        assert _keys(rig) == "box", _keys(rig)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _tidy(rig)

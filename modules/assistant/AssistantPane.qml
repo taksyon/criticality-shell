@@ -198,6 +198,11 @@ PaneState {
         for (const k of Object.keys(drafts))
             if (!open.includes(k))
                 delete drafts[k];
+        if (namingTab !== "" && !open.includes(namingTab)) {
+            namingTab = "";
+            if (side.focus)
+                focusEntry();
+        }
     }
     readonly property var openTabs: Assistant.openTabs
     onOpenTabsChanged: Qt.callLater(stayOnOpenTab)
@@ -293,6 +298,15 @@ PaneState {
         width: root.sideWidth
         height: parent.height
         sourceComponent: root.sideOpen ? sideColumn : sideRail
+        // The keyboard was in the column that went (its search line, a
+        // tab's name), and is with nobody now: to the box. (Asked by
+        // `focus`, which the loader keeps as what had it goes.)
+        onItemChanged: {
+            if (root.namingTab !== "" && root.namingText === Assistant.channel(root.namingTab).name)
+                root.namingTab = "";
+            if (focus)
+                root.focusEntry();
+        }
     }
     Component {
         id: sideColumn

@@ -3878,9 +3878,14 @@ window with the room is laid out for it instead:
   conversations under the day each was had on, with a search line over
   them (Ctrl+H goes to it: type, Down and Up, Enter takes the one ringed
   or the first, Escape goes back); and at its foot the plan's use, on
-  rods. Its fold key, or **Ctrl+B**, folds it to a rail of small keys
-  with the same in reach. A window too narrow for the column has the rail
-  by itself, and so has one with the editor out beside the conversation.
+  rods. In a window too low for that list, a line PAST CONVERSATIONS
+  stands for it and brings it up in the conversation's place (so does
+  Ctrl+H), and the tabs scroll if they must. The column's fold key, or
+  **Ctrl+B**, folds it to a rail of small keys with the same in reach. A
+  window too narrow for the column has the rail by itself, and so has one
+  with the editor out beside the conversation. Were you typing in the
+  column as it goes, the keys are back in the box, and a tab's name half
+  typed is there again with the column.
 - **The middle** is the conversation, no wider than `assistant.measure`,
   under a line with the tab, its folder (press it to pick another) and
   the keys FOCUS, EDITOR and PLATE. The box is as wide as the words over

@@ -70,6 +70,9 @@ AppWindow {
     }
     onBenchOutChanged: {
         if (benchOut) {
+            // (the desk's left column makes way for it: the keys are out of
+            // there first, or the box would have them back from the editor)
+            pane.focusEntry();
             Procedures.started = true;
             editorEngaged = true;
         } else {

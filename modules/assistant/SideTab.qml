@@ -86,6 +86,10 @@ Item {
         active: tab.naming
         sourceComponent: NameField {
             from: tab.its.name
+            typed: tab.pane.namingText
+            // (made again with the column, the box may have the keyboard)
+            takes: typed === null || !tab.pane.entry.focus
+            onKept: text => tab.pane.namingText = text
             onNamed: said => {
                 const pane = tab.pane, key = tab.its.key;
                 pane.namingTab = "";
@@ -124,10 +128,7 @@ Item {
                 {
                     glyph: "edit",
                     tip: "Name this tab (emptied: " + tab.its.ownName + " again)",
-                    run: () => {
-                        tab.pane.engage();
-                        tab.pane.namingTab = tab.its.key;
-                    }
+                    run: () => tab.pane.beginName(tab.its.key)
                 },
                 {
                     glyph: "folder_open",

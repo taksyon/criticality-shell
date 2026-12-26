@@ -314,6 +314,14 @@ PaneWords {
     property string nameSaid: ""
     // the tab whose name is being typed over on the desk's column (SideTab)
     property string namingTab: ""
+    // and what is typed of it so far, or null before its field is there:
+    // the column may go away under it, and come back
+    property var namingText: null
+    function beginName(key: string): void {
+        engage();
+        namingText = null;
+        namingTab = key;
+    }
     function nameTab(key: string, name: string): void {
         const said = Assistant.renameTab(key, name);
         nameSaid = said === "named" || said === "unnamed" ? "" : said;
