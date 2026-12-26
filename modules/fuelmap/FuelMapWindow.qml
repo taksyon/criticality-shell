@@ -417,7 +417,7 @@ PanelWindow {
         list.sort((a, b) => (a.workspace?.id ?? 0) - (b.workspace?.id ?? 0) || (a.at?.[0] ?? 0) - (b.at?.[0] ?? 0));
         for (const c of list) {
             const id = c.workspace?.id ?? 0;
-            if (id <= 0 || c.mapped === false || c.hidden)
+            if (id <= 0 || c.mapped === false || c.hidden || Hypr.standsIn(c.title))
                 continue;
             const m = mons[c.monitor] ?? {
                 x: 0,

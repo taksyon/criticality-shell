@@ -81,7 +81,7 @@ PanelWindow {
             Logger.warn("switcher", `can't read hyprctl clients: ${e}`);
         }
         const tops = Hyprland.toplevels.values;
-        const out = list.filter(c => c.mapped !== false && !c.hidden).sort((a, b) => (a.focusHistoryID ?? 1e6) - (b.focusHistoryID ?? 1e6)).map(c => ({
+        const out = list.filter(c => c.mapped !== false && !c.hidden && !Hypr.standsIn(c.title)).sort((a, b) => (a.focusHistoryID ?? 1e6) - (b.focusHistoryID ?? 1e6)).map(c => ({
                     address: c.address,
                     cls: c.class || c.initialClass || "",
                     title: c.title || c.class || "WINDOW",

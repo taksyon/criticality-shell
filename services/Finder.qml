@@ -40,7 +40,7 @@ Singleton {
             const title = String(t.title || ipc.title || "");
             const ws = String(t.workspace?.name ?? ipc.workspace?.name ?? "");
             const hay = (title + " " + cls + " " + ws).toLowerCase();
-            if (!words.every(w => hay.includes(w)))
+            if (Hypr.standsIn(title) || !words.every(w => hay.includes(w)))
                 continue;
             out.push({
                 kind: "window",

@@ -529,6 +529,13 @@ Singleton {
         return Hyprland.toplevels.values.find(t => t.title === title && ours(t.lastIpcObject?.pid ?? Quickshell.processId)) ?? null;
     }
 
+    // A stand-in: over a restart it holds the place of one of the shell's
+    // windows (hypr/standins/), with that window's title and a mark after
+    // it that has no width. No window of anybody's, so no list has it.
+    function standsIn(title: var): bool {
+        return String(title ?? "").endsWith("\u2060");
+    }
+
     // What asking for such a window comes to: "open" it (it isn't),
     // "bring" it (open on a workspace other than `here`, which is where it
     // goes), "focus" it or, for a toggle, "close" it (open here, or where
@@ -647,7 +654,8 @@ Singleton {
                 steps.push(`hl.dispatch(hl.dsp.window.move({ window = ${w}, x = ${Math.round(was.x)}, y = ${Math.round(was.y)} }))`);
             if (pin)
                 steps.push(`hl.dispatch(hl.dsp.window.pin({ window = ${w}, action = "enable" }))`);
-            return steps.length > 0 ? `function() ${steps.join("; ")} end` : "";
+            // (not while a stand-in is still seeing it to its place)
+            return steps.length > 0 ? `function() if _G.criticalityStandIns and _G.criticalityStandIns.has(${lua(a.slice(8))}) then return end; ${steps.join("; ")} end` : "";
         }
         if (moved)
             steps.push(`dispatch movetoworkspacesilent ${sel},${a}`);
@@ -679,7 +687,9 @@ Singleton {
     // adds to what it did. `move` is from the corner of the window's
     // monitor, and only if the middle of the window is on a screen still
     // (as Hypr.onScreen, in Lua: Hyprland's monitors may not be known
-    // here yet as the shell starts). A config reload drops it.
+    // here yet as the shell starts). A config reload drops it. Where a
+    // stand-in holds the window's place (hypr/standins/) its own rule is
+    // to be the last made, as the last one wins: it is asked for it again.
     function comeBackRule(key: string, title: string, was: var): string {
         const sel = workspaceSelector(was);
         const pinned = was.pinned === true;
@@ -710,7 +720,8 @@ Singleton {
             effects.push("no_initial_focus = true");
         const t = "^(" + String(title).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")$";
         return `${comeBackOff(key)}; ${here}`
-            + `_G.criticalityComeBack[${lua(key)}] = hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua(t)} }, ${effects.join(", ")} })`;
+            + `_G.criticalityComeBack[${lua(key)}] = hl.window_rule({ match = { class = "^(org\\\\.quickshell)$", title = ${lua(t)} }, ${effects.join(", ")} })`
+            + `; if _G.criticalityStandIns then _G.criticalityStandIns.expect(${lua(title)}) end`;
     }
 
     // that rule turned off (nothing, where there is none); "": every one
