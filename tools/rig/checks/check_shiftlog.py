@@ -88,8 +88,9 @@ def _rect(rig):
 
 
 def _open(rig, how="today"):
-    # (on the log's page of today: opened with open, it is on WORK ORDERS;
-    # open on a window that is up leaves it on its tab)
+    # (on the log's page of today: opened with open, it is on WORK ORDERS,
+    # the only tab with the cards; open on a window that is up leaves it on
+    # its tab)
     rig.ipc("shiftlog", how)
     rig.wait_probe(PANE + " !== null", True)
     win = {"rect": _rect(rig)}
@@ -153,7 +154,7 @@ def check_order_edit(rig):
     _fresh(rig, [{"title": "Replace the fan"}])
     mark = rig.mark()
     try:
-        win = _open(rig)
+        win = _open(rig, "open")
         rig.click(*_at(rig, win, "cardEdit"))
         rig.wait_probe(PANE + ".changing", "o0")
         rig.settle(0.3)
@@ -193,7 +194,7 @@ def check_order_estimate(rig):
     _fresh(rig, [{"title": "Replace the fan"}])
     mark = rig.mark()
     try:
-        win = _open(rig)
+        win = _open(rig, "open")
         rig.click(*_at(rig, win, "cardEdit"))
         rig.wait_probe(PANE + ".changing", "o0")
         rig.settle(0.3)
@@ -233,7 +234,7 @@ def check_order_keys_take_their_whole_face(rig):
     _fresh(rig, [{"title": "Replace the fan"}])
     mark = rig.mark()
     try:
-        win = _open(rig)
+        win = _open(rig, "open")
         # CANCEL near its foot
         rig.click(*_at(rig, win, "cardEdit"))
         rig.wait_probe(PANE + ".changing", "o0")
@@ -369,7 +370,7 @@ def check_order_scrap_held(rig):
     """A hanging card's SCRAP takes the order away when held, not on a click."""
     _fresh(rig, [{"title": "Hung by mistake"}, {"title": "Stays"}])
     try:
-        win = _open(rig)
+        win = _open(rig, "open")
         at = _at(rig, win, "cardScrap", top="root.find(%s, 'objectName', 'card-o0')" % PANE)
         rig.click(*at)
         rig.settle(0.5)
@@ -406,7 +407,7 @@ def check_order_summary(rig):
         assert rig.ipc("shiftlog", "summary", "fan", "bearing replaced") == "summary written: Replace the fan"
         rig.wait_for(lambda: [o.get("summary") for o in (rig.read_state("shiftlog.json") or {}).get("orders", []) if o["id"] == "o0"] == ["bearing replaced"], 5, what="the summary in the file")
         assert "no summary" in rig.ipc("shiftlog", "report", "o1")
-        win = _open(rig)
+        win = _open(rig, "open")
         card = "root.find(%s, 'objectName', 'card-o0')" % PANE
         assert rig.probe("root.find(%s, 'objectName', 'cardReportBox')" % card) is None
         rig.click(*_at(rig, win, "cardReport", top=card))
@@ -461,7 +462,7 @@ def check_order_time_to_clear(rig):
     try:
         # an order from before there was one reads as none
         rig.wait_probe(spent, "")
-        win = _open(rig)
+        win = _open(rig, "open")
         rig.click(*_at(rig, win, "cardReport", top=card))
         rig.wait_probe(PANE + ".reading", "o0")
         rig.wait_probe("root.find(%s, 'objectName', 'cardSpent').text" % card, "NOT WRITTEN")
@@ -535,7 +536,7 @@ def check_overview_groups(rig):
     mark = rig.mark()
     groups = PANE + ".overviewGroups().map(g => [g.name, g.orders.map(o => o.id).sort()])"
     try:
-        win = _open(rig)
+        win = _open(rig, "open")
         rig.click(*_at(rig, win, "rackTab-overview"))
         rig.wait_probe(PANE + ".rackTab", "overview")
         rig.wait_probe(groups, [["PANELS", ["o0", "o2"]], ["SHIFT LOG", ["o1"]], ["OTHER", ["o3"]]])
@@ -1065,7 +1066,7 @@ def check_order_id_copied(rig):
     except RigError as e:
         raise Skip(str(e))
     mark = rig.mark()
-    win = _open(rig)
+    win = _open(rig, "open")
     try:
         card = "root.find(%s, 'objectName', 'card-o1')" % PANE
         rig.wait_probe("root.find(%s, 'text', 'ID o1') !== null" % card, True)
@@ -1308,9 +1309,9 @@ CLIP_RIG = dict(FLOAT, scale=1.6)
 
 def check_tabs_one_at_a_time(rig):
     """Under the header three tabs, WORK ORDERS first, then LOG and
-    NOTES, and one shown at a time: the work orders' boxes over the log's
-    place (the log, its entry line and the notes gone), the cards under
-    it where they were. Its tab gives the new order's title the keys,
+    NOTES, and one shown at a time: the work orders' boxes with the cards
+    and TAGS and OVERVIEW under them on WORK ORDERS alone, the log's parts
+    on LOG alone. Its tab gives the new order's title the keys,
     LOG the entry line's. A search left on another tab is put away, the
     cards whole again."""
     _fresh(rig, [{"title": "Replace the fan"}, {"title": "Oil the door"}])
@@ -1320,18 +1321,25 @@ def check_tabs_one_at_a_time(rig):
         win = _open(rig)
         tabs = _still(rig, lambda: _boxes(rig, ["leaf-orders", "leaf-log", "leaf-notes"]), "the tabs")
         _one_line(tabs, ["leaf-orders", "leaf-log", "leaf-notes"], "the tabs")
-        parts = ["logSide", "logEntry", "orderEntry", "orderRack", "orderSearch"]
+        parts = ["logSide", "logEntry", "dayGlance", "dayFeed", "orderEntry", "orderRack", "orderSearch", "rackTab-tags", "card-o0", "card-o1"]
+        orders_only = ["orderEntry", "orderRack", "orderSearch", "rackTab-tags", "card-o0", "card-o1"]
+        log_only = ["logEntry", "dayGlance", "dayFeed"]
+
+        def shows(got, on, off):
+            assert all(got[n] for n in on) and not any(got[n] for n in off), got
+
         log = _still(rig, lambda: _boxes(rig, parts), "the log's tab")
-        assert log["logEntry"] and not log["orderEntry"] and not log["orderSearch"], log
+        shows(log, log_only, orders_only)
         _orders_tab(rig, win)
         orders = _still(rig, lambda: _boxes(rig, parts), "the work orders' tab")
-        assert orders["orderEntry"] and orders["orderSearch"] and not orders["logEntry"], orders
-        assert orders["logSide"] == log["logSide"] and orders["orderRack"] == log["orderRack"], (log, orders)
+        shows(orders, orders_only, log_only)
+        assert orders["logSide"][:3] == log["logSide"][:3], (log, orders)
+        assert orders["card-o1"][1] >= _bottom(orders["orderRack"]) - 1 and orders["orderRack"][1] >= _bottom(orders["logSide"]), orders
         assert orders["orderEntry"][1] >= _bottom(tabs["leaf-orders"]), (tabs, orders)
         rig.click(*_at(rig, win, "leaf-notes"))
         rig.wait_probe("ShiftLog.leaf", "notes")
         notes = _boxes(rig, parts)
-        assert not notes["orderEntry"] and not notes["logEntry"], notes
+        shows(notes, [], orders_only + log_only)
         # a search, then another tab: put away
         _orders_tab(rig, win)
         rig.click(*_at(rig, win, "orderSearch"))
@@ -1415,11 +1423,11 @@ IN_GROUP = {"urgent": [0], "high": [2, 1], "normal": [8, 7, 6, 5, 4, 3], "low": 
 RACK_PARTS = ["shiftHeader", "logSide", "orderEntry", "orderRack"]
 
 
-def _sized_open(rig, size):
+def _sized_open(rig, size, how="today"):
     rig.probe("Windows.forget('shiftlog')")
     if size:
         rig.probe("(function(k) { k.openW = %d; k.openH = %d; return true; })(Windows.keeper('shiftlog'))" % size)
-    win = _open(rig)
+    win = _open(rig, how)
     rig.settle(0.5)
     return win
 
@@ -1478,9 +1486,10 @@ def _groups_lie(rig, win, what):
 
 @on_rig(**FLOAT)
 def check_one_page_and_groups_by_urgency(rig):
-    """The whole pane is one page: the header, the log and the cards go
-    up together under a mouse wheel, and a card that is sought comes
-    into view. The log's side keeps one height whatever the window's. In
+    """The WORK ORDERS tab is one page: the header, the new order's boxes
+    and the cards go up together under a mouse wheel, and a card that is
+    sought comes into view, from the LOG tab too. The boxes keep one
+    height whatever the window's. In
     a window lying down the cards hang in groups by urgency, one group
     under another, each a heading the page's width and its cards in rows
     under it (as many to a row as there is room for, a row's cards one
@@ -1491,26 +1500,26 @@ def check_one_page_and_groups_by_urgency(rig):
     mark = rig.mark()
     _fresh(rig, RACK)
     try:
-        log_height = rig.probe("Tokens.t(248)")
+        boxes_height = rig.probe("Tokens.t(248)")
         # ---- lying down, wide: four cards to a row
-        win = _sized_open(rig, (1700, 760))
+        win = _sized_open(rig, (1700, 760), "open")
         cols, got = _groups_lie(rig, win, "1700 x 760")
         assert cols == 4, cols
         tally = "root.find(root.find(%s, 'objectName', 'group-%%s'), 'objectName', 'groupTally').text" % PANE
         assert [rig.probe(tally % g) for g in GROUPS] == ["01", "02", "06", "01"]
-        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
-        assert got["orderEntry"] is None, got
+        assert got["logSide"][3] == boxes_height, (got["logSide"], boxes_height)
+        assert got["orderEntry"], got
         assert got["orderRack"][1] >= _bottom(got["logSide"]) and got["orderRack"][2] == got["logSide"][2], got
         says = "root.find(%s, 'objectName', 'cardSays').color" % PANE
         assert rig.probe("Qt.colorEqual(%s, Colours.label) && !Qt.colorEqual(%s, Colours.text)" % (says, says)) is True
         _shut(rig)
         # ---- lying down, narrower: fewer cards to a row
-        win = _sized_open(rig, (1130, 640))
+        win = _sized_open(rig, (1130, 640), "open")
         cols, got = _groups_lie(rig, win, "1130 x 640")
         assert 1 < cols < 4, cols
-        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
+        assert got["logSide"][3] == boxes_height, (got["logSide"], boxes_height)
         # one page: more of it than the window shows, and a wheel over a
-        # card takes the header, the log and the card up as one
+        # card takes the header, the boxes and the card up as one
         high, shown = rig.probe("[%s.contentHeight, %s.height]" % (PAGE, PAGE))
         assert high > shown + 100, (high, shown)
         # (a list: its top is its origin, over 0 by the sheet's height)
@@ -1527,6 +1536,9 @@ def check_one_page_and_groups_by_urgency(rig):
         # at the foot of its group)
         rig.probe("%s.contentY = %s.originY" % (PAGE, PAGE))
         assert _bottom(_rack(rig)["card-o3"]) > shown, "the card is in view before it is sought"
+        # (from another tab, which has no cards: WORK ORDERS comes up)
+        rig.probe("ShiftLog.leaf = 'log'")
+        rig.wait_for(lambda: _boxes(rig, ["card-o3"])["card-o3"] is None, 5, what="the cards to go with their tab")
         rig.probe("ShiftLog.sought = 'o3'")
 
         def in_view():
@@ -1537,11 +1549,11 @@ def check_one_page_and_groups_by_urgency(rig):
         rig.probe("ShiftLog.sought = ''")
         _shut(rig)
         # ---- standing up: one to a row, in the search's order, no headings
-        win = _sized_open(rig, (620, 900))
+        win = _sized_open(rig, (620, 900), "open")
         assert rig.probe(PANE + ".grouped") is False
         got = _rack(rig)
-        assert got["logSide"][3] == log_height, (got["logSide"], log_height)
-        assert got["orderEntry"] is None, got
+        assert got["logSide"][3] == boxes_height, (got["logSide"], boxes_height)
+        assert got["orderEntry"], got
         assert not any(got["group-" + g] for g in GROUPS), got
         assert rig.spot("objectName", "groupHead", top=PANE) is None
         order = rig.probe(PANE + ".shown().map(o => o.id)")
@@ -1555,6 +1567,174 @@ def check_one_page_and_groups_by_urgency(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("ShiftLog.sought = ''")
+        rig.ipc("shiftlog", "close")
+        rig.probe("Windows.forget('shiftlog')")
+        rig.move(*REST)
+
+
+def _day_log(rig):
+    """Today's page and yesterday's as the checks of the strip have them:
+    the time of day (ms) of today's and yesterday's start."""
+    today = rig.probe("ShiftLog.todayKey()")
+    before = rig.probe("ShiftLog.shift(ShiftLog.todayKey(), -1)")
+    start = rig.probe("ShiftLog.day(%r).getTime()" % today)
+    eve = rig.probe("ShiftLog.day(%r).getTime()" % before)
+    return today, before, start, eve
+
+
+HOUR = 3600000
+
+
+@on_rig(**CLIP_RIG)
+def check_log_and_notes_fill_the_window(rig):
+    """On the LOG the entry line is right under the tabs, over the day's
+    notes; under those the day's strip and the box with the journal,
+    whose foot is the window's (less its margin), each the whole width
+    standing up; lying down with room for two columns the strip and the
+    box are beside the notes, each column down to the foot. The notes have
+    the most room. NOTES fills the window from the tabs to the foot. No
+    page to scroll in either; in the least window the log keeps its least
+    heights and scrolls. At text scale 1 and 1.35."""
+    _fresh(rig, [{"title": "Replace the fan"}])
+    mark = rig.mark()
+    names = ["leaf-log", "logEntry", "logBox", "dayGlance", "dayFeed", "logSide"]
+    try:
+        for scale in (1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 15)
+            foot = rig.probe("Tokens.t(16)")
+            for size in (None, (1300, 800), TINY):
+                what = "%s at text scale %s" % (size or "the clipboard", scale)
+                win = _sized_open(rig, size)
+                wide, high = win["rect"][2:]
+                got = _still(rig, lambda: _boxes(rig, names), "the log")
+                assert all(got[n] for n in names), (what, got)
+                entry, box, glance, feed = (got[n] for n in names[1:5])
+                assert 0 <= entry[1] - _bottom(got["leaf-log"]) <= foot, (what, got)
+                assert 0 <= box[1] - _bottom(entry) <= foot and box[0] == entry[0] and box[2] == entry[2], (what, got)
+                assert feed[1] >= _bottom(glance) and feed[0] == glance[0] and feed[2] == glance[2], (what, got)
+                over = rig.probe("%s.contentHeight - %s.height" % (PAGE, PAGE))
+                if size == (1300, 800):
+                    assert glance[0] >= box[0] + box[2] and abs(glance[1] - entry[1]) <= 1, (what, got)
+                    assert abs(_bottom(box) - _bottom(feed)) <= 1, (what, got)
+                else:
+                    assert glance[1] >= _bottom(box) and box[2] == feed[2] == got["logSide"][2], (what, got)
+                    assert box[3] >= feed[3], "%s: the notes have less room than the journal: %s" % (what, got)
+                if size == TINY:
+                    assert over > 0 and box[3] >= rig.probe("Tokens.t(120)") and feed[3] >= rig.probe("Tokens.t(100)"), (what, over, got)
+                else:
+                    assert abs(high - foot - _bottom(feed)) <= 1.5 and over <= 0.5, (what, over, high, got)
+                _keep(rig, "shiftlog-log-%s-%s" % ("x".join(map(str, size)) if size else "default", scale))
+                rig.click(*_at(rig, win, "leaf-notes"))
+                rig.wait_probe("ShiftLog.leaf", "notes")
+                got = _still(rig, lambda: _boxes(rig, ["leaf-notes", "logBox", "notesPage"]), "the notes")
+                assert got["logBox"][2] == wide - 2 * rig.probe("Tokens.t(20)"), (what, wide, got)
+                assert 0 <= got["logBox"][1] - _bottom(got["leaf-notes"]) <= foot, (what, got)
+                assert _inside(got["notesPage"], got["logBox"]), (what, got)
+                if size != TINY:
+                    assert abs(high - foot - _bottom(got["logBox"])) <= 1.5, (what, high, got)
+                _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("shiftlog", "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.probe("Windows.forget('shiftlog')")
+        rig.probe("ShiftLog.leaf = 'log'")
+        rig.move(*REST)
+
+
+@on_rig(**FLOAT)
+def check_day_at_a_glance(rig):
+    """The strip on the LOG has a mark for each note, order hung, order
+    cleared and annunciator trip of the day on show, at its time, and none
+    of another day's; the counts under it say how many of each. The mark
+    under the pointer is named in the heading and lit. A press on a note's
+    mark brings the note into view, lit; on an order's opens its card on
+    WORK ORDERS, on a trip's the alarm history. The present time's line is on today alone, at the minute.
+    Another day has its own marks, and its orders and trips as lines in
+    the box, a click on an order's opening it."""
+    today, before, start, eve = _day_log(rig)
+    orders = [
+        {"title": "Hung today", "created": start + 9 * HOUR},
+        {"title": "Done today", "created": eve + 6 * HOUR, "open": False, "closed": start + 11 * HOUR},
+        {"title": "Done before", "created": eve + 7 * HOUR, "open": False, "closed": eve + 20 * HOUR},
+    ]
+    # (more notes than the page shows at once, the sought one the last)
+    log = {today: [{"id": "n%02d" % i, "at": "%02d:30" % i, "text": "note %d" % i} for i in range(24)],
+           before: [{"id": "y0", "at": "06:00", "text": "<b>began</b>"}]}
+    _fresh(rig, orders, log)
+    was = rig.probe("Alarms.history")
+    trips = [{"at": start + 15 * HOUR, "ev": "trip", "key": "units", "legend": "UNIT FAILED", "what": "", "detail": "a.service", "warn": False},
+             {"at": start + 16 * HOUR, "ev": "ack", "key": "units", "legend": "UNIT FAILED", "what": "", "detail": "", "warn": False},
+             {"at": eve + 15 * HOUR, "ev": "trip", "key": "load", "legend": "HIGH LOAD", "what": "", "detail": "", "warn": True}]
+    rig.probe("(Alarms.history = %s, 1)" % json.dumps(trips))
+    mark = rig.mark()
+    glance = "root.find(%s, 'objectName', 'dayGlance')" % PANE
+    seen = glance + ".events.map(e => [e.kind, e.at, e.id])"
+    says = "root.find(%s, 'objectName', 'glanceSays').text" % PANE
+    tally = lambda: [rig.probe("root.find(%s, 'objectName', 'tally-%s').text" % (PANE, k)) for k in ("entry", "hung", "cleared", "trip")]  # noqa: E731
+    try:
+        win = _sized_open(rig, (620, 900))
+        got = rig.probe(seen)
+        assert [e for e in got if e[0] != "entry"] == [["hung", "09:00", "o0"], ["cleared", "11:00", "o1"], ["trip", "15:00", "units"]], got
+        assert len([e for e in got if e[0] == "entry"]) == 24, got
+        assert tally() == ["24 ENTRIES", "1 HUNG", "1 CLEARED", "1 TRIP"], tally()
+        # each at its time: the day's hours are even along the strip
+        at = _boxes(rig, ["glanceStrip", "mark-hung-o0", "mark-cleared-o1", "mark-trip-units", "mark-entry-n00", "glanceNow"])
+        middle = {n: b[0] + b[2] / 2 for n, b in at.items() if b and n != "card"}
+        hour = (middle["mark-trip-units"] - middle["mark-hung-o0"]) / 6
+        assert hour > 15 and abs(middle["mark-cleared-o1"] - middle["mark-hung-o0"] - 2 * hour) <= 1.5, middle
+        assert abs(middle["mark-hung-o0"] - middle["mark-entry-n00"] - 8.5 * hour) <= 1.5, middle
+        rows = [at[n][1] for n in ("mark-entry-n00", "mark-hung-o0", "mark-cleared-o1", "mark-trip-units")]
+        assert rows == sorted(set(rows)), "the kinds are not each in a lane of its own: %s" % at
+        now = rig.probe("Time.now.getHours() + Time.now.getMinutes() / 60")
+        assert abs(middle["glanceNow"] - middle["mark-hung-o0"] - (now - 9) * hour) <= 2, (now, middle)
+        # the pointer on one
+        assert rig.probe(says) == "THE DAY AT A GLANCE"
+        rig.move(*_at(rig, win, "mark-trip-units"))
+        rig.wait_probe(says, "15:00  TRIP  UNIT FAILED: a.service")
+        assert rig.probe("root.find(%s, 'objectName', 'mark-trip-units').lit" % PANE) is True
+        # (pressed, a trip's opens the alarm history)
+        rig.click(*_at(rig, win, "mark-trip-units"))
+        rig.wait_probe("ShellState.alarmHistoryOpen", True)
+        rig.ipc("alarm-history", "close")
+        rig.wait_probe("ShellState.alarmHistoryOpen", False)
+        rig.move(*REST)
+        rig.wait_probe(says, "THE DAY AT A GLANCE")
+        # a note's: into view, lit
+        box = _boxes(rig, ["logBox"])["logBox"]
+        last = lambda: _boxes(rig, ["note-n23"])["note-n23"]  # noqa: E731
+        assert not last() or _bottom(last()) > _bottom(box), "the last note is in view already"
+        rig.click(*_at(rig, win, "mark-entry-n23"))
+        rig.wait_probe(PANE + ".litNote", "n23")
+        rig.wait_for(lambda: last() and _inside(last(), box), 5, what="the note in view")
+        rig.wait_probe(PANE + ".litNote", "", 6)
+        # an order's: its card, on its tab
+        rig.click(*_at(rig, win, "mark-cleared-o1"))
+        rig.wait_probe("[ShiftLog.leaf, ShiftLog.sought]", ["orders", "o1"])
+        rig.wait_for(lambda: _boxes(rig, ["card-o1"])["card-o1"], 5, what="the order's card")
+        # shut while the card is still lit, the window opened for the day is
+        # on the LOG, not turned to that card
+        rig.ipc("shiftlog", "close")
+        rig.wait_probe(PANE + " === null", True)
+        win = _open(rig)
+        assert rig.probe("[ShiftLog.leaf, ShiftLog.sought]") == ["log", ""]
+        # the day before: its own, the journal's box its orders and trips
+        rig.probe("(ShiftLog.leaf = 'log', ShiftLog.page = %r)" % before)
+        rig.wait_probe(seen, [["entry", "06:00", "y0"], ["hung", "06:00", "o1"], ["hung", "07:00", "o2"], ["trip", "15:00", "load"], ["cleared", "20:00", "o2"]])
+        assert tally() == ["1 ENTRY", "2 HUNG", "1 CLEARED", "1 TRIP"], tally()
+        got = _still(rig, lambda: _boxes(rig, ["glanceNow", "feedLines", "feedWhole", "turn-hung-o1", "turn-hung-o2", "turn-trip-load", "turn-cleared-o2"]), "the day before")
+        assert not got["glanceNow"] and not got["feedLines"] and not got["feedWhole"], got
+        lines = [got[n] for n in ("turn-hung-o1", "turn-hung-o2", "turn-trip-load", "turn-cleared-o2")]
+        assert all(lines) and [b[1] for b in lines] == sorted(b[1] for b in lines), got
+        rig.click(*_at(rig, win, "turn-hung-o2"))
+        rig.wait_probe("[ShiftLog.leaf, ShiftLog.sought]", ["orders", "o2"])
+        # not worked out while another tab is up
+        assert rig.probe(PANE + ".events.length") == 0
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(Alarms.history = %s, ShiftLog.sought = '', ShiftLog.leaf = 'log', ShiftLog.page = ShiftLog.todayKey(), 1)" % json.dumps(was))
         rig.ipc("shiftlog", "close")
         rig.probe("Windows.forget('shiftlog')")
         rig.move(*REST)

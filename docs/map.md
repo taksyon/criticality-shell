@@ -591,6 +591,8 @@ What is on screen, a directory to a panel, window or part of the frame.
 ### modules/shiftlog
 
 - `ClearTime.qml`: The foot of a cleared card's report, at its right end: TIME TO CLEAR, how long the work itself took (the order's `spent`, free text), beside the time ...
+- `DayFeed.qml`: The box under THE DAY AT A GLANCE on the shift log's LOG tab
+- `DayGlance.qml`: THE DAY AT A GLANCE, on the shift log's LOG tab: the 24 hours of the day on show as an event recorder's strip, a lane for the notes, the orders hung ...
 - `ShiftLogPane.qml`: THE SHIFT LOG: the operator's logbook and the work orders (services/ShiftLog)
 - `ShiftLogWindow.qml`: THE SHIFT LOG in a window of its own (ShiftLogPane.qml is what it shows)
 

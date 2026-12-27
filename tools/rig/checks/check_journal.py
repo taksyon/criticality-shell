@@ -3,7 +3,8 @@
 only while the window is open and seen and goes on from its last line when
 seen again, its lines are held in a bounded buffer, filtered by unit,
 priority and text, held still on HOLD, and shown as plain text only; the
-unit list and hostile lines stay bounded. The
+unit list and hostile lines stay bounded. The box on the shift log's page
+shares that follow, with lines, a filter and a place of its own. The
 rig's journalctl (tools/rig/fake_journalctl.py) is fed by the check."""
 
 import json
@@ -321,3 +322,132 @@ def check_hostile_lines_stay_bounded(rig):
     rig.wait_probe("Journal.open", False)
     assert not rig.log_errors(since=mark)
     return "10 MB line %.2f s, 100,000 lines %.1f s" % (huge, flood)
+
+
+LOG = "ShiftLog.pane"
+FEED = "root.find(%s, 'objectName', 'feedLines')" % LOG
+TAIL = "(() => { const m = Journal.tail; const out = []; for (let i = 0; i < m.count; i++) out.push(m.lineAt(i).replace(/^.*?: /, '')); return out; })()"
+
+
+def check_shift_log_box_shares_the_follow(rig):
+    """The journal's box on the shift log's LOG tab: journalctl runs only
+    while the box is on show (not on another tab, on another day's page,
+    in a hidden window, with the screens off, or shut) and is the one the
+    journal window follows too. Each has the lines read before it opened,
+    once each; the window's filter and hold leave the box as it is, and
+    either goes on when the other is shut. The box keeps at the newest
+    line, and where it is once scrolled up; its text is plain; its key
+    opens the journal window."""
+    feed = os.path.join(rig.dir, "journal.jsonl")
+    open(feed, "w").close()
+    mark = rig.mark()
+    ran = len(_follows(rig))
+    running = lambda: [f["pid"] for f in _follows(rig) if _alive(f["pid"])]  # noqa: E731
+
+    def rests(what):
+        rig.wait_probe("Journal.following", False)
+        rig.wait_for(lambda: not running(), 10, what="journalctl gone, " + what)
+
+    def runs(what):
+        rig.wait_probe("Journal.following", True)
+        rig.wait_for(lambda: len(running()) == 1, 10, what="one journalctl, " + what)
+
+    said = ["<b>line</b> 299" if n == 299 else "line %d" % n for n in range(300)]
+    _feed(rig, [_entry(n, message=said[n]) for n in range(300)])
+    try:
+        rig.ipc("shiftlog", "open")
+        rig.wait_probe(LOG + " !== null && ShiftLog.leaf", "orders")
+        rig.settle(0.5)
+        assert len(_follows(rig)) == ran and rig.probe("Journal.wanted") is False, "a follow for a box not on show"
+        rig.ipc("shiftlog", "today")
+        runs("the box on show")
+        rig.wait_probe("Journal.tail.count", 300)
+        at_end = "(l => l.atYEnd && l.count > 0)(%s)" % FEED
+        rig.wait_probe(at_end, True)
+        rig.wait_for(lambda: rig.spot("text", said[299], top=LOG), 10, what="the markup drawn as it is")
+        assert rig.probe("root.find(%s, 'text', %s).textFormat" % (LOG, json.dumps(said[299]))) == 0
+        # the window beside it: the same follow, all the lines, and a
+        # filter and a hold that are its own
+        rig.ipc("journal", "open")
+        rig.wait_probe(PANE + " !== null", True)
+        rig.wait_probe("Journal.lines.count", 300)
+        rig.probe("(Journal.lines.priority = 3, 1)")
+        rig.probe(PANE + ".hold(true)")
+        _feed(rig, [_entry(n) for n in range(300, 303)])
+        rig.wait_probe("Journal.tail.count", 303)
+        assert rig.probe("[Journal.lines.count, Journal.lines.held]") == [0, 3]
+        assert len(_follows(rig)) == ran + 1, "the two views have a follow each"
+        rig.probe("(Journal.lines.priority = 7, 1)")
+        rig.probe(PANE + ".hold(false)")
+        rig.wait_probe("Journal.lines.count", 303)
+        # scrolled up, the box stays there while lines come in
+        rig.probe("(l => { l.contentY = l.originY + 40; return 1; })(%s)" % FEED)
+        rig.wait_probe(FEED + ".pinned", False)
+        _feed(rig, [_entry(n) for n in range(303, 306)])
+        rig.wait_probe("Journal.tail.count", 306)
+        rig.settle(0.3)
+        assert rig.probe("(l => l.contentY - l.originY)(%s)" % FEED) == 40
+        rig.probe(FEED + ".pin()")
+        # another tab: the window's follow goes on, the box's lines go
+        rig.probe("ShiftLog.leaf = 'notes'")
+        rig.wait_probe("Journal.tail.total", 0)
+        assert rig.probe("Journal.following") is True
+        _feed(rig, [_entry(306)])
+        rig.wait_probe("Journal.lines.count", 307)
+        # back: what the window holds
+        rig.probe("ShiftLog.leaf = 'log'")
+        rig.wait_probe("Journal.tail.count", 307)
+        assert len(_follows(rig)) == ran + 1, "a follow started again with one running"
+        # the window shut: the box goes on
+        rig.ipc("journal", "close")
+        rig.wait_probe("Journal.open", False)
+        _feed(rig, [_entry(307)])
+        rig.wait_probe("Journal.tail.count", 308)
+        got = rig.probe(TAIL)
+        assert got == said + ["line %d" % n for n in range(300, 308)], got[-12:]
+        assert rig.probe("Journal.lines.total") == 0 and len(_follows(rig)) == ran + 1
+        # out of sight, each way; seen again it goes on after its last line
+        for n, (what, off, on) in enumerate((
+                ("the screens off", "Idle.screensOff = true", "Idle.screensOff = false"),
+                ("the window hidden", LOG + ".host.visible = false", LOG + ".host.visible = true"))):
+            rig.probe("(%s, 1)" % off)
+            rests(what)
+            _feed(rig, [_entry(308 + n)])
+            rig.probe("(%s, 1)" % on)
+            runs(what + " no more")
+            rig.wait_probe("Journal.tail.count", 309 + n)
+            assert rig.probe(TAIL)[-1] == "line %d" % (308 + n)
+        # another day's page, and another tab with no journal window
+        rig.probe("ShiftLog.page = ShiftLog.shift(ShiftLog.page, -1)")
+        rests("on another day")
+        rig.probe("ShiftLog.page = ShiftLog.todayKey()")
+        runs("back on today")
+        rig.wait_probe("Journal.tail.count", 310)
+        # away and back at once: the follow that is ending is followed by
+        # another
+        rig.probe("(ShiftLog.leaf = 'orders', ShiftLog.leaf = 'log', 1)")
+        rig.wait_probe("Journal.tail.count", 310)
+        runs("away and back")
+        rig.probe("ShiftLog.leaf = 'orders'")
+        rests("on WORK ORDERS")
+        rig.probe("ShiftLog.leaf = 'log'")
+        runs("on the LOG")
+        # its key: the whole journal
+        rect = [w["rect"] for w in rig.windows() if w["title"] == "Shift Log"][0]
+        rig.click(rect[0] + rect[2] // 2, rect[1] + 30)
+        rig.settle(0.3)
+        at = rig.wait_for(lambda: rig.spot("objectName", "feedWhole", top=LOG), 10, what="the box's key")
+        rect = [w["rect"] for w in rig.windows() if w["title"] == "Shift Log"][0]
+        rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
+        rig.wait_probe("Journal.open", True)
+        rig.wait_probe("Journal.lines.count", 310)
+        rig.ipc("journal", "close")
+        rig.ipc("shiftlog", "close")
+        rests("both shut")
+        assert rig.probe("[Journal.tail.total, Journal.tailOpen]") == [0, False]
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(Idle.screensOff = false, 1)")
+        rig.ipc("journal", "close")
+        rig.ipc("shiftlog", "close")
+        rig.probe("(ShiftLog.leaf = 'orders', 1)")

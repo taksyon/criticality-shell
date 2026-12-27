@@ -345,6 +345,36 @@ void JournalModel::clear()
     Q_EMIT countChanged();
 }
 
+void JournalModel::takeFrom(const JournalModel *other)
+{
+    if (!other || other == this)
+        return;
+    beginResetModel();
+    m_all.clear();
+    m_held.clear();
+    m_rows.clear();
+    m_unitLines.clear();
+    const auto copy = [this](const std::deque<Entry> &from, size_t skip) {
+        for (size_t i = skip; i < from.size(); ++i) {
+            Entry e = from[i];
+            e.seq = m_next++;
+            count(e.unit, 1);
+            if (passes(e))
+                m_rows.push_back(e.seq);
+            m_all.push_back(std::move(e));
+        }
+    };
+    const size_t there = other->m_all.size() + other->m_held.size();
+    const size_t over = there > size_t(m_capacity) ? there - size_t(m_capacity) : 0;
+    copy(other->m_all, std::min(over, other->m_all.size()));
+    copy(other->m_held, over > other->m_all.size() ? over - other->m_all.size() : 0);
+    m_cursor = other->m_cursor;
+    endResetModel();
+    m_unitsStale = true;
+    m_unitsSoon.start();
+    Q_EMIT countChanged();
+}
+
 QString JournalModel::lineAt(int row) const
 {
     if (row < 0 || row >= int(m_rows.size()))

@@ -207,6 +207,41 @@ Singleton {
     function entries(k: string): var {
         return log[k] ?? [];
     }
+    // What the clock has to say of day `k`, in its order: its notes, the
+    // orders hung and cleared on it, and the annunciator's trips among
+    // `alarms` (Alarms.history), as [ { kind, minute, at, says, id, warn } ],
+    // kind being "entry", "hung", "cleared" or "trip"
+    function eventsOf(k: string, alarms: var): var {
+        const out = entries(k).map(e => ({
+                    kind: "entry",
+                    minute: Number(e.at.slice(0, 2)) * 60 + Number(e.at.slice(3, 5)),
+                    at: e.at,
+                    says: e.text,
+                    id: e.id,
+                    warn: false
+                }));
+        const mark = (kind, ms, says, id, warn) => {
+            const d = new Date(ms);
+            if (ms > 0 && key(d) === k)
+                out.push({
+                    kind: kind,
+                    minute: d.getHours() * 60 + d.getMinutes(),
+                    at: stamp(d),
+                    says: says,
+                    id: id,
+                    warn: warn
+                });
+        };
+        for (const o of orders) {
+            mark("hung", o.created, o.title, o.id, false);
+            if (!o.open)
+                mark("cleared", o.closed, o.title, o.id, false);
+        }
+        for (const a of alarms)
+            if (a?.ev === "trip")
+                mark("trip", a.at, String(a.legend ?? "") + (a.detail ? ": " + a.detail : ""), a.key, a.warn === true);
+        return out.sort((a, b) => a.minute - b.minute);
+    }
     // how many notes each day of a month has: [0, day 1, day 2, …], for the
     // calendar's marks
     function counts(year: int, month: int): var {

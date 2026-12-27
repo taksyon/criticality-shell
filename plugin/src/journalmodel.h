@@ -99,6 +99,11 @@ public:
     Q_INVOKABLE void feed(const QString &line);
     // forget everything (the window was shut)
     Q_INVOKABLE void clear();
+    // Hold what `other` holds instead (its newest `capacity` lines, the ones
+    // it has waiting too) and go on from its cursor: a second view of a
+    // follow that is already running. The filter and the pause stay this
+    // one's own.
+    Q_INVOKABLE void takeFrom(const JournalModel *other);
     // a row's whole entry, for a copy: "time unit[pid]: message"
     Q_INVOKABLE QString lineAt(int row) const;
     // a message made plain (public for the checks)

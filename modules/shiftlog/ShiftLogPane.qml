@@ -12,21 +12,26 @@ import qs.modules.settings
 
 // THE SHIFT LOG: the operator's logbook and the work orders
 // (services/ShiftLog). Under the header, three tabs, one shown at a time
-// across the window: WORK ORDERS (what hangs a new one), LOG and NOTES.
+// across the window: WORK ORDERS (the cards, and what hangs a new one),
+// LOG and NOTES.
 //   - The LOG: a page a day, each note under the time it was
 //     made. PREV and NEXT turn the page, TODAY goes back to now, CALENDAR
 //     opens the shift calendar on the same day. Type on the line at the
-//     foot and Enter to write; a note starting with a time ("06:40 …")
+//     top and Enter to write; a note starting with a time ("06:40 …")
 //     is stamped with it, which is how a missed note goes in late. Click a
 //     note (or its pencil) to change it (emptied, it goes); the cross
 //     takes it out. A time typed at the front of a line shows in cyan
-//     while it is one the note will be stamped with.
+//     while it is one the note will be stamped with. Under the notes (or
+//     beside them, where there is width for two columns) the day at a
+//     glance on a strip of 24 hours (DayGlance), and the system journal
+//     live, or a past day's orders and trips (DayFeed). A press on a mark
+//     of the strip shows its note, its order's card or the alarm history.
 //   - NOTES: one page of free-form text,
-//     not dated, shown rendered as Markdown; the EDIT key in its title
+//     not dated, down to the window's foot, shown rendered as Markdown; the EDIT key in its title
 //     bar makes it the text to type in (written to its file as you type)
 //     until it is pressed again, or Escape.
 //   - The WORK ORDERS tab: what hangs a new one, and its search at the
-//     right of the tabs' row. Under the tabs, whichever is shown, across
+//     right of the tabs' row. Under them, on this tab alone, across
 //     the window, the to-dos hung as tag-out cards. In
 //     a window standing up they are one to a row, the most pressing first
 //     and, among equals, the newest; in one lying down they hang in groups
@@ -67,9 +72,10 @@ import qs.modules.settings
 // It opens on WORK ORDERS, unless it was opened for a day (the LOG) or
 // the notes (ShiftLog.show).
 //
-// The whole of it is one page that scrolls: the header, the tabs (a box
-// of one height, the log with a scroll of its own for a long day) and
-// every card. The page is a list of the rack's rows (WorkOrderRows, in
+// The whole of it is one page that scrolls: the header, the tabs and, on
+// WORK ORDERS, every card. The log and the notes fill the window to its
+// foot, each with a scroll of its own, and the page scrolls there only in
+// a window too low for their least heights. The page is a list of the rack's rows (WorkOrderRows, in
 // C++), the rest kept where its header is: only the cards near the view
 // are made.
 //   crit-shell ipc call shiftlog toggle | open | close | today | day <day>
@@ -175,6 +181,41 @@ Item {
     property string priority: "normal"
     readonly property bool notesUp: ShiftLog.leaf === "notes"
     readonly property bool ordersUp: ShiftLog.leaf === "orders"
+    readonly property bool logUp: !notesUp && !ordersUp
+    // the day's notes, orders and trips by the clock, for the strip and
+    // the box under it (worked out only while the log is up)
+    readonly property var events: logUp ? ShiftLog.eventsOf(ShiftLog.page, Alarms.history) : []
+    // the note a mark of the strip was pressed for: in view, lit a while
+    property string litNote: ""
+    function openEvent(e: var): void {
+        Sounds.play("tick");
+        if (e.kind === "trip") {
+            Windows.summon("alarms", false);
+            return;
+        }
+        if (e.kind !== "entry") {
+            editing = "";
+            ShiftLog.sought = e.id;
+            reveal();
+            return;
+        }
+        const i = notes.findIndex(n => n.id === e.id);
+        if (i < 0)
+            return;
+        // (the page too, in a window too low to show all of it)
+        const top = list.mapToItem(page.contentItem, 0, 0).y - Tokens.t(8);
+        if (page.contentY > top)
+            page.contentY = Math.max(page.originY, top);
+        list.positionViewAtIndex(i, ListView.Contain);
+        litNote = e.id;
+        noteOut.restart();
+    }
+    Timer {
+        id: noteOut
+
+        interval: 3000
+        onTriggered: win.litNote = ""
+    }
     // the notes page taking typing (its EDIT key); otherwise it shows
     // them rendered as Markdown
     property bool notesEditing: false
@@ -188,10 +229,10 @@ Item {
             still.forceActiveFocus();
         }
     }
-    // the tabs' box, from the tabs to the log's entry line: one height
-    // whatever the window's (a long new description makes the work
-    // orders' higher), the page under it being the cards'
-    readonly property real logHeight: Tokens.t(248)
+    // the work orders' box, from the tabs to the new order's priorities: one
+    // height whatever the window's (a long new description makes it
+    // higher), the page under it being the cards'. The notes' least, too.
+    readonly property real ordersHeight: Tokens.t(248)
     // The cards in groups by urgency, one group under another: in a
     // window lying down. A group is a heading the page's width and its
     // cards in rows under it, as many to a row as have room for a row of
@@ -201,6 +242,9 @@ Item {
     readonly property bool grouped: pageHold.laidWidth > pageHold.laidHeight
     readonly property real rackGap: Tokens.t(16)
     readonly property int rackColumns: grouped ? Math.max(1, Math.floor((pageHold.laidWidth - Tokens.t(40) + rackGap) / (Tokens.t(350) + rackGap))) : 1
+    // The log in two columns, its notes beside the strip and the journal:
+    // in a window lying down with room for two cards side by side.
+    readonly property bool abreast: rackColumns >= 2
     // the window it is in, whose resize holds the page at its size till
     // it rests (AppWindow.resizing)
     property AppWindow host: null
@@ -386,6 +430,14 @@ Item {
     function reveal(): void {
         if (ShiftLog.sought === "")
             return;
+        // (the cards are on the WORK ORDERS tab; the keys on none of its
+        // boxes, which the card may push out of view)
+        if (!ordersUp) {
+            ShiftLog.leaf = "orders";
+            still.forceActiveFocus();
+            Qt.callLater(win.reveal);
+            return;
+        }
         // (the cards are on the TAGS tab)
         if (rackTab !== "tags") {
             rackTab = "tags";
@@ -412,6 +464,10 @@ Item {
     Connections {
         target: ShiftLog
 
+        // another tab is another page: from its top
+        function onLeafChanged(): void {
+            page.contentY = page.originY;
+        }
         function onSoughtChanged(): void {
             Qt.callLater(win.reveal);
         }
@@ -473,8 +529,12 @@ Item {
     }
     Component.onDestruction: {
         ShiftLog.flushNotes();
-        if (ShiftLog.pane === win)
+        if (ShiftLog.pane === win) {
             ShiftLog.pane = null;
+            // (its light goes with the window: left on, it would turn the
+            // next one from the log to its card)
+            ShiftLog.sought = "";
+        }
     }
 
     // The page: everything on it scrolls as one. A list: what is over the
@@ -505,7 +565,8 @@ Item {
         reuseItems: true
         // (a window's height over and under the view, made as it scrolls)
         cacheBuffer: Math.max(0, Math.round(height))
-        model: rows
+        // (the cards are the WORK ORDERS tab's alone)
+        model: win.ordersUp ? rows : null
 
         header: Item {
             width: page.width
@@ -513,7 +574,8 @@ Item {
         }
         footer: Item {
             width: page.width
-            height: Tokens.t(20) + (rows.count === 0 ? Tokens.t(60) : 0)
+            height: !win.ordersUp ? 0 : Tokens.t(20) + (rows.count === 0 ? Tokens.t(60) : 0)
+            visible: win.ordersUp
 
             // (lying down on the tags the groups say it themselves)
             Txt {
@@ -536,7 +598,7 @@ Item {
             parent: page.contentItem
             y: page.headerItem?.y ?? 0
             width: page.width
-            height: rack.y + rack.height
+            height: win.ordersUp ? rack.y + rack.height : left.y + left.height + left.below
 
             // ---- header ------------------------------------------------------
             Item {
@@ -662,9 +724,20 @@ Item {
                 x: Tokens.t(20)
                 y: header.y + header.height + Tokens.t(16)
                 width: page.width - Tokens.t(40)
+                // Under the tabs' row; between the parts of the log; the
+                // margin at the window's foot.
+                readonly property real start: leaves.height + Tokens.t(6)
+                readonly property real gap: Tokens.t(10)
+                readonly property real below: Tokens.t(16)
+                // the least the log takes: some four notes, the strip and as
+                // many lines of the journal
+                readonly property real least: !win.logUp ? win.ordersHeight : win.abreast ? start + Math.max(entry.height + Tokens.t(6) + Tokens.t(140), glance.height + gap + Tokens.t(116)) : start + entry.height + Tokens.t(6) + Tokens.t(140) + gap + glance.height + gap + Tokens.t(116)
+                // a column of the log
+                readonly property real column: win.abreast ? Math.floor((width - Tokens.t(16)) / 2) : width
                 // (on the work orders, as high as the new order's boxes, if a
-                // long description makes them higher)
-                height: win.ordersUp ? Math.max(win.logHeight, right.height) : win.logHeight
+                // long description makes them higher; else to the window's
+                // foot)
+                height: win.ordersUp ? Math.max(win.ordersHeight, right.height) : Math.max(least, Math.floor(page.height - y - below))
 
                 // the three tabs, one shown at a time
                 Row {
@@ -721,10 +794,16 @@ Item {
                     }
                 }
 
+                // the notes, or the day's page
                 Rectangle {
-                    y: leaves.height + Tokens.t(6)
-                    width: parent.width
-                    height: parent.height - y - (win.notesUp ? 0 : entry.height + Tokens.t(8))
+                    id: box
+
+                    objectName: "logBox"
+                    y: left.start + (win.logUp ? entry.height + Tokens.t(6) : 0)
+                    width: win.logUp ? left.column : parent.width
+                    // (the day's page has the larger share of what the strip
+                    // leaves, standing up)
+                    height: win.notesUp || win.abreast ? parent.height - y : Math.floor((parent.height - y - glance.height - 2 * left.gap) * 0.58)
                     visible: !win.ordersUp
                     color: Colours.display
                     border.color: padText.activeFocus && win.notesUp ? Colours.coolant : Colours.displayEdge
@@ -920,7 +999,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                color: note.changing ? Colours.surface0 : hit.containsMouse ? Colours.surface1 : "transparent"
+                                color: note.changing ? Colours.surface0 : win.litNote === note.modelData.id ? Colours.alpha(Colours.displayHazard, 0.22) : hit.containsMouse ? Colours.surface1 : "transparent"
                             }
                             // the ruled line of the page
                             Rectangle {
@@ -1057,9 +1136,9 @@ Item {
                     id: entry
 
                     objectName: "logEntry"
-                    anchors.bottom: parent.bottom
-                    visible: !win.notesUp && !win.ordersUp
-                    width: parent.width
+                    y: left.start
+                    visible: win.logUp
+                    width: left.column
                     implicitHeight: Tokens.t(32)
                     scratch: true
 
@@ -1071,6 +1150,36 @@ Item {
                         text = "";
                         list.positionViewAtEnd();
                     }
+                }
+
+                // ---- the day at a glance and, under it, the journal: under
+                // the day's page, or beside it in a wide window
+                DayGlance {
+                    id: glance
+
+                    objectName: "dayGlance"
+                    visible: win.logUp
+                    x: left.width - width
+                    y: win.abreast ? left.start : box.y + box.height + left.gap
+                    width: left.column
+                    height: implicitHeight
+                    events: win.events
+                    now: win.onToday ? Time.now.getHours() * 60 + Time.now.getMinutes() : -1
+                    past: ShiftLog.page < ShiftLog.key(Time.now)
+                    onPicked: e => win.openEvent(e)
+                }
+                DayFeed {
+                    objectName: "dayFeed"
+                    visible: win.logUp
+                    x: glance.x
+                    y: glance.y + glance.height + left.gap
+                    width: left.column
+                    height: left.height - y
+                    up: win.logUp
+                    live: win.onToday
+                    events: win.events
+                    host: win.host
+                    onPicked: e => win.openEvent(e)
                 }
             }
 
@@ -1251,7 +1360,7 @@ Item {
                     width: parent.width
                     // (it takes what the tabs' height leaves over the
                     // priorities)
-                    height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.logHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
+                    height: Math.max(Tokens.t(48), orderDesc.implicitHeight, win.ordersHeight - y - Tokens.t(6) - prios.height - (shotBar.height > 0 ? shotBar.height + Tokens.t(8) : 0))
                     color: Colours.display
                     border.width: 1
                     border.color: orderDesc.activeFocus ? Colours.coolant : Colours.displayEdge
@@ -1397,12 +1506,13 @@ Item {
                 }
             }
 
-            // ---- the rack's tabs, under the log and the new order's boxes: the
-            // cards are the rows under the sheet
+            // ---- the rack's tabs, under the new order's boxes: the cards are the
+            // rows under the sheet
             Item {
                 id: rack
 
                 objectName: "orderRack"
+                visible: win.ordersUp
                 x: left.x
                 y: left.y + left.height + Tokens.t(16)
                 width: page.width - Tokens.t(40)

@@ -1990,8 +1990,11 @@ It runs `journalctl --follow --output=json` only while the window is open
 and seen: hidden, or on a workspace out of sight, the follow is stopped,
 and seen again it goes on from the last line read, so nothing is missed or
 doubled. It holds the newest 5,000 lines and drops the oldest; shut, they
-are let go. A unit leaves the unit list once none of its lines are held,
-and the list keeps at most 500 units, those with the most lines (and the
+are let go. The box on the [shift log's](#the-day-at-a-glance) LOG tab
+shows the same feed, with its last 400 lines, a filter and a place of its
+own: the two share one `journalctl`, which runs while either is seen, and
+narrowing or holding the window leaves the box as it is. A unit leaves
+the unit list once none of its lines are held, and the list keeps at most 500 units, those with the most lines (and the
 one shown), so a program that names itself anew on every line cannot make
 it grow without end. A message is cut at 4,000 characters. journalctl shows your own journal, and the system's if you are
 in the `systemd-journal`, `adm` or `wheel` group. Check: `check_journal.py`
@@ -2307,21 +2310,22 @@ ringing.
   Under the header are three tabs, **WORK ORDERS**, **LOG** and
   **NOTES**, and one shows at a time across the window: WORK ORDERS
   holds the boxes a new order is written in (its tab puts the cursor
-  in the title), LOG the day's page, NOTES the free-form page. The
-  cards hang under them whichever is up. The window opens on WORK
+  in the title) and, under them, the cards, on this tab alone; LOG the
+  day's page, NOTES the free-form page. The window opens on WORK
   ORDERS, whatever tab it was left on, unless it is opened for a day:
   `shiftlog today`, `shiftlog day <day>`, a day of the calendar and
   `:log` open it on the LOG, `shiftlog notes` on NOTES. Opened again
   while it is up, it stays on its tab.
 
-  The whole window is one page that scrolls: the header, the tabs and
-  every card, so nothing is cut off in a small window. The cards are a
-  list, made only as they come near the view, so a window with
-  hundreds of orders opens and searches as fast as one with a few. The tabs' box
-  keeps one height whatever the window's (about five notes on the log,
-  with a scroll of its own for a longer day; a long new description
-  makes the work orders' higher). Standing up, the cards are one to a
-  row, each the window's whole width. Give the
+  LOG and NOTES fill the window from the tabs to its foot, with a scroll
+  of their own for a long day or page (in a window too low for the log's
+  parts, the window scrolls). WORK ORDERS is one page that scrolls: the
+  header, the tabs, the new order's boxes and every card, so nothing is
+  cut off in a small window. The cards are a list, made only as they come
+  near the view, so a window with hundreds of orders opens and searches
+  as fast as one with a few. The new order's boxes keep one height
+  whatever the window's (a long description makes them higher). Standing
+  up, the cards are one to a row, each the window's whole width. Give the
   window more width than height and the cards hang in **groups by
   urgency**, one group under another: URGENT, PRIORITY, ROUTINE and
   LOW, each a heading across the page in its colour with how many hang
@@ -2330,12 +2334,36 @@ ringing.
   As many cards go to a row as the window has room for (each wide
   enough for its row of keys), and the cards of a row are one height.
 
-  A note is written on the line at the foot of the log; one that starts
+  A note is written on the line at the top of the log; one that starts
   with a time (`06:40 pump started`) is stamped with it, and the time
   shows in cyan as you type while it is one the note will take. Click a
   note, or the pencil that shows when the pointer is on it, to change its
   words or its time (Enter keeps it, Escape leaves it; emptied, it goes);
   the cross takes it out.
+
+  <a id="the-day-at-a-glance"></a>Under the notes is **THE DAY AT A
+  GLANCE**: the 24 hours of the day on show as an event recorder's strip,
+  with a lane each for the notes (amber), the orders hung (teal), the
+  orders cleared (green) and the annunciator's trips (red, a warning's
+  orange), a mark at the time of each, and a line of counts under it. The
+  hours gone by are tinted as far as a hairline at the present time. The
+  heading says what the mark under the pointer is, and how many more lie
+  as close. A press on a note's mark brings the note into view and lights
+  it for a moment, on an order's opens its card on WORK ORDERS, on a
+  trip's opens the alarm history. PREV, NEXT and the calendar turn the
+  strip with the page. (The trips are the ones the
+  alarm history still has: `alarms.history`.)
+
+  Under that, today, is **THE SYSTEM JOURNAL**, live: a line an entry, its
+  time, its unit and its message, plain text in the colour of its
+  priority from warning up. It keeps at the newest line unless you scroll
+  up; NEWEST goes back down. **OPEN** brings up the whole journal with its
+  filters ([Sequence of events](#sequence-of-events-the-journal)). On
+  another day the box has that day's orders and trips as lines instead,
+  and a click on one opens it as its mark does.
+
+  In a window lying down with room for two cards side by side, the strip
+  and the journal are beside the notes, not under them.
 
   **NOTES** is one page of free-form text that belongs to no day. It shows rendered as
   Markdown (headings, lists, bold, links, and fenced code on glass with
@@ -7105,13 +7133,16 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_window_first_floats_at_a_clipboard` | at a scale of 1.6, in a new login session the shift log first floats in a clipboard's shape (width 0.72 of the height, within a pixel) in the room left, whatever windows.json had; then at the size you gave it, after a restart too; a clipboard again the next session and at text scale 1.2; the storage window keeps its size across sessions |
 | `check_shiftlog.check_window_size_holds_onto_the_first_build_that_floats_a_clipboard` | no session file but the assistant's kept file: the same session, and the shift log's kept size holds |
 | `check_shiftlog.check_window_first_size_fits_a_short_screen`, `..._a_768_screen`, `..._a_screen_on_end` | on a 1440 x 900 screen a clipboard of most of the height; on a 1366 x 768 one the same, and at text scale 1.2 the window's least width and the clipboard's height, on the screen; on a 900 x 1440 one held to the width left, in the same shape |
-| `check_shiftlog.check_tabs_one_at_a_time` | WORK ORDERS, LOG and NOTES lie on one line in that order and one shows at a time, the work orders' boxes over the log's place and the cards where they were; a tab gives its box the keys, and another tab puts a search away |
+| `check_shiftlog.check_tabs_one_at_a_time` | WORK ORDERS, LOG and NOTES lie on one line in that order and one shows at a time, the work orders' boxes and the cards on WORK ORDERS alone, the entry line, the day's strip and the journal on LOG alone; a tab gives its box the keys, and another tab puts a search away |
 | `check_shiftlog.check_card_layout` | at the clipboard size, at 1130 x 810, at 900 x 600 and at the least size, the WORK ORDERS tab over the log's place and never beside it, text scale 1 and 1.2, a card's text and keys lie as they should, a cleared card's three keys on one line, and its report's heading, the time it hung (whole, never cut) and the pencil one after another on a line of the readout |
+| `check_shiftlog.check_log_and_notes_fill_the_window` | the entry line right under the tabs, over the day's notes, the strip and the journal under them (beside them lying down), and the notes page, down to the window's foot, at text scale 1 and 1.35; in the least window the log keeps its least heights and scrolls |
+| `check_shiftlog.check_day_at_a_glance` | a mark for each note, order hung or cleared and trip of the day on show, at its time in its lane, with the counts; the one under the pointer named; a press brings the note into view, lit, or opens the order's card or the alarm history; the present time's line today only; another day's orders and trips as lines |
+| `check_journal.check_shift_log_box_shares_the_follow` | one `journalctl` for the shift log's box and the journal window, running only while one of them is seen (not on another tab or day, hidden, or with the screens off), every line once in each; the window's filter and hold leave the box alone |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |
-| `check_shiftlog.check_one_page_and_groups_by_urgency` | the pane is one page (a wheel over a card takes the header and the log up with it, a sought card comes into view); the log's side is one height at every window size; lying down the cards hang in groups by urgency one under another, each a heading the page's width and its cards in rows (four to a row at 1700 wide, three at 1130, a row's cards one height), each heading with how many hang, a cleared card last in its group; standing up one to a row with no headings; a card's description in the labels' grey |
+| `check_shiftlog.check_one_page_and_groups_by_urgency` | WORK ORDERS is one page (a wheel over a card takes the header and the new order's boxes up with it, a sought card comes into view, from the LOG tab too); the boxes are one height at every window size; lying down the cards hang in groups by urgency one under another, each a heading the page's width and its cards in rows (four to a row at 1700 wide, three at 1130, a row's cards one height), each heading with how many hang, a cleared card last in its group; standing up one to a row with no headings; a card's description in the labels' grey |
 
 A check that opens a window and looks at its size starts with
 `rig.probe("Windows.forget('')")`, which drops every kept size (of the
@@ -7644,7 +7675,7 @@ awkward at:
 
 | Type | What it does |
 |---|---|
-| `JournalModel` | The journal window's lines: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
+| `JournalModel` | The lines of the journal window, and of the shift log's box: a bounded buffer of `journalctl -o json` entries, made plain and filtered by unit, priority and text, with a hold. |
 | `NotifHistory` | The event log's record: the notifications on record newest first, kept to `notifications.history`, as rows for the log's list (one more is a row inserted, not the list handed over again), with the unread count, the critical alarm and the first few popping up counted as each entry changes. |
 | `ZoneClock` | Time zones for the converter: a wall time in one zone shown in others, from Qt's zone data, summer time included. |
 | `FileFacts` | What a path is, asked without opening it: the size of a regular file, or that it is none (a pipe, a device, a folder), for paths another program chose. |

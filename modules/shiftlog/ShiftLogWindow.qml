@@ -22,8 +22,8 @@ AppWindow {
     firstHeight: board.height
     // The least size is as narrow as a clipboard but short: the page
     // scrolls, so a window tiled into a quarter of the screen at text
-    // scale 1.2 still takes it. Standing up, the pane puts the log over
-    // the orders, each the whole width.
+    // scale 1.2 still takes it. Standing up, the pane puts the parts
+    // of the log one under another, each the whole width.
     minimumSize: Qt.size(Tokens.t(432), Tokens.t(380))
 
     ShiftLogPane {
