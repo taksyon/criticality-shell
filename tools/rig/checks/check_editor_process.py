@@ -204,7 +204,7 @@ def check_every_way_in_opens_it_there(rig):
 
 def check_bench_opens_the_window_instead(rig):
     """The bench can't show another process's editor: its IPC call and the
-    EDITOR key on the assistant's plate and in its window open the editor's
+    editor's key on the assistant's plate and in its window open the editor's
     window, on the file if there is one, and nothing comes out beside the
     plate."""
     path = _file(rig, "bench.txt")

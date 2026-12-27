@@ -3146,7 +3146,8 @@ arrow. A right click only puts the toast away. A toast from the
 that alarm alone and sends the toast away. It stays six times as long as
 the others (30 seconds, unless you changed `toasts.timeout`), to give you
 time to reach the key; acknowledge the alarm some other way (the board, the
-bar's lamp) and the key goes, and the toast soon after. Turn kinds off
+bar's lamp) and the key goes, and the toast soon after. Four toasts are up
+at most: when another comes, one without a key makes way first. Turn kinds off
 under `toasts`; raise your own from a script:
 
 ```bash

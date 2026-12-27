@@ -263,7 +263,7 @@ other. For the same reason `crit-shell app editor` by hand refuses to run.
 assistant's window share one pane by handing it from seat to seat. A pane
 can't cross to another process, and a second one on the same files would be
 two texts, two undo histories and two writers of one recovery copy. So
-with `apart` there are no other seats: `bench()`, the EDITOR keys and the
+with `apart` there are no other seats: `bench()`, the editor's keys and the
 shortcut open the window (as the bench always has with the assistant off).
 
 | Said by the editor | What for |

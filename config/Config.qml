@@ -2112,7 +2112,7 @@ Singleton {
                 // time it is opened: what it does can't hold the bar up, and
                 // its memory goes when it ends (`windows.keepAlive`). Read
                 // once, as the shell starts: a change waits for the next
-                // start. The bench can't hold it then: the EDITOR keys, the
+                // start. The bench can't hold it then: the editor's keys, the
                 // bench's shortcut and its IPC call open the window instead.
                 // Off while it is new. See [the
                 // manual](manual.md#the-editor-in-a-process-of-its-own).

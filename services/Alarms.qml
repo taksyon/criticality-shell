@@ -282,7 +282,7 @@ Singleton {
         } else if (edge) {
             // back before RESET (inside the five minutes, once
             // acknowledged): not rung again
-            Qt.callLater(record, t, "back");
+            Qt.callLater(() => root.record(t, "back"));
         }
     }
 
@@ -300,8 +300,11 @@ Singleton {
             if (Sounds.horn())
                 flashStart();
         }
-        // once the bindings have settled: the detail may trail the condition
-        Qt.callLater(announce, t);
+        // once the bindings have settled: the detail may trail the condition.
+        // (A function of its own each time: callLater runs one function once
+        // a turn, so of two windows tripping together only the last would
+        // be announced)
+        Qt.callLater(() => root.announce(t));
         save();
     }
 

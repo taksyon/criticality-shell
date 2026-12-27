@@ -128,3 +128,32 @@ def check_other_toasts_have_none(rig):
         assert _key(rig, "Plain " + level) is None
     assert rig.probe("Toasts.toasts.map(t => t.timeout === Config.toasts.timeout * (t.level === 'error' ? 2 : 1))") == [True, True]
     _quiet(rig)
+
+
+def check_two_at_once_each_have_one(rig):
+    """Two windows tripping in the same turn: a toast with its key and a line
+    in the history for each."""
+    _quiet(rig)
+    before = rig.probe("Alarms.history.filter(e => e.ev === 'trip').length")
+    rig.probe("[Alarms.scriptTrip('left', 'LOOP|LEFT', 'one', false), Alarms.scriptTrip('right', 'LOOP|RIGHT', 'two', false)]")
+    rig.wait_probe("Toasts.toasts.map(t => [t.title, t.canAck])", [["LOOP LEFT", True], ["LOOP RIGHT", True]], 5)
+    assert rig.probe("Alarms.history.filter(e => e.ev === 'trip').length") == before + 2
+
+
+def check_plain_toasts_leave_it_up(rig):
+    """More toasts than there is room for: the plain ones make way, and one
+    still to be acknowledged goes only for want of any other."""
+    _quiet(rig)
+    rig.ipc("alarms", "trip", "stays", "ROD|STUCK", "still to be answered")
+    rig.wait_probe("Toasts.toasts.map(t => t.canAck)", [True], 5)
+    for n in range(5):
+        rig.ipc("toast", "post", "Plain %d" % n, "", "info", "info")
+    assert rig.probe(TOASTS) == ["ROD STUCK", "Plain 2", "Plain 3", "Plain 4"]
+    # all with a key: the oldest goes, and the new one is seen
+    _quiet(rig)
+    for n in range(4):
+        rig.ipc("alarms", "trip", "k%d" % n, "ROD|%d" % n, "")
+        rig.wait_probe("Toasts.toasts.filter(t => t.canAck).length", n + 1, 5)
+    rig.ipc("toast", "post", "Plain", "", "info", "info")
+    assert rig.probe(TOASTS) == ["ROD 1", "ROD 2", "ROD 3", "Plain"]
+    _quiet(rig)

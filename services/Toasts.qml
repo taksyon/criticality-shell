@@ -100,9 +100,14 @@ Singleton {
             action: where !== "" ? () => root.go(where) : null
         });
         list.push(t);
-        // the oldest go first when there are too many
-        while (list.length > maxShown)
-            list.shift();
+        // the oldest go first when there are too many, one with a key on it
+        // only when the others all have one: a run of plain toasts is not
+        // to carry off an alarm nobody has answered. Never the new one
+        // (which gets its key after this)
+        while (list.length > maxShown) {
+            const plain = list.findIndex(x => !x.canAck);
+            list.splice(plain < list.length - 1 ? plain : 0, 1);
+        }
         toasts = list;
         Sounds.toast(t.level);
         return t;
