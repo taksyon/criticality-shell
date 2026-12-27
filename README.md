@@ -201,7 +201,8 @@ flicker of bad signal before they lock on.
   paragraph. Past conversations come back from a list, kept in a file
   of their own that a turn never rewrites, beside the ones Claude Code
   keeps itself: a terminal's, or the other laptop's through a synced
-  `~/.claude`, opened with what was said and carried on in their folder. Its turns carry on through a
+  `~/.claude`, opened with what was said and carried on in their folder;
+  a tab carried on elsewhere is filled in with what was said there. Its turns carry on through a
   restart of the shell. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))

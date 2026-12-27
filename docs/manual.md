@@ -3497,8 +3497,9 @@ folder first. A folder whose path is over 200 characters is not
 found (claude shortens those names with a hash). Not while the tab
 is at work, and not a session another tab has. What was on the plate
 goes to the history, as for a new conversation, and a note says what
-was taken up. Claude remembers everything said in that session, but the
-plate shows only what is said from then on. Close the other copy first
+was taken up. Claude remembers everything said in that session, and the
+plate shows the last 300 rows of it, read from its transcript. Close the
+other copy first
 (leave the terminal's `claude`): two claudes writing one session at
 once each lose the other's turns.
 
@@ -3730,8 +3731,9 @@ it was given (`/rename`) or Claude Code's own few words on it when those
 are near the start of the file, else by your first message, with where
 it was had and its folder under it. The CLAUDE tab lists those of its own
 folder (on any machine), the code tabs every other; one the panel put
-away is listed once, as the panel has it, and one open on a tab is not
-listed. Left out: Syncthing's conflict copies (`*.sync-conflict-*`),
+away is listed once, by the panel's name for it, at the time it was put
+away or, carried on elsewhere since, at the time it last was; and one
+open on a tab is not listed. Left out: Syncthing's conflict copies (`*.sync-conflict-*`),
 the transcripts of subagents, a session that was only a slash command
 (`/config`), and scratch folders under `/tmp`. They are looked for only
 while the list is on show (each time it is), reading no more than the
@@ -3746,6 +3748,17 @@ the bin on such a row only leaves it out of the list from then on (the
 sessions binned are kept in `assistant-archive.json`, and a conversation
 the panel put away that is binned stays out too). As with `assistant
 resume`, leave a `claude` still at work on that session elsewhere first.
+
+A conversation carried on elsewhere (in a terminal, or on the other laptop
+once its transcript is synced here) is filled in: what was said there comes
+in at the end of the tab's, under a note that says where it is from. It is
+looked for as the shell starts, as the tab comes on show, as the transcript
+changes while the tab is idle, and as one put away is taken back; never
+while a turn runs (it comes in after it). Nothing the tab has is taken
+away: its own rows, what is typed and what waits to be sent stay, and where
+its last message is not in the transcript the note says so. No more than
+the last 300 rows are read, from the last 64 MB of the file at most; where
+they do not reach back to what the tab has, the note says that too.
 
 The past conversations have a file of their own,
 `~/.local/state/criticality/assistant-archive.json`, written only when

@@ -16,13 +16,23 @@ alone; the cap; both histories asked at once, each list under its own. A
 row clicked shows the conversation rebuilt from the transcript, and the
 next message resumes that session in its folder; nothing is written
 under projects. The bin leaves one out from then on.
+
+And one carried on elsewhere: a tab, or one put away and taken back, gets
+the rows its transcript has and it has not (Channel.catchUp), as the file
+changes and never while a turn runs, and loses none of its own.
 """
 
 import contextlib
+import datetime
 import json
 import os
+import subprocess
+import sys
+import tempfile
 
-RIG = {"group": "assistant-outside", "config": {"assistant": {"nameModel": ""}}, "timeout": 180}
+from rig import static
+
+RIG = {"group": "assistant-outside", "scale": 1.6, "config": {"assistant": {"nameModel": ""}, "appearance": {"fontScale": 1.35}}, "timeout": 180}
 
 PANE = '(Assistant.panes.find(p => p.place === "plate") ?? null)'
 ROWS = """(function(c) {
@@ -264,3 +274,206 @@ def check_two_listings_back_to_back(rig):
         code = sorted(o["session"] for o in rig.probe("Assistant.outside.code"))
         assert chat == [S_CHAT], chat
         assert code == sorted([S_THERE, S_WORK, S_NAMED, S_KEPT]), code
+
+
+# ---- carried on elsewhere ----
+
+SAID = "(function(c) { const o = []; for (let i = 0; i < c.log.count; i++) { const r = c.log.get(i); if (r.role !== 'note') o.push(r.body); } return o; })(Assistant.code)"
+NOTES = "(function(c) { const o = []; for (let i = 0; i < c.log.count; i++) { const r = c.log.get(i); if (r.role === 'note') o.push(r.body); } return o; })(Assistant.code)"
+
+
+def at_ms(minute):
+    return int(datetime.datetime(2026, 12, 20, 10, minute, tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+
+def grow(path, records, mtime):
+    """More of a conversation in its transcript, as Syncthing puts it
+    there: a whole new file in the old one's place, with the time it was
+    changed on the other machine."""
+    with open(path) as f:
+        text = f.read()
+    with open(path + ".tmp", "w") as f:
+        f.write(text + "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records))
+    os.utime(path + ".tmp", (mtime, mtime))
+    os.rename(path + ".tmp", path)
+
+
+def carried(rig):
+    """A session of the code tab's own folder: (its transcript, the
+    folder, what is in it)."""
+    work = os.path.join(rig.home, "proj")
+    os.makedirs(work, exist_ok=True)
+    path = os.path.join(rig.home, ".claude", "projects", project(work), S_WORK + ".jsonl")
+    write(path, [user(work, 0, "ok"), claude(work, 1, {"type": "text", "text": "The first reply."})], 1797000000)
+    return path, work
+
+
+def there_on(rig, work, path, known=True, session=S_WORK):
+    """The code tab with that conversation as it was at the second minute,
+    from a shell that kept `known` or one from before it was."""
+    rig.probe("(function(c) { c.clear(); c.folder = %s; c.restore({session: %s, dir: %s, known: %d, log: [{role: 'you', body: 'ok', at: %d}, {role: 'claude', body: 'The first reply.', at: %d}]}); c.catchUp(); return true; })(Assistant.code)"
+              % (json.dumps(work), json.dumps(session), json.dumps(work), at_ms(1) if known else 0, at_ms(0), at_ms(1) - 20000))
+
+
+def later(work, minute, asked, said):
+    return [user(work, minute, asked), claude(work, minute + 1, {"type": "text", "text": said})]
+
+
+def check_a_tab_is_filled_in_from_its_transcript(rig):
+    """A conversation open on a tab and carried on on another machine: the
+    transcript as it is synced here brings the new rows, once, under a note,
+    with a draft and what the tab has left as they are; also for a tab from
+    before the shell kept how far it knew, and with words that repeat."""
+    with scene(rig):
+        path, work = carried(rig)
+        for known in (True, False):
+            carried(rig)
+            reads = rig.probe("Assistant.newerReads")
+            there_on(rig, work, path, known)
+            rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+            assert rig.probe(SAID) == ["ok", "The first reply."] and rig.probe(NOTES) == [], rig.probe(ROWS)
+            rig.ipc("assistant", "code")
+            rig.wait_plate("assistant", True)
+            rig.probe("%s.entry.text = 'half a thought'" % PANE)
+            grow(path, later(work, 5, "ok", "Said over there."), 1797000300)
+            want = ["ok", "The first reply.", "ok", "Said over there."]
+            rig.wait_probe(SAID, want, 10)
+            notes = rig.probe(NOTES)
+            assert len(notes) == 1 and "carried on outside this panel" in notes[0] and "not in that record" not in notes[0], notes
+            assert rig.probe(ROWS)[2][0] == "note", rig.probe(ROWS)
+            assert rig.probe("%s.entry.text" % PANE) == "half a thought"
+            if known:
+                rig.settle(0.5)
+                rig.shot("carried-on-elsewhere")
+            # a call with no result yet, and then with one
+            grow(path, [claude(work, 7, {"type": "tool_use", "id": "t9", "name": "Bash", "input": {"command": "make"}})], 1797000400)
+            rig.wait_probe(SAID, want + ["make"], 10)
+            grow(path, [user(work, 8, [{"type": "tool_result", "tool_use_id": "t9", "content": "built"}])] + later(work, 9, "and?", "Built."), 1797000500)
+            rig.wait_probe(SAID, want + ["make", "and?", "Built."], 10)
+            assert [r[3] for r in rig.probe(ROWS) if r[1] == "make"] == ["ok"], rig.probe(ROWS)
+            assert len(rig.probe(NOTES)) == 1, "a note for each time it was read: %s" % rig.probe(NOTES)
+            # nothing new in it: nothing added
+            reads = rig.probe("Assistant.newerReads")
+            grow(path, [{"type": "last-prompt", "sessionId": S_WORK}], 1797000600)
+            rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read again")
+            assert rig.probe(SAID) == want + ["make", "and?", "Built."]
+            # kept, and not read into it again by the next shell
+            if known:
+                rig.restart_shell()
+                rig.wait_probe("Assistant.loaded", True, 20)
+                rig.wait_for(lambda: rig.probe("Assistant.newerReads") > 0 or None, 10, what="the transcript read by the new shell")
+                assert rig.probe(SAID) == want + ["make", "and?", "Built."], rig.probe(ROWS)
+            else:
+                rig.probe("%s.entry.clear()" % PANE)
+                rig.ipc("assistant", "close")
+
+
+def check_what_the_transcript_lacks_is_kept(rig):
+    """A tab whose last message is not in the transcript keeps it, and says
+    so; one from before `known` with nothing of its own found there adds
+    only from the next message of yours."""
+    with scene(rig):
+        path, work = carried(rig)
+        reads = rig.probe("Assistant.newerReads")
+        there_on(rig, work, path)
+        rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+        rig.probe("(function(c) { c.add('you', 'only here', '', '', '', %d); c.add('claude', 'Known only here.', '', '', '', %d); c.known = %d; return true; })(Assistant.code)" % (at_ms(2), at_ms(3), at_ms(3)))
+        grow(path, later(work, 5, "over there", "Said over there."), 1797000300)
+        rig.wait_probe(SAID, ["ok", "The first reply.", "only here", "Known only here.", "over there", "Said over there."], 10)
+        notes = rig.probe(NOTES)
+        assert len(notes) == 1 and "not in that record" in notes[0], notes
+        # not known how far it went, and its words not found there
+        rig.probe("(function(c) { c.clear(); c.restore({session: %s, dir: %s, log: [{role: 'you', body: 'ok', at: %d}, {role: 'claude', body: 'Other words.', at: %d}]}); c.catchUp(); return true; })(Assistant.code)"
+                  % (json.dumps(S_WORK), json.dumps(work), at_ms(0), at_ms(1) - 20000))
+        rig.wait_probe(SAID, ["ok", "Other words.", "over there", "Said over there."], 10)
+
+
+def check_not_while_a_turn_runs(rig):
+    """What comes while the tab is at work waits for the turn to end, and
+    is not lost by a message sent before it was read; the tab's own turn,
+    in the transcript too, is not read back into it."""
+    def now():
+        return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    with scene(rig):
+        path, work = carried(rig)
+        reads = rig.probe("Assistant.newerReads")
+        there_on(rig, work, path)
+        rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+        rig.settle(0.3)
+        reads = rig.probe("Assistant.newerReads")
+        # (come, and a message sent at once; the fake claude keeps the
+        # session's name: its own does not fit a transcript)
+        grow(path, later(work, 5, "over there", "Said over there."), 1797000300)
+        assert rig.probe("Assistant.code.send('slow sess %s one')" % S_WORK) is True
+        rig.wait_probe("Assistant.code.busy", True, 5)
+        rig.probe("Assistant.code.session = %s" % json.dumps(S_WORK))
+        rig.settle(0.5)
+        grow(path, [user(work, 0, "slow sess %s one" % S_WORK, timestamp=now())], 1797000400)
+        rig.settle(2)
+        grow(path, [claude(work, 0, {"type": "text", "text": "Slow reply, as the CLI wrote it."}, timestamp=now())], 1797000500)
+        assert rig.probe("[Assistant.newerReads, Assistant.code.busy]") == [reads, True], "read while a turn ran"
+        rig.wait_probe("Assistant.code.busy", False, 20)
+        rig.probe("Assistant.code.session = %s" % json.dumps(S_WORK))
+        rig.wait_for(lambda: "Said over there." in rig.probe(SAID) or None, 15, what="what was said there: %s" % rig.probe(ROWS))
+        said = rig.probe(SAID)
+        assert said[:2] == ["ok", "The first reply."] and said[-2:] == ["over there", "Said over there."] and len(said) == 6, said
+        assert "before your last message" in rig.probe(NOTES)[-1], rig.probe(NOTES)
+
+
+def check_resumed_by_id_shows_what_was_said(rig):
+    """`assistant resume code ID`: the conversation is on the plate, not a
+    note alone; the last 300 rows of a long one."""
+    with scene(rig):
+        path, work = carried(rig)
+        rig.probe("Assistant.code.folder = %s" % json.dumps(work))
+        assert rig.ipc("assistant", "resume", "code", S_WORK).strip() == "resumed"
+        rig.wait_probe(SAID, ["ok", "The first reply."], 10)
+        assert any("took up session" in n for n in rig.probe(NOTES)), rig.probe(NOTES)
+        rig.probe("Assistant.code.clear()")
+        write(path, [r for i in range(400) for r in later(work, 5, "question %d" % i, "answer %d" % i)], 1797000400)
+        rig.probe("Assistant.code.folder = %s" % json.dumps(work))
+        assert rig.ipc("assistant", "resume", "code", S_WORK).strip() == "resumed"
+        rig.wait_for(lambda: len(rig.probe(SAID)) == 300 or None, 10, what="its last 300 rows")
+        assert rig.probe(SAID)[0] == "question 250" and rig.probe(SAID)[-1] == "answer 399"
+
+
+def check_one_put_away_and_carried_on(rig):
+    """In the history at the time its transcript last changed, first of
+    all; picked, with what was said since."""
+    with scene(rig):
+        fixtures(rig)
+        path, work = carried(rig)
+        grow(path, later(work, 5, "over there", "Said over there."), 1797900000)
+        log = [{"role": "you", "body": "ok", "tag": "", "outcome": "", "at": at_ms(0)}, {"role": "claude", "body": "The first reply.", "tag": "", "outcome": "", "at": at_ms(1) - 20000}]
+        put = {"title": "carried on", "at": 1797000010000, "session": S_WORK, "dir": work, "log": log, "named": True, "tab": "code"}
+        still = {"title": "left as it was", "at": 1797000090000, "session": S_KEPT, "dir": work, "log": log, "named": True, "tab": "code"}
+        rig.write_state("assistant-archive.json", {"code": [still, put]})
+        rig.wait_probe("Assistant.code.archive.length", 2, 5)
+        show_history(rig, "code")
+        got = rig.probe("Assistant.code.history.map(a => [a.title, a.at])")
+        assert got[0] == ["carried on", 1797900000000] and ["left as it was", 1797000090000] in got and len([t for t, _ in got if t == "carried on"]) == 1, got
+        rig.probe("Assistant.code.resume(0)")
+        rig.wait_probe(SAID, ["ok", "The first reply.", "over there", "Said over there."], 10)
+        assert [a["title"] for a in rig.probe("Assistant.code.archive")] == ["left as it was"]
+
+
+@static
+def check_only_the_end_of_a_long_transcript_is_read():
+    """A transcript of 80 MB, its messages far apart: no more than its last
+    64 MB is read, and with --since no further than the row that is known."""
+    with tempfile.TemporaryDirectory() as d:
+        helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../services/assistant-sessions.py")
+        path = os.path.join(d, "-home-x", S_WORK + ".jsonl")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            for i in range(20):
+                f.write(json.dumps(user("/home/x", i, "message %d" % i), separators=(",", ":")) + "\n")
+                f.write(json.dumps(user("/home/x", i, [{"type": "tool_result", "tool_use_id": "t", "content": "x" * (4 << 20)}]), separators=(",", ":")) + "\n")
+            f.write(json.dumps(user("/home/x", 20, "y" * 300000), separators=(",", ":")) + "\n")
+
+        def read(*more):
+            return json.loads(subprocess.run([sys.executable, helper, "read", d, path, *more], capture_output=True, text=True, timeout=60, check=True).stdout)
+        all_ = read()
+        assert all_["whole"] is False and [r["body"] for r in all_["log"]][:-1] == ["message %d" % i for i in range(5, 20)], [r["body"][:20] for r in all_["log"]]
+        assert len(all_["log"][-1]["body"]) < 101000, len(all_["log"][-1]["body"])
+        assert [r["body"][:10] for r in read("--since", str(at_ms(20)))["log"]] == ["y" * 10]

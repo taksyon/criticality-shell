@@ -535,8 +535,8 @@ Singleton {
     // each character not a letter or digit a dash>/<id>.jsonl, and
     // resumes one only there), with the tab idle, and not one another
     // tab has. What is on the plate goes to the history first, as for a
-    // new conversation; the plate does not show what was said before (it
-    // is in the session: claude remembers it). Says "resumed", or why not.
+    // new conversation; what was said before is read from the transcript
+    // (Channel.catchUp). Says "resumed", or why not.
     function resumeSession(key: string, id: string): string {
         const c = channel(key);
         if (!pool.includes(key) || !c.opened)
@@ -562,8 +562,10 @@ Singleton {
         c.clear();
         c.session = sid;
         c.sessionDir = dir;
-        c.add("note", "took up session " + sid + ", made outside this panel: Claude remembers what was said; the plate shows only what is said from here");
+        c.add("note", "took up session " + sid + ", made outside this panel: Claude remembers what was said");
         save();
+        // (what was said, from the transcript)
+        c.catchUp();
         return "resumed";
     }
 
@@ -1287,11 +1289,16 @@ Singleton {
         // all made in the same pass); refused, as when the tab is at work
         // again by then, the closing is off.
         property bool closing: false
-        onIdleChanged: if (idle && closing)
-            Qt.callLater(() => {
-                if (closing && root.closeTab(key) !== "closed")
-                    closing = false;
-            })
+        onIdleChanged: {
+            // (a moment on: the CLI has written the last of its turn)
+            if (idle)
+                newerSoon.restart();
+            if (idle && closing)
+                Qt.callLater(() => {
+                    if (closing && root.closeTab(key) !== "closed")
+                        closing = false;
+                });
+        }
         // what it is doing, in a word or two (ipc: assistant tabs)
         readonly property string doing: ask !== null ? "asking leave" : busy ? "working" : lingering ? "agents at work" : unseen ? "new message" : "idle"
         // ultracode can be had with this tab's model (root.checkUltracode)
@@ -1307,6 +1314,11 @@ Singleton {
         property string session: ""
         // where the session was made: it can only be resumed from there
         property string sessionDir: ""
+        // Up to when this has what was said in its session, epoch ms: the
+        // last word of its own claude, or the last row read from the
+        // transcript. What the transcript has from after it was said
+        // elsewhere (catchUp). 0: not known, one kept from before this was.
+        property real known: 0
         property bool busy: false
         // leave being asked: {id, tool, input, summary}, or null
         property var ask: null
@@ -1543,8 +1555,12 @@ Singleton {
                 withdraw();
             }
         }
-        onInViewChanged: if (inView && noticeOf === "ask")
-            withdraw()
+        onInViewChanged: {
+            if (inView && noticeOf === "ask")
+                withdraw();
+            if (inView)
+                newerSoon.start();
+        }
         onNotifiesChanged: if (!notifies)
             withdraw()
 
@@ -2096,6 +2112,7 @@ Singleton {
                     session: session,
                     dir: sessionDir,
                     log: dump().log,
+                    known: known,
                     named: false,
                     tab: key
                 }
@@ -2156,7 +2173,7 @@ Singleton {
             const want = history[i];
             if (!want || want.outside || !root.archiveStore.canChange())
                 return -1;
-            return shelf.archive.findIndex(a => a.at === want.at && a.title === want.title && a.session === want.session);
+            return shelf.archive.findIndex(a => a.at === (want.put ?? want.at) && a.title === want.title && a.session === want.session);
         }
 
         // take one back out: what is on the plate is put away in its place
@@ -2180,6 +2197,7 @@ Singleton {
             restore(old);
             goBack(String(old.dir ?? ""));
             root.save();
+            catchUp();
         }
 
         // A conversation Claude Code keeps, read (root.readOutside): what
@@ -2199,10 +2217,157 @@ Singleton {
                 // (chat's are only those of its own folder: root.lookOutside)
                 dir: tools ? String(j.dir ?? entry.dir ?? "") : directory,
                 first: j.first,
+                known: j.log.reduce((a, r) => Math.max(a, Number(r?.at) || 0), 0),
                 log: j.log
             });
             add("note", "from Claude Code's own record of it (" + root.tilde(String(entry.file)) + "): the next message goes on with its session");
             goBack(sessionDir);
+            root.save();
+        }
+
+        // ---- carried on elsewhere ----
+
+        // The transcript of its session ("": none, or not one of Claude
+        // Code's), and how it was when it was last read: the path and size.
+        readonly property string transcriptFile: opened ? root.transcriptOf(session, sessionDir) : ""
+        property string lookedAt: ""
+        // A message was sent before the transcript was read: the time in
+        // which something may have been said elsewhere, {file, from, to,
+        // sure}, or null (`sure`: `from` was `known`, not a guess)
+        property var missed: null
+        // the rows at the end were said elsewhere: more of them need no
+        // note of their own (a terminal's come a few at a time)
+        property bool elsewhere: false
+        // (it changes: at once while a turn of its own runs, and that is
+        // no news; else by another claude, or Syncthing)
+        readonly property FileView transcriptWatch: FileView {
+            path: ch.transcriptFile
+            // (never read here: it can be hundreds of MB)
+            preload: false
+            printErrors: false
+            watchChanges: ch.transcriptFile !== ""
+            onFileChanged: if (ch.idle)
+                ch.newerSoon.start()
+        }
+        // (one reading for many changes, a file still being written)
+        readonly property Timer newerSoon: Timer {
+            interval: 1500
+            onTriggered: ch.catchUp()
+        }
+
+        // The conversation may have been carried on elsewhere, in a
+        // terminal or on another machine: what its transcript has and the
+        // tab has not is read (root.readNewer) and added (takeNewer). Only
+        // with the tab idle, and only a transcript that changed since.
+        function catchUp(): void {
+            if (!root.loaded || !idle || replaying || transcriptFile === "")
+                return;
+            const is = CodeFiles.probe(transcriptFile);
+            const looked = transcriptFile + ":" + is.size;
+            if (is.exists !== true || is.dir === true || looked === lookedAt)
+                return;
+            root.readNewer({
+                channel: ch,
+                session: session,
+                file: transcriptFile,
+                looked: looked,
+                // (a tab from before `known` was kept looks for its own
+                // last message there, said within ten minutes of it)
+                since: missed ? Math.min(missed.from, known) : known > 0 ? known : Math.max(0, lastSaid().at - 600000)
+            });
+        }
+
+        // its last message, yours or Claude's: its row (-1: none), and when
+        // the last row that is not the panel's own was
+        function lastSaid(): var {
+            let row = -1;
+            let at = 0;
+            for (let i = 0; i < log.count; i++) {
+                const m = log.get(i);
+                if (m.role === "note")
+                    continue;
+                at = Math.max(at, m.at);
+                if (m.role !== "tool" && m.tag === "")
+                    row = i;
+            }
+            return {
+                row: row,
+                at: at
+            };
+        }
+
+        // whether a row of the transcript is this row of the tab's
+        function sameRow(mine: var, r: var): bool {
+            const plain = t => String(t ?? "").replace(/(^|\n)⎘ [^\n]*$/, "").replace(/\s+/g, " ").trim().slice(0, 2000);
+            return mine.role === r.role && plain(mine.body) === plain(r.body) && (!(mine.at > 0) || !(r.at > 0) || Math.abs(mine.at - r.at) < 600000);
+        }
+
+        // What of the transcript's rows the tab has not: those from after
+        // `known`; for a tab from before that was kept, those after its own
+        // last message, or, with that not found there, from the first
+        // message of yours after it (in doubt, nothing).
+        function newerRows(rows: var): var {
+            if (known > 0) {
+                const gap = missed?.file === transcriptFile ? rows.filter(r => r.at > missed.from && r.at < missed.to) : [];
+                const from = missed?.sure ? 0 : gap.findIndex(r => r.role === "you");
+                return (from < 0 ? [] : gap.slice(from)).concat(rows.filter(r => r.at > known));
+            }
+            const last = lastSaid();
+            if (last.at === 0 && last.row < 0)
+                return rows;
+            const own = last.row >= 0 ? rows.findIndex(r => sameRow(log.get(last.row), r)) : -1;
+            if (own >= 0)
+                return rows.slice(own + 1).filter(r => r.at > last.at);
+            const next = last.at > 0 ? rows.findIndex(r => r.role === "you" && r.at > last.at) : -1;
+            return next >= 0 ? rows.slice(next) : [];
+        }
+
+        // The transcript as read, for the session and the file it was asked
+        // for. The tab keeps every row it has: the new ones go after them,
+        // under a note that says where they are from.
+        function takeNewer(want: var, j: var): void {
+            if (!idle || replaying || session !== want.session || transcriptFile !== want.file)
+                return;
+            lookedAt = want.looked;
+            const rows = j.log.filter(r => r && ["you", "claude", "tool", "note"].includes(r.role));
+            // (a call that had no result yet when it was read has one now)
+            const went = {};
+            for (const r of rows)
+                if (r.role === "tool" && r.outcome === "ok")
+                    went[r.at + " " + r.body] = true;
+            for (let i = Math.max(0, log.count - rows.length); i < log.count; i++) {
+                const m = log.get(i);
+                if (m.role === "tool" && m.outcome === "err" && went[m.at + " " + m.body])
+                    log.setProperty(i, "outcome", "ok");
+            }
+            const more = newerRows(rows);
+            const before = missed !== null && more.length > 0 && more[0].at < missed.to;
+            missed = null;
+            if (more.length === 0)
+                return;
+            const last = lastSaid();
+            const notes = [];
+            if (last.row < 0 && last.at === 0) {
+                // (nothing said on the tab, only the panel's own words on
+                // where it is from: those go under it)
+                for (let i = 0; i < log.count; i++)
+                    notes.push(log.get(i).body);
+                log.clear();
+                origin = Math.max(0, Number(j.first) || 0);
+                notes.push("what was said before is from Claude Code's own record of it (" + root.tilde(want.file) + ")");
+            } else {
+                const mine = log.get(last.row);
+                const gone = more.length === rows.length && (j.first > 0 || j.whole !== true);
+                const lost = !gone && last.row >= 0 && rows.length > 0 && rows[0].at <= mine.at && !rows.some(r => sameRow(mine, r));
+                if (!elsewhere || gone)
+                    add("note", "carried on outside this panel" + (before ? " before your last message" : "") + ": what follows is from Claude Code's own record of it" + (gone ? ", the end of it only: what came between is not shown" : "") + (lost ? ". The last message over this is not in that record: Claude may not know of it" : ""));
+            }
+            for (const r of more)
+                add(String(r.role), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""));
+            for (const n of notes)
+                add("note", n);
+            elsewhere = notes.length === 0;
+            known = more.reduce((a, r) => Math.max(a, Number(r.at) || 0), known);
             root.save();
         }
 
@@ -2345,6 +2510,16 @@ Singleton {
 
         // a CLI started on the first of these; the rest wait on its stdin
         function launch(entries: var): void {
+            // (what was said elsewhere and is not read yet is read after
+            // this turn: `known` moves past it now)
+            if (missed === null && transcriptFile !== "" && transcriptFile + ":" + CodeFiles.probe(transcriptFile).size !== lookedAt)
+                missed = {
+                    file: transcriptFile,
+                    from: known > 0 ? known : lastSaid().at,
+                    to: Date.now(),
+                    sure: known > 0
+                };
+            elsewhere = false;
             const base = log.count;
             add("you", entries[0].shown, "", "", "", -1, "", entries[0].pics ?? "");
             begin("STARTING");
@@ -2703,6 +2878,7 @@ Singleton {
                 return;
             }
             stamp = Number(line.slice(2, b)) || 0;
+            known = Math.max(known, stamp);
             switch (line[0]) {
             case "O":
                 take(text);
@@ -3001,6 +3177,7 @@ Singleton {
             } catch (err) {
                 return;
             }
+            known = Math.max(known, now());
             switch (m.type) {
             case "system":
                 if (m.subtype === "init") {
@@ -3351,6 +3528,10 @@ Singleton {
             origin = 0;
             session = "";
             sessionDir = "";
+            known = 0;
+            lookedAt = "";
+            missed = null;
+            elsewhere = false;
             always = [];
             agents = [];
             background = [];
@@ -3388,6 +3569,7 @@ Singleton {
             return {
                 session: session,
                 dir: sessionDir,
+                known: known,
                 first: origin + log.count - rows.length,
                 log: rows
             };
@@ -3450,6 +3632,7 @@ Singleton {
                 return;
             session = String(j.session ?? "");
             sessionDir = String(j.dir ?? "");
+            known = Math.max(0, Number(j.known) || 0);
             origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
                 add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""), String(r.pics ?? ""));
@@ -3603,6 +3786,10 @@ Singleton {
                     }
                     return;
                 }
+                // (what it wrote as it went is its own; a job's journal
+                // says when that was)
+                if (!proc.framed)
+                    ch.known = Math.max(ch.known, Date.now());
                 // gone without a result
                 if (!ch.stopped)
                     ch.failed = true;
@@ -3781,6 +3968,9 @@ Singleton {
             return;
         comeBack();
         loaded = true;
+        // (carried on elsewhere while no shell was there)
+        for (const c of channels)
+            c.newerSoon.start();
     }
 
     // The jobs and what was unread, from the small file, once the
@@ -3820,9 +4010,10 @@ Singleton {
     // had: on this panel, in a terminal, on another machine whose
     // ~/.claude is synced here. A tab's history lists them beside its own
     // (Channel.history: one the archive has is shown as the archive has
-    // it). Looked for only while a pane shows the history (lookOutside),
-    // read only when one is picked (Channel.openOutside), never written
-    // to. services/assistant-sessions.py does the reading, off the
+    // it, at the time it was last carried on). Looked for only while a
+    // pane shows the history (lookOutside), read only when one is picked
+    // (readOutside) or is a tab's own that changed (Channel.catchUp), never
+    // written to. services/assistant-sessions.py does the reading, off the
     // shell's thread: the list goes by file names and times and reads
     // only the head of a file, for its title and folder.
     readonly property string projectsDir: (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects"
@@ -3844,9 +4035,16 @@ Singleton {
         return (CodeFiles.probe(path).real || path).replace(/[^A-Za-z0-9]/g, "-");
     }
 
+    // the transcript of a session made in `dir`, "" for no session of
+    // Claude Code's (an id of any other shape makes no path)
+    function transcriptOf(sid: string, dir: string): string {
+        return dir !== "" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sid) ? projectsDir + "/" + projectOf(dir) + "/" + sid + ".jsonl" : "";
+    }
+
     // List the conversations of one history ("chat": the chat tab's own
     // folder alone; "code": every other, but the namer's), at most
-    // assistant.outsideSessions, leaving out the sessions its archive has.
+    // assistant.outsideSessions; of the sessions its archive has, only when
+    // each last changed (archiveTimes).
     function lookOutside(scope: string): void {
         if (lister.running || !lister.read) {
             lister.next = scope;
@@ -3862,9 +4060,11 @@ Singleton {
         const own = projectOf(chat.directory);
         let args = ["list", projectsDir, "--cap", String(cap), "--keep", projectOf(home)];
         args = args.concat(scope === "chat" ? ["--only", own] : ["--except", own, "--except", projectOf(cacheDir + "/namer")]);
-        for (const sid of (scope === "chat" ? chat : code).archive.map(a => String(a.session ?? "")).concat(hiddenSessions))
-            if (sid !== "")
-                args = args.concat(["--not", sid]);
+        for (const a of (scope === "chat" ? chat : code).archive)
+            if (a.session)
+                args = args.concat(["--time", String(a.session)]);
+        for (const sid of hiddenSessions)
+            args = args.concat(["--not", sid]);
         lister.scope = scope;
         lister.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, args);
         lister.running = true;
@@ -3878,10 +4078,35 @@ Singleton {
             hiddenSessions = hiddenSessions.concat([sid]).slice(-500);
     }
 
-    // The history `archive` is with what was found beside it, each once:
+    // when the transcripts of the sessions put away last changed, by the
+    // history and the session
+    property var archiveTimes: ({})
+    // The archive with each conversation that was carried on elsewhere
+    // since it was put away at the time it was (`put`: when it was put
+    // away, which is how the archive knows it), and in that order.
+    function archiveInTime(archive: var, scope: string): var {
+        const times = archiveTimes[scope] ?? {};
+        const seen = {};
+        let any = false;
+        const out = archive.map(a => {
+            const at = Number(times[a.session]) || 0;
+            // (put away twice: the newest is the one that goes on)
+            if (!a.session || seen[a.session] || at <= (Number(a.at) || 0))
+                return a;
+            seen[a.session] = any = true;
+            return Object.assign({}, a, {
+                at: at,
+                put: a.at
+            });
+        });
+        return any ? out.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : archive;
+    }
+
+    // The history: the archive with what was found beside it, each once:
     // in time order, the archive's own order kept; none an open tab has,
     // none binned.
-    function withOutside(archive: var, scope: string): var {
+    function withOutside(put: var, scope: string): var {
+        const archive = archiveInTime(put, scope);
         const kept = new Set(archive.map(a => String(a.session ?? "")).concat(channels.filter(c => c.opened).map(c => c.session), hiddenSessions));
         const found = (outside[scope] ?? []).filter(o => !kept.has(o.session));
         if (found.length === 0)
@@ -3932,11 +4157,18 @@ Singleton {
                 try {
                     got = JSON.parse(text);
                 } catch (e) {}
-                if (Array.isArray(got))
-                    root.outside = Object.assign({}, root.outside, {
-                        [lister.scope]: got
+                if (Array.isArray(got)) {
+                    const times = {};
+                    for (const o of got)
+                        if (o.kept)
+                            times[o.session] = o.at;
+                    root.archiveTimes = Object.assign({}, root.archiveTimes, {
+                        [lister.scope]: times
                     });
-                else
+                    root.outside = Object.assign({}, root.outside, {
+                        [lister.scope]: got.filter(o => !o.kept)
+                    });
+                } else
                     Logger.warn("assistant", `Claude Code's past conversations in ${root.projectsDir} could not be listed`);
                 root.outsideLists++;
                 lister.read = true;
@@ -3975,6 +4207,61 @@ Singleton {
                     r.channel.takeOutside(r.entry, got);
                 else if (r)
                     Logger.warn("assistant", `${r.entry.file} could not be read`);
+            }
+        }
+    }
+
+    // A tab's transcript read for what it has not (Channel.catchUp): one at
+    // a time, a tab asked for again while it waits taken as asked last.
+    // {channel, session, file, looked, since}
+    property var newerWanted: []
+    property var newerNow: null
+    // how many were read (the rig counts them)
+    property int newerReads: 0
+    function readNewer(want: var): void {
+        newerWanted = newerWanted.filter(w => w.channel !== want.channel).concat([want]);
+        nextNewer();
+    }
+    function nextNewer(): void {
+        if (newerNow !== null || newerReader.running || newerWanted.length === 0)
+            return;
+        newerNow = newerWanted[0];
+        newerWanted = newerWanted.slice(1);
+        newerReader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, newerNow.file, "--since", String(Math.floor(newerNow.since))]);
+        newerReader.running = true;
+    }
+    Process {
+        id: newerReader
+
+        property bool begun: false
+        // (the output read and the process gone, in whichever order; one
+        // that never began has none, and holds nothing up)
+        onStarted: begun = true
+        onRunningChanged: {
+            if (running)
+                return;
+            if (!begun)
+                root.newerNow = null;
+            begun = false;
+            Qt.callLater(root.nextNewer);
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const want = root.newerNow;
+                root.newerNow = null;
+                root.newerReads++;
+                let got = null;
+                try {
+                    got = JSON.parse(text);
+                } catch (e) {}
+                if (want && got && Array.isArray(got.log)) {
+                    root.timed("reading what was said elsewhere", () => want.channel.takeNewer(want, got));
+                } else if (want) {
+                    // (not again until it changes)
+                    want.channel.lookedAt = want.looked;
+                    Logger.warn("assistant", `${want.file} could not be read`);
+                }
+                Qt.callLater(root.nextNewer);
             }
         }
     }

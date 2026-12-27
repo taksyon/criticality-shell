@@ -9,7 +9,8 @@ written there.
 
     assistant-sessions.py list PROJECTS --cap N [--only NAME]...
                           [--except NAME]... [--keep PREFIX] [--not ID]...
-    assistant-sessions.py read PROJECTS FILE
+                          [--time ID]...
+    assistant-sessions.py read PROJECTS FILE [--since MS]
 
 `list` prints one JSON array, newest first, of at most N conversations:
 [{"session", "title", "at", "dir", "file", "where"}]. It goes by file names
@@ -23,12 +24,20 @@ a file whose records are a sidechain), one with no message of yours in
 its head (a slash command does not count), a session given with --not, and scratch projects under /tmp
 (-tmp-*) unless they are --keep or in it (the home directory, as a
 project name: a home under /tmp is not scratch). --only lists those
-projects alone, wherever they are; --except leaves those out.
+projects alone, wherever they are; --except leaves those out. A session
+given with --time (one the panel has put away) is no conversation of the
+list, nor counted in it: it comes after them as {"session", "at", "kept":
+true}, for when its file last changed.
 
 `read` prints one JSON object, the conversation in the shell's own shape
 for a tab's log: {"session", "dir", "first", "log": [{role, body, tag,
-outcome, at, why}]}, the last 300 rows (as the shell keeps), `first` the
-number of the first of them. FILE must be a transcript under PROJECTS.
+outcome, at, why}], "whole"}, the last 300 rows (as the shell keeps),
+`first` the number of the first of them among those read. A transcript can
+be hundreds of MB: it is read from its end, a MB and then more, until there
+are rows enough (or, with --since, until one no newer than that, epoch ms),
+and never more than its last 64 MB; `whole` is whether that was all of it.
+A row's words are cut at 100000 characters. FILE must be a transcript under
+PROJECTS.
 Python's standard library only.
 """
 
@@ -43,6 +52,11 @@ SESSION = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 HEAD = 128 * 1024
 # the rows a conversation is read back with (Channel.dump keeps as many)
 ROWS = 300
+# how much of a transcript's end is read for them: each only when the one
+# before it had too few
+TAILS = (1 << 20, 4 << 20, 16 << 20, 64 << 20)
+# the most of one row's words that is handed over
+WORDS = 100000
 # what the CLI puts in a message of yours that you did not write
 NOT_SAID = ("<local-command-", "<task-notification", "<system-reminder>", "<command-message>", "<bash-stdout>", "<bash-stderr>", "Caveat:")
 
@@ -143,8 +157,9 @@ def folder(project, cwd):
     return cwd or guess
 
 
-def listing(projects, cap, only, leave, keep, skip):
+def listing(projects, cap, only, leave, keep, skip, timed):
     files = []
+    times = {}
     try:
         dirs = list(os.scandir(projects))
     except OSError:
@@ -168,7 +183,11 @@ def listing(projects, cap, only, leave, keep, skip):
             try:
                 if not e.is_file(follow_symlinks=False):
                     continue
-                files.append((e.stat(follow_symlinks=False).st_mtime_ns, d.name, e.path, e.name[:-6]))
+                mtime = e.stat(follow_symlinks=False).st_mtime_ns
+                if e.name[:-6] in timed:
+                    times[e.name[:-6]] = max(mtime, times.get(e.name[:-6], 0))
+                else:
+                    files.append((mtime, d.name, e.path, e.name[:-6]))
             except OSError:
                 continue
     files.sort(reverse=True)
@@ -181,7 +200,7 @@ def listing(projects, cap, only, leave, keep, skip):
         if h is None:
             continue
         out.append({"session": session, "title": h["title"], "at": mtime // 1000000, "dir": folder(project, h["cwd"]), "file": path, "where": h["where"]})
-    return out
+    return out + [{"session": s, "at": t // 1000000, "kept": True} for s, t in times.items()]
 
 
 def summary(tool, i):
@@ -206,53 +225,81 @@ def stamp(o):
         return 0
 
 
-def rows_of(path):
+def tail_of(path, most):
+    """The whole lines in the last `most` bytes of a file, and whether that
+    is all of it."""
+    with open(path, "rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        start = max(0, size - most)
+        f.seek(start)
+        data = f.read(most)
+    lines = data.split(b"\n")
+    # (the first is the rest of a line that began before)
+    return (lines[1:] if start > 0 else lines), start == 0
+
+
+def read_back(path, since=0):
+    """The rows of a transcript's end, as many as are wanted, with the
+    folder it was had in and whether the whole of it was read."""
+    project = os.path.basename(os.path.dirname(path))
+    for most in TAILS:
+        lines, whole = tail_of(path, most)
+        rows, cwd = rows_of(lines, project)
+        if whole or len(rows) > ROWS or (since and any(0 < r["at"] <= since for r in rows)):
+            break
+    return rows, cwd, whole
+
+
+def rows_of(lines, project):
     rows = []
     tools = {}
     cwd = ""
-    with open(path, "rb") as f:
-        for line in f:
-            # (most lines are none of these: not parsed)
-            if b'"type":"user"' not in line and b'"type":"assistant"' not in line and b'"compact_boundary"' not in line:
-                continue
-            try:
-                o = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(o, dict) or o.get("isSidechain"):
-                continue
-            if not cwd and isinstance(o.get("cwd"), str):
-                cwd = o["cwd"]
-            t = o.get("type")
-            at = stamp(o)
-            m = o.get("message") if isinstance(o.get("message"), dict) else {}
-            if t == "system" and o.get("subtype") == "compact_boundary":
-                rows.append({"role": "note", "body": "the conversation was compacted here: Claude went on from a summary of what came before", "at": at})
-            elif t == "user":
-                for b in m.get("content") if isinstance(m.get("content"), list) else []:
-                    if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in tools:
-                        rows[tools.pop(b["tool_use_id"])]["outcome"] = "err" if b.get("is_error") else "ok"
-                words = yours(o)
+    for line in lines:
+        # (most lines are none of these: not parsed)
+        if b'"type":"user"' not in line and b'"type":"assistant"' not in line and b'"compact_boundary"' not in line:
+            continue
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or o.get("isSidechain"):
+            continue
+        # (the project's own folder, not one it went to later: the end of
+        # the file alone may not have where it began)
+        if isinstance(o.get("cwd"), str) and (not cwd or project_name(cwd) != project):
+            cwd = o["cwd"]
+        t = o.get("type")
+        at = stamp(o)
+        m = o.get("message") if isinstance(o.get("message"), dict) else {}
+        if t == "system" and o.get("subtype") == "compact_boundary":
+            rows.append({"role": "note", "body": "the conversation was compacted here: Claude went on from a summary of what came before", "at": at})
+        elif t == "user":
+            for b in m.get("content") if isinstance(m.get("content"), list) else []:
+                if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in tools:
+                    rows[tools.pop(b["tool_use_id"])]["outcome"] = "err" if b.get("is_error") else "ok"
+            words = yours(o)
+            if words:
+                rows.append({"role": "you", "body": words, "at": at})
+        elif t == "assistant":
+            if o.get("isApiErrorMessage"):
+                words = said(m.get("content"))
                 if words:
-                    rows.append({"role": "you", "body": words, "at": at})
-            elif t == "assistant":
-                if o.get("isApiErrorMessage"):
-                    words = said(m.get("content"))
-                    if words:
-                        rows.append({"role": "note", "body": words, "at": at})
+                    rows.append({"role": "note", "body": words, "at": at})
+                continue
+            for b in m.get("content") if isinstance(m.get("content"), list) else []:
+                if not isinstance(b, dict):
                     continue
-                for b in m.get("content") if isinstance(m.get("content"), list) else []:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "text" and str(b.get("text", "")).strip():
-                        rows.append({"role": "claude", "body": str(b["text"]), "at": at})
-                    elif b.get("type") == "tool_use":
-                        name = str(b.get("name", ""))
-                        tools[b.get("id")] = len(rows)
-                        rows.append({"role": "tool", "body": summary(name, b.get("input")), "tag": name, "outcome": "run", "at": at, "why": purpose(name, b.get("input"))})
+                if b.get("type") == "text" and str(b.get("text", "")).strip():
+                    rows.append({"role": "claude", "body": str(b["text"]), "at": at})
+                elif b.get("type") == "tool_use":
+                    name = str(b.get("name", ""))
+                    tools[b.get("id")] = len(rows)
+                    rows.append({"role": "tool", "body": summary(name, b.get("input")), "tag": name, "outcome": "run", "at": at, "why": purpose(name, b.get("input"))})
     for r in rows:
         r.setdefault("tag", "")
         r.setdefault("why", "")
+        if len(r["body"]) > WORDS:
+            r["body"] = r["body"][:WORDS] + "\n\n(cut here: it goes on in Claude Code's own record)"
         # (no result: the turn was cut short, as a tool the shell saw
         # go unfinished)
         r["outcome"] = "err" if r.get("outcome") == "run" else r.get("outcome", "")
@@ -265,7 +312,10 @@ def main(argv):
         return 2
     projects = os.path.realpath(argv[2])
     if argv[1] == "read":
-        if len(argv) != 4:
+        since = 0
+        if len(argv) == 6 and argv[4] == "--since" and argv[5].isdecimal():
+            since = int(argv[5])
+        elif len(argv) != 4:
             return 2
         path = os.path.realpath(argv[3])
         project = os.path.dirname(path)
@@ -273,15 +323,15 @@ def main(argv):
             print("not a transcript under " + projects, file=sys.stderr)
             return 1
         try:
-            rows, cwd = rows_of(path)
+            rows, cwd, whole = read_back(path, since)
         except OSError as e:
             print(str(e), file=sys.stderr)
             return 1
         first = max(0, len(rows) - ROWS)
-        json.dump({"session": os.path.basename(path)[:-6], "dir": folder(os.path.basename(project), cwd), "first": first, "log": rows[first:]}, sys.stdout)
+        json.dump({"session": os.path.basename(path)[:-6], "dir": folder(os.path.basename(project), cwd), "first": first, "log": rows[first:], "whole": whole}, sys.stdout)
         print()
         return 0
-    cap, only, leave, keep, skip = 40, set(), set(), "", set()
+    cap, only, leave, keep, skip, timed = 40, set(), set(), "", set(), set()
     args = argv[3:]
     while args:
         flag = args.pop(0)
@@ -298,9 +348,11 @@ def main(argv):
             keep = value
         elif flag == "--not":
             skip.add(value)
+        elif flag == "--time":
+            timed.add(value)
         else:
             return 2
-    json.dump(listing(projects, cap, only, leave, keep, skip) if cap > 0 else [], sys.stdout)
+    json.dump(listing(projects, cap, only, leave, keep, skip, timed) if cap > 0 else [], sys.stdout)
     print()
     return 0
 
