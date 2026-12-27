@@ -403,13 +403,15 @@ Item {
 
                 text: "JOIN"
                 glyph: "login"
-                enabled: ssid.text.length > 0
+                enabled: ssid.text.length > 0 && !nm.seeking
                 onClicked: {
-                    const args = ["device", "wifi", "connect", ssid.text];
+                    // (Enter in the key's field comes here whatever `enabled`)
+                    if (!enabled)
+                        return;
                     if (psk.text)
-                        args.push("password", psk.text);
-                    args.push("hidden", "yes");
-                    nm.run(args, "Couldn't join " + ssid.text);
+                        nm.join(ssid.text, psk.text);
+                    else
+                        nm.run(["device", "wifi", "connect", ssid.text, "hidden", "yes"], "Couldn't join " + ssid.text);
                     ssid.text = "";
                     psk.text = "";
                     win.hiddenOpen = false;

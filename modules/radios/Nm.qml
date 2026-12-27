@@ -22,6 +22,8 @@ QtObject {
     // the profile the editor shows, read in full (`load`)
     property var detail: null
     property bool busy: actor.running || queue.length > 0
+    // looking for the profile of the network to join
+    readonly property bool seeking: seeker.running
     // what each of the profile's settings may be set to, where nmcli says
     // (its own completion): {"ipv4.method": ["auto", "manual", ...]}.
     // Learnt once for the profile shown.
@@ -70,28 +72,85 @@ QtObject {
         return /^802-11-wireless-security\.(psk|wep-key\d|leap-password)$|^802-1x\.(pin|(.+-)?password(-raw)?)$|^(gsm|cdma|pppoe|adsl)\.(password|pin)$|^(vpn\.secrets|wireguard\.private-key|wireguard\.peers|macsec\.mka-cak)$/.test(key);
     }
 
-    // Set secrets, {setting: value}, none empty (`connection modify` clears
-    // one, with nothing to hide): typed to nmcli's own profile editor on
-    // its stdin, where a `set` with no value asks for it on the next line,
-    // spaces and all.
-    function runSecrets(uuid: string, secrets: var, what: string): void {
+    // {setting: value} as lines for nmcli's own profile editor, where a
+    // `set` with no value asks for it on the next line, spaces and all
+    function sets(values: var): string {
         let lines = "";
-        for (const k in secrets) {
+        for (const k in values) {
             // (the ones that are lists would be added to)
             if (k === "vpn.secrets" || k === "wireguard.peers")
                 lines += "set " + k + "\n\n";
             // (no control characters: a line's end would be a command)
-            lines += "set " + k + "\n" + secrets[k].replace(/[\x00-\x1f\x7f]/g, "") + "\n";
+            lines += "set " + k + "\n" + values[k].replace(/[\x00-\x1f\x7f]/g, "") + "\n";
         }
+        return lines;
+    }
+
+    // Set secrets, {setting: value}, none empty (`connection modify` clears
+    // one, with nothing to hide): typed to the profile editor on its stdin.
+    // `joins`: the profile is brought up once it has them.
+    function runSecrets(uuid: string, secrets: var, what: string, joins = false): void {
         queue = queue.concat([
             {
                 args: ["connection", "edit", "uuid", uuid],
                 what: what,
-                lines: lines + "save\nquit\n",
-                hide: Object.values(secrets)
+                lines: sets(secrets) + "save\nquit\n",
+                hide: Object.values(secrets),
+                joins: joins
             }
         ]);
         next();
+    }
+
+    // Join a hidden network with a password. `device wifi connect` takes
+    // one on its command line only, so this does what that does by steps:
+    // the profile saved for the network takes the password, or a new one is
+    // made with it, and is brought up; a new one that will not come up is
+    // deleted again.
+    function join(ssid: string, psk: string): void {
+        const ids = [];
+        for (const p of profiles)
+            if (p.type === "802-11-wireless")
+                ids.push("uuid", p.uuid);
+        if (ids.length === 0) {
+            joinNew(ssid, psk);
+            return;
+        }
+        seeker.ssid = ssid;
+        seeker.psk = psk;
+        seeker.command = ["nmcli", "-t", "-f", "connection.uuid,802-11-wireless.ssid,802-11-wireless-security.key-mgmt", "connection", "show"].concat(ids);
+        seeker.running = true;
+    }
+    function joinNew(ssid: string, psk: string): void {
+        // "wpa-psk" joins WPA3 too, but takes 8 to 63 bytes (or the key
+        // itself, 64 hex digits): any other length can only be WPA3's
+        const bytes = encodeURIComponent(psk).replace(/%../g, "x").length;
+        const wpa = bytes >= 8 && bytes <= 63 || /^[0-9a-f]{64}$/i.test(psk);
+        queue = queue.concat([
+            {
+                args: ["connection", "edit", "type", "wifi"],
+                what: "Couldn't join " + ssid,
+                // (yes: it may connect by itself, which `save` asks about)
+                lines: sets({
+                    "connection.id": ssid,
+                    "802-11-wireless.ssid": ssid,
+                    "802-11-wireless.hidden": "yes",
+                    "802-11-wireless-security.key-mgmt": wpa ? "wpa-psk" : "sae",
+                    "802-11-wireless-security.psk": psk
+                }) + "save\nyes\nquit\n",
+                hide: [psk],
+                joins: true
+            }
+        ]);
+        next();
+    }
+    function joinSaved(uuid: string, ssid: string, psk: string): void {
+        const what = "Couldn't join " + ssid;
+        // (the flag first and apart: the editor does not take that one)
+        run(["connection", "modify", "uuid", uuid, "802-11-wireless.hidden", "yes", "802-11-wireless-security.psk-flags", "0"], what);
+        runSecrets(uuid, {
+            "802-11-wireless-security.psk": psk
+        }, what, true);
     }
     function next(): void {
         if (actor.running || queue.length === 0)
@@ -101,10 +160,15 @@ QtObject {
         actor.what = job.what;
         actor.lines = job.lines ?? "";
         actor.hide = job.hide ?? [];
+        actor.joins = job.joins ?? false;
+        actor.made = job.made ?? "";
         actor.stdinEnabled = actor.lines !== "";
-        // (its words are read below)
+        // (Its words are read below. The editor keeps all it is told,
+        // passwords too, in nmcli-history in the cache directory, which any
+        // program can read: it gets none to keep it in.)
         actor.environment = actor.lines !== "" ? ({
-                LC_ALL: "C.UTF-8"
+                LC_ALL: "C.UTF-8",
+                XDG_CACHE_HOME: "/dev/null"
             }) : ({});
         actor.command = ["nmcli"].concat(job.args);
         actor.running = true;
@@ -141,6 +205,23 @@ QtObject {
                 }
                 root.choices = out;
                 root.choicesFor = root.chooser.uuid;
+            }
+        }
+    }
+
+    property Process seeker: Process {
+        property string ssid
+        property string psk
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // (the values are not escaped here; one profile a block)
+                const mine = text.split("\n\n").map(b => b.split("\n")).find(b => b.includes("802-11-wireless.ssid:" + root.seeker.ssid) && b.some(l => /^802-11-wireless-security\.key-mgmt:(wpa-psk|sae)$/.test(l)));
+                const uuid = mine?.find(l => l.startsWith("connection.uuid:"))?.slice(16);
+                if (uuid)
+                    root.joinSaved(uuid, root.seeker.ssid, root.seeker.psk);
+                else
+                    root.joinNew(root.seeker.ssid, root.seeker.psk);
+                root.seeker.psk = "";
             }
         }
     }
@@ -260,6 +341,10 @@ QtObject {
         // what the profile editor is told, and the secrets in it
         property string lines
         property var hide: []
+        // the profile is to be brought up next; or it was made to join a
+        // network, and goes again if this fails
+        property bool joins
+        property string made
         readonly property bool edits: command[2] === "edit"
         // (its stdout is not read: the editor echoes there what it is told)
         stderr: StdioCollector {
@@ -275,10 +360,27 @@ QtObject {
             // that it saved, and nothing of an error. An error can quote
             // the value it would not take.
             const said = err.text.trim().split("\n");
-            const wrong = edits ? said.find(l => l.startsWith("Error:")) ?? (said.some(l => l.includes("successfully updated")) ? "" : "nmcli did not save it") : code !== 0 ? said.pop() || "nmcli failed, exit " + code : "";
+            const saved = said.map(l => /\(([0-9a-f-]{36})\) successfully (saved|updated)\.$/.exec(l)).find(m => m);
+            const wrong = edits ? said.find(l => l.startsWith("Error:")) ?? (saved ? "" : "nmcli did not save it") : code !== 0 ? said.find(l => l.startsWith("Error:")) ?? (said.pop() || "nmcli failed, exit " + code) : "";
             if (wrong !== "")
                 Toasts.show(what || "Network", hide.reduce((t, h) => t.split(h).join("•••"), wrong).replace(/^Error: /, "").replace(/^Failed to save .* connection: /, ""), "lan", "warn", -1, "app:network");
             hide = [];
+            // (ahead of what else waits)
+            if (joins && wrong === "")
+                root.queue = [
+                    {
+                        args: ["connection", "up", "uuid", saved[1]],
+                        what: what,
+                        made: saved[2] === "saved" ? saved[1] : ""
+                    }
+                ].concat(root.queue);
+            else if (made !== "" && wrong !== "")
+                root.queue = [
+                    {
+                        args: ["connection", "delete", "uuid", made],
+                        what: what
+                    }
+                ].concat(root.queue);
             root.refresh();
             if (root.detail)
                 root.load(root.detail.uuid);

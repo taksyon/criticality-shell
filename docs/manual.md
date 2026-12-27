@@ -1002,9 +1002,11 @@ counts its unapplied changes, and LIVE shows what the connection has now
 which also brings an active connection up again to take them; FORGET,
 pressed twice, deletes the profile. A changed password is handed to `nmcli`
 on its input, never on its command line, where any program could read it.
-The header switches networking and Wi-Fi, joins a hidden network, and opens
+The header switches networking and Wi-Fi, joins a hidden network (its key
+goes the same way; one saved before keeps its profile and takes the new key,
+and a new one that will not connect leaves nothing behind), and opens
 `nm-connection-editor` (where installed), which is still the place to make a
-new VPN, 802.1X or bonded profile.
+new VPN, 802.1X, WEP or bonded profile.
 
 ## Safety record
 
@@ -7114,6 +7116,7 @@ What is checked of the apps' windows, and where:
 | `check_network.check_key_survives_a_rescan` | a network key being typed keeps its place, its text, its cursor and the keyboard while scans bring networks, take them away and turn their order round |
 | `check_network.check_key_outlives_its_network` | a network that goes for good while its key is tried leaves the field free to type in, its key kept |
 | `check_network.check_saved_network_takes_a_password` | a saved network out of range takes a new password, which is on no command line, in no log and not in the toast when it is refused |
+| `check_network.check_hidden_network_password_is_out_of_sight` | a hidden network's key is on no command line, in no history of nmcli's and in no log; a new network's profile goes again if it will not come up, one saved before takes the new key |
 | `check_network.check_saved_network_is_forgotten` | FORGET asks once more before a saved network goes |
 | `check_network.check_panel_leads_to_the_saved_network` | a saved network's key in the panel opens the window on its profile, its line in view |
 | `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |

@@ -2,7 +2,8 @@
 """The network panel and Network settings on made-up networks: the key
 field keeps its place, its text, its cursor and the keyboard through
 rescans, and a saved network, in range or not, is found, changed and
-forgotten, its password never on a command line. The networks in range are
+forgotten, and a hidden one joined, the password never on a command line
+nor in the file nmcli's profile editor remembers its lines in. The networks in range are
 QML objects handed to the panel, as a rig has no NetworkManager; nmcli is a
 stand-in with profiles of its own."""
 
@@ -16,9 +17,10 @@ HOME, CAFE, VPN = ("%d" % n * 8 + "-1111-4111-8111-111111111111" for n in (1, 2,
 
 # What the network window asks of nmcli, from a file of profiles. Every
 # call's arguments go to nmcli.log; what comes in on stdin (the profile
-# editor's lines) goes nowhere but into the profile.
+# editor's lines) goes into the profile, and as with the real one into the
+# editor's history in the cache directory.
 NMCLI = r'''
-import json, os, sys, time
+import json, os, sys, time, uuid as ids
 here = %r
 args = sys.argv[1:]
 with open(os.path.join(here, "nmcli.log"), "a") as f:
@@ -53,8 +55,13 @@ if verb == "show" and "uuid" not in rest:
         more = {"DEVICE": "wlan0" if up else "", "ACTIVE": "yes" if up else "no", "STATE": "activated" if up else ""}
         print(":".join((more[f] if f in more else p.get(of[f], "")).replace("\\", "\\\\").replace(":", "\\:") for f in fields))
     sys.exit(0)
-uuid = rest[rest.index("uuid") + 1]
-p = all.get(uuid)
+if verb == "show" and rest.count("uuid") > 1:
+    fields = args[args.index("-f") + 1].split(",")
+    print("\n\n".join("\n".join(f + ":" + all[u][f] for f in fields if f in all[u]) for u in rest[2::2] if u in all))
+    sys.exit(0)
+fresh = verb == "edit" and rest[1:] == ["type", "wifi"]
+uuid = str(ids.uuid4()) if fresh else rest[rest.index("uuid") + 1]
+p = {"connection.uuid": uuid, "connection.type": "802-11-wireless", "connection.autoconnect": "yes"} if fresh else all.get(uuid)
 if p is None:
     if "--complete-args" not in args:
         sys.stderr.write("Error: unknown connection '%%s'.\n" %% uuid)
@@ -72,23 +79,35 @@ elif verb == "modify":
     for k, v in zip(pairs[::2], pairs[1::2]):
         p[k] = v
     keep()
+elif verb == "up":
+    if "wrong" in p.get("802-11-wireless-security.psk", ""):
+        sys.stderr.write("Error: Connection activation failed: Secrets were required, but not provided\nHint: use 'journalctl -xe' to get more details.\n")
+        sys.exit(4)
 elif verb == "edit":
     # as nmcli 1.58: `set KEY` asks for the value on the next line, an
     # empty one resets it, an error quotes the value it will not take,
     # `save` says how it went on stderr and the exit status is 0 whatever
-    # happened
+    # happened. `save` asks about a new profile that connects by itself.
     lines = sys.stdin.read().split("\n")
+    try:
+        with open(os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "nmcli-history"), "a") as f:
+            f.write("\n".join(lines))
+    except OSError:
+        sys.stderr.write("Warning: nmcli-history parse error: Not a directory\n")
     while lines:
         line = lines.pop(0).strip()
         if line.startswith("set "):
             key, value = line.split()[1], lines.pop(0)
-            if fits(key, value):
+            if fits(key, value) or p.get("802-11-wireless-security.key-mgmt") == "sae":
                 p[key] = value
             else:
                 sys.stderr.write("Error: failed to set '%%s' property: '%%s' is not valid\n" %% (key.split(".")[1], value))
         elif line == "save":
+            if fresh and lines.pop(0) != "yes":
+                continue
+            all[uuid] = p
             keep()
-            sys.stderr.write("Connection '%%s' (%%s) successfully updated.\n" %% (p["connection.id"], uuid))
+            sys.stderr.write("Connection '%%s' (%%s) successfully %%s.\n" %% (p["connection.id"], uuid, "saved" if fresh else "updated"))
         elif line == "quit":
             break
 '''
@@ -306,9 +325,14 @@ def _shut(rig):
 
 
 def _nowhere(rig, word):
-    """No call to nmcli had the word on its command line, and neither the
-    shell's output nor its log has it."""
+    """No call to nmcli had the word on its command line, its editor kept
+    it in no history, and neither the shell's output nor its log has it."""
     assert not [c for c in _calls(rig) if any(word in a for a in c)], "the password is on a command line"
+    for d in (os.path.join(rig.dir, "cache"), os.path.join(rig.home, ".cache")):
+        kept = os.path.join(d, "nmcli-history")
+        if os.path.exists(kept):
+            with open(kept) as f:
+                assert word not in f.read(), "the password is in nmcli's history"
     assert word not in rig.log() and word not in rig.log_file(), "the password is in a log"
 
 
@@ -342,6 +366,71 @@ def check_saved_network_takes_a_password(rig):
         assert told == ["failed to set 'psk' property: '•••' is not valid"], told
         assert _saved(rig)[CAFE][PSK] == " new key 4471"
         _nowhere(rig, "tiny-47")
+    finally:
+        rig.probe("(Toasts.toasts = [], 1)")
+        _shut(rig)
+
+
+def _join(rig, ssid, key=""):
+    """HIDDEN NETWORK, a name, a key, JOIN: the calls to nmcli that change
+    something, once the last of them has come."""
+    before = len(_calls(rig))
+    _press(rig, "text", "HIDDEN NETWORK")
+    for hint, text in (("Network name (SSID)", ssid), ("Key (blank if open)", key)):
+        _press(rig, "hint", hint)
+        if text:
+            rig.type(text)
+        rig.wait_probe("root.find(%s, 'hint', '%s').text" % (PANE, hint), text, 5)
+    _press(rig, "text", "JOIN")
+
+    def made():
+        return [c for c in _calls(rig)[before:] if any(v in c for v in ("edit", "modify", "up", "delete", "connect"))]
+
+    rig.wait_for(lambda: made() and made()[-1][1] in ("up", "delete", "wifi"), 8, what="the joining")
+    rig.settle(0.5)
+    return made()
+
+
+def check_hidden_network_password_is_out_of_sight(rig):
+    """HIDDEN NETWORK's key is on no command line, in no history and in no
+    log. A new network gets a profile, which goes again if it will not come
+    up; one saved before keeps its own, with the new key; an open one is
+    nmcli's to join; a key only WPA3 takes makes a WPA3 profile."""
+    _nmcli(rig)
+
+    def named(ssid):
+        return [p for p in _saved(rig).values() if p.get("802-11-wireless.ssid") == ssid]
+
+    try:
+        _window(rig)
+        odd = "-the \"back\" room's"
+        calls = _join(rig, odd, " good key 4471")
+        _nowhere(rig, "4471")
+        assert len(named(odd)) == 1, _saved(rig)
+        p = named(odd)[0]
+        assert (p["connection.id"], p["802-11-wireless.hidden"], p["802-11-wireless-security.key-mgmt"], p[PSK]) == (odd, "yes", "wpa-psk", " good key 4471"), p
+        assert calls[-1] == ["connection", "up", "uuid", p["connection.uuid"]], calls
+        assert rig.probe("Toasts.toasts.length") == 0
+
+        calls = _join(rig, "Attic", "wrong key 58")
+        assert calls[-1][1] == "delete" and not named("Attic"), calls
+        told = rig.probe("Toasts.toasts.map(t => [t.title, t.message])")
+        assert told == [["Couldn't join Attic", "Connection activation failed: Secrets were required, but not provided"]], told
+        _nowhere(rig, "wrong key 58")
+
+        calls = _join(rig, "Cafe Reactor", "a new key 62")
+        assert len(named("Cafe Reactor")) == 1, "a second profile for a network saved before"
+        assert _saved(rig)[CAFE][PSK] == "a new key 62" and _saved(rig)[CAFE][PSK + "-flags"] == "0", _saved(rig)[CAFE]
+        assert calls[-1] == ["connection", "up", "uuid", CAFE], calls
+        calls = _join(rig, "Cafe Reactor", "wrong key 63")
+        assert calls[-1][1] == "up" and CAFE in _saved(rig), "a network saved before is gone with a mistyped key"
+        _nowhere(rig, "key 6")
+
+        _join(rig, "Bunker", "tiny-47")
+        assert named("Bunker")[0]["802-11-wireless-security.key-mgmt"] == "sae", named("Bunker")
+        _nowhere(rig, "tiny-47")
+
+        assert _join(rig, odd) == [["device", "wifi", "connect", odd, "hidden", "yes"]]
     finally:
         rig.probe("(Toasts.toasts = [], 1)")
         _shut(rig)
