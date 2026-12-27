@@ -32,9 +32,11 @@ FILL = r"""(function(c, name) {
 # The line at the top of a pane's view: its row, the words of it, where it
 # starts and ends in them (characters of its paragraph, itself numbered by
 # the words before it in the row) and how far down into it the top is.
+# (At the top itself, as TalkView `spot` has it: read a pixel lower, a scroll
+# that ended on a line's last pixel was taken for the line after.)
 TOP = """(function(p) {
     if (!p || !p.shown) return null;
-    const v = p.view, at = v.contentY + 1, i = v.indexAt(1, at), row = v.itemAtIndex(i);
+    const v = p.view, at = v.contentY, i = v.indexAt(1, at + 0.5), row = v.itemAtIndex(i);
     if (!row) return null;
     const edits = [];
     (function walk(k) {
