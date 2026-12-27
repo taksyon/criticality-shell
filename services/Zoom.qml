@@ -20,8 +20,10 @@ Singleton {
 
     // the factors that are not 1, by window
     property var factors: ({})
-    // how many windows a pinch magnifies now
+    // how many windows and plates a pinch magnifies now, and how many of
+    // them are plates of the frame
     property int lenses: 0
+    property int framed: 0
     // some window is zoomed: text in the shell's windows is drawn from
     // outlines while one is (components/Txt.qml), as type drawn for the
     // screen's pixels goes soft when it is magnified
@@ -44,12 +46,24 @@ Singleton {
     // text (the assistant's) matches the text it covers. `any` first: while
     // no window is zoomed, no item looks up its window. An app window is
     // known by its `appZoom`: other windows have a `zoom` of their own (the
-    // lens's, the map's, the cheat sheet's).
+    // lens's, the map's, the cheat sheet's). A plate is only a part of
+    // its window, so what is on one goes by the plate's own lens.
     function renderType(item: Item): int {
         if (!any || !item)
             return Text.NativeRendering;
         const w = item.QsWindow.window;
-        return (w?.appZoom ?? 1) !== 1 || w?.magnified === true ? Text.CurveRendering : Text.NativeRendering;
+        const larger = w?.appZoom === undefined ? framedLens(item)?.on === true : w.appZoom !== 1 || w.magnified === true;
+        return larger ? Text.CurveRendering : Text.NativeRendering;
+    }
+    // The lens of the plate `item` is on (the plate's stage names it,
+    // `framedLens`), or null. Only looked for while one is magnified: it
+    // is a walk up through all the item is in.
+    function framedLens(item: var): var {
+        if (framed > 0)
+            for (let p = item; p; p = p.parent)
+                if (p.framedLens !== undefined)
+                    return p.framedLens;
+        return null;
     }
     // The colour of a TextEdit's text, wherever its renderType is from here
     // (`color: Zoom.ink(id, ...)`). A TextEdit keeps the letters it has
@@ -70,7 +84,7 @@ Singleton {
     // stops at some megapixels: a terminal paints all of itself each time.
     function texture(item: Item): size {
         const w = any && item ? item.QsWindow.window : null;
-        const power = w?.lens?.power ?? 1;
+        const power = (w?.appZoom === undefined ? framedLens(item) : w.lens)?.power ?? 1;
         const larger = (w?.appZoom ?? 1) * ([1, 1.5, 2, 3, 4].find(s => s >= power) ?? 5);
         const width = item?.width ?? 0, height = item?.height ?? 0;
         if (larger === 1 || width < 1 || height < 1)

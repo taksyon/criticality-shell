@@ -3252,6 +3252,13 @@ is a message where it was said, headed CLAUDE · UPDATE; the rest of
 what Claude says, the reply that ends the turn among it, is headed
 CLAUDE.
 
+**A closer look.** A two-finger pinch on the touchpad over the plate
+magnifies what is on it about the pointer, up to 500%, as it does in the
+[window](#windows-of-the-apps): no line wraps anew and the plate keeps its
+size, two fingers then move about in the picture, and what you click is
+where you see it. Drawing the fingers together or Ctrl+0 ends it, and so
+does putting the plate away. (Ctrl+plus and minus are the window's only.)
+
 **Focus mode** (FOCUS MODE on the plate the header's more key drops, on
 a Claude Code tab, or `assistant.focus`, off by default) keeps
 the conversation to what Claude says while it works. Each stretch of

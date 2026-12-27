@@ -16,8 +16,16 @@ import qs.services
 // plate's own place where Hyprland draws the window in its plate's shape.
 // The picture is then cut to that plate and its rim drawn over it, so
 // the window's outline stays as it was.
+// A plate of the frame has one too (`framed`: the assistant's), over what
+// is on it: the plate stays as it is, and the picture is cut to the lens.
 Item {
     id: lens
+
+    // on a plate of the frame, not in a window of its own: it shares its
+    // window with the bar and every other plate, so its text is known by
+    // the lens it is seen through (Zoom.framedLens), not by the window
+    property bool framed: false
+    clip: framed && on
 
     // what it magnifies goes on this (as its `parent`)
     readonly property Item pane: glass
@@ -73,9 +81,14 @@ Item {
 
     onPortChanged: move(panX, panY)
     // (text is drawn from outlines while any window is magnified)
-    onOnChanged: Zoom.lenses += on ? 1 : -1
+    function count(by: int): void {
+        if (framed)
+            Zoom.framed += by;
+        Zoom.lenses += by;
+    }
+    onOnChanged: count(on ? 1 : -1)
     Component.onDestruction: if (on)
-        Zoom.lenses--
+        count(-1)
 
     Item {
         id: glass
@@ -156,7 +169,7 @@ Item {
             if (w.modifiers & Qt.ControlModifier)
                 return;
             if (w.phase === Qt.ScrollBegin) {
-                if (!Scroll.windowKnown)
+                if (!lens.framed && !Scroll.windowKnown)
                     Scroll.probeWindow();
                 lens.still();
                 lens.owner = 0;
@@ -177,7 +190,7 @@ Item {
             // (a touchpad's angle is twelve to the pixel, and a wheel's
             // notch goes 60 px, as in the darkroom)
             const notch = w.phase === Qt.NoScrollPhase;
-            const k = notch ? 0.5 : Scroll.gain(true) / 12;
+            const k = notch ? 0.5 : Scroll.gain(!lens.framed) / 12;
             const dx = -w.angleDelta.x * k, dy = -w.angleDelta.y * k;
             if (dx === 0 && dy === 0)
                 return;

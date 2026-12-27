@@ -14,6 +14,8 @@ itself (the editor's text size) is not the window's; a tool window sized
 by the window keeps its content inside the zoomed stage; every text item
 of a zoomed window (a field, a combo, a spin box, a list's word, a
 TextEdit, the assistant's selection over a Txt) is drawn from outlines;
+the assistant's plate has the pinch too, its own text alone going to
+outlines and not the bar's, on either side of the screen;
 and a window of another kind with a zoom of its own leaves Txt alone.
 
 What stays untested here: sway's virtual pointer sends no pinch (the
@@ -545,6 +547,104 @@ def check_a_pinched_conversations_text_is_drawn_larger(rig):
         rig.ipc("assistant-window", "close")
         rig.probe("Assistant.chat.reset()")
         assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
+
+
+def _plate_pinched(rig):
+    """The assistant's plate out with a conversation on it, and pinched:
+    what is asked of the window's, and that the plate itself and the rest
+    of the frame stay as they are."""
+    win = "root.panel('assistant', '')"
+    rig.probe("Assistant.chat.add('you', 'why do the rods go in before the pumps stop?')")
+    rig.probe("Assistant.chat.add('claude', %s)" % json.dumps("So that **the core** is cold `first`, and the pumps after.\n\n```python\nfor rod in rods: rod.insert(depth=100)\n```\n"))
+    mark = rig.mark()
+    laid = LAID.replace("%s.zoomStage" % WIN, "%s.zoomStage" % win)
+    # what is drawn from outlines in the frame, on the plate and off it, and
+    # what on the plate is drawn for the screen's pixels (the box to type
+    # in is neither: Qt's own letters, which can be magnified)
+    outlined = """(plate => { let on = 0, off = 0, soft = 0; const walk = (it, inside) => {
+        if (!it || it.visible === false) return;
+        inside = inside || it === plate.zoomStage;
+        if (it.renderType !== undefined) { if (inside && it.renderType === Text.NativeRendering) soft++; if (it.renderType === Text.CurveRendering) inside ? on++ : off++; }
+        for (const k of (it.children || [])) walk(k, inside); };
+        walk(root.frame('').contentItem, false); return [on, soft, off]; })(%s)""" % win
+    lens = "(l => [l.power, l.panX, l.panY])(%s.lens)" % win
+    box = "(h => { const p = h.mapToItem(null, 0, 0); return [p.x, p.y, h.width, h.height]; })(%s.hitbox)" % win
+    rig.ipc("assistant", "open")
+    try:
+        rig.wait_plate("assistant", True)
+        rig.wait_probe(win + ".reveal", 1)
+        rig.wait_for(lambda: rig.probe("root.find(%s.zoomStage, 'objectName', 'replyCode').height > 5" % win), 10, what="the reply laid out")
+        rig.move(300, 600)
+        rig.settle(1)
+        was, plate = rig.probe(laid), rig.probe(box)
+        assert rig.probe(outlined)[0::2] == [0, 0], "outlines before any pinch: %r" % rig.probe(outlined)
+        # the handler's own steps, and never under life size
+        rig.probe("%s.pinch.scaleChanged(1.5)" % win)
+        rig.wait_for(lambda: abs(rig.probe(lens)[0] - 1.5) < 1e-6, 5, what="the pinch's step to 150%% (%r)" % rig.probe(lens))
+        on, soft, off = rig.probe(outlined)
+        assert on > 5 and soft == 0 and off == 0, "text from outlines: %d on the plate, %d off it; %d on it for the screen's pixels" % (on, off, soft)
+        rig.probe("%s.pinch.scaleChanged(0.1)" % win)
+        assert rig.probe(lens) == [1, 0, 0], rig.probe(lens)
+        # about the pointer, nothing laid out anew, the plate as it was
+        at = "Qt.point(%s.lens.width * 0.6, 200)" % win
+        under = "(w => { const p = w.zoomStage.mapFromItem(w.lens, %s); return [p.x, p.y]; })(%s)" % (at, win)
+        before = rig.probe(under)
+        rig.probe("(w => { for (let i = 0; i < 8; i++) w.lens.by(Math.pow(2, 1 / 8), %s); return true; })(%s)" % (at, win))
+        after = rig.probe(under)
+        assert max(abs(a - b) for a, b in zip(before, after)) < 0.5, "what was under the pointer went from %r to %r" % (before, after)
+        rig.settle(0.3)
+        # (tenths of a px, one of them the mapping's rounding)
+        nums = lambda line: [int(v) for v in line.split(" ")[:5]]  # noqa: E731
+        moved = [(a, b) for a, b in zip(was, rig.probe(laid)) if max(abs(m - n) for m, n in zip(nums(a), nums(b))) > 1]
+        assert len(was) > 30 and not moved, "%d items laid out anew, as %r" % (len(moved), moved[:4])
+        assert rig.probe(box) == plate, "the plate went from %r to %r" % (plate, rig.probe(box))
+        rig.shot("pinch-plate")
+        # two fingers or a wheel move about in it, and a click lands where
+        # the box to type in is seen
+        x, y = [round(v) for v in rig.probe("(p => [p.x, p.y])(%s.lens.mapToItem(null, %s))" % (win, at))]
+        rig.move(x, y)
+        top = rig.probe(lens)[2]
+        rig.wheel(2)
+        rig.wait_for(lambda: rig.probe(lens)[2] > top, 5, what="the wheel to move the picture")
+        rig.probe("(l => l.move(0, 1e6))(%s.lens)" % win)
+        entry = "root.panel('assistant', '').zoomStage.children[0].entry"
+        rig.probe("%s.focus = false" % entry)
+        x, y = [round(v) for v in rig.probe("(e => { const p = e.mapToItem(null, 20, e.height / 2); return [p.x, p.y]; })(%s)" % entry)]
+        rig.click(x, y)
+        rig.type("rods")
+        rig.wait_probe(entry + ".text", "rods")
+        rig.key_until(["ctrl+0"], lambda: rig.probe(lens) == [1, 0, 0], what="Ctrl+0 to end it")
+        rig.probe("%s.text = ''" % entry)
+        rig.move(300, 600)
+        rig.settle(1)
+        corner = [round(v) for v in rig.probe("(p => [p.x, p.y])(%s.lens.mapToItem(null, 0, 0))" % win)]
+        said = _sharp(rig, win, corner, {
+            "reply": _patch(rig, win, "root.find(%s.zoomStage, 'objectName', 'replyProse')" % win, size=(110, 60)),
+            "code": _patch(rig, win, "root.find(%s.zoomStage, 'objectName', 'replyCode')" % win, size=(110, 60)),
+        })
+        # away and out again, it is at life size
+        rig.probe("%s.lens.by(2, Qt.point(0, 0))" % win)
+        rig.ipc("assistant", "close")
+        rig.wait_probe(win + ".reveal", 0)
+        assert rig.probe("[Zoom.lenses, Zoom.framed, Zoom.any]") == [0, 0, False] and rig.probe(lens) == [1, 0, 0], "the pinch was kept"
+        return said
+    finally:
+        rig.ipc("assistant", "close")
+        rig.probe("Assistant.chat.reset()")
+        assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
+
+
+def check_the_assistants_plate_is_pinched(rig):
+    """A pinch over the assistant's plate magnifies what is on it as it
+    does in the window, and nothing else in the frame."""
+    return _plate_pinched(rig)
+
+
+@on_rig(config={"bar": {"side": "right"}})
+def check_the_mirrored_plate_is_pinched(rig):
+    """The same with the bar on the right, where the plate is laid out
+    mirrored and stands at the left."""
+    return _plate_pinched(rig)
 
 
 def check_a_pinched_readers_text_is_drawn_larger(rig):

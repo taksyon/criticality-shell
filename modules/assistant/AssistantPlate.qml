@@ -19,6 +19,10 @@ import qs.components
 // through both; a click elsewhere then only takes the keyboard away, and a
 // click on the plate brings it back.
 //
+// A touchpad pinch over it magnifies what is on it about the pointer, as
+// in the window (components/PinchLens.qml): the plate itself stays as it
+// is, and it comes out at life size the next time.
+//
 // The EDITOR key beside the tabs (`benchOut`) slides the text editor out
 // from under the plate (the
 // bench: modules/editor/EditorBench.qml, which the window lays beside
@@ -105,8 +109,17 @@ Item {
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: width - thickness
 
+    // what is on it, the pinch's lens over that and the pinch: for the
+    // rig, by the names an app window has them under
+    readonly property Item zoomStage: stage
+    readonly property PinchLens lens: glass
+    readonly property PinchHandler pinch: pincher
+
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0
+    // (away, not on its way: it would jump as it goes)
+    onRevealChanged: if (reveal <= 0)
+        glass.reset()
     // wide enough for a line of prose and most lines of code, and never
     // more than half the screen; dragged wider or narrower (its free
     // edge, the frame's grips), as the operator left it (PlateSizes)
@@ -289,17 +302,69 @@ Item {
                 width: root.bodyWidth - root.gap * 2
                 height: root.bodyHeight - root.gap * 2
 
-                AssistantPane {
-                    id: pane
+                PinchLens {
+                    id: glass
 
                     anchors.fill: parent
-                    place: "plate"
-                    shown: root.isOpen
-                    benchOn: root.benchOn
-                    benchOut: root.benchOut
-                    onBenchToggled: root.toggleBench()
-                    onDismissed: root.close()
-                    onPopRequested: root.popOut()
+                    framed: true
+                }
+
+                // laid out at the plate's size whatever the pinch is at
+                Item {
+                    id: stage
+
+                    // (how text on it knows that it is magnified)
+                    readonly property PinchLens framedLens: glass
+
+                    parent: glass.pane
+                    x: glass.shiftX
+                    y: glass.shiftY
+                    width: glass.width
+                    height: glass.height
+                    scale: glass.power
+                    transformOrigin: Item.TopLeft
+
+                    // (about the pointer, whose place is told in the frame's
+                    // window: the lens is a part of it, and stands still)
+                    PinchHandler {
+                        id: pincher
+
+                        target: null
+                        onActiveChanged: if (!active)
+                            glass.settle()
+                        onScaleChanged: delta => {
+                            glass.by(delta, glass.mapFromItem(null, centroid.scenePosition));
+                            readout.show();
+                        }
+                    }
+                    // Ctrl+0 ends it, as in the window
+                    Keys.onPressed: e => {
+                        if (!glass.on || e.key !== Qt.Key_0 || (e.modifiers & ~Qt.KeypadModifier) !== Qt.ControlModifier)
+                            return;
+                        e.accepted = true;
+                        glass.reset();
+                        readout.show();
+                    }
+
+                    AssistantPane {
+                        id: pane
+
+                        anchors.fill: parent
+                        place: "plate"
+                        shown: root.isOpen
+                        benchOn: root.benchOn
+                        benchOut: root.benchOut
+                        onBenchToggled: root.toggleBench()
+                        onDismissed: root.close()
+                        onPopRequested: root.popOut()
+                    }
+                }
+
+                ZoomReadout {
+                    id: readout
+
+                    zoom: glass.power
+                    held: pincher.active
                 }
             }
         }
