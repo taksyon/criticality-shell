@@ -8,7 +8,9 @@ import qs.services
 // NetworkManager as nmcli reports it, for the network window: devices with
 // their addresses, and the saved connection profiles. Read while `running`
 // (every few seconds, and after each change), and changed through `run`:
-// one nmcli command at a time, a failure reported as a toast.
+// one nmcli command at a time, a failure reported as a toast. A password
+// goes through `runSecrets` instead: never on a command line, which every
+// program on the machine can read.
 QtObject {
     id: root
 
@@ -62,12 +64,48 @@ QtObject {
         ]);
         next();
     }
+
+    // a setting that is a password or a key (not its -flags)
+    function isSecret(key: string): bool {
+        return /^802-11-wireless-security\.(psk|wep-key\d|leap-password)$|^802-1x\.(pin|(.+-)?password(-raw)?)$|^(gsm|cdma|pppoe|adsl)\.(password|pin)$|^(vpn\.secrets|wireguard\.private-key|wireguard\.peers|macsec\.mka-cak)$/.test(key);
+    }
+
+    // Set secrets, {setting: value}, none empty (`connection modify` clears
+    // one, with nothing to hide): typed to nmcli's own profile editor on
+    // its stdin, where a `set` with no value asks for it on the next line,
+    // spaces and all.
+    function runSecrets(uuid: string, secrets: var, what: string): void {
+        let lines = "";
+        for (const k in secrets) {
+            // (the ones that are lists would be added to)
+            if (k === "vpn.secrets" || k === "wireguard.peers")
+                lines += "set " + k + "\n\n";
+            // (no control characters: a line's end would be a command)
+            lines += "set " + k + "\n" + secrets[k].replace(/[\x00-\x1f\x7f]/g, "") + "\n";
+        }
+        queue = queue.concat([
+            {
+                args: ["connection", "edit", "uuid", uuid],
+                what: what,
+                lines: lines + "save\nquit\n",
+                hide: Object.values(secrets)
+            }
+        ]);
+        next();
+    }
     function next(): void {
         if (actor.running || queue.length === 0)
             return;
         const job = queue[0];
         queue = queue.slice(1);
         actor.what = job.what;
+        actor.lines = job.lines ?? "";
+        actor.hide = job.hide ?? [];
+        actor.stdinEnabled = actor.lines !== "";
+        // (its words are read below)
+        actor.environment = actor.lines !== "" ? ({
+                LC_ALL: "C.UTF-8"
+            }) : ({});
         actor.command = ["nmcli"].concat(job.args);
         actor.running = true;
     }
@@ -219,12 +257,28 @@ QtObject {
 
     property Process actor: Process {
         property string what
+        // what the profile editor is told, and the secrets in it
+        property string lines
+        property var hide: []
+        readonly property bool edits: command[2] === "edit"
+        // (its stdout is not read: the editor echoes there what it is told)
         stderr: StdioCollector {
             id: err
         }
+        onStarted: if (lines !== "") {
+            write(lines);
+            lines = "";
+            stdinEnabled = false;
+        }
         onExited: code => {
-            if (code !== 0)
-                Toasts.show(what || "Network", (err.text.trim().split("\n").pop() || "nmcli failed, exit " + code).replace(/^Error: /, ""), "lan", "warn", -1, "app:network");
+            // The editor exits with 0 whatever happened: it has to say
+            // that it saved, and nothing of an error. An error can quote
+            // the value it would not take.
+            const said = err.text.trim().split("\n");
+            const wrong = edits ? said.find(l => l.startsWith("Error:")) ?? (said.some(l => l.includes("successfully updated")) ? "" : "nmcli did not save it") : code !== 0 ? said.pop() || "nmcli failed, exit " + code : "";
+            if (wrong !== "")
+                Toasts.show(what || "Network", hide.reduce((t, h) => t.split(h).join("•••"), wrong).replace(/^Error: /, "").replace(/^Failed to save .* connection: /, ""), "lan", "warn", -1, "app:network");
+            hide = [];
             root.refresh();
             if (root.detail)
                 root.load(root.detail.uuid);

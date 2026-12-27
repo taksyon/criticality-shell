@@ -980,27 +980,31 @@ Devices with no name of their own are left out unless asked for.
 **Network settings…** at the foot of the network panel (or `:network`, or
 `crit-shell ipc call network-window toggle`) opens a window over
 NetworkManager (through `nmcli`). Down the left, each device with its MAC,
-MTU, addresses, gateway and DNS servers (selectable, to copy). On the
-right, the saved connections, active first, then by priority:
-double-click one to bring it up or down, click it to edit it. The editor
-has its name, whether it connects by itself and at what priority, metering,
-a Wi-Fi network's hidden flag and MAC address, and for IPv4 and IPv6 the
-addressing (automatic, fixed, link-local, shared, off), fixed addresses and
-gateway, DNS servers (and whether only those are used) and search domains.
-Those are its COMMON tab; beside it is a tab to each section of the
-profile (CONNECTION, WI-FI, SECURITY, IPV4, IPV6, PROXY, and whatever else
-its kind has: WireGuard, 802.1X, a bridge), holding every setting nmcli
-has there under nmcli's own name (`man nm-settings-nmcli` says what each
-does). A setting nmcli lists choices for is a box of them, in which
-anything else can still be typed; yes or no is a switch; the rest are
-fields, where an empty one clears the setting and a secret stays hidden
-until replaced. A tab counts its unapplied changes, and LIVE shows what
-the connection has now (addresses, routes, DHCP options) to read and copy.
-Changes wait for APPLY, which also brings an active connection up again to
-take them; FORGET, pressed twice, deletes the profile. The header switches
-networking and Wi-Fi, joins a hidden network, and opens
-`nm-connection-editor` (where installed), which is still the place to
-make a new VPN, 802.1X or bonded profile.
+MTU, addresses, gateway and DNS servers (selectable, to copy). On the right,
+the saved connections, every network joined before among them, in range or
+not, active first, then by priority: double-click one to bring it up or
+down, click it to edit it. In the network panel a saved network has a key at
+its end that opens the window on it. The editor has its name, a Wi-Fi
+network's password (kept hidden; typing replaces it, an empty field leaves
+it), whether it connects by itself and at what priority, metering, a Wi-Fi
+network's hidden flag and MAC address, and for IPv4 and IPv6 the addressing
+(automatic, fixed, link-local, shared, off), fixed addresses and gateway,
+DNS servers (and whether only those are used) and search domains. Those are
+its COMMON tab; beside it is a tab to each section of the profile
+(CONNECTION, WI-FI, SECURITY, IPV4, IPV6, PROXY, and whatever else its kind
+has: WireGuard, 802.1X, a bridge), holding every setting nmcli has there
+under nmcli's own name (`man nm-settings-nmcli` says what each does). A
+setting nmcli lists choices for is a box of them, in which anything else can
+still be typed; yes or no is a switch; the rest are fields, where an empty
+one clears the setting and a secret stays hidden until replaced. A tab
+counts its unapplied changes, and LIVE shows what the connection has now
+(addresses, routes, DHCP options) to read and copy. Changes wait for APPLY,
+which also brings an active connection up again to take them; FORGET,
+pressed twice, deletes the profile. A changed password is handed to `nmcli`
+on its input, never on its command line, where any program could read it.
+The header switches networking and Wi-Fi, joins a hidden network, and opens
+`nm-connection-editor` (where installed), which is still the place to make a
+new VPN, 802.1X or bonded profile.
 
 ## Safety record
 
@@ -7048,6 +7052,9 @@ What is checked of the apps' windows, and where:
 | `check_apps.check_short_panes_scroll` | at their window's least height the penetrations window's buses and the plant room's waste disposal box end inside the pane and scroll; at the network window's least width, text scale 1.2, its keys lie clear of its title |
 | `check_network.check_key_survives_a_rescan` | a network key being typed keeps its place, its text, its cursor and the keyboard while scans bring networks, take them away and turn their order round |
 | `check_network.check_key_outlives_its_network` | a network that goes for good while its key is tried leaves the field free to type in, its key kept |
+| `check_network.check_saved_network_takes_a_password` | a saved network out of range takes a new password, which is on no command line, in no log and not in the toast when it is refused |
+| `check_network.check_saved_network_is_forgotten` | FORGET asks once more before a saved network goes |
+| `check_network.check_panel_leads_to_the_saved_network` | a saved network's key in the panel opens the window on its profile, its line in view |
 | `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |
 | `check_apps.check_units_journal_keeps_room_in_a_short_window` | at that least size, with a unit picked whose status is long, the status gives way and the journal keeps room for several lines |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |

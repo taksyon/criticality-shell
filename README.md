@@ -119,8 +119,9 @@ flicker of bad signal before they lock on.
 - **Plant power control**, under a "days since last unplanned shutdown"
   sign. ([manual](docs/manual.md#safety-record))
 - **Audio**: rod tracks with live peak meters, a per-app mixer and devices.
-- **Network and VPN**: Wi-Fi by signal, and a lamp that flashes red when
-  the VPN drops. ([manual](docs/manual.md#network-settings))
+- **Network and VPN**: Wi-Fi by signal, every saved network to change or
+  forget, in range or not, and a lamp that flashes red when the VPN drops.
+  ([manual](docs/manual.md#network-settings))
 - **Bluetooth**: scan and connect. ([manual](docs/manual.md#bluetooth))
 - **Power supply**: charge, health, USB-C wattage, profiles, a charge
   limit, and switches for always-on USB, turbo and an auto power saver.

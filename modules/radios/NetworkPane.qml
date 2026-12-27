@@ -77,6 +77,15 @@ Item {
         return Object.keys(edits).filter(k => k.startsWith(s + ".")).length;
     }
 
+    // pick a profile from outside (the network panel's key on a network),
+    // and bring its line into view once the list has it
+    property string sought: ""
+    function show(uuid: string): void {
+        picked = uuid;
+        sought = uuid;
+        Qt.callLater(profList.reach);
+    }
+
     onPickedChanged: {
         tab = "common";
         edits = {};
@@ -98,6 +107,11 @@ Item {
             e[key] = String(v);
         edits = e;
     }
+    function unedit(key: string): void {
+        const e = Object.assign({}, edits);
+        delete e[key];
+        edits = e;
+    }
     readonly property bool dirty: Object.keys(edits).length > 0
 
     // what comes back with the window after a restart (AppWindow.shows):
@@ -117,12 +131,26 @@ Item {
     function apply(): void {
         if (!profile || !dirty)
             return;
-        const args = ["connection", "modify", "uuid", profile.uuid];
+        // a new password goes to nmcli apart, out of sight of the process
+        // list, and after the rest (the kind of security it is for)
+        const secrets = {}, plain = {};
+        for (const k in edits)
+            (nm.isSecret(k) && edits[k] !== "" ? secrets : plain)[k] = edits[k];
+        // One another program's secret agent was to keep: the shell has
+        // none, so it is kept with the profile, or it would be lost.
+        const psk = "802-11-wireless-security.psk", flags = psk + "-flags";
+        if (secrets[psk] && plain[flags] === undefined && !(nm.detail?.[flags] ?? "0").startsWith("0"))
+            plain[flags] = "0";
         // the method goes after the addresses it needs
-        const keys = Object.keys(edits).sort((a, b) => a.endsWith(".method") - b.endsWith(".method"));
-        for (const k of keys)
-            args.push(k, edits[k]);
-        nm.run(args, "Couldn't change " + profile.name);
+        const keys = Object.keys(plain).sort((a, b) => a.endsWith(".method") - b.endsWith(".method"));
+        if (keys.length > 0) {
+            const args = ["connection", "modify", "uuid", profile.uuid];
+            for (const k of keys)
+                args.push(k, plain[k]);
+            nm.run(args, "Couldn't change " + profile.name);
+        }
+        if (Object.keys(secrets).length > 0)
+            nm.runSecrets(profile.uuid, secrets, "Couldn't change the password of " + profile.name);
         if (profile.active)
             nm.run(["connection", "up", "uuid", profile.uuid], "Couldn't bring " + profile.name + " up again");
         edits = {};
@@ -556,7 +584,7 @@ Item {
             Txt {
                 id: profTitle
 
-                text: "CONNECTIONS  ·  " + nm.profiles.length + "  ·  BY PRIORITY"
+                text: "SAVED CONNECTIONS  ·  " + nm.profiles.length + "  ·  BY PRIORITY"
                 label: true
                 color: Colours.label
                 font.pixelSize: Tokens.font.tiny
@@ -568,6 +596,22 @@ Item {
                 y: profTitle.height + Tokens.t(8)
                 width: parent.width
                 height: Math.min(profCol.height, Math.max(Tokens.t(120), (parent.height - y) * (win.profile ? 0.36 : 1)))
+
+                // the line sought to the middle, as near as the list goes,
+                // once its lines are laid out and the editor has its room
+                onContentHeightChanged: Qt.callLater(reach)
+                function reach(): void {
+                    const line = Tokens.t(30) + profCol.spacing;
+                    if (win.sought === "" || !win.profile || contentHeight < profRows.count * line - profCol.spacing)
+                        return;
+                    const i = profRows.model.findIndex(p => p.uuid === win.sought);
+                    if (i < 0) {
+                        win.sought = "";
+                        return;
+                    }
+                    contentY = Math.max(0, Math.min(contentHeight - height, (i + 0.5) * line - height / 2));
+                    win.sought = "";
+                }
                 contentHeight: profCol.height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -580,6 +624,8 @@ Item {
                     spacing: 2
 
                     Repeater {
+                        id: profRows
+
                         model: nm.profiles.slice().filter(p => p.type !== "loopback").sort((a, b) => (b.active - a.active) || (b.priority - a.priority) || a.name.localeCompare(b.name))
 
                         Item {
@@ -670,6 +716,9 @@ Item {
                     id: edCol
 
                     readonly property bool wifi: (win.profile?.type ?? "").includes("wireless")
+                    readonly property string pskKey: "802-11-wireless-security.psk"
+                    // (a network with a password of its own: WPA personal)
+                    readonly property bool keyed: wifi && /^(wpa-psk|sae)/.test(win.val("802-11-wireless-security.key-mgmt"))
                     readonly property bool ready: !!nm.detail && nm.detail.uuid === win.picked
                     readonly property real labelWidth: Tokens.t(190)
                     readonly property real fieldWidth: Math.max(Tokens.t(160), width - labelWidth - Tokens.t(40))
@@ -771,6 +820,19 @@ Item {
                                     width: edCol.fieldWidth
                                     value: win.val("connection.id")
                                     onPicked: t => win.edit("connection.id", t)
+                                }
+                            }
+                            Line {
+                                visible: edCol.keyed
+                                text: "Password"
+                                SetField {
+                                    objectName: "networkPassword"
+                                    width: edCol.fieldWidth
+                                    echoMode: TextInput.Password
+                                    hint: "kept hidden: type to replace it"
+                                    value: win.edits[edCol.pskKey] ?? ""
+                                    // (emptied again: the one it has stays)
+                                    onTextEdited: text !== "" ? win.edit(edCol.pskKey, text) : win.unedit(edCol.pskKey)
                                 }
                             }
                             Line {
@@ -992,7 +1054,7 @@ Item {
                                 readonly property string raw: nm.detail?.[key] ?? ""
                                 readonly property var choices: nm.choices[key] ?? null
                                 readonly property bool yesNo: !!choices && choices.length === 2 && choices.includes("yes") && choices.includes("no")
-                                readonly property bool secret: raw === "<hidden>"
+                                readonly property bool secret: raw === "<hidden>" || nm.isSecret(key)
                                 readonly property bool changed: win.edits[key] !== undefined
 
                                 labelWidth: Math.min(Tokens.t(250), Math.round(edCol.width * 0.42))
@@ -1038,7 +1100,8 @@ Item {
 
                                     SetField {
                                         width: Math.max(Tokens.t(100), edCol.width - setting.labelWidth - Tokens.t(40))
-                                        hint: setting.secret ? "kept hidden: type to replace it" : ""
+                                        echoMode: setting.secret ? TextInput.Password : TextInput.Normal
+                                        hint: setting.secret && setting.raw ? "kept hidden: type to replace it" : ""
                                         value: setting.secret && !setting.changed ? "" : win.val(setting.key)
                                         onPicked: t => win.edit(setting.key, t)
                                     }

@@ -63,6 +63,14 @@ Singleton {
             wifiDevice.scannerEnabled = on;
     }
 
+    // the saved profile (its uuid) the network window is to show next; the
+    // window takes it as it opens, or at once, and empties this
+    property string profileSought: ""
+    function showProfile(uuid: string): void {
+        profileSought = uuid;
+        ShellApps.find("network").open();
+    }
+
     // ---- VPNs ------------------------------------------------------------
 
     // [{ name, uuid, type, device, state, timestamp }], up ones first,

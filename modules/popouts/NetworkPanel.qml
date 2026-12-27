@@ -14,7 +14,8 @@ import qs.components
 // signal. Known and open networks connect on click. A new one with a
 // password (WPA/WPA2/WPA3 personal) opens a key field under its row: type
 // it and press Enter. A wrong key is forgotten again, so it isn't left
-// saved. While the key field is open the list stands still, whatever a
+// saved. A saved network has a key at its end to its settings, where it can
+// be changed or forgotten. While the key field is open the list stands still, whatever a
 // scan finds. Enterprise and WEP networks open a terminal on nmtui instead.
 // How each attempt went comes up as a toast. Below, the VPNs
 // NetworkManager has (services/Network.qml): a lamp and a lever, and the
@@ -322,33 +323,52 @@ Panel {
                 Layout.fillWidth: true
                 spacing: Tokens.s(4)
 
-                ListRow {
+                RowLayout {
                     Layout.fillWidth: true
-                    icon: entry.net ? Network.strengthIcon(entry.net.signalStrength) : "signal_wifi_off"
-                    text: entry.modelData
-                    detail: !entry.net ? "OUT OF RANGE" : entry.net.connected ? "CONNECTED" : entry.net.known ? "KNOWN" : entry.secured ? "SECURED" : "OPEN"
-                    trailing: entry.net ? Math.round(entry.net.signalStrength * 100) + "%" : "—"
-                    active: !!entry.net?.connected || entry.asked
-                    busy: !!entry.net?.stateChanging
-                    onClicked: {
-                        const net = entry.net;
-                        if (!net) {
-                            if (entry.asked)
+                    spacing: Tokens.s(6)
+
+                    ListRow {
+                        Layout.fillWidth: true
+                        icon: entry.net ? Network.strengthIcon(entry.net.signalStrength) : "signal_wifi_off"
+                        text: entry.modelData
+                        detail: !entry.net ? "OUT OF RANGE" : entry.net.connected ? "CONNECTED" : entry.net.known ? (entry.net.signalStrength > 0 ? "KNOWN" : "KNOWN · OUT OF RANGE") : entry.secured ? "SECURED" : "OPEN"
+                        trailing: entry.net ? Math.round(entry.net.signalStrength * 100) + "%" : "—"
+                        active: !!entry.net?.connected || entry.asked
+                        busy: !!entry.net?.stateChanging
+                        onClicked: {
+                            const net = entry.net;
+                            if (!net) {
+                                if (entry.asked)
+                                    root.asking = "";
+                            } else if (net.connected)
+                                net.disconnect();
+                            else if (net.known || !entry.secured) {
+                                root.begin(net, false);
+                                net.connect();
+                            } else if (entry.asked)
                                 root.asking = "";
-                        } else if (net.connected)
-                            net.disconnect();
-                        else if (net.known || !entry.secured) {
-                            root.begin(net, false);
-                            net.connect();
-                        } else if (entry.asked)
-                            root.asking = "";
-                        else if (root.takesKey(net))
-                            root.ask(net);
-                        else
-                            // (the name as an argument, never in the script: a network
-                            // is named by whoever set it up; one named like an
-                            // option ("--help") gets nmtui's own list instead)
-                            Quickshell.execDetached(["sh", "-c", 'case $1 in -*) exec ${TERMINAL:-foot} -e nmtui-connect ;; *) exec ${TERMINAL:-foot} -e nmtui-connect "$1" ;; esac', "sh", net.name]);
+                            else if (root.takesKey(net))
+                                root.ask(net);
+                            else
+                                // (the name as an argument, never in the script: a network
+                                // is named by whoever set it up; one named like an
+                                // option ("--help") gets nmtui's own list instead)
+                                Quickshell.execDetached(["sh", "-c", 'case $1 in -*) exec ${TERMINAL:-foot} -e nmtui-connect ;; *) exec ${TERMINAL:-foot} -e nmtui-connect "$1" ;; esac', "sh", net.name]);
+                        }
+                    }
+                    Key {
+                        readonly property string profile: entry.net?.nmSettings[0]?.uuid ?? ""
+
+                        objectName: "networkEdit"
+                        visible: profile !== ""
+                        Layout.preferredWidth: Tokens.s(34)
+                        Layout.preferredHeight: Tokens.s(34)
+                        icon: "tune"
+                        iconSize: 16
+                        onClicked: {
+                            Network.showProfile(profile);
+                            root.done();
+                        }
                     }
                 }
 
@@ -464,7 +484,7 @@ Panel {
             Layout.fillWidth: true
             icon: "tune"
             text: "Network settings…"
-            detail: "ADDRESSES · PROFILES"
+            detail: "SAVED NETWORKS · ADDRESSES"
             onClicked: {
                 ShellApps.find("network").open();
                 root.done();
