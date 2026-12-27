@@ -3754,12 +3754,16 @@ A conversation carried on elsewhere (in a terminal, or on the other laptop
 once its transcript is synced here) is filled in: what was said there comes
 in at the end of the tab's, under a note that says where it is from. It is
 looked for as the shell starts, as the tab comes on show, as the transcript
-changes while the tab is idle, and as one put away is taken back; never
-while a turn runs (it comes in after it). Nothing the tab has is taken
-away: its own rows, what is typed and what waits to be sent stay, and where
-its last message is not in the transcript the note says so. No more than
-the last 300 rows are read, from the last 64 MB of the file at most; where
-they do not reach back to what the tab has, the note says that too.
+changes while the tab is on show and idle, and as one put away is taken
+back; never while a turn runs (it comes in after it). What the tab has of
+its own stays, as do what is typed and what waits to be sent, and where its
+last message is not in the transcript the note says so. A restart brings
+back the last 300 rows, so where more was said elsewhere than fits there
+under the note and the last twenty rows over it, only the end of it is
+shown, and the note says that too: the transcript has the rest. (It is read
+from the last 64 MB of the file at most; where that does not reach back to
+the tab's last message, the note says it could not be told whether that is
+in it.) Scrolled up, you stay at what you were reading.
 
 The past conversations have a file of their own,
 `~/.local/state/criticality/assistant-archive.json`, written only when

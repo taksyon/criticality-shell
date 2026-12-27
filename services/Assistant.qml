@@ -1416,11 +1416,17 @@ Singleton {
         // its first one is, so that a job's `base` kept apart from it
         // (the small file) still names the same row.
         property int origin: 0
+        // (as many as a transcript is read back with: ROWS in
+        // assistant-sessions.py)
+        readonly property int keeps: 300
         // claude's stdin is open
         property bool input: false
         // the journal of a job found again is being caught up with: what
         // it holds happened before, and is taken without being acted on
         property bool replaying: false
+        // many rows said elsewhere are going on the log (takeNewer): the
+        // panes have none of it until they are all there
+        property bool filling: false
         // What is kept on file of this tab meanwhile (root.save, saveLive):
         // {job, unseen, conversation}, as they were before the journal was
         // begun, for half of it read is no state to come back to. null
@@ -2235,9 +2241,10 @@ Singleton {
         // which something may have been said elsewhere, {file, from, to,
         // sure}, or null (`sure`: `from` was `known`, not a guess)
         property var missed: null
-        // the rows at the end were said elsewhere: more of them need no
-        // note of their own (a terminal's come a few at a time)
-        property bool elsewhere: false
+        // The rows at the end were said elsewhere: the row of the note over
+        // them, under which more go (a terminal's come a few at a time).
+        // -1: they are the tab's own.
+        property int elsewhere: -1
         // (it changes: at once while a turn of its own runs, and that is
         // no news; else by another claude, or Syncthing)
         readonly property FileView transcriptWatch: FileView {
@@ -2246,7 +2253,10 @@ Singleton {
             preload: false
             printErrors: false
             watchChanges: ch.transcriptFile !== ""
-            onFileChanged: if (ch.idle)
+            // (not while nobody looks: it is read as the tab comes on show,
+            // onInViewChanged, and a message sent before that says what may
+            // have been missed, launch)
+            onFileChanged: if (ch.idle && ch.inView)
                 ch.newerSoon.start()
         }
         // (one reading for many changes, a file still being written)
@@ -2266,6 +2276,7 @@ Singleton {
             const looked = transcriptFile + ":" + is.size;
             if (is.exists !== true || is.dir === true || looked === lookedAt)
                 return;
+            const last = lastSaid();
             root.readNewer({
                 channel: ch,
                 session: session,
@@ -2273,7 +2284,9 @@ Singleton {
                 looked: looked,
                 // (a tab from before `known` was kept looks for its own
                 // last message there, said within ten minutes of it)
-                since: missed ? Math.min(missed.from, known) : known > 0 ? known : Math.max(0, lastSaid().at - 600000)
+                since: missed ? Math.min(missed.from, known) : known > 0 ? known : Math.max(0, last.at - 600000),
+                // when its last message was, to be looked for there
+                last: last.row >= 0 ? log.get(last.row).at : 0
             });
         }
 
@@ -2323,8 +2336,12 @@ Singleton {
         }
 
         // The transcript as read, for the session and the file it was asked
-        // for. The tab keeps every row it has: the new ones go after them,
-        // under a note that says where they are from.
+        // for. The tab keeps every row of its own: the new ones go after
+        // them, under a note that says where they are from. A restart brings
+        // back the last `keeps` rows (dump), so of what was said elsewhere
+        // only the end is taken where all of it would push the note and the
+        // tab's own last rows out of those: the transcript has the rest,
+        // and the note says so. The tab's own it may not have.
         function takeNewer(want: var, j: var): void {
             if (!idle || replaying || session !== want.session || transcriptFile !== want.file)
                 return;
@@ -2341,11 +2358,16 @@ Singleton {
                     log.setProperty(i, "outcome", "ok");
             }
             const more = newerRows(rows);
+            const last = lastSaid();
             const before = missed !== null && more.length > 0 && more[0].at < missed.to;
+            // (what it knew ends here; read from later on, some is not read)
+            const from = missed ? missed.from : known > 0 ? known : last.at;
             missed = null;
             if (more.length === 0)
                 return;
-            const last = lastSaid();
+            known = more.reduce((a, r) => Math.max(a, Number(r.at) || 0), known);
+            // (more than a few: off the view, or it makes every one of them)
+            filling = more.length > 20;
             const notes = [];
             if (last.row < 0 && last.at === 0) {
                 // (nothing said on the tab, only the panel's own words on
@@ -2355,20 +2377,50 @@ Singleton {
                 log.clear();
                 origin = Math.max(0, Number(j.first) || 0);
                 notes.push("what was said before is from Claude Code's own record of it (" + root.tilde(want.file) + ")");
+                elsewhere = -1;
             } else {
-                const mine = log.get(last.row);
-                const gone = more.length === rows.length && (j.first > 0 || j.whole !== true);
-                const lost = !gone && last.row >= 0 && rows.length > 0 && rows[0].at <= mine.at && !rows.some(r => sameRow(mine, r));
-                if (!elsewhere || gone)
-                    add("note", "carried on outside this panel" + (before ? " before your last message" : "") + ": what follows is from Claude Code's own record of it" + (gone ? ", the end of it only: what came between is not shown" : "") + (lost ? ". The last message over this is not in that record: Claude may not know of it" : ""));
+                const record = "Claude Code's own record of it";
+                const end = record + ", the end of it only: what came between is not shown";
+                const at = elsewhere >= 0 ? elsewhere : log.count;
+                const under = log.count - at - (elsewhere >= 0 ? 1 : 0);
+                const over = Math.max(0, under + more.length - (keeps - 1 - Math.min(20, at)));
+                const gone = rows[0].at > from && (j.first > 0 || j.whole !== true);
+                const cut = over > 0 || gone;
+                if (elsewhere < 0) {
+                    more.splice(0, over);
+                    add("note", "carried on outside this panel" + (before ? " before your last message" : "") + ": what follows is from " + (cut ? end : record) + inRecord(last.row, rows, want, j, gone));
+                    elsewhere = at;
+                } else if (cut) {
+                    // (the oldest that came under the note before go first)
+                    const old = Math.min(over, under);
+                    log.remove(at + 1, old);
+                    origin += old;
+                    more.splice(0, over - old);
+                    const said = log.get(at).body;
+                    if (!said.includes(end))
+                        log.setProperty(at, "body", said.replace(record, end));
+                }
             }
             for (const r of more)
                 add(String(r.role), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""));
             for (const n of notes)
                 add("note", n);
-            elsewhere = notes.length === 0;
-            known = more.reduce((a, r) => Math.max(a, Number(r.at) || 0), known);
+            filling = false;
             root.save();
+        }
+
+        // What the note says of the tab's last message (its row; -1: none)
+        // where the transcript has it not: looked for in the rows, and in
+        // what was said about then before them (`beside`: null where it was
+        // not read as far back as that). (`gone`: there is more between it
+        // and the rows)
+        function inRecord(row: int, rows: var, want: var, j: var, gone: bool): string {
+            const mine = row >= 0 ? log.get(row) : null;
+            if (mine === null || rows.concat(j.beside ?? []).some(r => sameRow(mine, r)))
+                return "";
+            if (rows[0].at <= mine.at || (Array.isArray(j.beside) && want.last === mine.at))
+                return ". The last message over this is not in that record: Claude may not know of it";
+            return gone ? ". Whether the last message over this is in that record could not be told" : "";
         }
 
         // A code tab goes back to the folder the conversation was had in,
@@ -2519,7 +2571,7 @@ Singleton {
                     to: Date.now(),
                     sure: known > 0
                 };
-            elsewhere = false;
+            elsewhere = -1;
             const base = log.count;
             add("you", entries[0].shown, "", "", "", -1, "", entries[0].pics ?? "");
             begin("STARTING");
@@ -2676,7 +2728,7 @@ Singleton {
             // No more rows than a restart ever brought back (dump): the
             // oldest go, before the plate makes a row of each. (A long
             // job's thousands of rows took it tens of seconds.)
-            const over = log.count - 300;
+            const over = log.count - keeps;
             if (over > 0) {
                 log.remove(0, over);
                 origin += over;
@@ -3531,7 +3583,7 @@ Singleton {
             known = 0;
             lookedAt = "";
             missed = null;
-            elsewhere = false;
+            elsewhere = -1;
             always = [];
             agents = [];
             background = [];
@@ -3554,7 +3606,7 @@ Singleton {
 
         function dump(): var {
             const rows = [];
-            for (let i = Math.max(0, log.count - 300); i < log.count; i++) {
+            for (let i = Math.max(0, log.count - keeps); i < log.count; i++) {
                 const r = log.get(i);
                 rows.push({
                     role: r.role,
@@ -4213,7 +4265,7 @@ Singleton {
 
     // A tab's transcript read for what it has not (Channel.catchUp): one at
     // a time, a tab asked for again while it waits taken as asked last.
-    // {channel, session, file, looked, since}
+    // {channel, session, file, looked, since, last}
     property var newerWanted: []
     property var newerNow: null
     // how many were read (the rig counts them)
@@ -4227,7 +4279,7 @@ Singleton {
             return;
         newerNow = newerWanted[0];
         newerWanted = newerWanted.slice(1);
-        newerReader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, newerNow.file, "--since", String(Math.floor(newerNow.since))]);
+        newerReader.command = ["setpriv", "--pdeathsig", "TERM"].concat(sessionsHelper, ["read", projectsDir, newerNow.file, "--since", String(Math.floor(newerNow.since)), "--last", String(Math.floor(newerNow.last))]);
         newerReader.running = true;
     }
     Process {

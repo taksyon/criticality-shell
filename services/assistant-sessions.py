@@ -10,7 +10,7 @@ written there.
     assistant-sessions.py list PROJECTS --cap N [--only NAME]...
                           [--except NAME]... [--keep PREFIX] [--not ID]...
                           [--time ID]...
-    assistant-sessions.py read PROJECTS FILE [--since MS]
+    assistant-sessions.py read PROJECTS FILE [--since MS [--last MS]]
 
 `list` prints one JSON array, newest first, of at most N conversations:
 [{"session", "title", "at", "dir", "file", "where"}]. It goes by file names
@@ -36,6 +36,11 @@ outcome, at, why}], "whole"}, the last 300 rows (as the shell keeps),
 be hundreds of MB: it is read from its end, a MB and then more, until there
 are rows enough (or, with --since, until one no newer than that, epoch ms),
 and never more than its last 64 MB; `whole` is whether that was all of it.
+With --last, when the last message known was said, there is "beside" too:
+the messages within ten minutes of it that are among the rows read and not
+among those handed over, or null where the file was not read as far back as
+that (it is read on for them, to the same 64 MB, only where there are more
+new rows than are handed over).
 A row's words are cut at 100000 characters. FILE must be a transcript under
 PROJECTS.
 Python's standard library only.
@@ -55,6 +60,9 @@ ROWS = 300
 # how much of a transcript's end is read for them: each only when the one
 # before it had too few
 TAILS = (1 << 20, 4 << 20, 16 << 20, 64 << 20)
+# a message's time here and on the tab is the same within this, ms
+# (Channel.sameRow)
+NEAR = 600000
 # the most of one row's words that is handed over
 WORDS = 100000
 # what the CLI puts in a message of yours that you did not write
@@ -238,14 +246,24 @@ def tail_of(path, most):
     return (lines[1:] if start > 0 else lines), start == 0
 
 
-def read_back(path, since=0):
+def reaches(rows, at):
+    return any(0 < r["at"] <= at for r in rows)
+
+
+def read_back(path, since=0, last=0):
     """The rows of a transcript's end, as many as are wanted, with the
     folder it was had in and whether the whole of it was read."""
     project = os.path.basename(os.path.dirname(path))
     for most in TAILS:
         lines, whole = tail_of(path, most)
         rows, cwd = rows_of(lines, project)
-        if whole or len(rows) > ROWS or (since and any(0 < r["at"] <= since for r in rows)):
+        if whole:
+            break
+        if len(rows) > ROWS:
+            # (`last` is before all that is handed over: on to it)
+            if not last or rows[-ROWS]["at"] <= last or reaches(rows, last - NEAR):
+                break
+        elif since and reaches(rows, since):
             break
     return rows, cwd, whole
 
@@ -312,23 +330,25 @@ def main(argv):
         return 2
     projects = os.path.realpath(argv[2])
     if argv[1] == "read":
-        since = 0
-        if len(argv) == 6 and argv[4] == "--since" and argv[5].isdecimal():
-            since = int(argv[5])
-        elif len(argv) != 4:
+        more = dict(zip(argv[4::2], argv[5::2]))
+        if len(argv) % 2 or not set(more) <= {"--since", "--last"} or not all(v.isdecimal() for v in more.values()):
             return 2
+        since, last = int(more.get("--since", 0)), int(more.get("--last", 0))
         path = os.path.realpath(argv[3])
         project = os.path.dirname(path)
         if os.path.dirname(project) != projects or not SESSION.match(os.path.basename(path)):
             print("not a transcript under " + projects, file=sys.stderr)
             return 1
         try:
-            rows, cwd, whole = read_back(path, since)
+            rows, cwd, whole = read_back(path, since, last)
         except OSError as e:
             print(str(e), file=sys.stderr)
             return 1
         first = max(0, len(rows) - ROWS)
-        json.dump({"session": os.path.basename(path)[:-6], "dir": folder(os.path.basename(project), cwd), "first": first, "log": rows[first:], "whole": whole}, sys.stdout)
+        out = {"session": os.path.basename(path)[:-6], "dir": folder(os.path.basename(project), cwd), "first": first, "log": rows[first:], "whole": whole}
+        if last:
+            out["beside"] = [r for r in rows[:first] if r["role"] in ("you", "claude") and abs(r["at"] - last) < NEAR] if whole or reaches(rows, last - NEAR) else None
+        json.dump(out, sys.stdout)
         print()
         return 0
     cap, only, leave, keep, skip, timed = 40, set(), set(), "", set(), set()

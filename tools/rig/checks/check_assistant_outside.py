@@ -19,7 +19,8 @@ under projects. The bin leaves one out from then on.
 
 And one carried on elsewhere: a tab, or one put away and taken back, gets
 the rows its transcript has and it has not (Channel.catchUp), as the file
-changes and never while a turn runs, and loses none of its own.
+changes with the tab on show and never while a turn runs, and loses none of
+its own, over a restart neither, with the view where it was.
 """
 
 import contextlib
@@ -30,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 
+from check_assistant_follow import _at, _follows, _wheel
 from rig import static
 
 RIG = {"group": "assistant-outside", "scale": 1.6, "config": {"assistant": {"nameModel": ""}, "appearance": {"fontScale": 1.35}}, "timeout": 180}
@@ -377,6 +379,8 @@ def check_what_the_transcript_lacks_is_kept(rig):
         reads = rig.probe("Assistant.newerReads")
         there_on(rig, work, path)
         rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+        rig.ipc("assistant", "code")
+        rig.wait_plate("assistant", True)
         rig.probe("(function(c) { c.add('you', 'only here', '', '', '', %d); c.add('claude', 'Known only here.', '', '', '', %d); c.known = %d; return true; })(Assistant.code)" % (at_ms(2), at_ms(3), at_ms(3)))
         grow(path, later(work, 5, "over there", "Said over there."), 1797000300)
         rig.wait_probe(SAID, ["ok", "The first reply.", "only here", "Known only here.", "over there", "Said over there."], 10)
@@ -386,6 +390,150 @@ def check_what_the_transcript_lacks_is_kept(rig):
         rig.probe("(function(c) { c.clear(); c.restore({session: %s, dir: %s, log: [{role: 'you', body: 'ok', at: %d}, {role: 'claude', body: 'Other words.', at: %d}]}); c.catchUp(); return true; })(Assistant.code)"
                   % (json.dumps(S_WORK), json.dumps(work), at_ms(0), at_ms(1) - 20000))
         rig.wait_probe(SAID, ["ok", "Other words.", "over there", "Said over there."], 10)
+
+
+def on_show(rig):
+    rig.ipc("assistant", "code")
+    rig.wait_plate("assistant", True)
+    rig.wait_probe("Assistant.code.inView", True, 5)
+
+
+OWN = """(function(c) {
+    for (let i = 0; i < %d; i++)
+        c.add(i %% 2 ? 'claude' : 'you', (i %% 2 ? 'My answer ' : 'My question ') + i, '', '', '', %d + i);
+    c.known = %d;
+    return true;
+})(Assistant.code)"""
+
+
+def many(work, minute, first, n):
+    """`n` rows said elsewhere, question and answer, numbered from `first`."""
+    return [r for i in range(first, first + n // 2) for r in later(work, minute, "question %d" % i, "answer %d" % i)]
+
+
+def check_more_elsewhere_than_a_restart_brings_back(rig):
+    """More said elsewhere than the rows a restart brings back (300): the
+    tab's own last rows and the note over what came stay, over a restart
+    too, and the note says that not all of it is there and, only where it
+    is so, that the tab's last message is not in the transcript. So too
+    where the rest comes a few at a time."""
+    with scene(rig):
+        path, work = carried(rig)
+        # (how many of the tab's own rows the transcript has not, how many
+        # rows are said there at once)
+        for own, there in ((0, 400), (30, 400), (10, 290), (30, 100)):
+            carried(rig)
+            reads = rig.probe("Assistant.newerReads")
+            there_on(rig, work, path)
+            rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+            if own:
+                rig.probe(OWN % (own, at_ms(2), at_ms(3)))
+            mine = rig.probe(SAID)
+            assert len(mine) == own + 2, mine
+            on_show(rig)
+            grow(path, many(work, 5, 0, there), 1797000300)
+            last = "answer %d" % (there // 2 - 1)
+            rig.wait_for(lambda: rig.probe(SAID)[-1] == last or None, 15, what="what was said there")
+
+            def judge(when, cut):
+                said, notes = rig.probe(SAID), rig.probe(NOTES)
+                kept = mine[-20:]
+                at = said.index(kept[0])
+                assert said[at:at + len(kept)] == kept, "%d own, %d there, %s: %s" % (own, there, when, said[:40])
+                assert said[-1] == last, (when, said[-1])
+                assert len(notes) == 1 and "carried on outside this panel" in notes[0], (when, notes)
+                assert ("the end of it only" in notes[0]) is cut, (own, there, when, notes)
+                assert ("not in that record" in notes[0]) is (own > 0), (own, there, when, notes)
+                # (from the note on, nothing left out in the middle)
+                came = said[at + len(kept):]
+                assert len(came) == (300 - 1 - len(kept) if cut else there), (own, there, when, len(came))
+                assert came == [w % i for i in range(there // 2) for w in ("question %d", "answer %d")][-len(came):], (when, came[:4], came[-4:])
+            judge("as it came", there > 100)
+            if there == 100:
+                # a terminal's, by and by
+                for minute, n in ((7, 100), (9, 100)):
+                    grow(path, many(work, minute, there // 2, n), 1797000400 + there)
+                    there += n
+                    last = "answer %d" % (there // 2 - 1)
+                    rig.wait_for(lambda: rig.probe(SAID)[-1] == last or None, 15, what="more of what was said there")
+                judge("come by and by", True)
+            rig.ipc("assistant", "close")
+            rig.wait_plate("assistant", False)
+            rig.restart_shell()
+            rig.wait_probe("Assistant.loaded", True, 20)
+            rig.wait_for(lambda: rig.probe("Assistant.newerReads") > 0 or None, 10, what="the transcript read by the new shell")
+            judge("after a restart", True)
+
+
+def check_not_read_while_nobody_looks(rig):
+    """With the plate shut a transcript that changes is not read, however
+    often; it is as the tab comes on show, once."""
+    with scene(rig):
+        path, work = carried(rig)
+        reads = rig.probe("Assistant.newerReads")
+        there_on(rig, work, path)
+        rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+        # (a shell just started looks once at each tab)
+        rig.wait_probe("Assistant.code.newerSoon.running", False, 5)
+        rig.settle(0.5)
+        reads = rig.probe("Assistant.newerReads")
+        want = ["ok", "The first reply."]
+        for n in range(2):
+            grow(path, later(work, 5 + n * 2, "over there %d" % n, "Said over there %d." % n), 1797000300 + n)
+            rig.settle(2.5)
+        assert rig.probe("Assistant.newerReads") == reads and rig.probe(SAID) == want, "read with the plate shut: %s" % rig.probe(ROWS)
+        on_show(rig)
+        want += ["over there 0", "Said over there 0.", "over there 1", "Said over there 1."]
+        rig.wait_probe(SAID, want, 10)
+        rig.settle(2.5)
+        assert rig.probe("Assistant.newerReads") == reads + 1, "read again with nothing new"
+        # (the tab on show: as it changes)
+        grow(path, later(work, 10, "and now", "Said now."), 1797000400)
+        rig.wait_probe(SAID, want + ["and now", "Said now."], 10)
+
+
+# the row at the top of the view by its words, for its number changes as
+# rows over it go
+TOP = "(function(v) { return v.pane.talk.log.get(v.indexAt(1, v.contentY + 0.5)).body; })(%s.view)" % PANE
+
+
+def check_many_rows_come_in_at_once(rig):
+    """Hundreds of rows for a tab on show are put to the view in one go,
+    not laid out again at each: at its end it is at the new one, scrolled
+    up it stays on the very words, also where the oldest of what came
+    before is let go of, for many rows and for a few."""
+    with scene(rig):
+        path, work = carried(rig)
+        reads = rig.probe("Assistant.newerReads")
+        there_on(rig, work, path)
+        rig.wait_for(lambda: rig.probe("Assistant.newerReads") > reads or None, 10, what="the transcript read")
+        rig.probe(OWN % (200, at_ms(2), at_ms(3)))
+        on_show(rig)
+        rig.settle(0.5)
+        _follows(rig, "opened")
+        rig.probe("(function(v) { const n = Assistant.readings.puts = {times: 0, on: true}; const l = Assistant.code.log; l.rowsInserted.connect(() => { if (n.on && v.model === l) n.times++; }); return true; })(%s.view)" % PANE)
+        rig.probe("(Assistant.heldTold = {}, true)")
+        try:
+            grow(path, many(work, 5, 0, 250), 1797000300)
+            rig.wait_for(lambda: rig.probe(SAID)[-1] == "answer 124" or None, 15, what="what was said there")
+            _follows(rig, "250 rows come in at the end")
+            # (all of them on the log before the view has any)
+            puts = rig.probe("Assistant.readings.puts.times")
+            assert puts <= 1, "the view was told of new rows %d times" % puts
+            held = rig.probe("Object.keys(Assistant.heldTold).map(k => Assistant.heldTold[k].ms + ' ms ' + k)")
+            _wheel(rig, -6)
+            for minute, first, n in ((7, 125, 200), (9, 225, 4)):
+                was, top = _at(rig), rig.probe(TOP)
+                assert not was["stick"], was
+                grow(path, many(work, minute, first, n), 1797000400 + minute)
+                last = "answer %d" % (first + n // 2 - 1)
+                rig.wait_for(lambda: rig.probe(SAID)[-1] == last or None, 15, what="more of it")
+                rig.settle(0.5)
+                now = _at(rig)
+                assert not now["stick"] and rig.probe(TOP) == top and abs(now["into"] - was["into"]) < 0.6, "%d rows more: the view moved from %s (%s) to %s (%s)" % (n, was, top, now, rig.probe(TOP))
+            return "250 rows filled in; pieces over 50 ms: %s" % (", ".join(held) or "none")
+        finally:
+            rig.probe("(Assistant.readings.puts.on = false, Assistant.readings = {}, true)")
 
 
 def check_not_while_a_turn_runs(rig):
@@ -477,3 +625,29 @@ def check_only_the_end_of_a_long_transcript_is_read():
         assert all_["whole"] is False and [r["body"] for r in all_["log"]][:-1] == ["message %d" % i for i in range(5, 20)], [r["body"][:20] for r in all_["log"]]
         assert len(all_["log"][-1]["body"]) < 101000, len(all_["log"][-1]["body"])
         assert [r["body"][:10] for r in read("--since", str(at_ms(20)))["log"]] == ["y" * 10]
+
+
+@static
+def check_the_last_message_known_is_looked_for_past_the_rows_handed_over():
+    """More new rows than are handed over: what was said about when the
+    tab's last message was comes beside them, or null where the file was
+    not read as far back as that."""
+    with tempfile.TemporaryDirectory() as d:
+        helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../services/assistant-sessions.py")
+        path = os.path.join(d, "-home-x", S_WORK + ".jsonl")
+        x = "/home/x"
+
+        def read(records, last):
+            write(path, records, 1797000000)
+            j = json.loads(subprocess.run([sys.executable, helper, "read", d, path, "--since", str(at_ms(20)), "--last", str(last)], capture_output=True, text=True, timeout=60, check=True).stdout)
+            return len(j["log"]), j["beside"] if j["beside"] is None else [r["body"] for r in j["beside"]]
+        said = [user(x, 0, "long before"), user(x, 15, "mine"), claude(x, 20, {"type": "text", "text": "the reply"})]
+        assert read(said + many(x, 40, 0, 400), at_ms(20)) == (300, ["mine", "the reply"])
+        # (past the first MB, which has rows enough)
+        big = [user(x, 40 + i // 40, "z" * 9000) for i in range(400)]
+        assert read(said + big, at_ms(20)) == (300, ["mine", "the reply"])
+        # (and past the 64 MB)
+        fat = [user(x, 40, [{"type": "tool_result", "tool_use_id": "t", "content": "x" * (4 << 20)}])] * 17
+        assert read(said + fat + many(x, 41, 0, 400), at_ms(20)) == (300, None)
+        # all of it handed over
+        assert read(said + many(x, 40, 0, 10), at_ms(20)) == (13, [])

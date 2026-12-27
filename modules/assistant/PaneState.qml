@@ -106,7 +106,7 @@ PaneWords {
         const n = log.count;
         const of = [], last = ({}), said = ({});
         // (a pane not shown has no rows to fold: worked out once it is)
-        if (!root.focusing || root.talk.replaying || !root.shown)
+        if (!root.focusing || root.talk.replaying || root.talk.filling || !root.shown)
             return {
                 of: of,
                 last: last,

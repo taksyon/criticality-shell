@@ -130,6 +130,7 @@ ListView {
         return it ? {
             tab: view.pane.tab,
             row: i,
+            origin: view.pane.talk.origin,
             key: it.callKey,
             spot: it.spotAt(contentY - it.y)
         } : null;
@@ -177,13 +178,18 @@ ListView {
     }
     // The index of the row it is held at, or -1 when that row is gone (the
     // conversation begun afresh). Its index only falls, as old rows are let
-    // go of; folded into its stretch, the stretch's own row stands for it.
+    // go of (first where that many fewer put it: rows read from a
+    // transcript can be of the same moment, which is all their key has);
+    // folded into its stretch, the stretch's own row stands for it.
     function heldRow(): int {
         const l = view.pane.talk.log;
         const same = i => {
             const r = l.get(i);
             return view.pane.talk.key + ":" + (r.ref !== "" ? r.ref : String(r.at)) === held.key;
         };
+        const fell = held.row - (view.pane.talk.origin - held.origin);
+        if (fell >= 0 && fell < l.count && same(fell))
+            return fell;
         let i = Math.min(held.row, l.count - 1);
         while (i >= 0 && !same(i))
             i--;
@@ -354,19 +360,24 @@ ListView {
     currentIndex: -1
     keyNavigationEnabled: false
     highlightFollowsCurrentItem: false
-    // (a journal being caught up with brings its rows all at once:
-    // they are made once it is, not laid out again at each)
+    // (a journal being caught up with brings its rows all at once, and
+    // so does what was said elsewhere: they are made once it is, not
+    // laid out again at each)
     // A pane not shown (each screen's shut plate, the window
     // closed) makes no rows: they would be made and laid out again
     // at every flush of a reply no one sees. They are made as it
     // shows, at the end.
-    readonly property var rows: view.pane.talk.replaying || !view.pane.shown ? null : view.pane.talk.log
+    readonly property var rows: view.pane.talk.replaying || view.pane.talk.filling || !view.pane.shown ? null : view.pane.talk.log
     // (the model is given here and not bound, so the view knows it
     // is settling before it takes them: it says its new count
     // before it says it has a new model)
     function take(): void {
         if (model === rows)
             return;
+        // (scrolled up as rows are filled in at the end: back to the very
+        // words once they are)
+        if (view.pane.talk.filling && !stick && held === null && ready())
+            held = spot();
         settling = true;
         // (rows held for reuse are let go first: one made for a row
         // of another conversation, given a row of the same number
