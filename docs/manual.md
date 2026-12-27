@@ -7399,6 +7399,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_the_menus_and_the_search_slide_out_of_their_keys` | the menus and tools to the right of their key, the search to the left of its own; the shortcuts with both in; Escape, the cross and Ctrl+F; no room for both |
 | `check_settings_window.check_the_outline_is_the_plate_and_its_trays` | with hyprshapes taken as there: one polygon of the plate and the trays that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the plate stays put; a pinch is cut to it; a tile |
 | `check_settings_window.check_it_opens_with_room_for_its_trays` | the plate opens at `settings.size` with the trays beside it, clear from its first picture; a size kept from before it had trays is not used |
+| `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the tray |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
