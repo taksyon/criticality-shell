@@ -76,9 +76,9 @@ Item {
             buffer.write();
         }
     }
-    // the code's size: editor.fontSize, zoomed (Procedures.zoom), at the
-    // text size
-    readonly property int codePx: Math.max(6, Math.round((Config.editor.fontSize + Procedures.zoom) * Tokens.font.scale))
+    // the code's size: editor.fontSize at the text size (Ctrl+= zooms the
+    // whole editor: EditorSeat)
+    readonly property int codePx: Math.max(6, Math.round(Config.editor.fontSize * Tokens.font.scale))
     // (advanceWidth() is a call, not a property: the font is read for the
     // binding to follow a change of face or size)
     readonly property real charWidth: (fm.font, fm.advanceWidth(" "))

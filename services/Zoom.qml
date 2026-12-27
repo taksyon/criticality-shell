@@ -47,12 +47,13 @@ Singleton {
     // no window is zoomed, no item looks up its window. An app window is
     // known by its `appZoom`: other windows have a `zoom` of their own (the
     // lens's, the map's, the cheat sheet's). A plate is only a part of
-    // its window, so what is on one goes by the plate's own lens.
+    // its window, so what is on one goes by the plate's own lens; and the
+    // editor, zoomed where it is a guest (EditorSeat), by one of its own.
     function renderType(item: Item): int {
         if (!any || !item)
             return Text.NativeRendering;
         const w = item.QsWindow.window;
-        const larger = w?.appZoom === undefined ? framedLens(item)?.on === true : w.appZoom !== 1 || w.magnified === true;
+        const larger = (w?.appZoom ?? 1) !== 1 || (w?.appZoom !== undefined && w.magnified === true) || framedLens(item)?.on === true;
         return larger ? Text.CurveRendering : Text.NativeRendering;
     }
     // The lens of the plate `item` is on (the plate's stage names it,
@@ -84,7 +85,7 @@ Singleton {
     // stops at some megapixels: a terminal paints all of itself each time.
     function texture(item: Item): size {
         const w = any && item ? item.QsWindow.window : null;
-        const power = (w?.appZoom === undefined ? framedLens(item) : w.lens)?.power ?? 1;
+        const power = (w?.appZoom === undefined ? 1 : w.lens?.power ?? 1) * (framedLens(item)?.power ?? 1);
         const larger = (w?.appZoom ?? 1) * ([1, 1.5, 2, 3, 4].find(s => s >= power) ?? 5);
         const width = item?.width ?? 0, height = item?.height ?? 0;
         if (larger === 1 || width < 1 || height < 1)

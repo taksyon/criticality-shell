@@ -178,13 +178,15 @@ def check_code_face(rig):
         rig.key("Escape")
         rig.wait_probe("root.find(%s, 'hint', 'Find') === null" % PANE, True, 3)
         assert rig.probe("Procedures.windowOpen") is True, "Escape closed the window"
-        # zoomed, the metrics go with the size
-        rig.probe("Procedures.zoomBy(4)")
-        rig.wait_probe(BUF + ".codePx", rig.probe("Math.max(6, Math.round((Config.editor.fontSize + 4) * Tokens.font.scale))"), 3)
+        # larger, the metrics go with the size
+        size = rig.probe("Config.editor.fontSize")
+        rig.write_config({"editor": {"fontSize": size + 4}})
+        rig.wait_probe(BUF + ".codePx", rig.probe("Math.max(6, Math.round(%d * Tokens.font.scale))" % (size + 4)), 5)
         went = _walk(rig, 6)
         step = rig.probe(BUF + ".charWidth")
-        assert abs(went - 6 * step) < 1, "zoomed, six to the right the cursor is %r px along, the code's metrics say %r" % (went, 6 * step)
-        rig.probe("Procedures.zoomBy(0)")
+        assert abs(went - 6 * step) < 1, "larger, six to the right the cursor is %r px along, the code's metrics say %r" % (went, 6 * step)
+        rig.write_config({"editor": {"fontSize": size}})
+        rig.wait_probe("Config.editor.fontSize", size, 5)
 
         rig.write_config({"editor": {"font": "DejaVu Serif"}})
         rig.wait_probe(EDIT + ".font.family", "DejaVu Serif", 5)
@@ -198,9 +200,8 @@ def check_code_face(rig):
         assert abs(rig.probe(BUF + ".charWidth") - space) < 0.01, "the code's metrics aren't DejaVu Serif's"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
-        rig.probe("Procedures.zoomBy(0)")
         rig.ipc("editor", "close")
-        rig.write_config({"appearance": {"font": panel}, "editor": {"font": ""}})
+        rig.write_config({"appearance": {"font": panel}, "editor": {"font": "", "fontSize": 13}})
         try:
             os.remove(path)
         except OSError:

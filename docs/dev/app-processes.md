@@ -268,16 +268,15 @@ shortcut open the window (as the bench always has with the assistant off).
 
 | Said by the editor | What for |
 |---|---|
-| `ready` | The core sends what it holds for it: the clipboard, the text size |
+| `ready` | The core sends what it holds for it: the clipboard |
 | `files {files, unsaved}` | `editor unsaved`, and which renames to pass on |
 | `clip {paths, cut}` | The clipboard of files (`Files.clip`) is one: each end tells the other |
-| `textSize {px}` | The code's zoom, kept till the shell restarts |
 
 | Said by the core | |
 |---|---|
 | `open {path, line, column}` | A file or a folder to open |
 | `moved {from, to}` | A file open there renamed or moved in Fuel handling |
-| `clip`, `textSize` | As above |
+| `clip` | As above |
 
 `Files.qml` is loaded by both too, for the tree's jobs; its view file and
 its IPC target are cut from the app. Those jobs are the app's own, and

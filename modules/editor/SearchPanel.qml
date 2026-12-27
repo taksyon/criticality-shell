@@ -196,6 +196,9 @@ Item {
             }
         }
         SetTip {
+            // (outside the zoom, as the menus: EditorPane)
+            scale: Zoom.factor("editor")
+            transformOrigin: Item.TopLeft
             want: toggle.tip !== "" && flipHit.containsMouse
             text: toggle.tip
         }
@@ -292,6 +295,9 @@ Item {
                     id: countHover
                 }
                 SetTip {
+                    // (outside the zoom, as the menus: EditorPane)
+                    scale: Zoom.factor("editor")
+                    transformOrigin: Item.TopLeft
                     want: panel.error !== "" && countHover.hovered
                     text: panel.error
                 }

@@ -77,13 +77,6 @@ Singleton {
     readonly property string toastFrom: seat && seat !== windowSeat ? "" : "app:editor"
     // the editor itself, once it is made (EditorDepot)
     property Item pane: null
-    // the code zoomed in or out, in px on editor.fontSize (Ctrl+= and
-    // Ctrl+-, Ctrl+0 back): every pane's, until the shell restarts
-    property int zoom: 0
-    function zoomBy(step: int): void {
-        const base = Config.editor.fontSize;
-        zoom = step === 0 ? 0 : Math.max(6, Math.min(48, base + zoom + step)) - base;
-    }
     // the code's face (editor.font): the one named, else Tokens.font.fixed,
     // the panel font when its letters are all one width and the system's
     // monospace when not, as the terminal does. The text, its gutter, the
@@ -335,7 +328,6 @@ Singleton {
     //   ready                 up, and to be given what it shares with here
     //   files {files, unsaved}  its open files, for `editor unsaved`
     //   clip {paths, cut}     files cut or copied in its tree
-    //   textSize {px}         the code zoomed, kept till the shell restarts
     function hear(what: string, data: var): void {
         if (what === "ready") {
             openFiles = [];
@@ -343,18 +335,13 @@ Singleton {
             clipTold = "";
             if (Files.clip.paths.length > 0)
                 tellClip();
-            if (zoom !== 0)
-                tell("textSize", {
-                    px: zoom
-                });
         } else if (what === "files") {
             openFiles = data.files ?? [];
             unsaved = data.unsaved ?? 0;
         } else if (what === "clip") {
             clipTold = JSON.stringify(data);
             Files.clip = data;
-        } else if (what === "textSize")
-            zoom = data.px ?? 0;
+        }
     }
     // the clipboard of files is one, in Fuel handling and in the editor's
     // tree: each end tells the other of a change of its own

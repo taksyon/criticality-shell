@@ -29,8 +29,11 @@ Scope {
 
         parent: Procedures.seat
         visible: !!Procedures.seat
-        width: parent ? parent.width : 0
-        height: parent ? parent.height : 0
+        // (zoomed by itself where it is a guest: EditorSeat)
+        width: parent ? parent.width / scale : 0
+        height: parent ? parent.height / scale : 0
+        scale: Procedures.seat?.paneZoom ?? 1
+        transformOrigin: Item.TopLeft
         keysOn: Procedures.seat?.keys ?? false
         margin: Procedures.seat?.margin ?? Tokens.t(14)
     }

@@ -24,6 +24,25 @@ Item {
     // till it rests (AppWindow.resizing; the bench has none)
     property AppWindow host: null
     readonly property bool holds: Procedures.seat === seat
+    // Ctrl and plus, minus or 0 make everything in the editor larger or
+    // smaller: one zoom (services/Zoom.qml, "editor") wherever it sits. Its
+    // own window zooms all it holds (AppWindow). A guest elsewhere, on the
+    // bench or beside the conversation, it is zoomed by itself: laid out at
+    // the seat's size over `paneZoom` and drawn at it (EditorDepot).
+    readonly property bool ownWindow: host?.app === "editor"
+    readonly property real paneZoom: ownWindow ? 1 : Zoom.factor("editor")
+    // the next stop in (1) or out (-1), or back to 100% (0)
+    function zoomBy(dir: int): void {
+        if (ownWindow) {
+            host.zoomBy(dir);
+            return;
+        }
+        if (dir === 0)
+            Zoom.set("editor", 1);
+        else
+            Zoom.step("editor", dir);
+        readout.show();
+    }
     readonly property string elsewhere: {
         const n = Procedures.seat?.objectName ?? "";
         // (a bench whose editor another screen's bench took names that screen)
@@ -71,6 +90,13 @@ Item {
                         seat.take();
                 });
         }
+    }
+
+    // how far, a moment after each change (its own window has one already)
+    ZoomReadout {
+        id: readout
+
+        zoom: seat.paneZoom
     }
 
     // ---- the placard: the editor is with the other host --------------------

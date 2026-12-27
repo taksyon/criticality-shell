@@ -750,8 +750,7 @@ def check_a_long_message_arrives(rig):
         _, app = _open(rig, _file(rig, "far.txt"))
         n = rig.probe(longest % "there")
         assert n > 1000, n
-        rig.probe("Procedures.tell('textSize', { px: 3 })")
-        app.wait_probe("Procedures.zoom", 3, 10)
+        app.wait_probe("Files.clip.paths.length", n, 10)
         there = app.probe("[Files.clip.paths.length, Files.clip.paths[%d]]" % (n - 1))
         assert there == [n, "/tmp/there/a long name %d" % (n - 1)], there
         n = app.probe(longest % "back")
@@ -765,7 +764,23 @@ def check_a_long_message_arrives(rig):
                          "(root.make('import qs.services; IpcQueue { to: [] }'))")
         assert said == ["", "", "abcdef", "", "", "new", "plain"], said
     finally:
-        rig.probe("(Procedures.zoom = 0, Files.copy([], false))")
+        rig.probe("Files.copy([], false)")
+        _end(rig)
+
+
+def check_ctrl_plus_there_is_kept(rig):
+    """Ctrl+plus in the editor's own process makes all of it larger, by
+    its window's zoom, and the core, which keeps the zooms, writes it."""
+    try:
+        _, app = _open(rig, _file(rig, "larger.txt"))
+        app.probe("(Procedures.pane.focusEditor(), true)")
+        rig.key_until(["ctrl+equal"], lambda: app.probe("Zoom.factor('editor')") > 1, what="Ctrl+plus to the editor's zoom")
+        z = app.probe("Zoom.factor('editor')")
+        assert abs(app.probe("Procedures.pane.mapToItem(null, 0, 0, 100, 100).width") - 100 * z) < 0.5
+        rig.wait_for(lambda: rig.read_state("zoom.json") == {"editor": z}, 5, what="the core to keep the zoom")
+        rig.wait_probe("Zoom.factor('editor')", z, 5)
+    finally:
+        rig.write_state("zoom.json", {})
         _end(rig)
 
 

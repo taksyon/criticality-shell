@@ -101,9 +101,7 @@ ShellRoot {
             else if (what === "clip") {
                 root.clipKnown = JSON.stringify(data);
                 Files.clip = data;
-            } else if (what === "textSize")
-                Procedures.zoom = data.px;
-            else
+            } else
                 Logger.warn("editor", `the core says "${what}", which the editor does not know`);
         }
         function onEnding(): void {
@@ -155,11 +153,6 @@ ShellRoot {
         }
         function onUnsavedChanged(): void {
             Qt.callLater(root.tellFiles);
-        }
-        function onZoomChanged(): void {
-            CoreLink.tell("textSize", {
-                px: Procedures.zoom
-            });
         }
     }
 }

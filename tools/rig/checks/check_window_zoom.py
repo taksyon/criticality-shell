@@ -700,25 +700,97 @@ def check_pinch_on_a_small_screen_at_large_text(rig):
         rig.write_state("zoom.json", {})
 
 
-def check_content_keeps_its_own_ctrl_plus(rig):
-    """In the editor Ctrl+plus is the text size's (Procedures.zoom): the
-    window's zoom stays at 100%."""
+# how large each part of the editor is drawn, against its own px: the code,
+# the status strip, the tree, a tab
+DRAWN = """(p => {
+    const span = o => o ? o.mapToItem(null, 0, 0, 100, 100).width / 100 : -1;
+    return [p.buffer?.edit, root.find(p, 'objectName', 'editorStatus'), root.find(p, 'objectName', 'editorTree'), root.find(p, 'objectName', 'editorTab-0')].map(span);
+})(Procedures.pane)"""
+
+
+def _zoomed(rig, z):
+    """Every part of the editor is drawn at z."""
+    rig.wait_for(lambda: all(abs(d - z) < 0.01 for d in rig.probe(DRAWN)), 5, what="every part of the editor at %r" % z)
+
+
+def check_editor_ctrl_plus_sizes_all_of_it(rig):
+    """In the editor's window Ctrl+plus makes all its text larger, not
+    the code alone: the window's own zoom, with its readout, kept as any
+    window's is; its menus go with it, and Ctrl+0 is 100% again."""
     path = os.path.join(rig.home, "zoom-own.txt")
     with open(path, "w") as f:
         f.write("some text to zoom\n" * 20)
+    mark = rig.mark()
     rig.ipc("editor", "open", path)
     try:
         rig.wait_probe("Procedures.pane !== null && Procedures.windowOpen", True, 8)
         x, y, w, h = rig.wait_for(lambda: _rect(rig, "Procedures"), 8, what="the editor's window")
-        before = rig.probe("Procedures.zoom")
+        rig.wait_probe("(Procedures.pane.buffer?.path ?? '').endsWith('zoom-own.txt')", True, 8)
+        _zoomed(rig, 1)
+        px = rig.probe("Procedures.pane.buffer.codePx")
         rig.click(x + w // 2, y + h // 2)
-        time.sleep(0.3)
-        rig.key_until(["ctrl+equal"], lambda: rig.probe("Procedures.zoom") != before, what="Ctrl+plus to the editor's text size")
-        time.sleep(0.3)
-        assert rig.probe("Zoom.factor('editor')") == 1, "the editor's window zoomed too: %r" % rig.probe("Zoom.factors")
+        rig.probe("(Procedures.pane.buffer.focusText(), true)")
+        rig.wait_probe("Procedures.pane.buffer.edit.activeFocus", True, 3)
+        rig.key_until(["ctrl+equal"], lambda: rig.probe("Zoom.factor('editor')") > 1, what="Ctrl+plus to the editor's zoom")
+        z = rig.probe("Zoom.factor('editor')")
+        assert rig.probe("Zoom.open['editor'].zoomShown") is True, "no readout"
+        assert rig.probe("Procedures.pane.scale") == 1, "zoomed twice"
+        assert rig.probe("Procedures.pane.buffer.codePx") == px, "the code went larger again by itself"
+        _zoomed(rig, z)
+        # (not activeFocus: the rig's keyboard leaves the window after a key)
+        assert rig.probe("Procedures.pane.buffer.edit.focus") is True, "the text lost the keys"
+        rig.wait_for(lambda: rig.read_state("zoom.json") == {"editor": z}, 5, what="the zoom kept")
+        # the menu in the text: at the zoom too, inside the window
+        rig.probe("Zoom.set('editor', 1.5)")
+        _zoomed(rig, 1.5)
+        rig.shot("editor-150")
+        rig.probe("(b => { Procedures.pane.textMenuAt(b, Qt.point(30, 10), false); return true; })(Procedures.pane.buffer)")
+        menu = "Procedures.pane.textMenu"
+        rig.wait_probe(menu + ".opened", True, 3)
+        rig.settle(0.5)
+        at = rig.probe("(m => { const o = m.contentItem, r = o.mapToItem(null, 0, 0, o.width, o.height); return [r.width / o.width, r.x, r.y, r.x + r.width, r.y + r.height]; })(%s)" % menu)
+        assert abs(at[0] - 1.5) < 0.01, "the menu is not at the zoom: %r" % at
+        assert at[1] >= 0 and at[2] >= 0 and at[3] <= w and at[4] <= h, "the menu runs out of the window: %r in %r" % (at, (w, h))
+        rig.shot("editor-150-menu")
+        rig.key("Escape")
+        rig.settle(0.3)
+        rig.key("ctrl+minus")
+        rig.wait_probe("Zoom.factor('editor')", 1.25, 3)
         rig.key("ctrl+0")
+        rig.wait_probe("Zoom.factor('editor')", 1, 3)
+        _zoomed(rig, 1)
+        assert rig.log_errors(since=mark) == [], rig.log_errors(since=mark)
     finally:
         rig.ipc("editor", "close")
+        rig.write_state("zoom.json", {})
+        rig.probe("(Zoom.set('editor', 1), true)")
+
+
+def check_editor_zoom_on_the_bench(rig):
+    """On the bench, where no window zooms it, the editor is at the same
+    zoom by itself, filling its seat; Ctrl+plus's word there changes the
+    one zoom and says how far; and back at 100% nothing counts as
+    magnified any more."""
+    seat = "root.panel('bench', '').seat"
+    rig.probe("(Zoom.set('editor', 1.25), true)")
+    try:
+        assert rig.ipc("editor", "bench", "") == ""
+        rig.wait_probe("Procedures.seat !== null && root.panel('bench', '').reveal === 1", True, 20)
+        fills = "(p => [p.scale, Math.abs(p.width * p.scale - p.parent.width) < 1, Math.abs(p.height * p.scale - p.parent.height) < 1])(Procedures.pane)"
+        rig.wait_probe(fills, [1.25, True, True], 5)
+        assert rig.probe("Zoom.framed") == 1
+        rig.probe("(%s.zoomBy(1), true)" % seat)
+        rig.wait_probe(fills, [1.5, True, True], 5)
+        assert rig.probe("root.find(%s, 'zoom', 1.5)?.shown" % seat) is True, "no readout"
+        rig.settle(0.5)
+        rig.shot("bench-150")
+        rig.probe("(%s.zoomBy(0), true)" % seat)
+        rig.wait_probe(fills, [1, True, True], 5)
+        assert rig.probe("[Zoom.framed, Zoom.any]") == [0, False]
+    finally:
+        rig.probe("(Zoom.set('editor', 1), true)")
+        rig.ipc("editor", "close")
+        rig.ipc("assistant", "close")
         rig.write_state("zoom.json", {})
 
 

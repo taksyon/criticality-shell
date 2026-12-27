@@ -31,10 +31,16 @@ T.Menu {
     property bool armed: true
     // the menu this one is a submenu of
     property var upMenu: null
+    // `scale` other than 1 (the editor's menus go with its zoom): the text
+    // from outlines, which stay sharp (Zoom.framedLens)
+    readonly property QtObject lens: QtObject {
+        readonly property real power: root.scale
+        readonly property bool on: power !== 1
+    }
     // a row was taken (not one that only opens a submenu)
     signal taken
     // the most it may take of the window's height
-    readonly property real room: (root.T.Overlay.overlay?.height ?? 0) > 0 ? root.T.Overlay.overlay.height - 2 * margins : 100000
+    readonly property real room: (root.T.Overlay.overlay?.height ?? 0) > 0 ? (root.T.Overlay.overlay.height - 2 * margins) / scale : 100000
 
     implicitWidth: Tokens.t(250)
     implicitHeight: Math.min(room, contentItem.implicitHeight + topPadding + bottomPadding)
@@ -193,6 +199,8 @@ T.Menu {
 
     contentItem: ListView {
         id: rows
+
+        readonly property QtObject framedLens: root.lens
 
         implicitHeight: contentHeight
         model: root.contentModel

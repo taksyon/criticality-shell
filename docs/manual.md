@@ -1478,9 +1478,10 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   the letters' outlines, which stay sharp at any size, and at 100% again
   as the screen's own type; the editor's line numbers and the terminals are
   painted anew at the size they are seen at. What the window holds keeps its own pinch and
-  its own Ctrl+plus where it has one: the editor's Ctrl+plus sizes its
-  text, a PDF's and the grapher's pinch zoom the page and the graph.
-  Menus and tooltips that open over a window stay at their size. The
+  its own Ctrl+plus where it has one: a PDF's and the grapher's pinch
+  zoom the page and the graph.
+  Menus and tooltips that open over a window stay at their size (the
+  editor's go with its zoom). The
   pinch is the one Hyprland passes on to the window under the pointer: a
   two-finger pinch, unless a gesture of your Hyprland config takes it
   (an `hl.gesture` with `fingers = 2` and `direction = "pinch"` and no
@@ -4388,7 +4389,7 @@ starts a running one afresh. Drag the tree's edge or the vty's
 top to size them.
 
 **The code's face.** The code is set in `editor.font`, at `editor.fontSize`
-(Ctrl+= and Ctrl+- zoom it). Left empty, it is the panel font
+(Ctrl+= and Ctrl+- zoom it, with everything else in the editor). Left empty, it is the panel font
 (`appearance.font`) when that font's letters are all one width, as the
 default Hack Nerd Font Propo's are, and the system's `monospace` (as
 fontconfig names it) when they are not: the same choice the terminal
@@ -4470,7 +4471,7 @@ few below that work from anywhere.
 | Ctrl+W | Close the tab (asks first when it has unsaved edits: SAVE, CANCEL, or hold DISCARD) |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDn / Ctrl+PgUp | The next / previous tab |
 | Ctrl+B | The tree out or away |
-| Ctrl+= / Ctrl+- / Ctrl+0 | The code a size larger / smaller / back to `editor.fontSize`. Every tab and pane follows, until the shell restarts; the setting itself is not changed |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Everything in the editor larger / smaller / back to 100%: the code, the tree, the tabs, the strips, the vty, the menus and the tips. It is the [zoom every app window has](#windows-of-the-apps), the same on the bench and in the assistant's window, and is kept over a restart; `editor.fontSize` sizes the code alone and is not changed |
 | Ctrl+F / Ctrl+H | Find / replace (a selection fills it in); Aa, `.*` and `\b` for case, regular expressions and whole words |
 | F3 / Shift+F3, Enter / Shift+Enter in the find field | The next / previous match |
 | Ctrl+G | Go to a line |

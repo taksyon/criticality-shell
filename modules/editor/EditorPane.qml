@@ -55,6 +55,13 @@ FocusScope {
     property bool keysOn: true
     // room round the edges
     property real margin: Tokens.t(14)
+    // Zoomed by itself (EditorSeat, paneZoom), what is on it draws its text
+    // from outlines, as on a plate a pinch magnifies (Zoom.framedLens)
+    readonly property QtObject framedLens: QtObject {
+        readonly property real power: pane.scale
+        readonly property bool on: power !== 1
+        onOnChanged: Zoom.framed += on ? 1 : -1
+    }
 
     // the CodeBuffers open, in tab order, and the one shown
     property var buffers: []
@@ -1814,11 +1821,11 @@ FocusScope {
             else if (k === Qt.Key_M && shift)
                 faultsShown = !faultsShown;
             else if (k === Qt.Key_Equal || k === Qt.Key_Plus)
-                Procedures.zoomBy(1);
+                Procedures.seat?.zoomBy(1);
             else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
-                Procedures.zoomBy(-1);
+                Procedures.seat?.zoomBy(-1);
             else if (k === Qt.Key_0 && !shift)
-                Procedures.zoomBy(0);
+                Procedures.seat?.zoomBy(0);
             else if (k === Qt.Key_Backslash || k === Qt.Key_Bar)
                 toggleSplit(shift || k === Qt.Key_Bar ? "below" : "beside");
             else
@@ -2062,6 +2069,10 @@ FocusScope {
     }
     component Menu: SetMenu {
         glyphs: true
+        // (a menu opens over the window, outside its zoom, and goes with
+        // the rest of the editor's text all the same)
+        scale: Zoom.factor("editor")
+        transformOrigin: T.Popup.TopLeft
         implicitWidth: Tokens.t(290)
         // the keys back to the text (or wherever they were) as it goes,
         // unless what was taken sends them somewhere of its own (menuThen)
@@ -2349,19 +2360,19 @@ FocusScope {
                     text: "Larger text"
                     keys: "Ctrl+="
                     glyph: "zoom_in"
-                    onTriggered: Procedures.zoomBy(1)
+                    onTriggered: Procedures.seat?.zoomBy(1)
                 }
                 Act {
                     text: "Smaller text"
                     keys: "Ctrl+-"
                     glyph: "zoom_out"
-                    onTriggered: Procedures.zoomBy(-1)
+                    onTriggered: Procedures.seat?.zoomBy(-1)
                 }
                 Act {
                     text: "Text at its usual size"
                     keys: "Ctrl+0"
                     glyph: "fit_screen"
-                    onTriggered: Procedures.zoomBy(0)
+                    onTriggered: Procedures.seat?.zoomBy(0)
                 }
             }
             Menu {

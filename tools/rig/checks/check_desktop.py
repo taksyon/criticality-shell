@@ -1443,18 +1443,6 @@ def check_keep_awake_until_off(rig):
     rig.wait_probe("KeepAwake.minutes", 0)
 
 
-def check_editor_zoom(rig):
-    """The editor's zoom steps the code's size, stops at its ends and goes back."""
-    base = rig.probe("Config.editor.fontSize")
-    try:
-        assert rig.probe("(Procedures.zoomBy(1), Procedures.zoomBy(1), Procedures.zoom)") == 2
-        assert rig.probe("(Procedures.zoomBy(-1), Procedures.zoom)") == 1
-        assert rig.probe("(Procedures.zoomBy(-100), Procedures.zoom)") == 6 - base
-        assert rig.probe("(Procedures.zoomBy(100), Procedures.zoom)") == 48 - base
-    finally:
-        assert rig.probe("(Procedures.zoomBy(0), Procedures.zoom)") == 0
-
-
 def check_toast_opens_what_it_came_from(rig):
     """A toast that says where it came from carries an arrow, and a left
     click on it opens that before it goes: the annunciator panel for an

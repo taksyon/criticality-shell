@@ -112,6 +112,17 @@ FloatingWindow {
     readonly property real stageWidth: stage.width
     readonly property real stageHeight: stage.height
     readonly property PinchHandler pinch: pincher
+    // The next stop in (1) or out (-1), or back to 100% (0, which ends a
+    // pinch too): Ctrl and plus, minus or 0, and what the window holds
+    // that offers the same (the editor's menu).
+    function zoomBy(dir: int): void {
+        if (dir === 0) {
+            glass.reset();
+            Zoom.set(zoomKey, 1);
+        } else
+            Zoom.step(zoomKey, dir);
+        readout.show();
+    }
     // the readout is on show
     readonly property bool zoomShown: readout.shown
 
@@ -254,22 +265,20 @@ FloatingWindow {
             }
         }
         // Ctrl and plus, minus or 0: what nothing inside took for itself
-        // (the editor's text size, a PDF's page) comes up to here
+        // (a PDF's page) comes up to here
         Keys.onPressed: e => {
             if (!(e.modifiers & Qt.ControlModifier) || (e.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
                 return;
             const k = e.key;
             if (k === Qt.Key_Plus || k === Qt.Key_Equal)
-                Zoom.step(frame.zoomKey, 1);
+                frame.zoomBy(1);
             else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
-                Zoom.step(frame.zoomKey, -1);
-            else if (k === Qt.Key_0 && !(e.modifiers & Qt.ShiftModifier)) {
-                glass.reset();
-                Zoom.set(frame.zoomKey, 1);
-            } else
+                frame.zoomBy(-1);
+            else if (k === Qt.Key_0 && !(e.modifiers & Qt.ShiftModifier))
+                frame.zoomBy(0);
+            else
                 return;
             e.accepted = true;
-            readout.show();
         }
     }
 
