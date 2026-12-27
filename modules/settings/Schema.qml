@@ -585,14 +585,19 @@ QtObject {
                                 ck("sounds.followAnimation", "Follow animation time", "Sounds speed up and slow down with the animations, so motion sounds stay with their strokes. Overrides Sound speed."),
                                 sp("sounds.horn", "Horn", "Seconds the horn sounds for an alarm nobody acknowledges. 0: no horn. -1: until it is acknowledged.", -1, 600, 1, "s"),
                                 ck("sounds.geiger", "Geiger clicks", "The radiation monitor clicks at each count while the core monitor is open."),
-                                ls("sounds.muted", "Muted sounds", "Sounds left out, by name or the start of one: \"geiger\" silences geiger-1..3, \"toast\" every toast. The names are the files in assets/sounds.", {
+                                ls("sounds.muted", "Muted sounds", "Sounds left out. Pick one from the list, or the start several share: \"toast-\" silences every toast, \"geiger-\" all the clicks. Typed, any start of a name will do.", {
                                     ordered: false,
-                                    hint: "sound name"
+                                    opts: Sounds.mutable,
+                                    loose: true,
+                                    hint: "a sound, or type to find one"
                                 }),
                                 tx("sounds.directory", "Your own sounds", "A directory of .wav files to play instead: one with the same name stands in for a bundled sound.", "a directory of .wav files", root.aFolder),
-                                f("map", "sounds.own", "Sound by sound", "A file of your own for one sound, by its name: any format ffmpeg reads, or one of the shell's own (alarm.wav). The Your sounds page lists every sound with its file, to change either.", {
+                                f("map", "sounds.own", "Sound by sound", "Every sound with the file it plays now. Pick one to give it a file of yours (any format ffmpeg reads) or another of the shell's own (alarm.wav); the bin puts its usual file back. The Your sounds page does the same with a key to hear each.", {
                                     keyLabel: "Sound",
-                                    valueLabel: "File"
+                                    valueLabel: "File",
+                                    names: Sounds.names,
+                                    usual: Sounds.usual,
+                                    without: "none: a shared sound plays"
                                 }),
                                 f("radio", "sounds.awake", "Output held awake", "An output that has gone to sleep takes a moment to wake, and a click that late is dropped: the first drawer after a quiet spell. Held awake, none is lost, and the sound card can't power down: a little battery.", {
                                     opts: [

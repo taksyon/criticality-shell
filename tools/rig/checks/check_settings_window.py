@@ -1,8 +1,10 @@
 # tools/rig/checks/check_settings_window.py
 """The settings window's own parts: the table of every setting keeps its
 tick, its filter and its title apart at any width; a tip stays up for as
-long as the pointer rests; and the Your sounds page, every sound with the
-file it plays, where either is changed only after it is said what that does."""
+long as the pointer rests; the Your sounds page, every sound with the
+file it plays, where either is changed only after it is said what that does;
+and the Panel sounds page, whose table has every sound too and whose muted
+list offers them."""
 
 import json
 import os
@@ -200,7 +202,7 @@ def check_your_sounds_changes_either(rig):
     own = "Config.sounds.own"
     try:
         _sounds(rig, (1300, 800))
-        want = sorted(f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav"))
+        want = sorted(rig.probe("Sounds.played"))
         listed = rig.probe(PAGE + ".names.map(n => [n, %s.playing(n)])" % PAGE)
         assert {n: f for n, f in listed if f} == {n: n + ".wav" for n in want}, listed
         assert sorted(n for n, f in listed if not f) == sorted(rig.probe("Sounds.optional"))
@@ -275,6 +277,103 @@ def check_your_sounds_changes_either(rig):
             json.dump(conf, f, indent=4)
         os.replace(rig.config_path + ".tmp", rig.config_path)
         rig.wait_probe(own, {}, 10)
+
+
+# ---- Panel sounds ------------------------------------------------------------
+
+EDITOR = "root.find(%s, 'keyLabel', 'Sound')" % TOP
+TABLE = _item("mapTable", EDITOR)
+# the table's rows on show, top to bottom: [[sound, file], ...]
+SHOWN = """(t => { const by = {}; for (const c of t.contentItem.children) if (c.given !== undefined && c.visible) (by[c.row] = by[c.row] ?? ['', ''])[c.column] = c.children[1].text;
+    return Object.keys(by).map(Number).sort((a, b) => a - b).map(r => by[r]); })(%s)""" % TABLE
+
+
+def check_panel_sounds_lists_every_sound(rig):
+    """The table of sounds with files of your own has every sound the shell
+    plays, one with none chosen showing the file it plays all the same; a
+    name typed finds its row; SET gives it a file and the bin its usual one
+    back, the table staying where it is; a name that is no sound is not
+    taken, nor its usual file as a choice."""
+    mark = rig.mark()
+    own = "Config.sounds.own"
+    try:
+        _open(rig, "sounds", (1300, 900))
+        rig.wait_probe(EDITOR + " !== null", True, 10)
+        names = rig.probe("Sounds.names")
+        assert rig.probe(EDITOR + ".keys") == names and rig.probe(TABLE + ".rows") == len(names) > 90, names
+        seen = rig.wait_for(lambda: rig.probe(SHOWN), 5, what="the table's rows")
+        assert len(seen) >= 8 and [s[0] for s in seen] == names[:len(seen)], seen
+        optional = rig.probe("Sounds.optional")
+        assert all(f == ("none: a shared sound plays" if n in optional else n + ".wav") for n, f in seen), seen
+        _keep(rig, "sounds-panel")
+
+        _press(rig, "mapKey", EDITOR)
+        rig._wtype(["-s", "300", "-d", "15", "toast-w", "-s", "300"])
+        rig.wait_for(lambda: "toast-warn" in [s[0] for s in rig.probe(SHOWN)], 5, what="the row of toast-warn")
+        assert rig.probe(_item("mapSet", EDITOR) + ".enabled") is False, "a name that is no sound can be set"
+        rig._wtype(["-d", "15", "arn", "-s", "300"])
+        rig.wait_probe(_item("mapValue", EDITOR) + ".text", "toast-warn.wav", 5)
+        assert rig.probe(_item("mapDrop", EDITOR) + ".enabled") is False
+        at = rig.probe(TABLE + ".contentY")
+        assert at > 0
+
+        # its usual file is no choice; another is
+        rig.probe("(%s.put('toast-warn', 'toast-warn.wav'), %s.put('nonesuch', 'bell.wav'), true)" % (EDITOR, EDITOR))
+        rig.settle(0.8)
+        assert rig.probe(own) == {}, rig.probe(own)
+        rig.probe("(f => { f.text = 'bell.wav'; return true; })(%s)" % _item("mapValue", EDITOR))
+        _press(rig, "mapSet", EDITOR)
+        rig.wait_probe(own, {"toast-warn": "bell.wav"}, 10)
+        rig.wait_for(lambda: ["toast-warn", "bell.wav"] in rig.probe(SHOWN), 5, what="the file in its row")
+        assert rig.probe(TABLE + ".contentY") == at, "the table went from %s to %s" % (at, rig.probe(TABLE + ".contentY"))
+        rig.wait_probe("Sounds.standing('toast-warn')", "own", 20)
+        _keep(rig, "sounds-panel-set")
+        _press(rig, "mapDrop", EDITOR)
+        rig.wait_probe(own, {}, 10)
+        rig.wait_for(lambda: ["toast-warn", "toast-warn.wav"] in rig.probe(SHOWN), 5, what="its usual file back")
+        assert rig.probe(TABLE + ".contentY") == at, "the table went from %s to %s" % (at, rig.probe(TABLE + ".contentY"))
+        # stepped to with the arrows, a row comes into view
+        for row in (40, 7, len(names) - 1):
+            rig.probe("(e => { e.pick(%d); return true; })(%s)" % (row, EDITOR))
+            rig.wait_for(lambda: names[row] in [s[0] for s in rig.probe(SHOWN)], 5, what="row %d in view" % row)
+
+        # a map with no list of names to go by has only the rows it has
+        rig.probe("((e, t) => { t.contentY = 0; e.names = []; e.map = {a: '1', b: '2'}; return true; })(%s, %s)" % (EDITOR, TABLE))
+        rig.wait_probe(SHOWN, [["a", "1"], ["b", "2"]], 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_muted_sounds_are_picked_from_a_list(rig):
+    """The muted list offers every sound and the starts several share
+    (toast-…); typed, the box finds one, Enter adds it and clears the box,
+    and a start of no more than that is taken as it is."""
+    muted = "Config.sounds.muted"
+    box = _item("listOffered")
+    try:
+        _open(rig, "sounds", (1300, 900))
+        rig.wait_probe(box + " !== null", True, 10)
+        rows = rig.probe(box + ".rows.map(r => r.v)")
+        names = rig.probe("Sounds.names")
+        assert set(names) < set(rows) and {"toast-", "geiger-"} < set(rows) - set(names), rows
+        assert "osk-" not in rows, "a start only one sound has is offered"
+        _press(rig, "listOffered")
+        rig._wtype(["-s", "300", "-d", "30", "toast", "-s", "200", "-k", "Return", "-s", "300"])
+        rig.wait_probe(muted, ["toast-"], 10)
+        assert rig.probe(box + ".editText") == "" and "toast-" not in rig.probe(box + ".rows.map(r => r.v)")
+        assert rig.probe("['toast-error', 'toast-ok', 'tick'].map(n => Sounds.allowed(n))") == [False, False, True]
+        rig._wtype(["-d", "30", "tick", "-s", "200", "-k", "Return", "-s", "300"])
+        rig.wait_probe(muted, ["toast-", "tick"], 10)
+        _keep(rig, "sounds-muted")
+        # picked with the pointer, then ADD
+        rig.probe("(b => { b.activated(b.rows.findIndex(r => r.v === 'bell')); return true; })(%s)" % box)
+        _press(rig, "listAdd")
+        rig.wait_probe(muted, ["toast-", "tick", "bell"], 10)
+    finally:
+        _shut(rig)
+        rig.write_config({"sounds": {"muted": []}})
+        rig.wait_probe(muted, [], 10)
 
 
 def check_your_sounds_fits_a_narrow_window(rig):

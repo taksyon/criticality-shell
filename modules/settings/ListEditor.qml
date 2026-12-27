@@ -14,8 +14,10 @@ Item {
     id: root
 
     property var items: []
-    // what may be added; empty: anything typed
+    // what may be added; empty: anything typed. With `loose` they are only
+    // offered ({ v, l } as SetCombo has them), and anything typed will do
     property var options: []
+    property bool loose: false
     property bool ordered: true
     property bool numeric: false
     property real min: 0
@@ -24,7 +26,7 @@ Item {
     property bool locked: false
     signal picked(var items)
 
-    readonly property bool fixed: options.length > 0
+    readonly property bool fixed: options.length > 0 && !loose
     readonly property real rowHeight: Tokens.t(24)
 
     // (null: numbers are wanted and this is none, a minus sign alone)
@@ -36,7 +38,7 @@ Item {
     }
     function add(text: string): void {
         const v = cast(text);
-        if (text === "" || v === null || (fixed && items.includes(text)))
+        if (text === "" || v === null || ((fixed || loose) && items.includes(text)))
             return;
         picked([...items, v]);
         list.currentIndex = items.length;
@@ -228,11 +230,12 @@ Item {
             id: entry
 
             width: parent.width - addKey.width - tools.width - parent.spacing * 2
-            sourceComponent: root.fixed ? choice : typed
+            sourceComponent: root.fixed ? choice : root.loose ? offered : typed
         }
         SetButton {
             id: addKey
 
+            objectName: "listAdd"
             text: "Add"
             glyph: "add"
             enabled: !root.locked
@@ -240,6 +243,8 @@ Item {
             onClicked: {
                 if (root.fixed) {
                     root.add(entry.item.pending);
+                } else if (root.loose) {
+                    entry.item.give();
                 } else {
                     root.add(entry.item.text);
                     entry.item.text = "";
@@ -286,6 +291,29 @@ Item {
                 root.add(text);
                 text = "";
             }
+        }
+    }
+    Component {
+        id: offered
+
+        SetCombo {
+            property string pending: ""
+
+            function give(): void {
+                take();
+                root.add(pending);
+                pending = "";
+            }
+
+            objectName: "listOffered"
+            free: true
+            hint: root.hint
+            options: root.options.filter(o => !root.items.includes(o.v))
+            value: pending
+            enabled: !root.locked
+            onPicked: v => pending = v
+            // (Enter adds, as in the plain line)
+            onAccepted: give()
         }
     }
     Component {

@@ -189,6 +189,16 @@ Singleton {
         return !!own.directory && own.has(name);
     }
 
+    // the file it has with none chosen for it: the sounds directory's, else
+    // the shell's own by its name; "" for none. (Asking the directory reads
+    // the sound in, to stay: ask for what is on show, not for them all.)
+    function usual(name: string): string {
+        void made;
+        if (inDirectory(name))
+            return Config.sounds.directory.replace(/\/+$/, "") + "/" + name + ".wav";
+        return played.includes(name) ? name + ".wav" : "";
+    }
+
     // played to hear it, from the settings: muted names and the quiet
     // spell at start do not hold it back, the switch and the volume do
     function audition(name: string): void {
@@ -316,6 +326,23 @@ done
     // come by the hundred and you know what made them.
     property var heard: []
     readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-", "bar-", "frame-", "popout-", "map-", "osk-", "scram-guard-"]
+
+    // The sounds the shell plays that it has a file for (assets/sounds has
+    // one more, red-alert, which nothing plays). check_static holds the
+    // list to the files and the code.
+    readonly property var played: ["ack", "advisory", "alarm", "auth-fail", "auth-ok", "battery-critical", "battery-low", "bell", "charger-in", "charger-out", "copy", "dismiss", "door-close", "door-open", "door-slam", "drawer-in", "drawer-out", "drop", "flap", "freeze", "geiger-1", "geiger-2", "geiger-3", "glitch", "hold-charge", "hold-fire", "key-down", "key-up", "lamp-test", "lap", "lever-off", "lever-on", "lift", "lockout", "notify", "panel-in", "panel-out", "passkey", "peaking-boost", "power-balanced", "power-on", "power-saver", "rad-alert", "ram", "reset", "rod-in", "rod-scram", "scram", "servo", "shutter", "slide", "tab", "tape-play", "tape-seek", "tape-stop", "tick", "timer", "toast-error", "toast-info", "toast-ok", "toast-warn", "tray-in", "tray-out", "usb-in", "usb-out"]
+    // every sound there is to hear, by name: what the settings list
+    readonly property var names: played.concat(optional).sort()
+    // what sounds.muted can be given: each of them, and the start several
+    // share, for all of those
+    readonly property var mutable: {
+        const starts = names.filter(n => n.includes("-")).map(n => n.slice(0, n.indexOf("-") + 1));
+        const groups = starts.filter((s, i) => starts.indexOf(s) === i && starts.lastIndexOf(s) !== i);
+        return names.concat(groups).sort().map(n => ({
+                    v: n,
+                    l: n.endsWith("-") ? n + "…" : n
+                }));
+    }
 
     // The sounds only a folder of the user's own can hold: none is
     // bundled, and without a file each gives way to the shared one its

@@ -462,6 +462,7 @@ FocusScope {
                 width: Math.min(Tokens.t(460), parent.width)
                 items: Array.isArray(root.value) ? root.value : []
                 options: root.fd.opts ?? []
+                loose: root.fd.loose ?? false
                 ordered: root.fd.ordered ?? true
                 numeric: root.fd.kind === "ints"
                 min: root.fd.min ?? 0
@@ -486,6 +487,9 @@ FocusScope {
                 map: root.value !== null && typeof root.value === "object" ? root.value : ({})
                 keyLabel: root.fd.keyLabel
                 valueLabel: root.fd.valueLabel
+                names: root.fd.names ?? []
+                usual: root.fd.usual ?? null
+                without: root.fd.without ?? ""
                 json: !!root.fd.json
                 locked: root.locked
                 onPicked: map => root.set(map)

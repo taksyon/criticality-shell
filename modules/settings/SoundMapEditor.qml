@@ -11,8 +11,8 @@ import qs.components
 import qs.modules.tools
 
 // The settings window's Sounds › Your sounds page: every sound the shell
-// plays, a row each (SoundMapRow): its key (the files in assets/sounds, and
-// the names only a folder of your own can hold: Sounds.optional) and the
+// plays, a row each (SoundMapRow): its key (Sounds.names, those only a
+// folder of your own can hold among them) and the
 // file it plays now, both there to be changed. The file: another of the
 // shell's own by its name, or any sound file of yours (Config.sounds.own).
 // The key: the row's file goes to another sound. Either is asked about
@@ -25,8 +25,8 @@ Item {
     // the settings window's Store
     required property var store
 
-    // the sounds, and those of them the shell has a file of its own for
-    property var names: []
+    // the sounds, and the files the shell has of its own
+    readonly property var names: Sounds.names
     property var bundled: []
     readonly property var mapped: store.value("sounds.own") ?? ({})
     readonly property int ownCount: Object.keys(mapped).filter(k => names.includes(k)).length
@@ -73,13 +73,9 @@ Item {
         return Sounds.optional.includes(name) ? "NO FILE" : "BUNDLED";
     }
 
-    // the file the sound has with none chosen for it: the sounds
-    // directory's, else the shell's own by its name; "" for none
+    // the file the sound has with none chosen for it
     function usual(name: string): string {
-        void Sounds.made;
-        if (Sounds.inDirectory(name))
-            return Config.sounds.directory.replace(/\/+$/, "") + "/" + name + ".wav";
-        return bundled.includes(name) ? name + ".wav" : "";
+        return Sounds.usual(name);
     }
     // the file it plays now
     function playing(name: string): string {
@@ -212,10 +208,7 @@ Item {
         running: true
         command: ["sh", "-c", "cd \"$1\" && for f in *.wav; do echo \"${f%.wav}\"; done", "sh", Assets.dir + "/sounds"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                root.bundled = text.split("\n").filter(l => /^[a-z0-9][a-z0-9-]*$/.test(l));
-                root.names = root.bundled.concat(Sounds.optional).sort();
-            }
+            onStreamFinished: root.bundled = text.split("\n").filter(l => /^[a-z0-9][a-z0-9-]*$/.test(l))
         }
     }
 

@@ -5381,7 +5381,7 @@ are silent with animations off, as all of them are.
 ### Your own sounds, sound by sound
 
 Settings, SOUNDS, YOUR SOUNDS lists every sound the shell plays, a row
-each: its key (`toast-alarm`) and the file it plays now, already filled in.
+each: its key (`toast-error`) and the file it plays now, already filled in.
 Change either:
 
 - **The file.** Click it and type a path, or pick one of the shell's own
@@ -5400,11 +5400,18 @@ stands for the sound: BUNDLED, DIRECTORY (a file in `sounds.directory`),
 YOUR FILE, MAKING (its WAV is being made), CAN'T READ, or NO FILE (a name
 only you can give a sound to, above: a shared one plays in its place).
 
+The page beside it, PANEL SOUNDS, has the same sounds in short: under
+**Sound by sound** a table of them all with the file each plays, those with
+a file of yours lit. Click one, or type its name to find it, then type a
+file and SET; the bin puts its usual file back. **Muted sounds** offers
+their names too, and the starts several share: `toast-…` silences every
+toast.
+
 Any format ffmpeg reads will do: the first 30 seconds
 are made into a WAV under `$XDG_STATE_HOME/criticality/sounds-own`, made
 again only when the file or the choice changes, and that WAV wins over
 `sounds.directory` and the bundled sound. A choice is kept in shell.json
-as `sounds.own` (`{ "toast-alarm": "~/Music/klaxon.ogg", "bell":
+as `sounds.own` (`{ "toast-error": "~/Music/klaxon.ogg", "bell":
 "alarm.wav" }`) and can be
 undone like any setting. A file that can't be read leaves the bundled
 sound playing. As the shell starts, the WAVs made the last time stand

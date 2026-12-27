@@ -1136,7 +1136,7 @@ Singleton {
                 // instead of it. `~` works. Read when the shell starts.
                 property string directory: ""
                 // A sound file of your own for one sound, by the sound's name:
-                // `{ "toast-alarm": "~/Music/klaxon.ogg" }`. Any format ffmpeg
+                // `{ "toast-error": "~/Music/klaxon.ogg" }`. Any format ffmpeg
                 // reads; the first 30 seconds are made into a WAV under
                 // `$XDG_STATE_HOME/criticality/sounds-own`, again when the
                 // file changes. It wins over `directory` and the bundled

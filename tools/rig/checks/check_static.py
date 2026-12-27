@@ -174,6 +174,31 @@ def check_sounds_only_a_user_has():
     assert asked - have == listed, "asked for and not in Sounds.optional: %s; in it and asked for by nothing: %s" % (sorted(asked - have - listed), sorted(listed - asked))
 
 
+def check_the_sounds_listed_are_those_played():
+    """The settings list the shell's sounds by name (services/Sounds.qml,
+    `played`): each has a file in assets/sounds and is named somewhere in
+    the code, and every file there is in the list but those nothing plays."""
+    import re
+    unplayed = {"red-alert"}
+    have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
+    lists = re.compile(r"property var (?:played|optional|unremarkable): \[.*?\]")
+    listed, named = [], set()
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        if path.endswith("services/Sounds.qml"):
+            listed = re.findall(r"\"([a-z0-9-]+)\"", re.search(r"property var played: \[(.*?)\]", text).group(1))
+            text = lists.sub("", text)
+        named.update(re.findall(r"\"([a-z0-9-]+)\"", text))
+    # (made up as they are played: Sounds.toast(level), Sounds.count())
+    named.update("toast-" + level for level in ("info", "ok", "warn", "error"))
+    named.update("geiger-%d" % n for n in (1, 2, 3))
+    assert listed == sorted(set(listed)), "not in order, or one twice: %s" % listed
+    assert set(listed) == have - unplayed, "in assets/sounds and not in Sounds.played: %s; in it with no file: %s" % (sorted(have - unplayed - set(listed)), sorted(set(listed) - have))
+    assert not set(listed) - named, "listed, but nothing plays: %s" % sorted(set(listed) - named)
+    assert not unplayed & named, "played after all: %s" % sorted(unplayed & named)
+
+
 def check_release_tick_is_for_caps_that_travel():
     """key-up, played as a press is let go, is the sound of a cap coming
     back up: only a file that draws its key on a skirt (components/Key.qml,

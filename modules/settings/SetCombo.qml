@@ -18,6 +18,8 @@ T.ComboBox {
     property bool free: false
     // each row in its own face (a font list)
     property bool faces: false
+    // shown in the box while it is empty (`free`)
+    property string hint: ""
     signal picked(var value)
 
     readonly property var rows: options.map(o => o !== null && typeof o === "object" ? o : ({
@@ -147,6 +149,17 @@ T.ComboBox {
         font.pixelSize: Tokens.font.small
         renderType: Zoom.renderType(shown)
         clip: true
+
+        Txt {
+            visible: root.hint !== "" && shown.text === "" && shown.preeditText === ""
+            width: parent.width
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.hint
+            elide: Text.ElideRight
+            color: Colours.displayLabel
+            font.pixelSize: Tokens.font.small
+            font.italic: true
+        }
     }
 
     background: Rectangle {
