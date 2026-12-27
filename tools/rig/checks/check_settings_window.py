@@ -1,5 +1,7 @@
 # tools/rig/checks/check_settings_window.py
-"""The settings window's own parts: the table of every setting keeps its
+"""The settings window's own parts: its two trays, the menus and the search
+that slide out of keys in its header, the outline Hyprland is given of it
+and the size it opens at; the table of every setting keeps its
 tick, its filter and its title apart at any width; a tip stays up for as
 long as the pointer rests; the Your sounds page, every sound with the
 file it plays, where either is changed only after it is said what that does;
@@ -14,6 +16,7 @@ import time
 from rig import REPO
 
 TITLE = "Shell settings"
+WIN = "Zoom.open['settings']"
 RIG = {"group": "settings-window", "timeout": 180,
        "sway_config": ['for_window [title="^%s$"] floating enable, border none' % TITLE, "floating_maximum_size -1 x -1"]}
 
@@ -93,11 +96,273 @@ def check_a_change_is_kept_though_the_window_shuts_at_once(rig):
         rig.write_config({"bar": {"clickToOpen": False}})
 
 
+# ---- the plate and its trays -------------------------------------------
+
+def _state(rig):
+    """The window's parts: which trays are out and how far, the plate's
+    box, and which trays there is room for."""
+    return rig.probe("""(w => { const p = w.shapePlate.parent, l = w.shapeTrays[0], r = w.shapeTrays[1];
+        return {left: l.slid, right: r.slid, plate: [p.x, p.y, p.width, p.height], both: w.shows.both, one: w.shows.one,
+                room: [l.room, r.room], stage: [w.zoomStage.width, w.zoomStage.height], margin: w.shows.margin}; })(%s)""" % WIN)
+
+
+def _trays(rig, left, right):
+    rig.wait_probe("%s.shapeTrays.map(t => t.slid)" % WIN, [left, right], 5)
+    return _state(rig)
+
+
+def _afloat(rig, section="appearance", size=(0, 0)):
+    """The window with the plugin taken as there, and as Hyprland lists it:
+    floating. (0, 0): at the size it opens at by itself."""
+    rig.probe("Hypr.shapeLoaded = true")
+    rect = _open(rig, section, size)
+    mine = [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["title"] == TITLE and c["pid"] == rig.shell_pid()]
+    address = mine[0]["address"] if mine else rig.ctl("client", 2, "org.quickshell", TITLE, rig.shell_pid())
+    address = address if address.startswith("0x") else "0x" + address
+    rig.ctl("float", address, "on")
+    rig.wait_probe("(() => { Hypr.shapeLoaded = true; return %s.shape.active && %s.shape.afloat; })()" % (WIN, WIN), True, 10)
+    return rect, address
+
+
+def check_the_trays_slide_out_of_the_plate(rig):
+    """The keys at the plate's top corners, and F8 and F9, send the section
+    tabs and the details in and out. As a rectangle (no plugin) the plate
+    fills the window and gives each its room; a page that is another
+    window's pane has no details; and the window coming back after a
+    restart has them as they were."""
+    mark = rig.mark()
+    try:
+        rect = _open(rig, "appearance", (1300, 800))
+        both = _trays(rig, 1, 1)
+        x, y, w, h = both["plate"]
+        m = both["margin"]
+        assert both["both"] and abs(x - m - both["room"][0]) <= 1 and abs(x + w + both["room"][1] + m - rect[2]) <= 1, both
+        tray = _box(rig, "settingsTabTray")
+        assert tray[1] > y + 20 and tray[1] + tray[3] < y + h - 20, "the tray is as tall as the plate: %s, %s" % (tray, both)
+        _press(rig, "settingsTabKey")
+        alone = _trays(rig, 0, 1)
+        assert abs(alone["plate"][0] - m) <= 1 and abs(alone["plate"][2] - w - both["room"][0]) <= 1, (both, alone)
+        assert _box(rig, "settingsTabTray") is None
+        _press(rig, "settingsInfoKey")
+        none = _trays(rig, 0, 0)
+        assert abs(none["plate"][2] - (rect[2] - 2 * m)) <= 1, none
+        assert rig.probe("(d => [d.leaves().tabs, d.leaves().details])(%s.shows)" % WIN) == [False, False]
+        rig.key_until("F8", lambda: _state(rig)["left"] == 1, what="the tabs out by F8")
+        rig.key_until("F9", lambda: _state(rig)["right"] == 1, what="the details out by F9")
+        assert _state(rig)["plate"] == both["plate"], (both, _state(rig))
+        rig.ipc("settings", "section", "network")
+        _trays(rig, 1, 0)
+        rig.key("F9")
+        rig.settle(0.4)
+        _trays(rig, 1, 0)
+        rig.ipc("settings", "section", "bar")
+        _trays(rig, 1, 1)
+        rig.probe("(d => { d.takes(Object.assign(d.leaves(), { tabs: false, details: true })); return true; })(%s.shows)" % WIN)
+        _trays(rig, 0, 1)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_one_tray_at_a_time_in_a_narrow_window(rig):
+    """With no room for both trays beside the plate one is out at a time:
+    the other's key puts it away and again brings it back; with room for
+    none both start in, and picking a section puts the tabs away again."""
+    mark = rig.mark()
+    try:
+        _open(rig, "bar", (760, 700))
+        s = _trays(rig, 1, 0)
+        assert s["one"] and not s["both"], s
+        _press(rig, "settingsInfoKey")
+        _trays(rig, 0, 1)
+        _press(rig, "settingsInfoKey")
+        _trays(rig, 1, 0)
+        _press(rig, "settingsTabKey")
+        _trays(rig, 0, 0)
+        _shut(rig)
+        _open(rig, "bar", (560, 700))
+        s = _trays(rig, 0, 0)
+        assert not s["one"], s
+        _press(rig, "settingsTabKey")
+        _trays(rig, 1, 0)
+        _keep(rig, "settings-560-tabs")
+        rig.probe("(%s.shows.pick(3), true)" % WIN)
+        _trays(rig, 0, 0)
+        assert rig.probe(WIN + ".shows.here.id") == "alarms"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_the_menus_and_the_search_slide_out_of_their_keys(rig):
+    """The menu key sends the menus and the tools out to its right, the
+    magnifier the search box to its left; both in, neither is there, and
+    the menus' shortcuts work all the same. A row taken puts the menus
+    away. Ctrl+F brings the search out with the keyboard; Escape clears it,
+    then puts it away; its cross does both. Too narrow for both, the menus
+    stand in for the search, which keeps what was typed."""
+    mark = rig.mark()
+    query = WIN + ".shows.query"
+    try:
+        rect = _open(rig, "appearance", (1300, 800))
+        key, glass = _box(rig, "settingsMenuKey"), _box(rig, "settingsFindKey")
+        assert _box(rig, "settingsMenus") is None and _box(rig, "settingsFinder") is None
+        rig.click(round(rect[0] + key[0] + key[2] / 2), round(rect[1] + key[1] + key[3] / 2))
+        rig.settle(0.6)
+        menus = _box(rig, "settingsMenus")
+        assert menus and menus[0] >= key[0] + key[2] and menus[2] > 300 and menus[0] + menus[2] < glass[0], (key, menus, glass)
+        assert _box(rig, "settingsUndo"), "no undo beside the menus"
+        # a row of a menu: every setting in one table
+        for text in ("View", "All settings"):
+            top = "%s.zoomStage" % WIN if text == "View" else "%s.contentItem.Window.window.contentItem" % WIN
+            at = rig.wait_for(lambda: rig.probe("root.spot(root.find(%s, 'text', %s, i => i.visible))" % (top, json.dumps(text))) if text == "View"
+                              else rig.probe("(m => m ? root.spot(m) : null)((top => { const hits = []; const walk = i => { if (!i || !i.visible) return; if (i.text === 'All settings' && i.subMenu !== undefined) hits.push(i); for (const c of i.children) walk(c); }; walk(top); return hits[0] ?? null; })(%s))" % top), 5, what=text)
+            rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
+            rig.settle(0.3)
+        rig.wait_probe(WIN + ".shows.all", True, 5)
+        rig.wait_for(lambda: _box(rig, "settingsMenus") is None, 5, what="the menus put away once a row is taken")
+        # in, their shortcuts work
+        rig.key_until("alt+2", lambda: rig.probe("%s.shows.here?.id ?? ''" % WIN) == "bar", what="Alt+2")
+        # the search
+        rig.key_until("ctrl+f", lambda: _box(rig, "settingsFinder") is not None, what="Ctrl+F")
+        rig.settle(0.5)
+        field = _box(rig, "settingsFinder")
+        assert field[0] + field[2] <= glass[0] and field[2] > 200, (field, glass)
+        rig.type("scheme")
+        rig.wait_probe(query, "scheme", 5)
+        rig.key("Escape")
+        rig.wait_probe(query, "", 5)
+        assert _box(rig, "settingsFinder"), "one Escape put the search away with something in it"
+        rig.key("Escape")
+        rig.wait_for(lambda: _box(rig, "settingsFinder") is None, 5, what="the search put away")
+        _press(rig, "settingsFindKey")
+        rig.settle(0.4)
+        rig.type("font")
+        rig.wait_probe(query, "font", 5)
+        _press(rig, "settingsSearchClear")
+        rig.wait_for(lambda: _box(rig, "settingsFinder") is None, 5, what="the search put away by its cross")
+        assert rig.probe(query) == ""
+        _shut(rig)
+        # no room for both
+        _open(rig, "appearance", (760, 700))
+        _press(rig, "settingsFindKey")
+        rig.settle(0.4)
+        rig.type("scheme")
+        rig.wait_probe(query, "scheme", 5)
+        _press(rig, "settingsMenuKey")
+        rig.settle(0.5)
+        assert _box(rig, "settingsFinder") is None and _box(rig, "settingsMenus")[2] > 150 and rig.probe(query) == "scheme"
+        _press(rig, "settingsMenuKey")
+        rig.settle(0.5)
+        assert _box(rig, "settingsMenus") is None and _box(rig, "settingsFinder")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def _far(spec, w, h):
+    """The points of an outline's polygon in a window of that size."""
+    assert spec.startswith("poly:"), spec
+    pts = []
+    for p in spec[len("poly:"):].split(" nodraw")[0].split(","):
+        x, y = p.split(" ")
+        pts.append(tuple(a - float(v[1:]) if v.startswith("-") else float(v) for v, a in ((x, w), (y, h))))
+    return pts
+
+
+def check_the_outline_is_the_plate_and_its_trays(rig):
+    """With hyprshapes, floating: the window has clear room for both trays,
+    so the plate stays put as they slide; Hyprland is given the plate and
+    the trays that are out as one polygon, with no border of the plugin's
+    unless the darkroom has one; a pinch is cut to it; and it is clear from
+    the first, before Hyprland has listed it."""
+    mark = rig.mark()
+    try:
+        rig.probe("Hypr.shapeLoaded = true")
+        rig.ctl("shapes", "on", 0)
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rect, address = _afloat(rig)
+        w, h = rig.probe("[%s.width, %s.height]" % (WIN, WIN))
+        s = _trays(rig, 1, 1)
+        x, y, pw, ph = s["plate"]
+        assert rig.probe(WIN + ".color.a") == 0
+        spec = rig.probe(WIN + ".shape.spec")
+        assert spec.endswith(" nodraw"), spec
+        pts = _far(spec, w, h)
+        boxes = [_box(rig, n) for n in ("settingsTabTray", "settingsInfoTray")]
+        assert len(pts) > 24 and len(pts) <= 64, pts
+        assert abs(min(p[0] for p in pts) - boxes[0][0]) < 0.1 and abs(max(p[0] for p in pts) - boxes[1][0] - boxes[1][2]) < 0.1, (pts, boxes)
+        assert abs(min(p[1] for p in pts) - y) < 0.1 and abs(max(p[1] for p in pts) - y - ph) < 0.1, (pts, s)
+        sent = lambda: [e for e in json.loads(rig.ctl("evals")) if 'hl.plugin.hyprshapes.set("address:%s"' % address in e]
+        rig.wait_for(lambda: sent() and spec in sent()[-1], 5, what="the outline sent")
+        # in: the plate alone, where it was, and one word of it
+        n = len(sent())
+        rig.probe("(d => { d.tabbed = false; d.details = false; return true; })(%s.shows)" % WIN)
+        s2 = _trays(rig, 0, 0)
+        assert s2["plate"] == s["plate"], (s, s2)
+        rig.wait_for(lambda: len(_far(rig.probe(WIN + ".shape.spec"), w, h)) == 6, 5, what="the plate's outline alone")
+        cut = rig.probe("%s.shapePlate.tl" % WIN)
+        want = [(x, y + cut), (x + cut, y), (x + pw, y), (x + pw, y + ph - cut), (x + pw - cut, y + ph), (x, y + ph)]
+        pts = _far(rig.probe(WIN + ".shape.spec"), w, h)
+        assert all(abs(a - b) < 0.1 for p, q in zip(pts, want) for a, b in zip(p, q)), (pts, want)
+        rig.wait_for(lambda: len(sent()) > n, 5, what="the plate's outline sent")
+        rig.settle(0.4)
+        assert len(sent()) == n + 1, "sent %d times for one slide" % (len(sent()) - n)
+        # the darkroom's border is this window's too
+        rig.probe("Config.windows.shapes.darkroomBorder = true")
+        rig.wait_for(lambda: not rig.probe(WIN + ".shape.spec").endswith("nodraw"), 5, what="an outline with a border")
+        rig.probe("Config.windows.shapes.darkroomBorder = false")
+        # magnified, the picture is cut to the outline
+        assert rig.probe("%s.lens.outline.length" % WIN) == 6
+        rig.probe("(%s.lens.by(1.5, Qt.point(500, 300)), true)" % WIN)
+        rig.settle(0.3)
+        assert rig.probe("[%s.lens.power, %s.lens.port.x, %s.shape.spec.split(',').length]" % (WIN, WIN, WIN)) == [1.5, 0, 6]
+        _keep(rig, "settings-pinch-shaped")
+        rig.probe("(%s.lens.reset(), true)" % WIN)
+        # taken as a tile the plate fills it, and gives the trays its room
+        rig.ctl("float", address, "off")
+        rig.wait_for(lambda: abs(_state(rig)["plate"][2] - (w - 2 * s["margin"])) <= 1, 5, what="the plate as wide as its tile")
+        rig.ctl("float", address, "on")
+        rig.wait_for(lambda: _state(rig)["plate"] == s["plate"], 5, what="the plate as it was, afloat")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ctl("shapes", "off")
+        _shut(rig)
+        rig.probe("Hypr.shapeLoaded = false")
+
+
+def check_it_opens_with_room_for_its_trays(rig):
+    """settings.size is the plate's share of the screen, and the trays have
+    their room beside it; a size kept that is too narrow for the window as
+    it is now (one from before it had trays) is not used; and with the
+    plugin it is laid out for its trays and clear from its first picture,
+    before Hyprland lists it."""
+    try:
+        rig.ctl("shapes", "on", 0)
+        rig.probe("Hypr.shapeLoaded = true")
+        screen = rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]")
+        share = rig.probe("Config.settings.size") ** 0.5
+        for kept in ((0, 0), (900, 562)):
+            rig.probe("Hypr.shapeLoaded = true")
+            rect = _open(rig, "bar", kept)
+            s = _state(rig)
+            if kept == (0, 0):
+                # (not listed by the fake Hyprland yet, in the first check of a rig)
+                assert rig.probe("%s.seeThrough && %s.shape.afloat && %s.color.a === 0" % (WIN, WIN, WIN)) is True
+            assert abs(s["plate"][2] - screen[0] * share) <= 1 and abs(s["plate"][3] - screen[1] * share) <= 1, (kept, s, rect)
+            assert s["both"] and s["left"] == s["right"] == 1, s
+            _shut(rig)
+    finally:
+        rig.ctl("shapes", "off")
+        rig.probe("Hypr.shapeLoaded = false")
+        rig.probe("Windows.forget('')")
+
+
 def check_table_tools_reflow(rig):
     """"Only what is off its default" and the filter beside it stand clear
     of the title and of each other, and inside the window, from a wide
-    window to the narrowest, at text scale 1 and 1.2: beside the title
-    where there is room, else under it."""
+    window to the narrowest, at text scale 1 and 1.2: side by side under
+    the title where there is room, else a row each."""
     mark = rig.mark()
     rows = set()
     try:
@@ -106,6 +371,9 @@ def check_table_tools_reflow(rig):
                 rect = _open(rig, "all", size, scale)
                 what = "%s (given %s) at text scale %s" % (size, rect[2:], scale)
                 rig.wait_for(lambda: _box(rig, "tableChangedOnly"), 5, what="the table's tick")
+                if size[0] == 620:
+                    # (the narrowest: a tray out beside it)
+                    rig.probe("(%s.shows.turn('tabs'), true)" % WIN)
                 rig.settle(0.3)
                 got = {n: _box(rig, n) for n in ("tableCount", "tableChangedOnly", "tableFilter")}
                 assert all(got.values()), (what, got)
@@ -119,10 +387,11 @@ def check_table_tools_reflow(rig):
                         assert _apart(got[a], got[b]), "%s: %s lies over %s: %s" % (what, a, b, got)
                 for n, b in got.items():
                     assert b[0] >= 0 and b[0] + b[2] <= rect[2] + 0.5, "%s: %s runs out of the window: %s" % (what, n, b)
-                rows.add(got["tableChangedOnly"][1] > got["tableCount"][1] + got["tableCount"][3] - 1)
+                assert got["tableChangedOnly"][1] >= got["tableCount"][1] + got["tableCount"][3], (what, got)
+                rows.add(got["tableFilter"][1] >= got["tableChangedOnly"][1] + got["tableChangedOnly"][3])
                 _keep(rig, "settings-all-%dx%d-%s" % (size[0], size[1], scale))
                 _shut(rig)
-        assert rows == {True, False}, "never both beside the title and under it: %s" % rows
+        assert rows == {True, False}, "never both side by side and a row each: %s" % rows
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig) if rig.probe(TOP + " !== null") else None

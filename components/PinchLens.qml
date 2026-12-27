@@ -1,6 +1,7 @@
 // components/PinchLens.qml
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.config
 import qs.services
 
@@ -15,7 +16,9 @@ import qs.services
 // `port` is what of the window the picture may fill: all of it, or the
 // plate's own place where Hyprland draws the window in its plate's shape.
 // The picture is then cut to that plate and its rim drawn over it, so
-// the window's outline stays as it was.
+// the window's outline stays as it was. A plate with trays out of its sides
+// is no rectangle: the picture then fills the window and is cut to the
+// whole `outline`, over the window's colour.
 // A plate of the frame has one too (`framed`: the assistant's), over what
 // is on it: the plate stays as it is, and the picture is cut to the lens.
 Item {
@@ -38,7 +41,10 @@ Item {
     // the colour and weight of its rim
     property color rim: "transparent"
     property real rimWidth: 0
-    readonly property rect port: plate ? Qt.rect(plate.x, plate.y, plate.width, plate.height) : Qt.rect(0, 0, width, height)
+    // the outline of the plate and its trays, its points in the window
+    // ([]: no trays, the plate alone)
+    property var outline: []
+    readonly property rect port: plate && outline.length === 0 ? Qt.rect(plate.x, plate.y, plate.width, plate.height) : Qt.rect(0, 0, width, height)
     // how much of the magnified picture is off the port's left and top
     property real panX: 0
     property real panY: 0
@@ -90,6 +96,35 @@ Item {
     Component.onDestruction: if (on)
         count(-1)
 
+    // the outline, closed, as a line or filled
+    component Outline: Shape {
+        id: sheet
+
+        property color fill: "transparent"
+        property color line: "transparent"
+        property real lineWidth: 0
+
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            fillColor: sheet.fill
+            strokeColor: sheet.line
+            strokeWidth: sheet.lineWidth > 0 ? sheet.lineWidth : -1
+            joinStyle: ShapePath.MiterJoin
+
+            PathPolyline {
+                path: lens.outline.length > 0 ? lens.outline.concat([lens.outline[0]]) : []
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: glass.layer.enabled && lens.outline.length > 0
+        sourceComponent: Outline {
+            fill: Colours.base
+        }
+    }
     Item {
         id: glass
 
@@ -110,7 +145,19 @@ Item {
         visible: false
         active: glass.layer.enabled
         layer.enabled: active
-        sourceComponent: Item {
+        sourceComponent: lens.outline.length > 0 ? whole : alone
+    }
+    Component {
+        id: whole
+
+        Outline {
+            fill: "white"
+        }
+    }
+    Component {
+        id: alone
+
+        Item {
             CutBox {
                 x: lens.port.x
                 y: lens.port.y
@@ -125,8 +172,16 @@ Item {
             }
         }
     }
+    Loader {
+        anchors.fill: parent
+        active: glass.layer.enabled && lens.outline.length > 0
+        sourceComponent: Outline {
+            line: lens.rim
+            lineWidth: lens.rimWidth
+        }
+    }
     CutBox {
-        visible: glass.layer.enabled
+        visible: glass.layer.enabled && lens.outline.length === 0
         x: lens.port.x
         y: lens.port.y
         width: lens.port.width

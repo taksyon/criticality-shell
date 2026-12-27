@@ -453,7 +453,8 @@ def check_shell_windows_tile(rig):
     with it off. Hyprland is told by rules made over `hyprctl eval` (the
     fake does not run them: the text is held here, and that it was sent),
     as the shell starts and again as the setting changes, and the windows
-    open as it changes are tiled or floated to match."""
+    open as it changes are tiled or floated to match, but the ones that
+    always float (the darkroom, the file picker, the settings)."""
     def said(since=0):
         """The layout evals among those the fake was sent after `since`."""
         return [x for x in json.loads(rig.ctl("evals"))[since:] if "criticalityTiles" in x]
@@ -469,8 +470,10 @@ def check_shell_windows_tile(rig):
                 'float = true, center = true }); '
                 '_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { %s, title = "^(File picker( [0-9]+)?)$" }, '
                 'float = true, center = true }); '
+                '_G.criticalitySettingsFloats = _G.criticalitySettingsFloats or hl.window_rule({ match = { %s, title = "^(Shell settings)$" }, '
+                'float = true, center = true }); '
                 # (the stand-ins of a restart have the last word)
-                'if _G.criticalityStandIns then _G.criticalityStandIns.expect() end' % (shell, shell))
+                'if _G.criticalityStandIns then _G.criticalityStandIns.expect() end' % (shell, shell, shell))
     on = tiles + "_G.criticalityTiles:set_enabled(%s); if _G.criticalityFloats then _G.criticalityFloats:set_enabled(%s) end; " + darkroom
     assert lua == on % ("true", "false"), lua
     # Hyprland has been told since the shell started: nothing before this
@@ -482,12 +485,19 @@ def check_shell_windows_tile(rig):
     assert rig.probe("Hypr.relayRequest('abc', true, false)") == "settiled address:0xabc"
     assert rig.probe("Hypr.relayRequest('0xabc', false, false)") == "setfloating address:0xabc"
     _go(rig, 1)
+    title = "Spent fuel pool"
+    rig.ipc("storage", "open", "")
+    rig.wait_probe("Storage.open", True)
     rig.ipc("settings", "open")
     rig.wait_probe("ShellState.settingsOpen", True)
-    address = None
+    address = settings = None
     try:
-        address = _settings_client(rig, 1)
-        floating = "Hypr.shellToplevel(ShellState.settingsTitle)?.lastIpcObject?.floating ?? null"
+        address = _client(rig, title, 1)
+        # (listed floating and never told: every "nothing sent" and "one
+        # dispatch" below is said of it too)
+        settings = _settings_client(rig, 1)
+        rig.ctl("float", settings, "on")
+        floating = "Hypr.shellToplevel('%s')?.lastIpcObject?.floating ?? null" % title
         a = 'window = "address:%s"' % address
         # (the fake lists a new window floating: Hyprland would have tiled it)
         rig.ctl("float", address, "on")
@@ -518,24 +528,34 @@ def check_shell_windows_tile(rig):
         rig.wait_probe(floating, True)
     finally:
         rig.probe("Config.windows.tile = true")
+        rig.ipc("storage", "close")
         rig.ipc("settings", "close")
         rig.wait_probe("ShellState.settingsOpen", False)
-        if address:
-            _park(rig, address, 5)
+        rig.wait_probe("Storage.open", False)
+        for w in (address, settings):
+            if w:
+                _park(rig, w, 5)
         rig.probe("Windows.forget('')")
 
 
 def _settings_client(rig, ws):
-    """The settings window as the fake Hyprland lists it, on workspace
+    """The settings window as the fake Hyprland lists it."""
+    assert rig.probe("ShellState.settingsTitle") == SETTINGS
+    return _client(rig, SETTINGS, ws)
+
+
+def _client(rig, title, ws):
+    """A window of the shell's as the fake Hyprland lists it, on workspace
     `ws`: its address. The fake has no way to take a window away, so one
     left by an earlier run is used again."""
     pid = rig.probe("Quickshell.processId")
-    rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == SETTINGS], 15, what="the settings window")
-    mine = [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["title"] == SETTINGS and c["pid"] == pid]
-    address = mine[0]["address"] if mine else rig.ctl("client", ws, "org.quickshell", SETTINGS, pid)
+    rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == title], 15, what='the window "%s"' % title)
+    mine = [c for c in json.loads(rig.hyprctl("clients", "-j")) if c["title"] == title and c["pid"] == pid]
+    address = mine[0]["address"] if mine else rig.ctl("client", ws, "org.quickshell", title, pid)
     _park(rig, address, ws)
-    rig.wait_probe("Hypr.shellToplevel(ShellState.settingsTitle)?.workspace?.name ?? null", str(ws))
-    assert rig.probe("Hypr.shellToplevel(ShellState.settingsTitle).address") == address[2:]
+    known = "Hypr.shellToplevel(%s)" % json.dumps(title)
+    rig.wait_probe(known + "?.workspace?.name ?? null", str(ws))
+    assert rig.probe(known + ".address") == address[2:]
     return address
 
 

@@ -323,7 +323,8 @@ Singleton {
     // "Exposure", plates on a see-through window the size of the screen)
     // floats either way, by a third rule made after the tiling one so
     // that it wins; so does the file picker, which is a question over
-    // what asked it. The coming-back rule (comeBackRule) is made later
+    // what asked it, and the settings window, whose trays slide out into
+    // clear room beside its plate. The coming-back rule (comeBackRule) is made later
     // still, so a window left floating comes back floating and one left
     // tiled comes back tiled whatever this says; and the stand-ins of a
     // restart (hypr/standins/), if any, make theirs again after it. Again
@@ -336,6 +337,7 @@ Singleton {
             + `if _G.criticalityFloats then _G.criticalityFloats:set_enabled(${!tile}) end; `
             + `_G.criticalityDarkroomFloats = _G.criticalityDarkroomFloats or hl.window_rule({ match = { ${shell}, title = "^(Exposure)$" }, float = true, center = true }); `
             + `_G.criticalityPickerFloats = _G.criticalityPickerFloats or hl.window_rule({ match = { ${shell}, title = "^(File picker( [0-9]+)?)$" }, float = true, center = true }); `
+            + `_G.criticalitySettingsFloats = _G.criticalitySettingsFloats or hl.window_rule({ match = { ${shell}, title = "^(Shell settings)$" }, float = true, center = true }); `
             + `if _G.criticalityStandIns then _G.criticalityStandIns.expect() end`;
     }
 
@@ -357,15 +359,16 @@ Singleton {
 
     // The setting changed: the shell's windows open now are tiled or
     // floated to match, as the rule does for the ones that open from now
-    // on (the darkroom and the file picker aside). Floated, one comes up at the size it last
-    // floated at, which is the size the shell keeps for it.
+    // on (the ones that always float aside). Floated, one comes up at the
+    // size it last floated at, which is the size the shell keeps for it.
+    readonly property var alwaysFloats: /^(Exposure|Shell settings|File picker( \d+)?)$/
     function relayWindows(): void {
         if (!available)
             return;
         const tile = Config.windows.tile;
         for (const t of Hyprland.toplevels.values) {
             const o = t.lastIpcObject;
-            if (!o || o.class !== "org.quickshell" || !ours(o.pid ?? Quickshell.processId) || t.title === "Exposure" || /^File picker( \d+)?$/.test(t.title) || o.floating === !tile)
+            if (!o || o.class !== "org.quickshell" || !ours(o.pid ?? Quickshell.processId) || alwaysFloats.test(t.title) || o.floating === !tile)
                 continue;
             dispatch(relayRequest(t.address, tile, Hyprland.usingLua));
         }

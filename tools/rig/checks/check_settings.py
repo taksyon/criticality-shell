@@ -26,14 +26,12 @@ BUG_STALE = "services/ShellJson.qml putAll works from a text of shell.json it re
 # top-level keys these checks add to shell.json and take out again
 JUNK = ("zzRig", "zzOutside")
 
-# The settings window, tiled by sway on the default 1800x1125 screen: where
-# two of its controls are, from the window's top left corner. The window
-# is not reachable through the probe (it is not a singleton), so the
-# pointer is the only way to its own Store.
+# The settings window, tiled by sway: its own Store is worked by the
+# pointer, as you would, on the controls where they stand.
 WINDOW_TITLE = "Shell settings"
-UNDO_BUTTON = (24, 44)
+WINDOW = "Zoom.open['settings']"
 # the bar section's first page: the switch of "Click to open panels"
-CLICK_TO_OPEN_SWITCH = (463, 265)
+CLICK_TO_OPEN_SWITCH = "root.find(%s.shows.rows['bar.clickToOpen'], 'objectName', 'fieldControl')" % WINDOW
 
 # IPC targets of the QML that docs/crit-shell.txt does not list: the rig's
 # own probe (modules/rig/RigProbe.qml), not in a normal session, and the
@@ -258,17 +256,20 @@ def settings_window(rig):
 def wait_drawn(rig, timeout=20):
     """Until the settings window has drawn the row of the switch and it
     stands still (the first opening on a new shell takes a while); the
-    window's rect then. Only that row is looked at: a toast over the
-    window's foot keeps moving."""
+    window's rect then, and where the switch is on the screen. Only that
+    row is looked at: a toast over the window's foot keeps moving."""
     last = [None]
 
     def still():
         rect = settings_window(rig)
-        img = rig.image((rect[0] + CLICK_TO_OPEN_SWITCH[0] - 200, rect[1] + CLICK_TO_OPEN_SWITCH[1] - 20, 300, 40))
+        at = rig.probe("(i => { if (!i) return null; const p = i.mapToItem(null, 12, i.height / 2); return [p.x, p.y]; })(%s)" % CLICK_TO_OPEN_SWITCH)
+        assert at, "no row for the switch yet"
+        x, y = round(rect[0] + at[0]), round(rect[1] + at[1])
+        img = rig.image((x - 160, y - 20, 300, 40))
         was, last[0] = last[0], img
         assert len(img.colours(40)) >= 8, "the row is blank"
         assert was is not None and img.diff(was) == 0, "the row is still changing"
-        return rect
+        return rect, x, y
     return rig.wait_for(still, timeout, interval=0.5, what="the settings window to be drawn")
 
 
@@ -637,8 +638,6 @@ def check_window_change_is_written(rig):
     """A switch clicked in the settings window is written to shell.json with
     nothing else changed (keys the shell does not know stay), the shell
     follows, and Undo puts it back."""
-    if tuple(rig.size) != (1800, 1125) or rig.scale != 1:
-        raise Skip("the control positions are for the 1800x1125 screen at scale 1")
     text = file_text(rig)
     mark = rig.mark()
     try:
@@ -648,8 +647,8 @@ def check_window_change_is_written(rig):
         assert before["bar"]["clickToOpen"] is False and rig.probe("Config.bar.clickToOpen") is False
         rig.ipc("settings", "section", "bar")
         rig.wait_probe("ShellState.settingsOpen", True)
-        x, y, _w, _h = wait_drawn(rig)
-        rig.click(x + CLICK_TO_OPEN_SWITCH[0], y + CLICK_TO_OPEN_SWITCH[1])
+        rect, x, y = wait_drawn(rig)
+        rig.click(x, y)
         rig.wait_for(lambda: rig.read_config()["bar"]["clickToOpen"] is True, 10, what="bar.clickToOpen true in shell.json after the click on its switch")
         rig.wait_probe("Config.bar.clickToOpen", True, 10)
         after = rig.read_config()
@@ -659,8 +658,11 @@ def check_window_change_is_written(rig):
         assert json.dumps(after) == json.dumps(expected), "the keys were put in another order"
         written = file_text(rig)
         assert written.startswith('{\n    "') and written.endswith("}\n"), "not written as four-space JSON"
-        # Undo, the toolbar's first button
-        rig.click(x + UNDO_BUTTON[0], y + UNDO_BUTTON[1])
+        # Undo, the first of the tools beside the menus, out of their key
+        for name in ("settingsMenuKey", "settingsUndo"):
+            at = rig.wait_for(lambda: rig.spot("objectName", name, top=WINDOW + ".zoomStage"), 5, what=name)
+            rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
+            rig.settle(0.6)
         rig.wait_for(lambda: rig.read_config()["bar"]["clickToOpen"] is False, 10, what="bar.clickToOpen false again after Undo")
         rig.wait_probe("Config.bar.clickToOpen", False, 10)
         assert json.dumps(rig.read_config()) == json.dumps(before), "Undo did not leave the file as it was"

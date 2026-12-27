@@ -911,7 +911,10 @@ def desk():
         find(DESK[key], wait=40)
         time.sleep(1)
 
-    term("One"); open_("files"); open_("settings"); term("Two"); open_("sysmon")
+    term("One"); open_("files"); open_("settings")
+    # (it floats as it opens: a tile of it, which is then left one)
+    dsp(f'window.float({{ window = {addr(DESK["settings"])}, action = "disable" }})')
+    term("Two"); open_("sysmon")
     dsp('focus({ workspace = "3" })')
     open_("units"); term("Three")
     dsp('focus({ workspace = "1" })')
@@ -995,7 +998,7 @@ def s_real_key():
     r = restart_desk("key", lambda: machine.succeed("ydotool key 29:1 125:1 56:1 19:1 19:0 56:0 125:0 29:0"))
     stood("key", r)
     # what a tile floats at is as it was: its own, not the tile's
-    # (settings never floated: the size it asked for, which the shell keeps)
+    # (settings': the size it opened at, which the shell keeps)
     kept = json.loads(alice("cat /tmp/criticality-window-settings"))
     dsp(f'window.float({{ window = {addr(DESK["settings"])}, action = "enable" }})'); time.sleep(1)
     size = find(DESK["settings"])["size"]

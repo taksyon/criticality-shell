@@ -984,43 +984,6 @@ Scope {
                 outlineAddress = on ? address : "";
             }
 
-            // The part of a tray's outline outside the plate's side: its
-            // points from the frame out and back (a chain, without the
-            // closing edge along the frame, which is inside the plate), cut
-            // where it crosses the side. `out(p)` is how far a point is
-            // past the side; a tray half out can cross it more than once
-            // (at its notch), so the parts come back in order, each from
-            // the side and back to it.
-            function trayRuns(chain: var, out: var): var {
-                const runs = [];
-                let run = null;
-                for (let i = 0; i < chain.length; i++) {
-                    const p = chain[i], d = out(p);
-                    if (i > 0) {
-                        const q = chain[i - 1], e = out(q);
-                        if ((e > 0) !== (d > 0)) {
-                            const t = e / (e - d);
-                            const x = Qt.point(q.x + (p.x - q.x) * t, q.y + (p.y - q.y) * t);
-                            if (run) {
-                                run.push(x);
-                                runs.push(run);
-                                run = null;
-                            } else {
-                                run = [x];
-                            }
-                        }
-                    }
-                    if (d > 0) {
-                        if (!run)
-                            run = [];
-                        run.push(p);
-                    }
-                }
-                if (run)
-                    runs.push(run);
-                return runs;
-            }
-
             // the plugin's spec for the plates and what stands clear of them
             function outlineSpec(): string {
                 const fallback = "input";
@@ -1028,7 +991,6 @@ Scope {
                 const ph = Math.min(plate.height, height - plate.y);
                 if (arrive.active || pw <= 0 || ph <= 0)
                     return fallback;
-                const tl = plateFace.tl, tr = plateFace.tr, br = plateFace.br, bl = plateFace.bl;
 
                 // each tray's outline in the window: the tool tray is drawn
                 // mirrored (its frame on its right), the ink tray as it is
@@ -1036,48 +998,10 @@ Scope {
                     const pts = tray.geo.outline.slice(0, -1);
                     return pts.map(p => Qt.point(clip.x + tray.x + (flip ? tray.width - p.x : p.x), clip.y + tray.y + p.y));
                 };
-                const inkRuns = trayOut > 0 ? trayRuns(chain(inkTray, inkClip, false), p => p.x - (px + pw)) : [];
-                const toolRuns = trayOut > 0 ? trayRuns(chain(toolTray, toolClip, true), p => px - p.x) : [];
-                // a tray must meet the plate along its straight side, past
-                // the corners' cuts (a window too short for it can hang one
-                // above the plate)
-                const onSide = (runs, from, to) => runs.every(r => r[0].y >= from && r[r.length - 1].y <= to && r[r.length - 1].y >= from && r[0].y <= to);
-                if (!onSide(inkRuns, py + tr, py + ph - br) || !onSide(toolRuns, py + tl, py + ph - bl))
-                    return fallback;
-
-                // clockwise from the top left corner
-                const pts = [];
-                const add = p => pts.push(p);
-                if (tl > 0) {
-                    add(Qt.point(px, py + tl));
-                    add(Qt.point(px + tl, py));
-                } else {
-                    add(Qt.point(px, py));
-                }
-                if (tr > 0) {
-                    add(Qt.point(px + pw - tr, py));
-                    add(Qt.point(px + pw, py + tr));
-                } else {
-                    add(Qt.point(px + pw, py));
-                }
-                for (const r of inkRuns)
-                    r.forEach(add);
-                if (br > 0) {
-                    add(Qt.point(px + pw, py + ph - br));
-                    add(Qt.point(px + pw - br, py + ph));
-                } else {
-                    add(Qt.point(px + pw, py + ph));
-                }
-                if (bl > 0) {
-                    add(Qt.point(px + bl, py + ph));
-                    add(Qt.point(px, py + ph - bl));
-                } else {
-                    add(Qt.point(px, py + ph));
-                }
-                // up the left side: the tool tray's runs the other way
-                for (const r of toolRuns.slice().reverse())
-                    r.slice().reverse().forEach(add);
-                if (pts.length > 64)
+                // (a window too short for a tray can hang it above the
+                // plate, past the corner's cut, where they don't join)
+                const pts = Geom.joined(px, py, pw, ph, plateFace, trayOut > 0 ? chain(inkTray, inkClip, false) : [], trayOut > 0 ? chain(toolTray, toolClip, true) : []);
+                if (!pts || pts.length > 64)
                     return fallback;
 
                 // the key's name, the keys card and the menu: inside the

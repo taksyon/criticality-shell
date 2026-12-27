@@ -17,7 +17,9 @@ import qs.services
 // goes on Escape: you close it, or its key or its IPC target does.
 // A window drawn as one cut-corner plate names it (`shapePlate`): with
 // the shell's Hyprland plugin the window then takes the plate's outline
-// and is see-through round it (components/WindowShape.qml).
+// and is see-through round it (components/WindowShape.qml). Trays that
+// slide out of that plate's sides (components/SideTray.qml) go in
+// `shapeTrays`, and the outline takes them in as they come out.
 // What the window holds zooms as a browser zooms a page: Ctrl and plus,
 // minus or 0 lays it out at the window's size over the zoom and draws it
 // at the zoom, so every part (the text, and every length given with it)
@@ -60,8 +62,10 @@ FloatingWindow {
         const k = Math.min(1, roomWidth / w, roomHeight / h);
         return Qt.size(Math.round(w * k), Math.round(h * k));
     }
-    // a size is kept for it (it only changes while the window is shut)
-    readonly property bool resized: (keeper?.openW ?? 0) > 0 && (keeper?.openH ?? 0) > 0
+    // a size is kept for it (it only changes while the window is shut), and
+    // one it can still have: narrower than its least, it was given to the
+    // window as it was made before
+    readonly property bool resized: (keeper?.openW ?? 0) >= Math.max(1, Math.min(minimumSize.width, roomWidth)) && (keeper?.openH ?? 0) > 0
 
     // The size is changing (a drag on its edge sends a step at a time),
     // until it has rested a moment: a heavy part (components/ReflowHold)
@@ -113,6 +117,10 @@ FloatingWindow {
     // the cut-corner plate the window is drawn as (a Panel's `plate`),
     // whose outline it takes with the plugin; null: a rectangle
     property CutBox shapePlate: null
+    // the trays that slide out of its sides ([SideTray], one a side)
+    property var shapeTrays: []
+    // see-through round its plate
+    readonly property bool seeThrough: shaper.active || shaper.coming
     // It opens in a solid colour and goes clear round the plate once the
     // plugin has its shape. A surface asked for as solid can never do that:
     // Hyprland then draws the clear part black, so ask for one that can.
@@ -125,17 +133,44 @@ FloatingWindow {
 
         window: frame
         plate: frame.shapePlate
+        trays: frame.shapeTrays
         zoom: frame.appZoom
         ground: stage
     }
     // (blur too stays behind the plate, not the clear room round it; the
     // plate's fill has its place in the window, whatever a pinch does)
+    // The trays' boxes with it: a Region follows only its item's own place
+    // and size, and takes whole pixels.
+    component TrayBox: Item {
+        property int which: 0
+        readonly property rect box: shaper.boxes[which] ?? Qt.rect(0, 0, 0, 0)
+
+        x: Math.floor(box.x)
+        y: Math.floor(box.y)
+        width: box.width > 0 ? Math.ceil(box.x + box.width) - x : 0
+        height: box.width > 0 ? Math.ceil(box.y + box.height) - y : 0
+    }
+    TrayBox {
+        id: oneTray
+    }
+    TrayBox {
+        id: otherTray
+
+        which: 1
+    }
     Region {
         id: plateRegion
 
         item: plateFill
+
+        Region {
+            item: oneTray
+        }
+        Region {
+            item: otherTray
+        }
     }
-    HyprlandWindow.visibleMask: shaper.active ? plateRegion : null
+    HyprlandWindow.visibleMask: seeThrough ? plateRegion : null
     // The plate's own fill is see-through with appearance.transparency,
     // over the window's colour until now; while the window round it is
     // clear, it is laid over this, so the plate stays as opaque as every
@@ -146,7 +181,7 @@ FloatingWindow {
         id: plateFill
 
         z: -1
-        visible: shaper.active
+        visible: frame.seeThrough
         x: shaper.at.x
         y: shaper.at.y
         width: (frame.shapePlate?.width ?? 0) * frame.appZoom
@@ -164,7 +199,8 @@ FloatingWindow {
         id: glass
 
         anchors.fill: parent
-        plate: shaper.active ? plateFill : null
+        plate: frame.seeThrough ? plateFill : null
+        outline: frame.seeThrough ? shaper.points : []
         rim: frame.shapePlate?.borderColor ?? "transparent"
         rimWidth: frame.shapePlate?.borderWidth ?? 0
     }
@@ -224,6 +260,8 @@ FloatingWindow {
     ZoomReadout {
         id: readout
 
+        // (over the plate, not the clear room beside it)
+        anchors.rightMargin: Tokens.t(12) + (frame.seeThrough && frame.shapeTrays.length > 0 ? Math.max(0, frame.width - plateFill.x - plateFill.width) : 0)
         // (both together: how much larger than life it is drawn)
         zoom: frame.appZoom * glass.power
         held: pincher.active
@@ -240,7 +278,7 @@ FloatingWindow {
 
     title: entry?.title ?? ""
     // see-through round the plate while Hyprland draws it in its shape
-    color: shaper.active ? "transparent" : Colours.base
+    color: seeThrough ? "transparent" : Colours.base
     // (a size kept on a larger screen is held to the one it opens on)
     implicitWidth: Math.max(minimumSize.width, resized ? Math.min(keeper.openW, screen?.width ?? keeper.openW) : firstWidth)
     implicitHeight: Math.max(minimumSize.height, resized ? Math.min(keeper.openH, screen?.height ?? keeper.openH) : firstHeight)

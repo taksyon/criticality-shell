@@ -78,6 +78,75 @@ Singleton {
         return out;
     }
 
+    // The parts of a tray's edge outside the plate it slides out of. `chain`
+    // is its points from the plate's side out and back, without the closing
+    // edge, which is under the plate; `past(p)` is how far a point is past
+    // that side. A tray half out can cross it more than once (at its notch),
+    // so the parts come back in order, each from the side and back to it.
+    function runs(chain: var, past: var): var {
+        const parts = [];
+        let run = null;
+        for (let i = 0; i < chain.length; i++) {
+            const p = chain[i], d = past(p);
+            if (i > 0) {
+                const q = chain[i - 1], e = past(q);
+                if ((e > 0) !== (d > 0)) {
+                    const t = e / (e - d);
+                    const x = Qt.point(q.x + (p.x - q.x) * t, q.y + (p.y - q.y) * t);
+                    if (run) {
+                        run.push(x);
+                        parts.push(run);
+                        run = null;
+                    } else {
+                        run = [x];
+                    }
+                }
+            }
+            if (d > 0) {
+                if (!run)
+                    run = [];
+                run.push(p);
+            }
+        }
+        if (run)
+            parts.push(run);
+        return parts;
+    }
+
+    // A cut-corner plate and the trays out of its sides as one polygon,
+    // clockwise from its top left corner: the plate's box and `cuts` ({tl,
+    // tr, br, bl}), and the edge of the tray on each side (`runs`' chain,
+    // in the plate's px; [] for none). null where a tray doesn't meet the
+    // plate along the straight part of its side.
+    function joined(px: real, py: real, pw: real, ph: real, cuts: var, right: var, left: var): var {
+        const tl = cuts.tl, tr = cuts.tr, br = cuts.br, bl = cuts.bl;
+        const rights = runs(right, p => p.x - (px + pw));
+        const lefts = runs(left, p => px - p.x);
+        const onSide = (parts, from, to) => parts.every(r => r[0].y >= from && r[r.length - 1].y <= to && r[r.length - 1].y >= from && r[0].y <= to);
+        if (!onSide(rights, py + tr, py + ph - br) || !onSide(lefts, py + tl, py + ph - bl))
+            return null;
+        const pts = [];
+        const add = (x, y) => pts.push(Qt.point(x, y));
+        if (tl > 0)
+            add(px, py + tl);
+        add(px + tl, py);
+        add(px + pw - tr, py);
+        if (tr > 0)
+            add(px + pw, py + tr);
+        for (const r of rights)
+            pts.push(...r);
+        add(px + pw, py + ph - br);
+        if (br > 0)
+            add(px + pw - br, py + ph);
+        add(px + bl, py + ph);
+        if (bl > 0)
+            add(px, py + ph - bl);
+        // up the left side: that tray's parts the other way
+        for (const r of lefts.slice().reverse())
+            pts.push(...r.slice().reverse());
+        return pts;
+    }
+
     // A drawer plate hanging off the frame.
     //
     // Worked out along the frame edge (a) and out from it (o), then laid on

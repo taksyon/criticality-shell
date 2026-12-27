@@ -3,18 +3,21 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQml
+import QtQuick.Shapes
 import QtQuick.Templates as T
 import Quickshell
 import qs.config
 import qs.services
 import qs.components
 
-// SETTINGS: every key of shell.json in a window of its own (a normal window,
-// which the compositor tiles or floats as it does any other). A tab down
-// the left to each part of the shell, the controls for it in the middle,
-// and at the right what the control under the pointer does, over the file
-// as a tree. A change is written to shell.json at once and the shell
-// follows it live; Ctrl+Z takes it back.
+// SETTINGS: every key of shell.json in a window of its own, made as the
+// darkroom is: a plate with the controls, and a tray that slides out from
+// under each of its sides. At the left the parts of the shell, a tab each;
+// at the right what the control under the pointer does, over the file as a
+// tree and how much of it is off its default. The menus and their keys
+// slide out of the key at the plate's top left, the search out of the one
+// at its top right. It floats (services/Hypr.qml). A change is written to
+// shell.json at once and the shell follows it live; Ctrl+Z takes it back.
 //
 //   criticality-shell ipc call settings toggle | open [section] | close
 //
@@ -24,7 +27,19 @@ AppWindow {
 
     app: "settings"
     shows: desk
-    minimumSize: Qt.size(Tokens.t(720), Tokens.t(380))
+    shapePlate: face
+    shapeTrays: [tabTray, infoTray]
+
+    // Afloat and drawn in its shape, the window has clear room for both
+    // trays from the start, so sliding them never resizes the plate. As a
+    // rectangle (no plugin, a tile, fullscreen) the plate fills it, and
+    // gives a tray its room as it comes out.
+    readonly property real trayRoom: tabTray.room + infoTray.room + desk.margin * 2
+    minimumSize: shape.afloat ? Qt.size(Math.min(roomWidth, trayRoom + desk.least), Tokens.t(420)) : Qt.size(Tokens.t(480), Tokens.t(380))
+    // settings.size is the plate's share of the screen, with the trays
+    // beside it
+    firstWidth: Math.min(roomWidth, Math.round((screen?.width ?? Tokens.t(2160)) * share + trayRoom))
+    firstHeight: Math.min(roomHeight, Math.round((screen?.height ?? Tokens.t(1480)) * share + desk.margin * 2))
 
     Schema {
         id: plan
@@ -59,7 +74,7 @@ AppWindow {
         property string query: ""
         readonly property bool searching: query.trim() !== "" && !all
         // a page with an editor of its own in place of fields (Schema)
-        readonly property string custom: all || searching ? "" : here.pages[Math.min(page, here.pages.length - 1)].custom ?? ""
+        readonly property string custom: !here || searching ? "" : here.pages[Math.min(page, here.pages.length - 1)].custom ?? ""
         // a page that is another window's pane (the network settings, the
         // displays, ...): it has the whole width, with no details beside it
         readonly property var panes: ({
@@ -69,7 +84,71 @@ AppWindow {
                 plant: "../plantroom/PlantPane.qml"
             })
         readonly property bool paned: custom in panes
+
+        // ---- the trays -----------------------------------------------
+        // the room round the plates
+        readonly property real margin: Tokens.s(10)
+        // the least the plate is worked at
+        readonly property real least: Tokens.t(420)
+        // out, where there is room for both beside the plate...
+        property bool tabbed: true
         property bool details: true
+        readonly property bool both: width - win.trayRoom >= least
+        // ...and where there is not, the one that is ("tabs", "details" or
+        // "" for neither), and the one it put away
+        readonly property bool one: width - margin * 2 - Math.max(tabTray.room, infoTray.room) >= least
+        property string front: ""
+        property string behind: ""
+        readonly property bool tabsOut: both ? tabbed : front === "tabs"
+        readonly property bool infoOut: !paned && (both ? details : front === "details")
+
+        // (as the window gets its size; too narrow for a tray, both are in)
+        onOneChanged: {
+            front = one ? "tabs" : "";
+            behind = "";
+        }
+        // a tray's key: out, or back in
+        function turn(which: string): void {
+            if (both) {
+                if (which === "tabs")
+                    tabbed = !tabbed;
+                else
+                    details = !details;
+            } else if (front === which) {
+                front = behind;
+                behind = "";
+            } else {
+                behind = front;
+                front = which;
+            }
+        }
+
+        // ---- the header's two slides ---------------------------------
+        property bool menuOut: false
+        property bool findOut: false
+
+        function find(): void {
+            if (all)
+                section = 0;
+            findOut = true;
+            // (no room for both: the menus go in)
+            if (!header.roomy)
+                menuOut = false;
+            search.forceActiveFocus();
+            search.selectAll();
+        }
+        // put away, the search is over
+        function found(): void {
+            search.text = "";
+            findOut = false;
+        }
+        // a section's tab
+        function pick(i: int): void {
+            section = i;
+            page = 0;
+            if (!both && !one)
+                front = "";
+        }
 
         // (a page left behind no longer has the keyboard's setting on it)
         onSectionChanged: {
@@ -95,7 +174,7 @@ AppWindow {
 
         // what the middle pane lists
         readonly property var groups: {
-            if (all)
+            if (!here)
                 return [];
             if (!searching)
                 return here.pages[Math.min(page, here.pages.length - 1)].groups;
@@ -130,13 +209,14 @@ AppWindow {
 
         // what comes back with the window after a restart (AppWindow.shows):
         // the page and how far down it is, by the section's name, as a new
-        // build may have others, and whether the details are out
+        // build may have others, and which trays are out
         function leaves(): var {
             return {
                 section: all ? "all" : here.id,
                 page: page,
                 query: query,
                 details: details,
+                tabs: tabbed,
                 down: downAt.at
             };
         }
@@ -144,7 +224,9 @@ AppWindow {
             go(String(c.section ?? ""));
             page = all ? 0 : Math.max(0, Math.min(here.pages.length - 1, Number(c.page) || 0));
             search.text = String(c.query ?? "");
+            findOut = query !== "";
             details = c.details !== false;
+            tabbed = c.tabs !== false;
             downAt.go(Number(c.down));
         }
         ScrollBack {
@@ -165,7 +247,7 @@ AppWindow {
             if (!fd)
                 return;
             query = "";
-            search.text = "";
+            found();
             section = fd.section;
             page = fd.page;
             tree.reveal(key);
@@ -224,6 +306,13 @@ AppWindow {
             }
             readonly property bool hosted: !!fd && book.hosted(fd.k)
 
+            // (it stays on the plates: the clear room beside them is not
+            // the window's to the pointer)
+            leftMargin: (win.shape.afloat && !desk.tabsOut ? plate.x : desk.margin) * win.appZoom
+            rightMargin: (win.shape.afloat && !desk.infoOut ? desk.width - plate.x - plate.width : desk.margin) * win.appZoom
+            topMargin: desk.margin * win.appZoom
+            bottomMargin: desk.margin * win.appZoom
+
             T.Action {
                 text: "Reset to default"
                 enabled: fieldMenu.changed && !book.readOnly
@@ -252,402 +341,530 @@ AppWindow {
             SetMenuSeparator {}
             T.Action {
                 text: "Show in the outline"
-                enabled: desk.details
+                enabled: desk.infoOut
                 onTriggered: tree.reveal(fieldMenu.fd.k)
             }
         }
 
-        // ---- menu bar ------------------------------------------------
-        SetMenuBar {
-            id: menuBar
+        // ---- the sections: tabs, on the left tray ----------------------
+        SideTray {
+            id: tabTray
 
-            width: parent.width
+            objectName: "settingsTabTray"
+            side: "left"
+            beside: plate
+            wide: Tokens.t(186)
+            out: desk.tabsOut
+            glides: win.backingWindowVisible
 
-            SetMenu {
-                title: "File"
+            SetTabBar {
+                id: tabs
 
-                T.Action {
-                    text: "Open shell.json in an editor"
-                    shortcut: "Ctrl+O"
-                    onTriggered: Quickshell.execDetached(["xdg-open", Config.path])
+                anchors.fill: parent
+                vertical: true
+                // (the tabs don't drive the section: a click asks for it,
+                // and the bar is set from it, so the menu and a search
+                // hit move it too)
+                function follow(): void {
+                    if (currentIndex !== desk.section)
+                        currentIndex = desk.section;
                 }
-                T.Action {
-                    text: "Copy the file's path"
-                    onTriggered: desk.copy(Config.path)
-                }
-                T.Action {
-                    text: "Read it again"
-                    shortcut: "F5"
-                    onTriggered: book.reload()
-                }
-                SetMenuSeparator {}
-                T.Action {
-                    text: "Close"
-                    shortcut: "Ctrl+W"
-                    onTriggered: ShellState.settingsOpen = false
-                }
-            }
-            SetMenu {
-                title: "Edit"
+                onCountChanged: follow()
+                onCurrentIndexChanged: follow()
 
-                T.Action {
-                    id: undoAction
+                Connections {
+                    target: desk
 
-                    text: "Undo"
-                    shortcut: "Ctrl+Z"
-                    enabled: book.canUndo && !book.readOnly
-                    onTriggered: book.undo()
-                }
-                T.Action {
-                    id: redoAction
-
-                    text: "Redo"
-                    shortcut: "Ctrl+Shift+Z"
-                    enabled: book.canRedo && !book.readOnly
-                    onTriggered: book.redo()
-                }
-                SetMenuSeparator {}
-                T.Action {
-                    id: resetPageAction
-
-                    text: desk.searching ? "Reset what was found" : "Reset this page"
-                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.shownFields()) > 0
-                    onTriggered: desk.resetPage()
-                }
-                T.Action {
-                    text: "Reset this section"
-                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.sectionFields(desk.section)) > 0
-                    onTriggered: book.resetAll(desk.sectionFields(desk.section).map(fd => fd.k))
-                }
-                T.Action {
-                    text: "Reset everything"
-                    enabled: !book.readOnly && book.changed > 0
-                    onTriggered: confirm.open()
-                }
-                SetMenuSeparator {}
-                T.Action {
-                    text: "Find a setting"
-                    shortcut: "Ctrl+F"
-                    onTriggered: {
-                        if (desk.all)
-                            desk.section = 0;
-                        search.forceActiveFocus();
-                        search.selectAll();
+                    function onSectionChanged(): void {
+                        tabs.follow();
                     }
                 }
-            }
-            SetMenu {
-                title: "View"
 
-                T.Action {
-                    id: detailsAction
+                Repeater {
+                    model: plan.sections
 
-                    text: "Details and outline"
-                    shortcut: "F9"
-                    checkable: true
-                    checked: desk.details
-                    // (a checkable action unbinds its own `checked`)
-                    onTriggered: {
-                        desk.details = checked;
-                        checked = Qt.binding(() => desk.details);
+                    SetTabButton {
+                        required property var modelData
+                        required property int index
+                        readonly property int off: desk.changedIn(desk.sectionFields(index))
+
+                        width: tabs.width
+                        vertical: true
+                        text: modelData.title
+                        glyph: modelData.icon
+                        note: off > 0 ? String(off) : ""
+                        onClicked: desk.pick(index)
                     }
                 }
-                T.Action {
+                SetTabButton {
+                    onClicked: desk.pick(plan.sections.length)
+                    width: tabs.width
+                    vertical: true
                     text: "All settings"
-                    shortcut: "Ctrl+L"
-                    checkable: true
-                    checked: desk.all
-                    onTriggered: {
-                        desk.section = checked ? plan.sections.length : 0;
-                        checked = Qt.binding(() => desk.all);
-                    }
-                }
-                SetMenuSeparator {}
-                SetMenu {
-                    id: goMenu
-
-                    title: "Go to"
-
-                    Instantiator {
-                        model: plan.sections
-                        delegate: T.Action {
-                            required property var modelData
-                            required property int index
-
-                            text: modelData.title
-                            shortcut: index < 9 ? "Alt+" + (index + 1) : ""
-                            checkable: true
-                            checked: desk.section === index
-                            onTriggered: {
-                                desk.section = index;
-                                desk.page = 0;
-                                checked = Qt.binding(() => desk.section === index);
-                            }
-                        }
-                        onObjectAdded: (index, object) => goMenu.insertAction(index, object)
-                        onObjectRemoved: (index, object) => goMenu.removeAction(object)
-                    }
-                }
-            }
-            SetMenu {
-                title: "Help"
-
-                T.Action {
-                    text: "About these settings"
-                    onTriggered: about.open()
+                    glyph: "table_rows"
+                    tone: Colours.hazard
+                    note: book.changed > 0 ? String(book.changed) : ""
                 }
             }
         }
 
-        // ---- toolbar -------------------------------------------------
-        T.ToolBar {
-            id: toolBar
+        // ---- the plate -------------------------------------------------
+        Item {
+            id: plate
 
-            y: menuBar.height
-            width: parent.width
-            implicitHeight: Tokens.t(36)
-            leftPadding: Tokens.t(8)
-            rightPadding: Tokens.t(8)
+            objectName: "settingsPlate"
+            // the trays have their room beside it, out or in
+            readonly property bool clear: win.shape.afloat && desk.both
+            readonly property real leftRoom: tabTray.room * (clear ? 1 : tabTray.slid)
+            readonly property real rightRoom: infoTray.room * (clear ? 1 : infoTray.slid)
+            readonly property real pad: Tokens.s(14)
 
-            background: Rectangle {
-                color: Colours.mantle
+            z: 1
+            x: Math.round(desk.margin + leftRoom)
+            y: desk.margin
+            width: Math.round(desk.width - desk.margin * 2 - leftRoom - rightRoom)
+            height: Math.round(desk.height - desk.margin * 2)
 
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: 1
-                    color: Colours.edge
-                }
+            // edged as the darkroom's: one device pixel of the accent
+            CutBox {
+                id: face
+
+                anchors.fill: parent
+                tl: Tokens.s(12)
+                br: Tokens.s(12)
+                color: Colours.alpha(Colours.plate, 0.97)
+                borderColor: Colours.alpha(Colours.accent, 0.9)
+                borderWidth: 1 / (win.screen?.devicePixelRatio || 1)
             }
 
-            contentItem: Item {
-                Row {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.t(2)
+            // ---- header: the menus out of one key, the search out of the
+            // other, each from behind it
+            Item {
+                id: header
 
-                    SetToolButton {
-                        glyph: "undo"
-                        tip: "Undo (Ctrl+Z)"
-                        action: undoAction
-                    }
-                    SetToolButton {
-                        glyph: "redo"
-                        tip: "Redo (Ctrl+Shift+Z)"
-                        action: redoAction
-                    }
-                    Item {
-                        width: Tokens.t(13)
-                        height: Tokens.t(26)
+                readonly property real gap: Tokens.t(6)
+                // the room between the two keys, and whether it holds both
+                readonly property real between: findKey.x - menuKey.x - menuKey.width - gap * 2
+                readonly property bool roomy: between >= menuBar.implicitWidth + gap + Tokens.t(200)
 
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 1
-                            height: Tokens.t(16)
-                            color: Colours.edgeStrong
+                x: plate.pad
+                y: Tokens.s(12)
+                width: parent.width - x * 2
+                height: menuKey.height
+
+                Key {
+                    id: menuKey
+
+                    objectName: "settingsMenuKey"
+                    width: Tokens.t(34)
+                    height: Tokens.t(32)
+                    icon: "menu"
+                    iconSize: Tokens.ti(18)
+                    latch: true
+                    lit: desk.menuOut
+                    lamp: Colours.coolant
+                    onClicked: {
+                        desk.menuOut = !desk.menuOut;
+                        if (!desk.menuOut)
+                            menuBar.dismissAll();
+                    }
+
+                    SetTip {
+                        want: menuKey.hovered && !menuKey.pressed
+                        text: "Menus and tools"
+                    }
+                }
+                Item {
+                    id: slot
+
+                    objectName: "settingsMenus"
+                    readonly property real room: header.between - (finder.goal > 0 ? finder.goal + header.gap : 0)
+                    readonly property real goal: desk.menuOut ? Math.max(0, Math.min(options.implicitWidth, room)) : 0
+
+                    x: menuKey.width + header.gap
+                    width: goal
+                    height: header.height
+                    clip: true
+                    visible: goal > 0 || width > 0
+
+                    Behavior on width {
+                        enabled: win.backingWindowVisible
+                        Anim {}
+                    }
+
+                    Row {
+                        id: options
+
+                        x: Math.min(0, slot.width - Math.min(options.implicitWidth, slot.room))
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        SetMenuBar {
+                            id: menuBar
+
+                            background: null
+
+                            SetMenu {
+                                title: "File"
+                                onTaken: desk.menuOut = false
+
+                                T.Action {
+                                    text: "Open shell.json in an editor"
+                                    shortcut: "Ctrl+O"
+                                    onTriggered: Quickshell.execDetached(["xdg-open", Config.path])
+                                }
+                                T.Action {
+                                    text: "Copy the file's path"
+                                    onTriggered: desk.copy(Config.path)
+                                }
+                                T.Action {
+                                    text: "Read it again"
+                                    shortcut: "F5"
+                                    onTriggered: book.reload()
+                                }
+                                SetMenuSeparator {}
+                                T.Action {
+                                    text: "Close"
+                                    shortcut: "Ctrl+W"
+                                    onTriggered: ShellState.settingsOpen = false
+                                }
+                            }
+                            SetMenu {
+                                title: "Edit"
+                                onTaken: desk.menuOut = false
+
+                                T.Action {
+                                    id: undoAction
+
+                                    text: "Undo"
+                                    shortcut: "Ctrl+Z"
+                                    enabled: book.canUndo && !book.readOnly
+                                    onTriggered: book.undo()
+                                }
+                                T.Action {
+                                    id: redoAction
+
+                                    text: "Redo"
+                                    shortcut: "Ctrl+Shift+Z"
+                                    enabled: book.canRedo && !book.readOnly
+                                    onTriggered: book.redo()
+                                }
+                                SetMenuSeparator {}
+                                T.Action {
+                                    id: resetPageAction
+
+                                    text: desk.searching ? "Reset what was found" : "Reset this page"
+                                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.shownFields()) > 0
+                                    onTriggered: desk.resetPage()
+                                }
+                                T.Action {
+                                    text: "Reset this section"
+                                    enabled: !desk.all && !book.readOnly && desk.changedIn(desk.sectionFields(desk.section)) > 0
+                                    onTriggered: book.resetAll(desk.sectionFields(desk.section).map(fd => fd.k))
+                                }
+                                T.Action {
+                                    text: "Reset everything"
+                                    enabled: !book.readOnly && book.changed > 0
+                                    onTriggered: confirm.open()
+                                }
+                                SetMenuSeparator {}
+                                T.Action {
+                                    text: "Find a setting"
+                                    shortcut: "Ctrl+F"
+                                    onTriggered: desk.find()
+                                }
+                            }
+                            SetMenu {
+                                title: "View"
+                                onTaken: desk.menuOut = false
+
+                                T.Action {
+                                    text: "Section tabs"
+                                    shortcut: "F8"
+                                    checkable: true
+                                    checked: desk.tabsOut
+                                    // (a checkable action unbinds its own `checked`)
+                                    onTriggered: {
+                                        desk.turn("tabs");
+                                        checked = Qt.binding(() => desk.tabsOut);
+                                    }
+                                }
+                                T.Action {
+                                    text: "Details and outline"
+                                    shortcut: "F9"
+                                    enabled: !desk.paned
+                                    checkable: true
+                                    checked: desk.infoOut
+                                    onTriggered: {
+                                        desk.turn("details");
+                                        checked = Qt.binding(() => desk.infoOut);
+                                    }
+                                }
+                                T.Action {
+                                    text: "All settings"
+                                    shortcut: "Ctrl+L"
+                                    checkable: true
+                                    checked: desk.all
+                                    onTriggered: {
+                                        desk.section = checked ? plan.sections.length : 0;
+                                        checked = Qt.binding(() => desk.all);
+                                    }
+                                }
+                                SetMenuSeparator {}
+                                SetMenu {
+                                    id: goMenu
+
+                                    title: "Go to"
+                                    onTaken: desk.menuOut = false
+
+                                    Instantiator {
+                                        model: plan.sections
+                                        delegate: T.Action {
+                                            required property var modelData
+                                            required property int index
+
+                                            text: modelData.title
+                                            shortcut: index < 9 ? "Alt+" + (index + 1) : ""
+                                            checkable: true
+                                            checked: desk.section === index
+                                            onTriggered: {
+                                                desk.pick(index);
+                                                checked = Qt.binding(() => desk.section === index);
+                                            }
+                                        }
+                                        onObjectAdded: (index, object) => goMenu.insertAction(index, object)
+                                        onObjectRemoved: (index, object) => goMenu.removeAction(object)
+                                    }
+                                }
+                            }
+                            SetMenu {
+                                title: "Help"
+                                onTaken: desk.menuOut = false
+
+                                T.Action {
+                                    text: "About these settings"
+                                    onTriggered: about.open()
+                                }
+                            }
                         }
-                    }
-                    SetToolButton {
-                        glyph: "restart_alt"
-                        tone: Colours.hazard
-                        tip: "Put this page back to its defaults"
-                        action: resetPageAction
-                    }
-                    SetToolButton {
-                        glyph: "sync"
-                        tip: "Read shell.json again (F5)"
-                        onClicked: book.reload()
-                    }
-                    SetToolButton {
-                        glyph: "edit_document"
-                        tip: "Open shell.json in an editor (Ctrl+O)"
-                        onClicked: Quickshell.execDetached(["xdg-open", Config.path])
-                    }
-                    Item {
-                        width: Tokens.t(13)
-                        height: Tokens.t(26)
+                        // the tools, a group at a time as far as there is
+                        // room (each is a row of the menus too)
+                        ToolGroup {
+                            id: undoTools
 
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 1
-                            height: Tokens.t(16)
-                            color: Colours.edgeStrong
+                            visible: menuBar.implicitWidth + implicitWidth <= slot.room
+
+                            SetToolButton {
+                                objectName: "settingsUndo"
+                                glyph: "undo"
+                                tip: "Undo (Ctrl+Z)"
+                                action: undoAction
+                            }
+                            SetToolButton {
+                                glyph: "redo"
+                                tip: "Redo (Ctrl+Shift+Z)"
+                                action: redoAction
+                            }
                         }
-                    }
-                    SetToolButton {
-                        glyph: "table_rows"
-                        tip: "Every setting in one table (Ctrl+L)"
-                        // (lit from the state; the click sets that)
-                        checked: desk.all
-                        onClicked: desk.section = desk.all ? 0 : plan.sections.length
-                    }
-                    SetToolButton {
-                        glyph: "right_panel_open"
-                        tip: "Details and outline (F9)"
-                        // (lit from the state; the click sets that)
-                        checked: desk.details
-                        onClicked: desk.details = !desk.details
+                        ToolGroup {
+                            id: fileTools
+
+                            visible: undoTools.visible && menuBar.implicitWidth + undoTools.implicitWidth + implicitWidth <= slot.room
+
+                            SetToolButton {
+                                glyph: "restart_alt"
+                                tone: Colours.hazard
+                                tip: "Put this page back to its defaults"
+                                action: resetPageAction
+                            }
+                            SetToolButton {
+                                glyph: "sync"
+                                tip: "Read shell.json again (F5)"
+                                onClicked: book.reload()
+                            }
+                            SetToolButton {
+                                glyph: "edit_document"
+                                tip: "Open shell.json in an editor (Ctrl+O)"
+                                onClicked: Quickshell.execDetached(["xdg-open", Config.path])
+                            }
+                        }
+                        ToolGroup {
+                            visible: fileTools.visible && menuBar.implicitWidth + undoTools.implicitWidth + fileTools.implicitWidth + implicitWidth <= slot.room
+
+                            SetToolButton {
+                                glyph: "table_rows"
+                                tip: "Every setting in one table (Ctrl+L)"
+                                // (lit from the state; the click sets that)
+                                checked: desk.all
+                                onClicked: desk.section = desk.all ? 0 : plan.sections.length
+                            }
+                            SetToolButton {
+                                glyph: "right_panel_open"
+                                tip: "Details and outline (F9)"
+                                enabled: !desk.paned
+                                // (lit from the state; the click sets that)
+                                checked: desk.infoOut
+                                onClicked: desk.turn("details")
+                            }
+                        }
                     }
                 }
 
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Tokens.t(4)
+                Item {
+                    id: finder
 
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "search"
-                        size: Tokens.ti(17)
-                        color: desk.query ? Colours.coolant : Colours.label
+                    objectName: "settingsFinder"
+                    // (menus out and no room for both: it waits behind its
+                    // key, with what was typed)
+                    readonly property real goal: !desk.findOut || (desk.menuOut && !header.roomy) ? 0 : Math.max(0, Math.min(Tokens.t(280), header.between - (desk.menuOut ? menuBar.implicitWidth + header.gap : 0)))
+                    // (as wide going in as it was out)
+                    property real held: goal
+                    onGoalChanged: if (goal > 0)
+                        held = goal
+
+                    anchors.right: findKey.left
+                    anchors.rightMargin: header.gap
+                    width: goal
+                    height: header.height
+                    clip: true
+                    visible: goal > 0 || width > 0
+
+                    Behavior on width {
+                        enabled: win.backingWindowVisible
+                        Anim {}
                     }
+
                     SetField {
                         id: search
 
-                        width: Tokens.t(240)
+                        objectName: "settingsSearch"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: finder.held - clearKey.width - Tokens.t(4)
                         scratch: true
                         hint: "find a setting  (Ctrl+F)"
                         onTextChanged: desk.query = text
-                        Keys.onEscapePressed: text = ""
-                    }
-                    SetToolButton {
-                        glyph: "close"
-                        tip: "Clear the search"
-                        enabled: search.text !== ""
-                        onClicked: search.text = ""
-                    }
-                }
-            }
-        }
-
-        // ---- the panes -----------------------------------------------
-        SetSplit {
-            id: split
-
-            anchors.top: toolBar.bottom
-            anchors.bottom: statusBar.top
-            width: parent.width
-            orientation: Qt.Horizontal
-
-            // the sections: tabs down the side
-            Rectangle {
-                T.SplitView.preferredWidth: Tokens.t(196)
-                T.SplitView.minimumWidth: Tokens.t(150)
-                T.SplitView.maximumWidth: Tokens.t(300)
-                color: Colours.mantle
-
-                SetTabBar {
-                    id: tabs
-
-                    anchors.fill: parent
-                    anchors.topMargin: Tokens.t(8)
-                    anchors.bottomMargin: Tokens.t(8)
-                    vertical: true
-                    // (the tabs don't drive the section: a click asks for it,
-                    // and the bar is set from it, so the menu and a search
-                    // hit move it too)
-                    function follow(): void {
-                        if (currentIndex !== desk.section)
-                            currentIndex = desk.section;
-                    }
-                    onCountChanged: follow()
-                    onCurrentIndexChanged: follow()
-
-                    Connections {
-                        target: desk
-
-                        function onSectionChanged(): void {
-                            tabs.follow();
-                        }
-                    }
-
-                    Repeater {
-                        model: plan.sections
-
-                        SetTabButton {
-                            required property var modelData
-                            required property int index
-                            readonly property int off: desk.changedIn(desk.sectionFields(index))
-
-                            width: tabs.width
-                            vertical: true
-                            text: modelData.title
-                            glyph: modelData.icon
-                            note: off > 0 ? String(off) : ""
-                            onClicked: {
-                                desk.section = index;
-                                desk.page = 0;
+                        // (Escape clears it, and then puts it away)
+                        Keys.onEscapePressed: {
+                            if (text !== "") {
+                                text = "";
+                            } else {
+                                desk.found();
+                                desk.forceActiveFocus();
                             }
                         }
                     }
-                    SetTabButton {
-                        onClicked: desk.section = plan.sections.length
-                        width: tabs.width
-                        vertical: true
-                        text: "All settings"
-                        glyph: "table_rows"
-                        tone: Colours.hazard
-                        note: book.changed > 0 ? String(book.changed) : ""
+                    SetToolButton {
+                        id: clearKey
+
+                        objectName: "settingsSearchClear"
+                        anchors.left: search.right
+                        anchors.leftMargin: Tokens.t(4)
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: "close"
+                        tip: "Clear the search and put it away"
+                        onClicked: desk.found()
+                    }
+                }
+                Key {
+                    id: findKey
+
+                    objectName: "settingsFindKey"
+                    x: parent.width - width
+                    width: Tokens.t(34)
+                    height: menuKey.height
+                    icon: "search"
+                    iconSize: Tokens.ti(18)
+                    latch: true
+                    lit: desk.findOut
+                    lamp: Colours.coolant
+                    onClicked: finder.goal > 0 ? desk.found() : desk.find()
+
+                    SetTip {
+                        want: findKey.hovered && !findKey.pressed
+                        text: "Find a setting (Ctrl+F)"
                     }
                 }
             }
 
-            // the controls
+            // can't be written: say so, over stripes
             Item {
-                T.SplitView.fillWidth: true
-                T.SplitView.minimumWidth: Tokens.t(360)
+                id: banner
 
-                // can't be written: say so, over stripes
-                Item {
-                    id: banner
+                readonly property bool on: book.readOnly || book.broken !== ""
 
-                    readonly property bool on: book.readOnly || book.broken !== ""
+                visible: on
+                y: header.y + header.height + Tokens.s(8)
+                width: parent.width
+                height: on ? Tokens.t(34) : 0
 
-                    visible: on
+                HazardStripes {
                     width: parent.width
-                    height: on ? Tokens.t(34) : 0
-
-                    HazardStripes {
-                        width: parent.width
-                        height: Tokens.t(5)
-                        colour: book.broken ? Colours.accent : Colours.hazard
-                    }
-                    Txt {
-                        x: Tokens.t(16)
-                        y: Tokens.t(5)
-                        width: parent.width - x * 2
-                        height: parent.height - y
-                        text: book.broken ? "shell.json isn't valid JSON (" + book.broken + "): nothing is written until it is mended." : "shell.json can't be written here (a file managed by Home Manager, say): the settings are shown, not changed."
-                        color: book.broken ? Colours.accent : Colours.hazard
-                        font.pixelSize: Tokens.font.tiny
-                        elide: Text.ElideRight
-                    }
+                    height: Tokens.t(5)
+                    colour: book.broken ? Colours.accent : Colours.hazard
                 }
+                Txt {
+                    x: Tokens.t(16)
+                    y: Tokens.t(5)
+                    width: parent.width - x * 2
+                    height: parent.height - y
+                    text: book.broken ? "shell.json isn't valid JSON (" + book.broken + "): nothing is written until it is mended." : "shell.json can't be written here (a file managed by Home Manager, say): the settings are shown, not changed."
+                    color: book.broken ? Colours.accent : Colours.hazard
+                    font.pixelSize: Tokens.font.tiny
+                    elide: Text.ElideRight
+                }
+            }
 
-                Item {
-                    id: heading
+            // ---- heading: the section, between the trays' keys, its pages
+            // under it
+            Item {
+                id: heading
 
-                    // too narrow for the title and the page tabs side by
-                    // side: the tabs go on a row of their own under it
-                    readonly property bool stacked: pages.visible && headline.x + headline.implicitWidth + Tokens.t(12) + pages.natural + Tokens.t(16) > width
-                    // the same for the table's tick and its filter, which
-                    // then take a row each where one has no room for both
-                    readonly property bool toolsUnder: desk.all && counted.x + counted.implicitWidth + Tokens.t(16) + tools.natural + Tokens.t(16) > width
+                readonly property real titleHeight: Tokens.t(46)
 
-                    y: banner.height
-                    width: parent.width
-                    height: Tokens.t(44) + (stacked ? pages.height + Tokens.t(4) : toolsUnder ? tools.height + Tokens.t(10) : 0)
+                y: banner.y + banner.height
+                width: parent.width
+                height: titleHeight + (pages.visible ? pages.height + Tokens.t(2) : 0) + (desk.all ? tools.height + Tokens.t(10) : 0)
+
+                TrayKey {
+                    id: tabKey
+
+                    objectName: "settingsTabKey"
+                    x: plate.pad
+                    side: "left"
+                    out: desk.tabsOut
+                    tip: out ? "Section tabs in (F8)" : "Section tabs out (F8)"
+                    onClicked: desk.turn("tabs")
+                }
+                TrayKey {
+                    id: infoKey
+
+                    objectName: "settingsInfoKey"
+                    x: parent.width - plate.pad - width
+                    enabled: !desk.paned
+                    side: "right"
+                    out: desk.infoOut
+                    tip: out ? "Details in (F9)" : "Details out (F9)"
+                    onClicked: desk.turn("details")
+                }
+                Row {
+                    id: titled
+
+                    readonly property real room: heading.width - (plate.pad + tabKey.width + Tokens.t(10)) * 2
+
+                    x: Math.round((parent.width - width) / 2)
+                    height: Tokens.t(36)
+                    spacing: Tokens.t(14)
 
                     Txt {
                         id: headline
 
-                        x: Tokens.t(18)
-                        height: Tokens.t(44)
-                        width: Math.min(implicitWidth, parent.width - x - Tokens.t(16))
+                        objectName: "settingsTitle"
+                        height: parent.height
+                        width: Math.min(implicitWidth, titled.room)
                         elide: Text.ElideRight
-                        text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here.title
+                        text: desk.all ? "All settings" : desk.searching ? "Found" : desk.here?.title ?? ""
                         label: true
                         color: Colours.bright
-                        font.pixelSize: Tokens.font.body
+                        font.pixelSize: Tokens.font.large
                         font.weight: Font.Bold
                         font.letterSpacing: Tokens.font.trackingWide
                     }
@@ -655,122 +872,130 @@ AppWindow {
                         id: counted
 
                         objectName: "tableCount"
-                        anchors.left: headline.right
-                        anchors.leftMargin: Tokens.t(14)
-                        height: headline.height
+                        height: parent.height
+                        width: Math.max(0, Math.min(implicitWidth, titled.room - headline.width - titled.spacing))
+                        elide: Text.ElideRight
                         visible: desk.searching || desk.all
                         text: desk.all ? table.rows.length + " of " + plan.fields.length : desk.groups.reduce((n, g) => n + g.fields.length, 0) + " for \"" + desk.query.trim() + "\""
                         color: Colours.label
                         font.pixelSize: Tokens.font.tiny
                     }
-                    // the pages of a section: tabs across the top
-                    SetTabBar {
-                        id: pages
+                }
+                // the pages of a section: tabs under its name
+                SetTabBar {
+                    id: pages
 
-                        visible: !desk.all && !desk.searching && desk.here.pages.length > 1
-                        // (stacked, under the title's left edge)
-                        x: heading.stacked ? Tokens.t(8) : parent.width - width - Tokens.t(16)
-                        anchors.bottom: parent.bottom
-                        // all the tabs side by side (worked out from the
-                        // titles: the template's own content width follows
-                        // the width the bar is given)
-                        readonly property real natural: desk.all ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.t(14) * 2 + 2, 0)
+                    visible: !!desk.here && !desk.searching && desk.here.pages.length > 1
+                    x: Math.round((parent.width - width) / 2)
+                    anchors.bottom: parent.bottom
+                    // all the tabs side by side (worked out from the
+                    // titles: the template's own content width follows
+                    // the width the bar is given)
+                    readonly property real natural: !desk.here ? 0 : desk.here.pages.reduce((w, p) => w + Math.ceil(tabFace.advanceWidth(p.title.toUpperCase()) + 1.3 * p.title.length) + Tokens.t(14) * 2 + 2, 0)
 
-                        // on a row of their own, as wide as the row: more
-                        // tabs than fit scroll sideways (the bar's list
-                        // clips, and brings the lit tab into view)
-                        width: heading.stacked ? Math.min(natural, heading.width - x - Tokens.t(16)) : natural
+                    // as wide as the plate at the most: more tabs than fit
+                    // scroll sideways (the bar's list clips, and brings the
+                    // lit tab into view)
+                    width: Math.min(natural, parent.width - plate.pad * 2)
 
-                        FontMetrics {
-                            id: tabFace
+                    FontMetrics {
+                        id: tabFace
 
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.font.tiny
-                            font.letterSpacing: 1.3
-                            font.weight: Font.Bold
-                        }
-                        function follow(): void {
-                            if (count > desk.page && currentIndex !== desk.page)
-                                currentIndex = desk.page;
-                        }
-                        // (new tabs for a new section: the bar only lights
-                        // one when its index changes, so make it)
-                        onCountChanged: currentIndex = -1
-                        onCurrentIndexChanged: follow()
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.tiny
+                        font.letterSpacing: 1.3
+                        font.weight: Font.Bold
+                    }
+                    function follow(): void {
+                        if (count > desk.page && currentIndex !== desk.page)
+                            currentIndex = desk.page;
+                    }
+                    // (new tabs for a new section: the bar only lights
+                    // one when its index changes, so make it)
+                    onCountChanged: currentIndex = -1
+                    onCurrentIndexChanged: follow()
 
-                        Connections {
-                            target: desk
+                    Connections {
+                        target: desk
 
-                            function onPageChanged(): void {
-                                pages.follow();
-                            }
-                        }
-
-                        Repeater {
-                            model: desk.all ? [] : desk.here.pages
-
-                            SetTabButton {
-                                required property var modelData
-                                required property int index
-
-                                // its own width: left to the bar, the tabs
-                                // share its width equally whatever they say
-                                width: implicitWidth
-                                text: modelData.title
-                                onClicked: desk.page = index
-                            }
+                        function onPageChanged(): void {
+                            pages.follow();
                         }
                     }
-                    // the table's own filter: at the right of the title,
-                    // or under it from its left edge, the field then as
-                    // wide as is left (or under the tick, too narrow even
-                    // for that)
-                    Item {
-                        id: tools
 
-                        readonly property real gap: Tokens.t(12)
-                        readonly property real natural: changedOnly.implicitWidth + gap + Tokens.t(180)
-                        readonly property bool twoRows: heading.toolsUnder && width < changedOnly.implicitWidth + gap + Tokens.t(110)
+                    Repeater {
+                        model: desk.here?.pages ?? []
 
-                        visible: desk.all
-                        x: heading.toolsUnder ? headline.x : parent.width - width - Tokens.t(16)
-                        y: heading.toolsUnder ? headline.height : Math.round((headline.height - height) / 2)
-                        width: heading.toolsUnder ? parent.width - x - Tokens.t(16) : natural
-                        height: twoRows ? changedOnly.height + Tokens.t(6) + tableFilter.height : Math.max(changedOnly.height, tableFilter.height)
+                        SetTabButton {
+                            required property var modelData
+                            required property int index
 
-                        SetCheck {
-                            id: changedOnly
-
-                            objectName: "tableChangedOnly"
-                            y: tools.twoRows ? 0 : Math.round((parent.height - height) / 2)
-                            width: Math.min(implicitWidth, parent.width)
-                            text: "Only what is off its default"
+                            // its own width: left to the bar, the tabs
+                            // share its width equally whatever they say
+                            width: implicitWidth
+                            text: modelData.title
+                            onClicked: desk.page = index
                         }
-                        SetField {
-                            id: tableFilter
-
-                            objectName: "tableFilter"
-                            x: tools.twoRows ? 0 : parent.width - width
-                            y: parent.height - height
-                            width: !heading.toolsUnder ? Tokens.t(180) : tools.twoRows ? parent.width : parent.width - changedOnly.width - tools.gap
-                            scratch: true
-                            hint: "filter"
-                            Keys.onEscapePressed: text = ""
-                        }
-                    }
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        height: 1
-                        color: Colours.edge
                     }
                 }
+                // the table's own filter, under the title: the tick at the
+                // left and the field at the right, or a row each where one
+                // has no room for both
+                Item {
+                    id: tools
+
+                    readonly property real gap: Tokens.t(12)
+                    readonly property bool twoRows: width < changedOnly.implicitWidth + gap + Tokens.t(110)
+
+                    visible: desk.all
+                    x: Tokens.t(18)
+                    y: heading.titleHeight
+                    width: parent.width - x * 2
+                    height: twoRows ? changedOnly.height + Tokens.t(6) + tableFilter.height : Math.max(changedOnly.height, tableFilter.height)
+
+                    SetCheck {
+                        id: changedOnly
+
+                        objectName: "tableChangedOnly"
+                        y: tools.twoRows ? 0 : Math.round((parent.height - height) / 2)
+                        width: Math.min(implicitWidth, parent.width)
+                        text: "Only what is off its default"
+                    }
+                    SetField {
+                        id: tableFilter
+
+                        objectName: "tableFilter"
+                        x: tools.twoRows ? 0 : parent.width - width
+                        y: parent.height - height
+                        width: tools.twoRows ? parent.width : Math.min(Tokens.t(220), parent.width - changedOnly.width - tools.gap)
+                        scratch: true
+                        hint: "filter"
+                        Keys.onEscapePressed: text = ""
+                    }
+                }
+                Rectangle {
+                    x: plate.pad
+                    anchors.bottom: parent.bottom
+                    width: parent.width - x * 2
+                    height: 1
+                    color: Colours.edge
+                }
+            }
+
+            // ---- the controls ----------------------------------------
+            Item {
+                id: floor
+
+                x: Tokens.s(4)
+                width: parent.width - x * 2
+                anchors.top: heading.bottom
+                anchors.bottom: foot.top
 
                 AllTable {
                     id: table
 
                     visible: desk.all
-                    anchors.top: heading.bottom
+                    anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -793,7 +1018,7 @@ AppWindow {
                 Loader {
                     active: desk.custom === "scheme"
                     visible: active
-                    anchors.top: heading.bottom
+                    anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width
 
@@ -803,7 +1028,7 @@ AppWindow {
                 Loader {
                     active: desk.custom === "soundmap"
                     visible: active
-                    anchors.top: heading.bottom
+                    anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width
 
@@ -817,7 +1042,7 @@ AppWindow {
                 Loader {
                     active: desk.paned
                     visible: active
-                    anchors.top: heading.bottom
+                    anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width
                     clip: true
@@ -828,7 +1053,7 @@ AppWindow {
                     id: pane
 
                     visible: !desk.all && !desk.custom
-                    anchors.top: heading.bottom
+                    anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width
                     contentHeight: body.height + Tokens.t(18) * 2
@@ -896,17 +1121,66 @@ AppWindow {
                 }
             }
 
-            // what a setting does, over the file as a tree
+            // ---- foot: how the file stands, and where it is -------------
+            Item {
+                id: foot
+
+                objectName: "settingsFoot"
+                x: plate.pad
+                anchors.bottom: parent.bottom
+                width: parent.width - x * 2
+                height: Tokens.t(30)
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Colours.edge
+                }
+                Rectangle {
+                    id: lamp
+
+                    x: Tokens.t(4)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Tokens.t(7)
+                    height: Tokens.t(7)
+                    radius: width / 2
+                    color: book.broken ? Colours.accent : book.readOnly ? Colours.hazard : book.pending ? Colours.coolant : Colours.uranium
+                }
+                Txt {
+                    anchors.left: lamp.right
+                    anchors.leftMargin: Tokens.t(8)
+                    anchors.right: parent.right
+                    anchors.rightMargin: face.br
+                    height: parent.height
+                    text: (book.broken ? "NOT JSON" : book.readOnly ? "READ ONLY" : book.pending ? "WRITING" : book.savedAt > 0 ? "SAVED " + Qt.formatTime(new Date(book.savedAt), "hh:mm:ss") : "LIVE") + "  ·  " + Config.path
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 0.6
+                    elide: Text.ElideMiddle
+                }
+            }
+        }
+
+        // ---- what a setting does, over the file as a tree: the right tray
+        SideTray {
+            id: infoTray
+
+            objectName: "settingsInfoTray"
+            side: "right"
+            beside: plate
+            wide: Tokens.t(250)
+            out: desk.infoOut
+            glides: win.backingWindowVisible
+
             SetSplit {
-                visible: desk.details && !desk.paned
-                T.SplitView.preferredWidth: Tokens.t(290)
-                T.SplitView.minimumWidth: Tokens.t(210)
+                anchors.fill: parent
+                anchors.bottomMargin: tally.height + Tokens.t(10)
                 orientation: Qt.Vertical
 
                 Rectangle {
                     T.SplitView.preferredHeight: Tokens.t(250)
                     T.SplitView.minimumHeight: Tokens.t(120)
-                    color: Colours.mantle
+                    color: "transparent"
                     clip: true
 
                     Column {
@@ -915,9 +1189,7 @@ AppWindow {
                         readonly property var fd: desk.shownField
                         readonly property bool hosted: !!fd && book.hosted(fd.k)
 
-                        x: Tokens.t(14)
-                        y: Tokens.t(12)
-                        width: parent.width - x * 2
+                        width: parent.width
                         spacing: Tokens.t(8)
 
                         Txt {
@@ -1005,12 +1277,11 @@ AppWindow {
                 Rectangle {
                     T.SplitView.fillHeight: true
                     T.SplitView.minimumHeight: Tokens.t(100)
-                    color: Colours.mantle
+                    color: "transparent"
 
                     Txt {
                         id: treeTitle
 
-                        x: Tokens.t(14)
                         y: Tokens.t(8)
                         text: "shell.json"
                         color: Colours.label
@@ -1022,7 +1293,6 @@ AppWindow {
                         id: tree
 
                         anchors.fill: parent
-                        anchors.margins: Tokens.t(10)
                         anchors.topMargin: Tokens.t(30)
                         store: book
                         schema: plan
@@ -1030,91 +1300,25 @@ AppWindow {
                     }
                 }
             }
-        }
-
-        // ---- status bar ----------------------------------------------
-        Rectangle {
-            id: statusBar
-
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: Tokens.t(26)
-            color: Colours.crust
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: Colours.edge
-            }
-            Rectangle {
-                id: lamp
-
-                x: Tokens.t(12)
-                anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.t(7)
-                height: Tokens.t(7)
-                radius: width / 2
-                color: book.broken ? Colours.accent : book.readOnly ? Colours.hazard : book.pending ? Colours.coolant : Colours.uranium
-            }
-            Txt {
-                anchors.left: lamp.right
-                anchors.leftMargin: Tokens.t(8)
-                anchors.right: tally.left
-                anchors.rightMargin: Tokens.t(12)
-                height: parent.height
-                text: (book.broken ? "NOT JSON" : book.readOnly ? "READ ONLY" : book.pending ? "WRITING" : book.savedAt > 0 ? "SAVED " + Qt.formatTime(new Date(book.savedAt), "hh:mm:ss") : "LIVE") + "  ·  " + Config.path
-                color: Colours.label
-                font.pixelSize: Tokens.font.tiny
-                font.letterSpacing: 0.6
-                elide: Text.ElideMiddle
-            }
-            Row {
+            // how much of the file is off its default
+            Column {
                 id: tally
 
-                anchors.right: parent.right
-                anchors.rightMargin: Tokens.t(12)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
+                objectName: "settingsTally"
+                anchors.bottom: parent.bottom
+                width: parent.width
+                spacing: Tokens.t(6)
 
                 Txt {
-                    anchors.verticalCenter: parent.verticalCenter
                     text: book.changed + " OF " + plan.fields.length + " OFF DEFAULT"
                     color: Colours.label
                     font.pixelSize: Tokens.font.tiny
                     font.letterSpacing: 0.6
                 }
                 SetProgress {
-                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
                     tone: Colours.hazard
                     value: book.changed / Math.max(1, plan.fields.length)
-                }
-            }
-        }
-
-        // ---- dialogs -------------------------------------------------
-        component Sheet: T.Popup {
-            id: dialog
-
-            parent: T.Overlay.overlay
-            anchors.centerIn: parent
-            width: Tokens.t(420)
-            padding: Tokens.t(18)
-            modal: true
-            focus: true
-            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
-
-            T.Overlay.modal: Rectangle {
-                color: Qt.rgba(0, 0, 0, 0.55)
-            }
-            background: Rectangle {
-                color: Colours.surfaceContainer
-                border.width: 1
-                border.color: Colours.edgeStrong
-
-                Rectangle {
-                    width: parent.width
-                    height: 2
-                    color: Colours.hazard
                 }
             }
         }
@@ -1205,6 +1409,118 @@ AppWindow {
                         onClicked: about.close()
                     }
                 }
+            }
+        }
+    }
+
+    // a tray's key, at the plate's top corner on its side: the arrow
+    // points the way the tray will go, and the dots under it are lit
+    // while it is out
+    component TrayKey: Item {
+        id: trayKey
+
+        property string side: "left"
+        property bool out: false
+        property string tip: ""
+        signal clicked
+
+        width: Tokens.t(34)
+        height: cap.height + Tokens.t(4) + dots.height
+
+        Key {
+            id: cap
+
+            width: parent.width
+            height: Tokens.t(28)
+            icon: (trayKey.side === "left") === trayKey.out ? "arrow_forward" : "arrow_back"
+            iconSize: Tokens.ti(16)
+            onClicked: trayKey.clicked()
+
+            SetTip {
+                want: cap.hovered && !cap.pressed
+                text: trayKey.tip
+            }
+        }
+        Row {
+            id: dots
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: cap.height + Tokens.t(4)
+            spacing: Tokens.t(3)
+
+            Repeater {
+                model: 4
+
+                Rectangle {
+                    width: Tokens.t(3)
+                    height: width
+                    color: trayKey.out ? Colours.coolant : Colours.surface2
+                }
+            }
+        }
+    }
+
+    // a few tool buttons with a line before them
+    component ToolGroup: Row {
+        spacing: Tokens.t(2)
+
+        Item {
+            width: Tokens.t(13)
+            height: Tokens.t(26)
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 1
+                height: Tokens.t(16)
+                color: Colours.edgeStrong
+            }
+        }
+    }
+    // ---- dialogs -------------------------------------------------
+    component Sheet: T.Popup {
+        id: dialog
+
+        // over the middle of the plate
+        parent: T.Overlay.overlay
+        x: Math.round((plate.x + plate.width / 2) * win.appZoom - width / 2)
+        y: Math.round((plate.y + plate.height / 2) * win.appZoom - height / 2)
+        width: Tokens.t(420)
+        padding: Tokens.t(18)
+        modal: true
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+
+        // (the plates alone go dim, not the clear room round them)
+        T.Overlay.modal: Item {
+            Rectangle {
+                visible: !win.seeThrough
+                anchors.fill: parent
+                color: Qt.rgba(0, 0, 0, 0.55)
+            }
+            Shape {
+                visible: win.seeThrough
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    fillColor: Qt.rgba(0, 0, 0, 0.55)
+                    strokeWidth: -1
+
+                    PathPolyline {
+                        path: win.seeThrough && win.shape.points.length > 0 ? win.shape.points.concat([win.shape.points[0]]) : []
+                    }
+                }
+            }
+        }
+        background: Rectangle {
+            color: Colours.surfaceContainer
+            border.width: 1
+            border.color: Colours.edgeStrong
+
+            Rectangle {
+                width: parent.width
+                height: 2
+                color: Colours.hazard
             }
         }
     }

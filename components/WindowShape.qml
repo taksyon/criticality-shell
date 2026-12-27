@@ -16,6 +16,10 @@ import qs.services
 // setting off, or where it leaves a window a rectangle
 // (fullscreen, maximised, grouped, tiled with windows.shapes.tiled off),
 // nothing is sent and the window is drawn as it always was.
+// With `trays` (SideTray) the outline is the plate and the trays as far
+// as they are out, one polygon. Like the darkroom's, such a window keeps
+// its plates' own thin lines: the plugin draws a border round it only
+// with windows.shapes.darkroomBorder.
 Scope {
     id: root
 
@@ -28,6 +32,10 @@ Scope {
     // what the zoom scales: the plate's place is read on it, where a pinch
     // (components/PinchLens.qml), which moves all of it, changes nothing
     property Item ground: null
+    // the trays that slide out of the plate's sides (SideTray), at most
+    // one a side
+    property var trays: []
+    readonly property bool lined: trays.length === 0 || Config.windows.shapes.darkroomBorder
 
     // The plate's outline in hyprshapes' shape language, in the window's
     // logical px: a polygon round the plate with its cut corners. The right
@@ -43,13 +51,48 @@ Scope {
     // where the plate is in the window, measured with the spec: AppWindow
     // fills it opaque while the window round it is see-through
     property point at: Qt.point(0, 0)
+    // with trays: the outline's points in the window, and each tray's box
+    property var points: []
+    property var boxes: []
 
     function measure(): void {
         const z = zoom;
-        spec = plate && window ? outline(window.width, window.height, plate.width * z, plate.height * z, plate.tl * z, plate.tr * z, plate.br * z, plate.bl * z) : "";
+        if (trays.length > 0 && plate && window)
+            points = around();
+        spec = !plate || !window ? "" : trays.length > 0 ? said(window.width, window.height) : outline(window.width, window.height, plate.width * z, plate.height * z, plate.tl * z, plate.tr * z, plate.br * z, plate.bl * z);
         if (spec)
             at = place();
     }
+
+    // the plate and the trays that are out, as one polygon in the window
+    // (the plate alone, where a tray doesn't meet it)
+    function around(): var {
+        const z = zoom;
+        const p = plate.mapToItem(ground, 0, 0);
+        const out = trays.filter(t => t.visible && t.slid > 0);
+        boxes = out.map(t => {
+            const b = t.mapToItem(ground, 0, 0);
+            return Qt.rect(b.x * z, b.y * z, t.width * z, t.height * z);
+        });
+        const edge = side => out.filter(t => t.side === side).slice(0, 1).reduce((all, t) => t.chain().map(q => t.mapToItem(ground, q.x, q.y)), []);
+        const w = plate.width, h = plate.height;
+        const pts = w > 0 && h > 0 ? Geom.joined(p.x, p.y, w, h, plate, edge("right"), edge("left")) ?? Geom.joined(p.x, p.y, w, h, plate, [], []) : [];
+        return pts.map(q => Qt.point(q.x * z, q.y * z));
+    }
+    // those points as a spec: what is in the window's far half is written
+    // from its far edge, as outline() does
+    function said(winW: real, winH: real): string {
+        if (points.length === 0 || winW <= 0 || winH <= 0)
+            return "";
+        const n = v => String(Math.round(Math.max(0, v) * 100) / 100);
+        const from = (v, all) => v > all / 2 ? "-" + n(all - v) : n(v);
+        return "poly:" + points.map(q => from(q.x, winW) + " " + from(q.y, winH)).join(",") + (lined ? "" : " nodraw");
+    }
+
+    // (a tray on its way, or a taller plate: a change of any of these)
+    readonly property var traysAt: trays.map(t => [t.x, t.y, t.width, t.height, t.visible])
+    onTraysAtChanged: Qt.callLater(measure)
+    onLinedChanged: Qt.callLater(measure)
 
     function place(): point {
         const p = plate.mapToItem(ground, 0, 0);
@@ -103,6 +146,16 @@ Scope {
             return false;
         return ipc.floating === true || s.tiled;
     }
+    // A window with trays keeps clear room for them, so it is laid out for
+    // its shape and see-through from its first picture, before Hyprland
+    // has listed it: it would otherwise come up as a slab and jump.
+    readonly property bool coming: {
+        const s = Config.windows.shapes;
+        return trays.length > 0 && Hypr.available && Hypr.shapeLoaded && s.enabled && s.plates && !(window?.fullscreen ?? false) && ipc?.floating === undefined;
+    }
+    // drawn in its shape and floating (or about to be): the room round
+    // its plate is clear and costs nothing
+    readonly property bool afloat: coming || (active && ipc.floating === true)
 
     // what was last sent: the address, the spec and the plugin's round
     // (sent again when the plugin is found anew: one loaded anew knows no
@@ -125,8 +178,25 @@ Scope {
     onPlateChanged: Qt.callLater(measure)
     onZoomChanged: Qt.callLater(measure)
     onActiveChanged: Qt.callLater(sync)
-    onSpecChanged: Qt.callLater(sync)
+    // (while a tray slides or the window is resized the outline changes at
+    // every step: sent as it goes where the plugin draws a line along it,
+    // else, where it is only the pointer's, once it rests)
+    onSpecChanged: {
+        if (trays.length === 0 || !sent)
+            Qt.callLater(sync);
+        else if (!lined)
+            later.restart();
+        else if (!later.running)
+            later.start();
+    }
     onAddressChanged: Qt.callLater(sync)
+
+    Timer {
+        id: later
+
+        interval: root.lined ? 30 : 90
+        onTriggered: root.sync()
+    }
 
     Connections {
         target: root.window

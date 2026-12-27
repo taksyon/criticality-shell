@@ -31,6 +31,8 @@ T.Menu {
     property bool armed: true
     // the menu this one is a submenu of
     property var upMenu: null
+    // a row was taken (not one that only opens a submenu)
+    signal taken
     // the most it may take of the window's height
     readonly property real room: (root.T.Overlay.overlay?.height ?? 0) > 0 ? root.T.Overlay.overlay.height - 2 * margins : 100000
 
@@ -74,6 +76,7 @@ T.Menu {
         while (top.upMenu)
             top = top.upMenu;
         top.dismiss();
+        taken();
         if (a)
             a.trigger();
     }
@@ -133,7 +136,11 @@ T.Menu {
         rightPadding: Tokens.t(10)
         hoverEnabled: true
         // (by the pointer; the keys go through take())
-        onClicked: Sounds.play("key-down", 0.7)
+        onClicked: {
+            Sounds.play("key-down", 0.7);
+            if (!subMenu)
+                root.taken();
+        }
         opacity: enabled ? 1 : 0.4
 
         readonly property string glyphName: root.glyphs ? (item.action?.glyph ?? item.subMenu?.glyph ?? "") : ""

@@ -157,6 +157,7 @@ FocusScope {
     Loader {
         id: control
 
+        objectName: "fieldControl"
         x: root.gutter + root.nameWidth
         y: Math.round((root.implicitHeight - height) / 2)
         width: root.width - x

@@ -190,6 +190,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `RodBar.qml`: A segmented bar, like the rod-withdrawal track on the boot screens
 - `ScrollBack.qml`: How far down a scrolling view is, and that given back to it: for a window that comes back after a restart of the shell where it was (AppWindow.shows)
 - `SecondsReader.qml`: Has the shell's clock (services/Time.qml) go by the second while `on`: put one beside whatever shows Time.seconds, `on` while it can be seen
+- `SideTray.qml`: A tray that slides out from under a side of a window's main plate, far end first, as the darkroom's do: a machined plate that hangs a little way down ...
 - `SlotTag.qml`: A tiny plate out of the right frame beside a FrameSlot (down out of the top frame under one lying `across` it), with a symbol for what the slot ...
 - `Tear.qml`: A display coming on with its scan out of step: for a few frames a band or two of `target` is drawn a few px to one side (a tear), with a thin line of ...
 - `TextScroll.qml`: Wheel and touchpad scrolling for a single-line text field: put one inside a TextInput or TextField
@@ -578,7 +579,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `SetSwitch.qml`: A toggle switch: a slide in a slot, with a lamp that is lit while on
 - `SetTabBar.qml`: A tab bar: SetTabButtons in a row, or (`vertical`) in a column down the side of the window
 - `SetTabButton.qml`: A tab
-- `SettingsWindow.qml`: SETTINGS: every key of shell.json in a window of its own (a normal window, which the compositor tiles or floats as it does any other)
+- `SettingsWindow.qml`: SETTINGS: every key of shell.json in a window of its own, made as the darkroom is: a plate with the controls, and a tray that slides out from under ...
 - `SetTip.qml`: A tooltip: a small plate under the pointer's control
 - `SetToolButton.qml`: A tool button: a small icon key for a toolbar
 - `SoundMapEditor.qml`: The settings window's Sounds › Your sounds page: every sound the shell plays, a row each (SoundMapRow): its key (Sounds.names, those only a folder of ...
