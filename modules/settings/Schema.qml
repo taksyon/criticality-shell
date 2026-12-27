@@ -1036,7 +1036,7 @@ QtObject {
                         {
                             title: "Settings window",
                             fields: [
-                                sl("settings.size", "Opening size", "The share of the screen's area this window's plate opens at, with its trays beside it; the other app windows open at it whole. They can be resized from there.", 0.1, 0.9, 0.05, true)
+                                sl("settings.size", "Opening size", "The share of the screen's area this window's tablet opens at, with its panels beside it; the other app windows open at it whole. They can be resized from there.", 0.1, 0.9, 0.05, true)
                             ]
                         },
                         {

@@ -16,8 +16,8 @@ import qs.services
 // setting off, or where it leaves a window a rectangle
 // (fullscreen, maximised, grouped, tiled with windows.shapes.tiled off),
 // nothing is sent and the window is drawn as it always was.
-// With `trays` (SideTray) the outline is the plate and the trays as far
-// as they are out, one polygon. Like the darkroom's, such a window keeps
+// With `trays` (SideTray, and a Slate's `ends`) the outline is the plate
+// and the trays as far as they are out, one polygon. Like the darkroom's, such a window keeps
 // its plates' own thin lines: the plugin draws a border round it only
 // with windows.shapes.darkroomBorder.
 Scope {
@@ -32,8 +32,9 @@ Scope {
     // what the zoom scales: the plate's place is read on it, where a pinch
     // (components/PinchLens.qml), which moves all of it, changes nothing
     property Item ground: null
-    // the trays that slide out of the plate's sides (SideTray), at most
-    // one a side
+    // the trays that slide out of the plate's sides (SideTray), and what
+    // stands out of its top and foot ("top", "bottom": a Slate's bar and
+    // chin), at most one a side
     property var trays: []
     readonly property bool lined: trays.length === 0 || Config.windows.shapes.darkroomBorder
 
@@ -69,14 +70,14 @@ Scope {
     function around(): var {
         const z = zoom;
         const p = plate.mapToItem(ground, 0, 0);
-        const out = trays.filter(t => t.visible && t.slid > 0);
+        const out = trays.filter(t => t.visible && t.width > 0);
         boxes = out.map(t => {
             const b = t.mapToItem(ground, 0, 0);
             return Qt.rect(b.x * z, b.y * z, t.width * z, t.height * z);
         });
         const edge = side => out.filter(t => t.side === side).slice(0, 1).reduce((all, t) => t.chain().map(q => t.mapToItem(ground, q.x, q.y)), []);
         const w = plate.width, h = plate.height;
-        const pts = w > 0 && h > 0 ? Geom.joined(p.x, p.y, w, h, plate, edge("right"), edge("left")) ?? Geom.joined(p.x, p.y, w, h, plate, [], []) : [];
+        const pts = w > 0 && h > 0 ? Geom.joined(p.x, p.y, w, h, plate, edge("right"), edge("left"), edge("top"), edge("bottom")) ?? Geom.joined(p.x, p.y, w, h, plate, [], [], edge("top"), edge("bottom")) : [];
         return pts.map(q => Qt.point(q.x * z, q.y * z));
     }
     // those points as a spec: what is in the window's far half is written

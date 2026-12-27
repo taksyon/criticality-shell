@@ -290,7 +290,7 @@ def _show(rig, g):
     set_("diff", ["ChannelCheck.show(%s, %s, '')" % (js(g["a"]), js(g["b"])), "ChannelCheck.unified = true"],
          ("[ChannelCheck.left, ChannelCheck.right, ChannelCheck.unified]", [g["a"], g["b"], True]))
     set_("pdf", ["PdfReader.show(%s)" % js(g["pdf"])], ("PdfReader.path", g["pdf"]), ("PdfReader.phase", "ready"))
-    set_("settings", [p["settings"] + ".go('appearance')", p["settings"] + ".details = true"], ("(x => [x.here.id, x.details])(%s)" % p["settings"], ["appearance", True]))
+    set_("settings", [p["settings"] + ".go('appearance')", p["settings"] + ".open = true"], ("(x => [x.here.id, x.open])(%s)" % p["settings"], ["appearance", True]))
     set_("calendar", ["%s.pick(%s)" % (p["calendar"], js(day)), "%s.begin('')" % p["calendar"], "%s.takes(Object.assign(%s.leaves(), { form: { id: 'new', day: %s, title: 'Outage, week 2', time: '08:30', repeat: 'weekly', remind: 60 } }))" % (p["calendar"], p["calendar"], js(day))],
          (p["calendar"] + ".selKey", day), ("(f => [f.id, f.title, f.time, f.repeat, f.remind])(%s.leaves().form)" % p["calendar"], ["new", "Outage, week 2", "08:30", "weekly", 60]))
     set_("shiftlog", ["ShiftLog.show(ShiftLog.shift(%s, -3), 'orders')" % js(today), "%s.beginOrder(ShiftLog.orders.find(o => o.id === %s))" % (p["shiftlog"], js(order)),

@@ -117,8 +117,10 @@ Singleton {
     // clockwise from its top left corner: the plate's box and `cuts` ({tl,
     // tr, br, bl}), and the edge of the tray on each side (`runs`' chain,
     // in the plate's px; [] for none). null where a tray doesn't meet the
-    // plate along the straight part of its side.
-    function joined(px: real, py: real, pw: real, ph: real, cuts: var, right: var, left: var): var {
+    // plate along the straight part of its side. `over` and `under` are what
+    // stands out of the middle of its top and its foot, the points of each
+    // clockwise too (a tablet's bar and chin, components/Slate.qml).
+    function joined(px: real, py: real, pw: real, ph: real, cuts: var, right: var, left: var, over: var, under: var): var {
         const tl = cuts.tl, tr = cuts.tr, br = cuts.br, bl = cuts.bl;
         const rights = runs(right, p => p.x - (px + pw));
         const lefts = runs(left, p => px - p.x);
@@ -130,6 +132,7 @@ Singleton {
         if (tl > 0)
             add(px, py + tl);
         add(px + tl, py);
+        pts.push(...(over ?? []));
         add(px + pw - tr, py);
         if (tr > 0)
             add(px + pw, py + tr);
@@ -138,6 +141,7 @@ Singleton {
         add(px + pw, py + ph - br);
         if (br > 0)
             add(px + pw - br, py + ph);
+        pts.push(...(under ?? []));
         add(px + bl, py + ph);
         if (bl > 0)
             add(px, py + ph - bl);

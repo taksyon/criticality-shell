@@ -323,8 +323,8 @@ Singleton {
     // "Exposure", plates on a see-through window the size of the screen)
     // floats either way, by a third rule made after the tiling one so
     // that it wins; so does the file picker, which is a question over
-    // what asked it, and the settings window, whose trays slide out into
-    // clear room beside its plate. The coming-back rule (comeBackRule) is made later
+    // what asked it, and the settings window, whose panels slide out into
+    // clear room beside its tablet. The coming-back rule (comeBackRule) is made later
     // still, so a window left floating comes back floating and one left
     // tiled comes back tiled whatever this says; and the stand-ins of a
     // restart (hypr/standins/), if any, make theirs again after it. Again

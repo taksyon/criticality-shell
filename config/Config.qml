@@ -702,12 +702,12 @@ Singleton {
                     // plate's cut corners, the trays' gussets, cut ends and
                     // notches), following the trays as they slide. With
                     // `darkroom` and `border`. `false`: the plates keep only
-                    // their own lines. The settings window's plate and trays
-                    // go by it too.
+                    // their own lines. The settings window's tablet and its
+                    // panels go by it too.
                     property bool darkroomBorder: false
                     // The shell's windows drawn as one cut-corner plate (the
                     // archive, the checksum, converter, QR code, regex, scratch
-                    // pad and trimmers), and the settings with its trays, are
+                    // pad and trimmers), and the settings' tablet, are
                     // that shape: see-through round it, with the border, shadow
                     // and pointer area along its cut corners. `false`: they are
                     // drawn on their rectangle, as without the plugin.

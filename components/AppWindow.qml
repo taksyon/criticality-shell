@@ -19,7 +19,8 @@ import qs.services
 // the shell's Hyprland plugin the window then takes the plate's outline
 // and is see-through round it (components/WindowShape.qml). Trays that
 // slide out of that plate's sides (components/SideTray.qml) go in
-// `shapeTrays`, and the outline takes them in as they come out.
+// `shapeTrays`, and the outline takes them in as they come out; so does
+// what stands out of its top and foot (components/Slate.qml's `ends`).
 // What the window holds zooms as a browser zooms a page: Ctrl and plus,
 // minus or 0 lays it out at the window's size over the zoom and draws it
 // at the zoom, so every part (the text, and every length given with it)
@@ -117,7 +118,8 @@ FloatingWindow {
     // the cut-corner plate the window is drawn as (a Panel's `plate`),
     // whose outline it takes with the plugin; null: a rectangle
     property CutBox shapePlate: null
-    // the trays that slide out of its sides ([SideTray], one a side)
+    // the trays that slide out of its sides, and what stands out of its
+    // top and foot ([SideTray] and a Slate's `ends`, one a side)
     property var shapeTrays: []
     // see-through round its plate
     readonly property bool seeThrough: shaper.active || shaper.coming
@@ -158,6 +160,16 @@ FloatingWindow {
 
         which: 1
     }
+    TrayBox {
+        id: oneEnd
+
+        which: 2
+    }
+    TrayBox {
+        id: otherEnd
+
+        which: 3
+    }
     Region {
         id: plateRegion
 
@@ -168,6 +180,12 @@ FloatingWindow {
         }
         Region {
             item: otherTray
+        }
+        Region {
+            item: oneEnd
+        }
+        Region {
+            item: otherEnd
         }
     }
     HyprlandWindow.visibleMask: seeThrough ? plateRegion : null

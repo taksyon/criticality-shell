@@ -5448,43 +5448,49 @@ global shortcut `criticality:settings` (no key by default: give
 floats as it opens, whatever `windows.tile` says ([Hyprland](#hyprland)):
 tile it by hand if you like.
 
-It is made as the darkroom is ([Screenshots](#screenshots)): a cut-corner
-plate with the settings on it, and a tray that slides out from under each
-of its sides, hanging a little below its top.
+It is made as a **tablet**, the FIELD SLATE: a steel body with cut corners
+round a screen with the settings on it, a bar with a lens and vents along
+its top (for looks), a hand grip at either side, and one key in its foot.
+The grips are the far ends of two panels, which slide out on rods with the
+grip in front.
 
 It opens on **Common**: the settings most often wanted, from every part of
 the shell, on one page. Each is the same setting as in its own section,
 where the search and the table of everything list it.
 
-- **The left tray**, SECTIONS, has a tab for each part of the shell, Common
-  the first; **the right one**, DETAILS, what the setting under the pointer
-  does, the file as a tree and, at its foot, how much of it is off its
-  default. Both are in as the window opens. The arrow key at the plate's
-  top corner on that side, or the name under it, sends the tray out and
-  back in, and so do **F8** (the sections) and **F9** (the details); the
-  name is lit while its tray is out.
-- **The menu key** at the plate's top left sends the menus (File, Edit,
+- **PANELS**, the key in the tablet's foot, sends both panels out at once,
+  and back in; so does **F8**. Both are in as the window opens. The key is
+  lit while they are out, and the light in each grip turns from red to
+  teal. The tablet itself stays where it is.
+- **The left panel** has a tab for each part of the shell, Common the
+  first; **the right one** what the setting under the pointer does, the file
+  as a tree and, at its foot, how much of it is off its default. A page
+  that is another window's (Network, say) has no details, and only the left
+  one comes out.
+- **The menu key** at the screen's top left sends the menus (File, Edit,
   View, Help) and the tools (undo, redo, this page back to its defaults,
-  read the file again, open it in an editor, every setting in one table,
-  the details) out to its right, and picking a row of a menu puts them
-  away. The shortcuts the rows show work either way.
+  read the file again, open it in an editor, every setting in one table)
+  out to its right, and picking a row of a menu puts them away. The
+  shortcuts the rows show work either way.
 - **The magnifier** at the top right sends the search box out to its left
   (Ctrl+F, too). Escape clears it, and again puts it away; its cross does
   both.
-- The plate has the section's name in the middle, its pages in a row under
-  it, and at its foot whether the file is live, saved or read-only, and
-  where it is.
+- Between the two is the section's name, which gives way to the menus and
+  the search where they need its room, and under it the section's pages in
+  a row. Beside the key in the foot is whether the file is live, saved or
+  read-only, and where it is; at the other side the tablet's name, with
+  your `plant.unitName`.
 
-With the hyprshapes plugin the window is the shape of its plate and the
-trays that are out ([Window shapes](#window-shapes)): it has clear room
-for both from the start, as much on either side, so the plate stands in
-the middle and stays as it is while they slide.
-Without it, in a tile you made of it or fullscreen, the plate fills the
-window and gives a tray its room as it comes out. In a window with no room
-for both trays one is out at a time: the other's key puts it away, and
-pressed again brings it back. In one too narrow for either, picking a
-section puts the tabs away again.
-`settings.size` is the share of the screen the plate opens at.
+With the hyprshapes plugin the window is the shape of the tablet, its grips
+and the panels that are out ([Window shapes](#window-shapes)): it has clear
+room for both from the start, as much on either side, so the tablet stands
+in the middle and stays as it is while they slide.
+Without it, in a tile you made of it or fullscreen, the tablet fills the
+window and gives a panel its room as it comes out. In a window with no room
+for both panels the key goes through them: the sections, the details, then
+neither. In one too narrow for either, picking a section puts the tabs away
+again.
+`settings.size` is the share of the screen the tablet opens at.
 
 There is one of it, and it follows you, as every
 [window of an app](#windows-of-the-apps) does: asked for while it is open on
@@ -5496,7 +5502,7 @@ the gear just give it the keyboard. With a scratchpad (a special
 workspace) open, it comes into the scratchpad. Brought to another screen,
 it is centred there; on the same screen it keeps where you left it.
 
-- Each **tab** on the left tray has a count of what is off its default in
+- Each **tab** on the left panel has a count of what is off its default in
   that part of the shell; a part with a lot to it has pages, on tabs under
   its name (a row with more than fits scrolls sideways: two
   fingers, the mouse wheel a tab at a time, or a click on a tab half in
@@ -5523,7 +5529,7 @@ it is centred there; on the same screen it keeps where you left it.
   it at the value it has now, or **Back to the shared value**, which drops
   the machine's own. The details show the value the other machines have.
   Settings › Per machine lists every machine's entry as JSON.
-- On the right tray, what the setting under the pointer does, over the file
+- On the right panel, what the setting under the pointer does, over the file
   as a **tree**: click a leaf to go to its control. Drag the divider
   between the two to give one more room.
 - **Find** (Ctrl+F) lists the settings whose name, key or description holds
@@ -5710,9 +5716,9 @@ menu are rectangles of their own where they stand clear of the plates;
 where one overlaps them, or while the plate arrives, the window takes its
 input region's boxes for that moment.
 
-The [settings window](#settings) is made the same way, and its plate and
-trays are sent to Hyprland as one polygon however far they are out. It
-goes by `windows.shapes.plates`, as the windows below, and has the plugin's
+The [settings window](#settings) is a tablet, and its body with the bar and
+the chin that stand out of it, the grips at its sides and the panels, as far
+as they are out, are sent to Hyprland as one polygon. It goes by `windows.shapes.plates`, as the windows below, and has the plugin's
 border only where the darkroom has it (`windows.shapes.darkroomBorder`).
 
 The shell's windows drawn as one cut-corner plate are shaped too: the
@@ -7401,12 +7407,13 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
 | `check_vim_fields.check_escape_leaves_the_cursor_where_it_was` | Escape with the cursor in the middle of a line goes one to the left and never to its end, in the launcher (its own Vim keys and every field's), the apparatus rack, the clipboard log and the shift log's boxes |
 | `check_settings_window.check_it_opens_on_the_common_settings` | with no section asked for it opens on Common: a row for each setting it lists, no two of one name; changed there it counts there and in its own section; the search has it once, and it is its own section that is gone to |
-| `check_settings_window.check_the_trays_slide_out_of_the_plate` | the keys at the plate's corners, F8 and F9 and the names under the keys send the tabs and the details out and in, both in at first; as a rectangle the plate gives them their room; none for a pane's page; kept over a restart |
-| `check_settings_window.check_one_tray_at_a_time_in_a_narrow_window` | with no room for both trays one is out at a time and its key brings the other back; made narrower, the window keeps out what there is room for |
+| `check_settings_window.check_one_key_sends_both_panels_out` | the key in the tablet's foot and F8 send both panels out and in, both in at first, and the grips' lights change; as a rectangle the tablet gives them their room; no details for a pane's page; kept over a restart |
+| `check_settings_window.check_one_panel_at_a_time_in_a_narrow_window` | with no room for both panels the key goes through the sections, the details and neither; made narrower, the window keeps out what there is room for |
+| `check_settings_window.check_the_title_gives_way` | the section's name is in one row with the menu key and the magnifier: gone under the menus, back after them, beside the search while there is room |
 | `check_settings_window.check_the_menus_and_the_search_slide_out_of_their_keys` | the menus and tools to the right of their key, the search to the left of its own; the shortcuts with both in; Escape, the cross and Ctrl+F; no room for both |
-| `check_settings_window.check_the_outline_is_the_plate_and_its_trays` | with hyprshapes taken as there: one polygon of the plate and the trays that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the plate stays put; a pinch is cut to it; a tile |
-| `check_settings_window.check_it_opens_with_room_for_its_trays` | the plate opens at `settings.size` with the trays beside it, in the middle of the window, clear from its first picture; a size kept from before it had trays is not used |
-| `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the tray |
+| `check_settings_window.check_the_outline_is_the_tablet_and_its_panels` | with hyprshapes taken as there: one polygon of the tablet with its bar and chin, the grips and the panels that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the tablet stays put; a pinch is cut to it; a tile |
+| `check_settings_window.check_it_opens_with_room_for_its_panels` | the tablet opens at `settings.size` with the panels beside it, in the middle of the window, clear from its first picture; a size kept from before it had them is not used |
+| `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the panel |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |

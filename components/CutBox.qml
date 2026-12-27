@@ -19,7 +19,8 @@ Shape {
 
     // inset by half the border, so the stroke stays inside the item
     readonly property real half: borderWidth > 0 ? borderWidth / 2 : 0
-    readonly property var points: Geom.box(width - half * 2, height - half * 2, tl, tr, br, bl).map(p => Qt.point(p.x + half, p.y + half))
+    // (a plate with more to its outline than corners says its own: Slate)
+    property var points: Geom.box(width - half * 2, height - half * 2, tl, tr, br, bl).map(p => Qt.point(p.x + half, p.y + half))
 
     preferredRendererType: Shape.CurveRenderer
 
