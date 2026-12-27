@@ -69,8 +69,12 @@ Item {
         }
     }
 
-    // back in place and whole (a delegate handed on to another entry)
+    // back in place and whole (a delegate handed on to another entry), and
+    // as tall as this one asks for now: a Column is laid out only as the
+    // frame is drawn, and until then the log put the card in its place by
+    // the height of the one it was before
     function reset(): void {
+        texts.forceLayout();
         settle.stop();
         swiping = true;
         travel = 0;

@@ -1512,7 +1512,11 @@ Item {
         height: lead + lane.height
         visible: !pooled
         ListView.onPooled: pooled = true
-        ListView.onReused: pooled = false
+        ListView.onReused: {
+            pooled = false;
+            for (let k = 0; k < cardsMade.count; k++)
+                cardsMade.itemAt(k)?.layOut();
+        }
 
         Item {
             id: lane
@@ -2007,6 +2011,15 @@ Item {
         // row's: the tallest card's of those beside it)
         readonly property real own: Math.max(Tokens.t(76), body.implicitHeight + Tokens.t(20))
 
+        // That height, now and not at the next frame (what a Column or a Flow
+        // holds is placed only as the frame is drawn): a row used again was
+        // put in its place at the height of the one it was before, and as
+        // that came right every card under it moved. The inner ones first.
+        function layOut(): void {
+            for (const its of [cardShots, cardBody, actions, estimate, idTag, foot, body])
+                its.forceLayout();
+        }
+
         height: own
         opacity: job.open ? 1 : 0.6
 
@@ -2101,6 +2114,8 @@ Item {
                 // its pictures: a click opens one, the corner mark held
                 // takes it off (held, so a slip doesn't lose it)
                 Flow {
+                    id: cardShots
+
                     visible: (card.job.shots ?? []).length > 0
                     width: parent.width
                     topPadding: Tokens.t(2)
@@ -2656,6 +2671,8 @@ Item {
             // to be named (crit-shell ipc call shiftlog clear <id>, a
             // message to Claude)
             Flow {
+                id: foot
+
                 width: parent.width
                 spacing: Tokens.t(12)
 
@@ -2675,6 +2692,8 @@ Item {
                 // how long it should take, if it says (a click opens the
                 // card to change it; opened, its field has it)
                 Row {
+                    id: estimate
+
                     objectName: "cardEstimate"
                     visible: (card.job.estimate ?? "") !== "" && !card.changing
                     spacing: Tokens.t(4)

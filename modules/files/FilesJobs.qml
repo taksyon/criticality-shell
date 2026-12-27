@@ -54,6 +54,7 @@ Rectangle {
     ListView {
         id: jobsList
 
+        objectName: "jobsList"
         x: Tokens.t(16)
         y: jobsHead.y + jobsHead.height + Tokens.t(14)
         width: parent.width - Tokens.t(32)
