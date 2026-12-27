@@ -14,7 +14,8 @@ import qs.components
 // signal. Known and open networks connect on click. A new one with a
 // password (WPA/WPA2/WPA3 personal) opens a key field under its row: type
 // it and press Enter. A wrong key is forgotten again, so it isn't left
-// saved. Enterprise and WEP networks open a terminal on nmtui instead.
+// saved. While the key field is open the list stands still, whatever a
+// scan finds. Enterprise and WEP networks open a terminal on nmtui instead.
 // How each attempt went comes up as a toast. Below, the VPNs
 // NetworkManager has (services/Network.qml): a lamp and a lever, and the
 // profiles to pick from where there are several.
@@ -30,10 +31,22 @@ Panel {
     // the network window is opening: the popout can go
     signal done
 
-    // the network the key field is open for
-    property var asking: null
-    // the network being connected from here, to report on
+    // the networks to list (a property, so that the rig can hand it some)
+    property var nets: Network.wifiEnabled ? Network.wifiNetworks : []
+    // The names listed. The rows go by name and not by network object: one
+    // that drops out of a scan and is back in the next is another object,
+    // and a row (with the key typed in it) must not go with the old one.
+    // While a key is typed they stay as they were when its field opened:
+    // no row comes, goes or trades places under the user.
+    readonly property var rows: asking !== "" ? held : nets.slice().sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8).map(n => n.name)
+    property var held: []
+
+    // the name of the network the key field is open for ("": none)
+    property string asking: ""
+    // the network being connected from here, to report on, and its name
+    // (which outlives it: the object goes with the network's last signal)
     property var pending: null
+    property string pendingName: ""
     // a new network given a key here: forgotten again if the key fails
     property bool pendingNew: false
     property string failure: ""
@@ -49,17 +62,47 @@ Panel {
 
     function ask(net: var): void {
         failure = "";
-        asking = net;
+        held = rows;
+        asking = net.name;
         pin();
+    }
+
+    function begin(net: var, isNew: bool): void {
+        pendingName = net.name;
+        pendingNew = isNew;
+        pending = net;
+    }
+    function settled(): void {
+        pendingName = "";
+        pending = null;
+    }
+    // gone while it was being connected: nothing more will come of it
+    onPendingChanged: if (!pending && pendingName !== "") {
+        pendingName = "";
+        failure = "Signal lost";
     }
 
     function connectWith(net: var, key: string): void {
         if (key.length === 0)
             return;
+        // (the key stays typed, for when it is back)
+        if (!net) {
+            failure = "Out of range";
+            return;
+        }
         failure = "";
-        pending = net;
-        pendingNew = !net.known;
+        begin(net, !net.known);
         net.connectWithPsk(key);
+    }
+
+    // Wi-Fi switched off takes the list away, and the key field with it
+    Connections {
+        target: Network
+
+        function onWifiEnabledChanged(): void {
+            if (!Network.wifiEnabled)
+                root.asking = "";
+        }
     }
 
     function reason(r: int): string {
@@ -85,9 +128,9 @@ Panel {
             if (!root.pending?.connected)
                 return;
             Toasts.show("Wi-Fi connected", root.pending.name, "wifi", "ok", -1, "panel:network");
-            if (root.asking === root.pending)
-                root.asking = null;
-            root.pending = null;
+            if (root.asking === root.pendingName)
+                root.asking = "";
+            root.settled();
         }
         function onConnectionFailed(r: int): void {
             const net = root.pending;
@@ -96,7 +139,7 @@ Panel {
             // a key that didn't take isn't worth keeping
             if (root.pendingNew && net.known)
                 net.forget();
-            root.pending = null;
+            root.settled();
         }
     }
 
@@ -261,13 +304,19 @@ Panel {
         Repeater {
             id: networks
 
-            model: Network.wifiEnabled ? Network.wifiNetworks.slice().sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8) : []
+            // (keeps a row whose name is still there: a plain list as the
+            // model makes every row anew at each scan)
+            model: ScriptModel {
+                values: root.rows
+            }
 
             ColumnLayout {
                 id: entry
 
-                required property var modelData
-                readonly property bool secured: modelData.security !== QsNet.WifiSecurityType.Open && modelData.security !== QsNet.WifiSecurityType.Owe
+                required property string modelData
+                // null while it is out of range
+                readonly property var net: root.nets.find(n => n.name === modelData) ?? null
+                readonly property bool secured: !!net && net.security !== QsNet.WifiSecurityType.Open && net.security !== QsNet.WifiSecurityType.Owe
                 readonly property bool asked: root.asking === modelData
 
                 Layout.fillWidth: true
@@ -275,22 +324,24 @@ Panel {
 
                 ListRow {
                     Layout.fillWidth: true
-                    icon: Network.strengthIcon(entry.modelData.signalStrength)
-                    text: entry.modelData.name
-                    detail: entry.modelData.connected ? "CONNECTED" : entry.modelData.known ? "KNOWN" : entry.secured ? "SECURED" : "OPEN"
-                    trailing: Math.round(entry.modelData.signalStrength * 100) + "%"
-                    active: entry.modelData.connected || entry.asked
-                    busy: entry.modelData.stateChanging
+                    icon: entry.net ? Network.strengthIcon(entry.net.signalStrength) : "signal_wifi_off"
+                    text: entry.modelData
+                    detail: !entry.net ? "OUT OF RANGE" : entry.net.connected ? "CONNECTED" : entry.net.known ? "KNOWN" : entry.secured ? "SECURED" : "OPEN"
+                    trailing: entry.net ? Math.round(entry.net.signalStrength * 100) + "%" : "—"
+                    active: !!entry.net?.connected || entry.asked
+                    busy: !!entry.net?.stateChanging
                     onClicked: {
-                        const net = entry.modelData;
-                        if (net.connected)
+                        const net = entry.net;
+                        if (!net) {
+                            if (entry.asked)
+                                root.asking = "";
+                        } else if (net.connected)
                             net.disconnect();
                         else if (net.known || !entry.secured) {
-                            root.pending = net;
-                            root.pendingNew = false;
+                            root.begin(net, false);
                             net.connect();
                         } else if (entry.asked)
-                            root.asking = null;
+                            root.asking = "";
                         else if (root.takesKey(net))
                             root.ask(net);
                         else
@@ -352,8 +403,8 @@ Panel {
                                         font.family: Tokens.font.mono
                                         font.pixelSize: Tokens.font.body
                                         clip: true
-                                        readOnly: !!root.pending
-                                        onAccepted: root.connectWith(entry.modelData, text)
+                                        readOnly: root.pendingName !== ""
+                                        onAccepted: root.connectWith(entry.net, text)
                                         onTextEdited: root.failure = ""
 
                                         Txt {
@@ -384,13 +435,13 @@ Panel {
                                 iconSize: 16
                                 lit: keyInput.text.length >= 8
                                 lamp: Colours.coolant
-                                enabled: !root.pending
-                                onClicked: root.connectWith(entry.modelData, keyInput.text)
+                                enabled: root.pendingName === ""
+                                onClicked: root.connectWith(entry.net, keyInput.text)
                             }
                         }
                         Txt {
-                            text: root.pending === entry.modelData ? "CONNECTING…" : root.failure ? root.failure.toUpperCase() + " · TRY AGAIN" : "ENTER TO CONNECT"
-                            color: root.failure ? Colours.accent : root.pending === entry.modelData ? Colours.coolant : Colours.engraving
+                            text: root.pendingName === entry.modelData ? "CONNECTING…" : root.failure ? root.failure.toUpperCase() + " · TRY AGAIN" : "ENTER TO CONNECT"
+                            color: root.failure ? Colours.accent : root.pendingName === entry.modelData ? Colours.coolant : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
                             font.letterSpacing: Tokens.font.tracking
                         }
