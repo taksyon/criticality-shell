@@ -259,3 +259,509 @@ qml:import	value		import QtQuick as Name	Brings in a module's types, a folder's 
 qml:pragma	value		pragma ComponentBehavior: Bound	A setting of the whole file: `Singleton`, `ComponentBehavior`, `ValueTypeBehavior` and others.
 qml:on	value		Behavior on x { }	Puts a value source or interceptor (an animation, a `Behavior`) on a property.
 qml:parent	value		parent : Item	The item this one is in, which its position is measured from.
+nix:let	value		let name = value; in expression	Names values for the expression after `in`. The names may refer to each other, in any order.
+nix:in	value		let name = value; in expression	Ends the names of a `let` and begins the expression that uses them.
+nix:inherit	value		inherit name;\ninherit (set) name;	Copies names into a set or a `let`: `inherit x;` is `x = x;` with the `x` from outside, and `inherit (s) x;` is `x = s.x;`.
+nix:rec	value		rec { a = 1; b = a + 1; }	A set whose attributes may refer to each other by name. One that refers to itself without end is an infinite recursion.
+nix:with	value		with set; expression	Brings the attributes of a set into scope for the expression. A name bound by `let` or as a function's argument wins over one from `with`.
+nix:assert	value		assert condition; expression	The expression's value when the condition is true. Evaluation stops with an error when it is not.
+nix:if	value		if condition then a else b	One of two values. It is an expression, so the `else` cannot be left out, and the condition must be a boolean: nothing else counts as true.
+nix:then	value		if condition then a else b	The value of an `if` when its condition is true.
+nix:else	value		if condition then a else b	The value of an `if` when its condition is false.
+nix:or	value		set.path or default	The value to use when the attribute path before it is missing. It is not the logical or, which is `||`.
+nix:import	value		import path	Loads the Nix file at the path (`default.nix` in it, for a folder) and gives its value. It is a function: `import ./f.nix { }` calls what the file holds.
+nix:true	value		true	The boolean true.
+nix:false	value		false	The boolean false.
+nix:null	value		null	The null value. An attribute set to `null` is still there: `?` finds it.
+nix:builtins	value		builtins.name	The set of all functions and values built into Nix. A few of them (`map`, `toString`, `import`) can be used without it.
+nix:map	value		map f list	The list of what `f` gives for each element.
+nix:toString	value		toString value	The value as a string. `true` is `"1"`, `false` and `null` are `""`, a list is its elements with spaces between. A path is not copied to the store.
+nix:throw	value		throw message	Stops evaluation with a message. `builtins.tryEval` can catch it.
+nix:abort	value		abort message	Stops evaluation with a message. Nothing can catch it.
+nix:derivation	value		derivation { name = "x"; system = "x86_64-linux"; builder = ./b.sh; }	Describes a build: what runs, on which system, with what in its environment. `stdenv.mkDerivation` in Nixpkgs is made on it.
+nix:baseNameOf	value		baseNameOf path	The part of a path after its last slash.
+nix:dirOf	value		dirOf path	The part of a path before its last slash.
+nix:removeAttrs	value		removeAttrs set [ "name" ]	The set without the attributes named. A name that is not in it does no harm.
+nix:isNull	value		isNull value	Whether the value is `null`. `value == null` says the same.
+nix:fetchTarball	value		fetchTarball url\nfetchTarball { url = "..."; sha256 = "..."; }	Downloads an archive while evaluating, unpacks it and gives its path in the store. Without a `sha256` it is not allowed in pure evaluation (flakes).
+nix:fetchGit	value		fetchGit { url = "..."; rev = "..."; }	Fetches a Git repository while evaluating and gives its path in the store.
+lua:and	value		a and b	`a` when it is `false` or `nil`, else `b`, which is only worked out then.
+lua:or	value		a or b	`a` unless it is `false` or `nil`, else `b`, which is only worked out then. `x = x or 1` gives a default.
+lua:not	value		not a	`true` when `a` is `false` or `nil`, else `false`. `0` and `""` count as true.
+lua:break	value		break	Leaves the innermost loop.
+lua:do	value		do block end	Begins the body of a `for` or `while`, or a block by itself, which bounds the `local` names in it.
+lua:end	value		end	Closes a function, `if`, `for`, `while` or `do`.
+lua:if	value		if condition then block elseif condition then block else block end	Runs the first block whose condition is true. Only `false` and `nil` are not.
+lua:then	value		if condition then block end	Begins the block that runs when the condition is true.
+lua:else	value		if condition then block else block end	The block that runs when no condition before it was true.
+lua:elseif	value		elseif condition then block	Another condition, tested when those before it were not true. It needs no `end` of its own.
+lua:for	value		for i = first, last, step do block end\nfor k, v in pairs(t) do block end	Counts from one number to another, both included, or runs once for each set of values an iterator gives. The variables are local to the loop.
+lua:in	value		for k, v in iterator do block end	Comes before the iterator of a `for`, most often `pairs(t)` or `ipairs(t)`.
+lua:while	value		while condition do block end	Loops while the condition is true, which is tested before each turn.
+lua:repeat	value		repeat block until condition	Loops until the condition is true. It is tested after each turn, so the block runs at least once, and it can use the block's locals.
+lua:until	value		repeat block until condition	Ends a `repeat`: the loop stops once the condition is true.
+lua:function	value		function name(a, b, ...) block end	Makes a function. `function t:name()` adds a first parameter called `self`. With no name it is a value.
+lua:return	value		return a, b	Leaves the function with any number of values. It must be the last statement of its block.
+lua:local	value		local name = value\nlocal function name() end	A variable seen only in its block. A name without `local` is global. Lua 5.4 adds `<const>` and `<close>` after a name.
+lua:goto	value	5.2	goto name	Jumps to the label `::name::` in the same function. A `::continue::` at the end of a loop's body stands in for a continue.
+lua:nil	value		nil	No value: what an unset variable or a missing key has. Setting a table's key to `nil` removes it.
+lua:true	value		true	The boolean true.
+lua:false	value		false	The boolean false. It and `nil` are the only values a condition takes as false.
+lua:self	value		self	The object a method was called on: the hidden first parameter of a function written `function t:name()`. A plain name, not a keyword.
+lua:_G	value		_G	The table that holds the global variables.
+lua:_ENV	value	5.2	_ENV	The table in which a chunk's global names are looked up.
+lua:print	value		print(...)	Writes the values to standard output, with tabs between and a newline after.
+lua:pairs	value		pairs(t)	Goes over every key and value of a table in a `for`, in no set order.
+lua:ipairs	value		ipairs(t)	Goes over `t[1]`, `t[2]`, ... in a `for`, in order, up to the first `nil`.
+lua:type	value		type(v)	The type of a value as a string: `"nil"`, `"number"`, `"string"`, `"boolean"`, `"table"`, `"function"`, `"thread"` or `"userdata"`.
+lua:tostring	value		tostring(v)	The value as a string.
+lua:tonumber	value		tonumber(v, base)	The value as a number, or `nil` when it is not one. With a base (2 to 36) the string is read in it.
+lua:require	value		require(name)	Loads a module once and gives what it returned. Dots in the name are folders; `package.path` says where it is looked for.
+lua:error	value		error(message, level)	Raises an error, which `pcall` can catch. The message may be any value. Level 2 blames the caller.
+lua:assert	value		assert(v, message)	Raises an error with the message when `v` is `false` or `nil`, else returns its arguments.
+lua:pcall	value		pcall(f, ...)	Calls `f` and catches errors: gives `true` and its results, or `false` and the error.
+lua:xpcall	value		xpcall(f, handler, ...)	As `pcall`, with a function that is called with the error before the stack is gone (`debug.traceback`).
+lua:select	value		select(n, ...)\nselect("#", ...)	The arguments from the `n`th on, or with `"#"` how many there are, `nil`s counted.
+lua:next	value		next(t, key)	The key and value after `key` in a table, `nil` at the end. `next(t) == nil` says that a table is empty.
+lua:setmetatable	value		setmetatable(t, mt)	Gives a table its metatable (`__index`, `__call`, `__add`, ...) and returns the table.
+lua:getmetatable	value		getmetatable(v)	The value's metatable, or `nil`.
+lua:rawget	value		rawget(t, key)	`t[key]` with no metamethod asked.
+lua:rawset	value		rawset(t, key, value)	`t[key] = value` with no metamethod asked.
+lua:rawequal	value		rawequal(a, b)	`a == b` with no metamethod asked.
+lua:rawlen	value	5.2	rawlen(v)	The length of a table or string with no metamethod asked.
+lua:load	value		load(chunk, name, mode, env)	Compiles Lua code and gives it as a function, or `nil` and the error. It does not run it.
+lua:loadfile	value		loadfile(path)	Compiles a file and gives it as a function, or `nil` and the error.
+lua:dofile	value		dofile(path)	Runs a Lua file each time it is called and gives what it returned.
+lua:collectgarbage	value		collectgarbage(what)	Runs the garbage collector, or with `"count"` gives the memory in use in KB.
+lua:unpack	value		unpack(t)	The elements of a table as separate values. In Lua 5.1 and LuaJIT; since 5.2 it is `table.unpack`.
+go:break	value		break\nbreak Label	Leaves the innermost `for`, `switch` or `select`, or the one the label names.
+go:case	value		case value, value:	One branch of a `switch` or `select`. It does not run on into the next (see `fallthrough`).
+go:chan	value		chan T\nchan<- T\n<-chan T	A channel, by which goroutines hand each other values of one type. With an arrow it can only be sent to, or only received from. Made with `make`; the zero value is `nil`, on which both wait for ever.
+go:const	value		const name = value	A value fixed while compiling: a number, string or boolean. Without a type it takes the one its use needs.
+go:continue	value		continue\ncontinue Label	Goes on to the next turn of the innermost loop, or of the one the label names.
+go:default	value		default:	The branch of a `switch` that runs when no case fits. In a `select`, the one that runs when no channel is ready, so that it does not wait.
+go:defer	value		defer call()	Runs the call when the function returns, or panics. The arguments are worked out now. Several run last first.
+go:else	value		if condition { } else { }	The block that runs when the `if` before it was false.
+go:fallthrough	value		fallthrough	The last statement of a `case`: runs on into the body of the next one, without testing it.
+go:for	value		for init; condition; post { }\nfor condition { }\nfor i, v := range x { }	Go's only loop: with three parts, with a condition alone, with nothing (for ever), or over a `range`. Since Go 1.22 each turn has its own copy of the variables.
+go:func	value		func name(a int) (int, error) { }\nfunc (r *T) method() { }	Declares a function, or a method when a receiver comes before the name. Without a name it is a value, which sees the variables round it.
+go:go	value		go call()	Runs the call in a goroutine of its own and goes on without waiting. What it returns is dropped.
+go:goto	value		goto Label	Jumps to a label in the same function.
+go:if	value		if condition { }\nif v, err := f(); err != nil { }	Runs the block when the condition is true. A short statement may come first; its names last to the end of the `else`.
+go:import	value		import "path"\nimport name "path"	Brings in a package, used by its name. One that is not used is an error; `_` as the name runs only its `init`.
+go:interface	value		interface { Method() }	A type for any value that has these methods. Nothing has to say that it does. `interface{}` is `any`. With `|` and `~` between types it is a constraint for type parameters.
+go:map	value		map[K]V	A hash table. Reading a missing key gives the zero value; `v, ok := m[k]` says whether it was there. A `nil` map can be read, but writing to it panics. The order of a `range` over it is random.
+go:package	value		package name	The package a file belongs to: its first statement. `package main` makes a program.
+go:range	value		for i, v := range x { }	Goes over a slice, array, string (by rune), map or channel; since Go 1.22 the integers below a number, and since 1.23 an iterator function.
+go:return	value		return a, b	Leaves the function with these values. Alone, it returns the named results as they stand.
+go:select	value		select { case v := <-ch: case out <- v: }	Waits until one of several channel operations can go on, and runs its case. One of those ready is picked at random. With a `default` it does not wait.
+go:struct	value		struct { Name string }	A type made of named fields. A field whose name starts with a capital can be seen outside the package. A type with no name is embedded: its fields and methods are the struct's too.
+go:switch	value		switch value { case a: }\nswitch v := x.(type) { }	Runs the first case that fits. With no value each case is a condition; with `.(type)` they are types.
+go:type	value		type Name struct { }\ntype Name = Other	Makes a new type on another one, or with `=` a second name for the same one.
+go:var	value		var name T = value	Declares a variable. With no value it is the type's zero value. Inside a function, `name := value` is the short form.
+go:true	value		true	The boolean true.
+go:false	value		false	The boolean false, a `bool`'s zero value.
+go:nil	value		nil	The zero value of a pointer, slice, map, channel, function or interface. An interface that holds a `nil` pointer is not itself `nil`.
+go:iota	value		const ( A = iota; B; C )	The number of the line in a `const` block, from 0: it makes counted constants.
+go:bool	value		bool	`true` or `false`.
+go:string	value		string	Bytes that cannot be changed, UTF-8 by custom. `len` and indexing count bytes; `range` goes by rune.
+go:int	value		int	A signed integer as wide as the machine's word: 32 or 64 bits.
+go:int8	value		int8	A signed 8-bit integer, -128 to 127.
+go:int16	value		int16	A signed 16-bit integer, -32768 to 32767.
+go:int32	value		int32	A signed 32-bit integer.
+go:int64	value		int64	A signed 64-bit integer.
+go:uint	value		uint	An unsigned integer as wide as the machine's word: 32 or 64 bits.
+go:uint8	value		uint8	An unsigned 8-bit integer, 0 to 255.
+go:uint16	value		uint16	An unsigned 16-bit integer, 0 to 65535.
+go:uint32	value		uint32	An unsigned 32-bit integer.
+go:uint64	value		uint64	An unsigned 64-bit integer.
+go:uintptr	value		uintptr	An unsigned integer wide enough to hold a pointer's bits. It does not keep what it points at alive.
+go:float32	value		float32	A 32-bit floating-point number.
+go:float64	value		float64	A 64-bit floating-point number: what a constant such as `1.5` becomes by default.
+go:complex64	value		complex64	A complex number of two `float32`.
+go:complex128	value		complex128	A complex number of two `float64`.
+go:byte	value		byte	Another name for `uint8`, used for raw data.
+go:rune	value		rune	Another name for `int32`, used for a Unicode code point: the type of `'a'`.
+go:error	value		type error interface { Error() string }	The interface for an error; `nil` means there was none.
+go:any	value	Go 1.18	any	Another name for `interface{}`: a value of any type.
+go:comparable	value	Go 1.18	comparable	The constraint for types that can be compared with `==`, such as a map's keys.
+go:append	value		append(slice []T, values ...T) []T	Adds values to the end of a slice and gives the slice, which may be in a new array: keep the result.
+go:cap	value		cap(v) int	How much a slice can grow to before it needs a new array, or the size of a channel's buffer.
+go:clear	value	Go 1.21	clear(v)	Empties a map, or sets every element of a slice to its zero value.
+go:close	value		close(ch)	Closes a channel: nothing more is sent. Receivers get what is left, then zero values. Closing it twice, or sending after it, panics.
+go:complex	value		complex(real, imaginary)	Makes a complex number of two floats.
+go:copy	value		copy(to, from []T) int	Copies elements between slices, as many as the shorter one has, and gives how many.
+go:delete	value		delete(m, key)	Removes a key from a map. A missing one does no harm.
+go:imag	value		imag(c)	The imaginary part of a complex number.
+go:real	value		real(c)	The real part of a complex number.
+go:len	value		len(v) int	The length of a string (in bytes), array, slice or map, or how many values wait in a channel.
+go:make	value		make([]T, length, capacity)\nmake(map[K]V)\nmake(chan T, buffer)	Makes a slice, map or channel ready for use.
+go:max	value	Go 1.21	max(a, b, ...)	The largest of its arguments.
+go:min	value	Go 1.21	min(a, b, ...)	The smallest of its arguments.
+go:new	value		new(T) *T	A pointer to a new zero value of a type.
+go:panic	value		panic(v)	Stops the function, runs its deferred calls and goes up through its callers, ending the program unless a `recover` catches it.
+go:recover	value		recover() any	In a deferred function, stops a panic and gives its value; `nil` when there is none.
+go:print	value		print(values...)	Writes to standard error, for debugging the runtime itself. Programs use `fmt.Print`.
+go:println	value		println(values...)	Writes to standard error with spaces and a newline, for debugging. Programs use `fmt.Println`.
+sh:if	value		if commands; then commands; elif commands; then commands; else commands; fi	Runs the `then` part when the last command of the condition succeeds (exit status 0).
+sh:then	value		if commands; then commands; fi	Begins what runs when the condition's command succeeded.
+sh:elif	value		elif commands; then commands	Another condition, tried when those before it failed.
+sh:else	value		else commands	What runs when no condition before it succeeded.
+sh:fi	value		fi	Ends an `if`.
+sh:for	value		for name in words; do commands; done\nfor ((i = 0; i < n; i++)); do commands; done	Runs the commands once for each word, with the name set to it. With no `in` it goes over the script's arguments (`"$@"`).
+sh:in	value		for name in words\ncase word in pattern)	Comes before the words of a `for` or `select`, or the patterns of a `case`.
+sh:do	value		do commands; done	Begins the body of a `for`, `while`, `until` or `select`.
+sh:done	value		done	Ends a loop. A redirection or a pipe after it is for the whole loop: `done < file`.
+sh:while	value		while commands; do commands; done	Loops as long as the last command of the condition succeeds. `while IFS= read -r line` goes over lines.
+sh:until	value		until commands; do commands; done	Loops as long as the last command of the condition fails.
+sh:case	value		case word in pattern) commands ;; esac	Runs the commands of the first pattern the word fits. Patterns are the shell's (`*.txt`, `a|b`); `*)` takes the rest.
+sh:esac	value		esac	Ends a `case`.
+sh:select	value		select name in words; do commands; done	Shows the words as a numbered menu, reads a choice and runs the commands with the name set to it, again and again until `break`. In Bash and Zsh.
+sh:function	value		function name { commands; }	Defines a function. `name() { commands; }` does the same in every shell.
+sh:time	value		time command	Runs a command, or a whole pipeline, and says how long it took.
+sh:{	value		{ commands; }	Runs the commands as a group in this shell, so one redirection serves them all. The space after it and the last `;` are needed.
+sh:}	value		{ commands; }	Ends a group of commands or a function's body.
+sh:!	value		! command	Turns a command's exit status round: success becomes failure. In a test, the opposite of what follows.
+sh:[[	value		[[ expression ]]	Bash's and Zsh's test. Variables in it are not split into words, `==` matches a pattern, `=~` a regular expression, and `&&` and `||` work inside.
+sh:]]	value		[[ expression ]]	Ends a `[[` test.
+sh:[	value		[ expression ]	The command `test` by another name. Quote the variables in it: an empty one leaves a word out.
+sh:]	value		[ expression ]	The last argument `[` asks for.
+sh:test	value		test expression	Succeeds when the expression is true: about files (`-f`), strings (`-z`, `=`) or numbers (`-eq`).
+sh::	value		: arguments	Does nothing and succeeds. Its arguments are still expanded: `: "${X:=default}"` sets a default.
+sh:.	value		. file	Runs a file's commands in this shell, so what it sets stays. `source` in Bash.
+sh:source	value		source file	Runs a file's commands in this shell, so what it sets stays.
+sh:alias	value		alias name='command'	Gives a command a short name. Scripts do not expand aliases unless told to.
+sh:unalias	value		unalias name	Removes an alias; `-a` all of them.
+sh:bg	value		bg %job	Lets a stopped job go on in the background.
+sh:fg	value		fg %job	Brings a job to the foreground.
+sh:jobs	value		jobs	Lists this shell's jobs; `-p` only their process ids.
+sh:wait	value		wait id	Waits for a background job, or for all of them, and gives its exit status. `-n` waits for the next to end.
+sh:disown	value		disown %job	Takes a job off the shell's list, so that it is not ended with the shell (`-h` keeps it listed).
+sh:kill	value		kill -SIGNAL id	Sends a signal to a process or job: TERM unless named. `kill -0` only asks whether it is there.
+sh:break	value		break n	Leaves the innermost loop, or `n` of them.
+sh:continue	value		continue n	Goes on to the next turn of the loop.
+sh:builtin	value		builtin name arguments	Runs the shell's own command even where a function has its name.
+sh:command	value		command name arguments\ncommand -v name	Runs a command, passing over functions and aliases. `-v` says what a name would run, and fails when there is none.
+sh:cd	value		cd folder	Changes the current folder: to the home with no argument, to the last one with `-`.
+sh:pwd	value		pwd	Prints the current folder; `-P` with links followed.
+sh:pushd	value		pushd folder	Changes to a folder and keeps the one before on a stack.
+sh:popd	value		popd	Goes back to the last folder `pushd` kept.
+sh:dirs	value		dirs	Shows the stack of folders `pushd` keeps.
+sh:declare	value		declare -a list\ndeclare -A map\ndeclare -i number	Gives a variable attributes: `-a` array, `-A` array by key, `-i` integer, `-r` read-only, `-x` exported, `-n` a reference. In a function it is local; `-g` makes it global.
+sh:typeset	value		typeset -A map	The same as `declare`.
+sh:local	value		local name=value	A variable that lasts as long as the function. `local x=$(command)` hides the command's exit status: declare it first, then set it.
+sh:export	value		export NAME=value	Puts a variable in the environment of the commands run from here.
+sh:readonly	value		readonly name=value	A variable that cannot be set again or unset.
+sh:unset	value		unset name	Removes a variable; `-f` a function.
+sh:echo	value		echo words	Prints its arguments with spaces between and a newline; `-n` without it. For text that may begin with `-` or hold backslashes, `printf` is safer.
+sh:printf	value		printf format arguments	Prints by a format: `%s` text, `%d` a number, `%q` quoted for the shell, `\\n` a newline. The format is used again until the arguments run out. `-v name` puts it in a variable.
+sh:read	value		IFS= read -r name	Reads one line into variables, split at `IFS`. `-r` leaves backslashes alone, `-p` prompts, `-s` hides what is typed, `-t` gives up after some seconds, `-a` fills an array. It fails at the end of the input.
+sh:mapfile	value		mapfile -t lines < file	Reads lines into an array; `-t` drops the newlines.
+sh:readarray	value		readarray -t lines < file	The same as `mapfile`.
+sh:eval	value		eval words	Joins its arguments and runs them as a command, expanded a second time. Never on text you do not control.
+sh:exec	value		exec command\nexec > file	Replaces the shell by the command. With redirections alone they hold for the rest of the script.
+sh:exit	value		exit n	Ends the shell with a status: 0 is success. Without one, that of the last command.
+sh:return	value		return n	Leaves a function or a sourced file with a status.
+sh:true	value		true	Does nothing and succeeds.
+sh:false	value		false	Does nothing and fails.
+sh:getopts	value		while getopts "ab:" opt; do ... done	Reads one-letter options, one a turn. A letter with `:` after it takes a value, which is in `OPTARG`.
+sh:hash	value		hash name	Remembers where commands are; `-r` forgets them all.
+sh:help	value		help name	Describes one of Bash's own commands.
+sh:history	value		history n	Lists the last commands typed.
+sh:let	value		let "n = n + 1"	Works out arithmetic. `((n += 1))` does the same and is easier to quote. It fails when the result is 0.
+sh:set	value		set -euo pipefail\nset -- words	Turns options on (`-`) or off (`+`): `-e` ends the script when a command fails, `-u` makes an unset variable an error, `-x` prints each command, `-o pipefail` makes a pipeline fail when any part does. After `--`, sets the arguments `$1`, `$2`, ...
+sh:shift	value		shift n	Drops the first argument, or `n` of them: `$2` becomes `$1`.
+sh:shopt	value		shopt -s name	Turns on one of Bash's own options (`-u` off): `nullglob`, `globstar`, `extglob`, ...
+sh:trap	value		trap 'commands' EXIT INT	Runs the commands when a signal comes, or when the shell ends (`EXIT`) or a command fails (`ERR`). `trap - INT` puts it back.
+sh:type	value		type name	Says what a name is: an alias, a function, a command of the shell or a file. `-P` only the file.
+sh:ulimit	value		ulimit -n number	Shows or sets limits on what is run from here: open files, memory, processes.
+sh:umask	value		umask 022	The permissions new files do not get.
+sh:-e	value		-e path	True when the path exists.
+sh:-f	value		-f path	True when the path is a regular file.
+sh:-d	value		-d path	True when the path is a folder.
+sh:-L	value		-L path	True when the path is a symbolic link.
+sh:-h	value		-h path	True when the path is a symbolic link, as `-L`.
+sh:-s	value		-s path	True when the file is not empty.
+sh:-r	value		-r path	True when you may read it.
+sh:-w	value		-w path	True when you may write to it.
+sh:-x	value		-x path	True when you may run it (or, for a folder, go into it).
+sh:-p	value		-p path	True when it is a named pipe.
+sh:-S	value		-S path	True when it is a socket.
+sh:-t	value		-t number	True when the file descriptor is a terminal: 0 the input, 1 the output.
+sh:-z	value		-z text	True when the text is empty.
+sh:-n	value		-n text	True when the text is not empty.
+sh:-v	value		-v name	True when the variable is set (its name, with no `$`).
+sh:-eq	value		a -eq b	True when two integers are equal.
+sh:-ne	value		a -ne b	True when two integers are not equal.
+sh:-lt	value		a -lt b	True when the first integer is less.
+sh:-le	value		a -le b	True when the first integer is less or equal.
+sh:-gt	value		a -gt b	True when the first integer is greater.
+sh:-ge	value		a -ge b	True when the first integer is greater or equal.
+sh:-nt	value		a -nt b	True when the first file is newer.
+sh:-ot	value		a -ot b	True when the first file is older.
+sh:$0	value		$0	The name the script or shell was started by.
+sh:$1	value		$1 ... $9, ${10}	The arguments given to the script or function, by number.
+sh:$#	value		$#	How many arguments there are.
+sh:$@	value		"$@"	All the arguments. In double quotes each stays a word of its own, spaces and all: the way to pass them on.
+sh:$*	value		"$*"	All the arguments. In double quotes they are one word, joined by the first character of `IFS`.
+sh:$?	value		$?	The exit status of the last command: 0 is success. The next command changes it.
+sh:$$	value		$$	The process id of the shell. In a subshell still that of the main one.
+sh:$!	value		$!	The process id of the last command put in the background with `&`.
+sh:$-	value		$-	The letters of the options that are on (`i`: interactive).
+sh:$_	value		$_	The last argument of the command before.
+sh:$IFS	value		IFS=$' \\t\\n'	The characters at which unquoted expansions and `read` split text into words: space, tab and newline unless set.
+sh:$PATH	value		PATH=folder:folder	The folders commands are looked for in, in order, with `:` between.
+sh:$HOME	value		$HOME	Your home folder, which `~` stands for.
+sh:$PWD	value		$PWD	The current folder.
+sh:$OLDPWD	value		$OLDPWD	The folder before the last `cd`, where `cd -` goes.
+sh:$SHELL	value		$SHELL	Your login shell, which need not be the one that runs this.
+sh:$USER	value		$USER	Your user name.
+sh:$EDITOR	value		$EDITOR	The editor that programs such as Git start.
+sh:$LANG	value		$LANG	The language and character set programs use, unless an `LC_` variable says otherwise.
+sh:$TERM	value		$TERM	The kind of terminal, by which programs know what it can do.
+sh:$RANDOM	value		$RANDOM	A new random number each time, 0 to 32767. Not for secrets.
+sh:$SECONDS	value		$SECONDS	The seconds since the shell started, or since it was set.
+sh:$LINENO	value		$LINENO	The number of the line being run.
+sh:$REPLY	value		$REPLY	What `read` read when it was given no name, or what was typed at a `select`.
+sh:$PIPESTATUS	value		${PIPESTATUS[@]}	The exit status of each command of the last pipeline. In Bash.
+sh:$BASH_SOURCE	value		${BASH_SOURCE[0]}	The file this code is in, also when it was sourced, where `$0` is not. In Bash.
+sh:$BASH_REMATCH	value		${BASH_REMATCH[1]}	What the last `=~` matched: 0 the whole, then each group. In Bash.
+sh:$BASH_VERSION	value		$BASH_VERSION	Bash's version.
+sh:$FUNCNAME	value		${FUNCNAME[0]}	The function being run, then those that called it. In Bash.
+sh:$HOSTNAME	value		$HOSTNAME	The machine's name.
+sh:$UID	value		$UID	Your user id; 0 is root.
+sh:$EUID	value		$EUID	The user id whose rights the shell has; 0 is root.
+sh:$OPTARG	value		$OPTARG	The value of the option `getopts` has just read.
+sh:$OPTIND	value		$OPTIND	The number of the next argument `getopts` will read. `shift $((OPTIND - 1))` drops the options.
+sh:$PS1	value		$PS1	The prompt.
+cmake:cmake_minimum_required	method		cmake_minimum_required(VERSION 3.20)	The oldest CMake the project works with, which also sets its policies. The first line of the top `CMakeLists.txt`.
+cmake:project	method		project(name VERSION 1.0 LANGUAGES C CXX)	Names the project and turns its languages on, which finds their compilers. Sets `PROJECT_NAME`, `PROJECT_VERSION` and `PROJECT_SOURCE_DIR`.
+cmake:set	method		set(NAME value...)\nset(NAME value CACHE STRING "what it is")\nset(ENV{NAME} value)	Sets a variable, seen in this folder and those under it. Several values make a list. With `CACHE` it is kept between runs and does not replace what the user chose.
+cmake:unset	method		unset(NAME)	Removes a variable; with `CACHE`, from the cache.
+cmake:option	method		option(NAME "what it does" ON)	A switch the user can set with `-DNAME=OFF`.
+cmake:if	method		if(condition) ... elseif(condition) ... else() ... endif()	Runs the commands when the condition is true. A name is looked up as a variable. `OFF`, `NO`, `FALSE`, `0`, `N`, `IGNORE`, the empty string and what ends in `-NOTFOUND` are false.
+cmake:elseif	method		elseif(condition)	Another condition, tried when those before it were false.
+cmake:else	method		else()	What runs when no condition before it was true.
+cmake:endif	method		endif()	Ends an `if`.
+cmake:foreach	method		foreach(item IN LISTS list)\nforeach(i RANGE 0 9)	Runs the commands once for each item, until `endforeach()`. The last number of a `RANGE` is included.
+cmake:endforeach	method		endforeach()	Ends a `foreach`.
+cmake:while	method		while(condition) ... endwhile()	Runs the commands as long as the condition is true.
+cmake:endwhile	method		endwhile()	Ends a `while`.
+cmake:break	method		break()	Leaves the innermost loop.
+cmake:continue	method		continue()	Goes on to the next turn of the loop.
+cmake:function	method		function(name arg...) ... endfunction()	Defines a command with variables of its own. `ARGN` holds the arguments past those named. `set(x y PARENT_SCOPE)` sets one of the caller's.
+cmake:endfunction	method		endfunction()	Ends a `function`.
+cmake:macro	method		macro(name arg...) ... endmacro()	Defines a command that runs in the caller's scope: what it sets, the caller has. Its arguments are text put in, not variables.
+cmake:endmacro	method		endmacro()	Ends a `macro`.
+cmake:return	method		return()	Leaves the function, or stops reading this file.
+cmake:include	method		include(Module)\ninclude(file.cmake)	Runs a CMake file or module here, in this scope.
+cmake:add_subdirectory	method		add_subdirectory(folder)	Runs the `CMakeLists.txt` of a folder, in a scope of its own.
+cmake:message	method		message(STATUS "text")	Prints a line while configuring: `STATUS`, `WARNING`, or `FATAL_ERROR`, which stops it.
+cmake:add_executable	method		add_executable(name source...)	A program to build from these sources.
+cmake:add_library	method		add_library(name STATIC source...)\nadd_library(name INTERFACE)	A library to build: `STATIC`, `SHARED`, `MODULE` or `OBJECT`. `INTERFACE` builds nothing and only carries settings; `ALIAS` is another name for one.
+cmake:target_link_libraries	method		target_link_libraries(target PRIVATE library...)	Links a target with libraries. Naming another target brings its include folders and flags too.
+cmake:target_include_directories	method		target_include_directories(target PRIVATE folder...)	Folders in which a target's sources look for headers.
+cmake:target_compile_definitions	method		target_compile_definitions(target PRIVATE NAME=value)	Preprocessor macros for a target's sources.
+cmake:target_compile_options	method		target_compile_options(target PRIVATE -Wall)	Flags for the compiler of a target's sources.
+cmake:target_compile_features	method		target_compile_features(target PUBLIC cxx_std_20)	What of the language a target needs, by which CMake picks the flag for the standard.
+cmake:target_sources	method		target_sources(target PRIVATE source...)	Adds sources to a target.
+cmake:set_target_properties	method		set_target_properties(target PROPERTIES NAME value)	Sets properties of targets, such as `OUTPUT_NAME`.
+cmake:find_package	method		find_package(Name 1.2 REQUIRED COMPONENTS part)	Looks for an installed package and brings in its targets. Sets `Name_FOUND`; with `REQUIRED` it stops when there is none.
+cmake:find_library	method		find_library(VAR name)	Looks for a library's file and keeps its path in the cache.
+cmake:find_path	method		find_path(VAR header.h)	Looks for the folder a file is in and keeps it in the cache.
+cmake:find_program	method		find_program(VAR name)	Looks for a program and keeps its path in the cache.
+cmake:install	method		install(TARGETS name DESTINATION bin)\ninstall(FILES file DESTINATION share)	What `cmake --install` copies, and where to, under `CMAKE_INSTALL_PREFIX`.
+cmake:configure_file	method		configure_file(in.h.in out.h @ONLY)	Copies a file with `@NAME@` (and, without `@ONLY`, `${NAME}`) replaced by variables.
+cmake:add_custom_command	method		add_custom_command(OUTPUT file COMMAND tool DEPENDS input)	How to make a file while building, or with `TARGET ... POST_BUILD` what to run after a target is built.
+cmake:add_custom_target	method		add_custom_target(name COMMAND tool)	A target that runs commands each time it is built.
+cmake:add_dependencies	method		add_dependencies(target other...)	Has other targets built before this one.
+cmake:enable_testing	method		enable_testing()	Turns `add_test` on, for `ctest`.
+cmake:add_test	method		add_test(NAME name COMMAND program)	A test for `ctest` to run: it passes when the program exits with 0.
+cmake:execute_process	method		execute_process(COMMAND tool OUTPUT_VARIABLE out)	Runs a program now, while configuring.
+cmake:list	method		list(APPEND NAME item...)	Works on a list variable: `APPEND`, `LENGTH`, `GET`, `FILTER`, `REMOVE_ITEM`, `SORT`, `TRANSFORM`, ...
+cmake:string	method		string(REPLACE "a" "b" OUT "${text}")	Works on text: `REPLACE`, `REGEX`, `TOUPPER`, `SUBSTRING`, `JSON`, `STRIP`, ...
+cmake:file	method		file(GLOB NAME *.cpp)\nfile(READ path NAME)	Works on files: `READ`, `WRITE`, `GLOB`, `COPY`, `DOWNLOAD`, ... A `GLOB` of sources does not notice a new file until CMake runs again.
+cmake:PRIVATE	value		PRIVATE	For the target itself, not for those that link to it.
+cmake:PUBLIC	value		PUBLIC	For the target itself and for those that link to it.
+cmake:INTERFACE	value		INTERFACE	For those that link to the target, not for the target itself.
+cmake:REQUIRED	value		REQUIRED	Stops with an error when what is looked for is not found.
+cmake:ON	value		ON	True, as `YES`, `TRUE`, `Y` and `1`.
+cmake:OFF	value		OFF	False, as `NO`, `FALSE`, `N` and `0`.
+cmake:TRUE	value		TRUE	True, as `ON`, `YES`, `Y` and `1`.
+cmake:FALSE	value		FALSE	False, as `OFF`, `NO`, `N` and `0`.
+cmake:STATIC	value		add_library(name STATIC source...)	A library that is copied into the programs that link to it.
+cmake:SHARED	value		add_library(name SHARED source...)	A library loaded when the program runs (`.so`, `.dll`).
+cmake:MODULE	value		add_library(name MODULE source...)	A plugin: loaded by a running program, never linked to.
+cmake:OBJECT	value		add_library(name OBJECT source...)	Compiled sources, not gathered into a library's file.
+cmake:PARENT_SCOPE	value		set(NAME value PARENT_SCOPE)	Sets the variable for the caller of the function, or the folder above, and not here.
+cmake:CACHE	value		set(NAME value CACHE STRING "what it is")	Keeps the variable in `CMakeCache.txt`, where the user can change it. It does not replace a value that is there, unless `FORCE` says so.
+cmake:message.STATUS	value		message(STATUS "text")	A line of news, printed with `--` before it.
+cmake:message.WARNING	value		message(WARNING "text")	A warning. CMake goes on.
+cmake:message.FATAL_ERROR	value		message(FATAL_ERROR "text")	An error that stops CMake at once.
+cmake:message.SEND_ERROR	value		message(SEND_ERROR "text")	An error: CMake goes on to find others, but generates nothing.
+cmake:foreach.IN	value		foreach(item IN LISTS list ITEMS item)	Comes before `LISTS`, `ITEMS` or `ZIP_LISTS`.
+cmake:foreach.LISTS	value		foreach(item IN LISTS list)	Goes over the items of these list variables, named without `${}`.
+cmake:foreach.ITEMS	value		foreach(item IN ITEMS a b)	Goes over these items as written.
+cmake:foreach.RANGE	value		foreach(i RANGE first last step)	Counts up to the last number, which is included.
+cmake:if.AND	value		a AND b	True when both are. Both sides are always worked out.
+cmake:if.OR	value		a OR b	True when either is. Both sides are always worked out.
+cmake:if.NOT	value		NOT condition	True when the condition is false.
+cmake:if.DEFINED	value		DEFINED NAME	True when the variable is set, whatever to. Also `DEFINED CACHE{NAME}` and `DEFINED ENV{NAME}`.
+cmake:if.TARGET	value		TARGET name	True when there is a target of that name.
+cmake:if.COMMAND	value		COMMAND name	True when there is a command, function or macro of that name.
+cmake:if.EXISTS	value		EXISTS path	True when the file or folder is there. The path must be absolute.
+cmake:if.IS_DIRECTORY	value		IS_DIRECTORY path	True when the path is a folder.
+cmake:if.IN_LIST	value		item IN_LIST NAME	True when the item is in the list variable.
+cmake:if.MATCHES	value		text MATCHES regex	True when the regular expression fits. Its groups are in `CMAKE_MATCH_1` and on.
+cmake:if.STREQUAL	value		a STREQUAL b	True when the two are the same text.
+cmake:if.EQUAL	value		a EQUAL b	True when the two are the same number.
+cmake:if.LESS	value		a LESS b	True when the first number is less.
+cmake:if.GREATER	value		a GREATER b	True when the first number is greater.
+cmake:if.VERSION_LESS	value		a VERSION_LESS b	True when the first version is older, compared part by part.
+cmake:if.VERSION_GREATER	value		a VERSION_GREATER b	True when the first version is newer, compared part by part.
+cmake:if.VERSION_EQUAL	value		a VERSION_EQUAL b	True when the two versions are the same.
+cmake:if.VERSION_GREATER_EQUAL	value	3.7	a VERSION_GREATER_EQUAL b	True when the first version is as new or newer.
+cmake:if.VERSION_LESS_EQUAL	value	3.7	a VERSION_LESS_EQUAL b	True when the first version is as old or older.
+cmake:WIN32	value		WIN32	True when building for Windows, 64-bit included.
+cmake:UNIX	value		UNIX	True when building for Linux, macOS or another Unix.
+cmake:APPLE	value		APPLE	True when building for macOS, iOS or another of Apple's systems.
+cmake:LINUX	value	3.25	LINUX	True when building for Linux.
+cmake:MSVC	value		MSVC	True when the compiler is Visual C++, or one that takes its flags.
+cmake:PROJECT_NAME	value		${PROJECT_NAME}	The name the last `project()` gave.
+cmake:PROJECT_VERSION	value		${PROJECT_VERSION}	The version the last `project()` gave.
+cmake:PROJECT_SOURCE_DIR	value		${PROJECT_SOURCE_DIR}	The folder of the last `project()`'s `CMakeLists.txt`.
+cmake:PROJECT_BINARY_DIR	value		${PROJECT_BINARY_DIR}	The build folder of the last `project()`.
+cmake:CMAKE_SOURCE_DIR	value		${CMAKE_SOURCE_DIR}	The folder of the top `CMakeLists.txt`. In a project used inside another, that is the other's.
+cmake:CMAKE_BINARY_DIR	value		${CMAKE_BINARY_DIR}	The top of the build folder.
+cmake:CMAKE_CURRENT_SOURCE_DIR	value		${CMAKE_CURRENT_SOURCE_DIR}	The folder of the `CMakeLists.txt` being read.
+cmake:CMAKE_CURRENT_BINARY_DIR	value		${CMAKE_CURRENT_BINARY_DIR}	The build folder that goes with the folder being read.
+cmake:CMAKE_CURRENT_LIST_DIR	value		${CMAKE_CURRENT_LIST_DIR}	The folder of the CMake file being run, an included one too.
+cmake:CMAKE_BUILD_TYPE	value		-DCMAKE_BUILD_TYPE=Release	`Debug`, `Release`, `RelWithDebInfo` or `MinSizeRel`. Generators that build several kinds (Visual Studio, Ninja Multi-Config) do not use it.
+cmake:CMAKE_CXX_STANDARD	value		set(CMAKE_CXX_STANDARD 20)	The C++ standard for targets made after it. With `CMAKE_CXX_STANDARD_REQUIRED` an older compiler is an error.
+cmake:CMAKE_CXX_FLAGS	value		${CMAKE_CXX_FLAGS}	Flags for every C++ compile. For one target, `target_compile_options`.
+cmake:CMAKE_INSTALL_PREFIX	value		-DCMAKE_INSTALL_PREFIX=/usr	The folder `cmake --install` puts things under.
+cmake:CMAKE_PREFIX_PATH	value		-DCMAKE_PREFIX_PATH=/opt/qt	More places in which `find_package` and its kin look.
+cmake:CMAKE_MODULE_PATH	value		list(APPEND CMAKE_MODULE_PATH folder)	Folders in which `include` and `find_package` look for modules first.
+cmake:CMAKE_EXPORT_COMPILE_COMMANDS	value		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON	Writes `compile_commands.json` into the build folder, which clangd reads.
+cmake:BUILD_SHARED_LIBS	value		-DBUILD_SHARED_LIBS=ON	Makes `add_library` with no kind build a shared library.
+cmake:ARGN	value		${ARGN}	The arguments past those a function or macro names.
+cmake:ARGC	value		${ARGC}	How many arguments a function or macro was given.
+cmake:ARGV	value		${ARGV}	All the arguments a function or macro was given.
+sql:SELECT	value		SELECT columns FROM table WHERE condition	Reads rows. The parts are worked out in another order than written: `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT`.
+sql:FROM	value		FROM table AS t	The tables, views or subqueries the rows come from.
+sql:WHERE	value		WHERE condition	Keeps the rows for which the condition is true, before any grouping. One that is `NULL` does not count as true.
+sql:GROUP	value		GROUP BY column	Makes one row of all that have the same values, for `COUNT`, `SUM` and other aggregates.
+sql:HAVING	value		HAVING COUNT(*) > 1	Keeps the groups for which the condition is true: a `WHERE` after `GROUP BY`.
+sql:ORDER	value		ORDER BY column DESC	Sorts the rows. Without it their order is not promised.
+sql:BY	value		GROUP BY column\nORDER BY column	Comes before what is grouped, sorted or partitioned by.
+sql:ASC	value		ORDER BY column ASC	Smallest first, which is the default.
+sql:DESC	value		ORDER BY column DESC	Largest first.
+sql:LIMIT	value		LIMIT n OFFSET m	Gives at most `n` rows. In PostgreSQL, MySQL and SQLite; the standard has `FETCH FIRST n ROWS ONLY`.
+sql:OFFSET	value		LIMIT n OFFSET m	Passes over the first `m` rows. They are still read, so a large one is slow.
+sql:DISTINCT	value		SELECT DISTINCT column	Leaves out rows that are the same as another. In `COUNT(DISTINCT x)`, counts each value once.
+sql:AS	value		expression AS name	Gives a column or a table another name in the query.
+sql:JOIN	value		FROM a JOIN b ON a.id = b.a_id	Puts together the rows of two tables for which the condition is true. Rows with no partner are left out.
+sql:INNER	value		a INNER JOIN b ON condition	Only the rows that have a partner in both tables: what `JOIN` alone does.
+sql:LEFT	value		a LEFT JOIN b ON condition	Every row of the left table, with `NULL` for the right one's columns where there is no partner.
+sql:RIGHT	value		a RIGHT JOIN b ON condition	Every row of the right table, with `NULL` for the left one's columns where there is no partner.
+sql:FULL	value		a FULL JOIN b ON condition	Every row of both tables, with `NULL` where there is no partner.
+sql:OUTER	value		a LEFT OUTER JOIN b ON condition	A word that may follow `LEFT`, `RIGHT` or `FULL` and changes nothing.
+sql:CROSS	value		a CROSS JOIN b	Every row of one table with every row of the other.
+sql:NATURAL	value		a NATURAL JOIN b	Joins on all columns that have the same name in both, which a new column can change.
+sql:ON	value		JOIN b ON a.id = b.a_id	The condition of a join, or in `ON DELETE` and `ON CONFLICT` what is reacted to.
+sql:USING	value		JOIN b USING (id)	Joins on a column that has the same name in both tables, and gives it once.
+sql:UNION	value		query UNION query	The rows of both queries, each once. `UNION ALL` keeps the doubles and is quicker.
+sql:INTERSECT	value		query INTERSECT query	The rows that are in both queries.
+sql:EXCEPT	value		query EXCEPT query	The rows of the first query that are not in the second.
+sql:ALL	value		UNION ALL\nvalue > ALL (query)	Keeps doubles in a `UNION`, or asks that a comparison is true for every row.
+sql:ANY	value		value = ANY (query)	True when the comparison is true for some row.
+sql:WITH	value		WITH name AS (query) SELECT ... FROM name	Names a query for use in the one after it. `WITH RECURSIVE` may refer to itself, for trees and sequences.
+sql:RECURSIVE	value		WITH RECURSIVE name AS (first UNION ALL next)	Lets a `WITH` query refer to itself: it runs until a turn gives no new rows.
+sql:INSERT	value		INSERT INTO table (a, b) VALUES (1, 2)	Adds rows, given as values or by a query.
+sql:INTO	value		INSERT INTO table	Comes before the table that rows are added to.
+sql:VALUES	value		VALUES (1, 2), (3, 4)	Rows written out.
+sql:UPDATE	value		UPDATE table SET a = 1 WHERE condition	Changes rows. Without a `WHERE`, every row.
+sql:SET	value		UPDATE table SET a = 1, b = b + 1	The columns to change and their new values. By itself, sets an option of the session.
+sql:DELETE	value		DELETE FROM table WHERE condition	Removes rows. Without a `WHERE`, every row.
+sql:TRUNCATE	value		TRUNCATE TABLE name	Empties a table at once, without going over its rows.
+sql:RETURNING	value		INSERT ... RETURNING id	Gives columns of the rows that were added, changed or removed. In PostgreSQL, SQLite and MariaDB.
+sql:CONFLICT	value		ON CONFLICT (id) DO UPDATE SET a = excluded.a	What to do when a row to be added breaks a unique key: `DO NOTHING` or `DO UPDATE`. In PostgreSQL and SQLite.
+sql:CREATE	value		CREATE TABLE name (column type)\nCREATE INDEX name ON table (column)	Makes a table, index, view or other object.
+sql:ALTER	value		ALTER TABLE name ADD COLUMN column type	Changes a table or other object.
+sql:DROP	value		DROP TABLE IF EXISTS name	Removes a table or other object with all that is in it.
+sql:TABLE	value		CREATE TABLE name (column type, ...)	Comes before a table's name where one is made, changed or removed.
+sql:VIEW	value		CREATE VIEW name AS query	A query kept under a name and read like a table. It is run each time.
+sql:INDEX	value		CREATE INDEX name ON table (column)	Makes lookups and sorting by the columns quick, for some space and slower writes. `UNIQUE` allows each value once.
+sql:TRIGGER	value		CREATE TRIGGER name AFTER INSERT ON table ...	Runs something each time rows are added, changed or removed.
+sql:COLUMN	value		ALTER TABLE name ADD COLUMN column type	Comes before a column's name in an `ALTER TABLE`.
+sql:PRIMARY	value		id INTEGER PRIMARY KEY	The column, or columns, that tell rows apart: each value once, never `NULL`. One to a table.
+sql:FOREIGN	value		FOREIGN KEY (a_id) REFERENCES a (id)	A column whose values must be in another table.
+sql:KEY	value		PRIMARY KEY\nFOREIGN KEY (a_id) REFERENCES a (id)	Part of `PRIMARY KEY` and `FOREIGN KEY`.
+sql:REFERENCES	value		a_id INTEGER REFERENCES a (id) ON DELETE CASCADE	The table and column a foreign key points to. `ON DELETE` says what happens to this row when that one goes.
+sql:CASCADE	value		ON DELETE CASCADE\nDROP TABLE name CASCADE	Removes, or changes, what depends on it as well.
+sql:CONSTRAINT	value		CONSTRAINT name CHECK (a > 0)	Names a rule of a table, so that errors show the name and it can be dropped.
+sql:CHECK	value		CHECK (price >= 0)	A condition every row must meet. One that is `NULL` passes.
+sql:UNIQUE	value		UNIQUE (a, b)	Each value, or set of values, once in the table. Most databases allow any number of `NULL`s.
+sql:DEFAULT	value		column type DEFAULT value	The value a column gets when none is given.
+sql:AND	value		a AND b	True when both are. It binds more tightly than `OR`.
+sql:OR	value		a OR b	True when either is. Use parentheses when mixing it with `AND`.
+sql:NOT	value		NOT condition	The opposite; `NULL` stays `NULL`. As `NOT NULL` on a column, a value is always needed.
+sql:NULL	value		NULL	No value, or an unknown one. Comparing with it gives `NULL`, never true: use `IS NULL`.
+sql:IS	value		a IS NULL\na IS NOT NULL	Tests for `NULL`, which `=` cannot.
+sql:IN	value		a IN (1, 2)\na IN (SELECT id FROM b)	True when the value is one of these. `NOT IN` is never true when a `NULL` is among them.
+sql:BETWEEN	value		a BETWEEN 1 AND 9	True when the value lies between the two, both included.
+sql:LIKE	value		name LIKE 'a%'	Compares text with a pattern: `%` is any run of characters, `_` one.
+sql:ILIKE	value		name ILIKE 'a%'	`LIKE` with no regard to capitals. In PostgreSQL.
+sql:EXISTS	value		EXISTS (SELECT 1 FROM b WHERE ...)	True when the query gives any row. In `IF EXISTS`, no error when the object is missing.
+sql:CASE	value		CASE WHEN condition THEN a ELSE b END	The value of the first condition that is true, else that of `ELSE`, or `NULL` with none.
+sql:WHEN	value		WHEN condition THEN value	One condition of a `CASE`.
+sql:THEN	value		WHEN condition THEN value	The value of a `CASE` when the condition before it is true.
+sql:ELSE	value		ELSE value	The value of a `CASE` when no condition is true. `NULL` when it is left out.
+sql:END	value		CASE ... END	Ends a `CASE`, or a block of statements.
+sql:OVER	value		SUM(a) OVER (PARTITION BY b ORDER BY c)	Works a function out over the rows round each one, and keeps every row (a window function).
+sql:PARTITION	value		OVER (PARTITION BY column)	The groups a window function works in, one apart from the other.
+sql:BEGIN	value		BEGIN; ... COMMIT;	Starts a transaction: all of it takes effect, or none.
+sql:TRANSACTION	value		BEGIN TRANSACTION	Statements that take effect together or not at all.
+sql:COMMIT	value		COMMIT	Ends a transaction and keeps what it did.
+sql:ROLLBACK	value		ROLLBACK	Ends a transaction and undoes what it did.
+sql:EXPLAIN	value		EXPLAIN query	Shows how the database would run a query: which indexes, in what order. In PostgreSQL `EXPLAIN ANALYZE` runs it and measures.
+sql:GRANT	value		GRANT SELECT ON table TO user	Gives a user rights.
+sql:REVOKE	value		REVOKE SELECT ON table FROM user	Takes a user's rights away.
+sql:TRUE	value		TRUE	The boolean true; `1` in SQLite and MySQL.
+sql:FALSE	value		FALSE	The boolean false; `0` in SQLite and MySQL.
+sql:INTEGER	value		INTEGER	A whole number, 32 bits in most databases, up to 64 in SQLite.
+sql:INT	value		INT	The same as `INTEGER`.
+sql:BIGINT	value		BIGINT	A whole number of 64 bits.
+sql:SMALLINT	value		SMALLINT	A whole number of 16 bits.
+sql:SERIAL	value		id SERIAL PRIMARY KEY	A whole number that counts up by itself. In PostgreSQL, where `GENERATED ALWAYS AS IDENTITY` is the newer way.
+sql:NUMERIC	value		NUMERIC(digits, decimals)	An exact decimal number, for money.
+sql:DECIMAL	value		DECIMAL(digits, decimals)	An exact decimal number, as `NUMERIC`.
+sql:REAL	value		REAL	A floating-point number: 32 bits in PostgreSQL, 64 in SQLite.
+sql:TEXT	value		TEXT	Text of any length (in MySQL, up to 64 KB).
+sql:VARCHAR	value		VARCHAR(n)	Text of at most `n` characters.
+sql:CHAR	value		CHAR(n)	Text of exactly `n` characters, filled up with spaces.
+sql:BOOLEAN	value		BOOLEAN	True or false. SQLite and MySQL keep it as a number.
+sql:BLOB	value		BLOB	Raw bytes. `BYTEA` in PostgreSQL.
+sql:TIMESTAMP	value		TIMESTAMP	A date and time. In PostgreSQL `TIMESTAMPTZ` is a moment, whatever the time zone.
+sql:COUNT	method		COUNT(*)\nCOUNT(column)	How many rows there are, or how many in which the column is not `NULL`.
+sql:SUM	method		SUM(column)	The sum of the values, `NULL`s left out. `NULL`, not 0, when there are no rows.
+sql:AVG	method		AVG(column)	The mean of the values, `NULL`s left out.
+sql:MIN	method		MIN(column)	The smallest value.
+sql:MAX	method		MAX(column)	The largest value.
+sql:COALESCE	method		COALESCE(a, b, ...)	The first of its arguments that is not `NULL`.
+sql:NULLIF	method		NULLIF(a, b)	`NULL` when the two are equal, else the first. `x / NULLIF(y, 0)` keeps clear of a division by zero.
+sql:CAST	method		CAST(value AS type)	The value as another type. PostgreSQL also has `value::type`.
+sql:ROW_NUMBER	method		ROW_NUMBER() OVER (ORDER BY column)	Numbers the rows from 1.
+sql:RANK	method		RANK() OVER (ORDER BY column)	The place of a row. Equal ones share it, and the next is further on.
+sql:DENSE_RANK	method		DENSE_RANK() OVER (ORDER BY column)	The place of a row. Equal ones share it, and the next follows with no gap.
+sql:LAG	method		LAG(column) OVER (ORDER BY column)	The value in the row before.
+sql:LEAD	method		LEAD(column) OVER (ORDER BY column)	The value in the row after.
+sql:LENGTH	method		LENGTH(text)	The length of a text: in characters, but in bytes in MySQL.
+sql:LOWER	method		LOWER(text)	The text in small letters.
+sql:UPPER	method		UPPER(text)	The text in capitals.
+sql:TRIM	method		TRIM(text)	The text without the spaces at its ends.
+sql:SUBSTRING	method		SUBSTRING(text FROM start FOR length)	Part of a text. The first character is 1.
+sql:REPLACE	method		REPLACE(text, from, to)	The text with every `from` replaced.
+sql:ROUND	method		ROUND(number, decimals)	The number rounded.
+sql:ABS	method		ABS(number)	The number without its sign.
+sql:NOW	method		NOW()	The current date and time. In PostgreSQL, that at which the transaction began. SQLite has `datetime('now')`.

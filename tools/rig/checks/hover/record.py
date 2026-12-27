@@ -4,7 +4,8 @@
 check_editor_hover.py: answers.json beside this, which its stand-in server
 (server.py) gives back, so that the checks need no server.
 
-    record.py LANGUAGE [LANGUAGE...]        (of: python cpp java rust javascript qml)
+    record.py LANGUAGE [LANGUAGE...]        (of: python cpp java rust javascript qml nix lua go
+                                            shellscript cmake)
 
 It asks the server as the editor does (LanguageClient's capabilities, the
 settings of serversetup.cpp) and writes that language's answers anew. The
@@ -138,8 +139,90 @@ Rectangle {
     }
 }
 """, ["Rectangle", "width", "rgba", "fill", "Text", "Timer", "map"]),
+    "nix": ("default.nix", """{ pkgs ? import <nixpkgs> { }, name, ... }:
+let
+  inherit (pkgs) lib;
+  # with and let in a comment are only words
+  on-if = lib.optional true "if";
+in
+assert name != null;
+rec {
+  greeting = ''
+    let ${if on-if == [ ] then "a" else toString 2} in
+  '';
+  names = with lib; map (x: x.id or "none") on-if;
 }
-PROJECT = {"rust": ("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n')}
+""", ["import", "let", "inherit", "true", "assert", "null", "rec", "if@greeting", "toString", "with@names", "map", "or@names"]),
+    "lua": ("main.lua", """local t = { 3, 1, 2 }
+--[[ while in a comment
+is only a word ]]
+for i, v in ipairs(t) do
+  if v == nil then goto done end
+  print(string.format("%d", v), [[repeat]])
+end
+::done::
+local function f(self) return not self end
+""", ["local", "for", "ipairs", "nil", "goto", "print", "format", "function", "return", "not"]),
+    "go": ("main.go", """package main
+
+import "fmt"
+
+type Shape interface{ Area() float64 }
+
+func main() {
+	xs := make([]int, 0, 4)
+	xs = append(xs, len(`defer in a raw string`))
+	defer fmt.Println(xs, nil)
+	ch := make(chan error, 1)
+	go func() { ch <- nil }()
+	select {
+	case err := <-ch:
+		fmt.Println(err)
+	}
+	for i := range xs {
+		_ = i
+	}
+}
+""", ["package", "interface", "float64", "func", "make", "append", "len", "defer@raw", "Println", "chan", "error", "go@error", "select", "range"]),
+    "shellscript": ("main.sh", """#!/usr/bin/env bash
+set -euo pipefail
+# for and while in a comment are only words
+for f in "$@"; do
+  if [[ -f $f && $# -gt 1 ]]; then
+    local_name=${IFS}
+    echo if "is it $? or for" >&2
+  fi
+done
+cat <<EOF
+while in a heredoc
+EOF
+export PATH=/bin
+case $1 in
+  a) shift ;;
+esac
+""", ["set", "for@only words", "in@for f", "do", "if@do", "-f", "-gt", "IFS", "echo", "done", "export", "PATH", "case", "shift"]),
+    "cmake": ("CMakeLists.txt", """cmake_minimum_required(VERSION 3.20)
+project(probe LANGUAGES CXX)
+# foreach in a comment is only a word
+set(NAMES a b)
+IF(NAMES AND NOT WIN32)
+  foreach(n IN LISTS NAMES)
+    message(STATUS "if ${n}")
+  endforeach()
+endif()
+add_library(probe STATIC a.cpp)
+target_link_libraries(probe PRIVATE m)
+""", ["cmake_minimum_required", "project", "set", "IF", "AND", "WIN32", "foreach@IF", "message", "STATUS", "add_library", "PRIVATE"]),
+    # (no server: the shell's own docs alone)
+    "sql": ("main.sql", """-- select in a comment is only a word
+SELECT o.id, count(*) AS n, coalesce(sum(o.total), 0)
+FROM orders o
+left join users u ON u.id = o.user_id
+WHERE o.note <> 'from here' AND u.left IS NOT NULL
+GROUP BY o.id;
+""", ["SELECT", "count", "coalesce", "FROM", "left@orders", "IS", "GROUP"]),
+}
+PROJECT = {"rust": ("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n'), "go": ("go.mod", "module probe\n\ngo 1.24\n")}
 
 
 def place(text, word):
@@ -164,6 +247,11 @@ def command(lang, home):
         "rust": (["rust-analyzer"], {}, None, {}, 30),
         "javascript": (["deno", "lsp"], {"DENO_NO_UPDATE_CHECK": "1"}, deno, {"deno": deno}, 3),
         "qml": (["qmlls", "-E", "--no-cmake-calls"], {"QML_IMPORT_PATH": os.environ.get("NIXPKGS_QT6_QML_IMPORT_PATH", os.environ.get("QML_IMPORT_PATH", ""))}, None, {}, 3),
+        "nix": (["nil"], {}, None, {}, 3),
+        "lua": (["lua-language-server"], {}, None, {}, 8),
+        "go": (["gopls"], {"GOFLAGS": "-mod=mod", "GOTOOLCHAIN": "local", "GOPROXY": "off", "GOTELEMETRY": "off"}, None, {}, 8),
+        "shellscript": (["bash-language-server", "start"], {}, None, {}, 4),
+        "cmake": (["neocmakelsp", "stdio"], {}, None, {}, 6),
     }[lang]
 
 
@@ -247,18 +335,25 @@ def record(lang, scratch):
         got = answer(k, 60) or {}
         result = got.get("result")
         out[word] = json.loads(json.dumps(result).replace(root, "/project").replace(home, "/home")) if result else None
-    send({"id": 9, "method": "shutdown"})
-    answer(9, 5)
-    send({"method": "exit"})
+    # (neocmakelsp is gone at shutdown, with no answer)
+    try:
+        send({"id": 9, "method": "shutdown"})
+        answer(9, 5)
+        send({"method": "exit"})
+    except (SystemExit, BrokenPipeError):
+        pass
     try:
         p.wait(5)
     except subprocess.TimeoutExpired:
         p.kill()
+    if info.get("version", "").startswith("{"):
+        # (gopls says all it was built from)
+        info["version"] = json.loads(info["version"]).get("Version", "")
     return {"server": (info.get("name", os.path.basename(argv[0])) + " " + info.get("version", "").split(" (")[0]).strip().split(" linux")[0], "words": out}
 
 
 def main():
-    if len(sys.argv) < 2 or any(a not in SAMPLES for a in sys.argv[1:]):
+    if len(sys.argv) < 2 or any(a not in SAMPLES or a == "sql" for a in sys.argv[1:]):
         sys.exit(__doc__)
     answers = {}
     if os.path.exists(ANSWERS):

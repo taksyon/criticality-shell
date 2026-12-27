@@ -213,6 +213,127 @@ def check_hover_javascript(rig):
         _close(rig, "javascript")
 
 
+# language: (its server's words: the word, in the signature, in the words),
+# (the shell's own, which the server says nothing of), places in the sample
+# where a keyword is only a word: the text it is in, how far in
+OTHERS = {
+    "nix": (
+        [("map", "builtins.map f list", "Apply the function"), ("true", "builtins.true", "Primitive value.")],
+        [("let", "let name = value; in expression", "refer to each other"), ("inherit", "inherit (set) name;", "Copies names"), ("rec", "rec {", "refer to each other"),
+         ("if@greeting", "if condition then a else b", "One of two values"), ("with@names", "with set; expression", "into scope"), ("or@names", "set.path or default", "missing"),
+         ("assert", "assert condition; expression", "stops with an error")],
+        [("with and let", 0), ("let ${", 0), ("on-if =", 3), ('"if"', 1)]),
+    "lua": (
+        [("print", "function print(...any)", "Receives any number of arguments"), ("format", "function string.format", "formatted version")],
+        [("local", "local name = value", "only in its block"), ("for", "for i = first, last, step", "Counts from"), ("nil", "nil", "No value"), ("goto", "goto name", "Since Lua 5.2"), ("not", "not a", "count as true")],
+        [("while in a", 0), ("repeat]]", 0)]),
+    "go": (
+        [("append", "func append(slice []Type", "appends elements"), ("Println", "func fmt.Println(", "default formats")],
+        [("defer@raw", "defer call()", "when the function returns"), ("select", "select {", "several channel operations"), ("range", "range x", "Goes over"), ("go@error", "go call()", "goroutine"),
+         ("package", "package name", "makes a program"), ("chan", "chan error", "hand each other values")],
+        [("defer in a raw", 0)]),
+    "shellscript": (
+        [("export", "export [-fn]", "Set export attribute"), ("shift", "shift [n]", "Shift positional parameters.")],
+        [("in@for f", "for name in words", "Comes before the words"), ("do", "do commands; done", "Begins the body"), ("done", "done", "Ends a loop"), ("-f", "-f path", "regular file"),
+         ("-gt", "a -gt b", "greater"), ("IFS", "IFS=", "split text into words"), ("PATH", "PATH=folder", "looked for")],
+        [("for and while", 0), ("if \"is it", 0), ("while in a heredoc", 0), ("or for\"", 3)]),
+    "cmake": (
+        [("add_library", "add_library(<name>", "Add a library to the project"), ("set", "set(<variable> <value>...", "Set a normal, cache, or environment variable")],
+        [("IF", "if(condition)", "Runs the commands when"), ("AND", "a AND b", "True when both are"), ("foreach@IF", "foreach(item IN LISTS list)", "once for each item"),
+         ("STATUS", "message(STATUS", "A line of news"), ("PRIVATE", "PRIVATE", "For the target itself"), ("WIN32", "WIN32", "building for Windows")],
+        [("foreach in a", 0), ("if ${n}", 0)]),
+    "sql": (
+        [],
+        [("SELECT", "SELECT columns FROM table", "Reads rows"), ("count", "COUNT(*)", "How many rows"), ("coalesce", "COALESCE(a, b, ...)", "not NULL"), ("left@orders", "a LEFT JOIN b", "Every row of the left table"),
+         ("IS", "a IS NULL", "which = cannot"), ("GROUP", "GROUP BY column", "Makes one row")],
+        [("select in a", 0), ("from here", 0), ("left IS", 0)]),
+}
+
+
+def _others(rig, lang):
+    theirs, own, plain = OTHERS[lang]
+    text = SAMPLES[lang][1]
+    wrong, count = [], 0
+    # the server's words with it, the shell's own both with it and without
+    for server in ([True] if theirs else []) + [""]:
+        _open(rig, lang, server)
+        try:
+            if server is True:
+                _connected(rig)
+            for word, code, prose in own + (theirs if server is True else []):
+                count += 1
+                try:
+                    # (gopls writes the channel's own type out)
+                    _tells(_word(rig, lang, word), code if server is True or word != "chan" else "chan T", prose)
+                except AssertionError as e:
+                    wrong.append("%s, %s: %s" % (word, "with the server" if server is True else "no server", e))
+            if server is True:
+                continue
+            for here, by in plain:
+                _ask(rig, text.index(here) + by, wait=False)
+                rig.settle(0.9)
+                card = rig.probe(LOOK)
+                if card is not None and (card["code"] or card["prose"]):
+                    wrong.append("%r is only a word, and has docs: %r" % (here, card))
+        finally:
+            _close(rig, lang)
+    assert not wrong, "\n".join(wrong)
+    return "%d cards" % count
+
+
+def check_hover_nix(rig):
+    """nil's builtins, their type under the signature; keywords from the
+    shell, not in a string or a comment, nor as a part of a name."""
+    return _others(rig, "nix")
+
+
+def check_hover_lua(rig):
+    return _others(rig, "lua")
+
+
+def check_hover_go(rig):
+    """gopls's; keywords from the shell, under a type gopls writes out."""
+    return _others(rig, "go")
+
+
+def check_hover_shell(rig):
+    """bash-language-server's help pages laid out as prose and a table;
+    the words of a loop, tests and variables from the shell, and only where
+    they are the shell's (echo if, a here document)."""
+    out = _others(rig, "shellscript")
+    _open(rig, "shellscript")
+    try:
+        _connected(rig)
+        card = _word(rig, "shellscript", "export")
+        assert len(card["code"]) == 2 and "refer to shell functions" in card["code"][1], "the options are not a table of their own: %r" % card
+        assert "Marks each NAME" in "".join(card["prose"]), card
+    finally:
+        _close(rig, "shellscript")
+    return out
+
+
+def check_hover_cmake(rig):
+    """neocmakelsp's (the editor's own server for CMake), its manual's
+    markup read; keywords, conditions and variables from the shell."""
+    assert "neocmakelsp" in rig.probe("Procedures.servers.builtInServers().cmake ?? ''"), "the server in the table"
+    out = _others(rig, "cmake")
+    _open(rig, "cmake")
+    try:
+        _connected(rig)
+        for word in ("project", "add_library", "set", "message"):
+            said = "".join(_word(rig, "cmake", word)["prose"])
+            assert ".. " not in said and "^^^" not in said and ":command:" not in said and "``" not in said, "%s has marks of the manual's: %r" % (word, said)
+    finally:
+        _close(rig, "cmake")
+    return out
+
+
+def check_hover_sql(rig):
+    """No server: in any case, a function only when called, a column's name
+    never."""
+    return _others(rig, "sql")
+
+
 # (the word, in the signature, in the words, the source): what qmlls says
 # is a type's first sentence, and "" for the rest
 QML = [
@@ -500,6 +621,13 @@ def check_docs_tables_are_whole():
         rows = [ln for ln in lines if ln and not ln.startswith("#")]
         bad = [ln[:80] for ln in rows if ln.count("\t") != 4]
         assert not bad, "%s: %r" % (name, bad[:3])
+        if name == "words.tsv":
+            tongues = {"c", "cpp", "java", "js", "python", "qml", "nix", "lua", "go", "sh", "cmake", "sql"}
+            strange = [ln[:60] for ln in rows if not set(ln.split(":")[0].split(",")) <= tongues]
+            assert not strange, "words of no language the editor asks for: %r" % strange[:3]
+            keys = ["%s:%s" % (tongue, ln.split("\t")[0].split(":", 1)[1]) for ln in rows for tongue in ln.split(":")[0].split(",")]
+            twice = sorted(k for k in set(keys) if keys.count(k) > 1)
+            assert not twice, "said twice: %r" % twice
         counts[name] = len(rows)
     size = sum(os.path.getsize(os.path.join(folder, n)) for n in os.listdir(folder))
     assert size < 1600000, "assets/docs is %d bytes" % size

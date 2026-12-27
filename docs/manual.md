@@ -4420,9 +4420,17 @@ from in small print. The language server is asked first. What it leaves out
 comes from docs that are on the machine already, and nothing is fetched
 from the network:
 
-- the keywords, basic types and constants of C, C++, Java, JavaScript,
-  Python and Rust (`nullptr`, `None`, `match`, `synchronized`), which the
-  servers mostly say nothing about;
+- the keywords, basic types and constants of C, C++, Go, Java, JavaScript,
+  Lua, Nix, Python and Rust (`nullptr`, `None`, `match`, `defer`,
+  `inherit`), which the servers mostly say nothing about;
+- SQL's words and commonest functions, in capitals or not. SQL has no
+  server in the table below, so these are all it has;
+- in a shell script, the words of loops and conditions, the shell's own
+  commands, the tests in `[ ]` and `[[ ]]` (`-f`, `-gt`) and the variables
+  (`$?`, `"$@"`, `IFS`). A word counts only where the shell would take it
+  so: `if` in `echo if` has no card;
+- in CMake, the commonest commands, the words of a condition
+  (`VERSION_LESS`), of a target (`PRIVATE`) and the commonest variables;
 - in QML, Qt's types with their properties, signals, methods and values,
   JavaScript's built-ins, and what the file itself declares. A method that
   QML's JavaScript engine lacks is marked as not in QML;
@@ -4554,7 +4562,7 @@ The built-in table:
 | markdown | `marksman server` | `.marksman.toml` | |
 | yaml | `yaml-language-server --stdio` | | |
 | toml | `taplo lsp stdio` | | |
-| cmake | `cmake-language-server` | | `CMakeLists.txt` |
+| cmake | `neocmakelsp stdio` | | `CMakeLists.txt` |
 
 Some servers get more than their command, whichever command runs them:
 

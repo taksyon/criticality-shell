@@ -243,8 +243,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#file-picker))
 - **Procedures**: a text editor with your language servers (started only in
   a folder you have trusted), a card with the docs of the word under the
-  pointer or the cursor (functions, types, constants and keywords, QML and
-  its JavaScript included, with or without a server), Vim's keys or
+  pointer or the cursor (functions, types, constants and the keywords of
+  a dozen languages, QML and its JavaScript included, with or without a
+  server), Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or
   beside the conversation in the assistant's window, a right-click menu
   on the text, a search across the folder's files and a split showing two

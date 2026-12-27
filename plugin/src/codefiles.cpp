@@ -105,6 +105,8 @@ QString CodeFiles::languageIdFor(const QString &name)
         {QStringLiteral("Diff"), QStringLiteral("diff")},
         {QStringLiteral("LaTeX"), QStringLiteral("latex")},
         {QStringLiteral("SQL"), QStringLiteral("sql")},
+        {QStringLiteral("SQL (MySQL)"), QStringLiteral("sql")},
+        {QStringLiteral("SQL (PostgreSQL)"), QStringLiteral("sql")},
         {QStringLiteral("Java"), QStringLiteral("java")},
         {QStringLiteral("Kotlin"), QStringLiteral("kotlin")},
         {QStringLiteral("Haskell"), QStringLiteral("haskell")},

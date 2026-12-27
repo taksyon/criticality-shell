@@ -1,4 +1,95 @@
 {
+ "cmake": {
+  "server": "neocmakelsp 0.12.0",
+  "words": {
+   "AND": null,
+   "IF": null,
+   "PRIVATE": null,
+   "STATUS": null,
+   "WIN32": null,
+   "add_library": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n\nAdd a library to the project using the specified source files.\n\nNormal Libraries\n^^^^^^^^^^^^^^^^\n\n.. signature::\n  add_library(<name> [<type>] [EXCLUDE_FROM_ALL] <sources>...)\n  :target: normal\n\n  Add a library target called ``<name>`` to be built from the source files\n  listed in the command invocation.\n\n  The optional ``<type>`` specifies the type of library to be created:\n\n  ``STATIC``\n    A :ref:`Static Library <Static Libraries>`:\n    an archive of object files for use when linking other targets.\n\n  ``SHARED``\n    A :ref:`Shared Library <Shared Libraries>`:\n    a dynamic library that may be linked by other targets and loaded\n    at runtime.\n\n  ``MODULE``\n    A :ref:`Module Library <Module Libraries>`:\n    a plugin that may not be linked by other targets, but may be\n    dynamically loaded at runtime using dlopen-like functionality.\n\n  If no ``<type>`` is given the default is ``STATIC`` or ``SHARED``\n  based on the value of the ``BUILD_SHARED_LIBS`` variable.\n\n  The options are:\n\n  ``EXCLUDE_FROM_ALL``\n    Set the ``EXCLUDE_FROM_ALL`` target property automatically.\n    See documentation of that target property for details.\n\nThe ``<name>`` corresponds to the logical target name and must be globally\nunique within a project.  The actual file name of the library built is\nconstructed based on conventions of the native platform (such as\n``lib<name>.a`` or ``<name>.lib``).\n\n.. versionadded:: 3.1\n  Source arguments to ``add_library`` may use \"generator expressions\" with\n  the syntax ``$<...>``.  See the ``cmake-generator-expressions(7)``\n  manual for available expressions.\n\n.. versionadded:: 3.11\n  The source files can be omitted if they are added later using\n  ``target_sources()``.\n\nFor ``SHARED`` and ``MODULE`` libraries the\n``POSITION_INDEPENDENT_CODE`` target\nproperty is set to ``ON`` automatically.\nA ``SHARED`` library may be marked with the ``FRAMEWORK``\ntarget property to create an macOS Framework.\n\n.. versionadded:: 3.8\n  A ``STATIC`` library may be marked with the ``FRAMEWORK``\n  target property to create a static Framework.\n\nIf a library does not export any symbols, it must not be declared as a\n``SHARED`` library.  For example, a Windows resource DLL or a managed C++/CLI\nDLL that exports no unmanaged symbols would need to be a ``MODULE`` library.\nThis is because CMake expects a ``SHARED`` library to always have an\nassociated import library on Windows.\n\nBy default the library file will be created in the build tree directory\ncorresponding to the source tree directory in which the command was\ninvoked.  See documentation of the ``ARCHIVE_OUTPUT_DIRECTORY``,\n``LIBRARY_OUTPUT_DIRECTORY``, and\n``RUNTIME_OUTPUT_DIRECTORY`` target properties to change this\nlocation.  See documentation of the ``OUTPUT_NAME`` target\nproperty to change the ``<name>`` part of the final file name.\n\nSee the ``cmake-buildsystem(7)`` manual for more on defining\nbuildsystem properties.\n\nSee also ``HEADER_FILE_ONLY`` on what to do if some sources are\npre-processed, and you want to have the original sources reachable from\nwithin IDE.\n\n.. versionchanged:: 3.30\n\n  On platforms that do not support shared libraries, ``add_library``\n  now fails on calls creating ``SHARED`` libraries instead of\n  automatically converting them to ``STATIC`` libraries as before.\n  See policy ``CMP0164``.\n\nObject Libraries\n^^^^^^^^^^^^^^^^\n\n.. signature::\n  add_library(<name> OBJECT <sources>...)\n  :target: OBJECT\n\n  Add an :ref:`Object Library <Object Libraries>` to compile source files\n  without archiving or linking their object files into a library.\n\nOther targets created by ``add_library`` or ``add_executable()``\nmay reference the objects using an expression of the\nform ``$\\<TARGET_OBJECTS:objlib\\>`` as a source, where\n``objlib`` is the object library name.  For example:\n\n add_library(... $<TARGET_OBJECTS:objlib> ...)\n add_executable(... $<TARGET_OBJECTS:objlib> ...)\n\nwill include objlib's object files in a library and an executable\nalong with those compiled from their own sources.  Object libraries\nmay contain only sources that compile, header files, and other files\nthat would not affect linking of a normal library (e.g. ``.txt``).\nThey may contain custom commands generating such sources, but not\n``PRE_BUILD``, ``PRE_LINK``, or ``POST_BUILD`` commands.  Some native build\nsystems (such as ``Xcode``) may not like targets that have only\nobject files, so consider adding at least one real source file to any target\nthat references ``$\\<TARGET_OBJECTS:objlib\\>``.\n\n.. versionadded:: 3.12\n  Object libraries can be linked to with ``target_link_libraries()``.\n\nInterface Libraries\n^^^^^^^^^^^^^^^^^^^\n\n.. signature::\n  add_library(<name> INTERFACE)\n  :target: INTERFACE\n\n  Add an :ref:`Interface Library <Interface Libraries>` target that may\n  specify usage requirements for dependents but does not compile sources\n  and does not produce a library artifact on disk.\n\n  An interface library with no source files is not included as a target\n  in the generated buildsystem.  However, it may have\n  properties set on it and it may be installed and exported.\n  Typically, ``INTERFACE_*`` properties are populated on an interface\n  target using the commands:\n\n  * ``set_property()``,\n  * ``target_link_libraries(INTERFACE)``,\n  * ``target_link_options(INTERFACE)``,\n  * ``target_include_directories(INTERFACE)``,\n  * ``target_compile_options(INTERFACE)``,\n  * ``target_compile_definitions(INTERFACE)``, and\n  * ``target_sources(INTERFACE)``,\n\n  and then it is used as an argument to ``target_link_libraries()``\n  like any other target.\n\n  .. versionadded:: 3.15\n    An interface library can have ``PUBLIC_HEADER`` and\n    ``PRIVATE_HEADER`` properties.  The headers specified by those\n    properties can be installed using the ``install(TARGETS)`` command.\n\n.. signature::\n  add_library(<name> INTERFACE [EXCLUDE_FROM_ALL] <sources>...)\n  :target: INTERFACE-with-sources\n\n  .. versionadded:: 3.19\n\n  Add an :ref:`Interface Library <Interface Libraries>` target with\n  source files (in addition to usage requirements and properties as\n  documented by the ``above signature``).\n  Source files may be listed directly in the ``add_library`` call\n  or added later by calls to ``target_sources()`` with the\n  ``PRIVATE`` or ``PUBLIC`` keywords.\n\n  If an interface library has source files (i.e. the ``SOURCES``\n  target property is set), or header sets (i.e. the ``HEADER_SETS``\n  target property is set), it will appear in the generated buildsystem\n  as a build target much like a target defined by the\n  ``add_custom_target()`` command.  It does not compile any sources,\n  but does contain build rules for custom commands created by the\n  ``add_custom_command()`` command.\n\n  The options are:\n\n  ``EXCLUDE_FROM_ALL``\n    Set the ``EXCLUDE_FROM_ALL`` target property automatically.\n    See documentation of that target property for details.\n\n  .. note::\n    In most command signatures where the ``INTERFACE`` keyword appears,\n    the items listed after it only become part of that target's usage\n    requirements and are not part of the target's own settings.  However,\n    in this signature of ``add_library``, the ``INTERFACE`` keyword refers\n    to the library type only.  Sources listed after it in the ``add_library``\n    call are ``PRIVATE`` to the interface library and do not appear in its\n    ``INTERFACE_SOURCES`` target property.\n\n.. signature::\n  add_library(<name> INTERFACE SYMBOLIC)\n  :target: INTERFACE-SYMBOLIC\n\n  .. versionadded:: 4.2\n\n  Add a symbolic :ref:`Interface Library <Interface Libraries>` target.\n  Symbolic interface libraries are useful for representing optional components\n  or features in a package.  They have no usage requirements, do not compile\n  sources, and do not produce a library artifact on disk, but they may be\n  exported and installed.  They can also be tested for existence with the\n  regular ``if(TARGET)`` subcommand.\n\n  A symbolic interface library may be used as a linkable target to enforce the\n  presence of optional components in a dependency.  For example, if a library\n  ``libgui`` may or may not provide a feature ``widget``, a consumer package\n  can link against ``widget`` to express that it requires this component to be\n  available.  This allows ``find_package()`` calls that declare required\n  components to be validated by linking against the corresponding symbolic\n  targets.\n\n  A symbolic interface library has the ``SYMBOLIC`` target property\n  set to true.\n\nImported Libraries\n^^^^^^^^^^^^^^^^^^\n\n.. signature::\n  add_library(<name> <type> IMPORTED [GLOBAL])\n  :target: IMPORTED\n\n  Add an :ref:`IMPORTED library target <Imported Targets>` called ``<name>``.\n  The target name may be referenced like any target built within the project,\n  except that by default it is visible only in the directory in which it is\n  created, and below.\n\n  The ``<type>`` must be one of:\n\n  ``STATIC``, ``SHARED``, ``MODULE``, ``UNKNOWN``\n    References a library file located outside the project.  The\n    ``IMPORTED_LOCATION`` target property (or its per-configuration\n    variant ``IMPORTED_LOCATION_<CONFIG>``) specifies the\n    location of the main library file on disk:\n\n    * For a ``SHARED`` library on most non-Windows platforms, the main library\n      file is the ``.so`` or ``.dylib`` file used by both linkers and dynamic\n      loaders.  If the referenced library file has a ``SONAME`` (or on macOS,\n      has a ``LC_ID_DYLIB`` starting in ``@rpath/``), the value of that field\n      should be set in the ``IMPORTED_SONAME`` target property.\n      If the referenced library file does not have a ``SONAME``, but the\n      platform supports it, then  the ``IMPORTED_NO_SONAME`` target\n      property should be set.\n\n    * For a ``SHARED`` library on Windows, the ``IMPORTED_IMPLIB``\n      target property (or its per-configuration variant\n      ``IMPORTED_IMPLIB_<CONFIG>``) specifies the location of the\n      DLL import library file (``.lib`` or ``.dll.a``) on disk, and the\n      ``IMPORTED_LOCATION`` is the location of the ``.dll`` runtime\n      library (and is optional, but needed by the ``TARGET_RUNTIME_DLLS``\n      generator expression).\n\n    Additional usage requirements may be specified in ``INTERFACE_*``\n    properties.\n\n    An ``UNKNOWN`` library type is typically only used in the implementation\n    of :ref:`Find Modules`.  It allows the path to an imported library\n    (often found using the ``find_library()`` command) to be used\n    without having to know what type of library it is.  This is especially\n    useful on Windows where a static library and a DLL's import library\n    both have the same file extension.\n\n  ``OBJECT``\n    References a set of object files located outside the project.\n    The ``IMPORTED_OBJECTS`` target property (or its per-configuration\n    variant ``IMPORTED_OBJECTS_<CONFIG>``) specifies the locations of\n    object files on disk.\n    Additional usage requirements may be specified in ``INTERFACE_*``\n    properties.\n\n  ``INTERFACE``\n    Does not reference any library or object files on disk, but may\n    specify usage requirements in ``INTERFACE_*`` properties.\n\n  The options are:\n\n  ``GLOBAL``\n    Make the target name globally visible.\n\nNo rules are generated to build imported targets, and the ``IMPORTED``\ntarget property is ``True``.  Imported libraries are useful for convenient\nreference from commands like ``target_link_libraries()``.\n\nDetails about the imported library are specified by setting properties whose\nnames begin in ``IMPORTED_`` and ``INTERFACE_``.  See documentation of\nsuch properties for more information.\n\nAlias Libraries\n^^^^^^^^^^^^^^^\n\n.. signature::\n  add_library(<name> ALIAS <target>)\n  :target: ALIAS\n\n  Creates an :ref:`Alias Target <Alias Targets>`, such that ``<name>`` can be\n  used to refer to ``<target>`` in subsequent commands.  The ``<name>`` does\n  not appear in the generated buildsystem as a make target.  The ``<target>``\n  may not be an ``ALIAS``.\n\n.. versionadded:: 3.11\n  An ``ALIAS`` can target a ``GLOBAL`` :ref:`Imported Target <Imported Targets>`\n\n.. versionadded:: 3.18\n  An ``ALIAS`` can target a non-``GLOBAL`` Imported Target. Such alias is\n  scoped to the directory in which it is created and below.\n  The ``ALIAS_GLOBAL`` target property can be used to check if the\n  alias is global or not.\n\n``ALIAS`` targets can be used as linkable targets and as targets to\nread properties from.  They can also be tested for existence with the\nregular ``if(TARGET)`` subcommand.\n\n.. versionchanged:: 4.5\n  The ``<name>`` may be used as the operand of ``set_property()``,\n  ``set_target_properties()``, ``target_link_libraries()``, etc. to\n  modify properties of ``<target>``.  If an ``ALIAS`` target is passed to an\n  ``install()`` or ``export()`` command, the target that the alias\n  references is installed or exported.  CMake 4.4 and earlier did not allow\n  using the ``<name>`` to modify properties of ``<target>``, or using the\n  ``<name>`` in ``install()`` and ``export()`` commands.\n\nSee Also\n^^^^^^^^\n\n* ``add_executable()``\n\n"
+    },
+    "range": {
+     "end": {
+      "character": 0,
+      "line": 9
+     },
+     "start": {
+      "character": 0,
+      "line": 9
+     }
+    }
+   },
+   "cmake_minimum_required": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n\nRequire a minimum version of cmake.\n\n cmake_minimum_required(VERSION <min>[...<policy_max>] [FATAL_ERROR])\n\n.. versionadded:: 3.12\n  The optional ``<policy_max>`` version behavior; ignored in older CMake.\n\nSets the minimum required version of cmake for a project.\nAlso updates the policy settings as explained below.\n\n``<min>`` and the optional ``<policy_max>`` are each CMake versions of the\nform ``major.minor[.patch[.tweak]]``, and the ``...`` is literal.\n\nIf the running version of CMake is lower than the ``<min>`` required\nversion it will stop processing the project and report an error.\nThe optional ``<policy_max>`` version, if specified, must be at least the\n``<min>`` version and sets the Policy Version.\nIf the running version of CMake is older than 3.12, the extra ``...``\ndots will be seen as version component separators, resulting in the\n``...<policy_max>`` part being ignored and preserving the pre-3.12\nbehavior of basing policies on ``<min>``.\n\nThis command will set the value of the\n``CMAKE_MINIMUM_REQUIRED_VERSION`` variable to ``<min>``.\n\nThe ``FATAL_ERROR`` option is accepted but ignored by CMake 2.6 and\nhigher.  It should be specified so CMake versions 2.4 and lower fail\nwith an error instead of just a warning.\n\n.. note::\n  Call the ``cmake_minimum_required()`` command at the beginning of\n  the top-level ``CMakeLists.txt`` file even before calling the\n  ``project()`` command.  It is important to establish version\n  and policy settings before invoking other commands whose behavior\n  they may affect.  See also policy ``CMP0000``.\n\n  Calling ``cmake_minimum_required()`` inside a ``function()``\n  limits some effects to the function scope when invoked.  For example,\n  the ``CMAKE_MINIMUM_REQUIRED_VERSION`` variable won't be set\n  in the calling scope.  Functions do not introduce their own policy\n  scope though, so policy settings of the caller *will* be affected\n  (see below).  Due to this mix of things that do and do not affect the\n  calling scope, calling ``cmake_minimum_required()`` inside a function\n  is generally discouraged.\n\nPolicy Version\n^^^^^^^^^^^^^^\n\n``cmake_minimum_required(VERSION <min>[...<policy_max>])`` implicitly\ninvokes\n\n cmake_policy(VERSION <min>[...<policy_max>])\n\nThis specifies that the current CMake code is written for the given range of\nCMake versions, ``<min>[...<policy_max>]``. It sets the \"policy version\" to:\n\n* the range's ``<policy_max>`` version, if specified, or to\n* the ``<min>`` version, or to\n* the value of the ``CMAKE_POLICY_VERSION_MINIMUM`` variable\n  if it is higher than the other two versions.\n\nThe policy version effectively requests behavior preferred as of a given CMake\nversion and tells newer CMake versions to warn about their new policies.\nAll policies known to the running version of CMake and introduced\nin the policy version or earlier will be set to use ``NEW`` behavior.\nAll policies introduced in later versions will be unset (unless the\n``CMAKE_POLICY_DEFAULT_CMP<NNNN>`` variable sets a default).\n\n.. note::\n\n  ``...<policy_max>`` does *not* signify that later CMake versions are\n  forbidden.  It merely specifies the highest CMake version for which\n  the project or module has been actively updated and maintained.\n\n.. versionchanged:: 4.0\n\n  Compatibility with versions of CMake older than 3.5 is removed.\n  Calls to ``cmake_minimum_required(VERSION)`` or\n  ``cmake_policy(VERSION)`` that do not specify at least\n  3.5 as their policy version (optionally via ``...<policy_max>``)\n  will produce an error in CMake 4.0 and above.\n\n.. versionchanged:: 3.31\n\n  Compatibility with versions of CMake older than 3.10 is deprecated.\n  Calls to ``cmake_minimum_required(VERSION)`` or\n  ``cmake_policy(VERSION)`` that do not specify at least\n  3.10 as their policy version (optionally via ``...<policy_max>``)\n  will produce a deprecation warning in CMake 3.31 and above.\n\n.. versionchanged:: 3.27\n\n  Compatibility with versions of CMake older than 3.5 is deprecated.\n  Calls to ``cmake_minimum_required(VERSION)`` or\n  ``cmake_policy(VERSION)`` that do not specify at least\n  3.5 as their policy version (optionally via ``...<policy_max>``)\n  will produce a deprecation warning in CMake 3.27 and above.\n\n.. versionchanged:: 3.19\n\n  Compatibility with versions of CMake older than 2.8.12 is deprecated.\n  Calls to ``cmake_minimum_required(VERSION)`` or\n  ``cmake_policy(VERSION)`` that do not specify at least\n  2.8.12 as their policy version (optionally via ``...<policy_max>``)\n  will produce a deprecation warning in CMake 3.19 and above.\n\nSee Also\n^^^^^^^^\n\n* ``cmake_policy()``\n\n"
+    },
+    "range": {
+     "end": {
+      "character": 0,
+      "line": 0
+     },
+     "start": {
+      "character": 0,
+      "line": 0
+     }
+    }
+   },
+   "foreach@IF": null,
+   "message": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n\nLog a message.\n\nSynopsis\n^^^^^^^^\n\n General messages\n   message([<mode>] \"message text\" ...)\n\n Reporting checks\n   message(<checkState> \"message text\" ...)\n\n Configure Log\n   message(CONFIGURE_LOG <text>...)\n\nGeneral messages\n^^^^^^^^^^^^^^^^\n\n message([<mode>] \"message text\" ...)\n\nRecord the specified message text in the log.  If more than one message\nstring is given, they are concatenated into a single message with no\nseparator between the strings.\n\nThe optional ``<mode>`` keyword determines the type of message, which\ninfluences the way the message is handled:\n\n``FATAL_ERROR``\n  CMake Error, stop processing and generation.\n\n  The ``cmake(1)`` executable will return a non-zero\n  :ref:`exit code <CMake Exit Code>`.\n\n``SEND_ERROR``\n  CMake Error, continue processing, but skip generation.\n\n``WARNING``\n  CMake Warning, continue processing.\n\n``AUTHOR_WARNING``\n  CMake ``CMD_AUTHOR`` diagnostic.\n\n``DEPRECATION``\n  CMake ``CMD_DEPRECATED`` diagnostic.\n\n(none) or ``NOTICE``\n  Important message printed to stderr to attract user's attention.\n\n``STATUS``\n  The main interesting messages that project users might be interested in.\n  Ideally these should be concise, no more than a single line, but still\n  informative.\n\n``VERBOSE``\n  Detailed informational messages intended for project users.  These messages\n  should provide additional details that won't be of interest in most cases,\n  but which may be useful to those building the project when they want deeper\n  insight into what's happening.\n\n``DEBUG``\n  Detailed informational messages intended for developers working on the\n  project itself as opposed to users who just want to build it.  These messages\n  will not typically be of interest to other users building the project and\n  will often be closely related to internal implementation details.\n\n``TRACE``\n  Fine-grained messages with very low-level implementation details.  Messages\n  using this log level would normally only be temporary and would expect to be\n  removed before releasing the project, packaging up the files, etc.\n\n.. versionadded:: 3.15\n  Added the ``NOTICE``, ``VERBOSE``, ``DEBUG``, and ``TRACE`` levels.\n\nThe CMake command-line tool displays ``STATUS`` to ``TRACE`` messages on stdout\nwith the message preceded by two hyphens and a space.  All other message types\nare sent to stderr and are not prefixed with hyphens.  The\n``CMake GUI`` displays all messages in its log area.\nThe ``curses interface`` shows ``STATUS`` to ``TRACE``\nmessages one at a time on a status line and other messages in an\ninteractive pop-up box.  The ``--log-level``\ncommand-line option to each of these tools can be used to control which\nmessages will be shown.\n\n.. versionadded:: 3.17\n  To make a log level persist between CMake runs, the\n  ``CMAKE_MESSAGE_LOG_LEVEL`` variable can be set instead.\n  Note that the command line option takes precedence over the cache variable.\n\n.. versionadded:: 3.16\n  Messages of log levels ``NOTICE`` and below will have each line preceded\n  by the content of the ``CMAKE_MESSAGE_INDENT`` variable (converted to\n  a single string by concatenating its list items).  For ``STATUS`` to ``TRACE``\n  messages, this indenting content will be inserted after the hyphens.\n\n.. versionadded:: 3.17\n  Messages of log levels ``NOTICE`` and below can also have each line preceded\n  with context of the form ``[some.context.example]``.  The content between the\n  square brackets is obtained by converting the ``CMAKE_MESSAGE_CONTEXT``\n  list variable to a dot-separated string.  The message context will always\n  appear before any indenting content but after any automatically added leading\n  hyphens. By default, message context is not shown, it has to be explicitly\n  enabled by giving the ``cmake --log-context``\n  command-line option or by setting the ``CMAKE_MESSAGE_CONTEXT_SHOW``\n  variable to true.  See the ``CMAKE_MESSAGE_CONTEXT`` documentation for\n  usage examples.\n\nCMake Warning and Error message text displays using a simple markup\nlanguage.  Non-indented text is formatted in line-wrapped paragraphs\ndelimited by newlines.  Indented text is considered pre-formatted.\n\n\nReporting checks\n^^^^^^^^^^^^^^^^\n\n.. versionadded:: 3.17\n\nA common pattern in CMake output is a message indicating the start of some\nsort of check, followed by another message reporting the result of that check.\nFor example:\n\n message(STATUS \"Looking for someheader.h\")\n #... do the checks, set checkSuccess with the result\n if(checkSuccess)\n   message(STATUS \"Looking for someheader.h - found\")\n else()\n   message(STATUS \"Looking for someheader.h - not found\")\n endif()\n\nThis can be more robustly and conveniently expressed using the ``CHECK_...``\nkeyword form of the ``message()`` command:\n\n message(<checkState> \"message\" ...)\n\nwhere ``<checkState>`` must be one of the following:\n\n  ``CHECK_START``\n    Record a concise message about the check about to be performed.\n\n  ``CHECK_PASS``\n    Record a successful result for a check.\n\n  ``CHECK_FAIL``\n    Record an unsuccessful result for a check.\n\nWhen recording a check result, the command repeats the message from the most\nrecently started check for which no result has yet been reported, then some\nseparator characters and then the message text provided after the\n``CHECK_PASS`` or ``CHECK_FAIL`` keyword.  Check messages are always reported\nat ``STATUS`` log level.\n\nChecks may be nested and every ``CHECK_START`` should have exactly one\nmatching ``CHECK_PASS`` or ``CHECK_FAIL``.\nThe ``CMAKE_MESSAGE_INDENT`` variable can also be used to add\nindenting to nested checks if desired.  For example:\n\n message(CHECK_START \"Finding my things\")\n list(APPEND CMAKE_MESSAGE_INDENT \"  \")\n unset(missingComponents)\n\n message(CHECK_START \"Finding partA\")\n # ... do check, assume we find A\n message(CHECK_PASS \"found\")\n\n message(CHECK_START \"Finding partB\")\n # ... do check, assume we don't find B\n list(APPEND missingComponents B)\n message(CHECK_FAIL \"not found\")\n\n list(POP_BACK CMAKE_MESSAGE_INDENT)\n if(missingComponents)\n   message(CHECK_FAIL \"missing components: ${missingComponents}\")\n else()\n   message(CHECK_PASS \"all components found\")\n endif()\n\nOutput from the above would appear something like the following::\n\n -- Finding my things\n --   Finding partA\n --   Finding partA - found\n --   Finding partB\n --   Finding partB - not found\n -- Finding my things - missing components: B\n\nConfigure Log\n^^^^^^^^^^^^^\n\n.. versionadded:: 3.26\n\n message(CONFIGURE_LOG <text>...)\n\nRecord a :ref:`configure-log message event <message configure-log event>`\nwith the specified ``<text>``.  By convention, if the text contains more\nthan one line, the first line should be a summary of the event.\n\nThis mode is intended to record the details of a system inspection check\nor other one-time operation guarded by a cache entry, but that is not\nperformed using ``try_compile()`` or ``try_run()``, which\nautomatically log their details.  Projects should avoid calling it every\ntime CMake runs.  For example:\n\n if (NOT DEFINED MY_CHECK_RESULT)\n   # Print check summary in configure output.\n   message(CHECK_START \"My Check\")\n\n   # ... perform system inspection, e.g., with execute_process ...\n\n   # Cache the result so we do not run the check again.\n   set(MY_CHECK_RESULT \"${MY_CHECK_RESULT}\" CACHE INTERNAL \"My Check\")\n\n   # Record the check details in the cmake-configure-log.\n   message(CONFIGURE_LOG\n     \"My Check Result: ${MY_CHECK_RESULT}\\n\"\n     \"${details}\"\n   )\n\n   # Print check result in configure output.\n   if(MY_CHECK_RESULT)\n     message(CHECK_PASS \"passed\")\n   else()\n     message(CHECK_FAIL \"failed\")\n   endif()\n endif()\n\nIf no project is currently being configured, such as in\n:ref:`cmake -P <Script Processing Mode>` script mode,\nthis command does nothing.\n\nSee Also\n^^^^^^^^\n\n* ``cmake_language(GET_MESSAGE_LOG_LEVEL)``\n\n"
+    },
+    "range": {
+     "end": {
+      "character": 4,
+      "line": 6
+     },
+     "start": {
+      "character": 4,
+      "line": 6
+     }
+    }
+   },
+   "project": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n\nSet the name of the project.\n\nSynopsis\n^^^^^^^^\n\n project(<PROJECT-NAME> [<language-name>...])\n project(<PROJECT-NAME>\n         [VERSION <major>[.<minor>[.<patch>[.<tweak>]]]]\n         [COMPAT_VERSION <major>[.<minor>[.<patch>[.<tweak>]]]]\n         [SPDX_LICENSE <license-string>]\n         [DESCRIPTION <description-string>]\n         [HOMEPAGE_URL <url-string>]\n         [LANGUAGES <language-name>...])\n\nSets the name of the project, and stores it in the variable\n``PROJECT_NAME``. When called from the top-level\n``CMakeLists.txt`` also stores the project name in the\nvariable ``CMAKE_PROJECT_NAME``.\n\nAlso sets the variables:\n\n``PROJECT_SOURCE_DIR``, ``<PROJECT-NAME>_SOURCE_DIR``\n  Absolute path to the source directory for the project.\n\n``PROJECT_BINARY_DIR``, ``<PROJECT-NAME>_BINARY_DIR``\n  Absolute path to the binary directory for the project.\n\n``PROJECT_IS_TOP_LEVEL``, ``<PROJECT-NAME>_IS_TOP_LEVEL``\n  .. versionadded:: 3.21\n\n  Boolean value indicating whether the project is top-level.\n\nFurther variables are set by the optional arguments described in Options\nfurther below. Where an option is not given, its corresponding variable is\nset to the empty string.\n\nNote that variables of the form ``<name>_SOURCE_DIR`` and ``<name>_BINARY_DIR``\nmay also be set by other commands before ``project()`` is called (see the\n``FetchContent_MakeAvailable()`` command for one example).\nProjects should not rely on ``<PROJECT-NAME>_SOURCE_DIR`` or\n``<PROJECT-NAME>_BINARY_DIR`` holding a particular value outside of the scope\nof the call to ``project()`` or one of its child scopes.\n\n.. versionchanged:: 3.30\n  ``<PROJECT-NAME>_SOURCE_DIR``, ``<PROJECT-NAME>_BINARY_DIR``, and\n  ``<PROJECT-NAME>_IS_TOP_LEVEL``, if already set as normal variables when\n  ``project(<PROJECT-NAME> ...)`` is called, are updated by the call.\n  Cache entries by the same names are always set as before.\n  See release notes for 3.30.3, 3.30.4, and 3.30.5 for details.\n\n.. versionchanged:: 3.31\n  ``<PROJECT-NAME>_SOURCE_DIR``, ``<PROJECT-NAME>_BINARY_DIR``, and\n  ``<PROJECT-NAME>_IS_TOP_LEVEL`` are always set as normal variables by\n  ``project(<PROJECT-NAME> ...)``.  See policy ``CMP0180``.\n  Cache entries by the same names are always set as before.\n\nOptions\n^^^^^^^\n\nThe options are:\n\n``VERSION <version>``\n  Optional; may not be used unless policy ``CMP0048`` is\n  set to ``NEW``.\n\n  Takes a ``<version>`` argument composed of non-negative integer components,\n  i.e. ``<major>[.<minor>[.<patch>[.<tweak>]]]``,\n  and sets the variables\n\n  * ``PROJECT_VERSION``,\n    ``<PROJECT-NAME>_VERSION``\n  * ``PROJECT_VERSION_MAJOR``,\n    ``<PROJECT-NAME>_VERSION_MAJOR``\n  * ``PROJECT_VERSION_MINOR``,\n    ``<PROJECT-NAME>_VERSION_MINOR``\n  * ``PROJECT_VERSION_PATCH``,\n    ``<PROJECT-NAME>_VERSION_PATCH``\n  * ``PROJECT_VERSION_TWEAK``,\n    ``<PROJECT-NAME>_VERSION_TWEAK``.\n\n  .. versionadded:: 3.12\n    When the ``project()`` command is called from the top-level\n    ``CMakeLists.txt``, then the version is also stored in the variable\n    ``CMAKE_PROJECT_VERSION``.\n\n``COMPAT_VERSION <version>``\n  .. versionadded:: 4.3\n\n  Optional; requires ``VERSION`` also be set.\n\n  Takes a ``<version>`` argument composed of non-negative integer components,\n  i.e. ``<major>[.<minor>[.<patch>[.<tweak>]]]``,\n  and sets the variables\n\n  * ``PROJECT_COMPAT_VERSION``,\n    ``<PROJECT-NAME>_COMPAT_VERSION``.\n\n  When the ``project()`` command is called from the top-level\n  ``CMakeLists.txt``, then the compatibility version is also stored in the\n  variable ``CMAKE_PROJECT_COMPAT_VERSION``.\n\n``SPDX_LICENSE <license-string>``\n  .. versionadded:: 4.3\n\n  Optional.\n  Sets the variables\n\n  * ``PROJECT_SPDX_LICENSE``,\n    ``<PROJECT-NAME>_SPDX_LICENSE``\n\n  to ``<license-string>``, which shall be a System Package Data Exchange (SPDX)\n  License Expression that describes the license(s) of the project as a\n  whole, including documentation, resources, or other materials distributed\n  with the project, in addition to software artifacts. See the SPDX\n  License List for a list of commonly used licenses and their identifiers.\n  See the ``SPDX_LICENSE`` property for specifying the license(s) on\n  individual software artifacts.\n\n  .. note::\n    The project license is *not* used to initialize the\n    ``SPDX_LICENSE`` property of individual targets.  This allows the\n    package license and default component license, which are specified when\n    exporting package information, to be meaningful.  Only Common Package Specification exports make\n    use of this information.\n\n    The project license *is* inherited as the package license in some cases.\n    Refer to the ``PROJECT`` option and related documentation of the\n    ``export()`` and ``install()`` commands for more information.\n\n``DESCRIPTION <description-string>``\n  .. versionadded:: 3.9\n\n  Optional.\n  Sets the variables\n\n  * ``PROJECT_DESCRIPTION``, ``<PROJECT-NAME>_DESCRIPTION``\n\n  to ``<description-string>``.\n  It is recommended that this description is a relatively short string,\n  usually no more than a few words.\n\n  When the ``project()`` command is called from the top-level ``CMakeLists.txt``,\n  then the description is also stored in the variable ``CMAKE_PROJECT_DESCRIPTION``.\n\n  .. versionadded:: 3.12\n    Added the ``<PROJECT-NAME>_DESCRIPTION`` variable.\n\n``HOMEPAGE_URL <url-string>``\n  .. versionadded:: 3.12\n\n  Optional.\n  Sets the variables\n\n  * ``PROJECT_HOMEPAGE_URL``, ``<PROJECT-NAME>_HOMEPAGE_URL``\n\n  to ``<url-string>``, which should be the canonical home URL for the project.\n\n  When the ``project()`` command is called from the top-level ``CMakeLists.txt``,\n  then the URL also is stored in the variable ``CMAKE_PROJECT_HOMEPAGE_URL``.\n\n``LANGUAGES <language-name>...``\n  Optional.\n  Can also be specified without ``LANGUAGES`` keyword per the first, short signature.\n\n  Selects which programming languages are needed to build the project.\n\n  .. include:: include/SUPPORTED_LANGUAGES.rst\n\nBy default ``C`` and ``CXX`` are enabled if no language options are given.\nSpecify language ``NONE``, or use the ``LANGUAGES`` keyword and list no languages,\nto skip enabling any languages.\n\nThe variables set through the ``VERSION``, ``COMPAT_VERSION``,\n``SPDX_LICENSE``, ``DESCRIPTION`` and ``HOMEPAGE_URL`` options are\nintended for use as default values in package metadata and documentation.\nThe ``export()`` and ``install()`` commands use these accordingly\nwhen generating Common Package Specification package descriptions.\n\nCode Injection\n^^^^^^^^^^^^^^\n\nA number of variables can be defined by the user to specify files to include\nat different points during the execution of the ``project()`` command.\nThe following outlines the steps performed during a ``project()`` call:\n\n* .. versionadded:: 3.15\n    For every ``project()`` call regardless of the project\n    name, include the file(s) and module(s) named by\n    ``CMAKE_PROJECT_INCLUDE_BEFORE``, if set.\n\n* .. versionadded:: 3.17\n    If the ``project()`` command specifies ``<PROJECT-NAME>`` as its project\n    name, include the file(s) and module(s) named by\n    ``CMAKE_PROJECT_<PROJECT-NAME>_INCLUDE_BEFORE``, if set.\n\n* Set the various project-specific variables detailed in the Synopsis\n  and Options sections above.\n\n* For the very first ``project()`` call only:\n\n  * If ``CMAKE_TOOLCHAIN_FILE`` is set, read it at least once.\n    It may be read multiple times and it may also be read again when\n    enabling languages later (see below).\n\n  * Set the variables describing the host and target platforms.\n    Language-specific variables might or might not be set at this point.\n    On the first run, the only language-specific variables that might be\n    defined are those a toolchain file may have set. On subsequent runs,\n    language-specific variables cached from a previous run may be set.\n\n  * .. versionadded:: 3.24\n      Include each file listed in ``CMAKE_PROJECT_TOP_LEVEL_INCLUDES``,\n      if set. The variable is ignored by CMake thereafter.\n\n* Enable any languages specified in the call, or the default languages if\n  none were provided. The toolchain file may be re-read when enabling a\n  language for the first time.\n\n* .. versionadded:: 3.15\n    For every ``project()`` call regardless of the project\n    name, include the file(s) and module(s) named by\n    ``CMAKE_PROJECT_INCLUDE``, if set.\n\n* If the ``project()`` command specifies ``<PROJECT-NAME>`` as its project\n  name, include the file(s) and module(s) named by\n  ``CMAKE_PROJECT_<PROJECT-NAME>_INCLUDE``, if set.\n\nUsage\n^^^^^\n\nThe top-level ``CMakeLists.txt`` file for a project must contain a\nliteral, direct call to the ``project()`` command; loading one\nthrough the ``include()`` command is not sufficient.  If no such\ncall exists, CMake will issue a warning and pretend there is a\n``project(Project)`` at the top to enable the default languages\n(``C`` and ``CXX``).\n\n.. note::\n  Call the ``project()`` command near the top of the top-level\n  ``CMakeLists.txt``, but *after* calling ``cmake_minimum_required()``.\n  It is important to establish version and policy settings before invoking\n  other commands whose behavior they may affect and for this reason the\n  ``project()`` command will issue a warning if this order is not kept.\n  See also policy ``CMP0000``.\n\n\n"
+    },
+    "range": {
+     "end": {
+      "character": 0,
+      "line": 1
+     },
+     "start": {
+      "character": 0,
+      "line": 1
+     }
+    }
+   },
+   "set": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n\nSet a normal, cache, or environment variable to a given value.\nSee the :ref:`cmake-language(7) variables <CMake Language Variables>`\ndocumentation for the scopes and interaction of normal variables\nand cache entries.\n\nSignatures of this command that specify a ``<value>...`` placeholder\nexpect zero or more arguments.  Multiple arguments will be joined as\na :ref:`semicolon-separated list <CMake Language Lists>` to form the\nactual variable value to be set.\n\nSet Normal Variable\n^^^^^^^^^^^^^^^^^^^\n\n.. signature::\n  set(<variable> <value>... [PARENT_SCOPE])\n  :target: normal\n\n  Set or unset ``<variable>`` in the current function or directory scope:\n\n  * If at least one ``<value>...`` is given, set the variable to that value.\n  * If no value is given, unset the variable.  This is equivalent to\n    ``unset(<variable>)``.\n\n  If the ``PARENT_SCOPE`` option is given the variable will be set in\n  the scope above the current scope.  Each new directory or ``function()``\n  command creates a new scope.  A scope can also be created with the\n  ``block()`` command. ``set(PARENT_SCOPE)`` will set the value\n  of a variable into the parent directory, calling function, or\n  encompassing scope (whichever is applicable to the case at hand).\n  The previous state of the variable's value stays the same in the\n  current scope (e.g., if it was undefined before, it is still undefined\n  and if it had a value, it is still that value).\n\n  The ``block(PROPAGATE)`` and ``return(PROPAGATE)`` commands\n  can be used as an alternate method to the ``set(PARENT_SCOPE)``\n  and ``unset(PARENT_SCOPE)`` commands to update the parent scope.\n\n.. note::\n\n  When evaluating :ref:`Variable References` of the form ``${VAR}``, CMake\n  first searches for a normal variable with that name.  If no such normal\n  variable exists, CMake will then search for a cache entry with that name.\n  Because of this, **unsetting a normal variable can expose a cache variable\n  that was previously hidden**.  To force a variable reference of the form\n  ``${VAR}`` to return an empty string, use ``set(<variable> \"\")``, which\n  clears the normal variable but leaves it defined.\n\nSet Cache Entry\n^^^^^^^^^^^^^^^\n\n.. signature::\n  set(CACHE{<variable>} [TYPE <type>] [HELP <helpstring>...] [FORCE]\n                        VALUE [<value>...])\n  :target: CACHE\n\n  .. versionadded:: 4.2\n\n  Sets the given cache ``<variable>`` (cache entry). The options are:\n\n  ``TYPE <type>``\n    Specify the type of the cache entry. The ``<type>`` must be one of:\n\n    ``BOOL``\n      Boolean ``ON/OFF`` value.\n      ``cmake-gui(1)`` offers a checkbox.\n\n    ``FILEPATH``\n      Path to a file on disk.\n      ``cmake-gui(1)`` offers a file dialog.\n\n    ``PATH``\n      Path to a directory on disk.\n      ``cmake-gui(1)`` offers a file dialog.\n\n    ``STRING``\n      A line of text.\n      ``cmake-gui(1)`` offers a text field or a drop-down selection\n      if the ``STRINGS`` cache entry property is set.\n\n    ``INTERNAL``\n      A line of text.\n      ``cmake-gui(1)`` does not show internal entries.\n      They may be used to store variables persistently across runs.\n      Use of this type implies ``FORCE``.\n\n    If ``TYPE`` is not specified, if the cache variable already exist and its\n    type is not ``UNINITIALIZED``, the type previously specified will be kept\n    otherwise, ``STRING`` will be used.\n\n  ``HELP <helpstring>...``\n    The ``<helpstring>`` must be specified as a line of text providing a quick\n    summary of the option for presentation to ``cmake-gui(1)`` users. If\n    more than one string is given, they are concatenated into a single string\n    with no separator between them.\n\n    If ``HELP`` is not specified, an empty string will be used.\n\n  ``FORCE``\n    Since cache entries are meant to provide user-settable values this does not\n    overwrite existing cache entries by default.  Use the ``FORCE`` option to\n    overwrite existing entries.\n\n  ``VALUE <value>...``\n    List of values to be set to the cache ``<variable>``. This argument must be\n    always the last one.\n\n  If the cache entry does not exist prior to the call or the ``FORCE``\n  option is given then the cache entry will be set to the given value.\n\n  .. note::\n\n   The content of the cache variable will not be directly accessible\n   if a normal variable of the same name already exists\n   (see :ref:`rules of variable evaluation <CMake Language Variables>`).\n   If policy :policy:`CMP0126` is set to ``OLD``, any normal variable\n   binding in the current scope will be removed.\n\n It is possible for the cache entry to exist prior to the call but\n have no type set if it was created on the :manual:`cmake(1)` command\n line by a user through the :option:`-D\\<var\\>=\\<value\\> <cmake -D>` option\n without specifying a type.  In this case the ``set`` command will add the\n type.  Furthermore, if the ``<type>`` is ``PATH`` or ``FILEPATH``\n and the ``<value>`` provided on the command line is a relative path,\n then the ``set`` command will treat the path as relative to the\n current working directory and convert it to an absolute path.\n\n.. signature::\n  set(<variable> <value>... CACHE <type> <docstring> [FORCE])\n  :target: CACHE_legacy\n\n  This signature is supported for compatibility purpose. Use preferably the\n  other one.\n\nSet Environment Variable\n^^^^^^^^^^^^^^^^^^^^^^^^\n\n.. signature::\n  set(ENV{<variable>} [<value>])\n  :target: ENV\n\n  Sets an ``Environment Variable``\n  to the given value.\n  Subsequent calls of ``$ENV{<variable>}`` will return this new value.\n\n  This command affects only the current CMake process, not the process\n  from which CMake was called, nor the system environment at large,\n  nor the environment of subsequent build or test processes.\n\n  If no argument is given after ``ENV{<variable>}`` or if ``<value>`` is\n  an empty string, then this command will clear any existing value of the\n  environment variable.\n\n  Arguments after ``<value>`` are ignored. If extra arguments are found,\n  then an author warning is issued.\n\nSee Also\n^^^^^^^^\n\n* ``unset()``\n\n"
+    },
+    "range": {
+     "end": {
+      "character": 0,
+      "line": 3
+     },
+     "start": {
+      "character": 0,
+      "line": 3
+     }
+    }
+   }
+  }
+ },
  "cpp": {
   "server": "clangd clangd version 23.1.7",
   "words": {
@@ -132,6 +223,145 @@
      }
     }
    }
+  }
+ },
+ "go": {
+  "server": "gopls v0.24.0",
+  "words": {
+   "Println": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\nfunc fmt.Println(a ...any) (n int, err error)\n```\n\n---\n\nPrintln formats using the default formats for its operands and writes to standard output. Spaces are always added between operands and a newline is appended. It returns the number of bytes written and any write error encountered.\n\n\n---\n\n[`fmt.Println` on pkg.go.dev](https://pkg.go.dev/fmt#Println)"
+    },
+    "range": {
+     "end": {
+      "character": 18,
+      "line": 9
+     },
+     "start": {
+      "character": 11,
+      "line": 9
+     }
+    }
+   },
+   "append": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\nfunc append(slice []Type, elems ...Type) []Type\n```\n\n---\n\nThe append built-in function appends elements to the end of a slice. If it has sufficient capacity, the destination is resliced to accommodate the new elements. If it does not, a new underlying array will be allocated. Append returns the updated slice. It is therefore necessary to store the result of append, often in the variable holding the slice itself:\n\n\tslice = append(slice, elem1, elem2)\n\tslice = append(slice, anotherSlice...)\n\nAs a special case, it is legal to append a string to a byte slice, like this:\n\n\tslice = append([]byte(\"hello \"), \"world\"...)\n\n\n---\n\n[`append` on pkg.go.dev](https://pkg.go.dev/builtin#append)"
+    },
+    "range": {
+     "end": {
+      "character": 12,
+      "line": 8
+     },
+     "start": {
+      "character": 6,
+      "line": 8
+     }
+    }
+   },
+   "chan": {
+    "contents": {
+     "kind": "markdown",
+     "value": "chan error\n"
+    },
+    "range": {
+     "end": {
+      "character": 22,
+      "line": 10
+     },
+     "start": {
+      "character": 12,
+      "line": 10
+     }
+    }
+   },
+   "defer@raw": null,
+   "error": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\ntype error interface {\n\tError() string\n}\n```\n\n---\n\nThe error built-in interface type is the conventional interface for representing an error condition, with the nil value representing no error.\n\n\n---\n\n[`error` on pkg.go.dev](https://pkg.go.dev/builtin#error)"
+    },
+    "range": {
+     "end": {
+      "character": 22,
+      "line": 10
+     },
+     "start": {
+      "character": 17,
+      "line": 10
+     }
+    }
+   },
+   "float64": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\ntype float64 float64\n```\n\n---\n\nfloat64 is the set of all IEEE 754 64-bit floating-point numbers.\n\n\n---\n\n[`float64` on pkg.go.dev](https://pkg.go.dev/builtin#float64)"
+    },
+    "range": {
+     "end": {
+      "character": 36,
+      "line": 4
+     },
+     "start": {
+      "character": 29,
+      "line": 4
+     }
+    }
+   },
+   "func": null,
+   "go@error": null,
+   "interface": {
+    "contents": {
+     "kind": "markdown",
+     "value": "interface{Area() float64}\n"
+    },
+    "range": {
+     "end": {
+      "character": 38,
+      "line": 4
+     },
+     "start": {
+      "character": 11,
+      "line": 4
+     }
+    }
+   },
+   "len": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\nfunc len(v Type) int\n```\n\n---\n\nThe len built-in function returns the length of v, according to its type:\n\n  - Array: the number of elements in v.\n  - Pointer to array: the number of elements in \\*v (even if v is nil).\n  - Slice, or map: the number of elements in v; if v is nil, len(v) is zero.\n  - String: the number of bytes in v.\n  - Channel: the number of elements queued (unread) in the channel buffer; if v is nil, len(v) is zero.\n\nFor some arguments, such as a string literal or a simple array expression, the result can be a constant. See the Go language specification's \"Length and capacity\" section for details.\n\n\n---\n\n[`len` on pkg.go.dev](https://pkg.go.dev/builtin#len)"
+    },
+    "range": {
+     "end": {
+      "character": 20,
+      "line": 8
+     },
+     "start": {
+      "character": 17,
+      "line": 8
+     }
+    }
+   },
+   "make": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```go\nfunc make(t Type, size ...int) Type\n```\n\n---\n\nThe make built-in function allocates and initializes an object of type slice, map, or chan (only). Like new, the first argument is a type, not a value. Unlike new, make's return type is the same as the type of its argument, not a pointer to it. The specification of the result depends on the type:\n\n  - Slice: The size specifies the length. The capacity of the slice is equal to its length. A second integer argument may be provided to specify a different capacity; it must be no smaller than the length. For example, make(\\[]int, 0, 10) allocates an underlying array of size 10 and returns a slice of length 0 and capacity 10 that is backed by this underlying array.\n  - Map: An empty map is allocated with enough space to hold the specified number of elements. The size may be omitted, in which case a small starting size is allocated.\n  - Channel: The channel's buffer is initialized with the specified buffer capacity. If zero, or the size is omitted, the channel is unbuffered.\n\n\n---\n\n[`make` on pkg.go.dev](https://pkg.go.dev/builtin#make)"
+    },
+    "range": {
+     "end": {
+      "character": 11,
+      "line": 7
+     },
+     "start": {
+      "character": 7,
+      "line": 7
+     }
+    }
+   },
+   "package": null,
+   "range": null,
+   "select": null
   }
  },
  "java": {
@@ -351,6 +581,177 @@
      }
     }
    }
+  }
+ },
+ "lua": {
+  "server": "sumneko.lua 3.19.4",
+  "words": {
+   "for": null,
+   "format": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```lua\nfunction string.format(s: string|number, ...any)\n  -> string\n```\n\n---\n\n\nReturns a formatted version of its variable number of arguments following the description given in its first argument.\n\n[View documents](http://www.lua.org/manual/5.4/manual.html#pdf-string.format)"
+    },
+    "maxLevel": 0,
+    "range": {
+     "end": {
+      "character": 21,
+      "line": 5
+     },
+     "start": {
+      "character": 15,
+      "line": 5
+     }
+    }
+   },
+   "function": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```lua\nfunction f(self: any)\n  -> boolean\n```"
+    },
+    "maxLevel": 0,
+    "range": {
+     "end": {
+      "character": 42,
+      "line": 8
+     },
+     "start": {
+      "character": 6,
+      "line": 8
+     }
+    }
+   },
+   "goto": null,
+   "ipairs": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```lua\nfunction ipairs(t: <T:table>)\n  -> fun(table: <V>[], i?: integer):integer, <V>\n  2. <T:table>\n  3. i: integer\n```\n\n---\n\n\nReturns three values (an iterator function, the table `t`, and `0`) so that the construction\n```lua\n    for i,v in ipairs(t) do body end\n```\nwill iterate over the key–value pairs `(1,t[1]), (2,t[2]), ...`, up to the first absent index.\n\n\n[View documents](http://www.lua.org/manual/5.4/manual.html#pdf-ipairs)"
+    },
+    "maxLevel": 0,
+    "range": {
+     "end": {
+      "character": 18,
+      "line": 3
+     },
+     "start": {
+      "character": 12,
+      "line": 3
+     }
+    }
+   },
+   "local": null,
+   "nil": null,
+   "not": null,
+   "print": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```lua\nfunction print(...any)\n```\n\n---\n\n\nReceives any number of arguments and prints their values to `stdout`, converting each argument to a string following the same rules of [tostring](http://www.lua.org/manual/5.4/manual.html#pdf-tostring).\nThe function print is not intended for formatted output, but only as a quick way to show a value, for instance for debugging. For complete control over the output, use [string.format](http://www.lua.org/manual/5.4/manual.html#pdf-string.format) and [io.write](http://www.lua.org/manual/5.4/manual.html#pdf-io.write).\n\n\n[View documents](http://www.lua.org/manual/5.4/manual.html#pdf-print)"
+    },
+    "maxLevel": 0,
+    "range": {
+     "end": {
+      "character": 7,
+      "line": 5
+     },
+     "start": {
+      "character": 2,
+      "line": 5
+     }
+    }
+   },
+   "return": null
+  }
+ },
+ "nix": {
+  "server": "nil 2026-07-23",
+  "words": {
+   "assert": null,
+   "if@greeting": null,
+   "import": {
+    "contents": {
+     "kind": "markdown",
+     "value": "`builtins.import`\n`string → ?`\n\n`builtins.import path`\nLoad, parse, and return the Nix expression in the file *path*.\n\n> **Note**\n>\n> Unlike some languages, `import` is a regular function in Nix.\n\nThe *path* argument must meet the same criteria as an [interpolated expression](@docroot@/language/string-interpolation.md#interpolated-expression).\n\nIf *path* is a directory, the file `default.nix` in that directory is used if it exists.\n\n> **Example**\n>\n> ```console\n> $ echo 123 > default.nix\n> ```\n>\n> Import `default.nix` from the current directory.\n>\n> ```nix\n> import ./.\n> ```\n>\n>     123\n\nEvaluation aborts if the file doesn’t exist or contains an invalid Nix expression.\n\nA Nix expression loaded by `import` must not contain any *free variables*, that is, identifiers that are not defined in the Nix expression itself and are not built-in.\nTherefore, it cannot refer to variables that are in scope at the call site.\n\n> **Example**\n>\n> If you have a calling expression\n>\n> ```nix\n> rec {\n>   x = 123;\n>   y = import ./foo.nix;\n> }\n> ```\n>\n>  then the following `foo.nix` throws an error:\n>\n>  ```nix\n>  # foo.nix\n>  x + 456\n>  ```\n>\n>  since `x` is not in scope in `foo.nix`.\n> If you want `x` to be available in `foo.nix`, pass it as a function argument:\n>\n>  ```nix\n>  rec {\n>    x = 123;\n>    y = import ./foo.nix x;\n>  }\n>  ```\n>\n>  and\n>\n>  ```nix\n>  # foo.nix\n>  x: x + 456\n>  ```\n>\n>  The function argument doesn’t have to be called `x` in `foo.nix`; any name would work."
+    },
+    "range": {
+     "end": {
+      "character": 15,
+      "line": 0
+     },
+     "start": {
+      "character": 9,
+      "line": 0
+     }
+    }
+   },
+   "inherit": null,
+   "let": null,
+   "map": {
+    "contents": {
+     "kind": "markdown",
+     "value": "`builtins.map`\n`(? → ?) → [?] → [?]`\n\n`builtins.map f list`\nApply the function *f* to each element in the list *list*. For\nexample,\n\n```nix\nmap (x: \"foo\" + x) [ \"bar\" \"bla\" \"abc\" ]\n```\n\nevaluates to `[ \"foobar\" \"foobla\" \"fooabc\" ]`.\n\nHas `O(n)` time complexity, where `n` is the size of the *list*.\nNote that no calls to *f* are performed by the builtin, but *f* itself is evaluated and its type is checked eagerly.\nThe function *f* is called on demand when a resulting list element is evaluated."
+    },
+    "range": {
+     "end": {
+      "character": 23,
+      "line": 11
+     },
+     "start": {
+      "character": 20,
+      "line": 11
+     }
+    }
+   },
+   "null": {
+    "contents": {
+     "kind": "markdown",
+     "value": "`builtins.null`\n`?`\n\n`builtins.null`\nPrimitive value.\n\nThe name `null` is not special, and can be shadowed:\n\n```nix-repl\nnix-repl> let null = 1; in null\n1\n```"
+    },
+    "range": {
+     "end": {
+      "character": 19,
+      "line": 6
+     },
+     "start": {
+      "character": 15,
+      "line": 6
+     }
+    }
+   },
+   "or@names": null,
+   "rec": null,
+   "toString": {
+    "contents": {
+     "kind": "markdown",
+     "value": "`builtins.toString`\n`? → string`\n\n`builtins.toString e`\nConvert the expression *e* to a string. *e* can be:\n\n  - A string (in which case the string is returned unmodified).\n\n  - A path (e.g., `toString /foo/bar` yields `\"/foo/bar\"`.\n\n  - A set containing `{ __toString = self: ...; }` or `{ outPath = ...; }`.\n\n  - An integer.\n\n  - A list, in which case the string representations of its elements\n    are joined with spaces.\n\n  - A Boolean (`false` yields `\"\"`, `true` yields `\"1\"`).\n\n  - `null`, which yields the empty string."
+    },
+    "range": {
+     "end": {
+      "character": 48,
+      "line": 9
+     },
+     "start": {
+      "character": 40,
+      "line": 9
+     }
+    }
+   },
+   "true": {
+    "contents": {
+     "kind": "markdown",
+     "value": "`builtins.true`\n`bool`\n\n`builtins.true`\nPrimitive value.\n\nIt can be returned by\n[comparison operators](@docroot@/language/operators.md#comparison)\nand used in\n[conditional expressions](@docroot@/language/syntax.md#conditionals).\n\nThe name `true` is not special, and can be shadowed:\n\n```nix-repl\nnix-repl> let true = 1; in true\n1\n```"
+    },
+    "range": {
+     "end": {
+      "character": 27,
+      "line": 4
+     },
+     "start": {
+      "character": 23,
+      "line": 4
+     }
+    }
+   },
+   "with@names": null
   }
  },
  "python": {
@@ -624,6 +1025,60 @@
       "character": 27,
       "line": 7
      }
+    }
+   }
+  }
+ },
+ "shellscript": {
+  "server": "bash-language-server",
+  "words": {
+   "-f": null,
+   "-gt": null,
+   "IFS": null,
+   "PATH": null,
+   "case": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\ncase: case WORD in [PATTERN [| PATTERN]...) COMMANDS ;;]... esac\n    Execute commands based on pattern matching.\n\n    Selectively execute COMMANDS based upon WORD matching PATTERN.  The\n    `|' is used to separate multiple patterns.\n\n    Exit Status:\n    Returns the status of the last command executed.\n```"
+    }
+   },
+   "do": null,
+   "done": null,
+   "echo": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\necho: echo [-neE] [arg ...]\n    Write arguments to the standard output.\n\n    Display the ARGs, separated by a single space character and followed by a\n    newline, on the standard output.\n\n    Options:\n      -n        do not append a newline\n      -e        enable interpretation of the following backslash escapes\n      -E        explicitly suppress interpretation of backslash escapes\n\n    `echo' interprets the following backslash-escaped characters:\n      \\a        alert (bell)\n      \\b        backspace\n      \\c        suppress further output\n      \\e        escape character\n      \\E        escape character\n      \\f        form feed\n      \\n        new line\n      \\r        carriage return\n      \\t        horizontal tab\n      \\v        vertical tab\n      \\\\        backslash\n      \\0nnn     the character whose ASCII code is NNN (octal).  NNN can be\n                0 to 3 octal digits\n      \\xHH      the eight-bit character whose value is HH (hexadecimal).  HH\n                can be one or two hex digits\n      \\uHHHH    the Unicode character whose value is the hexadecimal value HHHH.\n                HHHH can be one to four hex digits.\n      \\UHHHHHHHH the Unicode character whose value is the hexadecimal value\n                HHHHHHHH. HHHHHHHH can be one to eight hex digits.\n\n    Exit Status:\n    Returns success unless a write error occurs.\n```"
+    }
+   },
+   "export": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\nexport: export [-fn] [name[=value] ...] or export -p [-f]\n    Set export attribute for shell variables.\n\n    Marks each NAME for automatic export to the environment of subsequently\n    executed commands.  If VALUE is supplied, assign VALUE before exporting.\n\n    Options:\n      -f        refer to shell functions\n      -n        remove the export property from each NAME\n      -p        display a list of all exported variables or functions\n\n    An argument of `--' disables further option processing.\n\n    Exit Status:\n    Returns success unless an invalid option is given or NAME is invalid.\n```"
+    }
+   },
+   "for@only words": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\nfor: for NAME [in WORDS ... ] ; do COMMANDS; done\n    Execute commands for each member in a list.\n\n    The `for' loop executes a sequence of commands for each member in a\n    list of items.  If `in WORDS ...;' is not present, then `in \"$@\"' is\n    assumed.  For each element in WORDS, NAME is set to that element, and\n    the COMMANDS are executed.\n\n    Exit Status:\n    Returns the status of the last command executed.\n```"
+    }
+   },
+   "if@do": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\nif: if COMMANDS; then COMMANDS; [ elif COMMANDS; then COMMANDS; ]... [ else COMMANDS; ] fi\n    Execute commands based on conditional.\n\n    The `if COMMANDS' list is executed.  If its exit status is zero, then the\n    `then COMMANDS' list is executed.  Otherwise, each `elif COMMANDS' list is\n    executed in turn, and if its exit status is zero, the corresponding\n    `then COMMANDS' list is executed and the if command completes.  Otherwise,\n    the `else COMMANDS' list is executed, if present.  The exit status of the\n    entire construct is the exit status of the last command executed, or zero\n    if no condition tested true.\n\n    Exit Status:\n    Returns the status of the last command executed.\n```"
+    }
+   },
+   "in@for f": null,
+   "set": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\nset: set [-abefhkmnptuvxBCEHPT] [-o option-name] [--] [-] [arg ...]\n    Set or unset values of shell options and positional parameters.\n\n    Change the value of shell attributes and positional parameters, or\n    display the names and values of shell variables.\n\n    Options:\n      -a  Mark variables which are modified or created for export.\n      -b  Notify of job termination immediately.\n      -e  Exit immediately if a command exits with a non-zero status.\n      -f  Disable file name generation (globbing).\n      -h  Remember the location of commands as they are looked up.\n      -k  All assignment arguments are placed in the environment for a\n          command, not just those that precede the command name.\n      -m  Job control is enabled.\n      -n  Read commands but do not execute them.\n      -o option-name\n          Set the variable corresponding to option-name:\n              allexport    same as -a\n              braceexpand  same as -B\n              emacs        use an emacs-style line editing interface\n              errexit      same as -e\n              errtrace     same as -E\n              functrace    same as -T\n              hashall      same as -h\n              histexpand   same as -H\n              history      enable command history\n              ignoreeof    the shell will not exit upon reading EOF\n              interactive-comments\n                           allow comments to appear in interactive commands\n              keyword      same as -k\n              monitor      same as -m\n              noclobber    same as -C\n              noexec       same as -n\n              noglob       same as -f\n              nolog        currently accepted but ignored\n              notify       same as -b\n              nounset      same as -u\n              onecmd       same as -t\n              physical     same as -P\n              pipefail     the return value of a pipeline is the status of\n                           the last command to exit with a non-zero status,\n                           or zero if no command exited with a non-zero status\n              posix        change the behavior of bash where the default\n                           operation differs from the Posix standard to\n                           match the standard\n              privileged   same as -p\n              verbose      same as -v\n              vi           use a vi-style line editing interface\n              xtrace       same as -x\n      -p  Turned on whenever the real and effective user ids do not match.\n          Disables processing of the $ENV file and importing of shell\n          functions.  Turning this option off causes the effective uid and\n          gid to be set to the real uid and gid.\n      -t  Exit after reading and executing one command.\n      -u  Treat unset variables as an error when substituting.\n      -v  Print shell input lines as they are read.\n      -x  Print commands and their arguments as they are executed.\n      -B  the shell will perform brace expansion\n      -C  If set, disallow existing regular files to be overwritten\n          by redirection of output.\n      -E  If set, the ERR trap is inherited by shell functions.\n      -H  Enable ! style history substitution.  This flag is on\n          by default when the shell is interactive.\n      -P  If set, do not resolve symbolic links when executing commands\n          such as cd which change the current directory.\n      -T  If set, the DEBUG and RETURN traps are inherited by shell functions.\n      --  Assign any remaining arguments to the positional parameters.\n          If there are no remaining arguments, the positional parameters\n          are unset.\n      -   Assign any remaining arguments to the positional parameters.\n          The -x and -v options are turned off.\n\n    If -o is supplied with no option-name, set prints the current shell\n    option settings. If +o is supplied with no option-name, set prints a\n    series of set commands to recreate the current option settings.\n\n    Using + rather than - causes these flags to be turned off.  The\n    flags can also be used upon invocation of the shell.  The current\n    set of flags may be found in $-.  The remaining n ARGs are positional\n    parameters and are assigned, in order, to $1, $2, .. $n.  If no\n    ARGs are given, all shell variables are printed.\n\n    Exit Status:\n    Returns success unless an invalid option is given.\n```"
+    }
+   },
+   "shift": {
+    "contents": {
+     "kind": "markdown",
+     "value": "``` man\nshift: shift [n]\n    Shift positional parameters.\n\n    Rename the positional parameters $N+1,$N+2 ... to $1,$2 ...  If N is\n    not given, it is assumed to be 1.\n\n    Exit Status:\n    Returns success unless N is negative or greater than $#.\n```"
     }
    }
   }

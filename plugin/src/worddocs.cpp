@@ -707,6 +707,184 @@ WordDoc pythonWord(const WordQuery &q, const Text &t, int i)
     return out;
 }
 
+// ---- Nix, Lua, Go, CMake, SQL and the shell ------------------------------------
+
+// where a command begins: a word there is the shell's own, elsewhere
+// (echo if) it is only a word
+bool commandAt(const Text &t, int i)
+{
+    static const QSet<QString> before = {
+        QStringLiteral("if"),   QStringLiteral("then"), QStringLiteral("elif"),    QStringLiteral("else"),    QStringLiteral("while"),
+        QStringLiteral("until"), QStringLiteral("do"),  QStringLiteral("time"),    QStringLiteral("!"),       QStringLiteral("{"),
+        QStringLiteral("sudo"), QStringLiteral("exec"), QStringLiteral("command"), QStringLiteral("builtin"), QStringLiteral("eval")};
+    static const QSet<QString> marks = {QStringLiteral(";"), QStringLiteral("|"), QStringLiteral("&"),
+                                        QStringLiteral("("), QStringLiteral(")"), QStringLiteral("`"),
+                                        QStringLiteral("$(")};
+    while (!t.beginsLine(i)) {
+        const QString last = t.at(i - 1).toString();
+        if (t.kind(i - 1) == Mark && marks.contains(last))
+            return true;
+        if (t.isName(i - 1) && before.contains(last)) {
+            // (if it is one itself)
+            --i;
+            continue;
+        }
+        // a variable set for the command: IFS= read, LANG=C sort
+        if (t.is(i - 1, "=") && !t.touches(i - 1)) {
+            i -= 2;
+        } else if (t.is(i - 2, "=") && t.touches(i - 2) && !t.touches(i - 1)) {
+            i -= 3;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+// the first word of the command that i is a part of, "" for none
+QString commandOf(const Text &t, int i)
+{
+    for (; i >= 0; --i) {
+        if (t.isName(i) && commandAt(t, i))
+            return t.at(i).toString();
+        if (t.beginsLine(i) || t.is(i, ";"))
+            break;
+    }
+    return QString();
+}
+
+QString shellKey(const Text &t, int i)
+{
+    QString name = t.at(i).toString();
+    const auto variable = [](QString n) {
+        // $2 ... are as $1
+        if (n.size() == 1 && n.at(0) >= u'2' && n.at(0) <= u'9')
+            n = QStringLiteral("1");
+        return QString(u'$' + n);
+    };
+    if (name.startsWith(u'$'))
+        return variable(name.mid(1));
+    if (t.is(i - 1, "${"))
+        return variable(name);
+    if (t.is(i + 1, "=") && t.touches(i)) {
+        if (name.endsWith(u'+'))
+            name.chop(1);
+        return variable(name);
+    }
+    if (name == u"]]" || name == u"]" || name == u"}")
+        return name;
+    if (name.size() > 1 && name.startsWith(u'-')) {
+        // of a test, not of a command that has the letter for its own
+        for (int k = i - 1; k >= 0; --k) {
+            if (t.is(k, "[") || t.is(k, "[["))
+                return name;
+            if (t.is(k, "test") && commandAt(t, k))
+                return name;
+            if (t.is(k, "]") || t.is(k, "]]") || t.is(k, ";") || t.beginsLine(k))
+                break;
+        }
+        return QString();
+    }
+    if (name == u"in") {
+        const QString of = commandOf(t, i - 1);
+        return of == u"for" || of == u"case" || of == u"select" ? name : QString();
+    }
+    // test() { ... }: the file's own
+    if (t.is(i + 1, "(") && t.is(i + 2, ")"))
+        return QString();
+    // (! in a test: [[ ! -f x ]])
+    if (name == u"!" && (t.is(i - 1, "[") || t.is(i - 1, "[[")))
+        return name;
+    return commandAt(t, i) ? name : QString();
+}
+
+QStringList cmakeKeys(const Text &t, int i)
+{
+    const QString name = t.at(i).toString();
+    // a command, in any case
+    if (t.is(i + 1, "(") && t.beginsLine(i))
+        return {name.toLower()};
+    // a word of the command it is given to, then one of any
+    int depth = 0;
+    for (int k = i - 1; k > 0; --k) {
+        if (t.is(k, ")")) {
+            ++depth;
+        } else if (t.is(k, "(") && depth-- == 0) {
+            if (!t.isName(k - 1) || !t.beginsLine(k - 1)) {
+                // (a parenthesis in a condition)
+                depth = 0;
+                continue;
+            }
+            QString command = t.at(k - 1).toString().toLower();
+            if (command == u"elseif" || command == u"while")
+                command = QStringLiteral("if");
+            return {command + u'.' + name, name};
+        }
+    }
+    return {name};
+}
+
+struct Tongue
+{
+    // in words.tsv, and for Highlight.js
+    const char *prefix, *fence, *name;
+};
+
+const Tongue *tongue(const QString &languageId)
+{
+    static const QHash<QString, Tongue> all = {
+        {QStringLiteral("nix"), {"nix", "nix", "Nix"}},
+        {QStringLiteral("lua"), {"lua", "lua", "Lua"}},
+        {QStringLiteral("go"), {"go", "go", "Go"}},
+        {QStringLiteral("cmake"), {"cmake", "cmake", "CMake"}},
+        {QStringLiteral("sql"), {"sql", "sql", "SQL"}},
+        {QStringLiteral("shellscript"), {"sh", "sh", "Shell"}},
+    };
+    const auto it = all.constFind(languageId);
+    return it == all.cend() ? nullptr : &*it;
+}
+
+WordDoc tongueWord(const WordQuery &q, const Tongue &of, const Text &t, int i)
+{
+    const QString name = t.at(i).toString();
+    const bool equals = t.is(i + 1, "=") && !t.is(i + 2, "=");
+    QStringList keys{name};
+    if (q.languageId == u"shellscript") {
+        keys = {shellKey(t, i)};
+    } else if (q.languageId == u"cmake") {
+        keys = cmakeKeys(t, i);
+    } else if (q.languageId == u"sql") {
+        // (t.left: a column)
+        if (t.is(i - 1, "."))
+            return WordDoc();
+        keys = {name.toUpper()};
+    } else if (q.languageId == u"nix") {
+        // an attribute's name, a part of a path; `or` only after a path of
+        // attributes
+        const bool path = (t.is(i - 1, "/") && t.touches(i - 1)) || (t.is(i + 1, "/") && t.touches(i));
+        const bool after = t.is(i - 1, "}") || t.kind(i - 1) == String || (t.isName(i - 1) && t.is(i - 2, "."));
+        if (equals || path || t.is(i - 1, ".") || (name == u"or" && !after))
+            return WordDoc();
+    } else if (equals || t.is(i - 1, ".") || (t.is(i - 1, ":") && q.languageId == u"lua")
+               || (t.is(i + 1, ":") && t.is(i + 2, "=") && q.languageId == u"go")) {
+        // a member, or a name the file gives a value
+        return WordDoc();
+    }
+    const auto words = table(q.folder, "words.tsv");
+    for (const QString &key : std::as_const(keys)) {
+        const Entry e = key.isEmpty() ? Entry() : words->one(QLatin1String(of.prefix) + u':' + key);
+        // a function's name without its ( is a column's, or a variable's
+        if (!e.isValid() || (e.kind == u"method" && !t.is(i + 1, "(")))
+            continue;
+        WordDoc out;
+        const QString since = e.of.isEmpty() ? QString() : e.of.at(0).isDigit() ? QLatin1String(of.name) + u' ' + e.of : e.of;
+        out.text = joined({fence(QLatin1String(of.fence), e.signature), e.text, since.isEmpty() ? QString() : QStringLiteral("*Since %1.*").arg(since)});
+        out.source = QLatin1String(of.name);
+        return out;
+    }
+    return WordDoc();
+}
+
 } // namespace
 
 WordDoc wordDoc(const WordQuery &q)
@@ -719,7 +897,8 @@ WordDoc wordDoc(const WordQuery &q)
     const bool python = q.languageId == QLatin1String("python");
     const bool rust = q.languageId == QLatin1String("rust");
     const bool cLike = q.languageId == QLatin1String("c") || q.languageId == QLatin1String("cpp") || q.languageId == QLatin1String("java");
-    if (!js && !qml && !python && !rust && !cLike)
+    const Tongue *other = tongue(q.languageId);
+    if (!js && !qml && !python && !rust && !cLike && !other)
         return out;
 
     const Text text(q.text, q.languageId);
@@ -737,6 +916,8 @@ WordDoc wordDoc(const WordQuery &q)
         return Qml(q, text).word(i);
     if (python)
         return pythonWord(q, text, i);
+    if (other)
+        return tongueWord(q, *other, text, i);
     // a member or a path's part is never the keyword or the primitive
     if (text.is(i - 1, ".") || (text.is(i - 1, "::") && !rust))
         return out;

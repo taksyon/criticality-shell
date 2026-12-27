@@ -6,6 +6,8 @@
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <algorithm>
+
 namespace criticality {
 
 namespace {
@@ -173,6 +175,209 @@ QString smallHeadings(QString s)
     return s.trimmed();
 }
 
+// what Markdown would read as marks, as it is
+QString plainWords(QString s)
+{
+    static const QRegularExpression marks(QStringLiteral(R"(([\\*_<\[\]#`]))"));
+    return s.replace(marks, QStringLiteral("\\\\1"));
+}
+
+// Bash's own help, as bash-language-server sends it: one block of
+// "export: export [-fn] [name]", then its words indented by four. The first
+// line is how it is written, the options stay a table, the rest is prose.
+QList<Part> fromHelp(const QString &help)
+{
+    static const QRegularExpression first(QStringLiteral(R"(^(\S+): (\1(?=\s|$)[^\n]*)\n)"));
+    const auto m = first.match(help);
+    if (!m.hasMatch())
+        return {};
+    QList<Part> out{{true, QStringLiteral("sh"), m.captured(2)}};
+    static const QRegularExpression quoted(QStringLiteral(R"(`([^`'\n]+)')"));
+    static const QRegularExpression gap(QStringLiteral(R"(\n\s*\n)"));
+    const QStringList paragraphs = help.mid(m.capturedEnd()).split(gap, Qt::SkipEmptyParts);
+    for (const QString &paragraph : paragraphs) {
+        QStringList prose, lines;
+        for (QString line : paragraph.split(u'\n')) {
+            if (line.startsWith(QLatin1String("    ")))
+                line.remove(0, 4);
+            // (a line further in begins the table, which goes to the end)
+            if (!lines.isEmpty() || line.startsWith(u' '))
+                lines << line;
+            else
+                prose << line;
+        }
+        QString text, said = prose.join(u'\n');
+        qsizetype at = 0;
+        for (auto it = quoted.globalMatch(said); it.hasNext();) {
+            const auto q = it.next();
+            text += plainWords(said.mid(at, q.capturedStart() - at)) + u'`' + q.captured(1) + u'`';
+            at = q.capturedEnd();
+        }
+        text += plainWords(said.mid(at));
+        // "Options:", "Exit Status:"
+        static const QRegularExpression title(QStringLiteral(R"(^([A-Z][\w ]{2,30}:)[ \t]*(\n|$))"));
+        text.replace(title, QStringLiteral("**\\1** "));
+        if (!text.trimmed().isEmpty())
+            out.append({false, QString(), text.trimmed()});
+        if (!lines.isEmpty())
+            out.append({true, QStringLiteral("text"), lines.join(u'\n')});
+    }
+    return out;
+}
+
+// CMake's manual, as neocmakelsp sends it: reStructuredText. What is
+// indented and not under a directive or a term is how a command is written.
+QList<Part> fromManual(const QString &rst)
+{
+    static const QRegularExpression directive(QStringLiteral(R"(^\.\. ([\w-]+)::[ \t]*(.*)$)"));
+    static const QRegularExpression option(QStringLiteral(R"(^:[\w-]+:)"));
+    static const QRegularExpression underline(QStringLiteral(R"(^([\^\-"=~])\1{2,}$)"));
+    static const QRegularExpression role(QStringLiteral(R"(:[a-z][\w:-]*:`((?:[^`<\\]|\\.)*?)[ \t]*(?:<[^`>]*>)?`)"));
+    static const QRegularExpression literal(QStringLiteral("``([^`]+)``"));
+    static const QRegularExpression term(QStringLiteral("^``[^`]+``[^.]*$"));
+    static const QRegularExpression gap(QStringLiteral(R"(\n[ \t]*\n)"));
+    const auto inlined = [](QString s) {
+        // (one in a list's item, and the marks that announce an example)
+        static const QRegularExpression since(QStringLiteral(R"(\.\. version(added|changed)::[ \t]*([\d.]+))"));
+        static const QRegularExpression announced(QStringLiteral(R"(::(?=\s*$))"), QRegularExpression::MultilineOption);
+        for (auto m = since.match(s); m.hasMatch(); m = since.match(s))
+            s.replace(m.capturedStart(), m.capturedLength(),
+                      (m.captured(1) == u"added" ? QStringLiteral("*Since CMake %1.*") : QStringLiteral("*Changed in CMake %1.*")).arg(m.captured(2)));
+        for (auto m = role.match(s); m.hasMatch(); m = role.match(s))
+            s.replace(m.capturedStart(), m.capturedLength(), u'`' + m.captured(1).remove(u'\\') + u'`');
+        s.replace(literal, QStringLiteral("`\\1`"));
+        s.replace(announced, QStringLiteral(":"));
+        return s;
+    };
+    const auto indentOf = [](const QString &line) {
+        qsizetype k = 0;
+        while (k < line.size() && line.at(k) == u' ')
+            ++k;
+        return k;
+    };
+    QList<Part> out;
+    const auto prose = [&](const QString &text) {
+        if (!text.trimmed().isEmpty())
+            out.append({false, QString(), inlined(text)});
+    };
+    const auto code = [&](QStringList lines) {
+        qsizetype least = 1000;
+        for (const QString &l : std::as_const(lines)) {
+            if (!l.trimmed().isEmpty())
+                least = std::min(least, indentOf(l));
+        }
+        for (QString &l : lines)
+            l.remove(0, std::min(least, l.size()));
+        const QString text = lines.join(u'\n');
+        if (text.trimmed().isEmpty())
+            return;
+        // (a blank line in an example does not end it)
+        if (!out.isEmpty() && out.last().code)
+            out.last().text += QStringLiteral("\n\n") + text;
+        else
+            out.append({true, QStringLiteral("cmake"), text});
+    };
+    // how far in prose may stand, and whether an example was announced
+    qsizetype inside = 0;
+    bool example = false;
+    const QStringList paragraphs = QString(rst).remove(u'\r').split(gap, Qt::SkipEmptyParts);
+    for (const QString &paragraph : paragraphs) {
+        QStringList lines = paragraph.split(u'\n');
+        while (!lines.isEmpty() && lines.first().trimmed().isEmpty())
+            lines.removeFirst();
+        if (lines.isEmpty())
+            continue;
+        const qsizetype indent = indentOf(lines.first());
+        const QString head = lines.first().trimmed();
+        if (indent < inside || (indent == 0 && inside == 0)) {
+            inside = indent;
+            example = false;
+        }
+        if (const auto m = directive.match(head); m.hasMatch()) {
+            const QString what = m.captured(1), given = m.captured(2);
+            lines.removeFirst();
+            inside = indent + 2;
+            example = what == u"code-block" || what == u"parsed-literal";
+            if (what == u"signature") {
+                QStringList written{given};
+                while (!lines.isEmpty() && !option.match(lines.first().trimmed()).hasMatch())
+                    written << lines.takeFirst().trimmed();
+                written.removeAll(QString());
+                code(written);
+                lines.clear();
+            } else if (what == u"versionadded" || what == u"versionchanged") {
+                for (QString &l : lines)
+                    l = l.trimmed();
+                prose((what == u"versionadded" ? QStringLiteral("*Since CMake %1.* ") : QStringLiteral("*Changed in CMake %1.* ")).arg(given)
+                      + lines.join(u'\n'));
+            } else if (what == u"note" || what == u"warning") {
+                for (QString &l : lines)
+                    l = l.trimmed();
+                prose((what == u"note" ? QStringLiteral("**Note:** ") : QStringLiteral("**Warning:** ")) + given + u' ' + lines.join(u'\n'));
+            } else if (example) {
+                while (!lines.isEmpty() && option.match(lines.first().trimmed()).hasMatch())
+                    lines.removeFirst();
+                code(lines);
+            }
+            continue;
+        }
+        // (further in, a term or a list is still one)
+        if (!example && indent > inside && (head.startsWith(QLatin1String("``")) || head.startsWith(QLatin1String("* "))))
+            inside = indent;
+        if (example || indent > inside) {
+            code(lines);
+            continue;
+        }
+        if (lines.size() > 1 && underline.match(lines.at(1).trimmed()).hasMatch()) {
+            // (what stood under this one is the signature, at the top)
+            if (head != u"Synopsis")
+                prose(QStringLiteral("**%1**").arg(head));
+            lines.remove(0, 2);
+        } else if (lines.size() > 1 && indentOf(lines.at(1)) > indent && term.match(head).hasMatch()) {
+            // a term and what it means
+            inside = indentOf(lines.at(1));
+            QStringList means;
+            for (qsizetype k = 1; k < lines.size(); ++k) {
+                const auto d = directive.match(lines.at(k).trimmed());
+                if (!d.hasMatch())
+                    means << lines.at(k).trimmed();
+                else if (d.captured(1) == u"versionadded")
+                    means << QStringLiteral("*Since CMake %1.*").arg(d.captured(2));
+            }
+            prose(QStringLiteral("%1: %2").arg(head, means.join(u' ')));
+            continue;
+        }
+        for (QString &l : lines)
+            l = l.trimmed();
+        prose(lines.join(u'\n'));
+    }
+    // how it is written comes first
+    for (qsizetype k = 1; k < out.size(); ++k) {
+        if (out.at(k).code) {
+            out.move(k, 0);
+            break;
+        }
+    }
+    return out;
+}
+
+// nil: "`builtins.map`", its type in a line of its own, then how it is
+// called and its words, whose links are Nix's manual's own
+QString fromNil(QString s)
+{
+    static const QRegularExpression head(QStringLiteral(R"(^`(builtins\.[^`\n]+)`\n`([^`\n]+)`\n\n(?:`(\1[^`\n]*)`\n)?)"));
+    static const QRegularExpression link(QStringLiteral(R"(\]\(@docroot@/([^)\s#]+)\.md)"));
+    const auto m = head.match(s);
+    if (m.hasMatch()) {
+        QString written = m.captured(3).isEmpty() ? m.captured(1) : m.captured(3);
+        if (m.captured(2) != u"?")
+            written += QStringLiteral("\n# ") + m.captured(2);
+        s.replace(0, m.capturedLength(), QStringLiteral("```nix\n%1\n```\n\n").arg(written));
+    }
+    s.replace(link, QStringLiteral("](https://nix.dev/manual/nix/latest/\\1.html"));
+    return s;
+}
+
 // the words of a Markdown link or emphasis, alone
 QString bare(QString s)
 {
@@ -197,12 +402,33 @@ Hover tidyHover(const QString &given, bool markdown, const QString &languageId)
         if (markdown && text.count(QLatin1String("```")) % 2)
             text.insert(text.size() - 1, QStringLiteral("\n```\n\n"));
     }
+    if (languageId == u"cmake" && !text.trimmed().isEmpty() && !text.contains(QLatin1String("```"))) {
+        QList<Part> manual = fromManual(text);
+        for (Part &p : manual) {
+            if (!p.code)
+                p.text = smallHeadings(p.text);
+        }
+        out.markdown = true;
+        out.text = join(manual);
+        return out;
+    }
     out.markdown = markdown;
     if (!markdown) {
         out.text = text.trimmed();
         return out;
     }
+    if (languageId == u"nix")
+        text = fromNil(text);
     QList<Part> parts = cut(text);
+    if (languageId == u"shellscript" && parts.size() == 1 && parts.first().code) {
+        const QList<Part> help = fromHelp(parts.first().text);
+        if (!help.isEmpty())
+            parts = help;
+    }
+    // gopls: a type written out, with no fence round it
+    static const QRegularExpression goType(QStringLiteral(R"(^(?:(?:<-\s*)?chan|map|struct|interface|func)\b)"));
+    if (languageId == u"go" && parts.size() == 1 && !parts.first().code && goType.match(parts.first().text).hasMatch())
+        parts.first() = {true, QStringLiteral("go"), parts.first().text};
 
     // jdtls: "Source: *Java 25 (module: java.base)*"
     static const QRegularExpression from(QStringLiteral(R"((?:^|\n)Source:[ \t]*([^\n]+)\s*$)"));

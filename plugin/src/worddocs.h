@@ -13,7 +13,8 @@
 // them, README.md there has the sources and licences): qml.tsv (Qt's own
 // documentation of the QML types), js.tsv (JavaScript's built-ins), rust.tsv
 // (Rust's keywords and primitive types) and words.tsv (the keywords and
-// constants of the rest). A table is read the first time a word asks for
+// constants of the rest: C, C++, Java, Python, Nix, Lua, Go, CMake, SQL and
+// the shell). A table is read the first time a word asks for
 // it and kept. What a Python name is, is not in them: python names it, and
 // PythonDocs asks the python that is installed.
 //
@@ -30,7 +31,10 @@
 //     (Math.max) and the methods of a value whose type the text does not
 //     say (xs.map): every built-in type that has one, each named;
 //   - in Python, what the file's imports make of the name (np.x, a name
-//     imported from a module), the builtins and a literal's methods.
+//     imported from a module), the builtins and a literal's methods;
+//   - in the shell, whether a command begins there (`echo if` is only a
+//     word), the variables ($?, IFS=) and what stands in a [ ] test;
+//   - in CMake, the command a word is given to (message's STATUS).
 // A name the text declares itself (a variable called `map`) is not taken
 // for a built-in one.
 namespace criticality {

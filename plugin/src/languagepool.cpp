@@ -61,7 +61,7 @@ const QHash<QString, Server> &serverTable()
         {QStringLiteral("markdown"), {"marksman server", list({".marksman.toml"}), {}}},
         {QStringLiteral("yaml"), {"yaml-language-server --stdio", {}, {}}},
         {QStringLiteral("toml"), {"taplo lsp stdio", {}, {}}},
-        {QStringLiteral("cmake"), {"cmake-language-server", {}, list({"CMakeLists.txt"})}},
+        {QStringLiteral("cmake"), {"neocmakelsp stdio", {}, list({"CMakeLists.txt"})}},
     };
     return table;
 }
@@ -85,7 +85,7 @@ const Package packages[] = {
     {"marksman", "marksman", "marksman"},
     {"yaml-language-server", "yaml-language-server", "yaml-language-server"},
     {"taplo", "taplo", "taplo-cli"},
-    {"cmake-language-server", "cmake-language-server", "cmake-language-server (AUR)"},
+    {"neocmakelsp", "neocmakelsp", "neocmakelsp (AUR)"},
 };
 
 const QHash<QString, QString> &formatterTable()
