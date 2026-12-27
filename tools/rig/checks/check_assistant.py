@@ -605,10 +605,11 @@ def check_tool_row_says_what_it_is_for(rig):
         assert said["why"] == what and bare["beside"] == "true" and bare["under"] is None and bare["more"] is None, t
         assert said["whyPx"] == t["sizes"][0] and said["underPx"] == t["sizes"][1] and said["whyPx"] > said["underPx"], t
         # two lines of the command, run together, and a key for the rest
-        assert said["under"] == " ".join(long.split()) and said["cut"] is True and said["lines"] == 2 and said["more"], t
+        # (no more of it is laid out than two lines can hold)
+        assert len(said["under"]) > 150 and " ".join(long.split()).startswith(said["under"].rstrip()) and said["cut"] is True and said["lines"] == 2 and said["more"], t
         # a long name leaves no room beside it: what it was called with
         # is under it, the row's width
-        assert named["why"] is None and named["beside"] is None and named["under"] == raw and named["share"] > 0.8, t
+        assert named["why"] is None and named["beside"] is None and len(named["under"]) > 150 and raw.startswith(named["under"].rstrip()) and named["share"] > 0.8, t
         assert named["cut"] is True and named["lines"] == 2 and named["more"], t
         # the conversation is taller than its plate, and at its end
         y, tall, high = rig.probe(TALK_VIEW)

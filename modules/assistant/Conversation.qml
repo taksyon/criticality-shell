@@ -46,11 +46,12 @@ Item {
 
     // how far down the conversation you are
     Rectangle {
+        objectName: "talkMark"
         visible: listBox.pane.listed === "" && view.contentHeight > view.height
         x: parent.width - 2
-        y: view.visibleArea.yPosition * parent.height
+        y: view.markAt * parent.height
         width: 2
-        height: Math.max(Tokens.s(12), view.visibleArea.heightRatio * parent.height)
+        height: view.markLong * parent.height
         color: Colours.alpha(Colours.peach, 0.6)
     }
     // Scrolled up away from the end: a key back down to it, with the

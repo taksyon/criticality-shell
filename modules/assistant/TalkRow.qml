@@ -122,7 +122,27 @@ Item {
             row.pane.choosing = false;
         }
     }
-    ListView.onReused: pooled = false
+    ListView.onReused: {
+        pooled = false;
+        laidOut();
+    }
+    Component.onCompleted: laidOut()
+
+    // Its height, now and not at the next frame: a Column or a Row places
+    // what is in it only as the frame is drawn, and until then the row is
+    // as tall as the one it was before. The view puts it in its place by
+    // that height, and once it was put right every row under it moved:
+    // scrolled up, the conversation slid back down as fast as it came.
+    function laidOut(): void {
+        if (role === "tool") {
+            toolHead.forceLayout();
+            toolRow.forceLayout();
+        } else if (role === "claude") {
+            reply.forceLayout();
+        } else if (role === "you") {
+            shotRow.forceLayout();
+        }
+    }
 
     // (the view sets its rows' x itself: the row's words are
     // moved over to the column inside it)
@@ -529,7 +549,14 @@ Item {
             // and when the name (an MCP tool's is long)
             // leaves it less than half the row
             readonly property bool under: toolRow.said || toolRow.whole || toolName.x + toolName.width > toolRow.width / 2
-            readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated)
+            readonly property bool cut: (toolWhy.visible && toolWhy.truncated) || (toolBeside.visible && toolBeside.truncated) || (toolUnder.visible && toolUnder.truncated) || (row.single && !toolRow.whole && row.body.length > toolRow.most * 3)
+            // The command as the row lays it out: on one line and no more of
+            // it than two lines can hold (a script is thousands of
+            // characters, and Qt lays out all it is given, shown or not:
+            // it was most of what a step of a scroll cost), or the whole of
+            // it; nothing for a call folded away.
+            readonly property int most: Math.ceil(row.view.columnWidth / Math.max(1, row.pane.commandPx)) * 8
+            readonly property string brief: !row.single || row.body === "" ? "" : row.body.slice(0, most * 3).replace(/\s+/g, " ").slice(0, most)
             // (room for the key, whether there is one or not: the room only
             // while there is one would make the words narrower for being
             // cut, which is what cuts them)
@@ -572,7 +599,7 @@ Item {
                     objectName: "toolWhy"
                     visible: toolRow.said
                     width: Math.max(0, toolHead.width - x)
-                    text: row.why
+                    text: row.single ? row.why : ""
                     elide: Text.ElideRight
                     maximumLineCount: toolRow.whole ? 1000 : 2
                     wrapMode: Text.Wrap
@@ -594,7 +621,7 @@ Item {
                     // own kind of row: one not shown still
                     // lays out what it is given, and a
                     // reply's body changes at every flush)
-                    text: row.role === "tool" ? row.body.replace(/\s+/g, " ") : ""
+                    text: toolRow.under ? "" : toolRow.brief
                     elide: Text.ElideRight
                     maximumLineCount: 2
                     wrapMode: Text.WrapAnywhere
@@ -615,7 +642,7 @@ Item {
                 visible: toolRow.under && row.body !== ""
                 x: toolName.x
                 width: Math.max(0, toolRow.width - x - toolRow.keyRoom)
-                text: row.role !== "tool" ? "" : toolRow.whole ? row.body : row.body.replace(/\s+/g, " ")
+                text: !row.single || !toolRow.under ? "" : toolRow.whole ? row.body : toolRow.brief
                 elide: Text.ElideRight
                 maximumLineCount: toolRow.whole ? 100000 : 2
                 wrapMode: Text.WrapAnywhere

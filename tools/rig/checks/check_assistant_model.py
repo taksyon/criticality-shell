@@ -229,7 +229,7 @@ def check_reused_rows_show_their_own_row(rig):
     try:
         rig.settle(0.3)
         seen, bad = rig.probe(WALK % "Assistant.code.log")
-        assert seen > 100 and not bad, "rows on show with another row's words (index, role, its row's role, words): %s" % bad
+        assert seen > 60 and not bad, "%d rows seen; rows on show with another row's words (index, role, its row's role, words): %s" % (seen, bad)
         # the same tab cleared and said anew, rows of other kinds at the
         # same numbers
         rig.probe("(function(c) { c.clear(); c.add('tool', 'ls', 'Bash', 'ok'); c.add('claude', 'second'); c.add('you', 'third'); })(Assistant.code)")

@@ -544,7 +544,7 @@ PaneWords {
         // view stops at its end, so a row near there brings the end)
         view.forceLayout();
         view.letGo();
-        view.positionViewAtIndex(row, ListView.Beginning);
+        view.bring(row);
     }
     // now, for the agents' running times, ticking while they are shown
     property double now: Date.now()

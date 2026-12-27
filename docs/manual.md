@@ -3332,8 +3332,9 @@ and be at its end, and 2 ms for a change of the plate's width with them,
 where it was 700 and 80. A reply being written changes only its last
 paragraph at each step, however long it is (MarkdownBlocks cuts again
 only from the part before the change). The mark that says how far down
-you are is reckoned from the rows made so far, so it can move a little
-as more come into sight.
+you are is reckoned from the words of every row, made or not, so it keeps
+its length as you scroll, and is at the very top and the very end when
+you are.
 
 The end of the conversation is marked: under the last message a thin lit
 rule with a tag on it, **END** (orange) once the last reply is in and

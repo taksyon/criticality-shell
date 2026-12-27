@@ -83,6 +83,9 @@ def _plate(rig, tab):
 
 
 def _scroll(rig, pane, notches, off=(0, 0)):
+    """So many notches of the wheel, about 50 px each. (A place less than a
+    window's height from the end can't be at the top of the window: from
+    the end, forty on the plate are clear of that.)"""
     x, y = rig.probe("(function(v) { const a = v.mapToItem(null, v.width / 2, v.height / 2); return [a.x, a.y]; })(%s.view)" % pane)
     rig.move(round(off[0] + x), round(off[1] + y))
     for _ in range(abs(notches)):
@@ -132,14 +135,14 @@ def check_the_same_words_there_and_back(rig):
     rig.probe(FILL % ("code", "code"))
     try:
         _plate(rig, "code")
-        for notches in (-14, -9, -5):
+        for notches in (-45, -9, -5):
             was = _scroll(rig, PANE, notches)
             assert rig.probe(VIEW % PANE)["stick"] is False, rig.probe(VIEW % PANE)
-            if notches == -14:
+            if notches == -45:
                 rig.shot("place-plate")
             wide = rig.probe(VIEW % PANE)["width"]
             there = _to_window(rig)
-            if notches == -14:
+            if notches == -45:
                 rig.shot("place-window")
             assert abs(rig.probe(VIEW % WINDOW)["width"] - wide) > 40, "the window's column is as wide as the plate's: nothing to tell"
             _same_words(was, there)
@@ -164,7 +167,7 @@ def check_the_place_stays_as_a_reply_is_written(rig):
     rig.probe(FILL % ("code", "code"))
     try:
         _plate(rig, "code")
-        was = _scroll(rig, PANE, -8)
+        was = _scroll(rig, PANE, -45)
         rig.probe("Qt.callLater(() => { %s; })" % grow)
         rig.probe(PANE + ".popRequested()")
         for _ in range(6):
@@ -223,10 +226,10 @@ def check_each_tab_has_its_place(rig):
     rig.probe(FILL % ("chat", "chat"))
     try:
         _plate(rig, "chat")
-        chat = _scroll(rig, PANE, -7)
+        chat = _scroll(rig, PANE, -45)
         rig.ipc("assistant", "code")
         _plate(rig, "code")
-        code = _scroll(rig, PANE, -12)
+        code = _scroll(rig, PANE, -52)
         _same_words(code, _to_window(rig))
         assert _to_plate(rig) == code
         rig.ipc("assistant", "close")
@@ -257,7 +260,7 @@ def check_a_scroll_lets_go_of_the_place(rig):
     rig.probe(FILL % ("code", "code"))
     try:
         _plate(rig, "code")
-        _scroll(rig, PANE, -10)
+        _scroll(rig, PANE, -45)
         _to_window(rig)
         assert rig.probe(VIEW % WINDOW)["held"] is True, rig.probe(VIEW % WINDOW)
         was = _scroll(rig, WINDOW, -4, _corner(rig))
@@ -291,8 +294,8 @@ def check_each_pane_keeps_its_own_place(rig):
         rig.swaymsg('[title="^Assistant$"] floating enable, resize set 900 900, move position 20 60')
         _plate(rig, "code")
         rig.wait_for(lambda: abs(rig.probe(WINDOW + ".width") - 900) < 60 or None, 5, what="the window 900 px wide")
-        was = _scroll(rig, WINDOW, -10, _corner(rig))
-        plate = _scroll(rig, PANE, -20)
+        was = _scroll(rig, WINDOW, -30, _corner(rig))
+        plate = _scroll(rig, PANE, -80)
         assert plate["row"] < was["row"] - 1, "the plate is where the window is: nothing to tell: %s, %s" % (was, plate)
         for w in (700, 560, 900):
             rig.swaymsg('[title="^Assistant$"] resize set %d 900' % w)

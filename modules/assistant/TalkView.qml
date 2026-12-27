@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Qt.labs.qmlmodels
 import Quickshell
 import qs.config
 import qs.services
@@ -58,6 +59,63 @@ ListView {
     readonly property real columnX: gutter + Math.round((room - columnWidth) / 2)
     // device pixels to a logical one (1.6 at a scale of 1.6)
     readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
+
+    // How tall each row is reckoned to be, from what is in it: how much
+    // comes before each, and in all. The view's own height is a guess from
+    // the few rows it has made, another at each step of a scroll, so a mark
+    // drawn by it grew and shrank as it went; this stays as it is until a
+    // row comes or goes. (The width in steps: not again at every pixel of a
+    // resize.)
+    readonly property int wide: Math.ceil(columnWidth / Tokens.s(80))
+    readonly property var reckoned: {
+        const before = [0];
+        if (rows === null)
+            return before;
+        // (a reply is reckoned again once it is written)
+        view.pane.talk.busy;
+        const pane = view.pane, of = pane.stretches.of;
+        const across = wide * Tokens.s(80);
+        const lines = (words, px) => Math.max(1, Math.ceil(words * px * 0.52 / across));
+        for (let i = 0; i < count; i++) {
+            const r = rows.get(i);
+            const line = pane.messagePx * 1.4, small = pane.commandPx * 1.4;
+            let tall = Tokens.s(12);
+            if (r?.role === undefined) {
+                tall = 0;
+            } else if (r.role === "tool") {
+                const start = pane.focusing ? (of[i] ?? -1) : -1;
+                if (start >= 0 && start !== i && pane.opened[pane.stretchKey(start)] !== true)
+                    tall = 0;
+                else
+                    tall += start === i ? line * 1.5 : (r.why !== "" ? line : 0) + small * Math.min(2, lines(r.body.length, pane.commandPx));
+            } else if (r.role === "note") {
+                tall += small * Math.min(4, lines(r.body.length, pane.summaryPx));
+            } else {
+                // (its heading, then its words, a line more for each break)
+                tall += line + line * (lines(r.body.length, pane.messagePx) + r.body.split("\n").length - 1);
+            }
+            before.push(before[i] + tall);
+        }
+        return before;
+    }
+    // The mark that says how far down the conversation the view is, as
+    // shares of the box: how long it is, and where it begins. At the very
+    // top and at the very end whatever the rows were reckoned at.
+    readonly property real markLong: Math.max(0.03, Math.min(0.9, height / Math.max(1, reckoned[reckoned.length - 1])))
+    readonly property real markAt: {
+        contentHeight;
+        const over = reachedAt(contentY + 0.5, false), under = reckoned[reckoned.length - 1] - reachedAt(contentY + height - 0.5, true);
+        return over + under > 0 ? (1 - markLong) * over / (over + under) : 0;
+    }
+    // how much is reckoned to be over a height of the content
+    function reachedAt(y: real, foot: bool): real {
+        const i = indexAt(1, y);
+        if (i < 0 || i + 1 >= reckoned.length)
+            return foot ? reckoned[reckoned.length - 1] : 0;
+        const it = itemAtIndex(i);
+        const share = it && it.height > 0 ? Math.max(0, Math.min(1, (y - it.y) / it.height)) : 0;
+        return reckoned[i] + (reckoned[i + 1] - reckoned[i]) * share;
+    }
 
     // The row at the top of the view and where in its words that is
     // (TalkRow `spotAt`): what `held` and Assistant.readings hold. null
@@ -146,16 +204,31 @@ ListView {
         const at = folded ? of : i;
         if (!itemAtIndex(at))
             positionViewAtIndex(at, ListView.Beginning);
-        const it = itemAtIndex(at);
-        if (it) {
+        // (Until it stays: how far down there is to go is a guess while the
+        // rows under it are not made, and going there makes them.)
+        for (let go = 0; go < 4; go++) {
+            const it = itemAtIndex(at);
+            if (!it)
+                break;
             const want = it.y + (folded ? 0 : it.heightOf(held.spot));
             const over = originY + contentHeight;
             short = want > over - view.box.height + 1;
             const y = Math.max(originY, Math.min(want, over - height));
-            if (Math.abs(contentY - y) > 0.5)
-                contentY = y;
+            if (Math.abs(contentY - y) <= 0.5)
+                break;
+            contentY = y;
+            forceLayout();
         }
         moving_ = false;
+    }
+
+    // Bring a row to the top, or as near to it as the end lets it. (Twice:
+    // where the end is is a guess until the rows down there are made, which
+    // the first makes.)
+    function bring(row: int): void {
+        positionViewAtIndex(row, ListView.Beginning);
+        forceLayout();
+        positionViewAtIndex(row, ListView.Beginning);
     }
 
     function toEnd(): void {
@@ -316,9 +389,33 @@ ListView {
         take();
     }
 
-    delegate: TalkRow {
-        pane: view.pane
-        view: view
+    // (a kind of row a choice, each with rows of its own to reuse: a tool's
+    // row given to a reply makes the reply's words from nothing)
+    delegate: DelegateChooser {
+        role: "role"
+
+        DelegateChoice {
+            roleValue: "claude"
+
+            TalkRow {
+                pane: view.pane
+                view: view
+            }
+        }
+        DelegateChoice {
+            roleValue: "tool"
+
+            TalkRow {
+                pane: view.pane
+                view: view
+            }
+        }
+        DelegateChoice {
+            TalkRow {
+                pane: view.pane
+                view: view
+            }
+        }
     }
 
     footer: TalkEnd {
