@@ -451,8 +451,9 @@ def check_order_summary(rig):
 def check_order_time_to_clear(rig):
     """A cleared order's time to clear, how long the work took, apart from
     how long the tag hung: at the report's bottom right, a click writes it
-    (Enter keeps it, Escape does not, leaving the line does), kept in the
-    file, set and taken off over IPC and in what `report` prints."""
+    (Enter keeps it, Escape does not, leaving the line does, for another
+    tab too, or by shutting the window), kept in the file, set and taken
+    off over IPC and in what `report` prints."""
     hung = 1797900000000
     _fresh(rig, [{"title": "Replace the fan", "created": hung, "closed": hung + 7800000, "open": False, "summary": "new bearing"},
                  {"title": "Oil the door"}])
@@ -512,6 +513,32 @@ def check_order_time_to_clear(rig):
         rig.wait_probe(spent, "1 h")
         rig.wait_probe("[%s.timing, %s.summing]" % (PANE, PANE), ["", "o0"])
         rig.key("Escape")
+        rig.wait_probe(PANE + ".summing", "")
+        # left for another tab, by its key or over IPC, and the window then
+        # shut, or for the shut window itself: kept (the card goes with its
+        # tab, before its line can say it was left)
+        for way, said in (("leaf-log", "2 h"), ("leaf-notes", "3 h"), ("today", "4 h"), ("rackTab-overview", "5 h"), ("", "6 h")):
+            if rig.probe(PANE + " === null"):
+                win = _open(rig, "open")
+                rig.click(*_at(rig, win, "cardReport", top=card))
+                rig.wait_probe(PANE + ".reading", "o0")
+            rig.click(*_at(rig, win, "cardSpentBox", top=card))
+            rig.wait_probe(PANE + ".timing", "o0")
+            rig.settle(0.3)
+            rig.key("ctrl+a")
+            rig.type(said)
+            rig.wait_probe(PANE + ".draftSpent", said)
+            if way == "today":
+                rig.ipc("shiftlog", way)
+            elif way:
+                rig.click(*_at(rig, win, way))
+            if way:
+                rig.wait_probe("ShiftLog.leaf !== 'orders' || %s.rackTab !== 'tags'" % PANE, True)
+                # (the window with the keyboard, as in _open's click)
+                rig.type("x")
+            _shut(rig)
+            rig.settle(0.3)
+            assert rig.probe(spent) == said, "%s: %r typed, %r kept" % (way or "the window shut", said, rig.probe(spent))
         # over IPC: on a cleared order, cut to its longest, taken off
         assert rig.ipc("shiftlog", "spent", "fan", "half  a day") == "time to clear half a day: Replace the fan"
         out = rig.ipc("shiftlog", "report", "o0")

@@ -288,6 +288,9 @@ Item {
     // the rack's tab: "tags", the cards, or "overview", every order a line
     // in groups by what its title is about (ShiftLog.groupsOf)
     property string rackTab: "tags"
+    // (the cards go with their tab: a time to clear being written is kept)
+    onRackTabChanged: if (timing !== "")
+        endSpent(true, true)
     // A cleared card's report, opened by its REPORT key (one at a time):
     // what was done, how long it hung and how long the work took.
     // `summing`: the card whose summary is being written, `timing` the one
@@ -464,8 +467,12 @@ Item {
     Connections {
         target: ShiftLog
 
-        // another tab is another page: from its top
+        // another tab is another page: from its top. A time to clear being
+        // written is kept now: its card goes with the tab, before its line
+        // could say it was left.
         function onLeafChanged(): void {
+            if (win.timing !== "")
+                win.endSpent(true, true);
             page.contentY = page.originY;
         }
         function onSoughtChanged(): void {
@@ -529,6 +536,9 @@ Item {
     }
     Component.onDestruction: {
         ShiftLog.flushNotes();
+        // (shutting the window leaves the line too)
+        if (timing !== "")
+            ShiftLog.setSpent(timing, draftSpent);
         if (ShiftLog.pane === win) {
             ShiftLog.pane = null;
             // (its light goes with the window: left on, it would turn the

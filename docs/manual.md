@@ -2276,9 +2276,10 @@ ringing.
   it as it was. At the report's bottom right is the order's **TIME TO
   CLEAR**, how long the work itself took, which only you know: click it
   and write it (free text such as `40 min`). Enter keeps it, and so does
-  a click elsewhere in the window; Escape leaves it as it was. From a
-  terminal, `shiftlog spent <which> <time>` (`""` takes it off). It goes
-  with the order through a sync.
+  leaving it (a click elsewhere in the window, another tab, the window
+  shut); Escape leaves it as it was. From a terminal, `shiftlog spent
+  <which> <time>` (`""` takes it off). It goes with the order through a
+  sync.
 
   Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
   broad view of every order as one line (its priority's colour, the
@@ -7172,7 +7173,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_day_at_a_glance` | a mark for each note, order hung or cleared and trip of the day on show, at its time in its lane, with the counts; the one under the pointer named; a press brings the note into view, lit, or opens the order's card or the alarm history; the present time's line today only; another day's orders and trips as lines |
 | `check_journal.check_shift_log_box_shares_the_follow` | one `journalctl` for the shift log's box and the journal window, running only while one of them is seen (not on another tab or day, hidden, or with the screens off), every line once in each; the window's filter and hold leave the box alone |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
-| `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
+| `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |
 | `check_shiftlog.check_one_page_and_groups_by_urgency` | WORK ORDERS is one page (a wheel over a card takes the header and the new order's boxes up with it, a sought card comes into view, from the LOG tab too); the boxes are one height at every window size; lying down the cards hang in groups by urgency one under another, each a heading the page's width and its cards in rows (four to a row at 1700 wide, three at 1130, a row's cards one height), each heading with how many hang, a cleared card last in its group; standing up one to a row with no headings; a card's description in the labels' grey |
