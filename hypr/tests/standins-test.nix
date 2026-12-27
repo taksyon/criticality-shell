@@ -56,6 +56,11 @@ let
 
   shell = if real then pkgs.callPackage "${src}/nix/local.nix" { } else fake;
 
+  # the shell's Hyprland plugin, for the section that loads it
+  scram = lib.optionalString (lib.any (s: s == "all" || s == "scram") (lib.splitString "," sections)) "${
+    pkgs.callPackage "${src}/nix/hyprland-plugin.nix" { }
+  }/lib/libcriticality-scram.so";
+
   conf = pkgs.writeText "rig.lua" (''
     local f = io.open("/tmp/q/scale")
     local scale = f and f:read("l") or "1.6"
@@ -104,6 +109,7 @@ pkgs.testers.runNixOSTest {
         pkgs.quickshell
         pkgs.procps
         pkgs.gawk
+        pkgs.socat
         pkgs.wl-clipboard
         shell
         # (the rig's stand-in for the CLI: no model, no network. What it is
@@ -145,6 +151,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     SECTIONS = "${sections}"
     NONCE = "${nonce}"
+    SCRAM = "${scram}"
   ''
   + builtins.readFile ./standins-test.py;
 }

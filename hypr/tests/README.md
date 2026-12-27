@@ -35,6 +35,7 @@ handful of px of blur aside).
 | Section | What stands |
 | --- | --- |
 | `tiled` | one window among tiles, and that it is never away |
+| `scram` | the same with the shell's Hyprland plugin loaded: no SCRAM close over a restart, and one on any other close |
 | `several` | three that come back out of order, one by one |
 | `float` | floating ones between other programs', one pinned: the order too |
 | `full` | fullscreen, maximised, a floating one fullscreen |

@@ -237,6 +237,35 @@ def s_tiled():
         print("ROW", round(t - r["rows"][0][0], 3), [(w["title"].encode("ascii", "replace").decode(), w["at"], w["size"], w["floating"]) for w in now.values()], flush=True)
 
 
+def s_scram():
+    """With the shell's plugin in, which plays the SCRAM over a window that
+    closes: not over one whose stand-in has its place, nor over a stand-in."""
+    def played():
+        return machine.execute("grep -a '^scram>>' /tmp/q/scram.events")[1].split()
+
+    windows({"title": "Assistant"}, {"title": "Float A", "color": "#502010"})
+    ctl(f"plugin load {SCRAM}")
+    try:
+        check("scram.plugin-in", "criticality-scram" in ctl("plugin list"), ctl("plugin list"))
+        term("One"); shell(); [find(t) for t in ("Assistant", "Float A")]; term("Two")
+        focus("Assistant"); time.sleep(1.5)
+        before = state()
+        bg("exec socat -u UNIX-CONNECT:/tmp/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock -", "/tmp/q/scram.events")
+        time.sleep(0.5)
+        r = restart("scram")
+        check("scram.none-over-a-restart", not played(), played())
+        still("scram", r, ["One", "Two", "Assistant", "Float A"])
+        check("scram.same-after", state() == before, (before, state()))
+        # (and it does play, on any other close)
+        machine.succeed(f"kill {find('Two')['pid']}"); time.sleep(2)
+        check("scram.plays-on-another-close", len(played()) == 1 and played()[0].endswith(",foot"), played())
+        machine.succeed(f"kill {find('Assistant')['pid']}"); time.sleep(2)
+        check("scram.plays-with-no-stand-in", len(played()) == 3, played())
+    finally:
+        machine.execute("pkill -x socat")
+        ctl(f"plugin unload {SCRAM}")
+
+
 def s_several():
     windows({"title": "Assistant"}, {"title": "Files", "color": "#502010", "delay": 400}, {"title": "Settings", "color": "#105020", "delay": 150})
     term("One"); shell(); [find(t) for t in ("Assistant", "Files", "Settings")]; term("Two")
