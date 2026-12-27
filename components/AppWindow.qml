@@ -63,10 +63,13 @@ FloatingWindow {
         const k = Math.min(1, roomWidth / w, roomHeight / h);
         return Qt.size(Math.round(w * k), Math.round(h * k));
     }
-    // a size is kept for it (it only changes while the window is shut), and
-    // one it can still have: narrower than its least, it was given to the
-    // window as it was made before
-    readonly property bool resized: (keeper?.openW ?? 0) >= Math.max(1, Math.min(minimumSize.width, roomWidth)) && (keeper?.openH ?? 0) > 0
+    // A kept size narrower than the least is no size of this window's: it
+    // was given to it as it was made before, and it opens at its first one
+    // (the settings window, which was a plain rectangle once). Elsewhere it
+    // opens at its least: the text has grown since, say.
+    property bool dropsNarrower: false
+    // a size is kept for it (it only changes while the window is shut)
+    readonly property bool resized: (keeper?.openW ?? 0) >= (dropsNarrower ? Math.max(1, Math.min(minimumSize.width, roomWidth)) : 1) && (keeper?.openH ?? 0) > 0
 
     // The size is changing (a drag on its edge sends a step at a time),
     // until it has rested a moment: a heavy part (components/ReflowHold)

@@ -1634,6 +1634,9 @@ def _beside(rig, side):
 
     rig.wait_probe("Config.bar.side", side)
     rig.wait_probe(win + ".pocketed", True)
+    # (the updates lamp is on the bar once the system was asked what it is)
+    rig.wait_probe("Updates.checking", False)
+    rig.settle(0.5)
     few = rig.probe(bar + ".pocketTo")
     try:
         for lamp in lamps:

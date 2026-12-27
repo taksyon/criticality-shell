@@ -31,6 +31,7 @@ AppWindow {
     shows: desk
     shapePlate: face
     shapeTrays: [tabTray, infoTray].concat(face.ends)
+    dropsNarrower: true
 
     // Afloat and drawn in its shape, the window has clear room for both
     // panels from the start, so sliding them never resizes the tablet. As a

@@ -772,7 +772,7 @@ def check_editor_zoom_on_the_bench(rig):
     one zoom and says how far; and back at 100% nothing counts as
     magnified any more."""
     seat = "root.panel('bench', '').seat"
-    rig.probe("(Zoom.set('editor', 1.25), true)")
+    _zoom(rig, "'editor'", 1.25)
     try:
         assert rig.ipc("editor", "bench", "") == ""
         rig.wait_probe("Procedures.seat !== null && root.panel('bench', '').reveal === 1", True, 20)
