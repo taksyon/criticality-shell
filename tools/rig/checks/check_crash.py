@@ -6,14 +6,13 @@ crash handler has the stack it needs."""
 import ctypes
 import glob
 import os
-import resource
 import signal
 import struct
 import subprocess
 import sys
 import time
 
-from rig import Skip
+from rig import Skip, no_core
 
 RIG = {"group": "crash"}
 
@@ -147,12 +146,12 @@ def check_handler_has_its_stack(rig):
     if os.uname().machine != "x86_64" or not sys.platform.startswith("linux"):
         raise Skip("reads x86-64 registers")
     pid = rig.shell_pid()
-    resource.prlimit(pid, resource.RLIMIT_CORE, (1, resource.prlimit(pid, resource.RLIMIT_CORE)[1]))
     time.sleep(11)
     since = rig.mark()
-    size, used, closed = handler_stack(pid)
-    rig.wait_for(lambda: 'Launching config: "' in rig.log(since), 20, what="Quickshell to start the shell again", proc=rig.shell)
-    rig.wait_ready(60)
+    with no_core(pid):
+        size, used, closed = handler_stack(pid)
+        rig.wait_for(lambda: 'Launching config: "' in rig.log(since), 20, what="Quickshell to start the shell again", proc=rig.shell)
+        rig.wait_ready(60)
     # (the next check counts the reports)
     folder = os.path.join(rig.dir, "cache", "quickshell", "crashes")
     for path in rig.wait_for(lambda: glob.glob(os.path.join(folder, "**", "report.txt"), recursive=True), 20, what="the crash report"):
@@ -166,16 +165,14 @@ def check_comes_back(rig):
     """A shell older than 10 s that gets a SIGSEGV is started again, twice
     over: one shell, in the same process, and a crash report that names it."""
     pid = rig.shell_pid()
-    # no core file of it (a limit of 1 is "none" for a core_pattern that is
-    # a program): the machine keeps those of real crashes
-    resource.prlimit(pid, resource.RLIMIT_CORE, (1, resource.prlimit(pid, resource.RLIMIT_CORE)[1]))
     config = os.path.join(rig.shell_dir, "shell.qml")
     for _ in range(2):
         # (Quickshell leaves a shell that crashes sooner down)
         time.sleep(11)
         since = rig.mark()
-        os.kill(pid, signal.SIGSEGV)
-        rig.wait_for(lambda: 'Launching config: "' in rig.log(since), 20, what="Quickshell to start the shell again", proc=rig.shell)
+        with no_core(pid):
+            os.kill(pid, signal.SIGSEGV)
+            rig.wait_for(lambda: 'Launching config: "' in rig.log(since), 20, what="Quickshell to start the shell again", proc=rig.shell)
         assert 'Launching config: "%s"' % config in rig.log(since), "\n".join(rig.log(since).splitlines()[:12])
         rig.wait_ready(60)
         assert rig.shell_pid() == pid, "the shell's pid was %s and is %s" % (pid, rig.shell_pid())

@@ -15,7 +15,7 @@ import subprocess
 import time
 
 from check_windows_back import BACK, FALLS, RIG as WINDOWS, _kept, _open, _pane, _scene, _text, _up, _write
-from rig import RigError
+from rig import RigError, no_core
 
 RIG = dict(WINDOWS, group="last-call")
 
@@ -155,11 +155,12 @@ def check_a_crash_on_the_way_out_is_no_crash(rig):
         os.kill(pid, signal.SIGTERM)
         rig.wait_for(lambda: "==== stop" in _log_since(rig, at), 5, interval=0.01, what="the stop in the log")
         time.sleep(0.3)
-        os.kill(pid, signal.SIGSEGV)
-        try:
-            rig.wait_for(lambda: rig.shell_pid() is None, 8, what="the shell gone")
-        except RigError:
-            raise AssertionError("the shell is up again:\n" + rig.log(mark)[-1500:])
+        with no_core(pid):
+            os.kill(pid, signal.SIGSEGV)
+            try:
+                rig.wait_for(lambda: rig.shell_pid() is None, 8, what="the shell gone")
+            except RigError:
+                raise AssertionError("the shell is up again:\n" + rig.log(mark)[-1500:])
         rig.settle(1)
         assert rig.shell_pid() is None and "has been restarted" not in rig.log(mark), rig.log(mark)[-1500:]
         assert _text(rig, FALLS) in ("0", None), _text(rig, FALLS)

@@ -39,6 +39,7 @@ import hashlib
 import json
 import os
 import re
+import resource
 import shutil
 import signal
 import subprocess
@@ -800,6 +801,24 @@ def reap(say=None):
         if say:
             say("rig: reaped %s (its runner, pid %s, is gone; %d processes stopped)" % (d, owner.get("pid"), left))
     return done
+
+
+@contextlib.contextmanager
+def no_core(pid):
+    """For a check that crashes this process on purpose: within, a crash of
+    it leaves no core file (the machine keeps only so many, the ones of real
+    crashes among them), and its line in the machine's journal says the
+    limit was 1, by which the live shell's annunciator passes it over
+    (journalProbe in services/Alarms.qml). Hold it until the process is gone
+    or up again. A crash nobody planned still rings."""
+    old = resource.prlimit(pid, resource.RLIMIT_CORE)
+    resource.prlimit(pid, resource.RLIMIT_CORE, (1, old[1]))
+    try:
+        yield
+    finally:
+        # (a shell Quickshell starts again is the same process)
+        with contextlib.suppress(ProcessLookupError):
+            resource.prlimit(pid, resource.RLIMIT_CORE, old)
 
 
 class Rig:

@@ -786,7 +786,7 @@ all of it). Ctrl+C copies the entry picked; the arrows go up and down.
 | LOAD DISPATCH MISMATCH | The laptop's power-mode key changed the firmware's power profile and the power-profiles daemon wouldn't follow, after three tries |
 | SAFETY SYSTEM FAULT | A system unit has failed |
 | AUX SYSTEM FAULT | One of your user units has failed |
-| PLANT COMPUTER CRITICAL | The journal holds recent critical messages. ACK clears it at once (seen messages are done with), so RESET can follow |
+| PLANT COMPUTER CRITICAL | The journal holds recent critical messages. ACK clears it at once (seen messages are done with), so RESET can follow. A crash the shell's own test rig caused on purpose is passed over (its core limit is 1); any other crash is on it |
 | UNPLANNED SHUTDOWN | The machine last went down without shutting down |
 | STORAGE POOL LEVEL HI | A filesystem is over `alarms.diskPercent` |
 | STORAGE POOL INTEGRITY | A drive reports SMART trouble (through UDisks) |

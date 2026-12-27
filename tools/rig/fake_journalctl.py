@@ -1,8 +1,11 @@
 # tools/rig/fake_journalctl.py
 """The rig's journalctl: a follow in JSON (`--follow --output=json`, the
 journal window's) is answered from journal.jsonl beside this file, which a
-check writes and appends to, and is followed as the file grows; every other
-call goes on to the real journalctl, which only reads. Each follow is
+check writes and appends to, and is followed as the file grows; the
+annunciator's look (`-o short-unix`) from journal-short.jsonl, once a check
+has written one ({"line": ..., "COREDUMP_RLIMIT": "1"}, a field asked for by
+FIELD=VALUE); every other call goes on to the real journalctl, which only
+reads. Each follow is
 written to journalctl.log, a JSON line each ({"pid": ..., "args": [...]}),
 so a check can tell whether one still runs."""
 
@@ -13,6 +16,7 @@ import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FEED = os.path.join(HERE, "journal.jsonl")
+SHORT = os.path.join(HERE, "journal-short.jsonl")
 
 
 def real(args):
@@ -55,8 +59,19 @@ def follow(args):
         time.sleep(0.1)
 
 
+def short(args):
+    wanted = [a.split("=", 1) for a in args if a[:1].isupper() and "=" in a]
+    with open(SHORT) as f:
+        for entry in map(json.loads, f):
+            if all(entry.get(field) == value for field, value in wanted):
+                print(entry["line"])
+    return 0
+
+
 def main():
     args = sys.argv[1:]
+    if "short-unix" in args and os.path.exists(SHORT):
+        return short(args)
     if "--follow" in args and "--output=json" in args:
         return follow(args)
     return real(args)

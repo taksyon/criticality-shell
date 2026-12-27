@@ -918,10 +918,19 @@ Singleton {
     Probe {
         id: journalProbe
 
+        // The line between the messages and those of them that are passed
+        // over: crashes of processes whose core limit is 1, which is how a
+        // test that crashes one on purpose marks it (no_core in
+        // tools/rig/rig.py). Any other crash is news.
+        readonly property string planned: "-- planned --"
+
         // (short-unix: each line's time is what tells one occurrence of a
-        // message from the next)
-        command: ["journalctl", "-b", "-q", "--no-pager", "-o", "short-unix", "-n", "200", "-p", String(Math.max(0, Math.min(7, Config.alarms.journalPriority))), "--since=-" + Math.max(1, Config.alarms.journalMinutes) + "min"]
-        onDone: (text, code) => {
+        // message from the next. The planned ones are asked for second, so
+        // that one logged in between is not missed there.)
+        command: ["sh", "-c", 'journalctl "$@"; code=$?; echo "$0"; journalctl "$@" COREDUMP_RLIMIT=1; exit $code', planned, "-b", "-q", "--no-pager", "-o", "short-unix", "-n", "200", "-p", String(Math.max(0, Math.min(7, Config.alarms.journalPriority))), "--since=-" + Math.max(1, Config.alarms.journalMinutes) + "min"]
+        onDone: (said, code) => {
+            const [text, crashed] = said.split(planned + "\n");
+            const passed = new Set((crashed ?? "").split("\n"));
             const ignore = Array.from(Config.alarms.journalIgnore).filter(s => s.length > 0);
             // not before the acknowledged ones are read back (start() asks
             // again)
@@ -934,7 +943,7 @@ Singleton {
                 // "1797428012.136000 host ident[pid]: message"
                 const m = line.match(/^(\d+\.\d+) \S+ (?:[^:]*?: )?(.*)$/);
                 const message = (m ? m[2] : line).trim();
-                if (message.length === 0 || ignore.some(s => line.includes(s)))
+                if (message.length === 0 || passed.has(line) || ignore.some(s => line.includes(s)))
                     continue;
                 const key = (m ? m[1] : "") + " " + message;
                 if (root.journalSeen[key]) {

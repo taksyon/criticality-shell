@@ -17,7 +17,7 @@ import sys
 import time
 from urllib.parse import quote
 
-from rig import REPO, Rig, Skip, netns_prefix, static, tool
+from rig import REPO, Rig, Skip, netns_prefix, no_core, static, tool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_settings import qml_code  # noqa: E402
@@ -183,17 +183,18 @@ def _crash(rig):
     mark = rig.mark()
     cpus = os.sched_getaffinity(pid)
     os.sched_setaffinity(pid, {min(cpus)})
-    os.kill(pid, signal.SIGSEGV)
-    rig.wait_for(lambda: "Quickshell has been restarted" in rig.log(mark) or rig.shell_pid() is None, 30, what="the crash dealt with")
-    try:
-        rig.wait_for(lambda: "Configuration Loaded" in rig.log(mark) or rig.shell_pid() is None, 40, what="the shell relaunched")
-    finally:
-        if rig.shell_pid():
-            for task in os.listdir("/proc/%d/task" % pid):
-                try:
-                    os.sched_setaffinity(int(task), cpus)
-                except OSError:
-                    pass
+    with no_core(pid):
+        os.kill(pid, signal.SIGSEGV)
+        rig.wait_for(lambda: "Quickshell has been restarted" in rig.log(mark) or rig.shell_pid() is None, 30, what="the crash dealt with")
+        try:
+            rig.wait_for(lambda: "Configuration Loaded" in rig.log(mark) or rig.shell_pid() is None, 40, what="the shell relaunched")
+        finally:
+            if rig.shell_pid():
+                for task in os.listdir("/proc/%d/task" % pid):
+                    try:
+                        os.sched_setaffinity(int(task), cpus)
+                    except OSError:
+                        pass
     if rig.shell_pid() is None:
         rig.start_shell()
         return False
@@ -583,8 +584,9 @@ def check_dead_it_is_started_again(rig):
         time.sleep(11)
         for sig in (signal.SIGSEGV, signal.SIGKILL):
             pid = _pid(rig)
-            os.kill(pid, sig)
-            rig.wait_for(lambda: _pid(rig) not in (0, pid) and rig.probe(KEEP + ".up"), 30, what="the app started again")
+            with no_core(pid):
+                os.kill(pid, sig)
+                rig.wait_for(lambda: _pid(rig) not in (0, pid) and rig.probe(KEEP + ".up"), 30, what="the app started again")
             time.sleep(1.5)
             wins = _windows(rig)
             assert [w["pid"] for w in wins] == [_pid(rig)], wins
