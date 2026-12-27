@@ -574,7 +574,7 @@ only ciphertext.
 ## netmon
 
 The effluent monitor: the network monitor's window (the apparatus rack's
-EFFLUENT key, `crit-shell ipc call netmon toggle`) and its marks on
+NETMON key, `crit-shell ipc call netmon toggle`) and its marks on
 traffic that looks suspicious. No socket is read while the window is
 shut, unless `watch` is on; the perimeter feeds (`ids`, `firewall`) are
 followed whenever they are enabled. The marks are rules of thumb, explained in the

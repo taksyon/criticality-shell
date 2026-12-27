@@ -34,7 +34,9 @@ Item {
     // the picked key is lit (while the keyboard is here)
     property bool showPick: true
 
-    // a key fits the longest legend at any font scale
+    // a key fits the longest legend at any font scale (one of more than 12
+    // letters stands on two lines, so that a single long name doesn't make
+    // every key wider)
     readonly property real tileWidth: Math.max(Tokens.s(88), Math.ceil(widest.implicitWidth) + Tokens.s(16))
     readonly property real tileHeight: Tokens.s(24) + Tokens.s(8) + Math.ceil(widest.implicitHeight) + Tokens.s(12) * 2 + Tokens.s(3)
     // the full row across, however few are found
@@ -85,9 +87,20 @@ Item {
         return shown[current] ?? null;
     }
 
-    // the widest legend, for the keys' width
+    // the widest line of a legend, for the keys' width
     Txt {
         id: widest
+
+        visible: false
+        text: root.rack.apps.reduce((a, b) => (b.name.length > 12 ? b.name.split(" ") : [b.name]).reduce((x, y) => y.length > x.length ? y : x, a), "")
+        label: true
+        font.pixelSize: Tokens.font.tiny
+        font.weight: Font.Bold
+    }
+
+    // the longest name, for the list's column of them (on one line there)
+    Txt {
+        id: longest
 
         visible: false
         text: root.rack.apps.reduce((a, b) => b.name.length > a.length ? b.name : a, "")
@@ -214,7 +227,7 @@ Item {
                             }
                             Txt {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Math.ceil(widest.implicitWidth)
+                                width: Math.ceil(longest.implicitWidth)
                                 text: tile.modelData.name
                                 label: true
                                 font.pixelSize: Tokens.font.tiny
@@ -235,7 +248,9 @@ Item {
                             visible: !root.list
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: Tokens.s(2)
-                            spacing: Tokens.s(6)
+                            // (closer over a legend of two lines, which
+                            // then fits the same key)
+                            spacing: legend.lineCount > 1 ? 0 : Tokens.s(6)
 
                             Icon {
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -245,8 +260,13 @@ Item {
                                 color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.text
                             }
                             Txt {
+                                id: legend
+
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: Math.min(implicitWidth, root.tileWidth - Tokens.s(8))
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                lineHeight: 0.9
                                 elide: Text.ElideRight
                                 horizontalAlignment: Text.AlignHCenter
                                 text: tile.modelData.name

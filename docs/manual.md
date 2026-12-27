@@ -1343,6 +1343,13 @@ give it the keyboard: type to find a key, arrows to move, Enter to start
 it, Escape to put it away. A key puts the rack away and opens its app.
 How an app's window behaves once it is up is in
 [Windows of the apps](#windows-of-the-apps).
+
+A key says what its app is, where the app's window has a name from the
+plant: TEXT EDITOR opens PROCEDURES, MARKDOWN READER DOCUMENT CONTROL,
+DIFF VIEWER CHANNEL CHECK, PDF VIEWER the RECORDS ROOM, NETMON the
+EFFLUENT MONITOR and GIT CONSOLE CONFIGURATION CONTROL. Typing the
+plant's name finds the key too.
+
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
 is a tab of the dashboard.
@@ -1350,8 +1357,8 @@ is a tab of the dashboard.
 What you type puts the best answers first, and Enter starts the first:
 a key whose name is what you typed, then names that start with it, then
 names with a word that starts with it, then initials (`sl` finds SHIFT
-LOG), and last the other names a key goes by (`net` puts NETWORK before
-EFFLUENT, which also answers to "network"). The keys found stand at the
+LOG), and last the other names a key goes by (`log` puts SHIFT LOG and
+EVENT LOG before JOURNAL, which also answers to "log"). The keys found stand at the
 top of the plate, which keeps its height while you type, so the line
 you type in stays where it is.
 
@@ -1779,7 +1786,7 @@ crit-shell ipc call displays reset    # forget the kept layouts
   CONTAINMENT VPN LOST window when one drops without the lever
   (`crit-shell ipc call vpn up | down | toggle | status`).
 - **Effluent monitor** (`crit-shell ipc call netmon toggle | open | close
-  | status`, or EFFLUENT on the apparatus rack): the machine's network
+  | status`, or NETMON on the apparatus rack): the machine's network
   traffic, and marks on what looks suspicious. See
   [Effluent monitor](#effluent-monitor).
 - **Touch**: a tap on a bar item pins its popout (tap it again, or
@@ -1802,7 +1809,7 @@ crit-shell ipc call displays reset    # forget the kept layouts
 
 ### Records room: the PDF reader
 
-RECORDS ROOM (PDF on the apparatus rack, `:pdf` in the launcher,
+RECORDS ROOM (PDF VIEWER on the apparatus rack, `:pdf` in the launcher,
 Open with… in FUEL HANDLING for a `.pdf`, `crit-shell ipc call pdf
 toggle|open <path>|close`) shows a PDF on a light table, its pages one
 under another. Type a path in its open line, or pick one with BROWSE
@@ -1940,7 +1947,7 @@ rate that needs a second reading.
 A click on a row copies its value. The pointer on a chart says what it was
 then. Where a processor's load has several readings to a pixel, the pixel
 shows the highest. The keys at the foot open the window that goes deeper:
-PROCESSES, EFFLUENT, HARDWARE and the others.
+PROCESSES, NETMON, HARDWARE and the others.
 
 It reads `/proc` and `/sys` without root, on a thread of its own, and only
 while it is open and seen: shut, on a workspace out of sight, paused or
@@ -1986,7 +1993,7 @@ lines in `check_windows.py`.
 
 ### Channel check: the diff window
 
-CHANNEL CHECK (COMPARE on the apparatus rack, `:diff` in the launcher,
+CHANNEL CHECK (DIFF VIEWER on the apparatus rack, `:diff` in the launcher,
 Compare in [fuel handling](#fuel-handling)'s menu) puts two files side by
 side, as an operator reads two redundant channels against each other, the
 lines that disagree tinted (red taken out of A, green put into B) and the
@@ -2046,7 +2053,7 @@ Checks: `check_diff.py`, and the window's lines in `check_windows.py`.
 
 ### Configuration control: the git console
 
-CONFIGURATION CONTROL (GIT on the apparatus rack, `:git` in the launcher,
+CONFIGURATION CONTROL (GIT CONSOLE on the apparatus rack, `:git` in the launcher,
 `crit-shell ipc call gitconsole toggle|open [path]|close`) is for everyday
 git work in one repository, as a plant keeps every change to its design
 under control.
@@ -4093,7 +4100,7 @@ gone back to.
 
 ## Document control (Markdown reader)
 
-DOCUMENT CONTROL (READER on the apparatus rack, `:md` in the launcher) is
+DOCUMENT CONTROL (MARKDOWN READER on the apparatus rack, `:md` in the launcher) is
 a bare reader for Markdown files. The page is laid out by the same
 renderer as the assistant's replies (`components/Markdown.qml`): headings,
 lists, emphasis, links (only http and https ones open, in the browser),
@@ -4196,7 +4203,7 @@ PROCEDURES is the shell's text editor: a file tree down the left, the open
 files as tabs, and a shell along the bottom, like VS Code's layout, with
 syntax colours from the shell's scheme, language servers and formatters.
 It opens in a window of its own from `:edit` in the launcher, the
-PROCEDURES key on the [apparatus rack](#apparatus-rack), Ctrl+E or the EDIT
+TEXT EDITOR key on the [apparatus rack](#apparatus-rack), Ctrl+E or the EDIT
 key in [Fuel handling](#shift-log-file-manager-and-the-mimic-panel), the
 global shortcut `criticality:editor` (no key by default), or IPC:
 

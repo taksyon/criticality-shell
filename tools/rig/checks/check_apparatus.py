@@ -147,10 +147,13 @@ def _found(rig, query):
 
 def check_ranked(rig):
     """A name that starts with what's typed beats a key that only goes by
-    it; initials find a key; nothing typed is the rack's order."""
+    it, and the rack's order settles two that do; initials find a key;
+    nothing typed is the rack's order."""
     _open(rig)
     try:
-        assert _found(rig, "net")[:2] == ["network", "netmon"], _found(rig, "net")
+        assert _found(rig, "net")[:2] == ["netmon", "network"], _found(rig, "net")
+        logs = _found(rig, "log")
+        assert logs[:2] == ["shiftlog", "notifs"] and "journal" in logs, logs
         assert _found(rig, "sl")[0] == "shiftlog", _found(rig, "sl")
         assert _found(rig, "el")[0] == "notifs", _found(rig, "el")
         assert _found(rig, "time")[0] == "timer", _found(rig, "time")
@@ -160,6 +163,72 @@ def check_ranked(rig):
         every = rig.probe(RACK + ".rack.available.map(a => a.key)")
         assert _found(rig, "") == every
     finally:
+        rig.ipc("apps", "close")
+
+
+# The apps whose key says what they are and whose window keeps its plant
+# name: {key: (the name on the key, the window's title, what finds it first)}
+PLAIN_NAMES = {
+    "editor": ("TEXT EDITOR", "Procedures", ["text editor", "procedures", "te"]),
+    "netmon": ("NETMON", "Effluent monitor", ["netmon", "effluent", "effluent monitor"]),
+    "diff": ("DIFF VIEWER", "Channel check", ["diff viewer", "compare", "channel check"]),
+    "pdf": ("PDF VIEWER", "Records room", ["pdf viewer", "pdf", "records room"]),
+    "gitconsole": ("GIT CONSOLE", "Configuration control", ["git console", "git", "configuration control"]),
+    "reader": ("MARKDOWN READER", "Document control", ["markdown reader", "reader", "document control"]),
+}
+
+
+def check_keys_say_what_the_app_is(rig):
+    """The six apps with a plant name that says little have a key that
+    says what they are; their windows keep the plant name, and each is
+    still found first by its key's old name and by its plant name."""
+    _open(rig)
+    try:
+        names = {k: [n, t] for k, n, t in rig.probe(RACK + ".rack.apps.map(a => [a.key, a.name, a.title])")}
+        for key, (name, title, queries) in PLAIN_NAMES.items():
+            assert names[key] == [name, title], (key, names[key])
+            for query in queries:
+                assert _found(rig, query)[:1] == [key], (query, _found(rig, query))
+    finally:
+        rig.ipc("apps", "close")
+
+
+# every text of the rack's keys that is shown: [its text, cut short, its
+# lines, its top in its key and its bottom from the key's, its column's
+# room over its own width]
+_LEGENDS = "(() => { const out = []; function w(i, tile){ if (!i || !i.visible) return;" \
+           " if (i.picked !== undefined && i.modelData?.about) tile = i;" \
+           " if (tile && i.truncated !== undefined && /[A-Za-z]{2}/.test(i.text) && [tile.modelData.name, tile.modelData.about].includes(i.text)) {" \
+           " const y = i.mapToItem(tile, 0, 0).y;" \
+           " out.push([i.text, i.truncated, i.lineCount, y, tile.height - tile.skirt - y - i.height, i.width - i.contentWidth]); }" \
+           " for (const k of i.children) w(k, tile); }" \
+           " w(%s, null); return out; })()" % RACK
+
+
+def check_legends_whole(rig):
+    """At a text size of 1.35 and of 1 no name is cut short, on the grid's
+    keys or in the list's column of names, nor the list's line on what an
+    app is. The longest name stands on two lines of its key, inside it,
+    and makes no key wider than the others' names need."""
+    _open(rig)
+    try:
+        for scale in (1.35, 1):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 15)
+            for view in ("grid", "list"):
+                rig.ipc("apps", "view", view)
+                rig.wait_probe("RackState.view", view)
+                rig.wait_for(lambda: len(rig.probe(_LEGENDS)) > 40, what="the rack's legends")
+                got = rig.probe(_LEGENDS)
+                assert ["MARKDOWN READER", False, 2 if view == "grid" else 1] in [g[:3] for g in got], got
+                for text, cut, lines, top, below, room in got:
+                    assert not cut and top >= 0 and below >= 0 and room > -1, (scale, view, text, cut, lines, top, below, room)
+                if view == "grid":
+                    assert [g[0] for g in got if g[2] > 1] == ["MARKDOWN READER"], got
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.ipc("apps", "view", "list")
         rig.ipc("apps", "close")
 
 
@@ -243,7 +312,7 @@ def check_list_view(rig):
     try:
         rig.click(*rig.spot("objectName", "rack-view-list"))
         rig.wait_probe("RackState.view", "list")
-        a, b = rig.spot("text", "FILES"), rig.spot("text", "PROCEDURES")
+        a, b = rig.spot("text", "FILES"), rig.spot("text", "TEXT EDITOR")
         assert a[0] == b[0] and b[1] > a[1], (a, b)
         full = rig.probe(RACK + ".bodyHeight")
         _found(rig, "net")
@@ -252,7 +321,7 @@ def check_list_view(rig):
         rig.wait_for(lambda: (rig.read_state("apps.json") or {}).get("view") == "list", what="the view in apps.json")
         rig.click(*rig.spot("objectName", "rack-view-grid"))
         rig.wait_probe("RackState.view", "grid")
-        a, b = rig.spot("text", "FILES"), rig.spot("text", "PROCEDURES")
+        a, b = rig.spot("text", "FILES"), rig.spot("text", "TEXT EDITOR")
         assert a[1] == b[1] and b[0] > a[0], (a, b)
         rig.click(*rig.spot("objectName", "rack-sort"))
         rig.wait_probe(RACK + ".sortOpen", True)

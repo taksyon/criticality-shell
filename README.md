@@ -145,8 +145,9 @@ flicker of bad signal before they lock on.
   keeps its session. ([manual](docs/manual.md#terminal-tray))
 - **Control panel**: levers and rods, out of a hot corner.
   ([manual](docs/manual.md#control-panel))
-- **Apparatus rack** (Super+A): every app in the shell, searchable, as a
-  list or a grid. ([manual](docs/manual.md#apparatus-rack))
+- **Apparatus rack** (Super+A): every app in the shell by what it is (text
+  editor, PDF viewer, git console), searchable, as a list or a grid.
+  ([manual](docs/manual.md#apparatus-rack))
 - **Windows of the apps**: one of each, it follows you between workspaces
   and keeps the size you gave it; each goes down to a quarter of the
   screen at large text, scrolling what does not fit, and zooms like a

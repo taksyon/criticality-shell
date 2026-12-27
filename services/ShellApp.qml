@@ -10,8 +10,9 @@ QtObject {
 
     // its name in code: the rack's key, `ipc call tools run <key>`
     required property string key
-    // its key on the apparatus rack: the name on it, its icon, more names
-    // to find it by, and its lamp
+    // its key on the apparatus rack: the name on it (what the app is, TEXT
+    // EDITOR; its plant name is its window's), its icon, more names to find
+    // it by (the plant name's words among them), and its lamp
     property string name: ""
     property string icon: ""
     property string words: ""

@@ -46,7 +46,7 @@ QtObject {
     // name's initials ("sl" SHIFT LOG), 4 the key's start, 5 the start of
     // one of the other names (each word typed), 6 every word typed
     // somewhere in the names. Enter starts the first, so the name you can
-    // see beats a name you can't ("net": NETWORK before EFFLUENT).
+    // see beats a name you can't ("log": SHIFT LOG before JOURNAL).
     function rank(a: var, q: string, typed: var): int {
         const name = a.name.toLowerCase();
         const parts = name.split(/\s+/);

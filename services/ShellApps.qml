@@ -60,7 +60,7 @@ Singleton {
         },
         ShellApp {
             key: "editor"
-            name: "PROCEDURES"
+            name: "TEXT EDITOR"
             icon: "code"
             words: "editor text code procedures"
             about: "The shell's text and code editor"
@@ -82,9 +82,9 @@ Singleton {
         },
         ShellApp {
             key: "reader"
-            name: "READER"
+            name: "MARKDOWN READER"
             icon: "article"
-            words: "markdown md document notes readme viewer"
+            words: "markdown md document control notes readme viewer"
             about: "Read a Markdown file, or edit it as text"
             lamp: Colours.coolant
             holder: Reader
@@ -100,7 +100,7 @@ Singleton {
         },
         ShellApp {
             key: "diff"
-            name: "COMPARE"
+            name: "DIFF VIEWER"
             icon: "difference"
             words: "diff compare files changes git revision channel check"
             about: "Two files, or a file and its git past, side by side"
@@ -123,9 +123,9 @@ Singleton {
         },
         ShellApp {
             key: "pdf"
-            name: "PDF"
+            name: "PDF VIEWER"
             icon: "picture_as_pdf"
-            words: "pdf records document viewer pages book manual paper dark"
+            words: "pdf records room document viewer pages book manual paper dark"
             about: "Read PDFs, in dark, sepia or high contrast"
             lamp: Colours.coolant
             holder: PdfReader
@@ -337,9 +337,9 @@ Singleton {
         },
         ShellApp {
             key: "netmon"
-            name: "EFFLUENT"
+            name: "NETMON"
             icon: "radar"
-            words: "network monitor traffic connections sockets ports firewall suspicious netstat"
+            words: "network effluent monitor traffic connections sockets ports firewall suspicious netstat"
             about: "Network traffic, connections and suspicious activity"
             lamp: Colours.accent
             holder: NetMon
@@ -388,7 +388,7 @@ Singleton {
             name: "JOURNAL"
             icon: "receipt_long"
             words: "journal journalctl log logs syslog events systemd messages errors sequence recorder"
-            about: "The system journal, live, filtered by unit, priority or text"
+            about: "The system journal, live, by unit, priority or text"
             lamp: Colours.coolant
             holder: Journal
             flag: "open"
@@ -430,10 +430,10 @@ Singleton {
         },
         ShellApp {
             key: "gitconsole"
-            name: "GIT"
+            name: "GIT CONSOLE"
             icon: "commit"
-            words: "git version control commit branch diff history repository configuration"
-            about: "Status, staging, commits, branches and history of a repository"
+            words: "git version control commit branch diff history repository configuration control"
+            about: "Changes, commits, branches and history of a repository"
             lamp: Colours.coolant
             holder: GitConsole
             flag: "open"
