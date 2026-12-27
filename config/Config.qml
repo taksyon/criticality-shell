@@ -610,15 +610,15 @@ Singleton {
                 // login, and not one you closed. `false`: only the
                 // assistant's comes back.
                 property bool comeBack: true
-                // The shell's app windows (settings, files, the assistant,
+                // The shell's app windows (files, the editor, the assistant,
                 // the shift log and the rest) take a tile in Hyprland's
                 // layout as they open. `false`: they float instead, centred,
                 // at the size they ask for or the size you last gave them.
                 // Changed, the ones open now are tiled or floated to match.
-                // The darkroom and the file picker always float. Needs
-                // Hyprland's Lua config with the shell's `setup()`; with
-                // hyprland.conf, write the window rule for class
-                // `org.quickshell` yourself.
+                // The darkroom, the file picker and the settings always
+                // float. Needs Hyprland's Lua config with the shell's
+                // `setup()`; with hyprland.conf, write the window rule for
+                // class `org.quickshell` yourself.
                 property bool tile: true
                 // When the shell restarts (its key, `crit-shell-restart`, a
                 // rebuild), a stand-in with its picture holds the place of
@@ -702,14 +702,15 @@ Singleton {
                     // plate's cut corners, the trays' gussets, cut ends and
                     // notches), following the trays as they slide. With
                     // `darkroom` and `border`. `false`: the plates keep only
-                    // their own lines.
+                    // their own lines. The settings window's plate and trays
+                    // go by it too.
                     property bool darkroomBorder: false
                     // The shell's windows drawn as one cut-corner plate (the
                     // archive, the checksum, converter, QR code, regex, scratch
-                    // pad and trimmers) are that plate's shape: see-through round
-                    // it, with the border, shadow and pointer area along its cut
-                    // corners. `false`: they are drawn on their rectangle, as
-                    // without the plugin.
+                    // pad and trimmers), and the settings with its trays, are
+                    // that shape: see-through round it, with the border, shadow
+                    // and pointer area along its cut corners. `false`: they are
+                    // drawn on their rectangle, as without the plugin.
                     property bool plates: true
                     // Shaped windows keep their shape in a tile too (hyprshapes'
                     // `on_tiled`), as the shell's own windows take a
@@ -1885,9 +1886,11 @@ Singleton {
 
             // the settings window (criticality:settings)
             property JsonObject settings: JsonObject {
-                // The share of the screen's area the window opens at, 0.1 to
-                // 0.9, in the screen's shape: `0.25` is half its width and half
-                // its height. It's a window, so you can resize it from there.
+                // The share of the screen's area the window's plate opens at,
+                // 0.1 to 0.9, in the screen's shape: `0.25` is half its width
+                // and half its height. Its two trays have their room beside it.
+                // The other app windows open at this share whole. They are
+                // windows, so you can resize them from there.
                 property real size: 0.25
             }
 

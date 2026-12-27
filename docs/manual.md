@@ -299,14 +299,14 @@ Hyprland it was built against, so rebuild both after a Hyprland update.
 Close windows with `require("criticality").close()` so the SCRAM plays
 before the window goes.
 
-The shell's own app windows (settings, files, the assistant, the shift
+The shell's own app windows (files, the editor, the assistant, the shift
 log and the rest) take a tile in Hyprland's layout as they open
 (`windows.tile`, on by default; Settings, Appearance, "Shell windows
 tile"). Turned off, they float, centred, at the size they ask for or the
 size you last gave them, and the ones open at the time are tiled or
-floated at once. The darkroom and the [file picker](#file-picker) always
-float, and a window put back after a restart comes back tiled or floating
-as it was left. `setup()` floats
+floated at once. The darkroom, the [file picker](#file-picker) and the
+[settings window](#settings) always float, and a window put back after a
+restart comes back tiled or floating as it was left. `setup()` floats
 them until the shell says otherwise; the shell switches that rule over
 `hyprctl eval`, as it starts and again after each config reload, so it
 needs the Lua config (with hyprland.conf, write a `windowrule` for class
@@ -1397,7 +1397,8 @@ on the rack (always as a grid).
 
 Sixteen of the apps stand in a normal window, which takes a tile in
 Hyprland's layout as it opens, or floats, centred, with `windows.tile`
-off ([Hyprland](#hyprland)): Fuel handling, Procedures, the assistant, settings, the graphing
+off ([Hyprland](#hyprland)), but the settings, which always float: Fuel
+handling, Procedures, the assistant, settings, the graphing
 calculator, the shift calendar, the shift log, the alarm history,
 processes, the effluent monitor, units, the spent fuel pool, displays,
 network, Bluetooth and the plant room. They share one frame, so they behave alike:
@@ -5443,9 +5444,41 @@ Every key of `shell.json` in a window: `:settings` in the launcher, the
 gear at the top of the [control panel](#control-panel), the
 global shortcut `criticality:settings` (no key by default: give
 `require("criticality").setup` a `keys = { settings = "SUPER + I" }`), or
-`crit-shell ipc call settings toggle`. It is a normal window: it takes a
-tile as it opens, or floats with `windows.tile` off
-([Hyprland](#hyprland)).
+`crit-shell ipc call settings toggle`. It is a normal window that always
+floats as it opens, whatever `windows.tile` says ([Hyprland](#hyprland)):
+tile it by hand if you like.
+
+It is made as the darkroom is ([Screenshots](#screenshots)): a cut-corner
+plate with the settings on it, and a tray that slides out from under each
+of its sides, hanging a little below its top.
+
+- **The left tray** has a tab for each part of the shell, **the right one**
+  the details of the setting under the pointer, the file as a tree and, at
+  its foot, how much of it is off its default. The arrow key at the plate's
+  top corner on that side sends the tray out and back in, and so do **F8**
+  (the tabs) and **F9** (the details); the dots under the key are lit while
+  its tray is out.
+- **The menu key** at the plate's top left sends the menus (File, Edit,
+  View, Help) and the tools (undo, redo, this page back to its defaults,
+  read the file again, open it in an editor, every setting in one table,
+  the details) out to its right, and picking a row of a menu puts them
+  away. The shortcuts the rows show work either way.
+- **The magnifier** at the top right sends the search box out to its left
+  (Ctrl+F, too). Escape clears it, and again puts it away; its cross does
+  both.
+- The plate has the section's name in the middle, its pages in a row under
+  it, and at its foot whether the file is live, saved or read-only, and
+  where it is.
+
+With the hyprshapes plugin the window is the shape of its plate and the
+trays that are out ([Window shapes](#window-shapes)): it has clear room
+for both from the start, so the plate stays as it is while they slide.
+Without it, in a tile you made of it or fullscreen, the plate fills the
+window and gives a tray its room as it comes out. In a window with no room
+for both trays one is out at a time: the other's key puts it away, and
+pressed again brings it back. In one too narrow for either both start in,
+and picking a section puts the tabs away again.
+`settings.size` is the share of the screen the plate opens at.
 
 There is one of it, and it follows you, as every
 [window of an app](#windows-of-the-apps) does: asked for while it is open on
@@ -5457,10 +5490,9 @@ the gear just give it the keyboard. With a scratchpad (a special
 workspace) open, it comes into the scratchpad. Brought to another screen,
 it is centred there; on the same screen it keeps where you left it.
 
-- A **tab down the left** to each part of the shell, with a count of what is
-  off its default there; a part with a lot to it has pages, on tabs across
-  the top (beside its name, or on a row of their own under it when the
-  window is narrow; a row with more than fits scrolls sideways: two
+- Each **tab** on the left tray has a count of what is off its default in
+  that part of the shell; a part with a lot to it has pages, on tabs under
+  its name (a row with more than fits scrolls sideways: two
   fingers, the mouse wheel a tab at a time, or a click on a tab half in
   view). The last tab is **every setting in one table**: click a header to
   sort by it, double-click a row to go to its control.
@@ -5485,9 +5517,9 @@ it is centred there; on the same screen it keeps where you left it.
   it at the value it has now, or **Back to the shared value**, which drops
   the machine's own. The details show the value the other machines have.
   Settings › Per machine lists every machine's entry as JSON.
-- At the right, what the setting under the pointer does, over the file as a
-  **tree**: click a leaf to go to its control. Drag the dividers to give a
-  pane more room; F9 puts the right one away.
+- On the right tray, what the setting under the pointer does, over the file
+  as a **tree**: click a leaf to go to its control. Drag the divider
+  between the two to give one more room.
 - **Find** (Ctrl+F) lists the settings whose name, key or description holds
   what you type.
 - **Appearance › Colours** is the [scheme editor](#colours): every colour
@@ -5671,6 +5703,11 @@ and shadow run along them with no gap. The key's name, the keys card and the
 menu are rectangles of their own where they stand clear of the plates;
 where one overlaps them, or while the plate arrives, the window takes its
 input region's boxes for that moment.
+
+The [settings window](#settings) is made the same way, and its plate and
+trays are sent to Hyprland as one polygon however far they are out. It
+goes by `windows.shapes.plates`, as the windows below, and has the plugin's
+border only where the darkroom has it (`windows.shapes.darkroomBorder`).
 
 The shell's windows drawn as one cut-corner plate are shaped too: the
 archive, the checksum, the converter, the QR code, the regex tester, the
@@ -6954,7 +6991,7 @@ What is checked of the apps' windows, and where:
 | `check_windows.check_window_*_closed_by_you` | a window closed through the compositor is closed for the shell |
 | `check_desktop.check_any_window_follows` | a window open on another workspace comes to you, by an app's own target, by `tools run` and by a service's target (five windows), and is raised to the top of the z order as it gets the keyboard |
 | `check_shiftlog.check_work_order_comes_over_the_preview` | the preview's WORK ORDER brings the shift log in front of the preview with the keyboard, from wherever it was (shut and so opening as a tile, under the preview, tiled, on another workspace, in a scratchpad), by the fake Hyprland's z order |
-| `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match, in both dispatch syntaxes |
+| `check_desktop.check_shell_windows_tile` | `windows.tile`: the rule that tiles the shell's windows (and the ones that turn the config's float rule off and keep the darkroom, the file picker and the settings floating) is sent to Hyprland as the shell starts and again as the setting changes, and a window open as it changes is tiled or floated to match (the settings are let be), in both dispatch syntaxes |
 | `check_apps.check_short_windows_stay_short` | the least height of every window stays at `Tokens.t(380)` or under (`Tokens.s(460)` in a window sized by the UI scale), so each fits a quarter of the screen at text scale 1.2 |
 | `check_apps.check_short_panes_scroll` | at their window's least height the penetrations window's buses and the plant room's waste disposal box end inside the pane and scroll; at the network window's least width, text scale 1.2, its keys lie clear of its title |
 | `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |
@@ -7357,6 +7394,11 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
 | `check_vim_fields.check_escape_leaves_the_cursor_where_it_was` | Escape with the cursor in the middle of a line goes one to the left and never to its end, in the launcher (its own Vim keys and every field's), the apparatus rack, the clipboard log and the shift log's boxes |
+| `check_settings_window.check_the_trays_slide_out_of_the_plate` | the keys at the plate's corners, F8 and F9 send the tabs and the details out and in; as a rectangle the plate gives them their room; none for a pane's page; kept over a restart |
+| `check_settings_window.check_one_tray_at_a_time_in_a_narrow_window` | with no room for both trays one is out at a time and its key brings the other back; with room for none both start in |
+| `check_settings_window.check_the_menus_and_the_search_slide_out_of_their_keys` | the menus and tools to the right of their key, the search to the left of its own; the shortcuts with both in; Escape, the cross and Ctrl+F; no room for both |
+| `check_settings_window.check_the_outline_is_the_plate_and_its_trays` | with hyprshapes taken as there: one polygon of the plate and the trays that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the plate stays put; a pinch is cut to it; a tile |
+| `check_settings_window.check_it_opens_with_room_for_its_trays` | the plate opens at `settings.size` with the trays beside it, clear from its first picture; a size kept from before it had trays is not used |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |

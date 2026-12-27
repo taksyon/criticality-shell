@@ -149,10 +149,9 @@ Scope {
     // A window with trays keeps clear room for them, so it is laid out for
     // its shape and see-through from its first picture, before Hyprland
     // has listed it: it would otherwise come up as a slab and jump.
-    readonly property bool coming: {
-        const s = Config.windows.shapes;
-        return trays.length > 0 && Hypr.available && Hypr.shapeLoaded && s.enabled && s.plates && !(window?.fullscreen ?? false) && ipc?.floating === undefined;
-    }
+    readonly property bool coming: trays.length > 0 && able && !(window?.fullscreen ?? false) && ipc?.floating === undefined
+    // the plugin is there and windows drawn as plates have their shape
+    readonly property bool able: Hypr.available && Hypr.shapeLoaded && Config.windows.shapes.enabled && Config.windows.shapes.plates
     // drawn in its shape and floating (or about to be): the room round
     // its plate is clear and costs nothing
     readonly property bool afloat: coming || (active && ipc.floating === true)

@@ -532,10 +532,14 @@ def check_shell_windows_tile(rig):
         rig.ipc("settings", "close")
         rig.wait_probe("ShellState.settingsOpen", False)
         rig.wait_probe("Storage.open", False)
-        for w in (address, settings):
-            if w:
-                _park(rig, w, 5)
+        if address:
+            # (the checks after this open the same window: not this one's)
+            _retire(rig, address, title)
+            _park(rig, address, 5)
+        if settings:
+            _park(rig, settings, 5)
         rig.probe("Windows.forget('')")
+        _go(rig, 1)
 
 
 def _settings_client(rig, ws):

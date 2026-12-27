@@ -230,11 +230,9 @@ def check_the_menus_and_the_search_slide_out_of_their_keys(rig):
         assert field[0] + field[2] <= glass[0] and field[2] > 200, (field, glass)
         rig.type("scheme")
         rig.wait_probe(query, "scheme", 5)
-        rig.key("Escape")
-        rig.wait_probe(query, "", 5)
+        rig.key_until("Escape", lambda: rig.probe(query) == "", what="the search cleared by Escape")
         assert _box(rig, "settingsFinder"), "one Escape put the search away with something in it"
-        rig.key("Escape")
-        rig.wait_for(lambda: _box(rig, "settingsFinder") is None, 5, what="the search put away")
+        rig.key_until("Escape", lambda: _box(rig, "settingsFinder") is None, what="the search put away")
         _press(rig, "settingsFindKey")
         rig.settle(0.4)
         rig.type("font")
@@ -355,6 +353,29 @@ def check_it_opens_with_room_for_its_trays(rig):
     finally:
         rig.ctl("shapes", "off")
         rig.probe("Hypr.shapeLoaded = false")
+        rig.probe("Windows.forget('')")
+
+
+def check_the_details_fit_the_lowest_window(rig):
+    """At the least height the window goes to, with the plugin and at text
+    scale 1 and 1.2, the file's tree on the right tray ends over the line
+    that says how much is off its default, and that is inside the tray."""
+    try:
+        rig.ctl("shapes", "on", 0)
+        rig.probe("Hypr.shapeLoaded = true")
+        for scale in (1, 1.2):
+            rect = _open(rig, "bar", (1500, 200), scale)
+            assert rect[3] == rig.probe(WIN + ".minimumSize.height"), rect
+            tray, tree, tally = (_box(rig, n) for n in ("settingsInfoTray", "settingsTree", "settingsTally"))
+            assert tree[3] >= 30 * scale, tree
+            assert tree[1] + tree[3] <= tally[1], (scale, tree, tally)
+            assert tally[1] + tally[3] < tray[1] + tray[3], (scale, tally, tray)
+            _keep(rig, "settings-lowest-%s" % scale)
+            _shut(rig)
+    finally:
+        rig.ctl("shapes", "off")
+        rig.probe("Hypr.shapeLoaded = false")
+        rig.write_config({"appearance": {"fontScale": 1}})
         rig.probe("Windows.forget('')")
 
 

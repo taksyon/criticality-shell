@@ -912,7 +912,10 @@ def desk():
         time.sleep(1)
 
     term("One"); open_("files"); open_("settings")
-    # (it floats as it opens: a tile of it, which is then left one)
+    # (it floats as it opens, where the others are tiles; a tile made of it
+    # is then left one)
+    opened = {k: find(DESK[k])["floating"] for k in ("files", "settings")}
+    check("desk.settings-float", opened == {"files": False, "settings": True}, opened)
     dsp(f'window.float({{ window = {addr(DESK["settings"])}, action = "disable" }})')
     term("Two"); open_("sysmon")
     dsp('focus({ workspace = "3" })')

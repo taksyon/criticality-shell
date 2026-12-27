@@ -35,7 +35,9 @@ AppWindow {
     // rectangle (no plugin, a tile, fullscreen) the plate fills it, and
     // gives a tray its room as it comes out.
     readonly property real trayRoom: tabTray.room + infoTray.room + desk.margin * 2
-    minimumSize: shape.afloat ? Qt.size(Math.min(roomWidth, trayRoom + desk.least), Tokens.t(420)) : Qt.size(Tokens.t(480), Tokens.t(380))
+    // (by what may be, not by how it stands now: the size it asks for goes
+    // by it, and must not change as it is tiled by hand)
+    minimumSize: shape.able ? Qt.size(Math.min(roomWidth, trayRoom + desk.least), Tokens.t(380)) : Qt.size(Tokens.t(480), Tokens.t(380))
     // settings.size is the plate's share of the screen, with the trays
     // beside it
     firstWidth: Math.min(roomWidth, Math.round((screen?.width ?? Tokens.t(2160)) * share + trayRoom))
@@ -1276,7 +1278,7 @@ AppWindow {
 
                 Rectangle {
                     T.SplitView.fillHeight: true
-                    T.SplitView.minimumHeight: Tokens.t(100)
+                    T.SplitView.minimumHeight: Tokens.t(76)
                     color: "transparent"
 
                     Txt {
@@ -1292,6 +1294,7 @@ AppWindow {
                     OutlineTree {
                         id: tree
 
+                        objectName: "settingsTree"
                         anchors.fill: parent
                         anchors.topMargin: Tokens.t(30)
                         store: book

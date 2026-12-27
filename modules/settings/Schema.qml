@@ -159,7 +159,7 @@ QtObject {
                         {
                             title: "Window layout and focus",
                             fields: [
-                                ck("windows.tile", "Shell windows tile", "The shell's app windows (settings, files, the assistant, the shift log and the rest) take a tile as they open. Off, they float, centred, at the size they ask for or the one you last gave them. Windows open now follow at once; the darkroom and the file picker always float. Needs Hyprland's Lua config."),
+                                ck("windows.tile", "Shell windows tile", "The shell's app windows (files, the editor, the assistant, the shift log and the rest) take a tile as they open. Off, they float, centred, at the size they ask for or the one you last gave them. Windows open now follow at once; the darkroom, the file picker and this window always float. Needs Hyprland's Lua config."),
                                 ck("windows.unfocusOnLeave", "Floating windows let go", "A focused floating window loses focus, and shows as inactive, when the pointer leaves it for the bare desktop; coming back over it focuses it again. Only a pointer that was over the window and left: one focused from the keyboard keeps focus until then. Needs the shell's Hyprland plugin and Hyprland's follow_mouse at 1."),
                                 ck("windows.comeBack", "Windows come back", "The shell's app windows left open when the shell restarts (its restart key, a rebuild, a crash) open again where they were, showing what they showed. Not after a new login, and not one you closed. Off, only the assistant's window comes back."),
                                 ck("windows.standIns", "Places held over a restart", "While the shell restarts, a stand-in with its picture holds the place of each app window that was open until the window is back, so nothing beside it moves. Off, the windows beside them grow into the gap and shrink back. Needs Hyprland's Lua config."),
@@ -185,8 +185,8 @@ QtObject {
                                 ck("windows.shapes.border", "Outline", "A border along a shaped window's outline, in Hyprland's border colours (with appearance's window borders, the frame's line colour), and its shadow while Hyprland draws shadows."),
                                 ck("windows.shapes.passThrough", "Pointer passes through", "The pointer goes through the empty parts of a shaped window to whatever is underneath: clicks, hover and scrolling reach the window or desktop below. A dragged window dropped over one lands on the shaped window's box, not on what is underneath."),
                                 ck("windows.shapes.darkroom", "Darkroom", "The screenshot preview is the shape of its plates and trays: with the pointer passing through, the room round them no longer takes clicks, and blur stays behind the plates."),
-                                ck("windows.shapes.darkroomBorder", "Darkroom outline", "The darkroom's plates and trays get the border and shadow too, along their exact edges: the cut corners, the trays' gussets and notches. Off, the plates keep only their own lines."),
-                                ck("windows.shapes.plates", "Plate windows", "The shell's windows drawn as one cut-corner plate (the archive, checksum, converter, QR code, regex, scratch pad, trimmers) are that plate's shape: see-through round it, the border and the pointer area along its corners."),
+                                ck("windows.shapes.darkroomBorder", "Darkroom outline", "The darkroom's plates and trays get the border and shadow too, along their exact edges: the cut corners, the trays' gussets and notches. Off, the plates keep only their own lines. This window's plate and trays go by it too."),
+                                ck("windows.shapes.plates", "Plate windows", "The shell's windows drawn as one cut-corner plate (the archive, checksum, converter, QR code, regex, scratch pad, trimmers), and this one with its trays, are that shape: see-through round it, the border and the pointer area along its corners."),
                                 ck("windows.shapes.tiled", "Shaped in a tile", "Shaped windows keep their shape when tiled, as the shell's windows are while they take a tile, and your own shaped_rule windows too. Off, only floating windows are shaped.")
                             ]
                         },
@@ -939,7 +939,7 @@ QtObject {
                         {
                             title: "Settings window",
                             fields: [
-                                sl("settings.size", "Opening size", "The share of the screen's area this window opens at. It's a window like any other, and can be resized from there.", 0.1, 0.9, 0.05, true)
+                                sl("settings.size", "Opening size", "The share of the screen's area this window's plate opens at, with its trays beside it; the other app windows open at it whole. They can be resized from there.", 0.1, 0.9, 0.05, true)
                             ]
                         },
                         {

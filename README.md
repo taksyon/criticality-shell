@@ -312,7 +312,8 @@ flicker of bad signal before they lock on.
 - **Displays**: arrange, scale and rotate screens; a change reverts unless
   you keep it. ([manual](docs/manual.md#displays))
 - **Network and Bluetooth** windows.
-- **Settings window**: every key, with help beside it and Ctrl+Z.
+- **Settings window**: every key, with help beside it and Ctrl+Z, on a
+  floating plate with trays that slide out of its sides.
   ([manual](docs/manual.md#settings))
 - **Per-machine settings**: one `shell.json` shared by several machines,
   each with keys of its own, marked HOST in the settings window.
