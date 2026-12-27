@@ -23,7 +23,7 @@ import qs.components
 // in the window (components/PinchLens.qml): the plate itself stays as it
 // is, and it comes out at life size the next time.
 //
-// The EDITOR key beside the tabs (`benchOut`) slides the text editor out
+// The editor's key left of the tabs (`benchOut`) slides the text editor out
 // from under the plate (the
 // bench: modules/editor/EditorBench.qml, which the window lays beside
 // this); it goes back in when the plate goes away.
@@ -94,7 +94,7 @@ Item {
     // go of them then)
     readonly property bool typing: pane.typing
     // the editor's bench is out from under the free edge (EditorBench, in
-    // the window beside this): the EDITOR key, or the window's own
+    // the window beside this): the editor's key, or the window's own
     // requests; it goes back in when the plate goes away (not when a
     // locked plate only lets go of the keyboard)
     property bool benchOut: false

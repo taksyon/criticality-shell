@@ -2117,7 +2117,7 @@ Singleton {
                 // Off while it is new. See [the
                 // manual](manual.md#the-editor-in-a-process-of-its-own).
                 property bool ownProcess: false
-                // The EDITOR key beside the assistant plate's tabs, which
+                // The editor's key left of the assistant plate's tabs, which
                 // slides the editor out from under it, as tall as the plate and
                 // across the rest of the screen ([the
                 // bench](manual.md#the-bench)), and the same key in the

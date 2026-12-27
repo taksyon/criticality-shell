@@ -47,9 +47,10 @@ import qs.modules.settings
 // in the conversation's place), slash commands, the agents Claude has set
 // going, the model, effort and ultracode, the permission mode, and
 // dictation. Ctrl+V pastes a picture or copied files off the clipboard as
-// attachments (words as words). The header has, on the plate, the lock
-// left of its name, and on the right the past conversations, a new one
-// and a more key, whose small plate of keys (`headOpen`, Ctrl+O) has the
+// attachments (words as words). Either side of the tabs are square keys:
+// the editor's on the left, the past conversations and a new one on the
+// right. The header has, on the plate, the lock left of its name, and on
+// the right a more key, whose small plate of keys (`headOpen`, Ctrl+O) has the
 // rest: focus mode and the key that sends the assistant to its other
 // place (`place`: off the plate into the window, out of the window back
 // onto the plate). The agents are on a plate over the conversation

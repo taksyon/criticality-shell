@@ -508,7 +508,7 @@ PROCEDURES, the shell's text editor: a file tree, tabs, a vty along the
 bottom, syntax colours, language servers and formatters (`:edit` in the
 launcher, `criticality:editor`, or `crit-shell ipc call editor toggle |
 open <path> | openAt <path> <line> | close | unsaved`), or on the bench
-out of the assistant plate (its EDITOR key, `criticality:editorBench`, or
+out of the assistant plate (the key left of its tabs, `criticality:editorBench`, or
 `crit-shell ipc call editor bench <path>`, `""` to bring it out or put it
 back). IPC paths start from `/` or `~`. See the
 [manual](manual.md#procedures-text-editor) for its keys and the built-in
@@ -520,7 +520,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
 | `ownProcess` | `false` | The editor runs as a process of its own, started the first time it is opened: what it does can't hold the bar up, and its memory goes when it ends (`windows.keepAlive`). Read once, as the shell starts: a change waits for the next start. The bench can't hold it then: the EDITOR keys, the bench's shortcut and its IPC call open the window instead. Off while it is new. See [the manual](manual.md#the-editor-in-a-process-of-its-own). |
-| `bench` | `true` | The EDITOR key beside the assistant plate's tabs, which slides the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)), and the same key in the assistant's window, which lays the editor beside the conversation there. `false` takes both keys away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
+| `bench` | `true` | The editor's key left of the assistant plate's tabs, which slides the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)), and the same key in the assistant's window, which lays the editor beside the conversation there. `false` takes both keys away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
 | `font` | `""` | The code's face, and that of a tab of nvim or Vim. Empty is the panel font (`appearance.font`) when its letters are all one width, as the default's are, else the system's monospace: a sans panel font leaves the code in columns, as the terminal does. |
 | `fontSize` | `13` | The code's size in px, before `appearance.fontScale`. |
 | `tabWidth` | `4` | Columns to a tab stop and to an indent (1 to 16). |
@@ -883,8 +883,8 @@ A keypad out of the right frame that works sums out with `bc -l`
 Claude on a tall plate out of the right frame, through the Claude Code CLI
 and the account it is signed in to (`criticality:assistant`, or
 `crit-shell ipc call assistant toggle`). CLAUDE only talks; the CLAUDE
-CODE tabs (up to five) read files and run commands, and ask first. The EDITOR key
-beside the tabs slides the text editor out beside it (`editor.bench`).
+CODE tabs (up to five) read files and run commands, and ask first. The key left
+of the tabs slides the text editor out beside it (`editor.bench`).
 The same assistant also stands in a window of its own
 (`criticality:assistantWindow`, `:assistant` in the launcher, or
 `crit-shell ipc call assistant-window toggle`); the keys below are for

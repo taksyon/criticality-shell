@@ -53,8 +53,8 @@ FILL = """(function(c) {
 # ui 1 (Tokens.s of it). (The header menu's, FOCUS MODE and the other
 # place's, are check_assistant_header's: they are on show only with it down.)
 KEYS = {
-    "historyKey": 26, "newKey": 26, "headMoreKey": 26, "lockKey": 26,
-    "chatKey": 38, "codeKey": 38,
+    "headMoreKey": 26, "lockKey": 26,
+    "chatKey": 38, "codeKey": 38, "historyKey": 38, "newKey": 38,
     "attachKey": 34, "commandKey": 34, "agentKey": 34, "modelKey": 34, "effortKey": 34, "modeKey": 34, "dictateKey": 34,
     "sendKey": 44,
 }

@@ -1,7 +1,8 @@
 # tools/rig/checks/check_assistant_header.py
 """The assistant's header, agents and last reply, at a font scale of 1.1:
-the lock key left of ASSISTANT and only the past conversations, a new one
-and the more key on the right, the rest (FOCUS MODE, the other place) on a
+the lock key left of ASSISTANT and only the more key on the right; under
+it the tabs, between square keys as tall as they are: the editor's, the past
+conversations and a new one; the rest of the header's keys (FOCUS MODE, the other place) on a
 small plate of keys dropped from the more key, reached by the keys too
 (Escape puts it up, never the plate); the AGENTS key's plate over the
 conversation, which stays on show (a second press, a click away or Escape
@@ -84,26 +85,44 @@ def shut(rig):
     rig.wait_probe("Assistant.panes.length", 0)
 
 
+# the row of tabs, left to right
+ROW = ["benchKey", "chatKey", "codeKey", "historyKey", "newKey"]
+
+
 def header_parts(rig, pane=PANE):
     """The header's parts on show: {name: box}."""
-    names = ["lockKey", "headTitle", "usage5h", "usage7d", "usageOwn", "historyKey", "newKey", "headMoreKey",
-             "focusKey", "popKey"]
+    names = ["lockKey", "headTitle", "usage5h", "usage7d", "usageOwn", "headMoreKey", "focusKey", "popKey"] + ROW
     return {n: b for n in names for b in [box(rig, n, pane)] if b is not None}
 
 
+def row_holds(what, parts, width):
+    """The editor, CLAUDE, the code tabs, the past conversations and a new
+    one, left to right on one line, edge to edge; the three that are not
+    tabs square, as tall as the tabs."""
+    row = [parts.get(n) for n in ROW]
+    assert None not in row, "%s: not all of the row on show: %r" % (what, parts)
+    assert row[0]["x"] >= -0.5 and row[-1]["x"] + row[-1]["w"] <= width + 0.5, "%s: the row past the pane's edge: %r" % (what, row)
+    for a, b in zip(row, row[1:]):
+        assert a["x"] + a["w"] < b["x"], "%s: the row out of order: %r" % (what, row)
+        assert a["y"] == b["y"] and a["h"] == b["h"], "%s: the row's keys not level: %r" % (what, row)
+    for n in ("benchKey", "historyKey", "newKey"):
+        assert parts[n]["w"] == parts[n]["h"] and parts[n]["text"] == "", "%s: %s is not a square glyph: %r" % (what, n, parts[n])
+
+
 def header_holds(what, parts, width):
-    """Lock, title, then the keys on the right, none over another and all
-    inside the pane; only the history, new and more keys on the right."""
+    """Lock, title, then the more key alone on the right, and the row of
+    tabs under them; none over another and all inside the pane."""
     assert "focusKey" not in parts and "popKey" not in parts, "%s: a menu key in the header: %r" % (what, parts)
-    for n in ("historyKey", "newKey", "headMoreKey", "headTitle"):
+    for n in ("headMoreKey", "headTitle"):
         assert n in parts, "%s: no %s on show: %r" % (what, n, parts)
     t = dict(parts["headTitle"], w=parts["headTitle"]["painted"])
     assert t["w"] > 0, "%s: the title is not on show: %r" % (what, t)
     if "lockKey" in parts:
         k = parts["lockKey"]
         assert k["x"] + k["w"] <= t["x"] + 0.5, "%s: the lock is not left of ASSISTANT: %r %r" % (what, k, t)
-    h, n, m = parts["historyKey"], parts["newKey"], parts["headMoreKey"]
-    assert h["x"] < n["x"] < m["x"], "%s: the right keys out of order: %r" % (what, parts)
+    m = parts["headMoreKey"]
+    row_holds(what, parts, width)
+    assert parts["chatKey"]["y"] >= m["y"] + m["h"], "%s: the tabs are not under the header: %r" % (what, parts)
     assert m["x"] + m["w"] <= width + 0.5, "%s: the more key past the pane's edge: %r" % (what, m)
     shown = [dict(b, w=b["painted"] if n == "headTitle" else b["w"], name=n) for n, b in parts.items()]
     for i, a in enumerate(shown):
@@ -111,10 +130,10 @@ def header_holds(what, parts, width):
             assert not overlap(a, b), "%s: %s is over %s: %r %r" % (what, a["name"], b["name"], a, b)
 
 
-def check_header_has_the_lock_left_and_two_keys_right(rig):
+def check_header_has_the_lock_left_and_the_more_key_right(rig):
     """On the plate, at 540 px and at the narrowest, on both tabs: the
-    lock left of ASSISTANT, the history, new and more keys on the right,
-    nothing over anything (the plan's use on show too); in the window, no
+    lock left of ASSISTANT, the more key on the right, the row of tabs under
+    them, nothing over anything (the plan's use on show too); in the window, no
     lock and the title where it was."""
     try:
         rig.probe("(Assistant.used5h = 0.42, Assistant.used7d = 0.18, Assistant.resets5h = 0, Assistant.resets7d = 0)")
@@ -147,6 +166,56 @@ def check_header_has_the_lock_left_and_two_keys_right(rig):
         rig.ipc("assistant-window", "close")
         rig.wait_probe("Assistant.windowOpen", False, 10)
         rig.probe("(Assistant.used5h = -1, Assistant.used7d = -1)")
+        shut(rig)
+
+
+def check_row_of_tabs_between_square_keys(rig):
+    """[editor] CLAUDE, CLAUDE CODE [past] [new]: the three square, as tall
+    as the tabs, with a glyph that fills them, at text sizes 1.1 and 1.35 on
+    the usual plate and the narrowest. The clock lists the past
+    conversations and puts them away, the new key puts this one away (grey
+    with nothing said), and each says what it is under the pointer."""
+    glyph = "(function(k) { const g = root.find(k, 'objectName', 'keyGlyph'); return [g.text, g.contentHeight / k.height]; })(root.find(%s, 'objectName', %r))"
+    # the words of the tips up now
+    tips = ("(function(p) { const out = []; (function walk(i) { for (const r of Array.from(i.data ?? [])) if (r && r.want !== undefined && r.opened) out.push(r.text);"
+            " for (const k of i.children ?? []) walk(k); })(p); return out; })(%s)" % PANE)
+    size = rig.probe("Config.appearance.fontScale")
+    try:
+        for tab in ("code", "chat"):
+            opened(rig, tab)
+            for scale, width in ((1.1, 540), (1.35, 540), (1.35, 320), (1.1, 320)):
+                rig.probe("(Config.appearance.fontScale = %s, Config.assistant.width = %d)" % (scale, width))
+                rig.wait_for(lambda: abs(rig.probe(PANE + ".width - Tokens.s(%d)" % width)) < 2 or None, 5, what="the plate %d wide" % width)
+                rig.settle(0.6)
+                rig.shot("row-%s-%d-%s" % (tab, width, scale))
+                what = "%s tab, %d px, text x%s" % (tab, width, scale)
+                parts = header_parts(rig)
+                header_holds(what, parts, rig.probe(PANE + ".width"))
+                assert parts["chatKey"]["h"] == rig.probe("Tokens.s(38)"), "%s: %r" % (what, parts["chatKey"])
+                for n, g in (("benchKey", "edit_note"), ("historyKey", "history"), ("newKey", "add_comment")):
+                    is_, share = rig.probe(glyph % (PANE, n))
+                    assert is_ == g and share > 0.6, "%s: %s's glyph is %s, %.2f of the key" % (what, n, is_, share)
+            rig.probe("(Config.appearance.fontScale = %s, Config.assistant.width = 540)" % size)
+            rig.settle(0.6)
+        # nothing said yet: the new key is grey, and still says what it is
+        new = "root.find(%s, 'objectName', 'newKey')" % PANE
+        assert rig.probe(new + ".enabled") is False
+        for n, words in (("newKey", "New conversation"), ("historyKey", "Past conversations"), ("benchKey", "text editor")):
+            at = rig.spot("objectName", n, top=PANE)
+            rig.move(round(at[0]), round(at[1]))
+            rig.wait_for(lambda: [t for t in rig.probe(tips) if words in t] or None, 5, what="the tip of %s (%r)" % (n, rig.probe(tips)))
+        click(rig, "historyKey")
+        rig.wait_probe(PANE + ".sheet", "history", 5)
+        rig.settle(0.4)
+        rig.shot("row-history")
+        click(rig, "historyKey")
+        rig.wait_probe(PANE + ".sheet", "", 5)
+        rig.probe("Assistant.chat.add('you', 'hello', '', '', '')")
+        rig.wait_probe(new + ".enabled", True, 5)
+        click(rig, "newKey")
+        rig.wait_probe("Assistant.chat.log.count", 0, 5)
+    finally:
+        rig.probe("Config.appearance.fontScale = %s" % size)
         shut(rig)
 
 

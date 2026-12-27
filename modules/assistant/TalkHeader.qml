@@ -9,8 +9,9 @@ import qs.modules.settings
 
 // The assistant pane's header, its name, how much of the plan is used and
 // its keys:
-// [lock] ASSISTANT ............ 5H · 7D [past] [new] [more]
-// (in a low pane, the tabs in the name's place: PaneTabs)
+// [lock] ASSISTANT ............ 5H · 7D [more]
+// (in a low pane, the tabs in the name's place: PaneTabs, which has the
+// keys to the past conversations and a new one too)
 // (the rest of the header's keys are behind the more key: HeadMenu)
 Item {
     id: header
@@ -170,33 +171,6 @@ Item {
         anchors.verticalCenterOffset: -1
         spacing: Tokens.s(6)
 
-        // this tab's past conversations
-        Key {
-            objectName: "historyKey"
-            width: Tokens.s(30)
-            height: Tokens.s(26)
-            cut: Tokens.s(4)
-            strong: true
-            icon: "history"
-            iconSize: 17
-            latch: true
-            lit: header.pane.sheet === "history"
-            lamp: Colours.peach
-            onClicked: header.pane.toggleSheet("history")
-        }
-        // a new conversation on this tab (this one is kept, under
-        // the history key)
-        Key {
-            objectName: "newKey"
-            width: Tokens.s(30)
-            height: Tokens.s(26)
-            cut: Tokens.s(4)
-            strong: true
-            icon: "add_comment"
-            iconSize: 16
-            enabled: header.pane.talk.log.count > 0
-            onClicked: header.pane.startAfresh()
-        }
         // the rest of the header's keys, on a small plate under it
         // (headMenu; Ctrl+O from the box)
         Key {

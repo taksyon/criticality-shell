@@ -3689,16 +3689,21 @@ line goes when the workflow is done, fails or is stopped, or when Claude
 Code exits. In the agents list a workflow's row also has the stage it
 is in while it runs, and how many of its agents are through.
 
-The header has the lock key (on the plate) left of ASSISTANT, and on the
-right only the clock key, the new conversation key and a small arrow,
-the more key. The arrow (or Ctrl+O) drops a small plate of keys under it
-with the rest: FOCUS MODE on a Claude Code tab, and INTO A WINDOW (ONTO
-THE PLATE in the window). Up and Down (or Tab) go from key to key, Enter
-or Space presses the ringed one, and Escape, the arrow again or a click
-anywhere else puts the plate up and does nothing else: the assistant
-stays where it is.
+The tabs stand between square keys as tall as they are, each with a large
+glyph and its name in a tip: on the left the [editor's](#the-bench) (a
+page with a pencil), on the right the past conversations (a clock) and a
+new conversation (a balloon with a plus; grey while this one is empty).
+The two on the right are for the tab on show.
 
-In the header, the clock key (Ctrl+H) lists the tab's past conversations:
+The header has the lock key (on the plate) left of ASSISTANT, and on the
+right only a small arrow, the more key. The arrow (or Ctrl+O) drops a
+small plate of keys under it with the rest: FOCUS MODE on a Claude Code
+tab, and INTO A WINDOW (ONTO THE PLATE in the window). Up and Down (or
+Tab) go from key to key, Enter or Space presses the ringed one, and
+Escape, the arrow again or a click anywhere else puts the plate up and
+does nothing else: the assistant stays where it is.
+
+The clock key right of the tabs (Ctrl+H) lists the tab's past conversations:
 starting a new one (the key beside it, Ctrl+N) puts the one on the plate
 away there, picking one brings it back to carry on, and the bin on a row
 forgets it. The code tabs share one history: each row says which tab it
@@ -3986,13 +3991,12 @@ crit-shell ipc call assistant closeTab codeb        # only while it is idle; say
 model key is on "default" (`sonnet`, `opus`, `haiku`, or a full name);
 empty leaves it to the CLI.
 
-The EDITOR key beside the tabs (there on every tab, locked or not, lit
-teal while it is out) slides the text editor out from under the plate: the
-[procedures bench](#the-bench), as tall as the plate and as wide as the rest
-of the screen allows; `editor.bench` takes the key away. On a narrow plate the key keeps only
-its glyph, and rest the pointer on it to be told what it is. The bench goes
-back in with the plate, and a click on the plate gives the keys back to the
-box to type in.
+The key left of the tabs, a page with a pencil (there on every tab, locked
+or not, lit teal while it is out), slides the text editor out from under
+the plate: the [procedures bench](#the-bench), as tall as the plate and as
+wide as the rest of the screen allows; `editor.bench` takes the key away.
+The bench goes back in with the plate, and a click on the plate gives the
+keys back to the box to type in.
 
 ### In a window of its own
 
@@ -4080,7 +4084,7 @@ the line at the top of the one is at the top of the other, however wide
 each is, and stays there while a reply comes in below, until you scroll.
 Read at its end, it stays at its end. Each tab keeps its own place, also
 when you shut the one and open the other by its key. Escape does what it does on the plate but never shuts the window.
-It has no lock key, being a window, and its EDITOR key lays the editor
+It has no lock key, being a window, and its editor's key (EDITOR on a wide one) lays the editor
 [beside the conversation](#in-the-assistants-window) and not on the
 plate's bench.
 
@@ -4335,7 +4339,7 @@ grapher's paper hold the same way ([Windows of the apps](#windows-of-the-apps)).
 The same editor also slides out from under the [assistant](#assistant)'s
 plate, on its far side: a wide plate as tall as the assistant's, reaching
 across the screen to a little short of the far frame (or the bar, if it is
-there). It comes out with the EDITOR key beside the assistant plate's tabs, the
+there). It comes out with the key left of the assistant plate's tabs, the
 global shortcut `criticality:editorBench` (no key by default; in the
 shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
@@ -4903,7 +4907,7 @@ rack, links in the assistant's replies, the shortcuts and `crit-shell ipc
 call editor`. What differs:
 
 - There is no [bench](#the-bench), as another process's editor can't be
-  shown inside the assistant's plate or window. The EDITOR keys,
+  shown inside the assistant's plate or window. The editor's keys there,
   `criticality:editorBench` and `editor bench` open the editor's window.
 - The first opening is slower (the process starts: about 0.4 s against
   0.2 s), the next ones quicker (about 0.1 s). While it is loaded it takes
@@ -7125,7 +7129,7 @@ What is checked of the apps' windows, and where:
 | `check_windows_back.check_a_new_login_starts_with_none` | another Hyprland's name in the session file: no window comes, nor at the restart after |
 | `check_windows_back.check_not_a_third_time_after_two_falls` | killed twice just after its windows came back, the shell starts with none and says so; stopped, or up a while, it counts anew |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
-| `check_assistant.check_window_editor_beside_the_conversation` | the window's EDITOR key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
+| `check_assistant.check_window_editor_beside_the_conversation` | the window's editor key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
 | `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
 | `check_assistant.check_window_left_open_in_a_session_before_stays_shut` | left open under another Hyprland, the window stays shut, and opened it is 440 x 956 and keeps nothing of the old size |
 | `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |

@@ -39,7 +39,7 @@ AppWindow {
 
     readonly property real room: Tokens.s(16)
     // The editor (Procedures, the one there is) beside the conversation:
-    // the EDITOR key by the tabs, or `editor bench` while this window is
+    // the editor's key by the tabs, or `editor bench` while this window is
     // where the assistant is. Side by side when the window leaves the
     // conversation and the editor each a working width; in a narrower
     // window (the phone's size it first floats at) the editor goes under

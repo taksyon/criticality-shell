@@ -7,32 +7,31 @@ import qs.services
 import qs.components
 import qs.modules.settings
 
-// The assistant pane's tabs: CLAUDE, the Claude Code tabs (one key for
-// them all, with the list of them under it) and the editor's key.
+// The assistant pane's tabs, CLAUDE and the Claude Code tabs (one key for
+// them all, with the list of them under it), between three square keys:
+// [editor] CLAUDE  CLAUDE CODE [past] [new]
 Row {
     id: tabs
 
     required property PaneState pane
     required property TalkHeader header
 
-    // On a narrow plate (or at a big text size) the EDITOR key
-    // keeps only its glyph (1), then the tabs lose theirs (2),
-    // and then the code key's name loses its CLAUDE (3: CODE 2),
-    // so the tabs' names are read whole, clear of the code key's
-    // caret, for as long as they can be.
+    // On a narrow plate (or at a big text size) the tabs lose their
+    // glyphs (1), and then the code key's name loses its CLAUDE (2:
+    // CODE 2), so the tabs' names are read whole, clear of the code
+    // key's caret, for as long as they can be.
     readonly property real caretRoom: Tokens.s(20)
     readonly property real nameRoom: Math.ceil(tabWide.implicitWidth) + Tokens.s(14) + caretRoom
-    readonly property real benchFull: Math.ceil(benchWide.implicitWidth) + Tokens.s(40)
-    readonly property real benchSmall: Tokens.s(42)
+    // The keys either side of the tabs are as wide as they are tall, with
+    // a glyph that fills them: what each is shows at a glance, unread.
+    readonly property int squares: tabs.pane.benchOn ? 3 : 2
+    readonly property int glyphSize: tabs.pane.low ? 19 : 25
     // the two tab keys' (CLAUDE and the code tabs')
-    readonly property real keyWidth: (width - spacing - (benchKey.visible ? benchKey.width + spacing : 0)) / 2
+    readonly property real keyWidth: (width - spacing - squares * (tall + spacing)) / 2
     readonly property int tight: {
-        // a tab key's room to spare beside the longest name, with a
-        // bench key `w` wide beside them (0: none)
-        const room = w => (width - spacing - (w > 0 ? w + spacing : 0)) / 2 - nameRoom - Tokens.s(8);
-        if (!tabs.pane.benchOn)
-            return room(0) >= Tokens.s(22) ? 0 : room(0) >= 0 ? 2 : 3;
-        return room(benchFull) >= Tokens.s(22) ? 0 : room(benchSmall) >= Tokens.s(22) ? 1 : room(benchSmall) >= 0 ? 2 : 3;
+        // a tab key's room to spare beside the longest name
+        const room = keyWidth - nameRoom - Tokens.s(8);
+        return room >= Tokens.s(22) ? 0 : room >= 0 ? 1 : 2;
     }
 
     // In a low pane the tabs are up in the header, in the place of
@@ -43,8 +42,9 @@ Row {
     readonly property real shortRoom: Math.ceil(tabShort.implicitWidth) + Tokens.s(14) + caretRoom
     readonly property real headFrom: tabs.header.lockKey.visible ? tabs.header.lockKey.x + tabs.header.lockKey.width + Tokens.s(8) : Tokens.s(10)
     readonly property real headRoom: (tabs.header.usage.visible ? tabs.header.usage.x : tabs.header.headKeys.x) - Tokens.s(10) - headFrom
-    readonly property bool inHead: tabs.pane.low && headRoom >= shortRoom * 2 + spacing + (tabs.pane.benchOn ? benchSmall + spacing : 0)
-    readonly property real tall: inHead ? Tokens.s(26) : tabs.pane.low ? Tokens.s(28) : Tokens.s(38)
+    readonly property bool inHead: tabs.pane.low && headRoom >= shortRoom * 2 + spacing + squares * (headTall + spacing)
+    readonly property real headTall: Tokens.s(26)
+    readonly property real tall: inHead ? headTall : tabs.pane.low ? Tokens.s(28) : Tokens.s(38)
 
     x: inHead ? headFrom : 0
     // (in the header, level with its keys)
@@ -72,16 +72,35 @@ Row {
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
     }
-    Txt {
-        id: benchWide
 
-        visible: false
-        text: "EDITOR"
-        label: true
-        font.pixelSize: Tokens.font.small
-        font.weight: Font.Bold
+    component SquareKey: Key {
+        width: tabs.tall
+        height: tabs.tall
+        cut: tabs.pane.low ? Tokens.s(4) : Tokens.s(6)
+        strong: true
+        iconSize: tabs.glyphSize
     }
 
+    // the text editor out from under the plate's free edge
+    // (the bench), and back: beside the tabs, so it is there
+    // on either; lit while the bench is out
+    SquareKey {
+        id: benchKey
+
+        objectName: "benchKey"
+        visible: tabs.pane.benchOn
+        icon: "edit_note"
+        latch: true
+        led: true
+        lit: tabs.pane.benchOut
+        lamp: Colours.coolant
+        onClicked: tabs.pane.benchToggled()
+
+        SetTip {
+            want: benchKey.hovered && !benchKey.pressed
+            text: Procedures.apart ? "PROCEDURES, the text editor, in its window" : tabs.pane.place === "window" ? (tabs.pane.benchOut ? "Put the editor away" : "PROCEDURES, the text editor, beside the conversation") : tabs.pane.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
+        }
+    }
     // its lamp runs while it works, and is orange with a reply
     // not yet read on another tab
     Key {
@@ -93,7 +112,7 @@ Row {
         cut: tabs.pane.low ? Tokens.s(4) : Tokens.s(6)
         strong: true
         text: "CLAUDE"
-        icon: tabs.tight > 1 ? "" : "forum"
+        icon: tabs.tight > 0 ? "" : "forum"
         iconSize: 16
         fontSize: Tokens.font.small
         latch: true
@@ -125,9 +144,9 @@ Row {
         strong: true
         // (only a tab's own name is shortened: one of yours is as
         // you wrote it)
-        text: tabs.tight > 2 && its.label === "" ? its.title.replace("CLAUDE ", "") : its.title
+        text: tabs.tight > 1 && its.label === "" ? its.title.replace("CLAUDE ", "") : its.title
         rightRoom: tabs.caretRoom
-        icon: tabs.tight > 1 ? "" : "terminal"
+        icon: tabs.tight > 0 ? "" : "terminal"
         iconSize: 16
         fontSize: Tokens.font.small
         latch: true
@@ -155,31 +174,43 @@ Row {
             color: codeKey.othersWant === "ask" ? Colours.accent : codeKey.othersWant === "unseen" ? Colours.peach : codeKey.othersWant === "busy" ? Colours.hazard : Colours.text
         }
     }
-    // the text editor out from under the plate's free edge
-    // (the bench), and back: beside the tabs, so it is there
-    // on either; lit while the bench is out
-    Key {
-        id: benchKey
+    // this tab's past conversations
+    SquareKey {
+        id: historyKey
 
-        objectName: "benchKey"
-        visible: tabs.pane.benchOn
-        width: tabs.tight > 0 ? tabs.benchSmall : Math.max(implicitWidth, tabs.benchFull)
-        height: tabs.tall
-        cut: tabs.pane.low ? Tokens.s(4) : Tokens.s(6)
-        strong: true
-        text: tabs.tight > 0 ? "" : "EDITOR"
-        icon: "edit_note"
-        iconSize: 18
-        fontSize: Tokens.font.small
+        objectName: "historyKey"
+        icon: "history"
         latch: true
-        led: true
-        lit: tabs.pane.benchOut
-        lamp: Colours.coolant
-        onClicked: tabs.pane.benchToggled()
+        lit: tabs.pane.sheet === "history"
+        lamp: Colours.peach
+        onClicked: tabs.pane.toggleSheet("history")
 
         SetTip {
-            want: benchKey.hovered && !benchKey.pressed
-            text: Procedures.apart ? "PROCEDURES, the text editor, in its window" : tabs.pane.place === "window" ? (tabs.pane.benchOut ? "Put the editor away" : "PROCEDURES, the text editor, beside the conversation") : tabs.pane.benchOut ? "Put the editor back under this plate" : "PROCEDURES, the text editor, out beside this plate"
+            want: historyKey.hovered && !historyKey.pressed && !historyKey.lit
+            text: "Past conversations (Ctrl+H)"
+        }
+    }
+    // A new conversation on this tab (this one is kept, under the history
+    // key). The pointer is felt round the key and not by it: a key that
+    // can't be pressed feels none, and its glyph wants a name then too.
+    Item {
+        width: newKey.width
+        height: newKey.height
+
+        SquareKey {
+            id: newKey
+
+            objectName: "newKey"
+            icon: "add_comment"
+            enabled: tabs.pane.talk.log.count > 0
+            onClicked: tabs.pane.startAfresh()
+        }
+        HoverHandler {
+            id: overNew
+        }
+        SetTip {
+            want: overNew.hovered && !newKey.pressed
+            text: newKey.enabled ? "New conversation (Ctrl+N): this one goes to the past ones" : "New conversation: this one has nothing in it yet"
         }
     }
 }

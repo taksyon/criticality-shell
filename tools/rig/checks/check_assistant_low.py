@@ -103,7 +103,7 @@ def check_low_window_keeps_room_to_read(rig):
         holds("low", low)
         p = low["parts"]
         assert low["low"] and "headTitle" not in p and low["rows"] == 1 and low["more"], low
-        assert abs((p["chatKey"]["y"] + p["chatKey"]["h"] / 2) - (p["historyKey"]["y"] + p["historyKey"]["h"] / 2)) <= 1, p
+        assert abs((p["chatKey"]["y"] + p["chatKey"]["h"] / 2) - (p["headMoreKey"]["y"] + p["headMoreKey"]["h"] / 2)) <= 1, p
         share = p["talkView"]["h"] / low["h"]
         print("low 875x510: %d of %d px to read (%d%%)" % (p["talkView"]["h"], low["h"], share * 100))
         assert share > 0.7, "only %d%% of a low window is for reading: %r" % (share * 100, low)
@@ -113,14 +113,14 @@ def check_low_window_keeps_room_to_read(rig):
         large = sized(rig, 875, 510)
         holds("low, large text", large)
         q = large["parts"]
-        assert "headTitle" not in q and abs((q["chatKey"]["y"] + q["chatKey"]["h"] / 2) - (q["historyKey"]["y"] + q["historyKey"]["h"] / 2)) <= 1, q
+        assert "headTitle" not in q and abs((q["chatKey"]["y"] + q["chatKey"]["h"] / 2) - (q["headMoreKey"]["y"] + q["headMoreKey"]["h"] / 2)) <= 1, q
         print("low 875x510, text x1.28: %d of %d px to read (%d%%)" % (q["talkView"]["h"], large["h"], q["talkView"]["h"] / large["h"] * 100))
         rig.probe("Config.appearance.fontScale = 1.1")
 
         narrow = sized(rig, 440, 510)
         holds("narrow", narrow)
         n = narrow["parts"]
-        assert narrow["low"] and "headTitle" in n and n["chatKey"]["y"] >= n["historyKey"]["y"] + n["historyKey"]["h"], narrow
+        assert narrow["low"] and "headTitle" in n and n["chatKey"]["y"] >= n["headMoreKey"]["y"] + n["headMoreKey"]["h"], narrow
         assert n["chatKey"]["h"] < tall["parts"]["chatKey"]["h"], narrow
         share = n["talkView"]["h"] / narrow["h"]
         print("low 440x510: %d of %d px to read (%d%%)" % (n["talkView"]["h"], narrow["h"], share * 100))

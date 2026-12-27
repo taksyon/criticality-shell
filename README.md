@@ -182,8 +182,9 @@ flicker of bad signal before they lock on.
   line; a right click on a link opens it with something else, shows the
   file in its folder or copies the path. Model, effort, mode and commands
   are menus rising from their keys, and the agents a plate over the
-  conversation; the header keeps the lock, the history and a new
-  conversation in sight and the rest behind a small arrow. Its window,
+  conversation; beside the tabs, a large key each for the editor, the
+  past conversations and a new one, and the header keeps the lock in
+  sight and the rest behind a small arrow. Its window,
   made wide, is laid out as a desk: tabs, past conversations by day with
   a search and the plan's use in a column at the left, a box of one piece
   under the conversation, the workflows, agents and changed files at the
