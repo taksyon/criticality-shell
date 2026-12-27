@@ -4375,7 +4375,8 @@ it moves the root to the file's project (the nearest folder with `.git`,
 in a project under a root that is no project itself (home, where it
 starts) moves the root to that project too, unless you picked the root:
 opened that folder, gave it with Ctrl+L, or went UP to it. The tree's
-UP key goes a folder higher. Under the text the status strip shows what is
+UP key goes a folder higher, and the key beside it collapses every open
+folder at once. Under the text the status strip shows what is
 wrong on the cursor's line (or, with nothing wrong there, with the file's
 language server: why it failed, or which header it can't find), flags (GONE FROM DISK, CHANGED ON DISK,
 RECOVERED, READ ONLY, NEW FILE, and NO COLOURS: LARGE for a file too big
@@ -7417,6 +7418,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
+| `check_editor_tree.*` | the key at the head of the editor's tree collapses every open folder, those inside others too, and the keys go to the folder at the top that they were in |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |

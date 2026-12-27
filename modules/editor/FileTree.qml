@@ -25,7 +25,8 @@ import "VimKeys.js" as VimKeys
 //
 // A click puts the keys' row (the cyan frame) on a row; a double click, or
 // a click with editor.treeSingleClick, opens a file or opens and shuts a
-// folder, and a click on a folder's chevron does that either way.
+// folder, and a click on a folder's chevron does that either way. The keys
+// at the head's right shut every folder at once and go up a folder.
 //
 // Keys: arrows (Right opens a folder, Left shuts it or goes to its
 // parent), Enter opens a file or a folder, Space picks, F2 renames, Ctrl+N
@@ -341,6 +342,16 @@ FocusScope {
         expanded = e;
         Sounds.play("tick");
     }
+    // every folder shut, those inside others too: the keys go to the folder
+    // at the top that their row was in, in view
+    function foldAll(): void {
+        const r = rows[current];
+        if (r) {
+            const top = root === "/" ? "/" : root + "/";
+            revealing = top + r.path.slice(top.length).split("/")[0];
+        }
+        expanded = {};
+    }
     function setCurrent(i: int): void {
         current = Math.max(0, Math.min(rows.length - 1, i));
         view.positionViewAtIndex(current, ListView.Contain);
@@ -495,7 +506,7 @@ FocusScope {
                 toggleDir(r.path);
             break;
         case "foldAll":
-            expanded = {};
+            foldAll();
             Sounds.play("tick");
             break;
         case "parent":
@@ -660,7 +671,7 @@ FocusScope {
             visible: !pathField.visible && !seekField.visible
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)
-            anchors.right: upKey.left
+            anchors.right: foldKey.left
             anchors.rightMargin: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
             text: tree.root === "/" ? "/" : tree.base(tree.root)
@@ -686,7 +697,7 @@ FocusScope {
             visible: false
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)
-            anchors.right: upKey.left
+            anchors.right: foldKey.left
             anchors.rightMargin: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
             scratch: true
@@ -719,7 +730,7 @@ FocusScope {
             visible: false
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)
-            anchors.right: upKey.left
+            anchors.right: foldKey.left
             anchors.rightMargin: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
             scratch: true
@@ -747,13 +758,30 @@ FocusScope {
             }
         }
         Txt {
-            anchors.right: upKey.left
+            anchors.right: foldKey.left
             anchors.rightMargin: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
             visible: tree.vimPending !== ""
             text: tree.vimPending
             color: Colours.hazard
             font.pixelSize: Tokens.font.tiny
+        }
+        SetButton {
+            id: foldKey
+
+            objectName: "treeFoldAll"
+            anchors.right: upKey.left
+            anchors.rightMargin: Tokens.t(4)
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: Tokens.t(30)
+            glyph: "unfold_less"
+            text: ""
+            tip: "Collapse all folders" + (Config.editor.vim ? " (zM)" : "")
+            enabled: tree.rows.some(r => r.open)
+            onClicked: {
+                tree.foldAll();
+                tree.focusView();
+            }
         }
         SetButton {
             id: upKey
