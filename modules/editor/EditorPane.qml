@@ -104,6 +104,9 @@ FocusScope {
     // (SearchPanel, across the project folder's files)
     property string side: "tree"
     property real treeWidth: Tokens.t(280)
+    // the tree's edge is being dragged: the text keeps the width it is laid
+    // out at till it is let go of (CodeBuffer.laidWidth)
+    readonly property bool edging: splitter.pressed
     property bool faultsShown: false
 
     // the buffer whose completion list is up, and what it was asked from
@@ -248,6 +251,13 @@ FocusScope {
     }
     onTreeShownChanged: keep()
     onTreeWidthChanged: keep()
+    // (nothing is kept on the way, all of it once the edge is let go of)
+    onEdgingChanged: {
+        if (edging)
+            keepTimer.stop();
+        else
+            keep();
+    }
 
     // ---- opening and closing -------------------------------------------------
     function base(p: string): string {
@@ -1927,7 +1937,7 @@ FocusScope {
         return out;
     }
     function keep(): void {
-        if (restored)
+        if (restored && !edging)
             keepTimer.restart();
     }
     Timer {
@@ -2406,8 +2416,10 @@ FocusScope {
         // out narrow. While it slides (and with it away) the text keeps
         // the whole width and is only moved along, its far edge cut off:
         // laying a file out again (and its gutter, its marks, a vty's
-        // rows) at every frame of the slide made a large window crawl
-        readonly property bool narrow: pane.treeShown && treeColumn.width >= treeRoom
+        // rows) at every frame of the slide made a large window crawl.
+        // (Dragged, it is at rest: its width comes a moment after treeRoom,
+        // and the text went to the whole width and back at every step.)
+        readonly property bool narrow: pane.treeShown && (pane.edging || treeColumn.width >= treeRoom)
 
         clip: !narrow && treeColumn.width > 0
         x: pane.margin
@@ -2792,6 +2804,7 @@ FocusScope {
             width: slot > 0 && beside ? page.half.width : parent.width
             height: slot > 0 && !beside ? page.half.height : parent.height
             visible: slot >= 0
+            shown: slot >= 0
         }
     }
     // an engine's tab, made by openOutside()

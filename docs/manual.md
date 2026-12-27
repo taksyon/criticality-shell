@@ -4407,7 +4407,10 @@ endings, the encoding, the language server's lamp and the fault counts.
 A click on the lamp starts a failed or stopped server again, and for a
 running one says where it runs and what it found there; a right click
 starts a running one afresh. Drag the tree's edge or the vty's
-top to size them.
+top to size them. While you drag the tree's edge the text keeps the lines
+it is wrapped into, cut off at the far edge as the tree grows, and is
+wrapped to its new width once you let go (a file behind another tab when
+you go to it), so the edge stays with the pointer in a long file too.
 
 **The code's face.** The code is set in `editor.font`, at `editor.fontSize`
 (Ctrl+= and Ctrl+- zoom it, with everything else in the editor). Left empty, it is the panel font

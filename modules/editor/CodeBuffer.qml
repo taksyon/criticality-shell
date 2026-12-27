@@ -88,8 +88,18 @@ Item {
     // while the seat's window is being resized (EditorSeat.host, the
     // ReflowHold over the glass), so the text re-wraps once when the size
     // rests and not at every step. Without windows.holdTextOnResize, or
-    // on the bench, it is the view's width directly.
+    // on the bench, it is the view's width directly. A drag of the tree's
+    // edge holds it everywhere, setting or not, till the edge is let go
+    // of; a file not shown waits till it is shown (`waiting`), or letting
+    // go would lay out every open file at once.
     readonly property real laidWidth: reflow.laidWidth
+    // it is in a pane, not behind another tab
+    property bool shown: true
+    property bool waiting: false
+    readonly property bool edging: pane.edging
+    onEdgingChanged: if (edging)
+        waiting = !shown
+    onShownChanged: waiting = edging && !shown
 
     // a second view's file is where the original's is, renamed or saved as
     Binding {
@@ -967,6 +977,7 @@ Item {
             width: face.width
             height: face.height
             host: Procedures.seat?.host ?? null
+            gripped: buffer.edging || buffer.waiting
             target: face
             ground: Colours.display
             liveWidth: flick.width

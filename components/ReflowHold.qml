@@ -12,13 +12,17 @@ import qs.services
 // (Tokens.anim.normal; none with animations off). The part says the size
 // it would have (`liveWidth`, `liveHeight`) and lays itself out at the
 // laid one; this sits over what shows it (`target`, filled), drawing
-// nothing but the picture while it fades.
+// nothing but the picture while it fades. `gripped` holds it as well, for
+// as long as the part's owner says so, whatever the setting: an edge inside
+// the window being dragged, say (it is let go of with no picture).
 Item {
     id: hold
 
     // the window whose resize holds the part (null: never held, as on a
     // plate of the frame)
     property AppWindow host: null
+    // held by the part's owner
+    property bool gripped: false
     // what the picture is taken of: what shows the part, where this is
     property Item target: null
     // the colour behind the part, drawn under its picture so that the
@@ -43,7 +47,7 @@ Item {
     readonly property bool pictured: shot.visible
 
     function holding(): bool {
-        return !!host && host.stirred();
+        return gripped || (!!host && host.stirred());
     }
     function keep(): void {
         keptWidth = liveWidth;
@@ -52,7 +56,7 @@ Item {
     // the window rests: a picture of the part as it is, if it is about to
     // be laid out at another width (only seen, with animations on)
     function picture(): void {
-        if (!target || !visible || Tokens.anim.speed <= 0 || !host.backingWindowVisible)
+        if (gripped || !target || !visible || Tokens.anim.speed <= 0 || !host.backingWindowVisible)
             return;
         if (Math.abs(keptWidth - liveWidth) < 1 && Math.abs(keptHeight - liveHeight) < 1)
             return;
