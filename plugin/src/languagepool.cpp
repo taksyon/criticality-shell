@@ -57,6 +57,7 @@ const QHash<QString, Server> &serverTable()
         {QStringLiteral("typescript"), {"deno lsp", js, {}}},
         {QStringLiteral("javascriptreact"), {"deno lsp", js, {}}},
         {QStringLiteral("typescriptreact"), {"deno lsp", js, {}}},
+        {QStringLiteral("csharp"), {"csharp-ls", list({"*.sln", "*.slnx"}), list({"*.csproj"})}},
         {QStringLiteral("shellscript"), {"bash-language-server start", {}, {}}},
         {QStringLiteral("markdown"), {"marksman server", list({".marksman.toml"}), {}}},
         {QStringLiteral("yaml"), {"yaml-language-server --stdio", {}, {}}},
@@ -81,6 +82,7 @@ const Package packages[] = {
     {"pylsp", "python3Packages.python-lsp-server", "python-lsp-server"},
     {"jdtls", "jdt-language-server", "jdtls (AUR)"},
     {"deno", "deno", "deno"},
+    {"csharp-ls", "csharp-ls, with dotnet-sdk_11", "csharp-ls (AUR)"},
     {"bash-language-server", "bash-language-server", "bash-language-server"},
     {"marksman", "marksman", "marksman"},
     {"yaml-language-server", "yaml-language-server", "yaml-language-server"},
@@ -115,6 +117,12 @@ const QHash<QString, QString> &formatterTable()
     return table;
 }
 
+// a folder holds a marker: a name, or a pattern such as *.sln
+bool holds(const QDir &dir, const QString &marker)
+{
+    return marker.contains(u'*') ? !dir.entryList({marker}, QDir::Files).isEmpty() : QFileInfo::exists(dir.filePath(marker));
+}
+
 // the nearest folder at or above path holding one of markers ("" none)
 QString nearest(const QString &path, const QStringList &markers)
 {
@@ -124,7 +132,7 @@ QString nearest(const QString &path, const QStringList &markers)
     QDir dir(info.isDir() ? info.absoluteFilePath() : info.absolutePath());
     while (true) {
         for (const QString &marker : markers) {
-            if (QFileInfo::exists(dir.filePath(marker)))
+            if (holds(dir, marker))
                 return dir.absolutePath();
         }
         if (dir.isRoot() || !dir.cdUp())
@@ -575,7 +583,7 @@ QVariantMap LanguagePool::trustFor(const QString &languageId, const QString &pat
         const Server s = serverTable().value(languageId);
         lone = true;
         for (const QString &m : s.markers + s.loose + QStringList{QStringLiteral(".git")})
-            lone = lone && !QFileInfo::exists(QDir(root).filePath(m));
+            lone = lone && !holds(QDir(root), m);
     }
     return QVariantMap{{QStringLiteral("root"), root},
                        {QStringLiteral("server"), server},

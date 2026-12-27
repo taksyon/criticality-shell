@@ -885,6 +885,254 @@ WordDoc tongueWord(const WordQuery &q, const Tongue &of, const Text &t, int i)
     return WordDoc();
 }
 
+// ---- C# and Visual Basic ---------------------------------------------------------
+
+// a type or member of .NET as the language writes it. In the table a
+// parameter is "name: Type", and "; " stands between two.
+QString netSignature(const QString &signature, bool basic)
+{
+    static const QHash<QString, QString> sharp = {
+        {QStringLiteral("String"), QStringLiteral("string")},   {QStringLiteral("Object"), QStringLiteral("object")},
+        {QStringLiteral("Boolean"), QStringLiteral("bool")},    {QStringLiteral("Char"), QStringLiteral("char")},
+        {QStringLiteral("Byte"), QStringLiteral("byte")},       {QStringLiteral("SByte"), QStringLiteral("sbyte")},
+        {QStringLiteral("Int16"), QStringLiteral("short")},     {QStringLiteral("UInt16"), QStringLiteral("ushort")},
+        {QStringLiteral("Int32"), QStringLiteral("int")},       {QStringLiteral("UInt32"), QStringLiteral("uint")},
+        {QStringLiteral("Int64"), QStringLiteral("long")},      {QStringLiteral("UInt64"), QStringLiteral("ulong")},
+        {QStringLiteral("Single"), QStringLiteral("float")},    {QStringLiteral("Double"), QStringLiteral("double")},
+        {QStringLiteral("Decimal"), QStringLiteral("decimal")}};
+    static const QHash<QString, QString> visual = {
+        {QStringLiteral("Int16"), QStringLiteral("Short")},   {QStringLiteral("UInt16"), QStringLiteral("UShort")},
+        {QStringLiteral("Int32"), QStringLiteral("Integer")}, {QStringLiteral("UInt32"), QStringLiteral("UInteger")},
+        {QStringLiteral("Int64"), QStringLiteral("Long")},    {QStringLiteral("UInt64"), QStringLiteral("ULong")},
+        {QStringLiteral("DateTime"), QStringLiteral("Date")}};
+    static const QRegularExpression word(QStringLiteral(R"([A-Za-z_]\w*)"));
+    const auto typed = [&](const QString &type) {
+        const auto &names = basic ? visual : sharp;
+        QString out;
+        qsizetype at = 0;
+        for (auto it = word.globalMatch(type); it.hasNext();) {
+            const auto m = it.next();
+            out += type.mid(at, m.capturedStart() - at) + names.value(m.captured(), m.captured());
+            at = m.capturedEnd();
+        }
+        return out + type.mid(at);
+    };
+    const auto generic = [&](QString s) {
+        if (basic)
+            s.replace(u'<', QLatin1String("(Of ")).replace(u'>', u')').replace(u'[', u'(').replace(u']', u')');
+        return s;
+    };
+    const qsizetype open = signature.indexOf(u'(');
+    if (open < 0)
+        return generic(signature);
+    QStringList parts;
+    const QStringList given = signature.mid(open + 1).chopped(1).split(QStringLiteral("; "), Qt::SkipEmptyParts);
+    for (const QString &p : given) {
+        const QString name = p.section(QStringLiteral(": "), 0, 0);
+        QString type = p.section(QStringLiteral(": "), 1);
+        const bool ref = type.startsWith(QLatin1String("ref "));
+        type = generic(typed(ref ? type.mid(4) : type));
+        parts << (basic ? (ref ? QStringLiteral("ByRef ") : QString()) + name + QStringLiteral(" As ") + type
+                        : (ref ? QStringLiteral("ref ") : QString()) + type + u' ' + name);
+    }
+    return generic(signature.left(open)) + u'(' + parts.join(QStringLiteral(", ")) + u')';
+}
+
+// the languages' own names of .NET's types
+QString netType(const QString &name, bool basic)
+{
+    static const QHash<QString, QString> sharp = {
+        {QStringLiteral("string"), QStringLiteral("String")},   {QStringLiteral("object"), QStringLiteral("Object")},
+        {QStringLiteral("bool"), QStringLiteral("Boolean")},    {QStringLiteral("char"), QStringLiteral("Char")},
+        {QStringLiteral("byte"), QStringLiteral("Byte")},       {QStringLiteral("sbyte"), QStringLiteral("SByte")},
+        {QStringLiteral("short"), QStringLiteral("Int16")},     {QStringLiteral("ushort"), QStringLiteral("UInt16")},
+        {QStringLiteral("int"), QStringLiteral("Int32")},       {QStringLiteral("uint"), QStringLiteral("UInt32")},
+        {QStringLiteral("long"), QStringLiteral("Int64")},      {QStringLiteral("ulong"), QStringLiteral("UInt64")},
+        {QStringLiteral("float"), QStringLiteral("Single")},    {QStringLiteral("double"), QStringLiteral("Double")},
+        {QStringLiteral("decimal"), QStringLiteral("Decimal")}};
+    static const QHash<QString, QString> visual = {
+        {QStringLiteral("short"), QStringLiteral("Int16")},   {QStringLiteral("ushort"), QStringLiteral("UInt16")},
+        {QStringLiteral("integer"), QStringLiteral("Int32")}, {QStringLiteral("uinteger"), QStringLiteral("UInt32")},
+        {QStringLiteral("long"), QStringLiteral("Int64")},    {QStringLiteral("ulong"), QStringLiteral("UInt64")},
+        {QStringLiteral("date"), QStringLiteral("DateTime")}, {QStringLiteral("string"), QStringLiteral("String")},
+        {QStringLiteral("object"), QStringLiteral("Object")}, {QStringLiteral("boolean"), QStringLiteral("Boolean")},
+        {QStringLiteral("double"), QStringLiteral("Double")}, {QStringLiteral("decimal"), QStringLiteral("Decimal")},
+        {QStringLiteral("single"), QStringLiteral("Single")}, {QStringLiteral("char"), QStringLiteral("Char")},
+        {QStringLiteral("byte"), QStringLiteral("Byte")},     {QStringLiteral("sbyte"), QStringLiteral("SByte")}};
+    return basic ? visual.value(name.toLower(), name) : sharp.value(name, name);
+}
+
+// Visual Basic's words are the same in any case
+bool same(const Text &t, int i, const char *word, bool basic)
+{
+    return i >= 0 && i < t.size() && t.at(i).compare(QLatin1String(word), basic ? Qt::CaseInsensitive : Qt::CaseSensitive) == 0;
+}
+
+// the last name of a type written from i on (System.Text.StringBuilder)
+QString typeFrom(const Text &t, int i)
+{
+    while (t.isName(i) && t.is(i + 1, ".") && t.isName(i + 2))
+        i += 2;
+    return t.isName(i) ? t.at(i).toString() : QString();
+}
+
+// the type the text gives a variable, "" when it does not say: `Type name`,
+// `name = new Type`, `name As New Type`
+QString declaredType(const Text &t, const QString &name, bool basic)
+{
+    for (int i = 0; i < t.size(); ++i) {
+        if (!t.isName(i) || t.at(i).compare(name, basic ? Qt::CaseInsensitive : Qt::CaseSensitive) != 0 || t.is(i - 1, "."))
+            continue;
+        if (basic) {
+            if (same(t, i + 1, "As", true))
+                return typeFrom(t, same(t, i + 2, "New", true) ? i + 3 : i + 2);
+            if (t.is(i + 1, "=") && same(t, i + 2, "New", true))
+                return typeFrom(t, i + 3);
+            continue;
+        }
+        if (t.is(i + 1, "=") && t.is(i + 2, "new") && t.isName(i + 3))
+            return typeFrom(t, i + 3);
+        const bool ends = t.is(i + 1, "=") || t.is(i + 1, ";") || t.is(i + 1, ",") || t.is(i + 1, ")") || t.is(i + 1, "in") || t.is(i + 1, "{") || t.is(i + 1, "=>");
+        int k = i - 1;
+        if (t.is(k, "?"))
+            --k;
+        if (!ends || k < 0)
+            continue;
+        if (t.is(k, "]") && t.is(k - 1, "["))
+            return QStringLiteral("Array");
+        if (t.is(k, ">")) {
+            int depth = 0;
+            for (; k >= 0; --k) {
+                if (t.is(k, ">"))
+                    ++depth;
+                else if (t.is(k, "<") && --depth == 0)
+                    break;
+                else if (t.is(k, ";") || t.is(k, "{"))
+                    k = 0;
+            }
+            --k;
+        }
+        static const QSet<QString> not_ = {QStringLiteral("var"), QStringLiteral("return"), QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("await"),
+                                           QStringLiteral("ref"), QStringLiteral("new"), QStringLiteral("is"), QStringLiteral("not"), QStringLiteral("else")};
+        if (t.isName(k) && !not_.contains(t.at(k).toString()))
+            return t.at(k).toString();
+    }
+    return QString();
+}
+
+// the text has a type of its own by this name
+bool ownType(const Text &t, const QString &name, bool basic)
+{
+    for (int i = 1; i < t.size(); ++i) {
+        if (!t.isName(i) || t.at(i) != name)
+            continue;
+        for (const char *word : {"class", "struct", "interface", "enum", "record", "module", "structure"}) {
+            // (End Class, then a name on the next line)
+            if (same(t, i - 1, word, basic) && !t.beginsLine(i))
+                return true;
+        }
+    }
+    return false;
+}
+
+WordDoc netWord(const WordQuery &q, const Text &t, int i, bool basic)
+{
+    const auto words = table(q.folder, "words.tsv");
+    const auto net = table(q.folder, "dotnet.tsv");
+    const QString lang = basic ? QStringLiteral("vb") : QStringLiteral("csharp");
+    const QString name = t.at(i).toString();
+    const auto shown = [&](const Entry &e) {
+        WordDoc out;
+        QString signature = netSignature(e.signature, basic);
+        if (e.key.contains(u'.')) {
+            // (List<T>.Add: the owner as its own entry writes it)
+            const QString owner = e.key.section(u'.', 0, 0);
+            const Entry type = net->one(owner);
+            signature = (type.isValid() ? netSignature(type.signature.section(u'\n', 0, 0), basic) : owner) + u'.' + signature;
+        }
+        const int more = e.of.section(u':', 1).toInt();
+        out.text = joined({fence(lang, signature), e.text, more == 0 ? QString() : more == 1 ? QStringLiteral("*One more form.*") : QStringLiteral("*%1 more forms.*").arg(more)});
+        out.source = QStringLiteral(".NET, ") + e.of.section(u':', 0, 0);
+        return out;
+    };
+    // of several types of one name, the one whose namespace the text names
+    const auto typeOf = [&](const QString &called) {
+        const QList<Entry> all = net->all(called);
+        for (const Entry &e : all) {
+            if (all.size() > 1 && q.text.contains(e.of.section(u':', 0, 0) + (basic ? u'\n' : u';')))
+                return e;
+        }
+        return all.isEmpty() ? Entry() : all.first();
+    };
+
+    if (t.is(i - 1, ".") || t.is(i - 1, "?.")) {
+        QString literal;
+        const QStringList before = chainBefore(t, i, &literal);
+        QString owner = before.isEmpty() ? QString() : netType(before.last(), basic);
+        const bool called = t.is(i + 1, "(") || t.is(i + 1, "<");
+        if (before.isEmpty() && literal == u"string") {
+            owner = QStringLiteral("String");
+        } else if (before.size() == 1 && !ownType(t, owner, basic)) {
+            const QString type = declaredType(t, before.first(), basic);
+            if (!type.isEmpty())
+                owner = netType(type, basic);
+        }
+        if (!owner.isEmpty() && !ownType(t, owner, basic)) {
+            const Entry e = net->one(owner + u'.' + name);
+            if (e.isValid())
+                return shown(e);
+            // System.Console: a type after its namespace
+            const Entry type = typeOf(name);
+            if (type.isValid() && before.join(u'.') == type.of.section(u':', 0, 0))
+                return shown(type);
+        }
+        // LINQ's, which any collection has (not the file's own objects)
+        const bool mine = !before.isEmpty() && (same(t, i - 2, "this", false) || same(t, i - 2, "base", false) || same(t, i - 2, "Me", true)
+                                                || same(t, i - 2, "MyBase", true) || ownType(t, owner, basic));
+        const Entry linq = called && !mine ? net->one(QStringLiteral("Enumerable.") + name) : Entry();
+        return linq.isValid() ? shown(linq) : WordDoc();
+    }
+    // (@class: a name)
+    if (t.is(i - 1, "@") && t.touches(i - 1))
+        return WordDoc();
+
+    const bool directive = t.is(i - 1, "#") && t.touches(i - 1);
+    const Entry word = words->one(basic ? QStringLiteral("vb:") + name.toLower() : QStringLiteral("cs:") + (directive ? QStringLiteral("#") : QString()) + name);
+    bool stands = word.isValid();
+    if (word.kind == u"method")
+        stands = t.is(i + 1, "(");
+    else if (word.kind == u"before") // a word only before a name or a value: `var x`, not `record = 1`
+        stands = t.kind(i + 1) != Mark || t.is(i + 1, "(") || t.is(i + 1, "{") || t.is(i + 1, ">") || t.is(i + 1, "<") || t.is(i + 1, "@") || t.is(i + 1, "$");
+    else if (word.kind == u"accessor")
+        stands = t.is(i + 1, ";") || t.is(i + 1, "{") || t.is(i + 1, "=>");
+    if (stands) {
+        WordDoc out;
+        out.text = joined({fence(lang, word.signature), word.text, word.of.isEmpty() ? QString() : QStringLiteral("*Since %1.*").arg(word.of)});
+        out.source = basic ? QStringLiteral("Visual Basic") : QStringLiteral("C#");
+        return out;
+    }
+    // a name the file gives something of its own
+    // (Dim x As Type = value: the type)
+    const bool given = t.is(i + 1, "=") && !t.is(i + 2, "=") && !(basic && same(t, i - 1, "As", true));
+    if (ownType(t, name, basic) || given)
+        return WordDoc();
+    Entry e = typeOf(name);
+    if (!e.isValid() && (t.is(i - 1, "[") || t.is(i - 1, "<") || t.is(i - 1, ",")))
+        e = typeOf(name + QStringLiteral("Attribute"));
+    // MsgBox, Mid, vbCrLf: the members of its modules need no prefix
+    if (basic && !e.isValid() && declaredType(t, name, true).isEmpty()) {
+        for (const char *module : {"Interaction", "Strings", "Constants", "Information", "Conversion", "DateAndTime", "VBMath", "Financial", "FileSystem"}) {
+            e = net->one(QLatin1String(module) + u'.' + name);
+            if (e.isValid())
+                break;
+        }
+    }
+    // (public Color Color: the second is a member's name)
+    if (!e.isValid() || (!basic && t.isName(i - 1) && t.at(i - 1) == name))
+        return WordDoc();
+    return shown(e);
+}
+
 } // namespace
 
 WordDoc wordDoc(const WordQuery &q)
@@ -898,7 +1146,8 @@ WordDoc wordDoc(const WordQuery &q)
     const bool rust = q.languageId == QLatin1String("rust");
     const bool cLike = q.languageId == QLatin1String("c") || q.languageId == QLatin1String("cpp") || q.languageId == QLatin1String("java");
     const Tongue *other = tongue(q.languageId);
-    if (!js && !qml && !python && !rust && !cLike && !other)
+    const bool net = q.languageId == QLatin1String("csharp") || q.languageId == QLatin1String("vb");
+    if (!js && !qml && !python && !rust && !cLike && !other && !net)
         return out;
 
     const Text text(q.text, q.languageId);
@@ -916,6 +1165,8 @@ WordDoc wordDoc(const WordQuery &q)
         return Qml(q, text).word(i);
     if (python)
         return pythonWord(q, text, i);
+    if (net)
+        return netWord(q, text, i, q.languageId == QLatin1String("vb"));
     if (other)
         return tongueWord(q, *other, text, i);
     // a member or a path's part is never the keyword or the primitive

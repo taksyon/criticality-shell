@@ -225,6 +225,227 @@
    }
   }
  },
+ "csharp": {
+  "server": "csharp-ls 0.30.0.0",
+  "words": {
+   "Add": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nvoid List<int>.Add(int item)\n```\n\nAdds an object to the end of the ``System.Collections.Generic.List`1``.\n\nParameters:\n- ``item``: The object to be added to the end of the ``System.Collections.Generic.List`1``. The value can be ``null`` for reference types."
+    },
+    "range": {
+     "end": {
+      "character": 16,
+      "line": 13
+     },
+     "start": {
+      "character": 13,
+      "line": 13
+     }
+    }
+   },
+   "AppendLine": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nStringBuilder StringBuilder.AppendLine(string? value)\n```\n\nAppends a copy of the specified string followed by the default line terminator to the end of the current ``System.Text.StringBuilder`` object.\n\nParameters:\n- ``value``: The string to append.\n\nReturns: A reference to this instance after the append operation has completed.\n\nExceptions:\n- ``System.ArgumentOutOfRangeException``: Enlarging the value of this instance would exceed ``System.Text.StringBuilder.MaxCapacity``."
+    },
+    "range": {
+     "end": {
+      "character": 23,
+      "line": 19
+     },
+     "start": {
+      "character": 13,
+      "line": 19
+     }
+    }
+   },
+   "Console": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nConsole\n```\n\nRepresents the standard input, output, and error streams for console applications. This class cannot be inherited."
+    },
+    "range": {
+     "end": {
+      "character": 19,
+      "line": 16
+     },
+     "start": {
+      "character": 12,
+      "line": 16
+     }
+    }
+   },
+   "Count": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nint List<int>.Count\n```\n\nGets the number of elements contained in the ``System.Collections.Generic.List`1``.\n\nReturns: The number of elements contained in the ``System.Collections.Generic.List`1``."
+    },
+    "range": {
+     "end": {
+      "character": 31,
+      "line": 23
+     },
+     "start": {
+      "character": 26,
+      "line": 23
+     }
+    }
+   },
+   "Delay": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nTask Task.Delay(int millisecondsDelay)\n```\n\nCreates a task that completes after a specified number of milliseconds.\n\nParameters:\n- ``millisecondsDelay``: The number of milliseconds to wait before completing the returned task, or -1 to wait indefinitely.\n\nReturns: A task that represents the time delay.\n\nExceptions:\n- ``System.ArgumentOutOfRangeException``: The ``millisecondsDelay`` argument is less than -1."
+    },
+    "range": {
+     "end": {
+      "character": 24,
+      "line": 20
+     },
+     "start": {
+      "character": 19,
+      "line": 20
+     }
+    }
+   },
+   "Join": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nstring string.Join<int>(string? separator, IEnumerable<int> values)\n```\n\nConcatenates the members of a collection, using the specified separator between each member.\n\nParameters:\n- ``separator``: The string to use as a separator. ``separator`` is included in the returned string only if ``values`` has more than one element.\n- ``values``: A collection that contains the objects to concatenate.\n\nReturns: A string that consists of the elements of ``values`` delimited by the ``separator`` string. -or- ``System.String.Empty`` if ``values`` has no elements.\n\nExceptions:\n- ``System.ArgumentNullException``: ``values`` is ``null``.\n- ``System.OutOfMemoryException``: The length of the resulting string overflows the maximum allowed length (Int32.MaxValue).\n\nTypes:\n- ``T``: The type of the members of ``values``."
+    },
+    "range": {
+     "end": {
+      "character": 45,
+      "line": 22
+     },
+     "start": {
+      "character": 41,
+      "line": 22
+     }
+    }
+   },
+   "List@new": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nList<int>.List()\n```\n\nInitializes a new instance of the ``System.Collections.Generic.List`1`` class that is empty and has the default initial capacity."
+    },
+    "range": {
+     "end": {
+      "character": 27,
+      "line": 12
+     },
+     "start": {
+      "character": 23,
+      "line": 12
+     }
+    }
+   },
+   "Max": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nint Math.Max(int val1, int val2)\n```\n\nReturns the larger of two 32-bit signed integers.\n\nParameters:\n- ``val1``: The first of two 32-bit signed integers to compare.\n- ``val2``: The second of two 32-bit signed integers to compare.\n\nReturns: Parameter ``val1`` or ``val2``, whichever is larger."
+    },
+    "range": {
+     "end": {
+      "character": 48,
+      "line": 16
+     },
+     "start": {
+      "character": 45,
+      "line": 16
+     }
+    }
+   },
+   "StringBuilder": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nStringBuilder\n```\n\nRepresents a mutable string of characters. This class cannot be inherited."
+    },
+    "range": {
+     "end": {
+      "character": 21,
+      "line": 18
+     },
+     "start": {
+      "character": 8,
+      "line": 18
+     }
+    }
+   },
+   "Task@Main": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nTask\n```\n\nRepresents an asynchronous operation."
+    },
+    "range": {
+     "end": {
+      "character": 18,
+      "line": 20
+     },
+     "start": {
+      "character": 14,
+      "line": 20
+     }
+    }
+   },
+   "WriteLine": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nvoid Console.WriteLine(string? value)\n```\n\nWrites the specified string value, followed by the current line terminator, to the standard output stream.\n\nParameters:\n- ``value``: The value to write.\n\nExceptions:\n- ``System.IO.IOException``: An I/O error occurred."
+    },
+    "range": {
+     "end": {
+      "character": 29,
+      "line": 16
+     },
+     "start": {
+      "character": 20,
+      "line": 16
+     }
+    }
+   },
+   "async": null,
+   "await": null,
+   "foreach@list": null,
+   "namespace": null,
+   "null": null,
+   "record": null,
+   "sealed": null,
+   "string@args": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nstring\n```\n\nRepresents text as a sequence of UTF-16 code units."
+    },
+    "range": {
+     "end": {
+      "character": 14,
+      "line": 21
+     },
+     "start": {
+      "character": 8,
+      "line": 21
+     }
+    }
+   },
+   "using": null,
+   "var": {
+    "contents": {
+     "kind": "markdown",
+     "value": "```csharp\nList<int>?\n```\n\nRepresents a strongly typed list of objects that can be accessed by index. Provides methods to search, sort, and manipulate lists.\n\nTypes:\n- ``T``: The type of elements in the list."
+    },
+    "range": {
+     "end": {
+      "character": 11,
+      "line": 12
+     },
+     "start": {
+      "character": 8,
+      "line": 12
+     }
+    }
+   }
+  }
+ },
  "go": {
   "server": "gopls v0.24.0",
   "words": {

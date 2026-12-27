@@ -49,6 +49,8 @@ public:
         m_go = languageId == QLatin1String("go");
         m_cmake = languageId == QLatin1String("cmake");
         m_sql = languageId == QLatin1String("sql");
+        m_sharp = languageId == QLatin1String("csharp");
+        m_basic = languageId == QLatin1String("vb");
         if (languageId == QLatin1String("shellscript"))
             shell(0, text.size(), QChar());
         else
@@ -162,6 +164,12 @@ private:
         const QChar c = m_text.at(i);
         const QChar next = i + 1 < n ? m_text.at(i + 1) : QChar();
         const bool hash = m_python || m_nix || m_cmake, dashes = m_lua || m_sql;
+        if (m_basic) {
+            if (c != u'\'')
+                return -1;
+            const qsizetype end = m_text.indexOf(u'\n', i);
+            return end < 0 ? n : std::min(end, n);
+        }
         if (m_cmake && c == u'#') {
             if (const qsizetype end = longBracket(i + 1); end >= 0)
                 return std::min(end, n);
@@ -220,6 +228,66 @@ private:
             }
         }
         i = std::min(i + (indented ? 2 : 1), n);
+        add(String, std::min(from, i), i);
+        return i;
+    }
+
+    // C#'s and Visual Basic's strings, with what stands before the quote:
+    // "..", @"..", $"..{code}..", and C#'s raw ones (three quotes or more)
+    qsizetype netString(qsizetype i, qsizetype n)
+    {
+        qsizetype from = i;
+        int holes = 0;
+        bool verbatim = m_basic;
+        for (; i < n && (m_text.at(i) == u'$' || m_text.at(i) == u'@'); ++i) {
+            holes += m_text.at(i) == u'$';
+            verbatim = verbatim || m_text.at(i) == u'@';
+        }
+        qsizetype quotes = 0;
+        while (i + quotes < n && m_text.at(i + quotes) == u'"')
+            ++quotes;
+        if (quotes == 0) {
+            add(Mark, from, i);
+            return i;
+        }
+        const bool raw = m_sharp && quotes >= 3;
+        const QString close(raw ? quotes : 1, u'"');
+        i += close.size();
+        while (i < n) {
+            const QChar c = m_text.at(i);
+            const QChar next = i + 1 < n ? m_text.at(i + 1) : QChar();
+            if (c == u'"' && raw) {
+                if (QStringView(m_text).mid(i, close.size()) == close)
+                    break;
+                ++i;
+            } else if (c == u'"') {
+                if (!verbatim || next != u'"')
+                    break;
+                i += 2;
+            } else if (c == u'\\' && !verbatim && !raw) {
+                i += 2;
+            } else if (c == u'\n' && !verbatim && !raw) {
+                // (one never closed)
+                add(String, from, i);
+                return i;
+            } else if (c == u'{' && holes == 1 && next == u'{') {
+                i += 2;
+            } else if (c == u'{' && holes == 1 && m_depth < MaxDepth) {
+                add(String, from, i);
+                add(Mark, i, i + 1);
+                ++m_depth;
+                i = scan(i + 1, n, true);
+                --m_depth;
+                from = i;
+                if (i < n) {
+                    add(Mark, i, i + 1);
+                    from = ++i;
+                }
+            } else {
+                ++i;
+            }
+        }
+        i = std::min(i + close.size(), n);
         add(String, std::min(from, i), i);
         return i;
     }
@@ -449,6 +517,10 @@ private:
                     continue;
                 }
             }
+            if ((m_sharp || m_basic) && (c == u'"' || ((c == u'$' || c == u'@') && (next == u'"' || next == u'$' || next == u'@')))) {
+                i = netString(i, n);
+                continue;
+            }
             // (SQL's "name" and `name` are names, never its words)
             if ((m_go && c == u'`') || (m_sql && (c == u'\'' || c == u'"' || c == u'`'))) {
                 const qsizetype to = std::min(raw(i, c), n);
@@ -496,7 +568,7 @@ private:
                     continue;
                 }
             }
-            const bool noDollar = m_nix || m_lua || m_go || m_cmake || m_sql;
+            const bool noDollar = m_nix || m_lua || m_go || m_cmake || m_sql || m_sharp || m_basic;
             if (nameStart(c) && !(noDollar && c == u'$')) {
                 qsizetype k = i + 1;
                 while (k < n && (nameChar(m_text.at(k)) || (m_nix && (m_text.at(k) == u'-' || m_text.at(k) == u'\''))))
@@ -536,7 +608,7 @@ private:
     QString m_lang;
     bool m_python = false;
     bool m_js = false;
-    bool m_nix = false, m_lua = false, m_go = false, m_cmake = false, m_sql = false;
+    bool m_nix = false, m_lua = false, m_go = false, m_cmake = false, m_sql = false, m_sharp = false, m_basic = false;
     // ${ } in ${ } in ...: no deeper than this
     static constexpr int MaxDepth = 64;
     int m_depth = 0;

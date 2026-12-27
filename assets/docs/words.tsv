@@ -1,7 +1,8 @@
 # assets/docs/words.tsv
 # Written by hand, the shell's own (GPL-3.0-only): the keywords and constants the
 # language servers say nothing about. A line: languages:word, value, the version that
-# has it (or nothing), how it is written, what it does.
+# has it (or nothing), how it is written, what it does. In place of value: method (only
+# with a ( after it), before (C#: only with something it can stand before), accessor.
 c,cpp:if	value		if (condition) statement else statement	Runs one statement when the condition is true and, with `else`, another when it is not.
 cpp:constexpr	value	C++11	constexpr int n = 4;	The value or the function's result can be worked out while compiling. A `constexpr` variable is a constant; a `constexpr` function may be used in constant expressions when its arguments are constants.
 cpp:consteval	value	C++20	consteval int f(int n);	A function every call of which is worked out while compiling.
@@ -765,3 +766,252 @@ sql:REPLACE	method		REPLACE(text, from, to)	The text with every `from` replaced.
 sql:ROUND	method		ROUND(number, decimals)	The number rounded.
 sql:ABS	method		ABS(number)	The number without its sign.
 sql:NOW	method		NOW()	The current date and time. In PostgreSQL, that at which the transaction began. SQLite has `datetime('now')`.
+cs:abstract	value		abstract class Name { abstract void F(); }	A class that cannot be made by itself, or a member with no body that a class made from it must write.
+cs:as	value		value as Type	The value as another type, or `null` when it is not of it. A cast, `(Type)value`, throws instead.
+cs:base	value		base.Member\nName() : base(argument)	The members of the class this one is made from, or its constructor.
+cs:bool	value		bool	`true` or `false`: `System.Boolean`.
+cs:break	value		break;	Leaves the innermost loop or `switch`.
+cs:byte	value		byte	An unsigned 8-bit integer, 0 to 255: `System.Byte`.
+cs:case	value		case pattern:	One branch of a `switch`. It must end in `break`, `return`, `throw` or the like: it does not run on into the next.
+cs:catch	value		catch (Exception e) when (condition) { }	Handles an exception of this type thrown in the `try`. With `when`, only if the condition is true. `throw;` inside passes it on with its stack trace.
+cs:char	value		char	A UTF-16 code unit, 16 bits: `System.Char`. Some characters take two.
+cs:checked	value		checked(expression)	Integer arithmetic that throws an `OverflowException` when the result does not fit.
+cs:class	value		class Name : Base, IInterface { }	A reference type: variables hold a reference to one object, and assigning does not copy it.
+cs:const	value		const int N = 4;	A value fixed while compiling and copied into the code that uses it. `static readonly` is for values made at run time.
+cs:continue	value		continue;	Goes on to the next turn of the loop.
+cs:decimal	value		decimal	A 128-bit decimal number of 28 to 29 digits, for money: `System.Decimal`. Written `1.5m`.
+cs:default	value		default:\ndefault(T)	The branch of a `switch` when no other fits, or the zero value of a type: `null`, `0`, `false`.
+cs:delegate	value		delegate int Name(int a);	A type for references to methods with these parameters and result. `Func<>` and `Action<>` are ready-made ones.
+cs:do	value		do { } while (condition);	Loops while the condition is true, tested after each turn, so the body runs at least once.
+cs:double	value		double	A 64-bit floating-point number: `System.Double`. What `1.5` is.
+cs:else	value		if (condition) { } else { }	What runs when the `if` before it was false.
+cs:enum	value		enum Name { A, B = 4 }	A type of named integer constants, from 0 unless set. With `[Flags]` they are bits to be joined with `|`.
+cs:event	value		event EventHandler Name;	A delegate that others can only add to (`+=`) and take from (`-=`). Only its own class raises it.
+cs:explicit	value		static explicit operator T(U value)	A conversion that must be asked for with a cast.
+cs:extern	value		static extern int F();	A method written elsewhere, such as in a native library named by `[DllImport]`.
+cs:false	value		false	The boolean false.
+cs:finally	value		try { } finally { }	Runs after the `try` however it ends: normally, by `return` or by an exception.
+cs:fixed	value		fixed (byte* p = array) { }	Holds an object in place, so that the garbage collector does not move it while a pointer is on it.
+cs:float	value		float	A 32-bit floating-point number: `System.Single`. Written `1.5f`.
+cs:for	value		for (int i = 0; i < n; i++) { }	Loops while the condition is true, running the last part after each turn.
+cs:foreach	value		foreach (var item in items) { }	Runs the body once for each item of anything that can be enumerated. The collection must not be changed meanwhile.
+cs:goto	value		goto label;\ngoto case value;	Jumps to a label, or to another `case` of a `switch`.
+cs:if	value		if (condition) { } else { }	Runs the body when the condition is true. It must be a `bool`.
+cs:implicit	value		static implicit operator T(U value)	A conversion made without being asked for.
+cs:in	value		foreach (var item in items)\nvoid F(in T value)	Comes before what a `foreach` goes over. On a parameter: passed by reference and not to be changed. On a type parameter: only taken in (contravariant).
+cs:int	value		int	A signed 32-bit integer: `System.Int32`. Overflow goes round unless `checked`.
+cs:interface	value		interface IName { void F(); }	Members a class or struct promises to have. It may implement any number of them.
+cs:internal	value		internal	Seen only within the same assembly (project). What a type is unless it says otherwise.
+cs:is	value		value is Type name\nvalue is not null	Tests a value against a type or pattern, and may name the result.
+cs:lock	value		lock (gate) { }	One thread at a time in the body, for the same object. An `await` is not allowed inside.
+cs:long	value		long	A signed 64-bit integer: `System.Int64`.
+cs:namespace	value		namespace Name;\nnamespace Name { }	The names the types in it are under. With a semicolon it is for the whole file.
+cs:new	value		new Type(arguments) { Property = value }\nnew()	Makes an object; `new()` takes the type from where it goes. On a member, hides one of the base class.
+cs:null	value		null	No object. `?.` and `??` deal with it: `a?.B ?? c`.
+cs:object	value		object	What every type is made from: `System.Object`. A value type put in one is boxed (copied to the heap).
+cs:operator	value		static T operator +(T a, T b)	Says what an operator does for a type.
+cs:out	value		bool TryGet(string key, out int value)	A parameter the method must set. Called as `TryGet(k, out var v)`. On a type parameter: only given out (covariant).
+cs:override	value		override void F()	Replaces a `virtual` or `abstract` member of the base class.
+cs:params	value		void F(params int[] values)	Lets the last parameter take any number of arguments.
+cs:private	value		private	Seen only within the type. What a member is unless it says otherwise.
+cs:protected	value		protected	Seen within the type and those made from it.
+cs:public	value		public	Seen everywhere.
+cs:readonly	value		readonly int x;\nreadonly struct Name	A field set only where it is declared or in a constructor, or a struct whose members do not change it.
+cs:ref	value		void F(ref int value)	Passes a variable itself, not its value: what the method does to it, the caller sees. Written at the call too. A `ref struct` lives only on the stack.
+cs:return	value		return value;	Leaves the method and gives the value to its caller.
+cs:sbyte	value		sbyte	A signed 8-bit integer, -128 to 127: `System.SByte`.
+cs:sealed	value		sealed class Name	A class no other can be made from, or an override that cannot be overridden again.
+cs:short	value		short	A signed 16-bit integer: `System.Int16`.
+cs:sizeof	value		sizeof(int)	The size of a value type in bytes.
+cs:stackalloc	value		Span<int> s = stackalloc int[16];	Memory on the stack, gone when the method returns.
+cs:static	value		static	Belongs to the type, not to an object of it. A static class holds only such members.
+cs:string	value		string	Text that cannot be changed, in UTF-16: `System.String`. `$"{x}"` puts values in, `@"..."` leaves backslashes alone, `"""` begins raw text.
+cs:struct	value		struct Name { }	A value type: assigning or passing it copies it.
+cs:switch	value		switch (value) { case 1: break; default: break; }\nvalue switch { 1 => a, _ => b }	Picks a branch by the value, or, written after the value, gives the result of the pattern that fits.
+cs:this	value		this	The object the member was called on. On a static method's first parameter, makes it an extension method.
+cs:throw	value		throw new Exception(message);\nthrow;	Throws an exception. Alone, in a `catch`, passes the same one on.
+cs:true	value		true	The boolean true.
+cs:try	value		try { } catch (Exception e) { } finally { }	Runs code whose exceptions are handled by the `catch` after it.
+cs:typeof	value		typeof(T)	The `System.Type` of a type named in the code. For an object's, `value.GetType()`.
+cs:uint	value		uint	An unsigned 32-bit integer: `System.UInt32`.
+cs:ulong	value		ulong	An unsigned 64-bit integer: `System.UInt64`.
+cs:unchecked	value		unchecked(expression)	Integer arithmetic that goes round when the result does not fit.
+cs:unsafe	value		unsafe { }	Allows pointers. The project must allow it too.
+cs:ushort	value		ushort	An unsigned 16-bit integer: `System.UInt16`.
+cs:using	value		using Namespace;\nusing var file = File.OpenRead(path);	Brings in a namespace's types (`global using`: for the whole project). Before a variable, disposes of it at the end of the block.
+cs:virtual	value		virtual void F() { }	A member that a class made from this one may `override`.
+cs:void	value		void F()	The method gives no value.
+cs:volatile	value		volatile bool stop;	A field whose reads and writes are not moved about, as other threads change it. It makes nothing atomic.
+cs:while	value		while (condition) { }	Loops while the condition is true, tested before each turn.
+cs:var	before	C# 3	var name = value;	A local variable whose type is that of the value. The type is fixed all the same.
+cs:dynamic	before	C# 4	dynamic value	A value whose members are looked up at run time, not checked while compiling.
+cs:async	before	C# 5	async Task<T> F() { }	A method that can `await`. It returns a `Task`; `async void` is for event handlers alone, as nobody can wait for it or catch what it throws.
+cs:await	before	C# 5	await task	Gives the thread back until the task is done, then goes on with its result, or throws its exception.
+cs:record	before	C# 9	record Name(int A, string B);	A type compared by its values, with properties made from its parameters and copies by `with`. `record struct` is a value type.
+cs:partial	before		partial class Name { }	A type, or member, whose parts are written in several places.
+cs:required	before	C# 11	required string Name { get; init; }	A property that must be set where the object is made.
+cs:file	before	C# 11	file class Name { }	A type seen only in this file.
+cs:scoped	before	C# 11	scoped Span<int> s	A reference that must not leave the method.
+cs:global	before	C# 10	global using Namespace;	A `using` for every file of the project.
+cs:yield	before	C# 2	yield return value;\nyield break;	Gives the next item of an iterator, which goes on from here when the one after is asked for.
+cs:when	before	C# 6	case Type x when condition:	A further condition on a `case` or a `catch`.
+cs:where	before		where T : class, new()\nwhere condition	What a type parameter must be, or in a query the items to keep.
+cs:with	before	C# 9	value with { Property = x }	A copy of a record or struct with some properties changed.
+cs:and	before	C# 9	is > 0 and < 10	A pattern that fits when both do.
+cs:or	before	C# 9	is 1 or 2	A pattern that fits when either does.
+cs:not	before	C# 9	is not null	A pattern that fits when the one after it does not.
+cs:from	before	C# 3	from item in items where condition select value	Begins a query. It is another way to write `Where`, `Select` and the other LINQ methods.
+cs:select	before	C# 3	select value	What a query gives for each item.
+cs:join	before	C# 3	join b in bs on a.Id equals b.AId	Pairs the items of two sources in a query.
+cs:orderby	before	C# 3	orderby key descending	Sorts the items of a query.
+cs:group	before	C# 3	group item by key	Gathers the items of a query under their keys.
+cs:let	before	C# 3	let name = value	Names a value within a query.
+cs:nameof	method	C# 6	nameof(member)	A name as a string, which follows when it is renamed.
+cs:get	accessor		int X { get; set; }	Reads a property. Alone (`get;`) the compiler keeps the value.
+cs:set	accessor		int X { get; set; }	Writes a property. The new value is called `value`.
+cs:init	accessor	C# 9	int X { get; init; }	Sets a property only while the object is being made.
+cs:add	accessor		event EventHandler E { add { } remove { } }	What happens at `+=` on an event.
+cs:remove	accessor		event EventHandler E { add { } remove { } }	What happens at `-=` on an event.
+cs:#if	value		#if DEBUG ... #elif ... #else ... #endif	Compiles the lines only when the symbol is defined.
+cs:#elif	value		#elif SYMBOL	Another condition of an `#if`.
+cs:#else	value		#else	The lines to compile when no condition before was true.
+cs:#endif	value		#endif	Ends an `#if`.
+cs:#region	value		#region name ... #endregion	Lines an editor can fold. It does nothing else.
+cs:#endregion	value		#endregion	Ends a `#region`.
+cs:#nullable	value	C# 8	#nullable enable	Turns the warnings about `null` on or off from here on.
+cs:#pragma	value		#pragma warning disable CS0168	Tells the compiler something, mostly which warnings to leave out.
+vb:addhandler	value		AddHandler obj.Event, AddressOf Method	Has a method called each time an event is raised. `RemoveHandler` undoes it.
+vb:removehandler	value		RemoveHandler obj.Event, AddressOf Method	Stops a method from being called for an event.
+vb:addressof	value		AddressOf Method	A delegate for a method: the method itself, not what it returns.
+vb:and	value		a And b	True when both are. Both sides are always worked out: `AndAlso` stops at the first that is false. On integers, joins their bits.
+vb:andalso	value		a AndAlso b	True when both are. The second is not worked out when the first is false.
+vb:or	value		a Or b	True when either is. Both sides are always worked out: `OrElse` stops at the first that is true. On integers, joins their bits.
+vb:orelse	value		a OrElse b	True when either is. The second is not worked out when the first is true.
+vb:xor	value		a Xor b	True when one is and the other is not.
+vb:not	value		Not a	The opposite of a boolean, or an integer with its bits turned round.
+vb:as	value		Dim name As Type	Says the type of a variable, parameter or result. `As New Type` makes the object too.
+vb:async	value		Async Function F() As Task(Of T)	A method that can `Await`. `Async Sub` is for event handlers alone.
+vb:await	value		Await task	Gives the thread back until the task is done, then goes on with its result.
+vb:boolean	value		Boolean	`True` or `False`. As a number, `True` is -1.
+vb:byref	value		Sub F(ByRef x As Integer)	Passes the variable itself: what the method does to it, the caller sees.
+vb:byval	value		Sub F(ByVal x As Integer)	Passes the value, which is what happens with nothing written.
+vb:byte	value		Byte	An unsigned 8-bit integer, 0 to 255.
+vb:sbyte	value		SByte	A signed 8-bit integer, -128 to 127.
+vb:short	value		Short	A signed 16-bit integer.
+vb:ushort	value		UShort	An unsigned 16-bit integer.
+vb:integer	value		Integer	A signed 32-bit integer. Overflow throws an exception.
+vb:uinteger	value		UInteger	An unsigned 32-bit integer.
+vb:long	value		Long	A signed 64-bit integer.
+vb:ulong	value		ULong	An unsigned 64-bit integer.
+vb:single	value		Single	A 32-bit floating-point number.
+vb:double	value		Double	A 64-bit floating-point number.
+vb:decimal	value		Decimal	A 128-bit decimal number of 28 to 29 digits, for money.
+vb:char	value		Char	One UTF-16 character, written `"a"c`.
+vb:string	value		String	Text that cannot be changed. `&` joins two, `""` inside one is a quote, `$"{x}"` puts values in.
+vb:date	value		Date	A date and time: `System.DateTime`. Written `#12/31/2026#`, month first.
+vb:object	value		Object	What every type is made from. With `Option Strict Off` its members are looked up at run time.
+vb:call	value		Call Method()	Calls a method. The word is not needed.
+vb:case	value		Case 1, 2 To 5, Is > 9	One branch of a `Select Case`: values, ranges or comparisons. `Case Else` takes the rest. It does not run on into the next.
+vb:catch	value		Catch ex As Exception When condition	Handles an exception of this type thrown in the `Try`.
+vb:class	value		Class Name ... End Class	A reference type: variables hold a reference to one object.
+vb:const	value		Const N As Integer = 4	A value fixed while compiling.
+vb:continue	value		Continue For	Goes on to the next turn of the loop named: `For`, `Do` or `While`.
+vb:ctype	value		CType(value, Type)	Converts a value to a type, or throws when it cannot.
+vb:directcast	value		DirectCast(value, Type)	The value as a type it already is, with no conversion. Throws when it is not.
+vb:trycast	value		TryCast(value, Type)	The value as a type, or `Nothing` when it is not of it.
+vb:cint	value		CInt(value)	Converts to `Integer`. Halves go to the nearest even number: `CInt(2.5)` is 2.
+vb:clng	value		CLng(value)	Converts to `Long`. Halves go to the nearest even number.
+vb:cdbl	value		CDbl(value)	Converts to `Double`.
+vb:csng	value		CSng(value)	Converts to `Single`.
+vb:cdec	value		CDec(value)	Converts to `Decimal`.
+vb:cstr	value		CStr(value)	Converts to `String`.
+vb:cbool	value		CBool(value)	Converts to `Boolean`: any number but 0 is `True`.
+vb:cdate	value		CDate(value)	Converts to `Date`, read by the user's own format.
+vb:cchar	value		CChar(value)	The first character of a string.
+vb:cbyte	value		CByte(value)	Converts to `Byte`.
+vb:cobj	value		CObj(value)	Converts to `Object`.
+vb:delegate	value		Delegate Function Name(a As Integer) As Integer	A type for references to methods with these parameters.
+vb:dim	value		Dim name As Type = value	Declares a variable. With no type it takes the value's (`Option Infer`). `Dim a(4)` is an array of five: 4 is the last index.
+vb:redim	value		ReDim Preserve array(n)	Makes an array anew with another size. With `Preserve` it keeps what was in it.
+vb:do	value		Do While condition ... Loop\nDo ... Loop Until condition	Loops while, or until, a condition is true, tested at the top or the bottom.
+vb:loop	value		Do ... Loop Until condition	Ends a `Do`.
+vb:each	value		For Each item As Type In items ... Next	Goes over every item of a collection.
+vb:if	value		If condition Then ... ElseIf condition Then ... Else ... End If\nIf(condition, a, b)	Runs the first part whose condition is true. Written as a function, one of two values, or `If(a, b)`: `b` when `a` is `Nothing`.
+vb:then	value		If condition Then	Ends the condition of an `If`. With a statement on the same line, no `End If` is needed.
+vb:else	value		Else	What runs when no condition before was true.
+vb:elseif	value		ElseIf condition Then	Another condition, tried when those before were false.
+vb:end	value		End If, End Sub, End Class ...	Closes the block it names. `End` alone stops the program at once.
+vb:enum	value		Enum Name ... End Enum	A type of named integer constants, from 0 unless set.
+vb:event	value		Event Name(sender As Object, e As EventArgs)	Something others can be told of. Raised with `RaiseEvent`.
+vb:raiseevent	value		RaiseEvent Name(Me, EventArgs.Empty)	Calls all that listen to an event. It does no harm when there are none.
+vb:exit	value		Exit For	Leaves the block named: `For`, `Do`, `While`, `Select`, `Sub`, `Function` or `Try`.
+vb:false	value		False	The boolean false.
+vb:true	value		True	The boolean true. As a number, -1.
+vb:finally	value		Finally	Runs after the `Try` however it ends.
+vb:for	value		For i As Integer = 0 To 9 Step 1 ... Next\nFor Each item In items ... Next	Counts from one number to another, both included, or goes over a collection.
+vb:to	value		For i = 0 To 9\nCase 1 To 5	Comes before the last number, which is included.
+vb:step	value		For i = 10 To 0 Step -1	How much a `For` counts by. 1 unless said.
+vb:next	value		Next	Ends a `For`.
+vb:friend	value		Friend	Seen only within the same assembly (project). What a type is unless it says otherwise.
+vb:function	value		Function Name(a As Integer) As Integer ... End Function	A method that gives a value, by `Return`. `Function(x) x + 1` is a lambda.
+vb:sub	value		Sub Name(a As Integer) ... End Sub	A method that gives no value. `Sub New` is the constructor, `Sub(x) ...` a lambda.
+vb:get	value		Get ... End Get	Reads a property.
+vb:set	value		Set(value As Type) ... End Set	Writes a property.
+vb:gettype	value		GetType(Type)	The `System.Type` of a type named in the code. For an object's, `value.GetType()`.
+vb:goto	value		GoTo label	Jumps to a label in the same method.
+vb:handles	value		Sub Name(...) Handles Button1.Click	Has the method called for an event of a variable declared `WithEvents`.
+vb:withevents	value		WithEvents name As Type	A variable whose events methods can take with `Handles`.
+vb:implements	value		Implements IName\nSub F() Implements IName.F	Says that a class has an interface, and on a member which one of it this is.
+vb:imports	value		Imports Namespace	Brings in a namespace's types, so that they need no prefix.
+vb:in	value		For Each item In items	Comes before what is gone over.
+vb:inherits	value		Inherits Base	The class this one is made from. The first line of the class.
+vb:interface	value		Interface IName ... End Interface	Members a class promises to have.
+vb:is	value		a Is b\na Is Nothing	True when both are the same object. `=` compares values.
+vb:isnot	value		a IsNot Nothing	True when the two are not the same object.
+vb:iterator	value		Iterator Function F() As IEnumerable(Of T)	A method that gives its items one at a time with `Yield`.
+vb:like	value		text Like "a*#"	Compares text with a pattern: `*` any run, `?` one character, `#` a digit, `[a-z]` one of these.
+vb:me	value		Me	The object the member was called on.
+vb:mybase	value		MyBase.Member	The members of the class this one is made from.
+vb:myclass	value		MyClass.Member	This class's own member, even where a class made from it overrides it.
+vb:mod	value		a Mod b	What is left after dividing. It has the sign of `a`.
+vb:module	value		Module Name ... End Module	A class whose members are all shared and can be used without its name.
+vb:mustinherit	value		MustInherit Class Name	A class that cannot be made by itself, only inherited.
+vb:mustoverride	value		MustOverride Sub F()	A member with no body that a class made from this one must write.
+vb:namespace	value		Namespace Name ... End Namespace	The names the types in it are under, after the project's root namespace.
+vb:new	value		New Type(arguments) With {.Property = value}	Makes an object. `Sub New` is a constructor.
+vb:nothing	value		Nothing	No object, or for a value type its zero value. Test with `Is Nothing`.
+vb:notinheritable	value		NotInheritable Class Name	A class no other can be made from.
+vb:of	value		List(Of T)	Comes before the types a generic type or method is used with.
+vb:on	value		On Error GoTo label	The old way to handle errors. `Try` is the newer one.
+vb:option	value		Option Strict On	Rules for the file: `Strict` allows no conversion that may lose something, `Explicit` wants every variable declared, `Infer` takes types from values.
+vb:optional	value		Optional x As Integer = 0	A parameter that may be left out. It needs a default.
+vb:overloads	value		Overloads Sub F()	One of several methods with the same name.
+vb:overridable	value		Overridable Sub F()	A member that a class made from this one may override.
+vb:overrides	value		Overrides Sub F()	Replaces an `Overridable` member of the base class.
+vb:paramarray	value		ParamArray values() As Integer	Lets the last parameter take any number of arguments.
+vb:partial	value		Partial Class Name	A class whose parts are written in several places.
+vb:private	value		Private	Seen only within the type.
+vb:protected	value		Protected	Seen within the type and those made from it.
+vb:public	value		Public	Seen everywhere.
+vb:property	value		Property Name As Type	A value read and written through `Get` and `Set`. In one line the compiler writes both.
+vb:readonly	value		ReadOnly x As Integer	A field set only where it is declared or in the constructor, or a property with no `Set`.
+vb:writeonly	value		WriteOnly Property Name As Type	A property with no `Get`.
+vb:return	value		Return value	Leaves the method and gives the value to its caller.
+vb:select	value		Select Case value ... End Select	Picks a branch by the value. In a query, what it gives for each item.
+vb:shadows	value		Shadows Sub F()	Hides a member of the base class that has the same name.
+vb:shared	value		Shared	Belongs to the class, not to an object of it.
+vb:static	value		Static count As Integer	A local variable that keeps its value between calls. A member of the class itself is `Shared`.
+vb:structure	value		Structure Name ... End Structure	A value type: assigning or passing it copies it.
+vb:synclock	value		SyncLock gate ... End SyncLock	One thread at a time in the block, for the same object.
+vb:throw	value		Throw New Exception(message)\nThrow	Throws an exception. Alone, in a `Catch`, passes the same one on.
+vb:try	value		Try ... Catch ex As Exception ... Finally ... End Try	Runs code whose exceptions are handled by the `Catch` after it.
+vb:typeof	value		TypeOf value Is Type	True when the object is of the type, or one made from it.
+vb:until	value		Do Until condition ... Loop	Loops as long as the condition is false.
+vb:using	value		Using file = IO.File.OpenRead(path) ... End Using	Disposes of the object at the end of the block, however it ends.
+vb:when	value		Catch ex As Exception When condition	A further condition on a `Catch`.
+vb:while	value		While condition ... End While	Loops while the condition is true.
+vb:with	value		With obj ... .Property = value ... End With	Lets the lines in it begin with a dot for the object's members.
+vb:yield	value		Yield value	Gives the next item of an `Iterator`.
+vb:from	value		New List(Of T) From {a, b}\nFrom item In items Where condition Select value	The first items of a new collection, or the beginning of a query.
+vb:where	value		Where condition	The items a query keeps.
+vb:nameof	value		NameOf(member)	A name as a string, which follows when it is renamed.

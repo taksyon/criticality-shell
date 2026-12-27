@@ -6,13 +6,16 @@ own for what a language server says nothing about (plugin/src/worddocs.h).
     tools/gen-docs.py qml QCH_DIR > assets/docs/qml.tsv
     tools/gen-docs.py js TYPESCRIPT_LIB_DIR > assets/docs/js.tsv
     tools/gen-docs.py rust RUST_LIBRARY_DIR > assets/docs/rust.tsv
+    tools/gen-docs.py dotnet DOTNET_REF_DIR > assets/docs/dotnet.tsv
 
 QCH_DIR holds the .qch files of Qt's documentation (the qtqml, qtqmlcore,
 qtqmlmodels, qtqmlworkerscript, qtqmlxmllistmodel, qtquick,
 qtquickcontrols and qtquickdialogs archives of a Qt release).
 TYPESCRIPT_LIB_DIR holds TypeScript's lib.es*.d.ts (nixpkgs: typescript).
 RUST_LIBRARY_DIR is a toolchain's lib/rustlib/src/rust/library (the
-rust-src component).
+rust-src component). DOTNET_REF_DIR is a .NET SDK's
+packs/Microsoft.NETCore.App.Ref/VERSION/ref/netVERSION, which has the
+reference documentation as XML.
 
 Each entry keeps the start of the source's own text (its first paragraphs,
 one short example, a table of values), not the whole page, so the tables
@@ -23,7 +26,8 @@ Output, UTF-8, one line each, after lines of `#`:
     <key>\\t<kind>\\t<of>\\t<signature>\\t<Markdown>
 key: a name, or owner.name. kind: type, value (a value type, a keyword or a
 constant), property, attached, signal, method, enum. of: for a QML type
-"module:base", for a JavaScript one the type its members are under, else
+"module:base", for a JavaScript one the type its members are under, for a
+.NET one its namespace and, after a colon, how many more forms it has, else
 the version of the language that has it ("" from the start). In signature
 and Markdown a newline is \\n and a backslash \\\\. Markdown of "=" is the line
 before's.
@@ -459,8 +463,187 @@ def rust(folder):
     return out
 
 
+# ---- .NET --------------------------------------------------------------------
+
+# the namespaces whose members are kept; of the others, the types alone
+MEMBERS = """System System.Collections System.Collections.Concurrent System.Collections.Generic
+System.Collections.ObjectModel System.Diagnostics System.Globalization System.IO System.Linq System.Net.Http
+System.Text System.Text.Json System.Text.RegularExpressions System.Threading System.Threading.Tasks
+System.Xml.Linq Microsoft.VisualBasic""".split()
+# the namespaces nobody writes by hand
+LEFT_OUT = re.compile(r"System\.(Reflection\.(Metadata|Emit|PortableExecutable)|Runtime\.(Intrinsics|InteropServices)|Xml\.(Schema|Serialization)|"
+                      r"Security\.AccessControl|ComponentModel\.Design|Data\.SqlTypes|Transactions|Diagnostics\.(Tracing|SymbolStore))\b|"
+                      r"Microsoft\.(Win32\.SafeHandles|VisualBasic\.CompilerServices)|.*\.(Marshalling|JSType|ComTypes)\b")
+# numbers have the same hundred members each: these are the ones used
+NUMBERS = "SByte Byte Int16 UInt16 Int32 UInt32 Int64 UInt64 Int128 UInt128 IntPtr UIntPtr Half Single Double Decimal".split()
+OF_NUMBERS = "Parse TryParse MaxValue MinValue NaN Epsilon PositiveInfinity NegativeInfinity IsNaN IsInfinity IsFinite Round Floor Ceiling Truncate Zero One".split()
+# of these namespaces, the types whose members are kept
+ONLY = {
+    "System.Globalization": "CultureInfo DateTimeStyles NumberStyles NumberFormatInfo DateTimeFormatInfo".split(),
+    "System.Diagnostics": "Process ProcessStartInfo Stopwatch Debug Debugger Trace FileVersionInfo".split(),
+    "System.Text.RegularExpressions": "Regex RegexOptions Match MatchCollection Group GroupCollection Capture".split(),
+}
+OF_ALL = "Equals GetHashCode ToString GetType CompareTo ReferenceEquals GetTypeCode MemberwiseClone Finalize".split()
+
+
+def dotnet_words(node, most):
+    """The words of a summary: references by their short name."""
+    def short(cref):
+        name = cref.partition(":")[2].partition("(")[0]
+        parts = [re.sub(r"`+\d+", "", p) for p in name.split(".")]
+        return ".".join(parts[-2:] if cref[:1] in "MPFE" and parts[-1] != "#ctor" else [p for p in parts if p != "#ctor"][-1:])
+
+    out = []
+
+    def walk(n):
+        if n.tag in ("see", "seealso"):
+            word = n.get("langword") or (short(n.get("cref")) if n.get("cref") else "")
+            out.append("`%s`" % word if word else plain("".join(n.itertext())))
+        elif n.tag in ("paramref", "typeparamref"):
+            out.append("`%s`" % n.get("name"))
+        elif n.tag in ("c", "code"):
+            out.append("`%s`" % " ".join("".join(n.itertext()).replace("`", "").split()))
+        else:
+            out.append(plain(n.text or ""))
+            for child in n:
+                # (a table's heads: Constant, Value)
+                if child.tag == "listheader":
+                    continue
+                walk(child)
+                out.append(plain(child.tail or ""))
+            if n.tag in ("para", "term", "br"):
+                out.append(" ")
+            elif n.tag == "item":
+                out.append(", ")
+
+    def plain(words):
+        return re.sub(r"([\\*_<\[`])", r"\\\1", words)
+
+    if node is None:
+        return ""
+    walk(node)
+    words = " ".join("".join(out).split()).replace(" , ", ", ").rstrip(", ")
+    if len(words) <= most:
+        return words
+    cut = words.rfind(". ", 0, most)
+    return words[:cut + 1] if cut > 40 else words[:words.rfind(" ", 0, most)].rstrip(",;:") + " ..."
+
+
+def dotnet_type(written, outer, inner):
+    """System.Func{`0,System.Boolean}[] as Func<T, Boolean>[]"""
+    def name(m):
+        names = inner if m.group(1) == "``" else outer
+        k = int(m.group(2))
+        return names[k] if k < len(names) else "T"
+
+    out = re.sub(r"(``|`)(\d+)", name, written)
+    out = re.sub(r"[\w.]*\.(\w+)", r"\1", out)
+    out = out.replace("{", "<").replace("}", ">").replace(",", ", ")
+    out = re.sub(r"\[[0:, ]+\]", lambda m: "[%s]" % ("," * m.group(0).count(",")), out)
+    return "ref " + out[:-1] if out.endswith("@") else out
+
+
+def dotnet(folder):
+    import xml.etree.ElementTree as ET
+    members = {}
+    for path in sorted(Path(folder).glob("*.xml")):
+        for m in ET.parse(path).getroot().iter("member"):
+            members.setdefault(m.get("name"), m)
+    types = {n[2:] for n in members if n.startswith("T:")}
+    parameters = {t: [p.get("name") for p in members["T:" + t].findall("typeparam")] for t in types}
+
+    def space(full):
+        at = full
+        while at in types or re.sub(r"`\d+$", "", at) in types:
+            at = at.rpartition(".")[0]
+        return at
+
+    # short name: its forms (Task, Task<TResult>), the plainest first
+    found = {}
+    for full in types:
+        of = space(full)
+        if not of or LEFT_OUT.match(of) or full.endswith("Attribute") and of not in MEMBERS:
+            continue
+        name = re.sub(r"`\d+", "", full.rpartition(".")[2])
+        found.setdefault((MEMBERS.index(of) if of in MEMBERS else 99, of, name), []).append(full)
+    rows, taken = [], set()
+    for (_, of, name), forms in sorted(found.items()):
+        forms.sort(key=lambda f: (len(parameters[f]), f))
+        written = []
+        for f in forms[:3]:
+            p = parameters[f]
+            form = name + ("<%s>" % ", ".join(p) if p else "")
+            if form not in written:
+                written.append(form)
+        doc = dotnet_words(members["T:" + forms[0]].find("summary"), 360)
+        if doc:
+            rows.append((name, "type", of + (":%d" % (len(forms) - 3) if len(forms) > 3 else ""), "\n".join(written), doc))
+    # a member is under its type's short name; of two types of one name
+    # the first namespace's has it
+    owners = {}
+    for (_, of, name), forms in sorted(found.items()):
+        if of in MEMBERS and name in ONLY.get(of, [name]) and name not in taken and not name.endswith(("Exception", "Attribute")):
+            taken.add(name)
+            for f in forms:
+                owners[f] = (of, name)
+    forms = {}
+    for key, m in members.items():
+        head, _, args = key[2:].partition("(")
+        owner, _, name = head.rpartition(".")
+        if key[0] not in "MPFE" or owner not in owners or "#" in name or name.startswith("op_"):
+            continue
+        name, _, arity = name.partition("``")
+        of, short = owners[owner]
+        if short in NUMBERS and name not in OF_NUMBERS or name in OF_ALL and short not in ("Object", "String"):
+            continue
+        forms.setdefault((short, name), []).append((owner, key, args.rpartition(")")[0], m, of))
+    kinds = {"M": "method", "P": "property", "F": "value", "E": "signal"}
+    for (short, name), all_ in sorted(forms.items()):
+        def rank(form):
+            owner, key, args, m, _ = form
+            n = len(m.findall("param"))
+            # the plainest, but WriteLine(value) before WriteLine(); text
+            # before other types
+            return (n == 0 and name.startswith("Write"), n, "System.String" not in args, "ReadOnlySpan" in args, len(args), key)
+
+        owner, key, args, m, of = min(all_, key=rank)
+        outer = parameters[owner]
+        inner = [p.get("name") for p in m.findall("typeparam")]
+        signature = name
+        if key[0] == "M":
+            split = [a for a in re.split(r",(?![^{\[]*[}\]])", args) if a]
+            # (a generic argument within one: split by hand)
+            if len(split) != len(m.findall("param")):
+                split, depth = [""], 0
+                for c in args:
+                    depth += (c in "{[") - (c in "}]")
+                    if c == "," and depth == 0:
+                        split.append("")
+                    else:
+                        split[-1] += c
+            named = ["%s: %s" % (p.get("name"), dotnet_type(a, outer, inner)) for p, a in zip(m.findall("param"), split)]
+            signature += ("<%s>" % ", ".join(inner) if inner else "") + "(" + "; ".join(named) + ")"
+        elif args:
+            signature += "[]"
+        doc = dotnet_words(m.find("summary"), 300)
+        gives = dotnet_words(m.find("returns"), 160) if key[0] == "M" else ""
+        if gives:
+            doc += "\n\nReturns: " + gives
+        if doc:
+            rows.append((short + "." + name, kinds[key[0]], of + (":%d" % (len(all_) - 1) if len(all_) > 1 else ""), signature, doc))
+    version = re.search(r"net(\d+)", Path(folder).name)
+    out = ["# assets/docs/dotnet.tsv",
+           "# Made by tools/gen-docs.py from the reference documentation of .NET %s: Copyright (c) .NET Foundation and" % (version.group(1) if version else ""),
+           "# Contributors, MIT License (README.md here). Excerpts: the start of each text."]
+    before = None
+    for row in rows:
+        out.append(entry(*row[:4], row[4] if row[4] != before else "="))
+        before = row[4]
+    return out
+
+
 def main():
-    makers = {"qml": qml, "js": js, "rust": rust}
+    makers = {"qml": qml, "js": js, "rust": rust, "dotnet": dotnet}
     if len(sys.argv) != 3 or sys.argv[1] not in makers:
         sys.exit(__doc__)
     print("\n".join(makers[sys.argv[1]](sys.argv[2])))

@@ -419,6 +419,11 @@ Hover tidyHover(const QString &given, bool markdown, const QString &languageId)
     }
     if (languageId == u"nix")
         text = fromNil(text);
+    // csharp-ls: ``System.Collections.Generic.List`1``, with how many types
+    // it takes
+    static const QRegularExpression arity(QStringLiteral(R"(``([\w.]+)`+\d+([\w.]*)``)"));
+    if (languageId == u"csharp")
+        text.replace(arity, QStringLiteral("`\\1\\2`"));
     QList<Part> parts = cut(text);
     if (languageId == u"shellscript" && parts.size() == 1 && parts.first().code) {
         const QList<Part> help = fromHelp(parts.first().text);

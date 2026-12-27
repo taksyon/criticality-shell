@@ -57,6 +57,13 @@ const QStringList &strayNames()
         // parent's pom.xml, gradle for its settings, which are code
         QStringLiteral(".mvn"), QStringLiteral("pom.xml"), QStringLiteral("settings.gradle"),
         QStringLiteral("settings.gradle.kts"),
+        // MSBuild takes these from the nearest folder above a project that
+        // has one, and they can run anything; NuGet's say where packages
+        // come from, global.json which SDK runs
+        QStringLiteral("Directory.Build.props"), QStringLiteral("Directory.Build.targets"),
+        QStringLiteral("Directory.Build.rsp"), QStringLiteral("Directory.Packages.props"),
+        QStringLiteral("NuGet.Config"), QStringLiteral("NuGet.config"), QStringLiteral("nuget.config"),
+        QStringLiteral("global.json"),
         // prettier's configs in TypeScript run code as well
         QStringLiteral(".prettierrc.ts"), QStringLiteral(".prettierrc.mts"), QStringLiteral(".prettierrc.cts"),
         QStringLiteral("prettier.config.ts"), QStringLiteral("prettier.config.mts"), QStringLiteral("prettier.config.cts"),

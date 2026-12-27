@@ -383,6 +383,24 @@ def check_a_workspace_manifest_above_holds_a_trusted_folder(rig):
     assert rig.probe("Procedures.servers.trustFor('rust', %s).root" % _js(main)) == os.path.realpath(outer)
 
 
+def check_msbuilds_files_above_hold(rig):
+    """A Directory.Build.props above: MSBuild takes it into every project
+    under it, and a target in it runs what it likes. A C# file's project
+    folder is that of its solution, whatever the solution is called."""
+    def make(path):
+        with open(path, "w") as f:
+            f.write("<Project />\n")
+
+    _stray_case(rig, "above-msbuild", "Directory.Build.props", make, os.remove)
+    outer = os.path.join(rig.home, "trust", "dotnet")
+    os.makedirs(os.path.join(outer, "app"), exist_ok=True)
+    main = os.path.join(outer, "app", "Program.cs")
+    for path in (os.path.join(outer, "Some Name.sln"), os.path.join(outer, "app", "app.csproj"), main):
+        with open(path, "w") as f:
+            f.write("\n")
+    assert rig.probe("Procedures.servers.trustFor('csharp', %s).root" % _js(main)) == os.path.realpath(outer)
+
+
 def check_build_compile_commands_above_holds(rig):
     def make(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)

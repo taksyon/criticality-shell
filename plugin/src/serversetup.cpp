@@ -178,6 +178,23 @@ void jdtlsSetup(const QStringList &argv, const QString &root, ServerSetup &out)
     out.arguments << QStringLiteral("-data") << cache + QStringLiteral("/criticality/jdtls/") + hash;
 }
 
+void csharpSetup(const QString &root, ServerSetup &out)
+{
+    const QDir dir(root);
+    for (const char *kind : {"*.sln", "*.slnx", "*.csproj"}) {
+        const QStringList found = dir.entryList({QLatin1String(kind)}, QDir::Files, QDir::Name);
+        if (!found.isEmpty()) {
+            out.detail = found.first();
+            return;
+        }
+    }
+    // (it looks in the folders below for one: a repository's root)
+    if (QFileInfo::exists(dir.filePath(QStringLiteral(".git"))))
+        return;
+    out.note = QStringLiteral("No .csproj or .sln above this file, and csharp-ls knows only what a project holds. "
+                              "dotnet new console makes one");
+}
+
 } // namespace
 
 QString compileDatabaseDir(const QString &root)
@@ -336,6 +353,8 @@ ServerSetup serverSetup(const QStringList &argv, const QString &root)
         denoSetup(out);
     else if (program == QLatin1String("jdtls"))
         jdtlsSetup(argv, root, out);
+    else if (program == QLatin1String("csharp-ls"))
+        csharpSetup(root, out);
     return out;
 }
 

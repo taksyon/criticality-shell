@@ -10,6 +10,7 @@ at the cursor; the server that is missing is named once."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -242,6 +243,19 @@ OTHERS = {
         [("IF", "if(condition)", "Runs the commands when"), ("AND", "a AND b", "True when both are"), ("foreach@IF", "foreach(item IN LISTS list)", "once for each item"),
          ("STATUS", "message(STATUS", "A line of news"), ("PRIVATE", "PRIVATE", "For the target itself"), ("WIN32", "WIN32", "building for Windows")],
         [("foreach in a", 0), ("if ${n}", 0)]),
+    "csharp": (
+        [("Add", "void List<int>.Add(int item)", "end of the System.Collections.Generic.List."), ("WriteLine", "void Console.WriteLine(string? value)", "standard output stream"),
+         ("var", "List<int>", "strongly typed list")],
+        [("foreach@list", "foreach (var item in items)", "once for each item"), ("record", "record Name(", "Since C# 9"), ("await", "await task", "until the task is done"), ("null", "null", "No object"),
+         ("using", "using Namespace;", "namespace's types"), ("sealed", "sealed class Name", "no other can be made from")],
+        [("foreach and string", 0), ("return {", 0), ("while\")", 0), ("if\")", 0), ("select =", 0)]),
+    "vb": (
+        [],
+        [("Dim", "Dim name As Type", "Declares a variable"), ("Add", "List(Of T).Add(item As T)", "end of the List"), ("WriteLine", "Console.WriteLine(value As String)", "standard output"),
+         ("Max", "Math.Max(val1 As ", "larger of two"), ("if@AppendLine", "If condition Then", "condition is true"), ("AndAlso", "a AndAlso b", "not worked out"), ("Nothing", "Nothing", "No object"),
+         ("MsgBox", "Interaction.MsgBox(Prompt As Object", "dialog box"), ("Mid", "Strings.Mid(str As String, Start As Integer)", "all the characters"), ("vbCrLf", "Constants.vbCrLf", "linefeed"),
+         ("StringBuilder", "StringBuilder", "mutable string"), ("CInt", "CInt(value)", "Converts to Integer")],
+        [("For and Next", 0), ("While {", 0), ("If\"\" twice", 0), ("Then\" &", 0)]),
     "sql": (
         [],
         [("SELECT", "SELECT columns FROM table", "Reads rows"), ("count", "COUNT(*)", "How many rows"), ("coalesce", "COALESCE(a, b, ...)", "not NULL"), ("left@orders", "a LEFT JOIN b", "Every row of the left table"),
@@ -322,10 +336,33 @@ def check_hover_cmake(rig):
         _connected(rig)
         for word in ("project", "add_library", "set", "message"):
             said = "".join(_word(rig, "cmake", word)["prose"])
-            assert ".. " not in said and "^^^" not in said and ":command:" not in said and "``" not in said, "%s has marks of the manual's: %r" % (word, said)
+            assert not re.search(r"(^|\s)\.\. ", said) and "^^^" not in said and ":command:" not in said and "``" not in said, "%s has marks of the manual's: %r" % (word, said)
     finally:
         _close(rig, "cmake")
     return out
+
+
+def check_hover_csharp(rig):
+    """csharp-ls's; the language's words from the shell, those that are
+    words only in some places (record, select) only there; and .NET's own
+    docs with no server."""
+    out = _others(rig, "csharp")
+    _open(rig, "csharp", "")
+    try:
+        _tells(_word(rig, "csharp", "Add"), "List<T>.Add(T item)", "end of the List")
+        write = _word(rig, "csharp", "WriteLine")
+        _tells(write, "Console.WriteLine(string value)", "more forms")
+        assert write["source"] == ".NET, System", write["source"]
+        _tells(_word(rig, "csharp", "Delay"), "Task.Delay(int millisecondsDelay)", "Returns:")
+    finally:
+        _close(rig, "csharp")
+    return out
+
+
+def check_hover_vb(rig):
+    """No server: the words in any case, .NET's types and members as Visual
+    Basic writes them, and its own functions."""
+    return _others(rig, "vb")
 
 
 def check_hover_sql(rig):
@@ -622,7 +659,7 @@ def check_docs_tables_are_whole():
         bad = [ln[:80] for ln in rows if ln.count("\t") != 4]
         assert not bad, "%s: %r" % (name, bad[:3])
         if name == "words.tsv":
-            tongues = {"c", "cpp", "java", "js", "python", "qml", "nix", "lua", "go", "sh", "cmake", "sql"}
+            tongues = {"c", "cpp", "java", "js", "python", "qml", "nix", "lua", "go", "sh", "cmake", "sql", "cs", "vb"}
             strange = [ln[:60] for ln in rows if not set(ln.split(":")[0].split(",")) <= tongues]
             assert not strange, "words of no language the editor asks for: %r" % strange[:3]
             keys = ["%s:%s" % (tongue, ln.split("\t")[0].split(":", 1)[1]) for ln in rows for tongue in ln.split(":")[0].split(",")]
@@ -630,7 +667,7 @@ def check_docs_tables_are_whole():
             assert not twice, "said twice: %r" % twice
         counts[name] = len(rows)
     size = sum(os.path.getsize(os.path.join(folder, n)) for n in os.listdir(folder))
-    assert size < 1600000, "assets/docs is %d bytes" % size
+    assert size < 3200000, "assets/docs is %d bytes" % size
 
     def python(name):
         done = subprocess.run([sys.executable, "-I", "-S", "-B", os.path.join(REPO, "modules/editor/python_docs.py"), name], cwd="/", capture_output=True, text=True, timeout=20, check=True)

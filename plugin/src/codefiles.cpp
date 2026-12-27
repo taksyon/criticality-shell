@@ -77,6 +77,8 @@ QString CodeFiles::languageIdFor(const QString &name)
         {QStringLiteral("Objective-C"), QStringLiteral("objective-c")},
         {QStringLiteral("Objective-C++"), QStringLiteral("objective-cpp")},
         {QStringLiteral("C#"), QStringLiteral("csharp")},
+        // (what .vb files are coloured by)
+        {QStringLiteral("MonoBasic"), QStringLiteral("vb")},
         {QStringLiteral("Bash"), QStringLiteral("shellscript")},
         {QStringLiteral("Zsh"), QStringLiteral("shellscript")},
         {QStringLiteral("Fish"), QStringLiteral("fish")},

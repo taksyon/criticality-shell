@@ -41,6 +41,7 @@ const LUA = words("and break do else elseif end for function goto if in local no
 const NIX = words("let in with rec inherit if then else assert import or");
 const SH = words("if then else elif fi case esac for while until do done in function select time return exit export local readonly declare unset shift source alias echo printf cd set eval exec trap test read");
 const SQL = words("select from where and or not insert into values update set delete create table drop alter add column primary key foreign references index view join left right inner outer full on as group by order having limit offset distinct union all case when then else end is null like in between exists returning with default constraint unique check begin commit rollback transaction asc desc");
+const VB = words("addhandler addressof and andalso as async await boolean byref byval byte call case catch char class const continue ctype date decimal delegate dim directcast do double each else elseif end enum event exit finally for friend function get gettype goto handles if implements imports in inherits integer interface is isnot iterator like long loop me mod module mustinherit mustoverride mybase myclass namespace new next not nothing notinheritable object of on option optional or orelse overloads overridable overrides paramarray partial private property protected public raiseevent readonly redim removehandler return sbyte select set shadows shared short single static step string structure sub synclock then throw to try trycast typeof uinteger ulong until ushort using when while with withevents writeonly xor yield");
 const CSS = words("important media import supports keyframes from to and not only");
 const GENERIC = words("if else for while do return function fn def class struct enum let const var import export from use match case switch break continue try catch finally throw new in of and or not async await yield pub mod impl trait type interface package local then end elif fi done");
 const CONSTANTS = words("true false null nil None True False undefined NaN Infinity nullptr this self");
@@ -68,6 +69,7 @@ const FAMILIES = {
     nix: { keys: [NIX], rules: [["comment", comment.block], ["comment", comment.hash], ["string", "''[\\s\\S]*?(?:''(?!['$\\\\])|(?![\\s\\S]))"], ["string", string.dq], ["meta", "\\$\\{"], ["key", "\\b[A-Za-z_][\\w'-]*(?:\\.[A-Za-z_\"][\\w'\"-]*)*(?=\\s*=(?!=))"], ["string", "(?:\\.{0,2}|~)/[\\w./+-]+|<[\\w./+-]+>|https?://[^\\s;]+"], ["number", number], ["word", "[A-Za-z_][\\w'-]*"]] },
     sh: { keys: [SH], rules: [["comment", "(?:^|[ \\t])#[^\\n]*"], ["string", "'[^']*'?"], ["string", string.dq], ["meta", "\\$\\{[^}\\n]*\\}?|\\$\\(|\\$[A-Za-z_]\\w*|\\$[0-9@#?$!*-]"], ["key", "\\b[A-Za-z_]\\w*(?==)"], ["meta", "(?:^|[ \\t])--?[A-Za-z][\\w-]*"], ["number", "\\b\\d+\\b"], ["word", "[A-Za-z_][\\w.-]*"]] },
     sql: { keys: [SQL], fold: true, rules: [["comment", comment.block], ["comment", comment.dash], ["string", string.sq], ["key", string.dq], ["number", number], ["word", word]] },
+    vb: { keys: [VB], fold: true, rules: [["comment", "'[^\\n]*"], ["string", "\\$?\"(?:[^\"\\n]|\"\")*\"?"], ["number", number], ["meta", "#[A-Za-z]\\w*"], ["word", word]] },
     json: { keys: [], rules: [["comment", comment.block], ["comment", comment.slash], ["key", string.dq + "(?=\\s*:)"], ["string", string.dq], ["number", "-?" + number], ["word", word]] },
     yaml: { keys: [], rules: [["comment", "(?:^|[ \\t])#[^\\n]*"], ["meta", "^---|^\\.\\.\\.|[&*][\\w-]+|!![\\w]+"], ["key", "^[ \\t]*(?:- +)?[^\\s:#'\"][^:#\\n]*?(?=:(?:\\s|(?![\\s\\S])))"], ["string", string.dq], ["string", string.sq], ["number", number], ["word", word]] },
     toml: { keys: [], rules: [["comment", comment.hash], ["meta", "^[ \\t]*\\[\\[?[^\\]\\n]*\\]\\]?"], ["string", string.triple], ["string", string.dq], ["string", string.sq], ["key", "^[ \\t]*[\\w.\"'-]+(?=\\s*=)"], ["number", number], ["word", word]] },
@@ -85,6 +87,7 @@ const ALIASES = {
     go: "go", golang: "go",
     c: "c", h: "c", cpp: "c", "c++": "c", cc: "c", cxx: "c", hpp: "c", hh: "c", objc: "c", glsl: "c", zig: "c",
     java: "java", kotlin: "java", kt: "java", kts: "java", scala: "java", cs: "java", csharp: "java", "c#": "java", swift: "java", dart: "java", groovy: "java",
+    vb: "vb", vbnet: "vb", visualbasic: "vb",
     lua: "lua",
     nix: "nix",
     sh: "sh", bash: "sh", zsh: "sh", shell: "sh", fish: "sh", console: "sh", shellsession: "sh", ksh: "sh",

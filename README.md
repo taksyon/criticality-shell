@@ -441,8 +441,8 @@ by several.
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
 - The editor's docs for a word are excerpts of Qt's documentation (GFDL
-  1.3), TypeScript's library declarations (Apache 2.0) and the Rust
-  standard library's (MIT or Apache 2.0): see
+  1.3), TypeScript's library declarations (Apache 2.0), the Rust
+  standard library's (MIT or Apache 2.0) and .NET's reference (MIT): see
   [assets/docs](assets/docs/README.md).
 - Built on [Quickshell](https://quickshell.org) and Qt.
 

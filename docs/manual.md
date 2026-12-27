@@ -4423,6 +4423,11 @@ from the network:
 - the keywords, basic types and constants of C, C++, Go, Java, JavaScript,
   Lua, Nix, Python and Rust (`nullptr`, `None`, `match`, `defer`,
   `inherit`), which the servers mostly say nothing about;
+- in C# and Visual Basic, the language's words and .NET's types and members
+  (`Console.WriteLine`, `List<T>.Add`), written as the language writes
+  them. A variable's type is read from where the file declares it.
+  Visual Basic has no server in the table below: its functions (`MsgBox`,
+  `Mid`) are here too;
 - SQL's words and commonest functions, in capitals or not. SQL has no
   server in the table below, so these are all it has;
 - in a shell script, the words of loops and conditions, the shell's own
@@ -4556,6 +4561,7 @@ The built-in table:
 | go | `gopls` | `go.work`, `go.mod` | |
 | rust | `rust-analyzer` | `Cargo.toml` (the workspace's, for a member crate), `rust-project.json` | |
 | java | `jdtls` | `settings.gradle`, `settings.gradle.kts`, `gradlew`, `mvnw`, `.mvn` | `pom.xml`, `build.gradle`, `build.gradle.kts`, `.classpath` |
+| csharp | `csharp-ls` | `*.sln`, `*.slnx` | `*.csproj` |
 | python | `pylsp` | `pyproject.toml`, `setup.py`, `setup.cfg` | `requirements.txt` |
 | javascript, typescript (and their React kinds) | `deno lsp` | `deno.json`, `deno.jsonc`, `package.json`, `tsconfig.json` | |
 | shellscript | `bash-language-server start` | | |
@@ -4600,13 +4606,17 @@ Some servers get more than their command, whichever command runs them:
 - **jdtls** keeps what it works out of a project in a folder for each under
   `$XDG_CACHE_HOME/criticality/jdtls`, not in the project. Its first start
   takes several seconds.
+- **csharp-ls** knows only what a `.csproj` or `.sln` holds. It runs with
+  the `dotnet` on `PATH`, which must have the runtime it was built for
+  (.NET 11 for 0.30), so an older SDK alone there keeps it from starting.
 - **deno** is switched on for every JavaScript and TypeScript file, with
   or without a `deno.json`.
 
 **LANGUAGE SERVER HELD.** A server or a formatter runs the code of the
 folder it works in, not just its text: rust-analyzer runs cargo, and so
 the crate's `build.rs` and proc macros, and rustup picks the binary itself
-from the folder's `rust-toolchain.toml` (rustfmt too); gopls follows
+from the folder's `rust-toolchain.toml` (rustfmt too); csharp-ls has
+MSBuild read the project, whose targets are code; gopls follows
 `go.mod`'s toolchain, lua-language-server loads the plugins `.luarc.json`
 names, a formatter such as prettier loads the project's own plugins. A tree
 unpacked from somewhere else and opened only to read one file would run
@@ -4628,7 +4638,8 @@ rustup's `rust-toolchain.toml`, a `Cargo.toml` (cargo looks above a
 crate for the workspace it belongs to, and builds its other members too),
 `go.work`, `node_modules` and `package.json`, `.prettierrc`, `.clangd`,
 `compile_commands.json` (and `build/compile_commands.json`), `.luarc.json`,
-`pyproject.toml`, `flake.nix`, `.envrc` and the like. A trusted folder is
+`pyproject.toml`, `Directory.Build.props` and MSBuild's and NuGet's other
+files of that kind, `flake.nix`, `.envrc` and the like. A trusted folder is
 held too while one of them lies in a folder above it that is not trusted
 itself (your home folder, and folders only root can write to such as
 `/usr` and `/nix/store`, do not count): the line names the files. Remove
@@ -7653,8 +7664,8 @@ awkward at:
 - The layout and drawer design are after
   [Caelestia](https://github.com/caelestia-dots/shell). No code is copied.
 - The editor's docs for a word are excerpts of Qt's documentation (GFDL
-  1.3), TypeScript's library declarations (Apache 2.0) and the Rust
-  standard library's (MIT or Apache 2.0): see
+  1.3), TypeScript's library declarations (Apache 2.0), the Rust
+  standard library's (MIT or Apache 2.0) and .NET's reference (MIT): see
   [assets/docs](../assets/docs/README.md).
 
 ## License

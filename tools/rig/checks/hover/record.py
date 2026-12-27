@@ -5,7 +5,7 @@ check_editor_hover.py: answers.json beside this, which its stand-in server
 (server.py) gives back, so that the checks need no server.
 
     record.py LANGUAGE [LANGUAGE...]        (of: python cpp java rust javascript qml nix lua go
-                                            shellscript cmake)
+                                            shellscript cmake csharp)
 
 It asks the server as the editor does (LanguageClient's capabilities, the
 settings of serversetup.cpp) and writes that language's answers anew. The
@@ -213,7 +213,54 @@ endif()
 add_library(probe STATIC a.cpp)
 target_link_libraries(probe PRIVATE m)
 """, ["cmake_minimum_required", "project", "set", "IF", "AND", "WIN32", "foreach@IF", "message", "STATUS", "add_library", "PRIVATE"]),
+    "csharp": ("Program.cs", """using System.Text;
+using System.Collections.Generic;
+
+namespace Probe;
+
+// foreach and string in a comment are only words
+public sealed record Reading(string Name, double Value);
+
+public static class Program
+{
+    public static async Task Main(string[] args)
+    {
+        var list = new List<int> { 3, 1, 2 };
+        list.Add(4);
+        foreach (int n in list)
+        {
+            Console.WriteLine($"return {Math.Max(n, 1)} while");
+        }
+        StringBuilder text = new();
+        text.AppendLine(@"C:\\if");
+        await Task.Delay(10);
+        string? none = null;
+        Console.WriteLine(none ?? string.Join(", ", list));
+        int select = list.Count;
+    }
+}
+""", ["using", "namespace", "sealed", "record", "async", "Task@Main", "var", "List@new", "Add", "foreach@list", "Console", "WriteLine", "Max", "StringBuilder", "AppendLine", "await", "Delay", "null", "Join", "string@args", "Count"]),
     # (no server: the shell's own docs alone)
+    "vb": ("Module1.vb", """Imports System.Text
+Imports System.Collections.Generic
+
+Module Module1
+    ' For and Next in a comment are only words
+    Sub Main(args As String())
+        Dim list As New List(Of Integer) From {3, 1, 2}
+        list.Add(4)
+        For Each n As Integer In list
+            Console.WriteLine($"While {Math.Max(n, 1)} End")
+        Next
+        Dim text As StringBuilder = New StringBuilder()
+        text.AppendLine("say ""If"" twice")
+        if list.Count > 2 AndAlso Not args Is Nothing Then
+            MsgBox("Then" & vbCrLf & Mid("abc", 2))
+        End If
+        Dim total = CInt("4") + Integer.Parse("5")
+    End Sub
+End Module
+""", []),
     "sql": ("main.sql", """-- select in a comment is only a word
 SELECT o.id, count(*) AS n, coalesce(sum(o.total), 0)
 FROM orders o
@@ -222,7 +269,8 @@ WHERE o.note <> 'from here' AND u.left IS NOT NULL
 GROUP BY o.id;
 """, ["SELECT", "count", "coalesce", "FROM", "left@orders", "IS", "GROUP"]),
 }
-PROJECT = {"rust": ("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n'), "go": ("go.mod", "module probe\n\ngo 1.24\n")}
+PROJECT = {"rust": ("Cargo.toml", '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n'), "csharp": ("Probe.csproj", '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net11.0</TargetFramework>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n'),
+           "go": ("go.mod", "module probe\n\ngo 1.24\n")}
 
 
 def place(text, word):
@@ -251,6 +299,7 @@ def command(lang, home):
         "lua": (["lua-language-server"], {}, None, {}, 8),
         "go": (["gopls"], {"GOFLAGS": "-mod=mod", "GOTOOLCHAIN": "local", "GOPROXY": "off", "GOTELEMETRY": "off"}, None, {}, 8),
         "shellscript": (["bash-language-server", "start"], {}, None, {}, 4),
+        "csharp": (["csharp-ls"], {"DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1"}, None, {}, 35),
         "cmake": (["neocmakelsp", "stdio"], {}, None, {}, 6),
     }[lang]
 
@@ -353,7 +402,7 @@ def record(lang, scratch):
 
 
 def main():
-    if len(sys.argv) < 2 or any(a not in SAMPLES or a == "sql" for a in sys.argv[1:]):
+    if len(sys.argv) < 2 or any(a not in SAMPLES or a in ("sql", "vb") for a in sys.argv[1:]):
         sys.exit(__doc__)
     answers = {}
     if os.path.exists(ANSWERS):

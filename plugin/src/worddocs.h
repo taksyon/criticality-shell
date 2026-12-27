@@ -12,9 +12,10 @@
 // The words come from the tables in assets/docs (tools/gen-docs.py makes
 // them, README.md there has the sources and licences): qml.tsv (Qt's own
 // documentation of the QML types), js.tsv (JavaScript's built-ins), rust.tsv
-// (Rust's keywords and primitive types) and words.tsv (the keywords and
-// constants of the rest: C, C++, Java, Python, Nix, Lua, Go, CMake, SQL and
-// the shell). A table is read the first time a word asks for
+// (Rust's keywords and primitive types), dotnet.tsv (.NET's types and their
+// members) and words.tsv (the keywords and
+// constants of the rest: C, C++, C#, Java, Python, Visual Basic, Nix, Lua, Go,
+// CMake, SQL and the shell). A table is read the first time a word asks for
 // it and kept. What a Python name is, is not in them: python names it, and
 // PythonDocs asks the python that is installed.
 //
@@ -34,6 +35,8 @@
 //     imported from a module), the builtins and a literal's methods;
 //   - in the shell, whether a command begins there (`echo if` is only a
 //     word), the variables ($?, IFS=) and what stands in a [ ] test;
+//   - in C# and Visual Basic, .NET's types, and their members by the type
+//     the text gives a variable;
 //   - in CMake, the command a word is given to (message's STATUS).
 // A name the text declares itself (a variable called `map`) is not taken
 // for a built-in one.
