@@ -169,7 +169,9 @@ flicker of bad signal before they lock on.
   once, each in its own session and folder, under a name of your own if
   you give it one, and ask first; a reply can be passed on from one tab
   to another, and the words you select in one answered on their own, as
-  a quote. A session started in a terminal or on another machine can be
+  a quote. `/btw` asks something on the side, in the middle of a turn or
+  not: the answer comes on a card and the conversation never hears of it.
+  A session started in a terminal or on another machine can be
   taken up on a tab by its id. Replies are coloured by Markdown element (headings, lists,
   links, code), each colour a setting. Paths in a reply (absolute, `~/`,
   or from the tab's folder, `src/foo.cpp:42` too) are links once found

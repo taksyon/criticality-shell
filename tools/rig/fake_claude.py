@@ -66,6 +66,12 @@ A word "sess NAME" anywhere in the prompt makes its session "s-NAME"
 (what system/init says, and so what the next turn resumes); without it
 the session is "s-1".
 `claude auth status` says a subscription is logged in.
+A side question (a control_request side_question on its stdin, as /btw
+sends it) is answered at any time but while it is deaf or its stdin is
+shut, "Aside: " and the question, "(after N)" with N asked before it, and
+written to claude.log ({"args", "aside", "history"}). With "slowly" in it
+the answer takes three seconds, and stdin shut meanwhile cancels it as the
+real CLI does; with "broken" in it, it is an error.
 With `--output-format text` (a one-off turn, as a conversation's naming
 is) it reads the prompt from stdin and prints one line: "Fake name: "
 and the prompt's first user line ("fail" in it: no name, status 1;
@@ -259,6 +265,30 @@ def result(error=False):
     out({"type": "result", "subtype": "error_during_execution" if error else "success", "is_error": error, "result": "failed" if error else "ok"})
 
 
+def side_question(message, args, eof):
+    """Answer what /btw asks: a thread of its own, whatever the turn does."""
+    asked = message["request"]
+    question, history = asked.get("question", ""), asked.get("history") or []
+    with open(os.path.join(HERE, "claude.log"), "a") as log:
+        log.write(json.dumps({"args": args, "aside": question, "history": history}) + "\n")
+    reply = {"subtype": "success", "request_id": message["request_id"],
+             "response": {"response": "Aside: **%s**%s" % (question, " (after %d)" % len(history) if history else ""), "synthetic": False}}
+    if "broken" in question:
+        reply = {"subtype": "error", "request_id": message["request_id"], "error": "the side is broken"}
+    elif eof.wait(3 if "slowly" in question else 0.2) and "slowly" in question:
+        reply = {"subtype": "error", "request_id": message["request_id"], "error": "Side question cancelled",
+                 "error_code": "side_question_cancelled"}
+    out({"type": "control_response", "response": reply})
+
+
+def is_side_question(line):
+    try:
+        m = json.loads(line)
+    except ValueError:
+        return False
+    return m.get("type") == "control_request" and (m.get("request") or {}).get("subtype") == "side_question"
+
+
 def main():
     args = sys.argv[1:]
     if args[:2] == ["auth", "status"]:
@@ -283,11 +313,19 @@ def main():
 
     def reader():
         for line in sys.stdin:
-            lines.append(line)
+            if is_side_question(line):
+                threading.Thread(target=side_question, args=(json.loads(line), args, eof), daemon=True).start()
+            else:
+                lines.append(line)
         eof.set()
 
     threading.Thread(target=reader, daemon=True).start()
     message = json.loads(first)
+    if is_side_question(first):
+        # one with no turn: answer it and leave as stdin is shut
+        side_question(message, args, eof)
+        eof.wait(10)
+        return 0
     if message.get("type") != "user":
         # a control request with no message (get_settings): answer and leave
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})

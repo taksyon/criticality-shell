@@ -452,6 +452,13 @@ PaneState {
         width: root.desk ? root.wordsWidth : root.width
     }
 
+    // what was asked beside the conversation, over its foot (/btw)
+    AsidePlate {
+        pane: root
+        box: listBox
+        foot: foot
+    }
+
     // over it all
     DropZone {
         pane: root

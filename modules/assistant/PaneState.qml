@@ -626,6 +626,19 @@ PaneWords {
     property string browseDir: ""
     property var browseList: []
 
+    // the side question's card is up (/btw, AsidePlate)
+    readonly property bool asideOut: root.talk.aside.shown && sheet === ""
+
+    // /btw: the question asked beside the conversation, whatever is under
+    // way in it; with none, the last one's card again. Whether the words
+    // are done with (the box keeps them otherwise).
+    function askAside(question: string): bool {
+        sheet = "";
+        headOpen = false;
+        shutKeys();
+        return question.trim() === "" ? root.talk.aside.recall() : root.talk.aside.ask(question);
+    }
+
     function toggleSheet(name: string): void {
         sheet = sheet === name ? "" : name;
         if (name !== "files")
@@ -762,6 +775,12 @@ PaneWords {
     function send(): void {
         if (!ready) {
             Assistant.check();
+            return;
+        }
+        const btw = entry.text.match(/^\s*\/btw(?:\s+([\s\S]*))?$/);
+        if (btw) {
+            if (askAside(btw[1] ?? ""))
+                entry.clear();
             return;
         }
         if (talk.send(entry.text)) {

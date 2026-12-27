@@ -3532,7 +3532,8 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
   inside the plate or the window; a long one scrolls.
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
-  typing. The CLAUDE tab has none.
+  typing. The CLAUDE tab has none. **/btw** at its head is the panel's own
+  and works on both kinds of tab: see below.
 - **AGENTS** (on the CLAUDE CODE tab) raises a plate over the
   conversation, which stays on show under it, with the agents Claude has
   set going in this conversation, those at work first: what each is doing,
@@ -3591,6 +3592,22 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
   `whisper-cli` with the model at
   `~/.local/share/whisper/ggml-base.en.bin`, which you fetch yourself
   (`whisper-cpp-download-ggml-model base.en`); nothing is sent anywhere.
+
+**/btw and a question** asks Claude something beside the conversation:
+"/btw what does that flag do?", typed and sent like a message. Claude
+answers from what has been said so far, using no tools, on a card headed BY
+THE WAY at the foot of the conversation. Neither the question nor the
+answer goes into the conversation, and a turn under way carries on: the
+answer comes in the middle of it. With nothing under way a Claude is started
+for the question alone, which takes a second or two longer. While the card is
+up, another /btw asks more, and Claude knows what was asked before it; one at
+a time (sent too soon, it stays in the box). The card stands over the last
+lines of the conversation until **Escape** or its ✕ puts it away; a long
+answer scrolls in it, and the key at its top copies the answer. **/btw**
+alone brings the last card back, and a new question after it was put away
+starts afresh. What is attached stays for your next message. Each tab has a
+card of its own; a new conversation clears it, and it is not kept over a
+restart of the shell.
 
 A workflow at work has a line of its own under the status line, on the
 plate and in the window alike (three at most, then +2 MORE · AGENTS for

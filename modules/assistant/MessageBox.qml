@@ -53,7 +53,7 @@ Display {
                 out: messageBox.pane.shown
                 // a question, a sheet or a permission asked:
                 // Escape answers it, the first time
-                passEscape: messageBox.pane.menu !== "" || messageBox.pane.keysUp || messageBox.pane.headOpen || messageBox.pane.agentsOut || messageBox.pane.confirming !== "" || messageBox.pane.sheet !== "" || messageBox.pane.talk.ask !== null
+                passEscape: messageBox.pane.menu !== "" || messageBox.pane.keysUp || messageBox.pane.headOpen || messageBox.pane.agentsOut || messageBox.pane.confirming !== "" || messageBox.pane.sheet !== "" || messageBox.pane.asideOut || messageBox.pane.talk.ask !== null
             }
 
             width: entryView.width
@@ -108,6 +108,8 @@ Display {
                         messageBox.pane.agentsOut = false;
                     else if (messageBox.pane.sheet !== "")
                         messageBox.pane.sheet = messageBox.pane.sheet === "folder" ? messageBox.pane.folderBack : "";
+                    else if (messageBox.pane.asideOut)
+                        messageBox.pane.talk.aside.dismiss();
                     else if (asking)
                         messageBox.pane.talk.respond(false);
                     else if (entry.text !== "")

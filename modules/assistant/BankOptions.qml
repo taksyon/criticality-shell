@@ -32,7 +32,8 @@ QtObject {
             detail: "plans, changes nothing"
         }
     ]
-    readonly property var commandNames: options.pane.talk.commands.length > 0 ? options.pane.talk.commands : Assistant.stockCommands
+    // (/btw is the pane's own: PaneState askAside)
+    readonly property var commandNames: ["btw"].concat((options.pane.talk.commands.length > 0 ? options.pane.talk.commands : Assistant.stockCommands).filter(c => c !== "btw"))
     readonly property var efforts: Assistant.efforts.map(e => ({
                 label: e === "" ? "default" : e,
                 lit: options.pane.talk.effort === e,

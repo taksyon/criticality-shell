@@ -119,6 +119,8 @@ import qs.config
 //   user                a tool's result
 //   control_request     can_use_tool: leave is asked (--permission-prompt-tool
 //                       stdio); answered with a control_response on stdin
+//   control_response    the answer to a question asked on the side (/btw,
+//                       AsideTalk), or an error to what was asked of it
 //   rate_limit_event    how much of the plan's allowance is used
 //   result              the turn is over
 Singleton {
@@ -1454,6 +1456,12 @@ Singleton {
         property string mode: "manual"
         // the code tab's: Claude may run workflows of many subagents
         property bool ultracode: false
+        // what is asked beside the conversation (/btw), and whether the
+        // claude that is up can be asked it
+        readonly property AsideTalk aside: AsideTalk {
+            talk: ch
+        }
+        readonly property bool takesAsides: proc.running && input && !replaying
         // slash commands, as the CLI named them at the last turn
         property var commands: []
         // waiting to go with the next message:
@@ -2342,26 +2350,9 @@ Singleton {
             begin("STARTING");
             if (session !== "" && sessionDir !== directory)
                 session = "";
-            let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"];
-            if (session !== "")
-                args = args.concat(["--resume", session]);
-            if (model !== "")
-                args = args.concat(["--model", model]);
-            if (effort !== "")
-                args = args.concat(["--effort", effort]);
-            if (tools)
-                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", introduction()]);
-            // (a settings layer over the user's own, for this process)
-            if (tools && ultracode)
-                args = args.concat(["--settings", JSON.stringify({
-                        ultracode: true
-                    })]);
-            if (!tools)
-                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
             queue = entries.slice(1);
             proc.message = entries.map(e => e.line).join("\n");
-            // (a folder picked for the tab is not made again if it has gone)
-            proc.direct = ["sh", "-c", (folder !== "" ? 'cd "$0"' : 'mkdir -p "$0" && cd "$0"') + ' || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
+            proc.direct = inFolder(cliArgs());
             // (a new process: nothing in its background yet)
             background = [];
             held = false;
@@ -2386,6 +2377,33 @@ Singleton {
             else
                 root.save();
             run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length)], root.lean ? ["--lean"] : [], ["--"], proc.direct) : proc.direct);
+        }
+
+        // claude's command line for this conversation as it stands (its
+        // session, model, effort, mode)
+        function cliArgs(): var {
+            let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"];
+            if (session !== "" && sessionDir === directory)
+                args = args.concat(["--resume", session]);
+            if (model !== "")
+                args = args.concat(["--model", model]);
+            if (effort !== "")
+                args = args.concat(["--effort", effort]);
+            if (tools)
+                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", introduction()]);
+            // (a settings layer over the user's own, for this process)
+            if (tools && ultracode)
+                args = args.concat(["--settings", JSON.stringify({
+                        ultracode: true
+                    })]);
+            if (!tools)
+                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
+            return args;
+        }
+        // and as it is run, in the tab's folder
+        function inFolder(args: var): var {
+            // (a folder picked for the tab is not made again if it has gone)
+            return ["sh", "-c", (folder !== "" ? 'cd "$0"' : 'mkdir -p "$0" && cd "$0"') + ' || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', directory].concat(args);
         }
 
         // What the job keeps of a message for claude's stdin (job.sent),
@@ -3050,6 +3068,8 @@ Singleton {
                 // ultracode refused in a turn under way
                 if (m.response?.subtype === "error" && String(m.response?.request_id ?? "").startsWith("ultra-"))
                     add("note", "ultracode: " + String(m.response.error ?? "refused"));
+                else
+                    aside.answered(m.response);
                 break;
             case "rate_limit_event":
                 root.counted(m.rate_limit_info, runModel);
@@ -3320,6 +3340,7 @@ Singleton {
         }
 
         function clear(): void {
+            aside.clear();
             stopped = true;
             kill.stop();
             end();
