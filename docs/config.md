@@ -1025,7 +1025,7 @@ below say, as long as `enabled` is on. Scripts can raise their own with
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | `true` | Show toasts. `false` turns them all off, the battery warnings' included. |
-| `timeout` | `5000` | How long a toast stays, in ms. Alarms (the `error` level) stay twice as long. |
+| `timeout` | `5000` | How long a toast stays, in ms. Alarms (the `error` level) stay twice as long, and the annunciator's six times, while there is an ACK key on them to press. |
 | `charger` | `true` | A toast when the charger is plugged in or pulled, with the charge. Only on machines with a battery. |
 | `audioDevice` | `true` | A toast when the default output or input device changes, naming the new one. |
 | `silence` | `true` | A toast when notification popups are silenced or turned back on. |
@@ -1207,7 +1207,7 @@ behaves.
 |---|---|---|
 | `enabled` | `true` | `false` checks nothing, leaves the board dark and hides the bar's alarm lamp. |
 | `interval` | `60` | Seconds between checks of the slow alarms (failed units, the journal, filesystems, the restart check). At least 10. Drive health is read every thirtieth check. |
-| `toast` | `true` | Raise a toast when an alarm trips. |
+| `toast` | `true` | Raise a toast when an alarm trips, with an ACK key for that alarm. |
 | `disabled` | `[]` | Windows to leave out of service, by key. See the table after this one. |
 | `diskPercent` | `90` | A filesystem at or over this percentage full trips `volume`. |
 | `memoryPercent` | `92` | Memory at or over this percentage in use trips `pressure`. |

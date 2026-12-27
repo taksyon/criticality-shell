@@ -744,7 +744,10 @@ the way a control room's does:
   horn of your own in `sounds.directory` sets the beat too (one round of
   `alarm.wav` is one flash).
 - **ACK** (or a right-click on the bar's lamp) acknowledges: every flashing
-  window goes steady.
+  window goes steady. The toast has an **ACK** key of its own, for a red
+  alarm and an amber warning alike, that acknowledges that one window and
+  puts the toast away; the horn sounds on while another red one is still
+  flashing.
 - When its cause **clears**, an acknowledged window drops to an outline and
   waits.
 - **RESET** puts cleared windows out.
@@ -3106,8 +3109,13 @@ the battery and the power mode, the app for an app's own news, such as a
 file job that failed or a language server that would not start). A panel
 that is out already stays out, and a toast raised from where a click would
 take you away (the editor on a bench, a list on the dashboard) has no
-arrow. A right click only puts the toast away. Turn kinds off under `toasts`; raise
-your own from a script:
+arrow. A right click only puts the toast away. A toast from the
+[annunciator](#annunciator) has an **ACK** key as well, which acknowledges
+that alarm alone and sends the toast away. It stays six times as long as
+the others (30 seconds, unless you changed `toasts.timeout`), to give you
+time to reach the key; acknowledge the alarm some other way (the board, the
+bar's lamp) and the key goes, and the toast soon after. Turn kinds off
+under `toasts`; raise your own from a script:
 
 ```bash
 crit-shell ipc call toast post "Backup" "Finished in 4 min" backup ok   # level: info, ok, warn, error

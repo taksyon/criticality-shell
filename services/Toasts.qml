@@ -27,6 +27,9 @@ import qs.config
 // panel. A toast raised from something a click would take away from
 // where you are (the editor on a bench, a list on the dashboard) says
 // no place.
+//
+// The annunciator's carry an ACK key while their window is still to be
+// acknowledged, and stay longer for it (`keyedStay`).
 Singleton {
     id: root
 
@@ -48,7 +51,18 @@ Singleton {
         property int timeout: 5000
         property real remaining: timeout
         property bool held: false
+        // what the plate's ACK key does (a function), and whether it has
+        // one to press: set by services/Alarms.qml on what show() returns
+        property var ack: null
+        property bool canAck: false
     }
+
+    // ms one stays by its level, and one with a key on it: long enough to
+    // look up from what you were at, read it and reach for the key
+    function stay(level: string): int {
+        return level === "error" ? Config.toasts.timeout * 2 : Config.toasts.timeout;
+    }
+    readonly property int keyedStay: Config.toasts.timeout * 6
 
     // how many are counting down: a toast that stays until put away, or one
     // held under the pointer, needs no tick
@@ -63,6 +77,10 @@ Singleton {
 
         Toast {
             onHeldChanged: root.recount()
+            // acknowledged some other way: the key goes, and with it the
+            // longer stay it was for
+            onCanAckChanged: if (!canAck)
+                remaining = Math.min(remaining, root.stay(level))
         }
     }
 
@@ -70,7 +88,7 @@ Singleton {
         if (!Config.toasts.enabled)
             return null;
         const where = typeof from === "string" ? from : "";
-        const ms = timeout === undefined || timeout < 0 ? (level === "error" ? Config.toasts.timeout * 2 : Config.toasts.timeout) : timeout;
+        const ms = timeout === undefined || timeout < 0 ? stay(level) : timeout;
         let list = toasts.filter(t => t.title.toLowerCase() !== title.toLowerCase());
         const t = toastComp.createObject(root, {
             title: title,

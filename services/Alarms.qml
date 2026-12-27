@@ -309,13 +309,32 @@ Singleton {
         record(t, "trip");
         const name = t.legend.replace("\n", " ");
         Logger.info("alarm", `${name}: ${t.what}${t.detail ? " (" + t.detail + ")" : ""}`);
-        if (Config.alarms.toast)
-            Toasts.show(name, t.detail ? `${t.what} · ${t.detail}` : t.what, "warning", t.warn ? "warn" : "error", -1, "panel:alarms");
+        if (!Config.alarms.toast)
+            return;
+        const level = t.warn ? "warn" : "error";
+        const up = Toasts.show(name, t.detail ? `${t.what} · ${t.detail}` : t.what, "warning", level, Toasts.keyedStay, "panel:alarms");
+        if (!up)
+            return;
+        // its ACK key, for this trip and no other: a window that trips
+        // again (or a spare that another script took since) has a toast of
+        // its own to answer for it
+        const trip = t.since;
+        up.ack = () => root.ackOne(t);
+        up.canAck = Qt.binding(() => t.latched && !t.acked && t.since === trip);
     }
 
+    // every window that is flashing (the board's key, the bar's lamp), or
+    // one of them (the key on its toast)
     function ack(): int {
+        return ackThese(tiles);
+    }
+    function ackOne(t: var): int {
+        return ackThese([t]);
+    }
+
+    function ackThese(some: var): int {
         let n = 0;
-        for (const t of tiles) {
+        for (const t of some) {
             if (!t.latched || t.acked)
                 continue;
             record(t, "ack");
@@ -328,7 +347,9 @@ Singleton {
             n++;
         }
         if (n > 0) {
-            Sounds.silence();
+            // (the horn is the red ones': it sounds on while one is left)
+            if (!severe)
+                Sounds.silence();
             Sounds.play("ack");
             save();
         }

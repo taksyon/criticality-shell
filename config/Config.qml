@@ -1014,7 +1014,8 @@ Singleton {
                 // journal, filesystems, the restart check). At least 10. Drive
                 // health is read every thirtieth check.
                 property int interval: 60
-                // Raise a toast when an alarm trips.
+                // Raise a toast when an alarm trips, with an ACK key for that
+                // alarm.
                 property bool toast: true
                 // Windows to leave out of service, by key. See the table after
                 // this one.
@@ -1794,7 +1795,8 @@ Singleton {
                 // warnings' included.
                 property bool enabled: true
                 // How long a toast stays, in ms. Alarms (the `error` level)
-                // stay twice as long.
+                // stay twice as long, and the annunciator's six times, while
+                // there is an ACK key on them to press.
                 property int timeout: 5000
                 // A toast when the charger is plugged in or pulled, with the
                 // charge. Only on machines with a battery.

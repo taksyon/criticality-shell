@@ -11,7 +11,8 @@ import qs.components
 // bottom frame edge beside the bar, newer ones stacking above, and go back down
 // when their time's up. A lamp strip in the level's colour, the icon, the
 // title and the message, and a rod along the bottom running down. Hover
-// holds one; a click puts it away.
+// holds one; a click puts it away. An annunciator window's has an ACK key at
+// its right end until that window is acknowledged.
 //
 // A bar popout that is out down there (the battery's, the clock's) is not
 // covered: the stack stands to the right of it while it is, since a toast
@@ -72,9 +73,11 @@ Item {
                 // how far down it is, below the frame edge on the way in
                 // and out
                 property real lift: 0
+                // what the ACK key takes of the right end
+                readonly property real keyRoom: ackKey.visible ? ackKey.width + Tokens.s(8) : 0
 
                 width: root.toastWidth
-                height: Math.max(Tokens.s(52), words.implicitHeight + Tokens.s(22))
+                height: Math.max(ackKey.visible ? ackKey.height + Tokens.s(16) : Tokens.s(52), words.implicitHeight + Tokens.s(22))
                 transform: Translate {
                     y: toast.lift
                 }
@@ -124,7 +127,7 @@ Item {
                     id: words
 
                     x: Tokens.s(48)
-                    width: parent.width - x - Tokens.s(12) - (goes.visible ? Tokens.s(14) : 0)
+                    width: parent.width - x - Tokens.s(12) - (goes.visible ? Tokens.s(14) : 0) - toast.keyRoom
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
 
@@ -142,7 +145,8 @@ Item {
                         visible: text.length > 0
                         width: parent.width
                         wrapMode: Text.Wrap
-                        maximumLineCount: 3
+                        // (narrower beside the key: a line more for it)
+                        maximumLineCount: ackKey.visible ? 4 : 3
                         elide: Text.ElideRight
                         text: toast.modelData.message
                         color: Colours.label
@@ -157,7 +161,7 @@ Item {
 
                     objectName: "toastGoes"
                     visible: typeof toast.modelData.action === "function"
-                    x: parent.width - width - Tokens.s(9)
+                    x: parent.width - width - Tokens.s(9) - toast.keyRoom
                     y: Tokens.s(8)
                     text: "arrow_outward"
                     size: 13
@@ -184,6 +188,31 @@ Item {
                         Toasts.dismiss(toast.modelData);
                         if (m.button === Qt.LeftButton && typeof act === "function")
                             act();
+                    }
+                }
+
+                // over the plate's own click: it answers for this window
+                // alone, and is of a size for a finger
+                Key {
+                    id: ackKey
+
+                    objectName: "toastAck"
+                    visible: toast.modelData.canAck
+                    x: parent.width - width - Tokens.s(9)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(implicitWidth, Tokens.s(56))
+                    height: Math.max(implicitHeight, Tokens.s(44))
+                    text: "ACK"
+                    led: true
+                    lit: true
+                    lamp: toast.tone
+                    onClicked: {
+                        const up = toast.modelData;
+                        // (its own from here on, no longer the window's: the
+                        // plate goes down as it stood, key and all)
+                        up.canAck = true;
+                        Toasts.dismiss(up);
+                        up.ack();
                     }
                 }
             }

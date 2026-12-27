@@ -114,7 +114,8 @@ flicker of bad signal before they lock on.
 - **Core Monitor**: k<sub>eff</sub>, thermal power, pressure, neutron flux
   and a radiation monitor.
 - **Annunciator alarm board (ISA 18.1)**: first-out flashing for failed
-  units, full disks and worse. ([manual](docs/manual.md#annunciator))
+  units, full disks and worse, with an ACK key on each alarm's toast.
+  ([manual](docs/manual.md#annunciator))
 - **Plant power control**, under a "days since last unplanned shutdown"
   sign. ([manual](docs/manual.md#safety-record))
 - **Audio**: rod tracks with live peak meters, a per-app mixer and devices.

@@ -555,7 +555,7 @@ QtObject {
                             fields: [
                                 sw("alarms.enabled", "In service", "Off: nothing is checked and the board stays dark."),
                                 sp("alarms.interval", "Check every", "Seconds between checks of the slow ones (units, journal, volumes, the restart check).", 10, 3600, 10, "s"),
-                                ck("alarms.toast", "Toast when an alarm trips", "A toast as well as the horn."),
+                                ck("alarms.toast", "Toast when an alarm trips", "A toast as well as the horn, with an ACK key for that alarm."),
                                 sp("alarms.history", "Keep on record", "Turns of the windows (trips, ACK, clears, RESET) the alarm history keeps. 0 keeps none.", 0, 10000, 100, "events"),
                                 ls("alarms.disabled", "Windows left unfitted", "Alarm windows that are never checked, by key.", {
                                     opts: root.alarmKeys,
@@ -905,7 +905,7 @@ QtObject {
                             title: "Toasts",
                             fields: [
                                 sw("toasts.enabled", "Toasts", "Short status messages up out of the bottom frame edge, beside the bar."),
-                                sp("toasts.timeout", "Toast stays", "Alarms stay twice as long.", 1000, 60000, 500, "ms"),
+                                sp("toasts.timeout", "Toast stays", "Alarms stay twice as long, the annunciator's six times.", 1000, 60000, 500, "ms"),
                                 ck("toasts.charger", "Charger", "Plugged in, unplugged."),
                                 ck("toasts.audioDevice", "Audio device", "The output or input changing."),
                                 ck("toasts.silence", "Silence", "Do-not-disturb going on or off."),
