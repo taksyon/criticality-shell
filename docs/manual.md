@@ -5452,12 +5452,17 @@ It is made as the darkroom is ([Screenshots](#screenshots)): a cut-corner
 plate with the settings on it, and a tray that slides out from under each
 of its sides, hanging a little below its top.
 
-- **The left tray** has a tab for each part of the shell, **the right one**
-  the details of the setting under the pointer, the file as a tree and, at
-  its foot, how much of it is off its default. The arrow key at the plate's
-  top corner on that side sends the tray out and back in, and so do **F8**
-  (the tabs) and **F9** (the details); the dots under the key are lit while
-  its tray is out.
+It opens on **Common**: the settings most often wanted, from every part of
+the shell, on one page. Each is the same setting as in its own section,
+where the search and the table of everything list it.
+
+- **The left tray**, SECTIONS, has a tab for each part of the shell, Common
+  the first; **the right one**, DETAILS, what the setting under the pointer
+  does, the file as a tree and, at its foot, how much of it is off its
+  default. Both are in as the window opens. The arrow key at the plate's
+  top corner on that side, or the name under it, sends the tray out and
+  back in, and so do **F8** (the sections) and **F9** (the details); the
+  name is lit while its tray is out.
 - **The menu key** at the plate's top left sends the menus (File, Edit,
   View, Help) and the tools (undo, redo, this page back to its defaults,
   read the file again, open it in an editor, every setting in one table,
@@ -5472,12 +5477,13 @@ of its sides, hanging a little below its top.
 
 With the hyprshapes plugin the window is the shape of its plate and the
 trays that are out ([Window shapes](#window-shapes)): it has clear room
-for both from the start, so the plate stays as it is while they slide.
+for both from the start, as much on either side, so the plate stands in
+the middle and stays as it is while they slide.
 Without it, in a tile you made of it or fullscreen, the plate fills the
 window and gives a tray its room as it comes out. In a window with no room
 for both trays one is out at a time: the other's key puts it away, and
-pressed again brings it back. In one too narrow for either both start in,
-and picking a section puts the tabs away again.
+pressed again brings it back. In one too narrow for either, picking a
+section puts the tabs away again.
 `settings.size` is the share of the screen the plate opens at.
 
 There is one of it, and it follows you, as every
@@ -5535,7 +5541,7 @@ the window shows the settings and says so.
 
 ```bash
 crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
-crit-shell ipc call settings section bar   # open on a tab: appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
+crit-shell ipc call settings section bar   # open on a tab: common, appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
 
 ## Vim keys in text fields
@@ -7394,11 +7400,12 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_locked_plates_stay_out` | each plate with a lock, locked: `panels dismiss` says none with only it out; with the event log out too it puts the log away, and the locked plate stays without the keyboard |
 | `check_plates.check_click_elsewhere_puts_plates_away` | a click elsewhere puts each plate away (the gauges stay, the bench lets go of the keys, each locked plate stays and gives up the keyboard) |
 | `check_vim_fields.check_escape_leaves_the_cursor_where_it_was` | Escape with the cursor in the middle of a line goes one to the left and never to its end, in the launcher (its own Vim keys and every field's), the apparatus rack, the clipboard log and the shift log's boxes |
-| `check_settings_window.check_the_trays_slide_out_of_the_plate` | the keys at the plate's corners, F8 and F9 send the tabs and the details out and in; as a rectangle the plate gives them their room; none for a pane's page; kept over a restart |
-| `check_settings_window.check_one_tray_at_a_time_in_a_narrow_window` | with no room for both trays one is out at a time and its key brings the other back; with room for none both start in |
+| `check_settings_window.check_it_opens_on_the_common_settings` | with no section asked for it opens on Common: a row for each setting it lists, no two of one name; changed there it counts there and in its own section; the search has it once, and it is its own section that is gone to |
+| `check_settings_window.check_the_trays_slide_out_of_the_plate` | the keys at the plate's corners, F8 and F9 and the names under the keys send the tabs and the details out and in, both in at first; as a rectangle the plate gives them their room; none for a pane's page; kept over a restart |
+| `check_settings_window.check_one_tray_at_a_time_in_a_narrow_window` | with no room for both trays one is out at a time and its key brings the other back; made narrower, the window keeps out what there is room for |
 | `check_settings_window.check_the_menus_and_the_search_slide_out_of_their_keys` | the menus and tools to the right of their key, the search to the left of its own; the shortcuts with both in; Escape, the cross and Ctrl+F; no room for both |
 | `check_settings_window.check_the_outline_is_the_plate_and_its_trays` | with hyprshapes taken as there: one polygon of the plate and the trays that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the plate stays put; a pinch is cut to it; a tile |
-| `check_settings_window.check_it_opens_with_room_for_its_trays` | the plate opens at `settings.size` with the trays beside it, clear from its first picture; a size kept from before it had trays is not used |
+| `check_settings_window.check_it_opens_with_room_for_its_trays` | the plate opens at `settings.size` with the trays beside it, in the middle of the window, clear from its first picture; a size kept from before it had trays is not used |
 | `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the tray |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |

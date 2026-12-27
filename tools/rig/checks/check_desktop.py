@@ -367,7 +367,7 @@ def check_bar_menu(rig):
         rig.settle(0.6)
         rig.click(*rig.spot("objectName", "barMenu-settings"))
         rig.wait_probe("ShellState.settingsOpen", True)
-        assert rig.probe("ShellState.settingsSection") == "bar"
+        rig.wait_probe("Zoom.open['settings']?.shows?.here?.id ?? ''", "bar", 10)
         rig.wait_probe(pop + ".current", "")
     finally:
         rig.ipc("bar", "close")

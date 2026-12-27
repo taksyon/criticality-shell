@@ -42,6 +42,12 @@ def _rect(rig):
     return rig.wait_for(read, 10, what="the settings window")
 
 
+def _resize(rig, w, h):
+    rig.swaymsg('[title="^%s$"] resize set %d %d' % (TITLE, w, h))
+    rig.wait_for(lambda: _rect(rig)[2:] == [w, h] or _rect(rig)[2:] == (w, h), 5, what="the window at %dx%d" % (w, h))
+    rig.wait_probe("%s.width" % WIN, w, 5)
+
+
 def _shut(rig):
     rig.move(*REST)
     rig.ipc("settings", "close")
@@ -96,6 +102,53 @@ def check_a_change_is_kept_though_the_window_shuts_at_once(rig):
         rig.write_config({"bar": {"clickToOpen": False}})
 
 
+def check_it_opens_on_the_common_settings(rig):
+    """Asked for with no section it opens on Common, the first tab, though
+    it was opened for another before: one page of settings that live in
+    other sections. Each has a row there, named for where it stands;
+    changed there it is changed, and counted on both tabs; and the search
+    and the table of every setting have it once, under its own section."""
+    mark = rig.mark()
+    shows = WIN + ".shows"
+    row = lambda key: "%s.rows[%s]" % (shows, json.dumps(key))
+    plan = "%s.shows.rows['bar.side'].store.schema" % WIN
+    try:
+        rig.probe("(k => { k.openW = 1300; k.openH = 900; return true; })(Windows.keeper('settings'))")
+        rig.ipc("settings", "section", "sounds")
+        rig.wait_probe("%s?.here?.id ?? ''" % shows.replace("].", "]?."), "sounds", 15)
+        rig.ipc("settings", "section", "plant")
+        rig.wait_probe(shows + ".here.id", "plant", 5)
+        _shut(rig)
+        rig.ipc("settings", "open")
+        rig.wait_probe(TOP + " !== null", True, 15)
+        rig.settle(0.8)
+        assert rig.probe("[%s.section, %s.here.id, root.find(%s, 'objectName', 'settingsTitle').text]" % (shows, shows, TOP)) == [0, "common", "Common"]
+        _keep(rig, "settings-common")
+        keys = rig.probe("%s.common.reduce((all, g) => all.concat(g.keys), [])" % plan)
+        assert len(keys) >= 20 and rig.probe("Object.keys(%s.rows).sort()" % shows) == sorted(keys), keys
+        labels = rig.probe("%s.map(k => %s.rows[k].fd.label)" % (json.dumps(keys), shows))
+        assert all(labels) and len(set(labels)) == len(labels), "two rows of one name on the page: %s" % labels
+        assert rig.probe("[%s.fields.length, new Set(%s.fields.map(f => f.k)).size]" % (plan, plan)) == [rig.probe("Object.keys(%s.byKey).length" % plan)] * 2
+        # changed here, it is changed, and both its tabs count it
+        counts = "[0, 2].map(i => %s.changedIn(%s.sectionFields(i)))" % (shows, shows)
+        before = rig.probe(counts)
+        assert rig.probe("%s.sections[2].id" % plan) == "bar"
+        rig.probe("(%s.store.set('bar.clickToOpen', true), true)" % row("bar.clickToOpen"))
+        rig.wait_probe("Config.bar.clickToOpen", True, 5)
+        assert rig.probe(counts) == [n + 1 for n in before], (before, rig.probe(counts))
+        # found once, under the bar
+        rig.probe("(%s.query = 'bar.clickToOpen', true)" % shows)
+        found = rig.probe("%s.groups.map(g => [g.title, g.fields.length])" % shows)
+        assert found == [["Bar · Bar", 1]], found
+        # and sent to, it is its own section that shows it
+        rig.probe("(%s.reveal('bar.clickToOpen'), true)" % shows)
+        rig.wait_probe(shows + ".here.id", "bar", 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+        rig.write_config({"bar": {"clickToOpen": False}})
+
+
 # ---- the plate and its trays -------------------------------------------
 
 def _state(rig):
@@ -109,6 +162,11 @@ def _state(rig):
 def _trays(rig, left, right):
     rig.wait_probe("%s.shapeTrays.map(t => t.slid)" % WIN, [left, right], 5)
     return _state(rig)
+
+
+def _out(rig, tabs, details):
+    """The trays out or in, as there is room for them."""
+    rig.probe("(d => { d.takes(Object.assign(d.leaves(), { tabs: %s, details: %s })); return true; })(%s.shows)" % (json.dumps(tabs), json.dumps(details), WIN))
 
 
 def _afloat(rig, section="appearance", size=(0, 0)):
@@ -126,13 +184,26 @@ def _afloat(rig, section="appearance", size=(0, 0)):
 
 def check_the_trays_slide_out_of_the_plate(rig):
     """The keys at the plate's top corners, and F8 and F9, send the section
-    tabs and the details in and out. As a rectangle (no plugin) the plate
-    fills the window and gives each its room; a page that is another
-    window's pane has no details; and the window coming back after a
-    restart has them as they were."""
+    tabs and the details out and in; both start in. Under each key is its
+    tray's name, clear of the title and a key as well. As a rectangle (no
+    plugin) the plate fills the window and gives each tray its room; a page
+    that is another window's pane has no details; and the window coming
+    back after a restart has them as they were."""
     mark = rig.mark()
     try:
         rect = _open(rig, "appearance", (1300, 800))
+        start = _trays(rig, 0, 0)
+        assert abs(start["plate"][2] - (rect[2] - 2 * start["margin"])) <= 1, start
+        words = {n: rig.probe("(k => { const w = root.find(k, 'objectName', 'trayName'); const p = w.mapToItem(null, 0, 0); return [w.text, p.x, p.y, w.width, w.height]; })(%s)" % _item(n))
+                 for n in ("settingsTabKey", "settingsInfoKey")}
+        assert [w[0] for w in words.values()] == ["Sections", "Details"], words
+        for name, word in words.items():
+            key = _box(rig, name)
+            assert word[1] >= key[0] - 0.5 and word[1] + word[3] <= key[0] + key[2] + 0.5 and _apart(word[1:], _box(rig, "settingsTitle")), (word, key)
+        _press(rig, "settingsTabKey")
+        _trays(rig, 1, 0)
+        word = words["settingsInfoKey"]
+        rig.click(round(rect[0] + word[1] + word[3] / 2), round(rect[1] + word[2] + word[4] / 2))
         both = _trays(rig, 1, 1)
         x, y, w, h = both["plate"]
         m = both["margin"]
@@ -157,7 +228,7 @@ def check_the_trays_slide_out_of_the_plate(rig):
         _trays(rig, 1, 0)
         rig.ipc("settings", "section", "bar")
         _trays(rig, 1, 1)
-        rig.probe("(d => { d.takes(Object.assign(d.leaves(), { tabs: false, details: true })); return true; })(%s.shows)" % WIN)
+        _out(rig, False, True)
         _trays(rig, 0, 1)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
@@ -167,18 +238,27 @@ def check_the_trays_slide_out_of_the_plate(rig):
 def check_one_tray_at_a_time_in_a_narrow_window(rig):
     """With no room for both trays beside the plate one is out at a time:
     the other's key puts it away and again brings it back; with room for
-    none both start in, and picking a section puts the tabs away again."""
+    none, picking a section puts the tabs away again; and a window made
+    narrower keeps out what there is room for."""
     mark = rig.mark()
     try:
         _open(rig, "bar", (760, 700))
-        s = _trays(rig, 1, 0)
+        s = _trays(rig, 0, 0)
         assert s["one"] and not s["both"], s
+        _press(rig, "settingsTabKey")
+        _trays(rig, 1, 0)
         _press(rig, "settingsInfoKey")
         _trays(rig, 0, 1)
         _press(rig, "settingsInfoKey")
         _trays(rig, 1, 0)
         _press(rig, "settingsTabKey")
         _trays(rig, 0, 0)
+        # out in a wide window, and the window made narrower and wider
+        _press(rig, "settingsInfoKey")
+        _trays(rig, 0, 1)
+        for width, want in ((1300, (0, 1)), (760, (0, 1)), (560, (0, 0)), (1300, (0, 1))):
+            _resize(rig, width, 700)
+            _trays(rig, *want)
         _shut(rig)
         _open(rig, "bar", (560, 700))
         s = _trays(rig, 0, 0)
@@ -186,7 +266,7 @@ def check_one_tray_at_a_time_in_a_narrow_window(rig):
         _press(rig, "settingsTabKey")
         _trays(rig, 1, 0)
         _keep(rig, "settings-560-tabs")
-        rig.probe("(%s.shows.pick(3), true)" % WIN)
+        rig.probe("(%s.shows.pick(4), true)" % WIN)
         _trays(rig, 0, 0)
         assert rig.probe(WIN + ".shows.here.id") == "alarms"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
@@ -222,7 +302,7 @@ def check_the_menus_and_the_search_slide_out_of_their_keys(rig):
         rig.wait_probe(WIN + ".shows.all", True, 5)
         rig.wait_for(lambda: _box(rig, "settingsMenus") is None, 5, what="the menus put away once a row is taken")
         # in, their shortcuts work
-        rig.key_until("alt+2", lambda: rig.probe("%s.shows.here?.id ?? ''" % WIN) == "bar", what="Alt+2")
+        rig.key_until("alt+3", lambda: rig.probe("%s.shows.here?.id ?? ''" % WIN) == "bar", what="Alt+3")
         # the search
         rig.key_until("ctrl+f", lambda: _box(rig, "settingsFinder") is not None, what="Ctrl+F")
         rig.settle(0.5)
@@ -242,7 +322,7 @@ def check_the_menus_and_the_search_slide_out_of_their_keys(rig):
         assert rig.probe(query) == ""
         _shut(rig)
         # no room for both
-        _open(rig, "appearance", (760, 700))
+        _open(rig, "appearance", (520, 700))
         _press(rig, "settingsFindKey")
         rig.settle(0.4)
         rig.type("scheme")
@@ -281,6 +361,7 @@ def check_the_outline_is_the_plate_and_its_trays(rig):
         _shut(rig) if rig.probe(TOP + " !== null") else None
         rect, address = _afloat(rig)
         w, h = rig.probe("[%s.width, %s.height]" % (WIN, WIN))
+        _out(rig, True, True)
         s = _trays(rig, 1, 1)
         x, y, pw, ph = s["plate"]
         assert rig.probe(WIN + ".color.a") == 0
@@ -348,7 +429,8 @@ def check_it_opens_with_room_for_its_trays(rig):
                 # (not listed by the fake Hyprland yet, in the first check of a rig)
                 assert rig.probe("%s.seeThrough && %s.shape.afloat && %s.color.a === 0" % (WIN, WIN, WIN)) is True
             assert abs(s["plate"][2] - screen[0] * share) <= 1 and abs(s["plate"][3] - screen[1] * share) <= 1, (kept, s, rect)
-            assert s["both"] and s["left"] == s["right"] == 1, s
+            assert s["both"] and s["left"] == s["right"] == 0, s
+            assert abs(s["plate"][0] - (rect[2] - s["plate"][0] - s["plate"][2])) <= 1, "the plate is not in the middle of its window: %s, %s" % (s, rect)
             _shut(rig)
     finally:
         rig.ctl("shapes", "off")
@@ -365,6 +447,8 @@ def check_the_details_fit_the_lowest_window(rig):
         rig.probe("Hypr.shapeLoaded = true")
         for scale in (1, 1.2):
             rect = _open(rig, "bar", (1500, 200), scale)
+            _out(rig, False, True)
+            _trays(rig, 0, 1)
             assert rect[3] == rig.probe(WIN + ".minimumSize.height"), rect
             tray, tree, tally = (_box(rig, n) for n in ("settingsInfoTray", "settingsTree", "settingsTally"))
             assert tree[3] >= 30 * scale, tree
@@ -395,6 +479,8 @@ def check_table_tools_reflow(rig):
                 if size[0] == 620:
                     # (the narrowest: a tray out beside it)
                     rig.probe("(%s.shows.turn('tabs'), true)" % WIN)
+                else:
+                    _out(rig, True, True)
                 rig.settle(0.3)
                 got = {n: _box(rig, n) for n in ("tableCount", "tableChangedOnly", "tableFilter")}
                 assert all(got.values()), (what, got)

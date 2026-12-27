@@ -216,12 +216,12 @@ COMMANDS
     fuelmap toggle|open|close   the fuel map: the line of workspaces
     settings toggle|open|close  the settings window (open on another
                                 workspace: brought to yours)
-    settings section <id>       open it on a tab: appearance, bar,
-                                plant, alarms, sounds, panels, launcher,
-                                fuelmap, terminal, editor, lock,
-                                capture, screens, network, bluetooth,
-                                osk, logging, nixos (the plant room),
-                                all
+    settings section <id>       open it on a tab: common, appearance,
+                                bar, plant, alarms, sounds, panels,
+                                launcher, fuelmap, terminal, editor,
+                                lock, capture, screens, network,
+                                bluetooth, osk, logging, nixos (the
+                                plant room), all
     network-window toggle|open|close
                                 network settings
     bluetooth-window toggle|open|close

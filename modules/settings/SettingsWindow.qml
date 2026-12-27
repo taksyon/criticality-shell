@@ -33,8 +33,9 @@ AppWindow {
     // Afloat and drawn in its shape, the window has clear room for both
     // trays from the start, so sliding them never resizes the plate. As a
     // rectangle (no plugin, a tile, fullscreen) the plate fills it, and
-    // gives a tray its room as it comes out.
-    readonly property real trayRoom: tabTray.room + infoTray.room + desk.margin * 2
+    // gives a tray its room as it comes out. (As much on either side, so
+    // the plate stands in the middle of the screen with both in.)
+    readonly property real trayRoom: Math.max(tabTray.room, infoTray.room) * 2 + desk.margin * 2
     // (by what may be, not by how it stands now: the size it asks for goes
     // by it, and must not change as it is tiled by hand)
     minimumSize: shape.able ? Qt.size(Math.min(roomWidth, trayRoom + desk.least), Tokens.t(380)) : Qt.size(Tokens.t(480), Tokens.t(380))
@@ -55,12 +56,11 @@ AppWindow {
     Connections {
         target: ShellState
 
-        function onSettingsSectionRequested(name: string): void {
-            desk.go(name);
+        function onSettingsSectionRequested(): void {
+            desk.asked();
         }
     }
-    Component.onCompleted: if (ShellState.settingsSection)
-        desk.go(ShellState.settingsSection)
+    Component.onCompleted: desk.asked()
 
     Item {
         id: desk
@@ -92,10 +92,11 @@ AppWindow {
         readonly property real margin: Tokens.s(10)
         // the least the plate is worked at
         readonly property real least: Tokens.t(420)
-        // out, where there is room for both beside the plate...
-        property bool tabbed: true
-        property bool details: true
-        readonly property bool both: width - win.trayRoom >= least
+        // out (both start in), where there is room for both beside the
+        // plate...
+        property bool tabbed: false
+        property bool details: false
+        readonly property bool both: width - (win.shape.afloat ? win.trayRoom : tabTray.room + infoTray.room + margin * 2) >= least
         // ...and where there is not, the one that is ("tabs", "details" or
         // "" for neither), and the one it put away
         readonly property bool one: width - margin * 2 - Math.max(tabTray.room, infoTray.room) >= least
@@ -104,10 +105,14 @@ AppWindow {
         readonly property bool tabsOut: both ? tabbed : front === "tabs"
         readonly property bool infoOut: !paned && (both ? details : front === "details")
 
-        // (as the window gets its size; too narrow for a tray, both are in)
-        onOneChanged: {
-            front = one ? "tabs" : "";
-            behind = "";
+        // what is out stays out as the window is made narrower, as far as
+        // there is room; too narrow for a tray, both go in
+        onOneChanged: settle()
+        onBothChanged: if (!both)
+            settle()
+        function settle(): void {
+            front = !one ? "" : tabbed ? "tabs" : details ? "details" : "";
+            behind = one && tabbed && details ? "details" : "";
         }
         // a tray's key: out, or back in
         function turn(which: string): void {
@@ -116,13 +121,18 @@ AppWindow {
                     tabbed = !tabbed;
                 else
                     details = !details;
-            } else if (front === which) {
+                return;
+            }
+            if (front === which) {
                 front = behind;
                 behind = "";
             } else {
                 behind = front;
                 front = which;
             }
+            // (so they are out in a wider window too, and after a restart)
+            tabbed = front === "tabs" || behind === "tabs";
+            details = front === "details" || behind === "details";
         }
 
         // ---- the header's two slides ---------------------------------
@@ -148,8 +158,10 @@ AppWindow {
         function pick(i: int): void {
             section = i;
             page = 0;
-            if (!both && !one)
+            if (!both && !one) {
                 front = "";
+                tabbed = false;
+            }
         }
 
         // (a page left behind no longer has the keyboard's setting on it)
@@ -182,7 +194,8 @@ AppWindow {
                 return here.pages[Math.min(page, here.pages.length - 1)].groups;
             const q = query.trim().toLowerCase();
             const out = [];
-            for (const sec of plan.sections) {
+            // (by its part: Common has some of them again)
+            for (const sec of plan.parts) {
                 for (const p of sec.pages) {
                     for (const g of p.groups) {
                         const hits = g.fields.filter(fd => (fd.k + " " + fd.label + " " + fd.tip + " " + g.title).toLowerCase().includes(q));
@@ -206,7 +219,7 @@ AppWindow {
             return fields.filter(fd => !book.isDefault(fd.k)).length;
         }
         function sectionFields(i: int): var {
-            return plan.fields.filter(fd => fd.section === i);
+            return (plan.sections[i]?.pages ?? []).reduce((all, p) => p.groups.reduce((some, g) => some.concat(g.fields), all), []);
         }
 
         // what comes back with the window after a restart (AppWindow.shows):
@@ -227,14 +240,22 @@ AppWindow {
             page = all ? 0 : Math.max(0, Math.min(here.pages.length - 1, Number(c.page) || 0));
             search.text = String(c.query ?? "");
             findOut = query !== "";
-            details = c.details !== false;
-            tabbed = c.tabs !== false;
+            details = c.details === true;
+            tabbed = c.tabs === true;
+            settle();
             downAt.go(Number(c.down));
         }
         ScrollBack {
             id: downAt
 
             target: pane
+        }
+        // the section it was opened for, once: opened with none it is on
+        // the first, Common
+        function asked(): void {
+            if (ShellState.settingsSection)
+                go(ShellState.settingsSection);
+            ShellState.settingsSection = "";
         }
         function go(name: string): void {
             const i = name === "all" ? plan.sections.length : plan.sections.findIndex(s => s.id === name);
@@ -417,8 +438,8 @@ AppWindow {
             objectName: "settingsPlate"
             // the trays have their room beside it, out or in
             readonly property bool clear: win.shape.afloat && desk.both
-            readonly property real leftRoom: tabTray.room * (clear ? 1 : tabTray.slid)
-            readonly property real rightRoom: infoTray.room * (clear ? 1 : infoTray.slid)
+            readonly property real leftRoom: clear ? win.trayRoom / 2 - desk.margin : tabTray.room * tabTray.slid
+            readonly property real rightRoom: clear ? leftRoom : infoTray.room * infoTray.slid
             readonly property real pad: Tokens.s(14)
 
             z: 1
@@ -580,7 +601,7 @@ AppWindow {
                                 onTaken: desk.menuOut = false
 
                                 T.Action {
-                                    text: "Section tabs"
+                                    text: "Sections"
                                     shortcut: "F8"
                                     checkable: true
                                     checked: desk.tabsOut
@@ -591,7 +612,7 @@ AppWindow {
                                     }
                                 }
                                 T.Action {
-                                    text: "Details and outline"
+                                    text: "Details"
                                     shortcut: "F9"
                                     enabled: !desk.paned
                                     checkable: true
@@ -701,7 +722,7 @@ AppWindow {
                             }
                             SetToolButton {
                                 glyph: "right_panel_open"
-                                tip: "Details and outline (F9)"
+                                tip: "Details (F9)"
                                 enabled: !desk.paned
                                 // (lit from the state; the click sets that)
                                 checked: desk.infoOut
@@ -832,8 +853,9 @@ AppWindow {
                     objectName: "settingsTabKey"
                     x: plate.pad
                     side: "left"
+                    name: "Sections"
                     out: desk.tabsOut
-                    tip: out ? "Section tabs in (F8)" : "Section tabs out (F8)"
+                    tip: out ? "Sections in (F8)" : "Sections out (F8)"
                     onClicked: desk.turn("tabs")
                 }
                 TrayKey {
@@ -843,6 +865,7 @@ AppWindow {
                     x: parent.width - plate.pad - width
                     enabled: !desk.paned
                     side: "right"
+                    name: "Details"
                     out: desk.infoOut
                     tip: out ? "Details in (F9)" : "Details out (F9)"
                     onClicked: desk.turn("details")
@@ -850,7 +873,7 @@ AppWindow {
                 Row {
                     id: titled
 
-                    readonly property real room: heading.width - (plate.pad + tabKey.width + Tokens.t(10)) * 2
+                    readonly property real room: heading.width - (plate.pad + Math.max(tabKey.width, infoKey.width) + Tokens.t(10)) * 2
 
                     x: Math.round((parent.width - width) / 2)
                     height: Tokens.t(36)
@@ -1417,23 +1440,25 @@ AppWindow {
     }
 
     // a tray's key, at the plate's top corner on its side: the arrow
-    // points the way the tray will go, and the dots under it are lit
+    // points the way the tray will go, and the tray's name under it is lit
     // while it is out
     component TrayKey: Item {
         id: trayKey
 
         property string side: "left"
+        property string name: ""
         property bool out: false
         property string tip: ""
         signal clicked
 
-        width: Tokens.t(34)
-        height: cap.height + Tokens.t(4) + dots.height
+        width: Math.max(cap.width, word.implicitWidth)
+        height: word.y + word.height
 
         Key {
             id: cap
 
-            width: parent.width
+            x: trayKey.side === "left" ? 0 : trayKey.width - width
+            width: Tokens.t(34)
             height: Tokens.t(28)
             icon: (trayKey.side === "left") === trayKey.out ? "arrow_forward" : "arrow_back"
             iconSize: Tokens.ti(16)
@@ -1444,21 +1469,27 @@ AppWindow {
                 text: trayKey.tip
             }
         }
-        Row {
-            id: dots
+        Txt {
+            id: word
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: cap.height + Tokens.t(4)
-            spacing: Tokens.t(3)
+            objectName: "trayName"
+            x: trayKey.side === "left" ? 0 : trayKey.width - width
+            y: cap.height + Tokens.t(2)
+            text: trayKey.name
+            label: true
+            color: !trayKey.enabled ? Colours.surface2 : trayKey.out ? Colours.coolant : beneath.containsMouse ? Colours.bright : Colours.label
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            font.letterSpacing: 0.6
 
-            Repeater {
-                model: 4
+            // (the word is the key's too)
+            MouseArea {
+                id: beneath
 
-                Rectangle {
-                    width: Tokens.t(3)
-                    height: width
-                    color: trayKey.out ? Colours.coolant : Colours.surface2
-                }
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: cap.byHand()
             }
         }
     }

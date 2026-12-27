@@ -15,8 +15,8 @@ line is for readers of the code only. From Config.qml come:
 modules/settings/Schema.qml is the settings window's layout: a field for
 every key, with its control, label and help, and no default (the window
 takes those from assets/shell.default.json). This checks that every key
-has one field of a kind that fits its type, and no field names a key that
-is not there.
+has one field of a kind that fits its type, no field names a key that is not
+there, and the Common page lists only settings that have a field.
 
   check-settings.py           exit 1 on anything stale or missing
   check-settings.py --write   write the two files first, then check
@@ -219,7 +219,29 @@ def check_schema(top):
     for key, leaf in leaves.items():
         if key not in seen:
             problem(f"config/Config.qml:{leaf.line}: {key} has no field in modules/settings/Schema.qml")
+    check_common(seen)
     return len(seen)
+
+
+def check_common(fields):
+    """The Common page names settings by key alone (Schema.common): each has
+    a field, is there once, and is renamed only where it is listed."""
+    text = SCHEMA.read_text()
+    m = re.search(r"^    readonly property var common: \[$(.*?)^    \]$", text, re.M | re.S)
+    if not m:
+        problem("modules/settings/Schema.qml: no list of the Common page's settings (common)")
+        return
+    listed = [key for keys in re.findall(r"keys: \[(.*?)\]", m.group(1), re.S) for key in re.findall(r'"([^"]+)"', keys)]
+    if not listed:
+        problem("modules/settings/Schema.qml: the Common page has no settings")
+    for key in dict.fromkeys(listed):
+        if key not in fields:
+            problem(f"modules/settings/Schema.qml: the Common page lists {key}, which has no field")
+        if listed.count(key) > 1:
+            problem(f"modules/settings/Schema.qml: the Common page lists {key} {listed.count(key)} times")
+    for key in re.findall(r'^\s+"([\w.]+)": "', m.group(1), re.M):
+        if key not in listed:
+            problem(f"modules/settings/Schema.qml: the Common page renames {key}, which it does not list")
 
 
 # ---- docs/config.md ------------------------------------------------------------

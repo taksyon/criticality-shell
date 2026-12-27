@@ -66,7 +66,7 @@ with a layout after [Caelestia's shell](https://github.com/caelestia-dots/shell)
 </tr>
 <tr>
 <td><img src="docs/screenshots/plant-room.png" alt="Plant room: NixOS generations, flake inputs and garbage collection"><br><sub>Plant room (NixOS generations)</sub></td>
-<td><img src="docs/screenshots/settings-window.png" alt="Settings window, Appearance page"><br><sub>Settings window</sub></td>
+<td><img src="docs/screenshots/settings-window.png" alt="Settings window, the Common page with both trays out"><br><sub>Settings window</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with the core monitor and operator console"><br><sub>Lock screen</sub></td>
@@ -312,8 +312,9 @@ flicker of bad signal before they lock on.
 - **Displays**: arrange, scale and rotate screens; a change reverts unless
   you keep it. ([manual](docs/manual.md#displays))
 - **Network and Bluetooth** windows.
-- **Settings window**: every key, with help beside it and Ctrl+Z, on a
-  floating plate with trays that slide out of its sides.
+- **Settings window**: the common ones on one page, and every key, with
+  help beside it and Ctrl+Z, on a floating plate with trays that slide out
+  of its sides.
   ([manual](docs/manual.md#settings))
 - **Per-machine settings**: one `shell.json` shared by several machines,
   each with keys of its own, marked HOST in the settings window.

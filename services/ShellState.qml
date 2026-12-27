@@ -48,8 +48,8 @@ Singleton {
     property bool settingsOpen: false
     // its title, which is how the shell finds it among Hyprland's windows
     readonly property string settingsTitle: "Shell settings"
-    // the tab it opens on, or is sent to while open: a section's id
-    // ("appearance", "bar", ...) or "all"
+    // the tab it is to open on, or to be sent to while open: a section's id
+    // ("appearance", "bar", ...) or "all"; the window empties it as it goes
     property string settingsSection: ""
     // the network and Bluetooth windows (modules/radios), opened from
     // their popouts
@@ -70,12 +70,12 @@ Singleton {
     // the page it shows (an index into dashboardTabs): back to the first
     // one each time it has stowed
     property int dashboardTab: 0
-    signal settingsSectionRequested(string name)
+    signal settingsSectionRequested
 
     function showSettings(section: string): void {
         settingsSection = section;
         if (settingsOpen)
-            settingsSectionRequested(section);
+            settingsSectionRequested();
         summonSettings(false);
     }
 
@@ -802,8 +802,8 @@ Singleton {
         function close(): void {
             root.settingsOpen = false;
         }
-        // open it on a tab: appearance, bar, plant, alarms, sounds, panels,
-        // launcher, fuelmap, terminal, editor, lock, capture, screens,
+        // open it on a tab: common, appearance, bar, plant, alarms, sounds,
+        // panels, launcher, fuelmap, terminal, editor, lock, capture, screens,
         // network, bluetooth, osk, logging, nixos (the plant room), all
         function section(id: string): void {
             root.showSettings(id);

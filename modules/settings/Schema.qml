@@ -96,7 +96,104 @@ QtObject {
 
     readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch", "netmon", "ids", "firewall"]
 
+    // The first section, Common: the settings most often wanted, on one
+    // page. Each is a field of one of the `parts` below, by its key, and
+    // that part stays its home: the search, the tree and the table of
+    // every setting have it there, once. `as` renames one whose label says
+    // too little away from home.
+    readonly property var common: [
+        {
+            title: "Look",
+            keys: ["appearance.scheme", "appearance.font", "appearance.fontScale", "appearance.transparency", "appearance.animationSpeed"]
+        },
+        {
+            title: "Wallpaper",
+            keys: ["wallpaper.enabled", "wallpaper.directory", "wallpaper.live", "colours.fromWallpaper"]
+        },
+        {
+            title: "Bar and clock",
+            keys: ["bar.side", "bar.persistent", "bar.clickToOpen", "bar.clock.twentyFourHour", "bar.clock.showSeconds", "bar.clock.showDate"],
+            as: {
+                "bar.side": "Bar's side",
+                "bar.persistent": "Bar always shown",
+                "bar.clock.twentyFourHour": "24-hour clock",
+                "bar.clock.showSeconds": "Seconds on the clock",
+                "bar.clock.showDate": "Date with the clock"
+            }
+        },
+        {
+            title: "Windows",
+            keys: ["closeEffect.enabled", "windows.tile", "windows.comeBack"]
+        },
+        {
+            title: "Sounds",
+            keys: ["sounds.enabled", "sounds.volume", "sounds.geiger"]
+        },
+        {
+            title: "Notifications",
+            keys: ["notifications.timeout", "toasts.enabled"]
+        },
+        {
+            title: "Night light",
+            keys: ["nightLight.enabled", "nightLight.night", "nightLight.schedule"],
+            as: {
+                "nightLight.night": "Warmth at night"
+            }
+        },
+        {
+            title: "Weather",
+            keys: ["dashboard.weather.location", "dashboard.weather.fahrenheit"]
+        },
+        {
+            title: "Touchpad and mouse",
+            keys: ["scroll.speed", "pointer.setSpeed", "pointer.speed"],
+            as: {
+                "scroll.speed": "Scrolling speed"
+            }
+        },
+        {
+            title: "Lock and sleep",
+            keys: ["idle.enabled", "idle.lock", "idle.screenOff", "idle.sleep", "lock.fingerprint"],
+            as: {
+                "lock.fingerprint": "Unlock by fingerprint"
+            }
+        },
+        {
+            title: "Battery",
+            keys: ["battery.autoSaver", "battery.criticalLevel", "battery.criticalAction"]
+        },
+        {
+            title: "Screenshots and recordings",
+            keys: ["screenshot.directory", "screenshot.autoSave", "recording.directory"],
+            as: {
+                "screenshot.directory": "Screenshots folder",
+                "recording.directory": "Recordings folder"
+            }
+        }
+    ]
+
+    // what the window has a tab for: Common, then every part
     readonly property var sections: [
+        {
+            id: "common",
+            title: "Common",
+            icon: "star",
+            pages: [
+                {
+                    title: "Common",
+                    groups: common.map(g => ({
+                                title: g.title,
+                                fields: g.keys.map(k => g.as?.[k] ? Object.assign({}, byKey[k], {
+                                        label: g.as[k]
+                                    }) : byKey[k])
+                            }))
+                }
+            ]
+        }
+    ].concat(parts)
+
+    // the parts of the shell, and every setting in its place
+    readonly property var parts: [
         {
             id: "appearance",
             title: "Appearance",
@@ -1484,11 +1581,12 @@ QtObject {
         }
     ]
 
-    // every field, in the order above, each knowing where it lives
+    // every field, in the order of `parts`, each knowing where it lives
+    // (`section` counts in `sections`, where Common is before them)
     readonly property var fields: {
         const out = [];
-        sections.forEach((sec, si) => sec.pages.forEach((page, pi) => page.groups.forEach(g => g.fields.forEach(fd => {
-            fd.section = si;
+        parts.forEach((sec, si) => sec.pages.forEach((page, pi) => page.groups.forEach(g => g.fields.forEach(fd => {
+            fd.section = si + 1;
             fd.page = pi;
             fd.group = g.title;
             out.push(fd);
