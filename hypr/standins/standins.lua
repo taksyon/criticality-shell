@@ -446,7 +446,8 @@ function S.hold(o)
         slot.rule = hl.window_rule({
             match = { class = exactly(slot.class), title = title },
             float = true,
-            -- (the old window has this too: no picture of it fades out)
+            -- (the old window has this too: no picture of it fades out, and
+            -- the shell's plugin plays no SCRAM over it)
             no_anim = true,
             no_initial_focus = true,
             workspace = slot.workspace .. " silent",

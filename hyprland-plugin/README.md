@@ -74,7 +74,9 @@ capture the window without its shadow. When there is no frame to capture
 (a window not being drawn: on another workspace, an inactive group tab,
 behind a fullscreen window; a call from inside a frame), or the window
 lies across two monitors, there is no effect: the window closes with
-Hyprland's own animation.
+Hyprland's own animation. Nor is there one for a window with the `no_anim`
+rule, which closes with no animation at all. The shell's windows have that
+rule while it restarts, as a stand-in takes each one's place.
 
 ## Options
 

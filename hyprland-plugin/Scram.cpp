@@ -429,6 +429,13 @@ bool CScram::begin(const PHLWINDOW& w, bool ours) {
         return false;
     if (std::ranges::any_of(m_effects, [&](const SEffect& e) { return e.window.lock() == w; }))
         return false;
+    // a window that is not to be animated (the no_anim rule) is not animated
+    // here either, as Hyprland's own close has it. The shell's windows have
+    // that rule over its restart (hypr/standins/standins.lua): a stand-in has
+    // each one's place as it goes. (The plugin's own no_anim, animations(),
+    // is only on a window whose effect is playing: that is out just above.)
+    if (w->m_ruleApplicator && w->m_ruleApplicator->noAnim().valueOrDefault())
+        return false;
     // dialogs and other windows with a parent close as they always have
     if (g_ignoreChildren->value() && (w->backend().parent() || w->backend().traits().modal))
         return false;

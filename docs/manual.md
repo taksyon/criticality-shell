@@ -5672,8 +5672,10 @@ Which closes play it:
   workspace not on screen, an inactive group tab, one behind a fullscreen
   window), or the window lies across two monitors, it closes with
   Hyprland's own animation instead.
-- Dialogs and other windows with a parent, file-chooser portals, and
-  windows under 80 px close plainly.
+- Dialogs and other windows with a parent, file-chooser portals, windows
+  under 80 px and windows with Hyprland's `no_anim` rule close plainly. So
+  do the shell's own windows over a restart, where a stand-in holds each
+  one's place ([how](#the-windows-over-a-restart)).
 
 An app that asks first (unsaved changes) stays hidden behind the dot for
 at most a second, then fades in again as the effect fades out (fullscreen

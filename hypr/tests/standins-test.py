@@ -257,10 +257,11 @@ def s_scram():
         still("scram", r, ["One", "Two", "Assistant", "Float A"])
         check("scram.same-after", state() == before, (before, state()))
         # (and it does play, on any other close)
+        n = len(played())
         machine.succeed(f"kill {find('Two')['pid']}"); time.sleep(2)
-        check("scram.plays-on-another-close", len(played()) == 1 and played()[0].endswith(",foot"), played())
+        check("scram.plays-on-another-close", [p.split(",")[1] for p in played()[n:]] == ["foot"], played())
         machine.succeed(f"kill {find('Assistant')['pid']}"); time.sleep(2)
-        check("scram.plays-with-no-stand-in", len(played()) == 3, played())
+        check("scram.plays-with-no-stand-in", len(played()) == n + 3, played())
     finally:
         machine.execute("pkill -x socat")
         ctl(f"plugin unload {SCRAM}")
