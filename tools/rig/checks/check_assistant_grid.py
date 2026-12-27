@@ -26,6 +26,7 @@ def check_scrolled_text_on_the_grid(rig):
         off = []
         pictures = []
         # 100 is 160 device pixels; the others are fractions of one off it
+        rig.probe("%s.stick = false" % VIEW)
         for at in (100.0, 100.1, 100.25, 100.3):
             rig.probe("%s.contentY = %r" % (VIEW, at))
             rig.settle(0.3)

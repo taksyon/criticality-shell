@@ -22,8 +22,12 @@ ListView {
     required property ReflowHold hold
     readonly property alias coast: talkCoast
 
-    // at the end, and kept there as the reply grows
+    // At the end, and kept there as rows come in and the reply grows. Only
+    // you let go of it (`leaving`, or a key that says so): the rows moving
+    // under the view do not.
     property bool stick: true
+    // the way the mouse wheel was last turned, until the view rests: -1 up
+    property int wheelWay: 0
     property bool moving_: false
     // The place it is held at, or null: where the tab was last being read
     // (`spot`), as its pane was shown or was handed the conversation. The
@@ -226,9 +230,22 @@ ListView {
     // where the end is is a guess until the rows down there are made, which
     // the first makes.)
     function bring(row: int): void {
+        moving_ = true;
         positionViewAtIndex(row, ListView.Beginning);
         forceLayout();
         positionViewAtIndex(row, ListView.Beginning);
+        moving_ = false;
+        settleStick();
+    }
+    // Most of a view up (-1) or down (1): the page keys.
+    function page(way: int): void {
+        letGo();
+        const over = originY + Math.max(0, contentHeight - height);
+        const y = Math.max(originY, Math.min(over, contentY + way * height * 0.8));
+        moving_ = true;
+        contentY = y;
+        moving_ = false;
+        settleStick();
     }
 
     function toEnd(): void {
@@ -255,8 +272,35 @@ ListView {
     function judge(): void {
         if (moving_ || !ready() || held !== null)
             return;
+        // (The view moves its own top as a row comes in or changes height,
+        // and that is told as a scroll is. Taken for one, it let go of the
+        // end at the very message it was to follow.)
+        if (stick && !leaving()) {
+            Qt.callLater(follow);
+            return;
+        }
+        settleStick();
+    }
+    // held on to the end from here if this is it, and not if it is not
+    function settleStick(): void {
+        if (!ready() || held !== null)
+            return;
         stick = atEnd();
         note();
+    }
+    // Whether you are moving the view away from the end now: fingers on the
+    // pad or a coast after them going up, the wheel turned up, or a finger
+    // on the screen. (Going down is no leaving: the rows that come in
+    // meanwhile move the end on, not you.)
+    function leaving(): bool {
+        if (talkCoast.active === view) {
+            if (talkCoast.vy !== 0)
+                return talkCoast.vy < 0;
+            const s = talkCoast.samples;
+            if (s.length > 0)
+                return s[s.length - 1].y < 0;
+        }
+        return moving && wheelWay <= 0;
     }
     // at the end by a key, or a message sent: held no more
     onStickChanged: if (stick) {
@@ -265,6 +309,10 @@ ListView {
         note();
     }
     onMovementStarted: letGo()
+    onMovementEnded: {
+        wheelWay = 0;
+        Qt.callLater(follow);
+    }
     Connections {
         target: talkCoast
 
@@ -272,6 +320,13 @@ ListView {
         function onSamplesChanged(): void {
             if (talkCoast.samples.length > 0)
                 view.letGo();
+            else
+                Qt.callLater(view.follow);
+        }
+        // (a coast come to rest)
+        function onVyChanged(): void {
+            if (talkCoast.vy === 0)
+                Qt.callLater(view.follow);
         }
     }
 
@@ -340,10 +395,7 @@ ListView {
     onCountChanged: {
         if (settling)
             return;
-        if (held !== null)
-            keepPlace();
-        else if (stick)
-            toEnd();
+        follow();
     }
     onContentYChanged: judge()
     // (judged again as what is read grows or shrinks under a view
@@ -358,9 +410,13 @@ ListView {
         else
             judge();
     }
+    // (not while you scroll up from the end: a slow scroll goes a pixel or
+    // two at a time, and each would be taken back as the reply grows)
     function follow(): void {
         if (held !== null)
             keepPlace();
+        else if (stick && leaving())
+            judge();
         else if (stick)
             toEnd();
     }
@@ -427,5 +483,10 @@ ListView {
         id: talkCoast
 
         target: view
+        // (only looked at: the view does the scrolling)
+        mouseWheel: w => {
+            view.wheelWay = w.angleDelta.y > 0 ? -1 : w.angleDelta.y < 0 ? 1 : 0;
+            return false;
+        }
     }
 }

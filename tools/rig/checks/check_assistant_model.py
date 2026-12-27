@@ -208,6 +208,7 @@ OWN = """(function(v, log) {
 WALK = """(function(v, log) {
     let seen = 0;
     const bad = [];
+    v.stick = false;
     for (let k = 0; k < v.count; k += 17) {
         v.positionViewAtIndex(k, ListView.Beginning);
         v.forceLayout();

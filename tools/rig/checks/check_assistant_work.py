@@ -51,7 +51,7 @@ def check_shut_plate_makes_no_rows(rig):
         # view with them: its place is kept and put back)
         h, vh = rig.probe("(function(v) { return [v.contentHeight, v.height]; })(%s)" % VIEW)
         assert h > vh * 2, "the conversation is too short to read from its middle (%s over %s)" % (h, vh)
-        rig.probe("(function(v) { v.positionViewAtIndex(12, ListView.Beginning); v.contentY += 7; })(%s)" % VIEW)
+        rig.probe("(function(v) { v.stick = false; v.positionViewAtIndex(12, ListView.Beginning); v.contentY += 7; })(%s)" % VIEW)
         rig.settle(0.3)
         mid = rig.probe(PLACE)
         assert mid[0] == 12 and abs(mid[1] - 7) < 1 and mid[2] is False, mid

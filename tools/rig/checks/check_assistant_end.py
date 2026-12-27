@@ -173,6 +173,12 @@ def to_end(rig):
     rig.probe("(function(v) { if (v) v.positionViewAtEnd(); })(root.find(null, 'objectName', 'talkView'))")
 
 
+def let_go(rig):
+    """The view let go of the end, as a scroll by hand does: moved by
+    anything else it goes back to it."""
+    rig.probe("(function(v) { v.letGo(); v.stick = false; })(%s)" % VIEW)
+
+
 def close(rig):
     to_end(rig)
     rig.ipc("assistant", "close")
@@ -272,6 +278,7 @@ def check_end_of_the_conversation_is_marked(rig):
     try:
         opened(rig, "code")
         rig.shot("end-at-the-end-1.35")
+        let_go(rig)
         rig.probe(VIEW + ".contentY = %s.originY + %s.contentHeight / 3" % (VIEW, VIEW))
         rig.wait_for(lambda: not view(rig)["stick"] or None, 5, what="the view let go of the end")
         rig.settle(0.5)
@@ -290,6 +297,7 @@ def check_end_of_the_conversation_is_marked(rig):
 
         # scrolled up: the mark out of sight, the key to the end on show;
         # the key takes the view to the end and goes
+        let_go(rig)
         rig.probe(VIEW + ".positionViewAtBeginning()")
         rig.wait_for(lambda: not view(rig)["stick"] or None, 5, what="the view let go of the end")
         end = rig.probe(END)
@@ -321,6 +329,7 @@ def check_end_key_lane_goes_at_the_end(rig):
         opened(rig, "code")
         whole = rig.probe(VIEW + ".height")
         assert abs(whole - rig.probe(box)) < 0.5, "the view is not the whole box at the end: %r, box %r" % (whole, rig.probe(box))
+        let_go(rig)
         rig.probe(VIEW + ".contentY = %s.originY + %s.contentHeight / 2" % (VIEW, VIEW))
         rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
         short = rig.probe(VIEW + ".height")
@@ -345,6 +354,7 @@ def check_keys_are_big_enough_to_hit(rig):
         seen = []
         for tab in ("code", "chat"):
             opened(rig, tab)
+            let_go(rig)
             rig.probe(VIEW + ".positionViewAtBeginning()")
             rig.settle(0.5)
             for scale in (1.35, 1.1):
@@ -420,6 +430,7 @@ def check_end_key_covers_no_copy_key(rig):
         raise Skip(str(e))
     try:
         opened(rig, "code")
+        let_go(rig)
         rig.probe(VIEW + ".positionViewAtBeginning()")
         rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
         # the second reply from the end's code copy key just over the
@@ -428,6 +439,7 @@ def check_end_key_covers_no_copy_key(rig):
         # (and a little short of it, so that the view has given up the
         # key's lane before the key is placed)
         rig.probe(VIEW + ".positionViewAtEnd()")
+        let_go(rig)
         rig.probe(VIEW + ".contentY -= 200")
         rig.wait_for(lambda: shown(rig, "endKey") or None, 5, what="the key to the end")
         back = 2

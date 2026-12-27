@@ -207,7 +207,7 @@ def check_a_place_near_the_end(rig):
     try:
         _plate(rig, "code")
         # (less than a notch of the wheel)
-        rig.probe("(function(v) { v.contentY -= 60; })(%s.view)" % PANE)
+        rig.probe("(function(v) { v.stick = false; v.contentY -= 60; })(%s.view)" % PANE)
         was = _still(rig, PANE)
         _to_window(rig)
         v = rig.probe(VIEW % WINDOW)

@@ -193,8 +193,9 @@ flicker of bad signal before they lock on.
   reply, COPY and RETRY keys. Pictures you send show over your
   message, a click holding one up larger. A focus mode folds each
   stretch of tool calls into one summary row that opens to the calls.
-  A lit END rule closes the conversation (LIVE while a reply comes), and
-  scrolled up a key takes you back down. Only the rows in sight are laid
+  A lit END rule closes the conversation (LIVE while a reply comes). At
+  the end the view follows each message; scrolled up it stays put, and a
+  key takes you back down. Only the rows in sight are laid
   out, so a long conversation opens, scrolls and follows the plate's edge
   as you drag it at once, and a reply being written changes only its last
   paragraph. Past conversations come back from a list, kept in a file

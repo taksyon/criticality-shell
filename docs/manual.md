@@ -3398,6 +3398,14 @@ covers none of it (no copy key under it). Click it to go back to the
 end, where the conversation follows the reply again, and the key goes. Nothing on
 either moves while the conversation is idle.
 
+At its end the conversation follows all that comes in: your message, tool
+calls, a reply as it is written, an agent's report, also over the plate
+shut and opened, another tab looked at or the window made another size.
+Scroll up (the wheel, two fingers, a finger on the screen, Page Up) and it
+stays on the words you scrolled to, whatever comes in under them, until
+you are back at the end: scrolled down there, by Page Down, by the key, or
+by sending a message.
+
 The panel's keys are drawn to be found at a glance: their legends in the
 text colour, their rims a step stronger than the shell's other keys, and
 a key that can't be pressed (on the CLAUDE tab, the commands, agents and
