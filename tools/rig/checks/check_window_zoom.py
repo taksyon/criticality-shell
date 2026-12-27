@@ -794,6 +794,42 @@ def check_editor_zoom_on_the_bench(rig):
         rig.write_state("zoom.json", {})
 
 
+def check_editor_keeps_dense_text_off_outlines(rig):
+    """Zoomed, code is drawn from outlines, but a file with a screenful of
+    far more letters (one long line, or many of some length) is not: its
+    outlines took gigabytes, and crashed the shell past 2 GB. With a long
+    line pasted in or taken out, the text goes over by itself."""
+    def rss():
+        with open("/proc/%d/status" % rig.shell_pid()) as f:
+            return next(int(line.split()[1]) for line in f if line.startswith("VmRSS")) // 1024
+
+    buf = "Procedures.pane.buffer"
+    texts = {"code.js": "let a = 1;\n" * 3000, "line.js": "let a=1;" * 5000 + "\n", "log.jsonl": ("x" * 600 + "\n") * 300}
+    for name, text in texts.items():
+        with open(os.path.join(rig.home, name), "w") as f:
+            f.write(text)
+    _zoom(rig, "'editor'", 1.25)
+    try:
+        for name in texts:
+            rig.ipc("editor", "open", os.path.join(rig.home, name))
+            rig.wait_probe("(%s?.path ?? '').endsWith('%s') && %s.doc.status === 'ready'" % (buf.replace(".pane.", ".pane?."), name, buf), True, 10)
+            before = rss()
+            assert rig.probe("%s.edit.renderType === TextEdit.CurveRendering" % buf) is (name == "code.js"), name
+            rig.settle(1)
+            assert rss() - before < 600, "%s took %d MB" % (name, rss() - before)
+        rig.ipc("editor", "open", os.path.join(rig.home, "code.js"))
+        rig.wait_probe("(%s?.path ?? '').endsWith('code.js')" % buf, True, 10)
+        rig.probe("(%s.edit.insert(0, 'y'.repeat(30000)), true)" % buf)
+        assert rig.probe("%s.edit.renderType === TextEdit.NativeRendering" % buf) is True, "a long paste was drawn from outlines"
+        rig.probe("(%s.edit.remove(0, 30000), true)" % buf)
+        rig.wait_probe("%s.edit.renderType === TextEdit.CurveRendering" % buf, True, 5)
+    finally:
+        rig.probe("(%s?.edit?.undo(), %s?.edit?.undo(), true)" % (buf, buf))
+        rig.probe("(Zoom.set('editor', 1), true)")
+        rig.ipc("editor", "close")
+        rig.write_state("zoom.json", {})
+
+
 def check_tool_window_fits_its_stage(rig):
     """The converter at 150%: its page and what is on it (sized by the
     window, not by what it holds) lie inside the stage, which is the

@@ -858,7 +858,9 @@ Item {
                     tabStopDistance: Math.max(1, doc.tabWidth) * buffer.charWidth
                     persistentSelection: true
                     selectByMouse: true
-                    renderType: Zoom.renderType(edit)
+                    // (dense text from outlines would take gigabytes: a
+                    // little soft while zoomed instead)
+                    renderType: doc.dense ? TextEdit.NativeRendering : Zoom.renderType(edit)
 
                     Keys.onPressed: event => {
                         if (buffer.keys(event) || buffer.pane.commonKeys(event))

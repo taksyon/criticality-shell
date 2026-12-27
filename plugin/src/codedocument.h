@@ -108,6 +108,10 @@ class CodeDocument : public QObject
     Q_PROPERTY(bool bom READ bom NOTIFY formatChanged)
     Q_PROPERTY(QString encoding READ encoding NOTIFY formatChanged)
     Q_PROPERTY(int lineCount READ lineCount NOTIFY lineCountChanged)
+    // Some screenful of it holds far more letters than code does (a
+    // minified file, a log of JSON): drawn from outlines, at about 37 KB a
+    // letter, that is gigabytes, and past 2 GB Qt crashes.
+    Q_PROPERTY(bool dense READ dense NOTIFY denseChanged)
     // goes up on every change to the text
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 
@@ -191,6 +195,7 @@ public:
         return m_latin1 ? QStringLiteral("Latin-1") : QStringLiteral("UTF-8");
     }
     int lineCount() const;
+    bool dense() const { return m_dense; }
     int revision() const { return m_revision; }
     qint64 maxBytes() const { return m_maxBytes; }
     void setMaxBytes(qint64 v);
@@ -305,6 +310,7 @@ Q_SIGNALS:
     void indentChanged();
     void formatChanged();
     void lineCountChanged();
+    void denseChanged();
     void revisionChanged();
     void limitsChanged();
     void backupDirChanged();
@@ -355,6 +361,7 @@ private:
     void checkDisk();
     void reloadFrom(const QByteArray &bytes);
     void onContentsChange(int position, int removed, int added);
+    void weigh();
     // a second view: the original's text in, and its changes after
     void attachOriginal();
     void followOriginal(int position, int removed, int added);
@@ -437,6 +444,8 @@ private:
     QRegularExpression m_find;
     bool m_findRegex = false;
     QTimer m_findTimer;
+    QTimer m_weighTimer;
+    bool m_dense = false;
     QList<QPair<int, int>> m_matches;
     int m_matchTotal = 0;
     int m_matchIndex = -1;

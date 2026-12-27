@@ -1476,7 +1476,9 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   window opens at it again, after a restart too; the tool rack's windows
   keep theirs by title. While a window is zoomed its text is drawn from
   the letters' outlines, which stay sharp at any size, and at 100% again
-  as the screen's own type; the editor's line numbers and the terminals are
+  as the screen's own type (a file in the editor with very long lines, a
+  minified one say, stays in the screen's type and is a little soft: its
+  outlines would take gigabytes); the editor's line numbers and the terminals are
   painted anew at the size they are seen at. What the window holds keeps its own pinch and
   its own Ctrl+plus where it has one: a PDF's and the grapher's pinch
   zoom the page and the graph.

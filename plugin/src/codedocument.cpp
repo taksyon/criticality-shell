@@ -307,6 +307,9 @@ CodeDocument::CodeDocument(QObject *parent) : QObject(parent)
     m_backupTimer.setSingleShot(true);
     m_backupTimer.setInterval(BackupDelayMs);
     connect(&m_backupTimer, &QTimer::timeout, this, &CodeDocument::writeBackup);
+    m_weighTimer.setSingleShot(true);
+    m_weighTimer.setInterval(500);
+    connect(&m_weighTimer, &QTimer::timeout, this, &CodeDocument::weigh);
     m_findTimer.setSingleShot(true);
     m_findTimer.setInterval(120);
     connect(&m_findTimer, &QTimer::timeout, this, &CodeDocument::recomputeMatches);
@@ -372,6 +375,7 @@ void CodeDocument::setTextDocument(QQuickTextDocument *d)
         }
     }
     attachOriginal();
+    weigh();
     Q_EMIT textDocumentChanged();
     Q_EMIT modifiedChanged();
     Q_EMIT lineCountChanged();
@@ -476,6 +480,11 @@ void CodeDocument::onContentsChange(int position, int removed, int added)
     ++m_revision;
     Q_EMIT revisionChanged();
     Q_EMIT contentsChange(position, removed, added);
+    // (much at once before the next frame draws it; typing as it rests)
+    if (added > 1000)
+        weigh();
+    else
+        m_weighTimer.start();
     if (!m_find.pattern().isEmpty())
         m_findTimer.start();
     if (m_original) {
@@ -522,6 +531,34 @@ QString CodeDocument::languageId() const
 QString CodeDocument::commentMarker() const
 {
     return m_definition.isValid() ? m_definition.singleLineCommentMarker() : QString();
+}
+
+// Whether any DenseLines lines running (more than a window shows) hold more
+// than DenseLetters: code has some 4,000 there.
+void CodeDocument::weigh()
+{
+    constexpr int DenseLines = 100;
+    constexpr int DenseLetters = 20000;
+    m_weighTimer.stop();
+    bool dense = false;
+    if (m_doc && m_doc->characterCount() > DenseLetters) {
+        qint64 held = 0;
+        int lines = 0;
+        QTextBlock first = m_doc->begin();
+        for (QTextBlock last = first; last.isValid() && !dense; last = last.next()) {
+            held += last.length();
+            if (++lines > DenseLines) {
+                held -= first.length();
+                first = first.next();
+                --lines;
+            }
+            dense = held > DenseLetters;
+        }
+    }
+    if (dense == m_dense)
+        return;
+    m_dense = dense;
+    Q_EMIT denseChanged();
 }
 
 int CodeDocument::lineCount() const
