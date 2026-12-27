@@ -45,7 +45,7 @@ with a layout after [Caelestia's shell](https://github.com/caelestia-dots/shell)
 <td><img src="docs/screenshots/power-supply.png" alt="Power supply: gross output in MWe, a wattmeter and load dispatch"><br><sub>Power supply</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/assistant.png" alt="Assistant plate with a short conversation and a code block"><br><sub>Assistant (Claude)</sub></td>
+<td><img src="docs/screenshots/assistant.png" alt="Assistant plate: the CLAUDE and CLAUDE CODE tabs between the editor, past and new keys, over a short conversation with a code block"><br><sub>Assistant (Claude)</sub></td>
 <td><img src="docs/screenshots/notifications.png" alt="Event log with three notifications"><br><sub>Event log</sub></td>
 </tr>
 <tr>
@@ -57,19 +57,20 @@ with a layout after [Caelestia's shell](https://github.com/caelestia-dots/shell)
 <td><img src="docs/screenshots/training-simulator.png" alt="Reactor training simulator"><br><sub>Reactor training simulator</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/shift-log-work-orders.png" alt="Shift log with the day's notes and four danger-tag work orders"><br><sub>Shift log and work orders</sub></td>
+<td><img src="docs/screenshots/shift-log-work-orders.png" alt="Shift log on its WORK ORDERS tab: the lines that hang a new order, and four danger-tag orders in groups by urgency"><br><sub>Shift log: work orders</sub></td>
+<td><img src="docs/screenshots/shift-log-log.png" alt="Shift log on its LOG tab: the day's notes beside a 24 hour strip of its notes, orders and trips, and the journal"><br><sub>Shift log: the day's page</sub></td>
+</tr>
+<tr>
 <td><img src="docs/screenshots/fuel-handling-file-manager.png" alt="Dual-pane file manager on a demo folder"><br><sub>Fuel handling (file manager)</sub></td>
-</tr>
-<tr>
 <td><img src="docs/screenshots/procedures-editor.png" alt="Procedures text editor with a file tree and a Python file"><br><sub>Procedures (text editor)</sub></td>
+</tr>
+<tr>
 <td><img src="docs/screenshots/graphing-calculator.png" alt="Graphing calculator with typeset equations plotted"><br><sub>Graphing calculator</sub></td>
-</tr>
-<tr>
 <td><img src="docs/screenshots/plant-room.png" alt="Plant room: NixOS generations, flake inputs and garbage collection"><br><sub>Plant room (NixOS generations)</sub></td>
-<td><img src="docs/screenshots/settings-window.png" alt="Settings window, a tablet with the Common page and both panels out"><br><sub>Settings window</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with the core monitor and operator console"><br><sub>Lock screen</sub></td>
+<td><img src="docs/screenshots/settings-window.png" alt="Settings window, a tablet with the Common page and both panels out"><br><sub>Settings window</sub></td>
+<td><img src="docs/screenshots/lock-screen.png" alt="Seal-containment lock screen with the core monitor and operator console"><br><sub>Lock screen</sub></td>
 </tr>
 </table>
 
