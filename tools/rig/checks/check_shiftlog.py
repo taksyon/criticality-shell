@@ -1512,6 +1512,22 @@ def _groups_lie(rig, win, what):
 
 
 @on_rig(**FLOAT)
+def check_a_tag_is_headed_by_its_signal_words(rig):
+    """A hanging tag's words go by its priority: DANGER on an urgent one
+    alone, CAUTION on a priority one, REPAIR on a routine or a low one;
+    a cleared one says CLEARED."""
+    _fresh(rig, [{"title": p, "priority": p, "open": o, "closed": 0 if o else 1797900500000}
+                 for p, o in (("urgent", True), ("high", True), ("normal", True), ("low", True), ("urgent", False))])
+    try:
+        _open(rig, "open")
+        for i, want in enumerate(("DANGER · DO NOT OPERATE · URGENT", "CAUTION · DO NOT OPERATE · PRIORITY",
+                                  "REPAIR · ROUTINE", "REPAIR · LOW", "CLEARED · URGENT")):
+            rig.wait_probe("root.find(root.find(%s, 'objectName', 'card-o%d'), 'objectName', 'cardStatus')?.text" % (PANE, i), want, 5)
+        _keep(rig, "tag-words")
+    finally:
+        _shut(rig)
+
+
 def check_one_page_and_groups_by_urgency(rig):
     """The WORK ORDERS tab is one page: the header, the new order's boxes
     and the cards go up together under a mouse wheel, and a card that is

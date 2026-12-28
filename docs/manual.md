@@ -2392,6 +2392,11 @@ ringing.
   where it was, so you can pick a priority in the middle of writing and
   go on typing; the same goes for the four on a card opened to change.
 
+  A hanging card is headed by its tag's words and its priority: **DANGER ·
+  DO NOT OPERATE** on an urgent one, **CAUTION · DO NOT OPERATE** on a
+  priority one, and **REPAIR** on a routine or a low one. A cleared card
+  says CLEARED.
+
   A card's title and description run across the whole tag, right of the
   band it hangs from. Under them its keys are in one row: **CLEAR TAG**
   (**HANG TAG** on a cleared card), the picture key, the pencil and a

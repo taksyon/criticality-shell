@@ -507,6 +507,11 @@ Item {
     function prioName(p: string): string {
         return ShiftLog.priorities.find(x => x.key === p)?.name ?? "ROUTINE";
     }
+    // the signal words at the head of a hanging tag, as real tags have
+    // them: only an urgent one says danger
+    function signal(p: string): string {
+        return p === "urgent" ? "DANGER · DO NOT OPERATE" : p === "high" ? "CAUTION · DO NOT OPERATE" : "REPAIR";
+    }
     function when(ms: real): string {
         return ms > 0 ? Qt.formatDateTime(new Date(ms), "dd MMM HH:mm").toUpperCase() : "—";
     }
@@ -2196,7 +2201,7 @@ Item {
                     objectName: "cardStatus"
                     width: parent.width
                     elide: Text.ElideRight
-                    text: (card.job.open ? "DANGER · DO NOT OPERATE · " : "CLEARED · ") + win.prioName(card.job.priority)
+                    text: (card.job.open ? win.signal(card.job.priority) : "CLEARED") + " · " + win.prioName(card.job.priority)
                     label: true
                     color: card.tone
                     font.pixelSize: Tokens.font.tiny
