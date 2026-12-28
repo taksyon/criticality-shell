@@ -239,15 +239,21 @@ Item {
             target: view
         }
     }
-    // the title whole, where it was had and when (one tip for all of them)
+    // The title whole, where it was had and when (one tip for all of them).
+    // It lies over the rows under it, so it comes up only for a pointer that
+    // rests on one, not for one on its way down the list.
     SetTip {
         id: tip
+
+        objectName: "pastTip"
 
         property Item row: null
         readonly property var its: row?.modelData ?? null
 
         parent: row ?? past
         want: row !== null
+        after: 1400
+        onRowChanged: again()
         text: !its || its.head ? "" : its.title + "\n" + Qt.formatDateTime(new Date(its.at), "d MMMM hh:mm") + (its.where !== "" ? " · " + its.where : "") + (past.shut ? "\nThis tab is at work: it can be taken back once it is done" : "")
     }
     Txt {

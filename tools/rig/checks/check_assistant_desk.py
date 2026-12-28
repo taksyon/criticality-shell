@@ -298,6 +298,49 @@ def check_the_left_column(rig):
         _tidy(rig)
 
 
+# how long after its row came under the pointer the tip came up, each time
+TIP_WATCH = """import QtQuick
+Connections {
+    property var tip: null
+    property var said: []
+    property real since: 0
+    objectName: "tipWatch"
+    target: tip
+    function onRowChanged() { since = Date.now(); }
+    function onOpenedChanged() { if (tip.opened) said = said.concat([Date.now() - since]); }
+}"""
+
+
+def check_the_past_ones_tip_waits(rig):
+    """The tip of a past conversation comes up for a pointer resting on its
+    row well over a second, and not while it goes from row to row."""
+    try:
+        _past(rig)
+        _open(rig, 1200, 1000)
+        rows = rig.wait_for(lambda: rig.probe("""(function(p) { const o = []; (function w(i) { if (!i || !i.visible) return;
+            if (i.objectName === 'pastRow') { const a = i.mapToItem(null, 60, i.height / 2); o.push([a.x, a.y]); }
+            for (const k of (i.children || [])) w(k); })(p); return o; })(%s)""" % WINDOW) or None, 5, what="the past ones")
+        assert len(rows) == 4, rows
+        ox, oy = [w for w in rig.windows() if w["title"] == "Assistant"][0]["rect"][:2]
+        # (kept as it happens: a probe a moment late would miss it)
+        rig.probe("""(function(p) { const past = root.find(p, 'objectName', 'pastView').parent;
+            const w = root.make(%s);
+            w.tip = Array.from(past.data).find(r => r?.objectName === 'pastTip'); return !!w.tip; })(%s)""" % (json.dumps(TIP_WATCH), WINDOW))
+        watch = "root.made.find(o => o.objectName === 'tipWatch')."
+        for turn in range(3):
+            for x, y in rows:
+                rig.move(round(ox + x), round(oy + y))
+                rig.settle(0.3)
+        assert rig.probe(watch + "said") == [], "a tip came up on the way: %r" % rig.probe(watch + "said")
+        said = rig.wait_for(lambda: rig.probe(watch + "said") or None, 5, what="the tip of the row the pointer rests on")
+        assert said[0] >= 1300, "it came up after %d ms" % said[0]
+        assert rig.probe(watch + "tip.text").startswith("Rig slots"), rig.probe(watch + "tip.text")
+        rig.shot("desk-past-tip")
+    finally:
+        rig.move(5, 5)
+        _tidy(rig)
+
+
 def _keys(rig):
     """Who has the keyboard (`focus`: a key sent from outside leaves the
     rig's window inactive)."""

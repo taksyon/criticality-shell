@@ -4108,7 +4108,8 @@ window with the room is laid out for it instead:
   on the list of tabs) and a line to open another; the tab's past
   conversations under the day each was had on, with a search line over
   them (Ctrl+H goes to it: type, Down and Up, Enter takes the one ringed
-  or the first, Escape goes back); and at its foot the plan's use, on
+  or the first, Escape goes back; a pointer that rests on one a moment has
+  its whole title, where it was had and when); and at its foot the plan's use, on
   rods. In a window too low for that list, a line PAST CONVERSATIONS
   stands for it and brings it up in the conversation's place (so does
   Ctrl+H), and the tabs scroll if they must. The column's fold key, or

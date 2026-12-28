@@ -27,6 +27,9 @@ T.ToolTip {
     property bool want: false
     // the hover handler (or control) it is for: anything with `hovered`
     property var source: null
+    // how long the pointer rests before it comes up, ms (longer over a list
+    // that is read with the pointer going down it)
+    property int after: 550
     readonly property bool wanted: want && (source ? source.hovered === true : true)
 
     onWantedChanged: {
@@ -38,10 +41,19 @@ T.ToolTip {
         }
     }
 
+    // one tip for all the rows of a list, gone on to another: down, and the
+    // wait begun again
+    function again(): void {
+        close();
+        wait.stop();
+        if (wanted)
+            wait.start();
+    }
+
     Timer {
         id: wait
 
-        interval: 550
+        interval: tip.after
         onTriggered: if (tip.wanted)
             tip.open()
     }
