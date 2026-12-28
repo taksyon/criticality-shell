@@ -144,19 +144,21 @@ Singleton {
             raw = JSON.parse(other.text());
         } catch (e) {}
         other.path = "";
-        if (!Array.isArray(raw?.orders))
+        // (a plain list of orders too, as a script may have cut one out)
+        const list = Array.isArray(raw) ? raw : raw?.orders;
+        if (!Array.isArray(list))
             return "no work orders in it: " + f;
         const here = new Set(ShiftLog.orders.map(o => o.id));
         const scrapped = new Map(ShiftLog.scrapped.map(g => [g.id, g.at]));
         // (one with no time of its own: when it was scrapped here, else
         // the last that is known of it)
-        const found = clean(raw.orders).filter(o => !here.has(o.id)).map(o => Object.assign(o, {
+        const found = clean(list).filter(o => !here.has(o.id)).map(o => Object.assign(o, {
                 gone: o.gone || scrapped.get(o.id) || o.changed
             }));
         if (!put(found))
             return refusal;
-        const left = raw.orders.length - found.length;
-        return `${found.length} work orders into the archive` + (left > 0 ? `, ${left} left out (still in the log)` : "");
+        const left = list.length - found.length;
+        return `${found.length} ${found.length === 1 ? "work order" : "work orders"} into the archive` + (left > 0 ? `, ${left} left out (still in the log)` : "");
     }
     FileView {
         id: other

@@ -159,6 +159,12 @@ def check_archive_takes_a_file_in_once(rig):
     assert _kept(rig)["arc-slip"]["title"] == "Hung by mistake, twice"
     with open(old) as f:
         assert f.read() == text
+    # a plain list of orders is taken as well
+    cut = os.path.join(rig.home, "cut.json")
+    with open(cut, "w") as f:
+        json.dump([dict(ORDERS[1], id="arc-cut")], f)
+    assert rig.ipc("shiftlog", "takeIn", cut) == "1 work order into the archive"
+    rig.wait_for(lambda: set(_kept(rig)) == want | {"arc-cut"}, what="the archive's file")
     # what is no such file is said
     assert "no such file" in rig.ipc("shiftlog", "takeIn", rig.home + "/none.json")
     assert "not a file" in rig.ipc("shiftlog", "takeIn", "/dev/zero")
@@ -168,5 +174,5 @@ def check_archive_takes_a_file_in_once(rig):
 def _other(rig):
     path = os.path.join(rig.home, "other.json")
     with open(path, "w") as f:
-        f.write("[]")
+        f.write("{}")
     return path
