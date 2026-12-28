@@ -632,6 +632,40 @@ def check_the_details_wait_for_the_pointer(rig):
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
 
 
+def check_the_group_under_the_pointer_is_lit(rig):
+    """Each bordered group of settings lights its frame while the pointer
+    is in it, on its name, its margins and its controls alike, and only
+    that one; out of the page none is lit. The same in a page that is
+    another window's pane."""
+    mark = rig.mark()
+    groups = """(top => { const all = []; const walk = i => { if (!i.visible) return; if (i.title !== undefined && i.over !== undefined && i.label) all.push(i);
+        for (const c of i.children) walk(c); }; walk(top); return all; })(%s)""" % TOP
+    lit = groups + ".filter(g => (root.find(g, 'objectName', 'groupEdge')?.opacity ?? 0) === 1).map(g => g.title)"
+    boxes = groups + ".map(g => { const p = g.mapToItem(null, 0, 0); return [g.title, p.x, p.y, g.width, g.height]; })"
+    try:
+        for section, scale in (("common", 1.35), ("nixos", 1)):
+            rect = _open(rig, section, (1300, 900), scale)
+            foot = rect[1] + _box(rig, "settingsFoot")[1]
+            got = [b for b in rig.probe(boxes) if rect[1] + b[2] + 30 < foot]
+            assert len(got) > 1, (section, got)
+            rig.move(*REST)
+            rig.wait_probe(lit, [], 5)
+            for title, x, y, w, h in got[:2]:
+                low = min(rect[1] + y + h, foot) - rect[1] - y
+                for dx, dy in ((30, 6), (5, low / 2), (w / 2, low / 2), (w - 6, low - 8)):
+                    rig.move(round(rect[0] + x + dx), round(rect[1] + y + dy))
+                    rig.wait_probe(lit, [title], 5)
+            _keep(rig, "settings-group-lit-" + section)
+            rig.move(round(rect[0] + rect[2] / 2), round(foot + 10))
+            rig.wait_probe(lit, [], 5)
+            _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
 def check_table_tools_reflow(rig):
     """"Only what is off its default" and the filter beside it stand clear
     of the title and of each other, and inside the window, from a wide

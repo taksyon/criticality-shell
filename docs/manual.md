@@ -6126,6 +6126,8 @@ it is centred there; on the same screen it keeps where you left it.
   **Bluetooth**, the displays' **Arrangement** (the first page of Screens)
   and the **Plant room**. They still open as windows of their own from
   their panels and the launcher.
+- The settings stand in bordered groups; the one the pointer is in has its
+  border lit in teal, on every page.
 - Each setting has the control that suits it: a switch or a tick box, a
   spin box, a slider or a dial, a text field (with a folder key beside one
   that takes a path: the [file picker](#file-picker), which sets it with
@@ -8156,6 +8158,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_it_opens_with_room_for_its_panels` | the tablet opens at `settings.size` with the panels beside it, in the middle of the window, clear from its first picture; a size kept from before it had them is not used |
 | `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the panel |
 | `check_settings_window.check_the_details_wait_for_the_pointer` | the details stay for the pointer to reach their keys, past other settings; a click on a setting holds them, and it again, another, Escape or the tag lets go; the setting's own control still works; a long description scrolls; with both panels out and in a narrow window |
+| `check_settings_window.check_the_group_under_the_pointer_is_lit` | a bordered group lights its frame while the pointer is in it, name, margins and controls alike, and only that one; the same in a page that is another window's pane |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |

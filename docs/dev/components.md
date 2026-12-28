@@ -72,7 +72,7 @@ right: fix the line in the same change.
 
 - Hover-to-focus in every app window with more than one part: `HoverFocus { onEntered: view.forceActiveFocus() }` in the part (an ancestor of what fills it, not a sibling under it: a MouseArea with `hoverEnabled` hides the hover from what lies below). It says `entered` once a visit, at the pointer's first movement there, so a part that opens under a resting pointer, or keys moved on by the keyboard, are left alone.
 - `when` is false while the keys must stay: something half typed in another part (a rename, a path, a prompt), a menu or a sheet over the window. A held button never moves the focus.
-- The light: `FocusEdge { on: part.hasKeys }` last in the part (`tone: Colours.displayCoolant` on a `Display`); a part with cut corners lights its `CutBox`'s border in `Colours.coolant`. One part lit at a time. In a window with nothing to type in (the settings' sections) it goes with the hover alone.
+- The light: `FocusEdge { on: part.hasKeys }` last in the part (`tone: Colours.displayCoolant` on a `Display`); a part with cut corners lights its `CutBox`'s border in `Colours.coolant`. One part lit at a time. In a window with nothing to type in it goes with the hover alone, as in the settings' groups (`SetGroup` lights itself, wherever it is used).
 - A click works as before, and the keys that move between parts stay.
 
 ## Colours (services/Colours.qml)

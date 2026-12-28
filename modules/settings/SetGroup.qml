@@ -6,11 +6,16 @@ import qs.services
 import qs.components
 
 // A group box: a frame round related controls, its name engraved in a gap
-// in the top edge.
+// in the top edge. The frame is lit while the pointer is in it.
 T.GroupBox {
     id: root
 
     property color tone: Colours.label
+    // (a property: among the children it would be the content's, and know
+    // nothing of the name and the margins)
+    readonly property HoverHandler over: HoverHandler {
+        parent: root
+    }
 
     implicitWidth: Math.max(implicitBackgroundWidth, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
@@ -23,10 +28,11 @@ T.GroupBox {
         width: name.implicitWidth + Tokens.t(12)
         height: name.implicitHeight
 
+        // (as deep as the light inside the frame's line)
         Rectangle {
             y: Math.round(parent.height / 2) - 1
             width: parent.width
-            height: 3
+            height: Tokens.t(3) + 3
             color: Colours.plate
         }
         Txt {
@@ -47,5 +53,10 @@ T.GroupBox {
         color: "transparent"
         border.width: 1
         border.color: Colours.edge
+
+        FocusEdge {
+            objectName: "groupEdge"
+            on: root.over.hovered
+        }
     }
 }
