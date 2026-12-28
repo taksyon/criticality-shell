@@ -2700,11 +2700,13 @@ The shell's file manager (`crit-shell ipc call files toggle | open [dir] |
 close`, or wherever the shell opens a folder: see [where folders
 open](#where-folders-open)). Down
 the left are the places: the **Station** (home, root, **Spent fuel**, which
-is the trash with a count, and the XDG folders, or [your own
+is the trash with a count, and your home folders, Desktop, Documents,
+Downloads and the rest, those that are there and by the names
+`~/.config/user-dirs.dirs` gives them; or [your own
 choice](#the-station)), the drives (**Casks**: every USB volume; a click on an unmounted
 one mounts it and goes there, the eject key at the right of a mounted one
-unmounts it), GTK bookmarks (**Marked**) and the last folders visited
-(**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
+unmounts it), GTK bookmarks (**Marked**, less those in the station) and the
+last folders visited (**Recent**). Then two panes, each a folder as a list or a grid (Ctrl+G).
 Drag the edge between the places and the panes to make them wider or narrower
 (a double click there puts them back); the width is kept.
 Under about 1000 (text-sized) pixels the places shrink to icons, and under
@@ -3025,6 +3027,8 @@ typed in each of their fields.
   has. A click on a folder, or on the same file again, leaves a name you
   typed. A file of that name is asked about first: REPLACE, or BACK (which is
   what Enter does). The old file goes only once the new one is written whole.
+- **The places** are the file manager's: home, your home folders (Desktop,
+  Documents, Downloads and the rest), the drives, bookmarks and recent folders.
 - **Recent files**, among the places as you open a file, are the last ones
   opened by whatever is asking, and by nothing else: Document control has its
   own, the editor its own, and so has each application that asks through the

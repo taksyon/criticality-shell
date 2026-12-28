@@ -11,7 +11,7 @@ import qs.modules.settings
 
 // The PLACES down the left of the file manager (FilesPane.qml) and of the
 // file picker (modules/picker/PickerPane.qml): the station (home, the trash,
-// the XDG directories, or what the plus beside its name has made of it:
+// the home folders, or what the plus beside its name has made of it:
 // Files.station), the drives (with a key to unmount each), the GTK bookmarks
 // and the folders last visited. A click takes the pane the keys are in
 // there; an unmounted volume is mounted first. In the picker the files last
@@ -143,10 +143,12 @@ ListView {
             out.push({
                 head: "Casks"
             }, ...vols);
-        if (Files.bookmarks.length > 0)
+        // (one that is in the station too is there, not twice)
+        const marked = Files.bookmarks.filter(b => !Files.inStation(b.path));
+        if (marked.length > 0)
             out.push({
                 head: "Marked"
-            }, ...Files.bookmarks.map(b => Object.assign({
+            }, ...marked.map(b => Object.assign({
                     from: "marked"
                 }, b)));
         const recent = (Files.view.recent ?? []).slice(0, Files.recentMost).filter(p => !Files.inStation(p) && !Files.bookmarks.some(b => b.path === p));

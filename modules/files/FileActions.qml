@@ -748,7 +748,7 @@ QtObject {
             glyph: "bookmark_remove",
             group: "place",
             where: ["place"],
-            shown: c => c.place.icon === "bookmark",
+            shown: c => Files.bookmarks.some(b => b.path === c.place.path),
             run: c => Files.unmark(c.place.path)
         },
         {

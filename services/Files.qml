@@ -42,9 +42,9 @@ Singleton {
             cut: false
         })
 
-    // XDG user dirs and GTK bookmarks: [{ name, path, icon }], read as the
-    // window opens
-    property var xdg: []
+    // The home folders (the XDG user dirs that are there) and the GTK
+    // bookmarks: [{ name, path, icon }], read as a window with places opens
+    readonly property var xdg: homeDirs.filter(d => homeThere[d.path] === true)
     property var bookmarks: []
 
     // A folder, where files.folders says. "auto" asks which applications
@@ -175,38 +175,62 @@ Singleton {
         readPlaces();
     }
 
+    // (reload() alone only lets go of what was read: the text asked for is
+    // what reads it)
     function readPlaces(): void {
         dirsFile.reload();
+        dirsFile.text();
         marksFile.reload();
+        marksFile.text();
     }
 
-    // ~/.config/user-dirs.dirs: XDG_MUSIC_DIR="$HOME/Music"
+    // The usual home folders: [the key in user-dirs.dirs, the name where that
+    // file has none, icon]
+    readonly property var homeKinds: [["DESKTOP", "Desktop", "desktop_windows"], ["DOCUMENTS", "Documents", "description"], ["DOWNLOAD", "Downloads", "download"], ["MUSIC", "Music", "music_note"], ["PICTURES", "Pictures", "image"], ["VIDEOS", "Videos", "movie"], ["TEMPLATES", "Templates", "note_stack"], ["PUBLICSHARE", "Public", "share"]]
+    property var homeDirs: []
+    // which of them are there, by path, and those being looked at, by ticket
+    // (off the GUI thread: one may be on a mount that has stopped answering)
+    property var homeThere: ({})
+    property var homeAsked: ({})
+    // ~/.config/user-dirs.dirs: XDG_MUSIC_DIR="$HOME/Music"; one that is the
+    // home itself is one its owner does without
     function parseDirs(text: string): void {
-        const icons = {
-            DESKTOP: "desktop_windows",
-            DOCUMENTS: "description",
-            DOWNLOAD: "download",
-            MUSIC: "music_note",
-            PICTURES: "image",
-            VIDEOS: "movie",
-            TEMPLATES: "note_stack",
-            PUBLICSHARE: "share"
-        };
-        const out = [];
+        const said = {};
         for (const line of text.split("\n")) {
-            const m = line.match(/^XDG_([A-Z]+)_DIR="(.*)"\s*$/);
-            if (!m)
-                continue;
-            const p = m[2].replace(/^\$HOME/, home);
-            if (p === home || p === home + "/")
-                continue;
-            out.push({
-                name: p.slice(p.lastIndexOf("/") + 1),
-                path: p,
-                icon: icons[m[1]] ?? "folder"
-            });
+            const m = line.match(/^\s*XDG_([A-Z]+)_DIR="(.*)"\s*$/);
+            if (m)
+                said[m[1]] = m[2].replace(/^\$HOME(?=\/|$)/, home).replace(/\\(.)/g, "$1").replace(/(.)\/+$/, "$1");
         }
-        xdg = out;
+        const out = [];
+        for (const [key, name, icon] of homeKinds) {
+            const p = said[key] ?? home + "/" + name;
+            if (p.startsWith("/") && p !== "/" && p !== home && !out.some(d => d.path === p))
+                out.push({
+                    name: base(p),
+                    path: p,
+                    icon: icon
+                });
+        }
+        homeDirs = out;
+        const asked = {};
+        for (const d of out)
+            asked[ops.describe(d.path)] = d.path;
+        homeAsked = asked;
+    }
+    Connections {
+        target: ops
+
+        function onDescribed(ticket: int, facts: var): void {
+            const p = root.homeAsked[ticket];
+            if (p === undefined)
+                return;
+            delete root.homeAsked[ticket];
+            const there = facts.dir === true && !facts.error;
+            if ((root.homeThere[p] === true) !== there)
+                root.homeThere = Object.assign({}, root.homeThere, {
+                    [p]: there
+                });
+        }
     }
     // ~/.config/gtk-3.0/bookmarks: "file:///path/with%20space Label"; only
     // local ones (an sftp:// bookmark is the desktop file manager's)
@@ -233,6 +257,8 @@ Singleton {
     function mark(p: string): void {
         if (!p || bookmarks.some(b => b.path === p))
             return;
+        // (as it is now: another program may have put some in since)
+        marksFile.reload();
         const lines = marksFile.text().split("\n").filter(l => l.trim() !== "");
         lines.push("file://" + p.split("/").map(encodeURIComponent).join("/"));
         marksFile.setText(lines.join("\n") + "\n");
@@ -240,6 +266,7 @@ Singleton {
     }
     function unmark(p: string): void {
         const enc = "file://" + p.split("/").map(encodeURIComponent).join("/");
+        marksFile.reload();
         const lines = marksFile.text().split("\n").filter(l => l.trim() !== "" && l.trim().split(/\s+/)[0] !== enc && l.trim().split(/\s+/)[0] !== "file://" + p);
         marksFile.setText(lines.join("\n") + (lines.length > 0 ? "\n" : ""));
         parseMarks(lines.join("\n"));
@@ -471,7 +498,7 @@ Singleton {
 
     // ---- the station ---------------------------------------------------------
     // The places at the head of the side bar (FilesPlaces.qml): home, root,
-    // the trash and the XDG directories, until it is changed
+    // the trash and the home folders (`xdg`), until it is changed
     // (StationEditor.qml, or a place's own menu); from then on the list kept,
     // [{ path, name }], in its order.
     readonly property var usualPlaces: [
@@ -695,7 +722,7 @@ Singleton {
         printErrors: false
         preload: false
         onLoaded: root.parseDirs(text())
-        onLoadFailed: root.xdg = []
+        onLoadFailed: root.parseDirs("")
     }
     FileView {
         id: marksFile
@@ -703,6 +730,8 @@ Singleton {
         path: (Quickshell.env("XDG_CONFIG_HOME") || root.home + "/.config") + "/gtk-3.0/bookmarks"
         printErrors: false
         preload: false
+        // (mark() writes back what it reads: never a text not read yet)
+        blockAllReads: true
         onLoaded: root.parseMarks(text())
         onLoadFailed: root.bookmarks = []
     }

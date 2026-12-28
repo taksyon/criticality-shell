@@ -256,8 +256,8 @@ flicker of bad signal before they lock on.
   manager's own parts, for the shell's editor, darkroom, trimmers, readers,
   settings and assistant: kinds of file to list, several at once, a new
   folder, a question before anything is replaced, the trash (and back),
-  the last folder kept for each purpose, and the files each application
-  opened last, its own among the places. Other applications can have it as their dialog, through
+  the last folder kept for each purpose, and among the places your home
+  folders and the files each application opened last, its own. Other applications can have it as their dialog, through
   xdg-desktop-portal (off by default).
   ([manual](docs/manual.md#file-picker))
 - **Procedures**: a text editor with your language servers (started only in
