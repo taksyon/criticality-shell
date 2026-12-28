@@ -282,6 +282,8 @@ FocusScope {
         const outside = engineCommand();
         if (outside) {
             openOutside(outside, path, line);
+            if (info.exists)
+                FilePicker.opened("editor", path);
             return;
         }
         let i = buffers.findIndex(b => b.path === path);
@@ -308,6 +310,7 @@ FocusScope {
             if (line < 0)
                 b.edit.cursorPosition = 0;
         }
+        FilePicker.opened("editor", path);
         select(i);
         // (the focused pane's view of it: the file's own, or a second one)
         if (line >= 0) {

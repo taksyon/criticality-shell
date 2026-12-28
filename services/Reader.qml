@@ -64,6 +64,8 @@ Singleton {
                 source = "";
                 path = f;
                 admit();
+                if (fault === "" && FileFacts.exists(f))
+                    FilePicker.opened("reader", f);
             }
         }
         Windows.summon("reader", false);

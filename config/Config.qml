@@ -2113,7 +2113,8 @@ Singleton {
                 // for home. Empty: where each pane was left.
                 property string startIn: ""
                 // How many of the folders last visited the places list under
-                // Recent, 0 to 20. 0 lists and keeps none.
+                // Recent, 0 to 20, and of the files last opened for whoever
+                // asks the file picker, among its places. 0 lists and keeps none.
                 property int recent: 8
                 // Folders before files, whatever the sort (Sort by, Folders
                 // first, in the menus sets it too).

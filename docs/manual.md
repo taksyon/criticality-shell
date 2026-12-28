@@ -2978,6 +2978,16 @@ typed in each of their fields.
   has. A click on a folder, or on the same file again, leaves a name you
   typed. A file of that name is asked about first: REPLACE, or BACK (which is
   what Enter does). The old file goes only once the new one is written whole.
+- **Recent files**, among the places as you open a file, are the last ones
+  opened by whatever is asking, and by nothing else: Document control has its
+  own, the editor its own, and so has each application that asks through the
+  portal and says who it is (those that don't share one list). For Document
+  control, the PDF reader and the editor, files opened there in any other way
+  count too. A click goes to the file, a double click takes it, and resting
+  on it says where it is. Only the kinds listed are shown, and none that is
+  gone. Right-click one to take it off, or press the key beside the heading
+  to clear the list; the files stay where they are. `files.recent` says how
+  many are shown (8; 0 keeps none).
 - **NEW FOLDER** (Ctrl+Shift+N) makes one where you are.
 - **Move to trash**, in the right-click menu (or Delete), sends what is picked
   to the trash as the file manager does. **UNDO** (Ctrl+Z) fetches it back as
@@ -2998,7 +3008,8 @@ keeps for itself.
 
 It opens in the folder last taken from for the same purpose (a shot saved in
 one folder leaves the editor's alone), kept with its sort and size in
-`$XDG_STATE_HOME/criticality/picker.json`. It floats, whatever
+`$XDG_STATE_HOME/criticality/picker.json`; the recent files, twenty for each
+of the last forty that asked, are in `recent-files.json` beside it. It floats, whatever
 `windows.tile` says. If what asked is closed meanwhile, the picker goes
 with it.
 

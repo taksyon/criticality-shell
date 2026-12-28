@@ -969,7 +969,7 @@ QtObject {
                                         }
                                     ]
                                 }),
-                                sp("files.recent", "Recent folders", "How many of the folders last visited the places list. 0 lists and keeps none.", 0, 20),
+                                sp("files.recent", "Recent folders and files", "How many of the folders last visited the places list, and of an application's recent files the file picker lists among them. 0 lists and keeps none.", 0, 20),
                                 ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away."),
                                 ck("files.portal", "Other applications' file dialogs", "Answer the open and save dialogs of applications that go through xdg-desktop-portal with the shell's file picker. The portal has to be told too (filePortal.enable in the Home Manager or NixOS module, or portals.conf): the manual says how.")
                             ]

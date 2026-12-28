@@ -14,7 +14,9 @@ import qs.modules.settings
 // the XDG directories, or what the plus beside its name has made of it:
 // Files.station), the drives (with a key to unmount each), the GTK bookmarks
 // and the folders last visited. A click takes the pane the keys are in
-// there; an unmounted volume is mounted first.
+// there; an unmounted volume is mounted first. In the picker the files last
+// opened for whoever asks are among them (PickerRecents.qml): a click goes to
+// one, a double click takes it.
 ListView {
     id: root
 
@@ -23,6 +25,8 @@ ListView {
     required property var win
     // the trash among them (the picker has no use for it)
     property bool trash: true
+    // [{ name, path }]: the picker's recent files
+    property var files: []
 
     // what is in the trash, for the count beside Spent fuel (read off the
     // GUI thread again after each job)
@@ -94,6 +98,16 @@ ListView {
             ...Files.station.filter(p => trash || p.path !== "trash:").map(p => Object.assign({
                     from: "station"
                 }, p))];
+        if (files.length > 0)
+            out.push({
+                head: "Recent files",
+                clears: true
+            }, ...files.map(f => ({
+                        name: f.name,
+                        path: f.path,
+                        from: "opened",
+                        icon: Files.glyph(f.path.toLowerCase().match(/[^\/.]\.([^\/.]+)$/)?.[1] ?? "", false, false)
+                    })));
         // every volume on a drive udisks lists (USB sticks and disks), the
         // unmounted ones too: a click on one mounts it and goes there
         const vols = [];
@@ -131,7 +145,7 @@ ListView {
         const recent = (Files.view.recent ?? []).slice(0, Files.recentMost).filter(p => !Files.inStation(p) && !Files.bookmarks.some(b => b.path === p));
         if (recent.length > 0)
             out.push({
-                head: "Recent"
+                head: files.length > 0 ? "Recent folders" : "Recent"
             }, ...recent.map(p => ({
                         name: Files.base(p) || "/",
                         path: p,
@@ -161,7 +175,8 @@ ListView {
 
         required property var modelData
         readonly property bool isHead: modelData.head !== undefined
-        readonly property bool isHere: !isHead && modelData.path !== "" && root.win.here.path === modelData.path
+        readonly property bool isFile: modelData.from === "opened"
+        readonly property bool isHere: !isHead && modelData.path !== "" && (isFile ? root.win.here.currentPath : root.win.here.path) === modelData.path
         readonly property bool mounted: !!modelData.volume && modelData.path !== ""
         readonly property string doing: modelData.volume ? (Drives.busy[modelData.volume.device] ?? "") : ""
 
@@ -221,6 +236,32 @@ ListView {
                 text: "The station's places: add, take out, put in order"
             }
         }
+        // a list's own key: all of it off
+        MouseArea {
+            objectName: place.modelData.clears ? "recentFilesClear" : ""
+            visible: place.modelData.clears === true && !root.win.slim
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            width: Tokens.t(34)
+            height: headName.height + Tokens.t(8)
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Sounds.play("tick");
+                root.win.forgetFile("");
+            }
+
+            Icon {
+                anchors.centerIn: parent
+                size: Tokens.ti(16)
+                text: "playlist_remove"
+                color: parent.containsMouse ? Colours.coolant : Colours.displayLabel
+            }
+            SetTip {
+                want: parent.containsMouse
+                text: "Clear this list (the files stay where they are)"
+            }
+        }
         Icon {
             visible: !place.isHead
             x: root.win.slim ? Math.round((parent.width - width) / 2) : Tokens.t(10)
@@ -249,10 +290,22 @@ ListView {
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton)
                     root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, false);
+                else if (place.isFile)
+                    root.win.goFile(place.modelData.path);
                 else
                     root.goPlace(place.modelData, root.win.here);
             }
+            onDoubleClicked: mouse => {
+                if (place.isFile && mouse.button === Qt.LeftButton)
+                    root.win.take(place.modelData.path);
+            }
             onPressAndHold: mouse => root.win.placeMenu(root.win.here, place.modelData, place, mouse.x, mouse.y, true)
+
+            // (which one it is, where the name alone does not say)
+            SetTip {
+                want: place.isFile && placeHit.containsMouse
+                text: place.isFile ? root.win.here.shortDir(place.modelData.path) : ""
+            }
         }
         // how much is in the trash
         Txt {
@@ -295,7 +348,7 @@ ListView {
         // a drop on a place: into it
         DropArea {
             anchors.fill: parent
-            enabled: !place.isHead && !!place.modelData.path
+            enabled: !place.isHead && !place.isFile && !!place.modelData.path
             keys: ["crit-files"]
             onDropped: drop => {
                 const src = drop.source;

@@ -208,6 +208,8 @@ Scope {
             pick(Number(data.ticket), data.what ?? {});
         else if (what === "unpick")
             unpick(Number(data.ticket));
+        else if (what === "opened")
+            FilePicker.opened(String(data.caller ?? ""), String(data.path ?? ""));
         else if (what === "open")
             ShellApps.find(String(data.app ?? ""))?.open();
         else if (app.hears)

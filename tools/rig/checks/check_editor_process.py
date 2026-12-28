@@ -863,6 +863,8 @@ def check_picks_a_file_with_the_cores_picker(rig):
     try:
         win, app = _open(rig, note)
         app.wait_probe("%s?.doc.status ?? ''" % BUF, "ready", 10)
+        # what is opened here is on the editor's list in the picker
+        rig.wait_probe("FilePicker.recentFiles('editor')[0] ?? ''", note, 5)
         x, y = app.probe("(e => { const p = e.mapToItem(null, 30, 10); return [p.x, p.y]; })(%s.edit)" % BUF)
         focus = lambda: rig.click(round(win["rect"][0] + x), round(win["rect"][1] + y))  # noqa: E731
 

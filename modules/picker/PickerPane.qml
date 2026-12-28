@@ -100,6 +100,24 @@ Item {
     function unmount(place: var, eject: bool): void {
         placesView.unmount(place, eject);
     }
+    // a recent file among the places: to it, or off the list ("" for all)
+    function goFile(path: string): void {
+        sheet = "";
+        // (one the list would not show can't be picked in it)
+        if (Files.base(path).startsWith("."))
+            pane.showHidden = true;
+        pane.go(Files.dirOf(path), false, path);
+        pane.focusView();
+    }
+    function forgetFile(path: string): void {
+        FilePicker.forget(request.caller, path);
+    }
+    PickerRecents {
+        id: recents
+
+        request: root.request
+        pane: pane
+    }
     // to the trash and back (PickerTrash.qml): out of what is picked at once
     readonly property bool mayUndo: keeper.mayUndo
     function trash(paths: var): void {
@@ -117,7 +135,7 @@ Item {
         id: actions
 
         win: root
-        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "trash", "undo", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "toStation", "namePlace", "offStation", "forget", "station", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
+        only: ["down", "up", "parent", "back", "forward", "first", "last", "halfDown", "halfUp", "path", "find", "findNext", "findPrev", "open", "copyPath", "newFolder", "trash", "undo", "toggle", "findTree", "sortName", "sortSize", "sortTime", "sortType", "sortReversed", "foldersFirst", "grid", "hidden", "refresh", "previewNext", "previewPrev", "mount", "unmount", "eject", "unmark", "mark", "toStation", "namePlace", "offStation", "forget", "forgetFile", "forgetFiles", "station", "menu", "legend", "close"].concat(root.one ? [] : ["range", "selectAll", "invert"])
     }
     FilesMenu {
         id: menu
@@ -468,12 +486,14 @@ Item {
             FilesPlaces {
                 id: placesView
 
+                objectName: "pickerPlaces"
                 x: 1
                 y: 1
                 width: parent.width - 2
                 height: parent.height - 2 - (preview.visible ? preview.height : 0)
                 win: root
                 trash: false
+                files: recents.list
             }
             FilesPreview {
                 id: preview

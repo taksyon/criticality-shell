@@ -344,6 +344,7 @@ Singleton {
                 }
                 return;
             }
+            FilePicker.opened("pdf", root.path);
             root.read(info.said);
         }
     }

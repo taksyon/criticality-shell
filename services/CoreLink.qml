@@ -31,6 +31,7 @@ import qs.config
 //   open {app}            another app to open, by its key
 //   pick {ticket, what}   a file to be picked (apps/common/FilePicker.qml)
 //   unpick {ticket}       nobody waits for that one any more
+//   opened {caller, path} a file opened, for the picker's recent files
 // and any other word goes to the app's entry (ShellApp.hears).
 // Told by the core (`crit-shell app <name> ipc --pid <pid> call app say`):
 //   show {turn, w, h}, hide

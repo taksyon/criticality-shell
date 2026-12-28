@@ -60,7 +60,8 @@ QtObject {
     function placeContext(pane: var, place: var): var {
         return {
             pane: pane,
-            kind: "place",
+            // (a file among the picker's places is none to go into)
+            kind: place.from === "opened" ? "opened" : "place",
             paths: place.path ? [place.path] : [],
             n: 1,
             row: null,
@@ -352,7 +353,7 @@ QtObject {
             key: "Ctrl+Shift+C",
             vim: "yp",
             group: "clip",
-            where: ["file", "folder", "multi", "background", "place"],
+            where: ["file", "folder", "multi", "background", "place", "opened"],
             shown: c => c.kind !== "place" || c.dir !== "trash:",
             enabled: c => c.kind !== "place" || c.dir !== "",
             run: c => {
@@ -777,6 +778,23 @@ QtObject {
             where: ["place"],
             shown: c => c.place.from === "recent",
             run: c => Files.forgetRecent(c.place.path)
+        },
+        // (the picker's own: its recent files)
+        {
+            id: "forgetFile",
+            text: "Take off the list",
+            glyph: "history_toggle_off",
+            group: "props",
+            where: ["opened"],
+            run: c => root.win.forgetFile(c.place.path)
+        },
+        {
+            id: "forgetFiles",
+            text: "Clear the list",
+            glyph: "playlist_remove",
+            group: "props",
+            where: ["opened"],
+            run: c => root.win.forgetFile("")
         },
         // ---- the rest ------------------------------------------------------
         {

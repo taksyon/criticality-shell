@@ -54,6 +54,13 @@ Singleton {
             cancelLater(request.ticket);
         return request.ticket;
     }
+    // a file opened here: the core keeps the lists
+    function opened(caller: string, path: string): void {
+        CoreLink.tell("opened", {
+            caller: caller,
+            path: path
+        });
+    }
     function cancel(ticket: int): void {
         requests.find(r => r.ticket === ticket)?.cancel();
     }

@@ -496,7 +496,7 @@ the station's places and the side bar's width are kept in
 | `portal` | `false` | Other applications' open and save dialogs in the shell's file picker, through xdg-desktop-portal. It needs the portal told as well, which the Home Manager and NixOS modules do (`filePortal.enable`): see [the manual](manual.md#other-applications-file-dialogs). With the shell stopped, or this off, they get another portal's. |
 | `swipe` | `true` | Two fingers across the touchpad, over a directory, go back (to the right) and forward (to the left), in the file manager and the file picker: one step a swipe, as the fingers lift. |
 | `startIn` | `""` | The folder the file manager opens in (its left pane), `~` for home. Empty: where each pane was left. |
-| `recent` | `8` | How many of the folders last visited the places list under Recent, 0 to 20. 0 lists and keeps none. |
+| `recent` | `8` | How many of the folders last visited the places list under Recent, 0 to 20, and of the files last opened for whoever asks the file picker, among its places. 0 lists and keeps none. |
 | `foldersFirst` | `true` | Folders before files, whatever the sort (Sort by, Folders first, in the menus sets it too). |
 | `rows` | `"normal"` | How tall the rows of the list are: `"compact"`, `"normal"` or `"roomy"` (easier under a finger). |
 | `fullDates` | `false` | The Changed column with the whole date and time (`2026-03-14 15:09`). `false`: the time for today, the day for this year, the date before that. |
