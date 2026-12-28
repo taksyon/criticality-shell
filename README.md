@@ -94,6 +94,10 @@ Each area links to its section of the [manual](docs/manual.md).
   launcher, the emoji picker), kept across restarts; a double click puts
   an edge back.
   ([manual](docs/manual.md#sizing-a-plate))
+- **Drag a plate along the frame to where you need it** (the launcher, the
+  emoji picker, the dashboard, the assistant, the calculator, the
+  chronometer) by what braces it into the frame; a double click puts it back.
+  ([manual](docs/manual.md#moving-a-plate))
 - **Live reactor core logo** that spins up with CPU load, and SCRAMs when
   the machine runs hot.
 - **Workspaces as fuel assemblies**: hex cells that glow, count windows and

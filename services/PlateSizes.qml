@@ -12,15 +12,22 @@ import qs.config
 // own default does. A plate reads its size here through width()/height()
 // with its default; the frame's grips (modules/drawers/PlateGrips.qml,
 // through the plate's `sizing` in services/ShellPlates.qml) write it.
+//
+// And where along its own edge of the frame a plate was dragged to (its
+// `placing`, modules/drawers/PlateMover.qml), beside the size: "x" along
+// the top or the bottom, "y" down a side, each a part of the free run
+// there (0 its start .. 1 its end), so it holds on another screen, at
+// another UI scale and for a plate of another size. None kept: the plate
+// stays where it puts itself. A plate reads it through place().
 Singleton {
     id: root
 
-    // {key: {w: units, h: units}}
+    // {key: {w: units, h: units, x: part, y: part}}
     property var sizes: ({})
 
-    // the plate whose edge is held now (a key, "" none): a plate that
-    // goes when the pointer leaves it stays out while one of its edges is
-    // dragged, the pointer outside it or not
+    // the plate whose edge is held now, or which is held to be moved (a
+    // key, "" none): a plate that goes when the pointer leaves it stays
+    // out while it is dragged, the pointer outside it or not
     property string held: ""
 
     // "", or what a refused change says: plates.json can't be read
@@ -52,9 +59,46 @@ Singleton {
         return true;
     }
 
-    // back to the plate's default along "w" or "h" ("" both)
+    // the operator put it somewhere along "x" or "y"
+    function placed(key: string, axis: string): bool {
+        return typeof sizes[key]?.[axis] === "number";
+    }
+
+    // where the plate stands along `axis`: where it was dragged to between
+    // `from` and `to` (the ends of its run), in whole px, else `home`
+    function place(key: string, axis: string, from: real, to: real, home: real): real {
+        const part = sizes[key]?.[axis];
+        return typeof part === "number" ? Math.round(from + part * (to - from)) : home;
+    }
+
+    // how far from the end of its edge a dragged plate stops, `free` px of
+    // that edge being bare beside it: where the frame's cut corner ends
+    // and its gusset can meet a straight edge, or half of `free` where
+    // that is less; `least` in any case
+    function endGap(free: real, least: real): real {
+        return Math.max(least, Math.min(Tokens.border.rounding, free / 2));
+    }
+
+    // it was put at `part` of its run along "x" or "y"
+    function put(key: string, axis: string, part: real): bool {
+        if ((axis !== "x" && axis !== "y") || !Number.isFinite(part) || !store.canChange())
+            return false;
+        // (finer than a px on any screen)
+        const to = Math.round(Math.max(0, Math.min(1, part)) * 100000) / 100000;
+        if (sizes[key]?.[axis] === to)
+            return true;
+        const all = Object.assign({}, sizes);
+        all[key] = Object.assign({}, all[key] ?? {});
+        all[key][axis] = to;
+        sizes = all;
+        store.save(sizes);
+        return true;
+    }
+
+    // back to the plate's default along "w", "h", "x" or "y" ("" its whole
+    // size, not its place)
     function reset(key: string, axis: string): bool {
-        if (!sizes[key] || !store.canChange())
+        if (!sizes[key] || (axis !== "" && sizes[key][axis] === undefined) || !store.canChange())
             return false;
         const all = Object.assign({}, sizes);
         const one = Object.assign({}, all[key]);
@@ -70,7 +114,7 @@ Singleton {
     }
 
     // what the file holds, kept to sizes that are numbers a plate could
-    // have (1e999 in a file is Infinity here)
+    // have (1e999 in a file is Infinity here) and places on the run
     function takeFile(json: var): void {
         const out = {};
         if (json && typeof json === "object")
@@ -78,6 +122,9 @@ Singleton {
                 const one = {};
                 for (const a of ["w", "h"])
                     if (Number.isFinite(json[k]?.[a]) && json[k][a] > 0 && json[k][a] < 100000)
+                        one[a] = json[k][a];
+                for (const a of ["x", "y"])
+                    if (Number.isFinite(json[k]?.[a]) && json[k][a] >= 0 && json[k][a] <= 1)
                         one[a] = json[k][a];
                 if (Object.keys(one).length > 0)
                     out[k] = one;

@@ -74,13 +74,45 @@ Item {
     // angles in degrees (sin, cos, tan take them, atan gives them)
     property bool degrees: false
     readonly property real bodyHeight: content.implicitHeight + gap * 2
-    // level with its slot, as far as the frame allows
-    readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
-    // across, out of the top: under its slot, as far as the frame allows
-    readonly property real plateX: inCorner ? thickness - 1 : Math.min(width - thickness - Tokens.s(8) - bodyWidth - gusset * 2, handle.x + handle.width / 2 - bodyWidth / 2 - gusset)
+    // by itself, level with its slot; dragged along the frame, where the
+    // operator left it (the frame's mover, through its `placing`; kept in
+    // PlateSizes, the side's place and the top's apart); either way as far
+    // as the frame allows (a dragged one clear of its cut corners)
+    readonly property real homeY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
+    readonly property real endGap: PlateSizes.endGap(height - thickness * 2 - bodyHeight - gusset * 2, Tokens.s(8))
+    readonly property real leastY: Math.min(homeY, thickness + endGap)
+    readonly property real mostY: Math.max(homeY, height - thickness - endGap - bodyHeight - gusset * 2)
+    readonly property real plateY: PlateSizes.place("calc", "y", leastY, mostY, homeY)
+    // across, out of the top: under its slot, or where it was left (its
+    // body against the left frame at the least)
+    readonly property real leastX: thickness - gusset
+    readonly property real mostX: Math.max(leastX, width - thickness - Math.max(Tokens.s(8), Tokens.border.rounding) - bodyWidth - gusset * 2)
+    readonly property real homeX: Math.min(width - thickness - Tokens.s(8) - bodyWidth - gusset * 2, handle.x + handle.width / 2 - bodyWidth / 2 - gusset)
+    readonly property real wantX: PlateSizes.place("calc", "x", leastX, mostX, homeX)
+    readonly property real plateX: inCorner ? thickness - 1 : wantX
     // pushed into the top-left corner: joined to the left frame as well
     // (MachinedPlate's corner), braced into it below
-    readonly property bool inCorner: atTop && handle.x + handle.width / 2 - bodyWidth / 2 - gusset < thickness + Tokens.s(40)
+    readonly property bool inCorner: atTop && wantX < thickness + Tokens.s(40)
+    readonly property var placing: atTop ? {
+        axis: "x",
+        edge: "top",
+        // (in the corner its body is against the left frame, however near
+        // to it that was asked for)
+        at: inCorner ? leastX : wantX,
+        from: leastX,
+        to: mostX,
+        home: homeX < thickness + Tokens.s(40) ? leastX : homeX,
+        corner: inCorner,
+        press: () => grabbed()
+    } : {
+        axis: "y",
+        edge: "right",
+        at: plateY,
+        from: leastY,
+        to: mostY,
+        home: homeY,
+        press: () => grabbed()
+    }
     readonly property real brace: inCorner ? gusset : 0
 
     // what is being keyed in, as shown (× ÷ − for * / -)
@@ -194,6 +226,11 @@ Item {
     function engage(): void {
         engaged = true;
         keys.forceActiveFocus();
+    }
+
+    // taken hold of to be moved: as a press on its plate
+    function grabbed(): void {
+        engage();
     }
 
     function clear(): void {

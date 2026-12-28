@@ -155,8 +155,24 @@ Item {
             least: [Tokens.s(320), Tokens.s(260)],
             most: [widest, tallest]
         })
-    // level with its slot, as far as the frame allows
-    readonly property real plateY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
+    // by itself, level with its slot; dragged along the frame, where the
+    // operator left it (the frame's mover, through its `placing`; kept in
+    // PlateSizes); either way as far as the frame allows
+    // (a dragged one clear of its cut corners)
+    readonly property real homeY: Math.max(thickness + Tokens.s(8), Math.min(height - thickness - Tokens.s(8) - bodyHeight - gusset * 2, handle.y + handle.height / 2 - bodyHeight / 2 - gusset))
+    readonly property real endGap: PlateSizes.endGap(height - thickness * 2 - bodyHeight - gusset * 2, Tokens.s(8))
+    readonly property real leastY: Math.min(homeY, thickness + endGap)
+    readonly property real mostY: Math.max(homeY, height - thickness - endGap - bodyHeight - gusset * 2)
+    readonly property real plateY: PlateSizes.place("assistant", "y", leastY, mostY, homeY)
+    readonly property var placing: ({
+            axis: "y",
+            edge: "right",
+            at: plateY,
+            from: leastY,
+            to: mostY,
+            home: homeY,
+            press: () => engage()
+        })
 
     // a tab's key: "chat", "code", "codeb" ...
     property alias tab: pane.tab

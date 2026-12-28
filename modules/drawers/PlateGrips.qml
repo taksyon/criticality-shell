@@ -12,6 +12,9 @@ import qs.components
 // plate's item, so it is mirrored with the plate and inside its plate's
 // hitbox (already in the input mask). A plate needs no code of its own
 // for it but reading its size from PlateSizes.
+// A plate that stays centred, or level with its slot, moves both its edges
+// at once. One the operator put somewhere along the frame (its `placing`,
+// PlateMover) keeps its other edge where it is instead, as a window does.
 Item {
     id: root
 
@@ -61,6 +64,20 @@ Item {
             readonly property real outward: modelData === "left" || modelData === "top" ? -1 : 1
             property real from: 0
             property real start: 0
+            // the edge across from it, where the plate was put along this
+            // axis (null: it wasn't), and the most it can then grow to
+            property var anchor: null
+            property real room: 0
+
+            // where the plate stands along this grip's axis, if that is
+            // one it can be put along and was
+            function standing(): var {
+                const put = root.entry.placing ? root.entry.placing(root.plate) : null;
+                return put && (put.axis === "x") === across && PlateSizes.placed(root.entry.key, put.axis) ? put : null;
+            }
+            function extent(): real {
+                return across ? root.box.width : root.box.height;
+            }
 
             x: modelData === "right" ? parent.width - width : 0
             y: modelData === "bottom" ? parent.height - height : 0
@@ -79,6 +96,9 @@ Item {
                 Sounds.play("tick");
                 from = along(mouse);
                 start = across ? root.spec.width : root.spec.height;
+                const put = standing();
+                anchor = !put ? null : outward < 0 ? put.at + extent() : put.at;
+                room = !put ? 0 : outward < 0 ? put.at - put.from : put.to - put.at;
                 PlateSizes.held = root.entry.key;
                 Stacking.raise(root.entry.key);
             }
@@ -91,8 +111,14 @@ Item {
                 if (!pressed || !root.spec)
                     return;
                 const i = across ? 0 : 1;
-                const want = start + (along(mouse) - from) * outward * gain;
-                PlateSizes.set(root.entry.key, axis, Math.max(root.spec.least[i], Math.min(root.spec.most[i], want)));
+                const want = start + (along(mouse) - from) * outward * (anchor === null ? gain : 1);
+                const most = anchor === null ? root.spec.most[i] : Math.min(root.spec.most[i], start + room);
+                PlateSizes.set(root.entry.key, axis, Math.max(root.spec.least[i], Math.min(most, want)));
+                // (put again for its new length: its place is a part of
+                // the run that length leaves)
+                const put = anchor === null ? null : standing();
+                if (put && put.to - put.from >= 1)
+                    PlateSizes.put(root.entry.key, put.axis, ((outward < 0 ? anchor - extent() : anchor) - put.from) / (put.to - put.from));
             }
             onDoubleClicked: PlateSizes.reset(root.entry.key, axis)
 

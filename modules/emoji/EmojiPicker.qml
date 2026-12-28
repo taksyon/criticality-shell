@@ -37,7 +37,26 @@ Item {
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     readonly property real frameEdge: height - thickness
-    readonly property real centreX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+    readonly property real homeX: Math.round(Math.max(width / 2, leftEdge + bodyWidth / 2 + gusset + 2))
+    // as far left and right as its middle can be dragged: clear of the
+    // frame's cut corners, unless its own place is not
+    readonly property real endGap: PlateSizes.endGap(width - leftEdge - thickness - bodyWidth - gusset * 2, 2)
+    readonly property real leastX: Math.min(homeX, leftEdge + bodyWidth / 2 + gusset + endGap)
+    readonly property real mostX: Math.max(homeX, width - thickness - bodyWidth / 2 - gusset - endGap)
+    // where the operator dragged it along the frame, if he did (the
+    // frame's mover, through its `placing`; kept in PlateSizes)
+    readonly property real centreX: PlateSizes.place("emoji", "x", leastX, mostX, homeX)
+    readonly property var placing: {
+        const half = bodyWidth / 2 + gusset + 1;
+        return {
+            axis: "x",
+            edge: "bottom",
+            at: centreX - half,
+            from: leastX - half,
+            to: mostX - half,
+            home: homeX - half
+        };
+    }
 
     // 0 in the frame .. 1 out; driven by `Drive`, never bound
     property real reveal: 0

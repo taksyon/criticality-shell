@@ -111,9 +111,35 @@ Item {
     // a finger is on its stretch of the edge: the window's touch zone
     // there has it, so the slot doesn't take the touch for a click
     property bool fingered: false
-    // centred on the screen, not on the room right of the bar; kept clear
-    // of the bar should the screen be too narrow for that
-    readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - 2), leftEdge + bodyWidth / 2 + gusset + 2))
+    // by itself, centred on the screen, not on the room right of the bar;
+    // kept clear of the bar should the screen be too narrow for that
+    readonly property real homeX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - 2), leftEdge + bodyWidth / 2 + gusset + 2))
+    // as far left and right as its middle can be dragged: clear of the
+    // frame's cut corners, unless its own place is not
+    readonly property real endGap: PlateSizes.endGap(width - leftEdge - thickness - bodyWidth - gusset * 2, 2)
+    readonly property real leastX: Math.min(homeX, leftEdge + bodyWidth / 2 + gusset + endGap)
+    readonly property real mostX: Math.max(homeX, width - thickness - bodyWidth / 2 - gusset - endGap)
+    // where the operator dragged it along the frame, if he did (the
+    // frame's mover, through its `placing`; kept in PlateSizes)
+    readonly property real centreX: PlateSizes.place("launcher", "x", leastX, mostX, homeX)
+    // its slot and hover strip go with it along the frame, so it still
+    // comes up over the pointer that asked for it; in a bar's pocket they
+    // stay there
+    readonly property real slotCentre: centreAt >= 0 ? homeX : centreX
+    // dragged clear of that pocket: the pointer has further to go to it
+    readonly property bool apart: Math.abs(centreX - slotCentre) > bodyWidth / 2
+    readonly property var placing: {
+        const half = bodyWidth / 2 + gusset + 1;
+        return {
+            axis: "x",
+            edge: "bottom",
+            at: centreX - half,
+            from: leastX - half,
+            to: mostX - half,
+            home: homeX - half,
+            press: () => engage()
+        };
+    }
 
     // 0 in the frame .. 1 out; driven by `drive`, never bound
     property real reveal: 0
@@ -398,12 +424,12 @@ Item {
     Timer {
         id: closeTimer
 
-        interval: 300
+        interval: root.apart ? 900 : 300
         onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !plateHover.hovered && PlateSizes.held !== "launcher")
             root.isOpen = false
     }
-    // brought up by the pointer and sized by an edge: let go of out of
-    // it, it goes as if the pointer had just left
+    // brought up by the pointer and sized or moved: let go of out of it,
+    // it goes as if the pointer had just left
     Connections {
         target: PlateSizes
 
@@ -969,7 +995,7 @@ Item {
 
         readonly property real most: root.slotRoom >= 0 ? root.slotRoom : Number.POSITIVE_INFINITY
 
-        x: root.centreX - width / 2
+        x: root.slotCentre - width / 2
         y: root.frameEdge + (root.isOpen ? 0 : root.slotDrop)
         // zero-sized when off, so the input mask lets the edge through
         width: visible ? Math.min(most, Math.max(Tokens.s(240), root.bodyWidth * 0.6)) : 0
@@ -1103,7 +1129,7 @@ Item {
             }
         }
 
-        x: root.centreX - width / 2
+        x: root.slotCentre - width / 2
         y: root.frameEdge + root.slotDrop
         // zero-sized when off, so the input mask lets the edge through
         width: on ? Math.min(Tokens.s(240), trigger.most - Tokens.s(20)) : 0

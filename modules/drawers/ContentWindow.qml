@@ -1770,6 +1770,21 @@ PanelWindow {
         }
     }
 
+    // what the plates that can be dragged along their edge of the frame
+    // are taken hold of by (`placing`), each on its plate's hitbox
+    Instantiator {
+        id: movers
+
+        model: ShellPlates.all.filter(e => e.placing)
+
+        PlateMover {
+            required property ShellPlate modelData
+
+            entry: modelData
+            plate: win.plateItems[modelData.key]
+        }
+    }
+
     // the level gauges: raised each time they come out or a level changes,
     // so they come out over the other plates (until one of those is
     // actuated after them)
@@ -2035,7 +2050,7 @@ PanelWindow {
 
         width: !on ? 0 : win.barSide === "top" ? win.pocketFloor : Math.max(Tokens.s(240), dash.bodyWidth * 0.5)
         height: !on ? 0 : win.barSide === "top" ? win.topEdge : win.touchDepth
-        x: dash.x + dash.centreX - width / 2
+        x: dash.x + dash.slotCentre - width / 2
         direction: "any"
         onSwiped: openDash()
         onTapped: openDash()
@@ -2067,7 +2082,7 @@ PanelWindow {
 
         width: !on ? 0 : win.barSide === "bottom" ? win.pocketFloor : Math.max(Tokens.s(240), launcher.bodyWidth * 0.6)
         height: !on ? 0 : win.barSide === "bottom" ? win.bottomEdge : win.touchDepth
-        x: launcher.x + launcher.centreX - width / 2
+        x: launcher.x + launcher.slotCentre - width / 2
         y: win.height - height
         direction: "any"
         onTouchingChanged: launcher.fingered = touching

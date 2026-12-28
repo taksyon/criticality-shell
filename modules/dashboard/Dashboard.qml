@@ -73,9 +73,38 @@ Item {
     readonly property alias trigger: trigger
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
-    // the middle of the screen, as the launcher is (and clear of the bar
-    // on a screen too narrow for that)
-    readonly property real centreX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - Tokens.s(8)), leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
+    // by itself, the middle of the screen, as the launcher is (and clear of
+    // the bar on a screen too narrow for that)
+    readonly property real homeX: Math.round(Math.max(Math.min(centreAt >= 0 ? centreAt : width / 2, width - thickness - bodyWidth / 2 - gusset - Tokens.s(8)), leftEdge + bodyWidth / 2 + gusset + Tokens.s(8)))
+    // as far left and right as its middle can be dragged: clear of the
+    // frame's cut corners, unless its own place is not
+    readonly property real endGap: PlateSizes.endGap(width - leftEdge - thickness - bodyWidth - gusset * 2, Tokens.s(8))
+    readonly property real leastX: Math.min(homeX, leftEdge + bodyWidth / 2 + gusset + endGap)
+    readonly property real mostX: Math.max(homeX, width - thickness - bodyWidth / 2 - gusset - endGap)
+    // where the operator dragged it along the frame, if he did (the
+    // frame's mover, through its `placing`; kept in PlateSizes)
+    readonly property real restX: PlateSizes.place("dashboard", "x", leastX, mostX, homeX)
+    // with the fuel channels' tray out, dragged so far right that the tray
+    // has no room beside it, it makes way
+    readonly property real trayMostX: channelsShown > chanClip.rim ? width - thickness - Tokens.s(10) - (channelsShown - chanClip.rim) - bodyWidth / 2 : mostX
+    readonly property real centreX: PlateSizes.placed("dashboard", "x") ? Math.round(Math.max(leastX, Math.min(restX, trayMostX))) : restX
+    // its hover strip goes with it along the frame; in a bar's pocket it
+    // stays there
+    readonly property real slotCentre: centreAt >= 0 ? homeX : restX
+    // dragged clear of that pocket: the pointer has further to go to it
+    readonly property bool apart: Math.abs(restX - slotCentre) > bodyWidth / 2
+    readonly property var placing: {
+        const half = bodyWidth / 2 + gusset + 1;
+        return {
+            axis: "x",
+            edge: "top",
+            at: centreX - half,
+            from: leastX - half,
+            to: mostX - half,
+            most: Math.max(leastX, Math.min(mostX, trayMostX)) - half,
+            home: homeX - half
+        };
+    }
 
     // 0 up in the frame .. 1 fully down; driven by `stroke`, never bound
     property real reveal: 0
@@ -258,9 +287,19 @@ Item {
     Timer {
         id: closeTimer
 
-        interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered && !chanHover.hovered)
+        interval: root.apart ? 900 : 300
+        onTriggered: if (!root.pinned && !root.locked && !triggerHover.hovered && !plateHover.hovered && !trayHover.hovered && !chanHover.hovered && PlateSizes.held !== "dashboard")
             root.isOpen = false
+    }
+    // brought down by the pointer and moved: let go of out of it, it goes
+    // as if the pointer had just left
+    Connections {
+        target: PlateSizes
+
+        function onHeldChanged(): void {
+            if (PlateSizes.held === "" && root.isOpen && !root.pinned)
+                closeTimer.restart();
+        }
     }
 
     // the strip of frame above the plate that brings it down. Once it's
@@ -273,7 +312,7 @@ Item {
 
         readonly property real most: root.triggerRoom >= 0 ? root.triggerRoom : Number.POSITIVE_INFINITY
 
-        x: root.centreX - width / 2
+        x: root.slotCentre - width / 2
         y: -root.triggerLift
         // zero-sized when off, so the input mask lets the top edge through
         width: !visible ? 0 : Math.min(most, root.isOpen ? root.bodyWidth + root.gusset * 2 : Math.max(Tokens.s(240), root.bodyWidth * 0.5))
@@ -450,7 +489,9 @@ Item {
 
         readonly property real rim: Tokens.s(8)
 
-        x: root.centreX - width / 2
+        // under the middle of the plate; a tray wider than it is kept on
+        // the screen where the plate was dragged to an end
+        x: PlateSizes.placed("dashboard", "x") ? Math.max(root.leftEdge, Math.min(root.width - root.thickness - width, root.centreX - width / 2)) : root.centreX - width / 2
         y: clipper.y + clipper.height - 1 - rim
         width: trayPlate.width
         height: root.trayShown
@@ -540,8 +581,9 @@ Item {
             cutEnd: Tokens.s(8)
             along: chanLoader.height + Tokens.s(14) * 2
             // as wide as there's room for between the plate and the
-            // screen's edge (the list gives way: names elide, rods shorten)
-            out: Math.max(Tokens.s(300), Math.min(Tokens.s(452), root.width - (clipper.x + 1 + root.gusset + root.bodyWidth) - root.thickness - Tokens.s(10))) + chanClip.rim
+            // screen's edge (the list gives way: names elide, rods shorten),
+            // by where the plate rests, not where it makes way to for this
+            out: Math.max(Tokens.s(300), Math.min(Tokens.s(452), root.width - (root.restX + root.bodyWidth / 2) - root.thickness - Tokens.s(10))) + chanClip.rim
             accent: Colours.coolant
 
             // only while it's out: the list holds timers and hover state

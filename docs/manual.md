@@ -749,6 +749,44 @@ bar's panels (the calendar and the clock among them), the calculator,
 the chronometer, the control panel, the apparatus rack and the tool rack
 are laid out to fixed sizes their contents do not reflow from.
 
+A plate you have [moved](#moving-a-plate) keeps the edge across from the
+one you drag where it is, as a window does, rather than moving both.
+
+### Moving a plate
+
+Six plates can be dragged along the edge of the frame they come out of,
+to where you need them: the launcher and the emoji picker along the
+bottom, the dashboard along the top, and the assistant, the calculator
+and the chronometer up and down their side.
+
+Take a plate by what joins it to the frame: either of the two gussets
+that brace it, or the strip of bare steel between them. The cursor there
+turns to an arrow that shows which way the plate goes, and a thin teal
+line lights along the join. The plate goes with the pointer and stops
+clear of the frame's corners. A click there moves nothing. Dragged near
+the place it takes by itself, it drops into it; a double click puts it
+back there from anywhere.
+
+- The place is kept in `plates.json` beside the size, as a part of the
+  room there is along that edge, so it holds on another screen, at
+  another UI scale and for a plate of another size, and after a restart.
+  The calculator and the chronometer keep one place for the side and
+  another for the top frame.
+- The launcher's slot, and the strips of frame that bring the launcher
+  and the dashboard out for the pointer, go along with the plate. Out of
+  a bar's pocket they stay in the pocket, and only the plate moves; the
+  plate then waits a little longer for the pointer to reach it.
+- What hangs on a plate goes with it: the editor's bench stays level with
+  the assistant, and the dashboard's terminal under its middle. With the
+  dashboard at the right end, it makes way while its fuel channels are
+  out.
+- A plate the pointer brought out stays out while you hold it.
+
+They slide only along their own edge, not to another one. The plates that
+live in a corner (the control panel, the apparatus rack, the event log),
+the bar's panels, the level gauges, the tool rack and the service bay's
+rail stay where they are.
+
 ## Annunciator
 
 The alarm board, for things nothing else on the bar watches. It comes out
@@ -7824,6 +7862,18 @@ item (`p`) on the screen in question:
   `services/PlateSizes.qml`; the plate reads its size back with
   `PlateSizes.width(key, default)` and `.height(key, default)`. Left out,
   the plate keeps its own size.
+- `placing`: the plate can be dragged along the edge of the frame it comes
+  out of (see [Moving a plate](#moving-a-plate)). `p => p.isOpen ?
+  p.placing : null`, where the item gives `{axis, edge, at, from, to,
+  home}`: `"x"` or `"y"`, the edge it joins (`"top"`, `"bottom"` or
+  `"right"`), where its `hitbox` starts along it now, the least and the
+  most that may be, and where it starts by itself, in px; and, where they
+  apply, `most` (as far as it goes just now), `corner` (it is in the corner
+  at its start) and `press` (called as it is taken hold of). It needs a
+  `gusset` as well. The frame hangs `modules/drawers/PlateMover.qml` on
+  its `hitbox`, which writes `services/PlateSizes.qml`; the plate reads its
+  place back with `PlateSizes.place(key, axis, from, to, default)`. Left
+  out, the plate stays where it puts itself.
 - `mirror`: the singleton's property that follows it; `ipc`: the IPC
   target whose `open` brings it out. These two only name what is there,
   for the rig and the docs: the flag is still set and the `IpcHandler`
@@ -7913,6 +7963,10 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_tools.check_the_pixel_eraser` | a stroke through a line or a blur leaves the shot as it was there and the rest of the mark; one undo a stroke; the hole moves with the mark; nothing drawn there, no change; a mark all rubbed out is gone; the ring keeps to the pointer |
 | `check_darkroom_tools.check_the_picker_has_a_lens` | with the colour picker a lens is round the pointer: the shot's own pixels, larger, the one under the pointer in its middle, its colour in figures and the one a click takes; it follows a drag, also to the shot's edge, and goes with the tool |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
+| `check_plates.check_plates_move_along_their_edge` | the six plates that can be moved, the calculator and the chronometer out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |
+| `check_plates.check_a_moved_plate_is_still_sized` | a moved launcher and assistant sized by their edges, the edge across standing still, up to the end of the frame |
+| `check_plates.check_a_moved_plate_takes_its_parts_along` | the bench stays level with a moved assistant and is not laid out anew; the dashboard at the right end makes way for its fuel channels' tray, its terminal under its middle; the launcher's slot goes with it, and one the pointer brought up stays while the pointer is on what moves it or holds it |
+| `check_plates.check_plates_move_beside_other_bars` | the side's plates moved in the left frame, mirrored; the launcher and the dashboard moved along a bar, their strip left in its pocket |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
 | `check_plates.check_bench_keeps_the_text_under_a_notice` | on the bench the notice about an untrusted folder has its keys under its words and leaves most of the bench to the text |

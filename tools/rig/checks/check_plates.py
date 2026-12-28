@@ -180,6 +180,7 @@ NOT_PLATE_OBJECTS = {
     ("Item", "barLanding"): "the carried bar's landing strips",
     ("Loader", "barGhost"): "the carried bar",
     ("Instantiator", "grips"): "the edge grips of the plates that can be sized, hung on their plates",
+    ("Instantiator", "movers"): "what the plates that can be moved are taken hold of by, hung on their plates",
 }
 
 # Plates with no _plate line in check_windows.py: the check of their own
@@ -1160,6 +1161,339 @@ def check_more_plates_size_by_their_edges(rig):
         rig.wait_for(lambda: key not in rig.read_state("plates.json", {}), what="%s out of plates.json" % key)
         rig.ipc(OPEN[key][0], "close")
         _reveal(rig, key, "=== 0")
+
+
+# ---- moving a plate along its edge of the frame ------------------------
+
+# The plates that can be dragged along the edge they come out of: how each
+# is brought out, the axis its place is kept under and the edge it comes
+# out of (the calculator and the chronometer are in the top frame while
+# their `atTop` is set, which keeps a place of its own). Not read from the
+# registry: a plate given `placing` fails here until it is written here.
+MOVES = [
+    ("launcher", "x", "bottom"),
+    ("emoji", "x", "bottom"),
+    ("dashboard", "x", "top"),
+    ("assistant", "y", "right"),
+    ("calc", "y", "right"),
+    ("chrono", "y", "right"),
+    ("calc", "x", "top"),
+    ("chrono", "x", "top"),
+]
+
+
+def _plate(key):
+    return "%s.plateItems[%s]" % (FRAME, json.dumps(key))
+
+
+def _hit(rig, key):
+    """Where the plate is on the screen, gussets and all: [x, y, w, h]."""
+    return rig.probe("(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))(%s.hitbox)" % _plate(key))
+
+
+def _body(rig, key):
+    """Where the plate's body starts along its edge, on the screen: past
+    its gusset there, which a plate in the corner has none of."""
+    x, y, _, _ = _hit(rig, key)
+    axis, gusset = rig.probe("(p => [p.placing.axis, p.placing.corner ? 0 : p.gusset])(%s)" % _plate(key))
+    return (x if axis == "x" else y) + gusset
+
+
+def _run(rig, key):
+    """[at, from, to, home] of the plate's place along its edge."""
+    return rig.probe("(p => [p.at, p.from, p.to, Math.max(p.from, Math.min(p.to, p.home))])(%s.placing)" % _plate(key))
+
+
+def _hold(rig, key, edge, part="gusset"):
+    """A point to take the plate by, 4 px in from the frame: in the gusset
+    at its far end, or on the bare strip a third of the way along."""
+    x, y, w, h = _hit(rig, key)
+    g = rig.probe(_plate(key) + ".gusset")
+    if edge in ("top", "bottom"):
+        return (x + w - g + 2 if part == "gusset" else x + w * 0.3, y + 4 if edge == "top" else y + h - 4)
+    return (x + w - 4 if edge == "right" else x + 4, y + h - g + 2 if part == "gusset" else y + h * 0.3)
+
+
+def _slide(rig, key, edge, by, part="gusset", steps=12):
+    """Take the plate there and drag it `by` px along its edge, as far as
+    just short of the screen's corners: the pointer in one of those would
+    bring the control panel or the rack out."""
+    x, y = _hold(rig, key, edge, part)
+    if edge in ("top", "bottom"):
+        end = (max(24, min(rig.size[0] - 24, x + by)), y)
+    else:
+        end = (x, max(24, min(rig.size[1] - 24, y + by)))
+    rig.drag((x, y), end, steps=steps)
+
+
+def _stands(rig, key, want, what, off=1.5):
+    rig.wait_for(lambda: abs(_run(rig, key)[0] - want) <= off, what="%s %s, at %s: %s" % (key, what, want, _run(rig, key)))
+
+
+def _out(rig, key, edge):
+    if key in ("calc", "chrono"):
+        rig.probe("(%s.atTop = %s, true)" % (_plate("calc"), "true" if edge == "top" else "false"))
+    rig.ipc(*OPEN[key])
+    _reveal(rig, key, ">= 1")
+    # (the dashboard's pages settle their width)
+    rig.settle(0.4)
+
+
+def _in(rig, key):
+    rig.ipc(OPEN[key][0], "close")
+    _reveal(rig, key, "=== 0")
+
+
+def _twice(rig, x, y):
+    rig.move(x, y)
+    rig.click(x, y)
+    rig.click(x, y)
+
+
+@on_rig(group="plate-places")
+def check_plates_move_along_their_edge(rig):
+    """The launcher, the emoji picker, the dashboard, the assistant, the
+    calculator and the chronometer (those two out of the side and out of
+    the top) are dragged along the edge of the frame they come out of by a
+    gusset or the bare strip by the frame: a click moves none, each goes
+    with the pointer px for px, stops at both ends of its run and holds
+    still there with the pointer gone further, and drops back into its own
+    place near it. The place is kept in plates.json, the side's and the
+    top's apart, and given back after a restart; a double click gives the
+    plate its own place again."""
+    placed = rig.probe("ShellPlates.all.filter(e => e.placing).map(e => e.key)")
+    assert sorted(placed) == sorted({k for k, _, _ in MOVES}), "placing given by %s" % placed
+    left = {}
+    for key, axis, edge in MOVES:
+        i = 0 if axis == "x" else 1
+        _out(rig, key, edge)
+        at, first, last, home = _run(rig, key)
+        assert last - first > 60, "%s has no room to move: %s" % (key, [first, last])
+        assert abs(at - home) <= 1, "%s does not start at its own place" % key
+        # a click on it, with an unsteady hand
+        x, y = _hold(rig, key, edge)
+        rig.move(x, y)
+        rig.click(x, y)
+        rig.drag((x, y), (x + 3, y + 3), steps=3)
+        assert _run(rig, key)[0] == at and not rig.probe("PlateSizes.placed('%s', '%s')" % (key, axis)), "a click moved %s" % key
+        rig.settle(0.6)
+        # with the pointer, px for px, the way there is more room
+        way = 1 if last - at > at - first else -1
+        room = (last - at) if way > 0 else (at - first)
+        far = round(min(150, room - 8))
+        x, y = _hold(rig, key, edge)
+        was = _body(rig, key)
+        rig.move(x, y)
+        rig.pointer.press()
+        rig.settle(0.1)
+        assert rig.probe("PlateSizes.held") == key, "%s is not held by its gusset" % key
+        for part in (0.5, 1):
+            by = round(far * part) * way
+            rig.pointer.glide(*((x + by, y) if i == 0 else (x, y + by)), steps=8)
+            rig.wait_for(lambda: abs(_body(rig, key) - was - by) <= 1.5, what="%s under the pointer, %d px along: at %s from %s" % (key, by, _body(rig, key), was))
+        rig.pointer.release()
+        rig.wait_probe("PlateSizes.held", "")
+        _stands(rig, key, at + far * way, "where it was left")
+        # to both ends, by the bare strip, the pointer going on past them
+        for end, by in ((first, -3000), (last, 3000)):
+            _slide(rig, key, edge, by, "strip")
+            _stands(rig, key, end, "at the end of its run")
+            box = _hit(rig, key)
+            assert box[i] >= 0 and box[i] + box[i + 2] <= rig.size[i], "%s is off the screen: %s" % (key, box)
+        # near its own place it drops into it, and is not kept as moved
+        _slide(rig, key, edge, _run(rig, key)[3] + 5 - last, "strip")
+        _stands(rig, key, home, "back in its own place", 1)
+        assert not rig.probe("PlateSizes.placed('%s', '%s')" % (key, axis)), "%s in its own place is kept as moved" % key
+        _slide(rig, key, edge, far * way, "strip")
+        _stands(rig, key, at + far * way, "moved again")
+        left[key, axis] = _run(rig, key)[0]
+        _in(rig, key)
+    rig.wait_for(lambda: all(a in rig.read_state("plates.json", {}).get(k, {}) for k, a, _ in MOVES), what="plates.json written")
+    assert all(0 <= rig.read_state("plates.json")[k][a] <= 1 for k, a, _ in MOVES), rig.read_state("plates.json")
+    rig.restart_shell()
+    for key, axis, edge in MOVES:
+        _out(rig, key, edge)
+        _stands(rig, key, left[key, axis], "after a restart")
+        _twice(rig, *_hold(rig, key, edge))
+        rig.wait_probe("PlateSizes.placed('%s', '%s')" % (key, axis), False)
+        at, _, _, home = _run(rig, key)
+        assert abs(at - home) <= 1, "%s is not in its own place after a double click: %s" % (key, [at, home])
+        _in(rig, key)
+    rig.wait_for(lambda: not rig.read_state("plates.json", {}), what="the places out of plates.json")
+    rig.probe("(%s.atTop = false, true)" % _plate("calc"))
+
+
+@on_rig(group="plate-places")
+def check_a_moved_plate_is_still_sized(rig):
+    """A plate dragged along the frame is sized by its edges as before,
+    each edge under the pointer and the one across from it standing still
+    (the launcher by both sides, the assistant by its top), up to the end
+    of the frame."""
+    try:
+        _out(rig, "launcher", "bottom")
+        _slide(rig, "launcher", "bottom", -200)
+        x, y, w, h = _hit(rig, "launcher")
+        rig.probe("(PlateSizes.set('launcher', 'w', 500), true)")
+        for edge, by in (("right", 90), ("left", 70), ("left", -50), ("right", -40)):
+            x, y, w, h = _hit(rig, "launcher")
+            _pull(rig, "launcher", edge, by)
+            rig.wait_for(lambda: abs(_hit(rig, "launcher")[2] - w - by) <= 3, what="the launcher sized by its %s edge" % edge)
+            nx, _, nw, _ = _hit(rig, "launcher")
+            still = (x, nx) if edge == "right" else (x + w, nx + nw)
+            assert abs(still[0] - still[1]) <= 1.5, "the edge across from %s moved: %s" % (edge, still)
+        first = _run(rig, "launcher")[1]
+        _slide(rig, "launcher", "bottom", -3000)
+        _slide(rig, "launcher", "bottom", 60)
+        x, y, w, h = _hit(rig, "launcher")
+        _pull(rig, "launcher", "left", 300)
+        rig.wait_for(lambda: abs(_run(rig, "launcher")[0] - first) <= 1.5, what="its left edge at the end of the frame")
+        nx, _, nw, _ = _hit(rig, "launcher")
+        assert abs(nx + nw - x - w) <= 1.5, "its right edge moved from %s to %s" % (x + w, nx + nw)
+        _in(rig, "launcher")
+        rig.probe("(PlateSizes.set('assistant', 'h', 500), true)")
+        _out(rig, "assistant", "right")
+        _slide(rig, "assistant", "right", 90)
+        x, y, w, h = _hit(rig, "assistant")
+        _pull(rig, "assistant", "top", 60)
+        rig.wait_for(lambda: abs(_hit(rig, "assistant")[3] - h - 60) <= 3, what="the assistant taller by its top edge")
+        ny, nh = _hit(rig, "assistant")[1::2]
+        assert abs(ny + nh - y - h) <= 1.5, "its foot moved from %s to %s" % (y + h, ny + nh)
+    finally:
+        for key in ("launcher", "assistant"):
+            rig.ipc(key, "close")
+            rig.probe("(['', 'x', 'y'].forEach(a => PlateSizes.reset('%s', a)), true)" % key)
+
+
+@on_rig(group="plate-places")
+def check_a_moved_plate_takes_its_parts_along(rig):
+    """What hangs on a plate goes with it along the frame: the editor's
+    bench beside the assistant's stays level with it and is not laid out
+    anew on the way, the dashboard's fuel channels' tray has it make way
+    where there is no room beside it, and its terminal's tray hangs under
+    it. The launcher's slot goes with it, so one the pointer brings up is
+    under that pointer; it stays up with the pointer on what moves it, and
+    while it is held with the pointer off it, and goes once let go there."""
+    try:
+        rig.probe("(PlateSizes.set('assistant', 'h', 600), true)")
+        rig.ipc("editor", "bench", "")
+        rig.wait_probe("Procedures.seat !== null && root.panel('bench', '').shown === 1", True, 20)
+        rig.settle(0.6)
+        size = rig.probe("[Procedures.pane.width, Procedures.pane.height]")
+        level = "(b => b.hitbox.y + b.hitbox.height / 2 - b.assistant.hitbox.y - b.assistant.hitbox.height / 2)(root.panel('bench', ''))"
+        rig.probe("(w => { w.pane = Procedures.pane; return true; })(root.make(%s))" % json.dumps("""import QtQuick
+QtObject {
+    property var pane
+    property int laid: 0
+    property Connections way: Connections {
+        target: pane
+        function onWidthChanged() { laid++; }
+        function onHeightChanged() { laid++; }
+    }
+}"""))
+        for by in (3000, -3000):
+            _slide(rig, "assistant", "right", by)
+            _stands(rig, "assistant", _run(rig, "assistant")[2 if by > 0 else 1], "at the end of its run")
+            assert rig.probe("root.panel('bench', '').shown") == 1, "the bench went in"
+            assert abs(rig.probe(level)) <= 1, "the bench is not level with the plate"
+            assert rig.probe("[Procedures.pane.width, Procedures.pane.height]") == size
+        assert rig.probe("root.made[root.made.length - 1].laid") == 0, "the editor was laid out anew"
+        _in(rig, "assistant")
+
+        rig.ipc("dashboard", "open", "performance")
+        _reveal(rig, "dashboard", ">= 1")
+        rig.settle(0.6)
+        _slide(rig, "dashboard", "top", 3000)
+        end = _run(rig, "dashboard")
+        _stands(rig, "dashboard", end[2], "at the right end")
+        rig.probe("(%s.channelsOpen = true)" % _plate("dashboard"))
+        rig.settle(1)
+        x, y, w, h = rig.probe("(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))(%s.channelsHitbox)" % _plate("dashboard"))
+        assert w >= 250 and x + w <= rig.size[0], "the fuel channels' tray is off the screen: %s" % [x, y, w, h]
+        rig.shot("dashboard-right-channels")
+        rig.probe("(%s.channelsOpen = false, true)" % _plate("dashboard"))
+        _stands(rig, "dashboard", end[2], "back at the right end")
+        if rig.probe(_plate("dashboard") + ".termAvailable"):
+            rig.ipc("dashboard", "open", "dashboard")
+            rig.probe("(%s.openTerm(), true)" % _plate("dashboard"))
+            rig.wait_probe("%s.trayHitbox.height > 100" % _plate("dashboard"), True)
+            rig.settle(0.8)
+            off, over = rig.probe("(p => [p.trayHitbox.x + p.trayHitbox.width / 2 - p.hitbox.x - p.hitbox.width / 2,"
+                                  " p.trayHitbox.x + p.trayHitbox.width - p.width])(%s)" % _plate("dashboard"))
+            assert abs(off) <= 1 and over <= 0, "the terminal's tray is %s px off the plate's middle, %s over the edge" % (off, over)
+        rig.ipc("dashboard", "close")
+        _reveal(rig, "dashboard", "=== 0")
+
+        _out(rig, "launcher", "bottom")
+        _slide(rig, "launcher", "bottom", -3000)
+        slot = rig.probe("(b => b.mapToItem(null, b.width / 2, 0).x)(%s.handle)" % _plate("launcher"))
+        x, _, w, _ = _hit(rig, "launcher")
+        assert abs(slot - x - w / 2) <= 2, "the slot is at %s, the plate's middle at %s" % (slot, x + w / 2)
+        _in(rig, "launcher")
+        # brought up by the pointer on that slot
+        up = _plate("launcher") + ".isOpen"
+        rig.write_config({"launcher": {"showOnHover": True}})
+        rig.wait_probe("Config.launcher.showOnHover", True)
+        rig.move(slot, rig.size[1] - 200)
+        rig.pointer.glide(slot, rig.size[1] - 3, steps=6)
+        _reveal(rig, "launcher", ">= 1")
+        x, y = _hold(rig, "launcher", "bottom", "strip")
+        rig.pointer.glide(x, y, steps=6)
+        rig.settle(1)
+        assert rig.probe(up) is True, "it went with the pointer on what moves it"
+        rig.pointer.press()
+        rig.pointer.glide(x + 200, 100, steps=10)
+        rig.settle(1)
+        assert rig.probe(up) is True, "it went while it was held"
+        rig.pointer.release()
+        rig.wait_probe(up, False)
+    finally:
+        rig.write_config({"launcher": {"showOnHover": False}})
+        rig.probe("(root.made = [], true)")
+        for key in ("launcher", "assistant", "dashboard"):
+            rig.ipc(key, "close")
+            rig.probe("(['', 'x', 'y'].forEach(a => PlateSizes.reset('%s', a)), true)" % key)
+
+
+@on_rig(group="plate-places")
+def check_plates_move_beside_other_bars(rig):
+    """With the bar on the right the side's plates come out of the left
+    frame, mirrored, and are moved as they are on the right; the launcher
+    and the dashboard, out of the pocket of a bar along their edge, move
+    along the bar and leave their slot and hover strip in the pocket."""
+    rig.write_config({"bar": {"side": "right"}})
+    rig.wait_probe(_plate("calc") + ".mirrored", True)
+    try:
+        for key in ("calc", "assistant"):
+            rig.probe("(PlateSizes.set('assistant', 'h', 600), true)")
+            _out(rig, key, "right")
+            at, first, last, _ = _run(rig, key)
+            x, y, w, h = _hit(rig, key)
+            assert x < 40, "%s is not at the left frame: %s" % (key, x)
+            by = 80 if last - at > at - first else -80
+            _slide(rig, key, "left", by)
+            _stands(rig, key, at + by, "moved, mirrored")
+            nx, ny, _, _ = _hit(rig, key)
+            assert abs(ny - y - by) <= 1.5 and abs(nx - x) <= 1, "%s went from %s to %s" % (key, (x, y), (nx, ny))
+            _twice(rig, *_hold(rig, key, "left", "strip"))
+            _stands(rig, key, at, "in its own place again")
+            _in(rig, key)
+        for side, key, part in (("bottom", "launcher", "trigger"), ("top", "dashboard", "trigger")):
+            rig.write_config({"bar": {"side": side}})
+            rig.wait_probe(FRAME + ".barSide", side)
+            rig.settle(0.6)
+            _out(rig, key, side)
+            middle = "(b => b.x + b.width / 2)(%s.%s)" % (_plate(key), part)
+            was = rig.probe(middle)
+            at, first, last, _ = _run(rig, key)
+            _slide(rig, key, side, -120)
+            _stands(rig, key, max(first, at - 120), "moved along the bar")
+            if rig.probe(_plate(key) + ".centreAt") >= 0:
+                assert abs(rig.probe(middle) - was) <= 1, "%s took its strip out of the pocket" % key
+            _in(rig, key)
+    finally:
+        for key in ("launcher", "assistant", "dashboard", "calc"):
+            rig.probe("(['', 'x', 'y'].forEach(a => PlateSizes.reset('%s', a)), true)" % key)
+        rig.write_config({"bar": {"side": "left"}})
 
 
 # every step of the bench's way, by the clock: [ms, how far out it is drawn,

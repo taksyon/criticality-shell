@@ -54,6 +54,7 @@ Singleton {
             clickedAway: p => p.close()
             // (no fullscreenAway: fullscreen turns its `available` off,
             // which puts it away)
+            placing: p => p.isOpen ? p.placing : null
             mirror: "ShellState.dashboardOpen"
             ipc: "dashboard"
         },
@@ -66,6 +67,7 @@ Singleton {
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
             sizing: p => p.isOpen ? p.sizing : null
+            placing: p => p.isOpen ? p.placing : null
             mirror: "ShellState.launcherOpen"
             ipc: "launcher"
         },
@@ -98,6 +100,7 @@ Singleton {
             clickedAway: p => p.close()
             fullscreenAway: p => p.close()
             sizing: p => p.isOpen ? p.sizing : null
+            placing: p => p.isOpen ? p.placing : null
             ipc: "emoji"
         },
         ShellPlate {
@@ -130,6 +133,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
+            placing: p => p.isOpen ? p.placing : null
             ipc: "calc"
         },
         ShellPlate {
@@ -140,6 +144,7 @@ Singleton {
             dismiss: p => p.close()
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
+            placing: p => p.isOpen ? p.placing : null
             ipc: "timer"
         },
         // (out from under the assistant plate, with its z; `editor bench`
@@ -162,6 +167,7 @@ Singleton {
             clickedAway: p => p.close()
             fullscreenAway: p => p.close(true)
             sizing: p => p.isOpen ? p.sizing : null
+            placing: p => p.isOpen ? p.placing : null
             mirror: "Assistant.plateOut"
             ipc: "assistant"
         },

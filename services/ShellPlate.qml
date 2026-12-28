@@ -49,6 +49,19 @@ QtObject {
     // modules/drawers/PlateGrips.qml on it; the plate reads the size from
     // services/PlateSizes.qml. Not given: it keeps the size it gives itself.
     property var sizing: null
+    // It can be dragged along the edge of the frame it comes out of (p =>
+    // object, or null while it can't be now): {axis: "x" along the top or
+    // the bottom, "y" down a side, edge: "top"|"bottom"|"right" (as the
+    // item is laid out before any mirroring), at: where its `hitbox`
+    // starts along that axis now, from, to: where it may start at the
+    // least and the most, home: where it starts by itself (px, in the
+    // item's coordinates), most: as far as it goes just now, where that is
+    // short of `to` (optional), corner: it is in the corner at its start,
+    // with no gusset there (optional), press: called as it is taken hold
+    // of (optional)}. The frame hangs modules/drawers/PlateMover.qml on
+    // its `hitbox`; the plate reads its place from PlateSizes.place(). Not
+    // given: it stays where it puts itself.
+    property var placing: null
     // the property of a singleton that follows it ("ShellState.launcherOpen"),
     // where there is one. For the rig and the docs only: nothing here sets
     // it, that is written by hand where it always was
