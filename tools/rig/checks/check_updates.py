@@ -157,3 +157,43 @@ def check_submodule_commits_are_listed(rig):
     rig.wait_probe("Config.updates.flake", before, 5)
     rig.probe("Updates.check()")
     rig.wait_probe("Updates.commits.some(c => c.repo === 'pkgs/part')", False, 20)
+
+
+def check_edit_opens_the_flake_file(rig):
+    """The panel's EDIT key opens flake.nix in the flake's directory with
+    the desktop's app for it and lets the panel go; updates.flakeFile
+    names another, by its whole path or from that directory; one that is
+    not there is said and not opened."""
+    before = rig.read_config().get("updates", {})
+    top = tempfile.mkdtemp(prefix="crit-rig-flake-")
+    opened = lambda: [c["args"] for c in rig.stub_calls("xdg-open")]  # noqa: E731
+    toasts = lambda: rig.probe("Toasts.toasts.map(t => t.title ?? '')")  # noqa: E731
+    try:
+        for name in ("flake.nix", "plant.nix"):
+            with open(os.path.join(top, name), "w") as f:
+                f.write("{ }\n")
+        rig.write_config({"updates": {"flake": top, "flakeFile": ""}})
+        rig.wait_probe("Updates.flakeFile", os.path.join(top, "flake.nix"), 5)
+        n = len(opened())
+        rig.ipc("bar", "open", "updates")
+        rig.wait_probe("%s.current === 'updates' && %s.reveal > 0.99" % (P, P), True, 5)
+        rig.shot("updates-edit")
+        rig.click(*rig.spot("objectName", "updateEdit", top=P))
+        rig.wait_for(lambda: opened()[n:] == [[os.path.join(top, "flake.nix")]], 5, what="flake.nix opened (%r)" % opened()[n:])
+        rig.wait_probe("%s.reveal" % P, 0, 5)
+        # another file, from the flake's directory; then one not there
+        rig.write_config({"updates": {"flake": top, "flakeFile": "plant.nix"}})
+        rig.wait_probe("Updates.flakeFile", os.path.join(top, "plant.nix"), 5)
+        rig.ipc("updates", "edit")
+        rig.wait_for(lambda: opened()[n + 1:] == [[os.path.join(top, "plant.nix")]], 5, what="plant.nix opened (%r)" % opened()[n:])
+        gone = os.path.join(top, "gone.nix")
+        rig.write_config({"updates": {"flake": top, "flakeFile": gone}})
+        rig.wait_probe("Updates.flakeFile", gone, 5)
+        rig.ipc("updates", "edit")
+        rig.wait_for(lambda: "No flake file" in toasts(), 5, what="a toast (%r)" % (toasts(),))
+        assert len(opened()) == n + 2, opened()[n:]
+    finally:
+        rig.write_config({"updates": {"flake": before.get("flake", ""), "flakeFile": before.get("flakeFile", "")}})
+        rig.ipc("bar", "close")
+        rig.move(900, 600)
+        shutil.rmtree(top, ignore_errors=True)

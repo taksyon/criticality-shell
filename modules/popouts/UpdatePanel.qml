@@ -21,7 +21,8 @@ import qs.components
 // comes back (a hover's leaves the keyboard where it is: a press on the
 // screen keeps the panel and gives it the keys). It is on the screen it
 // started on; the panel on another says so. Once it has finished, Enter
-// closes the terminal and the panel. The plant room (modules/plantroom)
+// closes the terminal and the panel. EDIT opens the flake file
+// (updates.flakeFile) in the default editor. The plant room (modules/plantroom)
 // has the rest.
 Item {
     id: root
@@ -387,6 +388,15 @@ Item {
                     text: "UPDATE INPUTS"
                     enabled: !Updates.panelRun
                     onClicked: root.runHere("update")
+                }
+                Key {
+                    objectName: "updateEdit"
+                    Layout.preferredHeight: Tokens.s(34)
+                    text: "EDIT"
+                    onClicked: {
+                        Updates.edit();
+                        root.done();
+                    }
                 }
                 Key {
                     Layout.preferredWidth: Tokens.s(44)

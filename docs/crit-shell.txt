@@ -293,6 +293,8 @@ COMMANDS
     updates check|rebuild|update
                                 check again, or open a terminal on the
                                 rebuild or the flake update
+    updates edit                open the flake file (updates.flakeFile)
+                                in the default editor
     plant-room toggle|open|close
                                 the plant room: generations, flake
                                 inputs, garbage collection

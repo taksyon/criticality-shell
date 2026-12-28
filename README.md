@@ -130,7 +130,8 @@ flicker of bad signal before they lock on.
 - **Fuel channels**: the heaviest processes, held down to stop them.
   ([manual](docs/manual.md#fuel-channels))
 - **NixOS update status**: how far behind its flake the system is, with
-  the files changed and a submodule's new commits by their titles.
+  the files changed and a submodule's new commits by their titles, and an
+  EDIT key for the flake file.
   ([manual](docs/manual.md#update-status))
 - **Cask handling**: removable and encrypted drives, with EJECT.
   ([manual](docs/manual.md#removable-drives))

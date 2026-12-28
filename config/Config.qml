@@ -1681,6 +1681,10 @@ Singleton {
                 // `alarms.flakeLock` (`/etc/nixos` when that is unset). Takes a
                 // leading `~`.
                 property string flake: ""
+                // The file the panel's EDIT key opens, in your default
+                // editor. `""` is `flake.nix` in the directory above; a
+                // relative name is looked for there. Takes a leading `~`.
+                property string flakeFile: ""
                 // The panel's REBUILD key runs this with `sh -c` in a terminal
                 // that slides out of the panel; `{flake}` is the directory
                 // above. When it finishes, Enter closes the terminal and the

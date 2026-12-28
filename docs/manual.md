@@ -3028,8 +3028,12 @@ running system is behind its flake. Hover it for the panel:
   two keys wait while it does. Once it has
   finished, Enter closes the terminal and the panel, and the status is
   checked again. `{flake}` is the flake's directory,
-  `updates.flake` or else where `alarms.flakeLock` is. The last key checks
-  again now.
+  `updates.flake` or else where `alarms.flakeLock` is.
+- **EDIT** opens the flake file in your default editor: the shell's own
+  when it opens text files (`editor.openText`), else the desktop's app for
+  the file. It is `flake.nix` in the flake's directory, or the one
+  `updates.flakeFile` names (Settings, *Update status*, *Flake file*).
+- The last key checks again now.
 
 - **Plant room…** opens the plant room (below).
 
@@ -3042,6 +3046,7 @@ shell.json can be) shows as a change too, though it needs no rebuild.
 crit-shell ipc call updates status      # the verdict, the changed files, the inputs
 crit-shell ipc call updates check
 crit-shell ipc call updates rebuild     # or update: the terminal, as the keys do
+crit-shell ipc call updates edit        # the flake file, in your editor
 ```
 
 ### Plant room

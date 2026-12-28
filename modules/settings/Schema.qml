@@ -616,6 +616,7 @@ QtObject {
                             fields: [
                                 sw("updates.enabled", "Update status", "NixOS built from a flake: the flake's inputs' ages, and whether the running system is behind its source (the bar's updates lamp)."),
                                 tx("updates.flake", "Flake", "The flake's directory. Empty: where the flake.lock below is (/etc/nixos when that is unset). Takes a leading ~.", "/etc/nixos", root.aFolder),
+                                tx("updates.flakeFile", "Flake file", "What the panel's EDIT key opens, in your default editor. Empty: flake.nix in the directory above. A relative name is looked for there; takes a leading ~.", "flake.nix", root.aFile),
                                 tx("updates.rebuild", "Rebuild", "The REBUILD key's command, run in a terminal (Launcher › Terminal). {flake} is the directory above."),
                                 tx("updates.update", "Update", "The UPDATE key's: the flake's inputs brought up to date."),
                                 sp("updates.interval", "Check every", "Minutes between checks; also when flake.lock changes and when the panel opens.", 1, 240, 1, "min")

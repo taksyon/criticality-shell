@@ -351,6 +351,7 @@
     "updates": {
         "enabled": true,
         "flake": "",
+        "flakeFile": "",
         "rebuild": "sudo nixos-rebuild switch --flake {flake}",
         "update": "nix flake update --flake {flake}",
         "interval": 10,

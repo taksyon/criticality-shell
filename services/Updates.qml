@@ -31,7 +31,7 @@ import qs.config
 // (launcher.terminal) on the same commands, with {flake} put in for the flake's
 // directory (under Hyprland, floating in the middle of the screen); it is
 // checked again once that terminal closes.
-//   crit-shell ipc call updates status | check | rebuild | update
+//   crit-shell ipc call updates status | check | rebuild | update | edit
 Singleton {
     id: root
 
@@ -42,6 +42,14 @@ Singleton {
         if (p)
             return p.startsWith("~") ? Quickshell.env("HOME") + p.slice(1) : p.replace(/\/+$/, "");
         return Alarms.flakePath.replace(/\/[^/]*$/, "");
+    }
+    // the file EDIT opens: the setting, looked for in that directory when
+    // it is not a whole path, else the flake.nix there
+    readonly property string flakeFile: {
+        const p = Config.updates.flakeFile || "flake.nix";
+        if (p.startsWith("~"))
+            return Quickshell.env("HOME") + p.slice(1);
+        return p.startsWith("/") ? p : flake.replace(/\/+$/, "") + "/" + p;
     }
     readonly property bool enabled: Config.updates.enabled
 
@@ -111,6 +119,28 @@ Singleton {
         probe.running = false;
         probe.running = true;
         lock.reload();
+    }
+
+    // the flake file in the default editor. A file that is not there is
+    // said: xdg-open on one does nothing that can be seen.
+    function edit(): void {
+        if (there.running)
+            return;
+        there.path = flakeFile;
+        there.running = true;
+    }
+    Process {
+        id: there
+
+        property string path
+
+        command: ["test", "-f", path]
+        onExited: code => {
+            if (code === 0)
+                Files.open(path);
+            else
+                Toasts.show("No flake file", path + " is not there. Settings, Update status, Flake file says which one EDIT opens.", "error", "warn", -1);
+        }
     }
 
     // a terminal on one of the commands; checked again when it closes.
@@ -428,6 +458,10 @@ done
         }
         function update(): void {
             root.run("update");
+        }
+        // open the flake file (updates.flakeFile) in the default editor
+        function edit(): void {
+            root.edit();
         }
     }
 }
