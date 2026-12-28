@@ -27,6 +27,8 @@ Item {
     // a key in the header (an icon's name), for what the panel offers:
     // opening its full view, closing it
     property string action
+    // what it does, in words, for a pointer resting on it
+    property string actionTip: "Open the whole of it in its own window"
 
     signal lockRequested(bool on)
     signal actionRequested
@@ -117,6 +119,7 @@ Item {
             height: root.headerHeight - Tokens.s(10)
             cut: Tokens.s(4)
             icon: root.action
+            tip: root.actionTip
             iconSize: 14
             onClicked: root.actionRequested()
         }
@@ -135,6 +138,7 @@ Item {
             latch: true
             lit: root.locked
             icon: root.locked ? "lock" : "lock_open"
+            tip: root.locked ? "Let it go away again" : "Keep it out"
             iconSize: 12
             onClicked: root.lockRequested(!root.locked)
         }

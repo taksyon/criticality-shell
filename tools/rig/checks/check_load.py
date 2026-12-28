@@ -268,3 +268,19 @@ def check_guards():
         pass
     else:
         raise AssertionError("a file outside the scratch dir was taken")
+
+
+def check_every_file_compiles(rig):
+    """Each QML file of the modules and the components is made ready as a
+    component: one that names a type it does not import only says so when
+    something opens it, and then no more than "Component is not ready"."""
+    files = []
+    for top in ("components", "modules"):
+        for d, _, fs in os.walk(os.path.join(REPO, top)):
+            files += [os.path.relpath(os.path.join(d, f), REPO) for f in sorted(fs) if f.endswith(".qml")]
+    assert len(files) > 300, "only %d files found" % len(files)
+    bad = []
+    for i in range(0, len(files), 20):
+        bad += rig.probe("%s.map(f => { const c = Qt.createComponent(Quickshell.shellDir + '/' + f); return c.status === 1 ? '' : c.errorString().trim() || f + ': status ' + c.status; }).filter(e => e !== '')" % json.dumps(files[i:i + 20]))
+    # (each with the files that could not load for it: the shortest says it)
+    assert not bad, "%d files don't compile:\n  " % len(bad) + "\n  ".join(sorted({b.split("\n")[-1] for b in bad}))

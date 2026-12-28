@@ -565,6 +565,7 @@ Item {
                             width: Tokens.s(38)
                             height: Tokens.s(34)
                             icon: "history"
+                            tip: "Used lately"
                             iconSize: 17
                             latch: true
                             lit: root.litGroup === -1
@@ -583,6 +584,7 @@ Item {
                                 width: Tokens.s(38)
                                 height: Tokens.s(34)
                                 icon: root.symbols ? "" : root.groupIcons[modelData] ?? "category"
+                                tip: modelData
                                 text: root.symbols ? root.reg.legends[index] ?? "" : ""
                                 fontSize: Tokens.font.px(16)
                                 iconSize: 17

@@ -238,6 +238,19 @@ Item {
         return "";
     }
 
+    // and in words, for a pointer resting on its flag
+    function told(k: string): string {
+        switch (condition(k)) {
+        case "wait":
+            return "Claude asks something";
+        case "new":
+            return "A reply not yet read";
+        case "alarm":
+            return "The timer has run out";
+        }
+        return "";
+    }
+
     function flagged(k: string): bool {
         const c = condition(k);
         return c === "wait" || c === "alarm" || c === "new";
@@ -705,9 +718,17 @@ Item {
                     }
                 }
                 MouseArea {
+                    id: flagHit
+
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.pick(flag.modelData)
+
+                    SetTip {
+                        want: flagHit.containsMouse
+                        text: root.told(flag.modelData)
+                    }
                 }
             }
         }

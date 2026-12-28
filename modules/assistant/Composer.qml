@@ -113,6 +113,7 @@ Item {
         cut: Tokens.s(4)
         strong: true
         icon: composer.pane.keysUp ? "keyboard_arrow_up" : "chevron_right"
+        tip: composer.pane.keysUp ? "Put the keys away" : "The conversation's keys: model, effort, permissions"
         iconSize: 22
         latch: true
         led: true

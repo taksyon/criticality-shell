@@ -363,6 +363,7 @@ Item {
             }
             SetButton {
                 glyph: "close"
+                tip: "Put away (Escape)"
                 text: ""
                 implicitWidth: Tokens.t(30)
                 onClicked: bar.close()

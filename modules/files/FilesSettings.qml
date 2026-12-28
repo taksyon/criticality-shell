@@ -6,6 +6,7 @@ import QtQuick.Templates as T
 import Quickshell
 import qs.config
 import qs.services
+import qs.components
 import qs.modules.settings
 
 // The file manager's own settings (Settings… in its EDIT menu, Ctrl+comma):

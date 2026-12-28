@@ -364,6 +364,7 @@ Panel {
                         Layout.preferredWidth: Tokens.s(34)
                         Layout.preferredHeight: Tokens.s(34)
                         icon: "tune"
+                        tip: "This network's settings"
                         iconSize: 16
                         onClicked: {
                             Network.showProfile(profile);
@@ -446,6 +447,7 @@ Panel {
                                 height: Tokens.s(34)
                                 latch: true
                                 icon: lit ? "visibility_off" : "visibility"
+                                tip: lit ? "Hide the password" : "Show the password"
                                 iconSize: 16
                                 onClicked: lit = !lit
                             }
@@ -453,6 +455,7 @@ Panel {
                                 width: Tokens.s(34)
                                 height: Tokens.s(34)
                                 icon: "arrow_forward"
+                                tip: "Connect"
                                 iconSize: 16
                                 lit: keyInput.text.length >= 8
                                 lamp: Colours.coolant

@@ -722,6 +722,7 @@ Item {
                             width: Tokens.s(46)
                             height: Tokens.s(40)
                             icon: "lock"
+                            tip: "Lock the screen"
                             iconSize: 18
                             onClicked: Session.lock()
                         }

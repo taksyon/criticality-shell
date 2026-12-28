@@ -137,6 +137,7 @@ Item {
         cut: Tokens.s(4)
         strong: true
         icon: "close"
+        tip: "Put away (Escape)"
         iconSize: 16
         onClicked: {
             if (sheetRoot.own)

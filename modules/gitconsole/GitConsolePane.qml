@@ -254,6 +254,7 @@ Item {
                 height: Tokens.t(36)
                 text: pane.narrow ? "" : "REFRESH"
                 icon: pane.narrow ? "refresh" : ""
+                tip: "Read the repository again"
                 led: true
                 lit: GitConsole.busy
                 lamp: Colours.ion

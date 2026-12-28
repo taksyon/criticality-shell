@@ -253,12 +253,14 @@ PanelWindow {
                         width: Tokens.s(30)
                         height: Tokens.s(26)
                         icon: "expand_less"
+                        tip: "The account before"
                         onClicked: root.stepIdentity(-1)
                     }
                     Key {
                         width: Tokens.s(30)
                         height: Tokens.s(26)
                         icon: "expand_more"
+                        tip: "The next account"
                         onClicked: root.stepIdentity(1)
                     }
                 }

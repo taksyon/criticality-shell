@@ -338,8 +338,14 @@ ListView {
             width: Tokens.t(34)
             height: parent.height
             hoverEnabled: true
-            onClicked: root.unmount(place.modelData, place.modelData.drive.ejectable || place.modelData.drive.removable || place.modelData.drive.canPowerOff)
+            // the whole drive, or its volume alone
+            readonly property bool whole: !!place.modelData.drive && (place.modelData.drive.ejectable || place.modelData.drive.removable || place.modelData.drive.canPowerOff)
+            onClicked: root.unmount(place.modelData, whole)
 
+            SetTip {
+                want: ejectKey.containsMouse && place.doing === ""
+                text: ejectKey.whole ? "Eject the drive" : "Unmount it"
+            }
             Icon {
                 anchors.centerIn: parent
                 size: 16

@@ -313,6 +313,7 @@ ColumnLayout {
             implicitWidth: Tokens.s(34)
             implicitHeight: Tokens.s(28)
             icon: "arrow_back"
+            tip: "Back"
             iconSize: 16
             onClicked: root.goBack()
         }

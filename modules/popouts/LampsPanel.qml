@@ -86,6 +86,7 @@ Panel {
                     height: Tokens.s(26)
                     cut: Tokens.s(4)
                     icon: "close"
+                    tip: "Put this lamp out"
                     iconSize: 14
                     onClicked: Lamps.clear(row.modelData.key)
                 }

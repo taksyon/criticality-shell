@@ -692,6 +692,7 @@ Item {
                     icon: Audio.volumeIcon(Audio.volume, Audio.muted)
                     iconColour: Audio.muted ? Colours.accent : Colours.label
                     keyed: true
+                    tip: Audio.muted ? "Muted: press to hear it" : "Mute"
                     reading: Audio.ready ? Math.round(Audio.volume * 100) + "%" : "—"
                     widest: "100%"
                     // it runs to 150%, the last third in amber
@@ -712,6 +713,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: "skip_previous"
+                        tip: "Previous track"
                         enabled: !!root.player?.canGoPrevious
                         onClicked: {
                             Sounds.play("tape-seek");
@@ -721,6 +723,7 @@ Item {
                     Key {
                         width: Tokens.s(76)
                         icon: Players.playing ? "pause" : "play_arrow"
+                        tip: Players.playing ? "Pause" : "Play"
                         iconSize: 24
                         lit: Players.playing
                         lamp: Colours.coolant
@@ -733,12 +736,14 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: "stop"
+                        tip: "Stop"
                         enabled: !!root.player?.canControl
                         onClicked: root.player.stop()
                     }
                     Key {
                         width: Tokens.s(52)
                         icon: "skip_next"
+                        tip: "Next track"
                         enabled: !!root.player?.canGoNext
                         onClicked: {
                             Sounds.play("tape-seek");
@@ -754,12 +759,14 @@ Item {
                     Key {
                         width: Tokens.s(40)
                         icon: "chevron_left"
+                        tip: "The player before"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(-1)
                     }
                     Key {
                         width: Tokens.s(40)
                         icon: "chevron_right"
+                        tip: "The next player"
                         enabled: Players.list.length > 1
                         onClicked: Players.select(1)
                     }
@@ -767,6 +774,7 @@ Item {
                     Key {
                         width: Tokens.s(40)
                         icon: "queue_music"
+                        tip: root.listing ? "Put the list away" : "What is up next"
                         latch: true
                         lit: root.listing
                         enabled: !!root.player
@@ -796,6 +804,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: "shuffle"
+                        tip: root.player?.shuffle ? "Shuffle is on" : "Shuffle"
                         visible: !!root.player?.shuffleSupported
                         lit: !!root.player?.shuffle
                         latch: true
@@ -805,6 +814,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: root.player?.loopState === MprisLoopState.Track ? "repeat_one" : "repeat"
+                        tip: root.player?.loopState === MprisLoopState.Track ? "Repeats the track" : root.player?.loopState === MprisLoopState.Playlist ? "Repeats the list" : "Repeat"
                         visible: !!root.player?.loopSupported
                         lit: !!root.player && root.player.loopState !== MprisLoopState.None
                         latch: true
@@ -814,6 +824,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: "all_inclusive"
+                        tip: Players.extras?.autoplay ? "Autoplay is on" : "Autoplay: go on with more like it"
                         visible: !!Players.extras
                         lit: !!Players.extras?.autoplay
                         latch: true
@@ -829,6 +840,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: "favorite"
+                        tip: Players.extras?.favorite ? "Take it off the favourites" : "Add to the favourites"
                         visible: !!Players.extras
                         lit: !!Players.extras?.favorite
                         lamp: Colours.accent
@@ -839,6 +851,7 @@ Item {
                     Key {
                         width: Tokens.s(52)
                         icon: Players.extras?.library ? "library_add_check" : "library_add"
+                        tip: Players.extras?.library ? "In your library" : "Add to your library"
                         visible: !!Players.extras
                         lit: !!Players.extras?.library
                         lamp: Colours.uranium

@@ -12,6 +12,9 @@ Item {
 
     property string icon
     property string text
+    // what it does, in words, once the pointer has rested on it. Every key
+    // with no legend has one (check_static looks).
+    property string tip
     property bool lit: false
     property bool latch: false
     property bool led: false
@@ -161,6 +164,18 @@ Item {
             color: root.lit ? Qt.lighter(root.lamp, 1.2) : root.hovered ? Colours.bright : root.strong ? Colours.text : Colours.label
             font.pixelSize: root.fontSize
             font.weight: Font.Bold
+        }
+    }
+
+    // (made while the pointer is on it: a tip for every key of the shell
+    // would be a popup each)
+    Loader {
+        active: root.tip !== "" && root.hovered
+
+        sourceComponent: SetTip {
+            parent: root
+            want: root.hovered && !root.pressed
+            text: root.tip
         }
     }
 

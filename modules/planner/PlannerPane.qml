@@ -311,6 +311,7 @@ Item {
                 width: Tokens.s(38)
                 height: Tokens.s(36)
                 icon: "chevron_left"
+                tip: "The month before (PgUp)"
                 onClicked: root.stepMonth(-1)
             }
             Key {
@@ -320,6 +321,7 @@ Item {
                 width: Tokens.s(38)
                 height: Tokens.s(36)
                 icon: "chevron_right"
+                tip: "The next month (PgDn)"
                 onClicked: root.stepMonth(1)
             }
             Txt {
@@ -366,6 +368,7 @@ Item {
                 width: Tokens.s(44)
                 height: Tokens.s(36)
                 icon: "calendar_add_on"
+                tip: root.importing ? "Put the calendars away" : "Calendars from elsewhere (I)"
                 latch: true
                 lit: root.importing
                 lamp: Colours.coolant
@@ -698,6 +701,7 @@ Item {
                                 height: Tokens.s(30)
                                 cut: Tokens.s(4)
                                 icon: "delete"
+                                tip: "Delete it"
                                 iconSize: 16
                                 lamp: Colours.accent
                                 onClicked: root.strike(row.modelData.id)
@@ -862,6 +866,7 @@ Item {
                                 height: Tokens.s(30)
                                 cut: Tokens.s(4)
                                 icon: "delete"
+                                tip: "Take this calendar off"
                                 iconSize: 16
                                 lamp: Colours.accent
                                 onClicked: {

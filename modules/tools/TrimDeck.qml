@@ -481,6 +481,7 @@ done`, "trim-frames", root.file, dir, String(count), (root.total / 1000).toFixed
                     led: true
                     lit: sound.muted
                     icon: sound.muted ? "volume_off" : "volume_up"
+                    tip: sound.muted ? "Muted: press to hear it" : "Mute"
                     onClicked: sound.muted = !sound.muted
                 }
                 Key {

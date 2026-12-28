@@ -339,6 +339,7 @@ Item {
                         latch: true
                         lit: root.locked
                         icon: root.locked ? "lock" : "lock_open"
+                        tip: root.locked ? "Let it go away again" : "Keep it out"
                         iconSize: 12
                         onClicked: {
                             root.locked = !root.locked;
@@ -360,6 +361,7 @@ Item {
                         lit: !root.onTimer
                         lamp: Colours.coolant
                         icon: "timer"
+                        tip: "Stopwatch"
                         iconSize: 13
                         onClicked: {
                             root.mode = "stopwatch";
@@ -378,6 +380,7 @@ Item {
                         lit: root.onTimer
                         lamp: Colours.hazard
                         icon: "hourglass_top"
+                        tip: "Timer"
                         iconSize: 13
                         onClicked: {
                             root.mode = "timer";

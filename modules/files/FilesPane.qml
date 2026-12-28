@@ -364,6 +364,7 @@ Item {
                 SetButton {
                     visible: Files.ops.log.length > 0
                     glyph: "list"
+                    tip: "The jobs: what was copied, moved and deleted"
                     text: root.slim ? "" : "JOBS"
                     implicitWidth: root.slim ? Tokens.t(40) : Math.max(Tokens.t(64), (contentItem.children[0]?.implicitWidth ?? 0) + Tokens.t(22))
                     implicitHeight: Tokens.t(30)

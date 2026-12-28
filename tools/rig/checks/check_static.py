@@ -216,3 +216,69 @@ def check_release_tick_is_for_caps_that_travel():
                 flat.append(os.path.relpath(path, REPO))
     assert some >= 3, "only %d files play key-up on release: has the call changed its form?" % some
     assert not flat, "a release tick on a key with no skirt to come back up from:\n  " + "\n  ".join(flat)
+
+
+def check_buttons_without_words_have_a_hint():
+    """A button that shows only an icon says what it does to a pointer
+    resting on it: `tip:` on a Key, SetButton, SetToolButton or HeadKey, a
+    SetTip (or the darkroom's win.hint) in anything else that is clicked."""
+    import re
+    apart = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`', re.S)
+
+    def blank(m):
+        # (braces in strings and comments are not the tree's)
+        s = m.group(0)
+        return s[0] + re.sub(r"[{}]", "_", s[1:-1]) + s[-1] if s[0] in "\"'`" else re.sub(r"[^\n]", " ", s)
+
+    class Block:
+        def __init__(self, kind, start, up):
+            self.kind, self.start, self.up, self.kids, self.end = kind, start, up, [], None
+
+        def under(self):
+            for k in self.kids:
+                yield k
+                yield from k.under()
+
+    keys = {"Key": "icon", "SquareKey": "icon", "HeadKey": "icon", "SetButton": "glyph", "StepKey": "glyph", "SetToolButton": "glyph"}
+    bare, some = [], 0
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            text = apart.sub(blank, f.read())
+        here, blocks = Block("", 0, None), []
+        for m in re.finditer(r"[{}]", text):
+            if m.group() == "{":
+                kind = re.search(r"([\w.]+)\s*$", text[max(0, m.start() - 80):m.start()])
+                here = Block(kind.group(1) if kind else "", m.start(), here)
+                here.up.kids.append(here)
+                blocks.append(here)
+            elif here.up:
+                here.end = m.start()
+                here = here.up
+        for b in blocks:
+            whole = text[b.start:b.end]
+            if b.kind in keys:
+                own = whole
+                for k in b.kids:
+                    own = own.replace(text[k.start:k.end], "")
+                icon = re.search(r"(?:^|\n)\s*%s: *(.*)" % keys[b.kind], own)
+                words = re.search(r"(?:^|\n)\s*text: *(.*)", own)
+                legend = re.sub(r"\([^()]*\)", "", words.group(1)).strip() if words else '""'
+                if not icon or (legend != '""' and not re.search(r'(?<!\?)[?:] ""', legend)):
+                    continue
+                some += 1
+                named = re.search(r"(?:^|\n)\s*id: *(\w+)", own)
+                # (a tip beside it, for one that is to say so while grey too)
+                told = re.search(r"(?:^|\n)\s*tip:", own) or named and any(k.kind == "SetTip" and re.search(r"\b%s\b" % named.group(1), text[k.start:k.end]) for k in b.up.kids)
+            elif b.kind in ("MouseArea", "TapHandler") and re.search(r"on(Clicked|Tapped|Pressed)\s*:", whole):
+                # its own children, or its neighbours', if it has no icon
+                b = b if any(k.kind == "Icon" for k in b.under()) else b.up
+                kinds = {k.kind for k in b.under()}
+                if "Icon" not in kinds or kinds & {"Txt", "Text", "T.TextField", "TextInput"}:
+                    continue
+                whole, told = text[b.start:b.end], None
+            else:
+                continue
+            if not told and not re.search(r"SetTip|win\.hint|\btip\b", whole):
+                bare.append("%s:%d" % (os.path.relpath(path, REPO), text.count("\n", 0, b.start) + 1))
+    assert some > 60, "only %d buttons without words found: has the way they are written changed?" % some
+    assert not bare, "only an icon, and nothing says what it does:\n  " + "\n  ".join(sorted(set(bare)))

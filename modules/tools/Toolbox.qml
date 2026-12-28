@@ -1139,6 +1139,11 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Clipboard.remove(row.modelData)
+
+                SetTip {
+                    want: eraseMouse.containsMouse
+                    text: "Erase this one"
+                }
             }
         }
     }

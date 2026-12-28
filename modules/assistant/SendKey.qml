@@ -19,6 +19,7 @@ Key {
     objectName: "sendKey"
     strong: true
     icon: sendKey.stops ? "stop" : "arrow_upward"
+    tip: sendKey.stops ? "Stop (Ctrl+C)" : "Send (Enter)"
     iconSize: 22
     lit: sendKey.stops
     lamp: Colours.accent

@@ -455,11 +455,13 @@ Item {
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "keyboard_arrow_up"
+                tip: "The page before"
                 onClicked: pane.go(pane.current - 1)
             }
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "keyboard_arrow_down"
+                tip: "The next page"
                 onClicked: pane.go(pane.current + 1)
             }
             Item {
@@ -469,6 +471,7 @@ Item {
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "zoom_out"
+                tip: "Smaller (Ctrl+-)"
                 onClicked: pane.zoom(1 / 1.2)
             }
             Txt {
@@ -484,6 +487,7 @@ Item {
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "zoom_in"
+                tip: "Larger (Ctrl++)"
                 onClicked: pane.zoom(1.2)
             }
             Key {
@@ -548,12 +552,14 @@ Item {
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "keyboard_arrow_up"
+                tip: "The match before (Shift+F3)"
                 enabled: PdfReader.hits.length > 0
                 onClicked: pane.nextHit(-1)
             }
             Key {
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "keyboard_arrow_down"
+                tip: "The next match (F3)"
                 enabled: PdfReader.hits.length > 0
                 onClicked: pane.nextHit(1)
             }

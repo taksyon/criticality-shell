@@ -449,6 +449,7 @@ Item {
                                 width: Tokens.s(40)
                                 height: Tokens.s(34)
                                 icon: "skip_previous"
+                                tip: "Previous track"
                                 enabled: !!media.player?.canGoPrevious
                                 onClicked: {
                                     Sounds.play("tape-seek");
@@ -459,6 +460,7 @@ Item {
                                 width: Tokens.s(56)
                                 height: Tokens.s(34)
                                 icon: Players.playing ? "pause" : "play_arrow"
+                                tip: Players.playing ? "Pause" : "Play"
                                 lit: Players.playing
                                 lamp: Colours.coolant
                                 enabled: !!media.player?.canTogglePlaying
@@ -471,6 +473,7 @@ Item {
                                 width: Tokens.s(40)
                                 height: Tokens.s(34)
                                 icon: "skip_next"
+                                tip: "Next track"
                                 enabled: !!media.player?.canGoNext
                                 onClicked: {
                                     Sounds.play("tape-seek");

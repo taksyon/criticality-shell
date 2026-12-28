@@ -248,6 +248,7 @@ Panel {
                                 Layout.preferredWidth: Tokens.s(30)
                                 Layout.preferredHeight: Tokens.s(26)
                                 icon: "folder_open"
+                                tip: "Open it in the file manager"
                                 iconSize: 15
                                 onClicked: Drives.open(vol.v.mountPoints[0])
                             }
@@ -382,6 +383,7 @@ Panel {
                                 Layout.preferredWidth: Tokens.s(30)
                                 Layout.preferredHeight: Tokens.s(30)
                                 icon: "arrow_forward"
+                                tip: "Unlock"
                                 iconSize: 16
                                 lit: phrase.text.length > 0
                                 lamp: Colours.coolant

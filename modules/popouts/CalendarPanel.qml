@@ -95,6 +95,7 @@ Panel {
 
             Arrow {
                 icon: "chevron_left"
+                tip: "The month before"
                 onClicked: root.monthOffset--
             }
             Txt {
@@ -114,6 +115,7 @@ Panel {
             }
             Arrow {
                 icon: "chevron_right"
+                tip: "The next month"
                 onClicked: root.monthOffset++
             }
         }
@@ -238,6 +240,7 @@ Panel {
         id: arrow
 
         property string icon
+        property string tip
         signal clicked
 
         implicitWidth: Tokens.s(26)
@@ -260,6 +263,11 @@ Panel {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: arrow.clicked()
+
+            SetTip {
+                want: arrowMouse.containsMouse && !arrowMouse.pressed
+                text: arrow.tip
+            }
         }
     }
 }

@@ -29,6 +29,9 @@ Row {
     property alias dormant: bar.dormant
     readonly property LookSet look: Look.of(root)
 
+    // what striking the icon does, in words, for a pointer resting on it
+    property string tip
+
     signal moved(real value)
     signal struck
 
@@ -77,9 +80,14 @@ Row {
 
             anchors.fill: parent
             enabled: root.keyed
-            hoverEnabled: root.look.plain
+            hoverEnabled: root.look.plain || root.tip !== ""
             cursorShape: root.keyed ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: root.struck()
+
+            SetTip {
+                want: root.tip !== "" && strike.containsMouse && !strike.pressed
+                text: root.tip
+            }
         }
     }
     RodBar {

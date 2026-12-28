@@ -339,6 +339,11 @@ Item {
                             root.inputsOpen = !root.inputsOpen;
                             Sounds.move(root.inputsOpen ? "tray-out" : "tray-in");
                         }
+
+                        SetTip {
+                            want: chevron.hovered
+                            text: root.inputsOpen ? "Put the microphones away" : "The microphones to pick from"
+                        }
                     }
                 }
             }
@@ -418,11 +423,19 @@ Item {
                     color: Colours.accent
                 }
                 MouseArea {
+                    id: appMute
+
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         Sounds.play(!app.muted ? "lever-off" : "lever-on");
                         app.toggleMute();
+                    }
+
+                    SetTip {
+                        want: appMute.containsMouse
+                        text: app.muted ? "Muted: press to hear it" : "Mute it"
                     }
                 }
             }

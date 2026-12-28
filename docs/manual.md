@@ -6,6 +6,9 @@ has the overview, screenshots and install steps; [config.md](config.md)
 lists every `shell.json` key and [crit-shell.txt](crit-shell.txt) every
 IPC call.
 
+A button that shows only an icon says what it does, with its key where it
+has one, once the pointer has rested on it for half a second.
+
 ## What's on the bar
 
 From top to bottom (or left to right, along the top or bottom). Up a side

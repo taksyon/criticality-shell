@@ -132,6 +132,7 @@ Item {
             led: true
             lit: root.locked
             icon: root.locked ? "lock" : "lock_open"
+            tip: root.locked ? "Let it go away again" : "Keep it out"
             iconSize: 18
             onClicked: root.lockRequested(!root.locked)
         }
@@ -319,6 +320,7 @@ Item {
             lamp: Colours.coolant
             lit: root.termOpen
             icon: "terminal"
+            tip: root.termOpen ? "Put the terminal away" : "A terminal under the panel"
             iconSize: 18
             onClicked: root.termRequested()
         }

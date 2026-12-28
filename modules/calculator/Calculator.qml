@@ -454,6 +454,7 @@ Item {
                         latch: true
                         lit: root.locked
                         icon: root.locked ? "lock" : "lock_open"
+                        tip: root.locked ? "Let it go away again" : "Keep it out"
                         iconSize: 12
                         onClicked: {
                             root.locked = !root.locked;
@@ -494,6 +495,7 @@ Item {
                         height: Tokens.s(22)
                         cut: Tokens.s(4)
                         icon: "show_chart"
+                        tip: ShellState.grapherOpen ? "Put the grapher away" : "The grapher, in its own window"
                         iconSize: 14
                         latch: true
                         lit: ShellState.grapherOpen

@@ -58,6 +58,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Tokens.t(34)
         icon: "menu"
+        tip: root.menuOut ? "Put the menus away" : "The menus"
         iconSize: 18
         latch: true
         lit: root.menuOut

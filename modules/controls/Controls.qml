@@ -395,6 +395,7 @@ Item {
                             height: Math.max(Tokens.s(28), root.look.touch)
                             cut: Tokens.s(4)
                             icon: "settings"
+                            tip: "Settings"
                             iconSize: 16
                             onClicked: {
                                 root.close();
@@ -517,12 +518,14 @@ Item {
                                 width: Tokens.s(40)
                                 height: Math.max(Tokens.s(30), root.look.touch)
                                 icon: "rotate_left"
+                                tip: "A quarter turn to the left"
                                 onClicked: Tablet.turnBy(1)
                             }
                             Key {
                                 width: Tokens.s(40)
                                 height: Math.max(Tokens.s(30), root.look.touch)
                                 icon: "screenshot_monitor"
+                                tip: "The screen the right way up"
                                 lit: Tablet.turned === 0
                                 onClicked: Tablet.turnTo(0)
                             }
@@ -530,6 +533,7 @@ Item {
                                 width: Tokens.s(40)
                                 height: Math.max(Tokens.s(30), root.look.touch)
                                 icon: "rotate_right"
+                                tip: "A quarter turn to the right"
                                 onClicked: Tablet.turnBy(3)
                             }
                         }
@@ -641,6 +645,7 @@ Item {
                                 width: Tokens.s(44)
                                 height: Tokens.s(38)
                                 icon: Recorder.window ? "web_asset" : "crop"
+                                tip: Recorder.window ? "Records one window: press for the whole screen" : Recorder.region ? "Records a part of the screen: press for one window" : "Records the whole screen: press for a part of it"
                                 iconSize: 18
                                 latch: true
                                 lit: Recorder.region || Recorder.window
@@ -655,6 +660,7 @@ Item {
                                 width: Tokens.s(44)
                                 height: Tokens.s(38)
                                 icon: Recorder.sound ? "volume_up" : "volume_off"
+                                tip: Recorder.sound ? "The computer's sound is recorded" : "The computer's sound is left out"
                                 iconSize: 18
                                 latch: true
                                 lit: Recorder.sound
@@ -665,6 +671,7 @@ Item {
                                 width: Tokens.s(44)
                                 height: Tokens.s(38)
                                 icon: Recorder.mic ? "mic" : "mic_off"
+                                tip: Recorder.mic ? "The microphone is recorded" : "The microphone is left out"
                                 iconSize: 18
                                 latch: true
                                 lit: Recorder.mic
@@ -800,6 +807,7 @@ Item {
                                 icon: Audio.volumeIcon(Audio.volume, Audio.muted)
                                 iconColour: Audio.muted ? root.look.alarm : Colours.label
                                 keyed: true
+                                tip: Audio.muted ? "Muted: press to hear it" : "Mute"
                                 reading: Math.round(Audio.volume * 100) + "%"
                                 widest: "100%"
                                 // volume runs to 150%, the last third in amber

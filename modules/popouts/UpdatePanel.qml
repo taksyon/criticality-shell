@@ -402,6 +402,7 @@ Item {
                     Layout.preferredWidth: Tokens.s(44)
                     Layout.preferredHeight: Tokens.s(34)
                     icon: "refresh"
+                    tip: "Look for updates now"
                     enabled: !Updates.checking
                     onClicked: Updates.check()
                 }
