@@ -6795,6 +6795,14 @@ everything on the drive, locks what was unlocked and powers it down; the
 toast says when it's safe to pull. Everything goes through UDisks, so no
 root is needed for removable drives.
 
+A file of the drive's may still be open in the text editor: its [language
+server](#procedures-text-editor) runs in the project's folder, which would keep the
+drive busy, so UNMOUNT and EJECT here and in the file manager stop the
+servers on it first. The file stays open. They start again when the drive
+is next mounted from the shell, or at once if something else (a terminal
+in one of its folders) keeps it in. An unmount by another program doesn't
+stop them.
+
 `drives.automount` mounts what's on a drive as it comes in (an encrypted
 one waits for its passphrase), and `drives.openOnMount` opens it.
 

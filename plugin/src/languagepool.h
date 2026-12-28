@@ -110,6 +110,14 @@ public:
     // put there): a server whose folder is no longer allowed is stopped,
     // and every binding on revision asks again
     Q_INVOKABLE void recheck();
+    // The drive mounted at folder is to be unmounted: a server's working
+    // folder is its project, which keeps the drive busy for as long as it
+    // runs. Those in it are stopped, and none is started there until
+    // readmit(folder), the unmount done or refused. vacated(folder) says
+    // when the last has gone (always later, never from in here).
+    Q_INVOKABLE void vacate(const QString &folder);
+    // servers may run in folder (again): every binding on revision asks
+    Q_INVOKABLE void readmit(const QString &folder);
     // stops the language's servers and forgets their failures
     Q_INVOKABLE void restart(const QString &languageId);
     Q_INVOKABLE void stopAll();
@@ -134,12 +142,16 @@ Q_SIGNALS:
     // a server was not started because root is not trusted: once a session
     // for each server and folder
     void serverHeld(const QString &languageId, const QString &serverName, const QString &root);
+    // no server runs in folder (as vacate() was given it) any more
+    void vacated(const QString &folder);
 
 private:
     QString keyOf(const QStringList &argv, const QString &root) const;
     void bump();
     void armIdle(LanguageClient *c);
     void retire(LanguageClient *c);
+    bool isVacated(const QString &root) const;
+    void tellVacated();
 
     bool m_enabled = true;
     QVariantMap m_servers;
@@ -151,4 +163,6 @@ private:
     QHash<QString, LanguageClient *> m_clients; // key -> client
     QHash<LanguageClient *, QTimer *> m_idle;
     QSet<QString> m_heldSeen;
+    QHash<QString, QString> m_vacated; // folder as given -> its real path
+    QSet<QString> m_vacating;          // those vacated() is still owed for
 };

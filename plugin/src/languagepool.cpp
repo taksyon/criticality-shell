@@ -12,6 +12,8 @@
 #include <QSet>
 #include <QTimer>
 
+#include <algorithm>
+
 namespace {
 
 // A server's project folder is the nearest one above the file holding one
@@ -424,6 +426,9 @@ LanguageClient *LanguagePool::clientFor(const QString &languageId, const QString
         }
         return nullptr;
     }
+    // its drive is on the way out
+    if (isVacated(root))
+        return nullptr;
     const QString key = keyOf(argv, root);
     if (LanguageClient *c = m_clients.value(key)) {
         // failed this session: not again until restart()
@@ -547,6 +552,62 @@ void LanguagePool::restart(const QString &languageId)
         retire(c);
 }
 
+// ---- a drive going out ----------------------------------------------------
+
+bool LanguagePool::isVacated(const QString &root) const
+{
+    for (const QString &folder : m_vacated) {
+        if (inside(root, folder))
+            return true;
+    }
+    return false;
+}
+
+void LanguagePool::vacate(const QString &folder)
+{
+    if (folder.isEmpty())
+        return;
+    const QString real = FolderTrust::instance()->realPath(folder);
+    // (first: retire() has every buffer ask for its server again)
+    m_vacated.insert(folder, real);
+    m_vacating.insert(folder);
+    const auto clients = m_clients.values();
+    for (LanguageClient *c : clients) {
+        if (inside(c->root(), real))
+            retire(c);
+    }
+    // those just stopped, and any that were on their way out already
+    const auto running = findChildren<LanguageClient *>(Qt::FindDirectChildrenOnly);
+    for (LanguageClient *c : running) {
+        if (c->pid() != 0 && inside(c->root(), real))
+            connect(c, &LanguageClient::exited, this, &LanguagePool::tellVacated, Qt::UniqueConnection);
+    }
+    QMetaObject::invokeMethod(this, &LanguagePool::tellVacated, Qt::QueuedConnection);
+}
+
+void LanguagePool::tellVacated()
+{
+    const auto running = findChildren<LanguageClient *>(Qt::FindDirectChildrenOnly);
+    const auto owed = m_vacating;
+    for (const QString &folder : owed) {
+        const QString real = m_vacated.value(folder);
+        const bool busy = std::any_of(running.cbegin(), running.cend(), [&real](const LanguageClient *c) {
+            return c->pid() != 0 && inside(c->root(), real);
+        });
+        if (busy)
+            continue;
+        m_vacating.remove(folder);
+        Q_EMIT vacated(folder);
+    }
+}
+
+void LanguagePool::readmit(const QString &folder)
+{
+    m_vacated.remove(folder);
+    m_vacating.remove(folder);
+    bump();
+}
+
 void LanguagePool::stopAll()
 {
     const auto clients = m_clients.values();
@@ -558,12 +619,14 @@ QVariantMap LanguagePool::trustFor(const QString &languageId, const QString &pat
 {
     FolderTrust *trust = FolderTrust::instance();
     const QString root = rootFor(languageId, path);
+    // a folder that isn't there (its drive is out) has nothing to hold back
+    const bool there = QFileInfo(root).isDir();
     QString server;
-    const QStringList argv = m_enabled ? argvFor(languageId) : QStringList();
+    const QStringList argv = m_enabled && there ? argvFor(languageId) : QStringList();
     if (!argv.isEmpty() && !criticality::findProgram(argv.first()).isEmpty())
         server = QFileInfo(argv.first()).fileName();
     QString formatter;
-    const QStringList fmt = criticality::splitCommand(formatterFor(languageId));
+    const QStringList fmt = there ? criticality::splitCommand(formatterFor(languageId)) : QStringList();
     // (the formatter runs in the file's own folder, which root covers)
     const QString dir = path.isEmpty() ? QString() : QFileInfo(trust->realPath(path)).absolutePath();
     if (!fmt.isEmpty() && !criticality::findProgram(fmt.first()).isEmpty())

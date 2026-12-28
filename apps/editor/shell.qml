@@ -101,7 +101,13 @@ ShellRoot {
             else if (what === "clip") {
                 root.clipKnown = JSON.stringify(data);
                 Files.clip = data;
-            } else
+            } else if (what === "vacate")
+                Procedures.vacate(data.folders, () => data.folders.forEach(f => CoreLink.tell("vacated", {
+                            folder: f
+                        })));
+            else if (what === "readmit")
+                Procedures.readmit(data.folders);
+            else
                 Logger.warn("editor", `the core says "${what}", which the editor does not know`);
         }
         function onEnding(): void {

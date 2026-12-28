@@ -10,7 +10,7 @@ nothing started from it can pass for it. A crash of the shell leaves one
 editor and no text lost. A name its tree's paste finds taken is asked about
 in its window, and a file to open or a name to save under is asked of the
 shell's file picker, whichever of the two ends first. The
-trusted folders, the language servers, the clipboard of files and a rename
+trusted folders, the language servers (stopped for a drive going out), the clipboard of files and a rename
 in the file manager work across the two. A check with the setting off holds
 the editor to the core, and one measures both."""
 
@@ -27,6 +27,7 @@ from rig import REPO, Skip, netns_prefix, on_rig, static
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_app_process as ground  # noqa: E402
+import check_drives_servers as drives  # noqa: E402
 import check_editor_trust as trust  # noqa: E402
 import check_picker as picker  # noqa: E402
 
@@ -1057,6 +1058,27 @@ def check_trust_and_servers_are_its_own(rig):
         _, app = _open(rig, os.path.join(top, "src", "lib.rs"))
         rig.wait_for(lambda: len(trust._ran(srv_mark)) == 2, 10, what="the server again")
         assert app.probe(trust.LINE + ".shown") is False
+    finally:
+        rig.write_config({"editor": {"servers": {}, "formatters": {}, "formatOnSave": False}})
+        _end(rig)
+
+
+def check_a_drive_is_let_go_by_it(rig):
+    """The core's Drives asks the editor's process to stop its servers on a
+    drive, waits for its word, and unmounts."""
+    srv_mark, _ = trust._setup(rig)
+    top, asked = drives.stick(rig)
+    try:
+        _, app = _open(rig, os.path.join(top, "src", "main.rs"))
+        assert app.probe("EditorTrust.trust(%s)" % json.dumps(top)) is True
+        rig.wait_for(lambda: trust._ran(srv_mark) == [top], 10, what="the server started")
+        app.wait_probe(BUF + ".assist.client?.state ?? ''", "ready", 10)
+        rig.ipc("drives", "eject", drives.DEVICE)
+        rig.wait_for(lambda: len(asked()) == 2, 6, what="the drive unmounted and powered off")
+        assert asked() == [["Unmount", []], ["PowerOff", []]], asked()
+        rig.wait_probe("Object.keys(Drives.busy).length", 0, 5)
+        rig.ipc("drives", "mount", drives.DEVICE)
+        rig.wait_for(lambda: trust._ran(srv_mark) == [top, top], 10, what="the server again")
     finally:
         rig.write_config({"editor": {"servers": {}, "formatters": {}, "formatOnSave": False}})
         _end(rig)

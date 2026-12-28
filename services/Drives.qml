@@ -245,13 +245,15 @@ Singleton {
 
     // a UDisks method, by busctl: `then` gets the output on success; a
     // failure is a toast
-    function call(key: string, what: string, path: string, iface: string, method: string, sig: string, args: var, then: var): void {
+    // (`after`, if given, is called either way)
+    function call(key: string, what: string, path: string, iface: string, method: string, sig: string, args: var, then: var, after: var): void {
         setBusy(key, what);
         const p = actionComp.createObject(root, {
             command: ["busctl", "--system", "call", "--timeout=120", udisks, path, udisks + "." + iface, method, sig, ...args],
             key: key,
             what: what,
-            then: then ?? null
+            then: then ?? null,
+            after: after ?? null
         });
         p.running = true;
     }
@@ -283,14 +285,24 @@ Singleton {
         call(v.device, "mount", v.unlocked ? v.clear : v.path, "Filesystem", "Mount", "a{sv}", ["0"], out => {
             const at = (out.match(/"(.*)"/) ?? [])[1] ?? "";
             Logger.info("drives", `mounted ${v.device} at ${at}`);
+            // (files still open in the editor from when it was last in)
+            if (at)
+                Procedures.readmit([at]);
             if (at && (thenOpen || Config.drives.openOnMount))
                 open(at);
         });
     }
     function unmount(v: var): void {
-        if (!v)
-            return;
-        call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], () => Logger.info("drives", `unmounted ${v.device}`));
+        if (v)
+            release(v, () => Logger.info("drives", `unmounted ${v.device}`));
+    }
+    // Every unmount goes through here. A language server of the editor's
+    // sits in its project's folder, and one on the volume keeps it busy:
+    // they are stopped first, and may start again if it stays in.
+    function release(v: var, then: var): void {
+        const at = v.mountPoints.slice();
+        setBusy(v.device, "unmount");
+        Procedures.vacate(at, () => call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], then, () => Procedures.readmit(at)));
     }
     // a LUKS volume: the passphrase goes on udisksctl's stdin, never on a
     // command line (anyone can read those)
@@ -313,7 +325,7 @@ Singleton {
             return;
         const go = () => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], null);
         if (v.mountPoints.length > 0)
-            call(v.device, "unmount", v.clear, "Filesystem", "Unmount", "a{sv}", ["0"], go);
+            release(v, go);
         else
             go();
     }
@@ -326,7 +338,7 @@ Singleton {
         const steps = [];
         for (const v of d.volumes) {
             if (v.mountPoints.length > 0)
-                steps.push(next => call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], next));
+                steps.push(next => release(v, next));
             if (v.unlocked)
                 steps.push(next => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], next));
         }
@@ -362,6 +374,7 @@ Singleton {
             property string what
             property string secret: ""
             property var then
+            property var after
             property int code: -1
             property int streams: 0
 
@@ -378,6 +391,8 @@ Singleton {
                     Logger.warn("drives", `${what} ${key}: ${why}`);
                     Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1, "panel:drives");
                 }
+                if (after)
+                    after();
                 root.refresh();
                 destroy();
             }

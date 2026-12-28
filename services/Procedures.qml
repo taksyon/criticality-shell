@@ -400,6 +400,79 @@ Singleton {
         // a server that did not start, crashed or never answered: said
         // once, with why; the status strip's lamp starts it again
         onServerFailed: (languageId, serverName, error, root) => Toasts.show(serverName + " failed", error + "\nIn " + proc.tilde(root) + ". The server's lamp under the text starts it again.", "dns", "error", -1, Procedures.toastFrom)
+        onVacated: folder => proc.vacated(folder)
+    }
+
+    // A drive is to go out (services/Drives.qml): the servers running in
+    // those folders are stopped, in the editor's own process if it has one,
+    // and `then` is called once they have gone, or have had long enough.
+    // None starts there again until readmit().
+    signal vacated(folder: string)
+    function vacate(folders: var, then: var): void {
+        if (folders.length === 0) {
+            then();
+            return;
+        }
+        vacateComp.createObject(proc, {
+            left: folders.slice(),
+            then: then
+        });
+        if (apart) {
+            if (running())
+                tell("vacate", {
+                    folders: folders
+                });
+            else
+                Qt.callLater(() => folders.forEach(f => vacated(f)));
+        } else
+            folders.forEach(f => pool.vacate(f));
+    }
+    // it is out, or stayed in after all, or was mounted: the open files
+    // there ask for their servers again
+    function readmit(folders: var): void {
+        if (!apart)
+            folders.forEach(f => pool.readmit(f));
+        else if (running())
+            tell("readmit", {
+                folders: folders
+            });
+    }
+    Component {
+        id: vacateComp
+
+        // one drive's wait. A server that heeds nothing is killed 6 s after
+        // it is told to stop (LanguageClient), so this is past that
+        Timer {
+            id: wait
+
+            property var left: []
+            property var then
+
+            function finish(): void {
+                stop();
+                then();
+                destroy();
+            }
+
+            interval: 7000
+            running: true
+            onTriggered: {
+                Logger.warn("editor", `language servers still running in ${left.join(", ")}`);
+                finish();
+            }
+
+            readonly property Connections heard: Connections {
+                target: proc
+
+                function onVacated(folder: string): void {
+                    if (!wait.left.includes(folder))
+                        return;
+                    wait.left = wait.left.filter(f => f !== folder);
+                    if (wait.left.length === 0)
+                        wait.finish();
+                }
+            }
+        }
     }
     // format on save, flipped from the editor's EDIT menu: kept in
     // shell.json. "" or why it couldn't be written
@@ -483,6 +556,7 @@ Singleton {
     //   clip {paths, cut}     files cut or copied in its tree
     //   reveal {path, dir}    a file or a folder to show in the file manager
     //   git {path}            a repository to show in the git console
+    //   vacated {folder}      no language server runs in it any more
     function hear(what: string, data: var): void {
         if (what === "ready") {
             openFiles = [];
@@ -503,6 +577,8 @@ Singleton {
                 Files.reveal(data.path);
         } else if (what === "git")
             GitConsole.show(data.path);
+        else if (what === "vacated")
+            vacated(data.folder);
     }
     onGitWanted: path => GitConsole.show(path)
     // the clipboard of files is one, in Fuel handling and in the editor's
