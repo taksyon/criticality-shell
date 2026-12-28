@@ -21,7 +21,9 @@ class QAbstractTextDocumentLayout;
 // any font line up. Give it the Flickable's contentY and the TextEdit's
 // topPadding. Its implicitWidth fits the longest line number.
 //
-// A press reports lineClicked(line, modifiers).
+// A press reports lineClicked(line, modifiers), and with the button held on
+// lineDragged(line) each line the pointer comes to: past the gutter's top or
+// foot the ones it would be on there.
 class CodeGutter : public LazyPaintedItem
 {
     Q_OBJECT
@@ -92,9 +94,12 @@ Q_SIGNALS:
     void currentLineChanged();
     void hotLineChanged();
     void lineClicked(int line, int modifiers);
+    void lineDragged(int line);
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
     void attach();
@@ -120,4 +125,6 @@ private:
     QColor m_info{0x50, 0x90, 0xe0};
     bool m_numbers = true;
     int m_hotLine = -1;
+    // the line last told of while a button is held
+    int m_heldLine = -1;
 };

@@ -278,6 +278,25 @@ void CodeGutter::mousePressEvent(QMouseEvent *event)
         event->ignore();
         return;
     }
-    Q_EMIT lineClicked(lineAt(event->position().y()), int(event->modifiers()));
+    // (nothing the gutter is in takes the drag for a flick)
+    setKeepMouseGrab(true);
+    m_heldLine = lineAt(event->position().y());
+    Q_EMIT lineClicked(m_heldLine, int(event->modifiers()));
+    event->accept();
+}
+
+void CodeGutter::mouseMoveEvent(QMouseEvent *event)
+{
+    const int line = lineAt(event->position().y());
+    if (textDocument() && line != m_heldLine) {
+        m_heldLine = line;
+        Q_EMIT lineDragged(line);
+    }
+    event->accept();
+}
+
+void CodeGutter::mouseReleaseEvent(QMouseEvent *event)
+{
+    setKeepMouseGrab(false);
     event->accept();
 }

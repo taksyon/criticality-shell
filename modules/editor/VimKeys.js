@@ -2437,6 +2437,16 @@ Vim.prototype = {
         this.mode = mode;
         this.show();
     },
+    // whole lines picked by the host (their numbers dragged over): V from
+    // the line of one place to the line of another, where the cursor is
+    selectLines: function (from, to) {
+        this.keys = [];
+        this.wantCol = null;
+        this.mode = "vline";
+        this.anchor = from;
+        this.pos = to;
+        this.show();
+    },
     endVisual: function () {
         if (this.visual()) {
             this.lastVisual = {

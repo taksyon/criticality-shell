@@ -189,6 +189,44 @@ Item {
                 flick.contentX = Math.min(Math.max(0, flick.contentWidth - flick.width), r.x + margin - flick.width);
         }
     }
+    // ---- whole lines, by their numbers -------------------------------------
+    // A press on a line's number selects the line, a drag on to others all of
+    // them, up or down, line breaks and all. The cursor goes with the
+    // pointer, so the view follows it past the top or the foot. With Shift
+    // they are added to what was selected (`linesHeld`: the line pressed and
+    // that selection, or the cursor).
+    property var linesHeld: null
+
+    function holdLines(line: int, adding: bool): void {
+        linesHeld = {
+            line: line,
+            start: adding ? edit.selectionStart : edit.length,
+            end: adding ? edit.selectionEnd : 0
+        };
+        pickLines(line);
+    }
+    function pickLines(to: int): void {
+        const held = linesHeld;
+        if (!held)
+            return;
+        const up = to < held.line;
+        const last = doc.lineSpan(up ? held.line : to);
+        const start = Math.min(held.start, doc.lineSpan(up ? to : held.line).start);
+        if (vim && !vim.line && !vim.inserting()) {
+            // (a place on the last line, not its end: whole lines are V's)
+            const foot = Math.max(last.start, held.end > held.start ? held.end - 1 : held.end);
+            vimBusy = true;
+            try {
+                vim.selectLines(up ? foot : start, up ? start : foot);
+            } finally {
+                vimBusy = false;
+            }
+            vimShow();
+            return;
+        }
+        const end = Math.max(held.end, Math.min(last.end + 1, edit.length));
+        edit.select(up ? end : start, up ? start : end);
+    }
     // write it out: a new file is made where `path` says
     function write(): bool {
         if (original)
@@ -740,14 +778,10 @@ Item {
                         buffer.pane.faultsAtLine(buffer, buffer.hotLine)
                 }
                 onLineClicked: (line, modifiers) => {
-                    const span = doc.lineSpan(line);
-                    const end = Math.min(span.end + 1, edit.length);
-                    if (modifiers & Qt.ShiftModifier)
-                        edit.select(Math.min(edit.selectionStart, span.start), Math.max(edit.selectionEnd, end));
-                    else
-                        edit.select(span.start, end);
+                    buffer.holdLines(line, (modifiers & Qt.ShiftModifier) !== 0);
                     buffer.focusText();
                 }
+                onLineDragged: line => buffer.pickLines(line)
             }
             Rectangle {
                 id: rule

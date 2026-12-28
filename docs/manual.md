@@ -5074,6 +5074,13 @@ server's own commands (`command:`, `vscode:`) and mail addresses do nothing.
 The card goes when the pointer leaves, when you type, when the text scrolls,
 or on Escape.
 
+**The line numbers.** A click on one selects its line, and a drag over more
+of them, down or up, all of those: whole lines, with the line break after the
+last, so a cut takes them out and leaves no gap. Past the top or the foot the
+text comes along as you move. Shift+click adds the lines to what is selected.
+With Vim's keys on, it is visual line mode (`V`), but in insert mode a plain
+selection, which typing replaces.
+
 **The vty** is Fuel handling's docked terminal, in the project folder. It
 keeps running while it is down, so a build or a REPL in it carries on. Its
 keys go to the shell in it (Ctrl+B, Ctrl+W, Ctrl+S included) apart from the
@@ -5434,8 +5441,9 @@ as you type a search. What it has, checked key for key against nvim:
 - **Text objects:** `iw aw iW aW`, quotes `i" a" i' a'` and `` i` a` ``,
   brackets `i( a( ib ab i[ a[ i{ a{ iB aB i< a<`, `it at` (tags) and `ip
   ap`; `gn gN` for the next match.
-- **Visual mode:** `v` and `V`, `o` to the other end, `gv`, then an
-  operator or `I A r J ~ u U p`, or `:` for the lines.
+- **Visual mode:** `v` and `V` (or a drag over the line numbers), `o` to
+  the other end, `gv`, then an operator or `I A r J ~ u U p`, or `:` for the
+  lines.
 - **Registers:** `"a`–`"z` (`"A` appends), `"0` the last yank, `"1`–`"9`
   deletes, `"_` none, `"+` and `"*` the system clipboard; the unnamed
   register is not the clipboard. Ctrl+R in insert mode and on the `:`
@@ -7920,6 +7928,7 @@ What is checked of the apps' windows, and where:
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
 | `check_assistant.check_window_editor_beside_the_conversation` | the window's editor key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
 | `check_editor_gutter.check_numbers_are_smaller_than_the_code` | the editor's line numbers are lower than the code beside them, and the gutter narrower for it |
+| `check_editor_gutter.check_a_drag_over_the_numbers_*` | a press on a line's number selects the line, a drag over more all of them, up, down, turned round and past the view's foot and top; with Vim's keys it is V-LINE, with the cursor on the line let go at |
 | `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
 | `check_assistant.check_window_left_open_in_a_session_before_stays_shut` | left open under another Hyprland, the window stays shut, and opened it is 440 x 956 and keeps nothing of the old size |
 | `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |
@@ -8535,7 +8544,7 @@ awkward at:
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
 | `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme (function names too: `codefunctions.h`), find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
-| `CodeGutter` | The editor's line numbers, fault lamps and current-line tint, read from the document's own layout. |
+| `CodeGutter` | The editor's line numbers, fault lamps and current-line tint, read from the document's own layout; says which lines are pressed and dragged over. |
 | `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
 | `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |
 | `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |

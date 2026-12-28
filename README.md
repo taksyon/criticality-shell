@@ -276,7 +276,8 @@ flicker of bad signal before they lock on.
   folders and a
   split showing two files side by side, or one file twice with a cursor in
   each; the keys go with the pointer, to the tree, the text or the terminal
-  it is in, which is lit; it can hold its text while you resize it and re-wrap once you stop,
+  it is in, which is lit; a drag over the line numbers selects whole lines;
+  it can hold its text while you resize it and re-wrap once you stop,
   and run in a process of its own, so it can't hold the bar up (off by default).
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays
