@@ -2801,11 +2801,24 @@ FocusScope {
         Item {
             id: treeColumn
 
-            width: pane.treeShown ? body.treeRoom : 0
+            // on its way out or in
+            property bool sliding: false
+            readonly property real goal: pane.treeShown ? body.treeRoom : 0
+
+            width: goal
             height: parent.height
             clip: true
             visible: width > 0
+            onWidthChanged: if (width === goal)
+                sliding = false
 
+            Connections {
+                target: pane
+
+                function onTreeShownChanged(): void {
+                    treeColumn.sliding = treeColumn.width !== (pane.treeShown ? body.treeRoom : 0);
+                }
+            }
             Behavior on width {
                 enabled: !splitter.pressed
                 NumberAnimation {
@@ -2814,100 +2827,116 @@ FocusScope {
                 }
             }
 
-            Rectangle {
+            // what is on it comes out with its edge, and goes back with it
+            // (the width of the window changing it stays where it is)
+            Item {
+                id: sideSled
+
+                objectName: "editorSideSled"
+                x: treeColumn.sliding ? treeColumn.width - width : 0
                 width: body.treeRoom
                 height: parent.height
-                color: Colours.display
-                border.color: Colours.displayEdge
-                border.width: 1
-            }
-            SideTabs {
-                id: sideTabs
 
-                x: 1
-                y: 1
-                width: body.treeRoom - 2
-                height: implicitHeight
-                shown: pane.side
-                tabs: [
-                    {
-                        key: "tree",
-                        glyph: "folder_open",
-                        tip: "The file tree (Ctrl+Shift+E)"
-                    },
-                    {
-                        key: "search",
-                        glyph: "manage_search",
-                        tip: "Search the folder (Ctrl+Shift+F)"
-                    },
-                    {
-                        key: "git",
-                        glyph: "account_tree",
-                        tip: "Git: what changed, commit, sync (Ctrl+Shift+G)"
-                    }
-                ]
-                onPicked: key => pane.showSide(key)
-            }
-            FileTree {
-                id: tree
+                Rectangle {
+                    width: body.treeRoom
+                    height: parent.height
+                    color: Colours.display
+                    border.color: Colours.displayEdge
+                    border.width: 1
+                }
+                SideTabs {
+                    id: sideTabs
 
-                objectName: "editorTree"
-                visible: pane.side === "tree"
-                x: 1
-                y: sideTabs.y + sideTabs.height
-                width: body.treeRoom - 2
-                height: jobStrip.y - y
-                pane: pane
-                root: Procedures.root || Files.home
-                roots: Procedures.workspace !== "" ? Procedures.folders : null
-                active: (pane.term ?? pane.buffer)?.path ?? ""
-                dirty: pane.dirty
-                // (a workspace file opens the workspace)
-                onOpenFile: path => Procedures.isWorkspace(path) ? Procedures.open(path, -1, 0) : pane.open(path, -1, 0)
-                onAsk: (what, paths) => pane.ask(what, paths, null)
-                onExpandedChanged: pane.keep()
-            }
-            FolderPick {
-                id: folderPick
+                    x: 1
+                    y: 1
+                    width: body.treeRoom - 2
+                    height: implicitHeight
+                    shown: pane.side
+                    tabs: [
+                        {
+                            key: "tree",
+                            glyph: "folder_open",
+                            tip: "The file tree (Ctrl+Shift+E)"
+                        },
+                        {
+                            key: "search",
+                            glyph: "manage_search",
+                            tip: "Search the folder (Ctrl+Shift+F)"
+                        },
+                        {
+                            key: "git",
+                            glyph: "account_tree",
+                            tip: "Git: what changed, commit, sync (Ctrl+Shift+G)"
+                        }
+                    ]
+                    onPicked: key => pane.showSide(key)
+                }
+                FileTree {
+                    id: tree
 
-                visible: pane.side !== "tree" && Procedures.folders.length > 1
-                x: 1
-                y: tree.y
-                width: body.treeRoom - 2
-                height: implicitHeight
-            }
-            SearchPanel {
-                id: searchPanel
+                    objectName: "editorTree"
+                    visible: pane.side === "tree"
+                    x: 1
+                    y: sideTabs.y + sideTabs.height
+                    width: body.treeRoom - 2
+                    height: jobStrip.y - y
+                    pane: pane
+                    root: Procedures.root || Files.home
+                    roots: Procedures.workspace !== "" ? Procedures.folders : null
+                    active: (pane.term ?? pane.buffer)?.path ?? ""
+                    dirty: pane.dirty
+                    // (a workspace file opens the workspace)
+                    onOpenFile: path => Procedures.isWorkspace(path) ? Procedures.open(path, -1, 0) : pane.open(path, -1, 0)
+                    onAsk: (what, paths) => pane.ask(what, paths, null)
+                    onExpandedChanged: pane.keep()
+                }
+                FolderPick {
+                    id: folderPick
 
-                visible: pane.side === "search"
-                x: 1
-                y: folderPick.y + folderPick.height
-                width: body.treeRoom - 2
-                height: jobStrip.y - y
-                pane: pane
-                root: Procedures.root || Files.home
-                onOpenAt: (path, line, column) => pane.open(path, line, column)
-            }
-            GitPanel {
-                id: gitPanel
+                    visible: pane.side !== "tree" && Procedures.folders.length > 1
+                    x: 1
+                    y: tree.y
+                    width: body.treeRoom - 2
+                    height: implicitHeight
+                }
+                SearchPanel {
+                    id: searchPanel
 
-                visible: pane.side === "git"
-                x: 1
-                y: searchPanel.y
-                width: body.treeRoom - 2
-                height: searchPanel.height
-                pane: pane
-                root: Procedures.root || Files.home
-                onOpenFile: path => pane.open(path, -1, 0)
-            }
-            JobStrip {
-                id: jobStrip
+                    visible: pane.side === "search"
+                    x: 1
+                    y: folderPick.y + folderPick.height
+                    width: body.treeRoom - 2
+                    height: jobStrip.y - y
+                    pane: pane
+                    root: Procedures.root || Files.home
+                    onOpenAt: (path, line, column) => pane.open(path, line, column)
+                }
+                GitPanel {
+                    id: gitPanel
 
-                objectName: "editorJobs"
-                x: 1
-                y: parent.height - 1 - height
-                width: body.treeRoom - 2
-                onDone: pane.giveKeysBack()
+                    visible: pane.side === "git"
+                    x: 1
+                    y: searchPanel.y
+                    width: body.treeRoom - 2
+                    height: searchPanel.height
+                    pane: pane
+                    root: Procedures.root || Files.home
+                    onOpenFile: path => pane.open(path, -1, 0)
+                }
+                JobStrip {
+                    id: jobStrip
+
+                    objectName: "editorJobs"
+                    x: 1
+                    y: parent.height - 1 - height
+                    width: body.treeRoom - 2
+                    onDone: pane.giveKeysBack()
+                }
+                FocusEdge {
+                    objectName: "editorSideEdge"
+                    on: pane.keysNow !== null && pane.keysIn === "side"
+                    tone: Colours.displayCoolant
+                }
             }
             HoverFocus {
                 id: sideHover
@@ -2916,11 +2945,6 @@ FocusScope {
                 onEntered: if (!pane.within(treeColumn, pane.keysNow))
                     pane.focusSide()
                 onHoveredChanged: pane.crossed(treeColumn, hovered)
-            }
-            FocusEdge {
-                objectName: "editorSideEdge"
-                on: pane.keysNow !== null && pane.keysIn === "side"
-                tone: Colours.displayCoolant
             }
         }
         // drag for a wider tree

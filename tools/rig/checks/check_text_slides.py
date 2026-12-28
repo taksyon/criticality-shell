@@ -4,6 +4,7 @@ text travels with the edge that opens, and is never uncovered by a clip
 that opens over text standing still (the house rule in CLAUDE.md)."""
 
 import json
+import os
 
 RIG = {"group": "text_slides"}
 
@@ -30,6 +31,40 @@ def _slid(rig, what):
     gaps = [edge - end for edge, end in steps]
     assert max(gaps) - min(gaps) < 3, "%s: the words stand still as it opens: %r" % (what, steps)
     assert abs(steps[-1][0] - steps[0][0]) > 20, (what, steps)
+
+
+def check_the_editors_side_column_slides_out(rig):
+    """The text editor's file tree: its names come out with the column's
+    edge and go back with it; a splitter's drag leaves them where they are."""
+    path = os.path.join(rig.home, "slide.txt")
+    with open(path, "w") as f:
+        f.write("one\n")
+    rig.write_config({"appearance": {"animationSpeed": SLOW}, "editor": {"tree": True}})
+    rig.wait_probe("Config.appearance.animationSpeed", SLOW)
+    rig.ipc("editor", "open", path)
+    try:
+        rig.wait_probe("(Procedures.pane?.buffer?.path ?? '').endsWith('slide.txt')", True, 15)
+        sled = "root.find(Procedures.pane, 'objectName', 'editorSideSled')"
+        column = sled + ".parent"
+        rig.probe("(Procedures.pane.treeShown = true)")
+        rig.wait_probe("%s.width > 100 && %s.width === %s.width && !%s.sliding" % (column, column, sled, column), True, 8)
+        assert rig.probe("%s.x" % sled) == 0
+        _watch(rig, column, "width", sled, "x")
+        # (kept: out of sight while it is in, it is not found)
+        rig.probe("(root.made.column = %s, true)" % column)
+        rig.probe("(Procedures.pane.treeShown = false, true)")
+        rig.wait_probe("root.made.column.width", 0, 8)
+        _slid(rig, "the tree in")
+        rig.probe("(root.made.length = 0, Procedures.pane.treeShown = true)")
+        rig.wait_probe("%s.width === %s.width" % (column, sled), True, 8)
+        _slid(rig, "the tree out")
+        assert rig.probe("[%s.x, %s.sliding]" % (sled, column)) == [0, False]
+        # wider by hand: what is on it stands still at the left
+        rig.probe("(Procedures.pane.treeWidth += 60, true)")
+        assert rig.probe("%s.x" % sled) == 0
+    finally:
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.ipc("editor", "close")
 
 
 def check_the_header_menus_slide_out_of_their_key(rig):
