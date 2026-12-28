@@ -27,6 +27,9 @@ Item {
     property string root: ""
 
     readonly property alias work: work
+    // a commit's message is being written (`focus`: it is so while the window
+    // is without the keys as well)
+    readonly property bool writing: message.focus && message.text !== ""
 
     signal openFile(string path)
 

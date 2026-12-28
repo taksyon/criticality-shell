@@ -68,9 +68,8 @@ Item {
     // out, and is dropped when its script ends (Enter, once finished).
     property Item run: null
     readonly property Item runSlot: loader.item?.termSlot ?? null
-    // the pointer is on the run's screen, out in the panel (the screen
-    // takes the hover from popHover): the popout stays as it does over
-    // the rest of the panel
+    // the pointer is on the run's screen, out in the panel: the popout
+    // stays as it does over the rest of the panel
     readonly property bool runHovered: !!run && !!runSlot && run.parent === runSlot && run.screenHovered
     // the plate, for the input mask and the frame's opening, and whatever
     // a panel ejects past it (the core monitor's tray): `overhang` in the

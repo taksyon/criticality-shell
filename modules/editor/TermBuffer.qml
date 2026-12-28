@@ -67,6 +67,7 @@ Item {
         })
     readonly property alias running: term.running
     readonly property alias screen: term
+    readonly property alias hoverFocus: hoverFocus
 
     // the program ended (its tab goes)
     signal ended(int status)
@@ -394,6 +395,19 @@ Item {
                     tb.pane.showTerm(tb)
             }
         }
+    }
+    // the keys as the pointer comes in, and the light while they are here
+    HoverFocus {
+        id: hoverFocus
+
+        when: !!tb.pane && !tb.pane.keysHeld
+        onEntered: tb.focusText()
+        onHoveredChanged: tb.pane?.crossed(tb, hovered)
+    }
+    FocusEdge {
+        objectName: "editorTextEdge"
+        on: term.activeFocus
+        tone: Colours.displayCoolant
     }
     Process {
         id: clip

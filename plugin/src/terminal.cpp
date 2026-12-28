@@ -1043,6 +1043,9 @@ void Terminal::hoverMoveEvent(QHoverEvent *e)
         const QPoint at = cellUnder(e->position());
         vterm_mouse_move(m_vt, at.y(), at.x(), vtMods(e->modifiers()));
     }
+    // (only looked at: an accepted one goes no further, and a HoverHandler
+    // on what the screen is in would never hear of the pointer)
+    e->ignore();
 }
 
 void Terminal::wheelEvent(QWheelEvent *e)

@@ -119,6 +119,9 @@ FocusScope {
 
     // the rows themselves have the keys, not a field in the head
     readonly property bool listFocus: view.activeFocus
+    // something is half typed here: a path, a name looked for, a vim command
+    // (`focus`: it is so while the window is without the keys as well)
+    readonly property bool typing: pathField.focus || seekField.focus || (view.focus && vimPending !== "")
     // (for the rig: a popup is not under the tree, so root.find misses it)
     readonly property alias menu: menu
 

@@ -4756,15 +4756,26 @@ Closing the window puts the editor away without losing anything: its
 tabs, their unsaved edits and undo, and the vty's shell are all there when
 it comes back.
 
+**The keys go with the pointer.** Move it into the left column, the text
+(either pane of a [split](#split-view)) or the vty and that part has the
+keys, with no click, and is lit in cyan round its edge. Keys you send on
+with a key (F4, F6, Ctrl+1 and the rest) stay there until the pointer goes
+over an edge again. They don't leave what is half done: a name or an answer
+typed along the foot, find, a path or a search in the tree, a commit's
+message, Vim's command line or half a Vim command, a list of completions, a
+menu, or a selection dragged out of the part it is in (it can still be
+copied from there). Finish it, press Escape, or click where you want them.
+
 ### Split view
 
 Two files side by side: **Ctrl+\\** puts the next tab (or the one
 before it, at the end) beside the file you are in, and **Ctrl+Shift+\\**
 puts it below (with one file open, that same file: see below); the same
 key again closes the split, the other one turns it. The View menu has both, and "The other pane". The pane with the keys
-is lit along its edge, and its file is the lit tab; the other pane's tab
-has a dim rule along its foot. **F6**, or a click in the other pane, moves
-the keys over. The tabs, the status strip, find, the faults, the language
+is lit round its edge, and its file is the lit tab; the other pane's tab
+has a dim rule along its foot. **F6**, or the pointer going into the other
+pane, moves the keys over. With the keys in the tree or the vty a dim bar
+stays on the pane you were in. The tabs, the status strip, find, the faults, the language
 server's cards and Ctrl+S all follow the pane with the keys. Picking a tab
 opens that file in the focused pane, except the other pane's own file,
 which moves the keys there instead. Closing either pane's file (Ctrl+W, or
@@ -4927,7 +4938,9 @@ the click only takes the keyboard away. Nothing in it is lost: the editor
 is put away as the window puts it away.
 
 The keys go to the bench while you work in it, and back to the assistant
-when you click its plate; a click anywhere on the bench brings them back.
+when you click its plate; a click anywhere on the bench brings them back
+(the pointer alone doesn't take them from Claude's box, only from one part
+of the editor to another).
 The editor's own keys work there as in the window, F4, Ctrl+`,
 Ctrl+Shift+E and Ctrl+1 included, but only while the bench has the keys,
 so they never go off while you type to Claude. Escape inside it puts
@@ -8299,6 +8312,8 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_tree.*` | the key at the head of the editor's tree collapses every open folder, those inside others too, and the keys go to the folder at the top that they were in |
 | `check_editor_colours.check_functions_are_coloured` | function names have their colour at definitions and calls in ten languages, and nothing else has it: keywords, comments, strings, indexes, Nix lists, the HTML round PHP |
 | `check_editor_definition.*` | F12, Ctrl+click and the menu's row go to where a stand-in server says the name is defined, Alt+Left back; several places give a list; a file outside the trusted folder opens and starts no server; the message says why there is nothing to go to |
+| `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
+| `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |

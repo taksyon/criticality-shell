@@ -58,6 +58,7 @@ Item {
     readonly property CodeAssist assist: original ? original.assist : ownAssist
     readonly property alias edit: edit
     readonly property alias flick: flick
+    readonly property alias hoverFocus: hoverFocus
     readonly property string name: path.slice(path.lastIndexOf("/") + 1)
     readonly property bool dirty: doc.modified
     // the cursor, 0-based
@@ -989,5 +990,19 @@ Item {
             ground: Colours.display
             liveWidth: flick.width
         }
+    }
+
+    // the keys as the pointer comes in, and the light while they are here
+    HoverFocus {
+        id: hoverFocus
+
+        when: !buffer.pane.keysHeld
+        onEntered: buffer.focusText()
+        onHoveredChanged: buffer.pane.crossed(buffer, hovered)
+    }
+    FocusEdge {
+        objectName: "editorTextEdge"
+        on: edit.activeFocus
+        tone: Colours.displayCoolant
     }
 }

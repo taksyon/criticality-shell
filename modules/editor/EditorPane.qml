@@ -44,7 +44,10 @@ import qs.modules.settings
 //
 // editor.vim: Vim's keys in the text (CodeBuffer, VimKeys.js) and the tree;
 // what they ask of the editor (:w, :q, :e, gt, gd, Ctrl+O...) comes to
-// vimAction(). editor.engine: the files open in nvim, Vim or a command of
+// vimAction(). The keys go with the pointer: into the left column, the text
+// (each pane of a split) or the vty as it comes in there, the part that has
+// them lit along its edge, unless something half typed holds them (keysHeld).
+// editor.engine: the files open in nvim, Vim or a command of
 // the user's own instead, in a terminal tab (TermBuffer.qml) after the
 // buffers' tabs; nvim takes every file into the one it runs. It has all the
 // keys but F4/Ctrl+`, Ctrl+Shift+E, F and G, Ctrl+1 and Ctrl+Tab/
@@ -479,6 +482,48 @@ FocusScope {
         else
             focusEditor();
     }
+
+    // ---- the keys go with the pointer (HoverFocus in each part) ---------------
+    // What has the keys in this window (null while the window has none
+    // itself), what had them last, which is where they come back to, and the
+    // part of the editor that is in: "side" (the left column), "text", "vty",
+    // or "" for none of them.
+    readonly property Item keysNow: Window.activeFocusItem
+    property Item keysLast: null
+    readonly property string keysIn: !keysLast ? "" : within(treeColumn, keysLast) ? "side" : within(dock, keysLast) ? "vty" : within(page, keysLast) ? "text" : ""
+    // The pointer takes the keys nowhere: they are in something half typed (a
+    // prompt, find, a path or a name looked for in the tree, a commit's
+    // message, Vim's command line, a command begun), or in a menu; what is up
+    // over the text is for the word there; a selection was dragged out of a
+    // part (strayed); or the seat's other half has the keys (Claude's box),
+    // which only a press takes from it.
+    readonly property bool keysHeld: !keysOn || asking !== "" || clash.item?.open === true || strayed !== null || (card.visible && card.hovered) || (keysIn === "side" && (tree.typing || gitPanel.writing)) || (keysIn === "text" && (!!completing || !!placing || !!buffer?.vimState.line || (buffer?.vimState.pending ?? "") !== "")) || (keysLast !== null && (within(findBar, keysLast) || !(within(pane, keysLast) || within(keysLast, pane))))
+    // The part a selection is dragged out of, or was: the keys stay with it,
+    // to copy it, till the pointer is back or in a third part.
+    property Item strayed: null
+
+    function hovers(): var {
+        return [sideHover, vtyHover].concat(buffers.map(b => b.hoverFocus), terms.map(t => t.hoverFocus), view ? [view.hoverFocus] : []);
+    }
+    // the pointer came into a part, or left it
+    function crossed(part: Item, inside: bool): void {
+        if (strayed !== null && inside === (part === strayed))
+            strayed = null;
+    }
+    // Sent on by a key or a click, with the pointer at rest: they stay where
+    // they were sent till it goes over an edge again. (Not as the window gets
+    // the keys: the part the pointer comes in over has them then.)
+    property bool hadKeys: false
+    onKeysNowChanged: {
+        if (keysNow && hadKeys)
+            for (const h of hovers())
+                if (h.hovered)
+                    h.said = true;
+        hadKeys = !!keysNow;
+        if (keysNow)
+            keysLast = keysNow;
+    }
+
     // the tree out with the keys, in place of the search if that was there
     function showTree(): void {
         side = "tree";
@@ -2773,7 +2818,7 @@ FocusScope {
                 width: body.treeRoom
                 height: parent.height
                 color: Colours.display
-                border.color: tree.activeFocus ? Colours.alpha(Colours.coolant, 0.5) : Colours.displayEdge
+                border.color: Colours.displayEdge
                 border.width: 1
             }
             SideTabs {
@@ -2864,6 +2909,19 @@ FocusScope {
                 width: body.treeRoom - 2
                 onDone: pane.giveKeysBack()
             }
+            HoverFocus {
+                id: sideHover
+
+                when: !pane.keysHeld
+                onEntered: if (!pane.within(treeColumn, pane.keysNow))
+                    pane.focusSide()
+                onHoveredChanged: pane.crossed(treeColumn, hovered)
+            }
+            FocusEdge {
+                objectName: "editorSideEdge"
+                on: pane.keysNow !== null && pane.keysIn === "side"
+                tone: Colours.displayCoolant
+            }
         }
         // drag for a wider tree
         Item {
@@ -2953,27 +3011,17 @@ FocusScope {
                 readonly property real seam: Tokens.t(10)
                 readonly property size half: Qt.size(Math.floor((width - seam) / 2), Math.floor((height - seam) / 2))
 
-                // the split's seam, and the pane with the keys lit along
-                // its edge: a live channel beside a cold one
-                Item {
+                // the split's seam, and a bar on the pane the tabs, find and
+                // saving go by, dimmed while the keys are not in the text (the
+                // pane that has them is lit all round: CodeBuffer)
+                Rectangle {
                     z: 3
                     visible: pane.splitShown
                     x: pane.buffer?.x ?? 0
                     y: pane.buffer?.y ?? 0
-                    width: pane.buffer?.width ?? 0
-                    height: pane.buffer?.height ?? 0
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: "transparent"
-                        border.color: Colours.alpha(Colours.coolant, 0.55)
-                        border.width: 1
-                    }
-                    Rectangle {
-                        width: pane.splitDir === "beside" ? parent.width : Tokens.t(3)
-                        height: pane.splitDir === "beside" ? Tokens.t(3) : parent.height
-                        color: Colours.coolant
-                    }
+                    width: pane.splitDir === "beside" ? pane.buffer?.width ?? 0 : Tokens.t(3)
+                    height: pane.splitDir === "beside" ? Tokens.t(3) : pane.buffer?.height ?? 0
+                    color: Colours.alpha(Colours.coolant, pane.keysIn === "text" ? 1 : 0.4)
                 }
                 Rectangle {
                     objectName: "editorSplitSeam"
@@ -3131,6 +3179,54 @@ FocusScope {
         onOpenChanged: if (!open)
             pane.focusEditor()
         onDockHeightChanged: pane.keep()
+
+        HoverFocus {
+            id: vtyHover
+
+            when: !pane.keysHeld && dock.open
+            onEntered: dock.grabKeys()
+            onHoveredChanged: pane.crossed(dock, hovered)
+        }
+        // (round the glass the screen is behind, not its name over it)
+        FocusEdge {
+            objectName: "editorVtyEdge"
+            on: pane.keysNow !== null && pane.keysIn === "vty"
+            onOnChanged: {
+                let i = pane.keysLast;
+                while (on && i && !(i instanceof Display))
+                    i = i.parent;
+                if (on)
+                    parent = i ?? dock;
+            }
+            tone: Colours.displayCoolant
+        }
+    }
+
+    // A press in a part, dragged out of it: a selection. (Known before it is
+    // let go: the pointer comes into the other part at that moment.) Over all
+    // of it, only watching.
+    Item {
+        anchors.fill: parent
+        z: 1000
+
+        PointHandler {
+            id: grip
+
+            // the part it went down in
+            property Item part: null
+
+            function partAt(): Item {
+                return [pane.term, pane.buffer, pane.twin, dock, treeColumn].find(i => i?.visible && i.contains(i.mapFromItem(null, point.scenePosition))) ?? null;
+            }
+
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: if (active) {
+                part = partAt();
+                pane.strayed = null;
+            }
+            onPointChanged: if (active && part !== treeColumn)
+                pane.strayed = partAt() === part ? null : part
+        }
     }
 
     // ---- the questions --------------------------------------------------------------

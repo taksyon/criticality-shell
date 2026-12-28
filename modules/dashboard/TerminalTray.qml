@@ -54,8 +54,7 @@ Item {
     readonly property string face: Tokens.font.fixed
     // the keyboard is with the screen
     readonly property bool hasKeys: term.activeFocus
-    // the pointer is on the screen, which takes the hover (a HoverHandler
-    // round the tray is not told; the popout drawer's is not, for one)
+    // the pointer is on the screen
     readonly property alias screenHovered: screenHover.hovered
 
     // a button went down on the screen
