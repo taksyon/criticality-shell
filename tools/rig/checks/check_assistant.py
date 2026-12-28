@@ -582,6 +582,20 @@ TOOL_ROWS = """(function(p) {
     }
     return {rows: out, sizes: [p.messagePx, p.commandPx]};
 })(%s)""" % (PANE % "plate")
+# and the keys at its end: [x, width] in the row, where its words stop, and
+# where to point at the row and to press its copy key
+TOOL_KEYS = """(function(p) {
+    const col = root.find(p, 'objectName', 'talkColumn'), out = [];
+    for (const d of Array.from(col.children).filter(d => d.visible && d.role === 'tool').sort((a, b) => a.index - b.index)) {
+        const b = root.find(d, 'objectName', 'talkRow'), named = n => root.find(b, 'objectName', n);
+        const at = n => named(n) ? [named(n).mapToItem(b, 0, 0).x, named(n).width] : null;
+        const ends = ['toolName', 'toolWhy', 'toolUnder', 'toolBeside'].map(at).filter(a => a).map(a => a[0] + a[1]);
+        const m = b.mapToItem(null, 30, 8), c = named('toolCopy') ? root.spot(named('toolCopy')) : null;
+        out.push({copy: at('toolCopy'), more: at('toolMore'), wordsEnd: Math.max(...ends), end: b.width,
+                  at: [Math.round(m.x), Math.round(m.y)], press: c ? c.map(Math.round) : null});
+    }
+    return out;
+})(%s)""" % (PANE % "plate")
 # the conversation's view: how far down it is, how tall what it shows is,
 # and its own height
 TALK_VIEW = "(function(v) { return [Math.round(v.contentY), Math.round(v.contentHeight), Math.round(v.height)]; })(root.find(%s, 'objectName', 'talkView'))" % (PANE % "plate")
@@ -590,6 +604,7 @@ TALK_VIEW = "(function(v) { return [Math.round(v.contentY), Math.round(v.content
 def check_tool_row_says_what_it_is_for(rig):
     """A command Claude runs with a word on what it is for (Bash's description) has that at the conversation's size, and the command under it in the smaller print, two lines of it at the most; the key at the row's end lays the whole command out, line for line, and folds it back, and the conversation stays where it is as the row grows. A tool with nothing said is its command alone, beside its name, or under it when the name is a long one."""
     import fake_claude
+    from check_assistant_header import pasted
     long = fake_claude.LONG_COMMAND
     raw = json.dumps(fake_claude.LONG_INPUT, separators=(",", ":"))
     what = "Print three names, then count the lines of every page"
@@ -636,6 +651,21 @@ def check_tool_row_says_what_it_is_for(rig):
         assert named["beside"] is None and named["under"] == raw and named["lines"] > 2 and named["share"] > 0.8, named
         rig.click(*named["more"])
         rig.wait_for(lambda: rig.probe(TOOL_ROWS)["rows"][2]["lines"] == 2, 5, what="it folded back")
+        # the pointer on a row: its copy key, clear of the words and of the
+        # other key, takes all of what was run, however much is on show
+        for i, words in ((0, long), (1, "true"), (2, raw)):
+            row = rig.probe(TOOL_KEYS)[i]
+            assert row["copy"] is None, "a copy key with no pointer on the row: %r" % row
+            rig.move(*row["at"])
+            row = rig.wait_for(lambda: (lambda r: r if r["copy"] else None)(rig.probe(TOOL_KEYS)[i]), 5, what="the copy key of row %d" % i)
+            if i == 0:
+                rig.shot("tool-copy")
+            left, right = row["copy"][0], row["copy"][0] + row["copy"][1]
+            assert row["wordsEnd"] <= left and right <= (row["more"][0] if row["more"] else row["end"] + 0.5), row
+            rig.click(*row["press"])
+            rig.wait_for(lambda: pasted(rig) == words or None, 5, what="all of it on the clipboard, not %r" % pasted(rig))
+            rig.move(600, 400)
+            rig.wait_for(lambda: rig.probe(TOOL_KEYS)[i]["copy"] is None, 5, what="the key gone with the pointer")
         # kept with the conversation
         kept = [r for r in rig.probe("Assistant.code.dump().log") if r["role"] == "tool"]
         assert [r.get("why") for r in kept] == [what, "", ""], kept

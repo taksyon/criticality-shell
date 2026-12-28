@@ -229,7 +229,7 @@ Item {
                 text: "Pass on to another Claude Code tab: the reply, or what is selected in it"
             }
         }
-        // copies the reply (or what you asked)
+        // copies the reply (or what you asked; toolCopy, what a tool did)
         Icon {
             id: copyKey
 
@@ -557,10 +557,11 @@ Item {
             // it; nothing for a call folded away.
             readonly property int most: Math.ceil(row.view.columnWidth / Math.max(1, row.pane.commandPx)) * 8
             readonly property string brief: !row.single || row.body === "" ? "" : row.body.slice(0, most * 3).replace(/\s+/g, " ").slice(0, most)
-            // (room for the key, whether there is one or not: the room only
-            // while there is one would make the words narrower for being
-            // cut, which is what cuts them)
-            readonly property real keyRoom: toolMore.width + Tokens.s(10)
+            // (room for the keys, whether they are there or not: the room
+            // only while there is one would make the words narrower for
+            // being cut, which is what cuts them, and lay them out again
+            // under the pointer)
+            readonly property real keyRoom: toolMore.width + (row.body !== "" ? toolCopy.width + Tokens.s(12) : 0) + Tokens.s(10)
 
             visible: row.single
             x: Tokens.s(10)
@@ -582,7 +583,12 @@ Item {
                 Txt {
                     id: toolName
 
+                    objectName: "toolName"
                     anchors.baseline: toolRow.said ? toolWhy.baseline : undefined
+                    // (clear of the row's keys: a connector's tool is as
+                    // long as its server's name and its own)
+                    width: Math.min(implicitWidth, toolHead.width - x)
+                    elide: Text.ElideMiddle
                     text: row.tag + (row.outcome === "denied" ? " · REFUSED" : row.outcome === "err" ? " · FAILED" : "")
                     label: true
                     color: Colours.label
@@ -653,6 +659,39 @@ Item {
                 Pick {
                     pane: row.pane
                 }
+            }
+        }
+        // copies what the tool was given, all of it however much the row
+        // shows: a command to run, a path
+        Icon {
+            id: toolCopy
+
+            objectName: "toolCopy"
+            visible: row.single && row.body !== "" && (rowHover.hovered || copied.running)
+            anchors.right: parent.right
+            anchors.rightMargin: toolMore.visible ? toolMore.width + Tokens.s(12) : 0
+            y: toolMore.y
+            text: copied.running ? "check" : "content_copy"
+            size: 16
+            color: toolCopyArea.containsMouse ? Colours.bright : Colours.text
+
+            MouseArea {
+                id: toolCopyArea
+
+                anchors.fill: parent
+                anchors.margins: -Tokens.s(6)
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    Sounds.play("copy");
+                    Quickshell.execDetached(["wl-copy", "--", row.body]);
+                    copied.restart();
+                    row.pane.engage();
+                }
+            }
+            SetTip {
+                want: toolCopyArea.containsMouse && !copied.running
+                text: row.tag === "Bash" ? "Copy the command" : row.body.startsWith("/") ? "Copy the path" : "Copy this"
             }
         }
         // the whole of a tool's command, and back to its

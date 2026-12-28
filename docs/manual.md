@@ -3341,7 +3341,10 @@ shell command, that is what the row reads, at the size of the
 conversation, with the command itself under it in the smaller print of
 commands. A row shows two lines of a command at the most: the key at its
 right end lays the whole of it out, line for line, and folds it back
-(the conversation stays where it is as the row grows). A tool with a
+(the conversation stays where it is as the row grows). With the pointer
+on a row, a copy key at its end takes all of the command (or the path a
+tool worked on), however much of it is on show; a block of code in a
+reply has one of its own in its corner. A tool with a
 long name, as a connector's are, has what it was called with under the
 name and not squeezed in beside it. A short word on how the work is
 going, which Claude sends between one tool and the next in a long turn,
