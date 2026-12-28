@@ -839,9 +839,9 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     required property real modelData
 
                     objectName: "soundTrimSeam"
-                    x: Math.round(strip.at(modelData))
+                    x: Math.round(strip.at(modelData) - width / 2)
                     y: Tokens.s(1)
-                    width: 1
+                    width: 2
                     height: parent.height - y * 2
                     color: Colours.hazard
                 }
