@@ -92,6 +92,11 @@ QString shown(const QString &text)
     return out;
 }
 
+bool nameHolds(const QString &name, const QString &folded)
+{
+    return shown(name).toLower().contains(folded);
+}
+
 QByteArray trimmed(QByteArray path)
 {
     while (path.size() > 1 && path.endsWith('/'))

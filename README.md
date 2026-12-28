@@ -339,7 +339,7 @@ flicker of bad signal before they lock on.
 - **Tool rack** (Super+G): screenshots, OCR, colour pick, clipboard, QR,
   ruler, magnifier, a picture viewer for ~/Pictures, checksums, a regex
   tester, a unit and time zone converter, TRIM VIDEO and TRIM SOUND
-  (cut the ends off a video or a sound file; TRIM SOUND can LOOP what is
+  (cut the ends off a video or a sound file, searched for by name; TRIM SOUND can LOOP what is
   kept while you set the handles, CUT spans marked in the middle and pull
   the two sides together, with undo, and turn the sound down) and more.
   ([manual](docs/manual.md#tool-rack))

@@ -5186,8 +5186,9 @@ crit-shell ipc call instruments trimfile ~/Videos/clip.mp4
 ```
 
 With no file it lists your videos, newest first (the recordings directory,
-then your XDG videos directory), and takes a path typed or pasted into the
-field above the list, or one picked with BROWSE beside it
+then your XDG videos directory). Type to search them by name in the field
+above the list, as in the [sound trimmer](#sound-trimmer)'s; it takes a
+path typed or pasted in too, or pick a file with BROWSE beside it
 ([file picker](#file-picker)). Enter or a second click opens one.
 
 The video plays over a strip of its frames with a green handle at each end.
@@ -5240,9 +5241,15 @@ Opus, M4A, AAC, AIFF, WavPack and MKA, from your XDG music directory, your
 own sounds (`sounds.directory`) and your XDG downloads directory (a few
 levels deep, hidden folders left out), and the screen recordings (MP4, MKV
 and WebM from the recordings directory), whose sound it cuts. Enter
-or a second click opens one; so does Enter on a path typed or pasted into
-the field above the list, one picked with BROWSE
-([file picker](#file-picker)), and a file dropped on the window.
+or a second click opens one; so do one picked with BROWSE
+([file picker](#file-picker)) and a file dropped on the window.
+
+Type in the field above the list to search it: at each key only the files
+with those letters somewhere in their names stay, capitals or not, as in a
+folder of [Fuel handling](#fuel-handling). Up and Down pick one, Enter
+opens it, Escape empties the field, and the header counts what is found
+(3 OF 120 SOUND FILES). The field takes a path typed or pasted in as well:
+anything with a `/` in it, or a `~` first, is a path, and Enter opens it.
 
 The file shows as its waveform, with a handle at each end. What lies
 between the handles is kept; the rest is dimmed. Drag a handle (press on

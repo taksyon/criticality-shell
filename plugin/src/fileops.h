@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -117,6 +118,9 @@ public:
     // (a link that leads nowhere counts as not there)
     Q_INVOKABLE int missing(const QStringList &paths);
     Q_INVOKABLE void stop(int ticket);
+    // which of `names` a search for `query` finds, by their places in the
+    // list: as search() and DirModel's filter do, for a list read elsewhere
+    Q_INVOKABLE static QList<int> named(const QStringList &names, const QString &query);
     // two paths of one file: the same, or the same once the links in them
     // are followed (false for "")
     Q_INVOKABLE static bool sameFile(const QString &a, const QString &b);

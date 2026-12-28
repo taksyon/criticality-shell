@@ -1589,7 +1589,7 @@ int FileOps::search(const QString &root, const QString &pattern, bool hidden)
                 if (isDir)
                     todo.append(path);
                 const QString name = fromBytes(QByteArray(n));
-                if (shown(name).toLower().contains(needle)) {
+                if (nameHolds(name, needle)) {
                     batch.append(QVariantMap{
                         {QStringLiteral("name"), shown(name)},
                         {QStringLiteral("path"), fromBytes(path)},
@@ -1620,6 +1620,16 @@ int FileOps::search(const QString &root, const QString &pattern, bool hidden)
         });
     });
     return ticket;
+}
+
+QList<int> FileOps::named(const QStringList &names, const QString &query)
+{
+    QList<int> out;
+    const QString needle = query.toLower();
+    for (int i = 0; i < names.size(); i++)
+        if (nameHolds(names[i], needle))
+            out.append(i);
+    return out;
 }
 
 bool FileOps::sameFile(const QString &a, const QString &b)

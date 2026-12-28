@@ -220,6 +220,66 @@ def check_list_finds_a_sound_file(rig):
     _errors(rig, mark)
 
 
+def check_list_is_searched(rig):
+    """What is typed in the line over the list leaves only the names with
+    it in them, as a folder of the file manager's does (the very matching:
+    FileOps.named against the same names in a DirModel), and Enter opens
+    the one picked; Escape brings the list back. Anything with a / in it
+    is a path: the list stays whole and Enter opens it."""
+    d = os.path.join(_home(rig), "Music", "rig-find")
+    names = ["Alpha Drone.wav", "beta [drone] 100%.wav", "ÉTUDE.wav", "gamma.wav", "a.b.wav"]
+    tone = _tone(rig)
+    os.makedirs(d, exist_ok=True)
+    for n in names:
+        shutil.copy(tone, os.path.join(d, n))
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        rig.ipc("instruments", "soundtrim")
+        win = _window(rig)
+        listed = PANE + ".fileList.%s.map(f => f.path).filter(p => p.startsWith(" + json.dumps(d + "/") + ")).map(p => p.split('/').pop()).sort()"
+        rig.wait_for(lambda: rig.probe(listed % "files") == sorted(names), 15, what="the sounds in the list")
+        everything = rig.probe(PANE + ".fileList.files.length")
+        # the same words, asked of the file manager's folder
+        folder = "(() => { const o = root.make('import QtQuick; import Criticality; DirModel {}'); o.path = %s; return true; })()" % json.dumps(d)
+        rig.probe(folder)
+        made = "root.made[root.made.length - 1]"
+        rig.wait_probe(made + ".count", len(names), 10)
+        x, y, w, _ = win["rect"]
+        line = rig.wait_for(lambda: rig.spot("text", rig.probe(PANE + ".fileList.hint"), top=PANE), 5, what="the line")
+        rig.click(round(x + w // 3), round(y + line[1]))
+        for typed, want in (("drone", ["Alpha Drone.wav", "beta [drone] 100%.wav"]), ("é", ["ÉTUDE.wav"]), ("[DR", ["beta [drone] 100%.wav"]), ("a.b", ["a.b.wav"]), ("zzz", [])):
+            rig.type(typed)
+            rig.wait_for(lambda: rig.probe(PANE + ".fileList.typed") == typed, 5, what="%r typed" % typed)
+            assert rig.probe(listed % "files") == want, (typed, rig.probe(listed % "files"))
+            rig.probe("(%s.filter = %s, true)" % (made, json.dumps(typed)))
+            rig.wait_probe(made + ".count", len(want), 5)
+            if typed == "drone":
+                assert rig.spot("text", "2 OF %d SOUND FILES" % everything, top=PANE), "the header does not count what is found"
+                rig.shot("soundtrim-search")
+            if typed == "zzz":
+                assert rig.spot("text", "NONE HAS THAT IN ITS NAME", top=PANE), "an empty list says nothing"
+                rig.key("Return")
+                rig.settle(0.3)
+                assert rig.probe("Instruments.soundTrimFile") == "", "Enter opened something with nothing found"
+            rig.key("Escape")
+            rig.wait_for(lambda: rig.probe(PANE + ".fileList.typed") == "", 5, what="Escape to empty the line")
+        assert rig.probe(listed % "files") == sorted(names), "the list did not come back"
+        # a path is no search
+        rig.type("~/Music/rig-find/gam")
+        rig.wait_for(lambda: rig.probe(PANE + ".fileList.typed").endswith("gam"), 5, what="a path typed")
+        assert rig.probe(PANE + ".fileList.files.length") == everything, "a path narrowed the list"
+        rig.key("Escape")
+        # found, and opened with Enter
+        rig.type("gamma")
+        rig.wait_for(lambda: rig.probe(listed % "files") == ["gamma.wav"], 5, what="the one found")
+        rig.key_until("Return", lambda: rig.probe("Instruments.soundTrimFile") == os.path.join(d, "gamma.wav"), what="the one found opened")
+    finally:
+        _shut(rig)
+        shutil.rmtree(d, ignore_errors=True)
+    _errors(rig, mark)
+
+
 def check_waveform_is_read(rig):
     """Opened on the tone, the deck reads its length and its peaks: loud
     but for the quiet second."""

@@ -62,7 +62,7 @@ AppWindow {
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "TRIM VIDEO"
-            tag: win.file ? win.fileName : picker.files.length + " VIDEOS"
+            tag: win.file ? win.fileName : picker.count("VIDEOS")
             accent: Colours.uranium
 
             // (one item of a set size: the panel measures its children)
@@ -103,7 +103,7 @@ AppWindow {
                     places: ["4:" + (Instruments.recordingDir || "@VIDEOS/Recordings"), "4:@VIDEOS"]
                     icon: "movie"
                     accent: Colours.uranium
-                    hint: "OR A PATH: ~/Videos/clip.mp4"
+                    hint: "SEARCH, OR A PATH: ~/Videos/clip.mp4"
                     none: "NO VIDEOS FOUND · TYPE A PATH ABOVE"
                     onOpened: path => Instruments.openTrim(path)
                 }

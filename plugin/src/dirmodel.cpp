@@ -251,7 +251,7 @@ void arrange(const Request &rq, DirModel::Result &out)
         const DirEntry &e = all[i];
         if (e.hidden && !rq.hidden)
             continue;
-        if (!needle.isEmpty() && !shown(e.name).toLower().contains(needle))
+        if (!needle.isEmpty() && !nameHolds(e.name, needle))
             continue;
         if (!e.dir) {
             if (rq.foldersOnly)
@@ -457,9 +457,10 @@ int DirModel::findNext(const QString &text, int from, int step) const
     if (n == 0 || text.isEmpty())
         return -1;
     step = step < 0 ? -1 : 1;
+    const QString needle = text.toLower();
     for (int k = 0; k < n; k++) {
         const int i = (((from + step * k) % n) + n) % n;
-        if (shown(m_rows[i].name).contains(text, Qt::CaseInsensitive))
+        if (nameHolds(m_rows[i].name, needle))
             return i;
     }
     return -1;

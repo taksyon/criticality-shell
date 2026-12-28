@@ -11,7 +11,7 @@ import qs.components
 // cut out of the middle if wanted. With no file
 // it lists the sound files on disk (MediaPicker.qml: the XDG music
 // directory, the recordings, your own sounds and the downloads, newest
-// first) and takes a path typed or pasted in; with one it is the deck
+// first), searches them by name and takes a path typed or pasted in; with one it is the deck
 // (SoundTrimDeck.qml): the waveform, a handle at each end, PLAY and SAVE.
 // A file dropped on the window opens in it. The tool rack's TRIM SOUND
 // key opens it, and so does:
@@ -68,7 +68,7 @@ AppWindow {
             anchors.fill: parent
             anchors.margins: Tokens.s(10)
             title: "TRIM SOUND"
-            tag: win.file ? win.fileName : picker.files.length + " SOUND FILES"
+            tag: win.file ? win.fileName : picker.count("SOUND FILES")
             accent: Colours.coolant
 
             // (one item of a set size: the panel measures its children)
@@ -101,7 +101,7 @@ AppWindow {
                     places: Instruments.soundPlaces
                     icon: "audio_file"
                     accent: Colours.coolant
-                    hint: "OR A PATH: ~/Music/song.mp3 · OR DROP A FILE HERE"
+                    hint: "SEARCH, OR A PATH: ~/Music/song.mp3 · OR DROP A FILE HERE"
                     none: "NO SOUND FILES FOUND · TYPE A PATH ABOVE"
                     onOpened: path => Instruments.openSoundTrim(path)
                 }

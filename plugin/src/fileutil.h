@@ -30,6 +30,11 @@ QString fromBytes(const QByteArray &bytes);
 QByteArray toBytes(const QString &text);
 QString shown(const QString &text);
 bool isEscaped(const QString &text);
+// Whether a search for a name finds this one: what was typed stands
+// anywhere in the name as shown, in either case. `folded` is what was typed
+// in lower case (once, for a whole folder of names). Every search for a
+// name goes by it: a folder's, the folders' under it, the trimmers' lists.
+bool nameHolds(const QString &name, const QString &folded);
 
 // "/a/b/" -> "/a/b"; "" -> ""; "/" stays
 QByteArray trimmed(QByteArray path);
