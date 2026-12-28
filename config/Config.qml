@@ -764,8 +764,8 @@ Singleton {
                 // to a key: the key it is lifted from opens, with no tap.
                 // The pad is read for this while the rail is out, which
                 // takes the `input` group. `false`: a key is tapped or
-                // clicked.
-                property bool toolsRelease: true
+                // clicked. Off until it has been tried with a real finger.
+                property bool toolsRelease: false
             }
 
             property JsonObject bar: JsonObject {

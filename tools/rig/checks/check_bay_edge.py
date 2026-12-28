@@ -163,6 +163,9 @@ def check_a_finger_lifted_from_a_key_opens_it(rig):
     w, h = rig.size
     rig.move(w // 2, h // 2)
     rig.wait_probe(BAY + ".shown", False, 5)
+    assert rig.probe("Config.border.toolsRelease") is False, "it is on by itself"
+    rig.write_config({"border": {"toolsRelease": True}})
+    rig.wait_probe("Config.border.toolsRelease", True, 5)
     assert rig.probe("Touchpad.active") is False, "the touchpad is read with the rail in"
 
     def nothing(why):
@@ -205,6 +208,7 @@ def check_a_finger_lifted_from_a_key_opens_it(rig):
     rig.ipc("panels", "dismiss")
     rig.move(w // 2, h // 2)
     rig.wait_probe(calc, False, 5)
+    rig.write_config({"border": {"toolsRelease": False}})
 
 
 def check_the_whole_rail_is_keys(rig):

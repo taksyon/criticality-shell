@@ -52,7 +52,7 @@
         "brackets": true,
         "tools": "slots",
         "toolsDwell": 180,
-        "toolsRelease": true
+        "toolsRelease": false
     },
     "bar": {
         "persistent": true,
