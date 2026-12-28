@@ -48,7 +48,7 @@ def check_pointer(rig):
     rig.wait_probe("Hyprland.focusedWorkspace.id", 1)
     n = len(rig.dispatches())
     # the third hexagon of the bar on the left edge
-    rig.click(26, 165)
+    rig.click(26, 109)
     sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
     assert sent == ['hl.dsp.focus({ workspace = "3" })'], sent
     rig.wait_probe("Hyprland.focusedWorkspace.id", 3)

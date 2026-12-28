@@ -35,7 +35,7 @@ NVIM = "5a5a00000002"
 
 
 def _cell(n):
-    return (CELL_X, 95 + 35 * (n - 1))
+    return (CELL_X, 39 + 35 * (n - 1))
 
 
 def _focus(rig, ws):

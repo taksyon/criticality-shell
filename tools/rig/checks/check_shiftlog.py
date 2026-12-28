@@ -1528,6 +1528,7 @@ def check_a_tag_is_headed_by_its_signal_words(rig):
         _shut(rig)
 
 
+@on_rig(**FLOAT)
 def check_one_page_and_groups_by_urgency(rig):
     """The WORK ORDERS tab is one page: the header, the new order's boxes
     and the cards go up together under a mouse wheel, and a card that is

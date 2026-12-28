@@ -44,6 +44,6 @@ def check_scale_and_classic(rig):
     # logical pixels in, whatever the scale
     assert rig.image((0, 0, 100, 50)).width == 200
     n = len(rig.dispatches())
-    rig.click(26, 165)
+    rig.click(26, 109)
     sent = rig.wait_for(lambda: rig.dispatches(n), 5, what="a dispatch")
     assert sent == ["workspace 3"], sent
