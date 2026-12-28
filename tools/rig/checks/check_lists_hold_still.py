@@ -96,9 +96,21 @@ def check_event_log(rig):
         rig.ipc("notifs", "clear")
 
 
+# Markdown as orders have it: a heading, a list and a block of code; and a
+# whole document, more than a card shows
+MARKED = "## What it does\n\n- squeals\n- %s\n\n```sh\npump --loop 2 \\\n  --slow\n```\n" % WORDS[:90]
+PAPER = "\n".join("## Part %d\n\n%s\n\n- one\n- two\n" % (i, WORDS) for i in range(60))
+
+
+def _says(i):
+    if i % 7 == 3:
+        return PAPER if i % 2 else MARKED
+    return (WORDS * 4)[:(0, 40, 200, 520)[i * 5 % 4 if i % 3 else 0]]
+
+
 def _orders():
     return [{"id": "h%03d" % i, "title": "panels: order %d %s" % (i, WORDS[:120] if i % 4 == 1 else ""),
-             "description": (WORDS * 4)[:(0, 40, 200, 520)[i * 5 % 4 if i % 3 else 0]], "priority": ["low", "normal", "high", "urgent"][i % 4],
+             "description": _says(i), "priority": ["low", "normal", "high", "urgent"][i % 4],
              "open": i % 5 != 0, "created": 1797900000000 + i * 1000, "closed": 1797990000000 + i * 1000 if i % 5 == 0 else 0,
              "changed": 1797900000000 + i * 1000, "estimate": "2 h" if i % 6 == 0 else "", "shots": ["gone.png"] if i % 9 == 4 else []} for i in range(160)]
 

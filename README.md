@@ -233,7 +233,8 @@ flicker of bad signal before they lock on.
 - **Shift calendar** in its own window, with ICS and webcal feeds.
   ([manual](docs/manual.md#calendar))
 - **Shift log and work orders**: tag-out cards for what needs doing
-  (the tab it opens on, a list that stays quick with hundreds), with an
+  (the tab it opens on, a list that stays quick with hundreds), their
+  descriptions laid out as Markdown, with an
   overview of them in groups by what their titles start with and on a
   cleared card a report of what was done, how long it hung and how long
   the work took; a page a day, over a 24 hour strip of its notes, orders

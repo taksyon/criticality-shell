@@ -1511,6 +1511,63 @@ def _groups_lie(rig, win, what):
     return cols, got
 
 
+# a description as an agent hands one in, a whole document (15 KB)
+PAPER = "# Work order\n\nWhat it is for.\n\n" + "\n".join(
+    "## Part %d\n\n%s\n\n- one\n- **two**\n" % (i, "The pump of the second loop runs over its rated speed. " * 4) for i in range(60)) + "\nTHE END OF IT"
+NOTED = "It squeals:\nonly under load\n\n- at **2,000 rpm**\n- when cold\n\n```sh\npump --loop 2 \\\n  --slow\n```"
+
+
+@on_rig(**FLOAT)
+def check_description_laid_out_as_markdown(rig):
+    """A card's description is Markdown laid out: a list, a block of code
+    copied as written, a line break where one was typed. A document of
+    15 KB shows its first lines, no more of it laid out, until SHOW ALL;
+    SHOW LESS, pressed at its foot, leaves its card in view. The pencil
+    opens the plain words."""
+    mark = rig.mark()
+    _fresh(rig, [{"title": "The paper", "description": PAPER, "priority": "high"}, {"title": "The noise", "description": NOTED},
+                 {"title": "Says nothing"}])
+    says = "root.find(root.find(%s, 'objectName', 'card-%%s'), 'objectName', 'cardSays')" % PANE
+    words = r"""(function(top) {
+        const out = [];
+        const walk = i => { if (i.objectName === 'replyProse') out.push('p:' + i.getText(0, i.length).replace(/[\u2028\u2029]/g, '|')); if (i.objectName === 'replyCode') out.push('c:' + i.getText(0, i.length).replace(/[\u2028\u2029]/g, '|')); for (const k of i.children || []) walk(k); };
+        walk(top);
+        return out;
+    })(%s)"""
+    try:
+        win = _open(rig, "open")
+        got = rig.probe(words % (says % "o1"))
+        assert got[0] == "p:It squeals:|only under load", got
+        assert any(g.startswith("p:") and "2,000 rpm" in g and "**" not in g for g in got), got
+        assert got[-1] == "c:pump --loop 2 \\|  --slow", got
+        assert _boxes(rig, ["cardSaysBox", "cardHeading"], "card-o2")["cardSaysBox"] is None
+        # the paper: cut, and only its start laid out
+        box = _still(rig, lambda: _boxes(rig, ["cardSaysBox", "cardUnfold", "cardTag"], "card-o0"), "the paper's card")
+        assert box["cardUnfold"] and box["cardSaysBox"][3] < 200 and box["cardUnfold"][1] >= _bottom(box["cardSaysBox"]), box
+        assert box["cardTag"][1] >= _bottom(box["cardUnfold"]), box
+        assert len("".join(rig.probe(words % (says % "o0")))) < 2500
+        assert _boxes(rig, ["cardUnfold"], "card-o1")["cardUnfold"] is None
+        rig.click(*_at(rig, win, "cardUnfold"))
+        rig.wait_for(lambda: rig.probe(words % (says % "o0"))[-1] == "p:THE END OF IT", what="all of the paper")
+        tall = _still(rig, lambda: _boxes(rig, ["cardSaysBox"], "card-o0"), "the paper open")["cardSaysBox"][3]
+        assert tall > 3000, tall
+        # shut again from its foot: its card is what is on show
+        rig.probe("(function(p) { p.contentY = p.originY + %s.mapToItem(p.contentItem, 0, 0).y + %d - p.height / 2 - p.originY; return true; })(%s)" % (says % "o0", tall, PAGE))
+        rig.click(*_at(rig, win, "cardUnfold"))
+        rig.wait_for(lambda: _boxes(rig, ["cardSaysBox"], "card-o0")["cardSaysBox"][3] < 200, what="the paper shut")
+        card = _still(rig, lambda: _boxes(rig, [], "card-o0")["card"], "its card")
+        assert 0 <= card[1] < win["rect"][3], (card, win["rect"])
+        # changed as the plain words it is
+        rig.probe(PANE + ".beginOrder(ShiftLog.orders.find(o => o.id === 'o1'))")
+        rig.wait_probe(PANE + ".changing", "o1")
+        assert rig.probe("root.find(%s, 'objectName', 'cardDescription').text" % PANE) == NOTED
+        rig.probe(PANE + ".endOrder(true)")
+        assert rig.probe("ShiftLog.orders.find(o => o.id === 'o1').description") == NOTED
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 @on_rig(**FLOAT)
 def check_a_tag_is_headed_by_its_signal_words(rig):
     """A hanging tag's words go by its priority: DANGER on an urgent one
@@ -1554,7 +1611,7 @@ def check_one_page_and_groups_by_urgency(rig):
         assert got["logSide"][3] == boxes_height, (got["logSide"], boxes_height)
         assert got["orderEntry"], got
         assert got["orderRack"][1] >= _bottom(got["logSide"]) and got["orderRack"][2] == got["logSide"][2], got
-        says = "root.find(%s, 'objectName', 'cardSays').color" % PANE
+        says = "root.find(%s, 'objectName', 'cardSays').ink" % PANE
         assert rig.probe("Qt.colorEqual(%s, Colours.label) && !Qt.colorEqual(%s, Colours.text)" % (says, says)) is True
         _shut(rig)
         # ---- lying down, narrower: fewer cards to a row

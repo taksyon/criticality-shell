@@ -2505,7 +2505,11 @@ ringing.
   says CLEARED.
 
   A card's title and description run across the whole tag, right of the
-  band it hangs from. Under them its keys are in one row: **CLEAR TAG**
+  band it hangs from. The description is shown rendered as Markdown, as
+  the NOTES page is (a line break you typed is kept, and a heading is no
+  larger than the card's title). A long one shows its first ten lines or
+  so: **SHOW ALL** under it opens it to its end, **SHOW LESS** shuts it.
+  The pencil opens it as the plain text it is. Under them its keys are in one row: **CLEAR TAG**
   (**HANG TAG** on a cleared card), the picture key, the pencil and a
   small **SCRAP**; a cleared card has HANG TAG and its held SCRAP. Under
   the row is the card's foot: when it was hung (and cleared), its time to
@@ -3554,8 +3558,9 @@ keeps the plate's ink. Each is a setting under `assistant.markdown`
 (`heading1`, `heading2`, `heading3`, `strong`, `emphasis`, `link`,
 `code`, `quote`, `bullet`, `number`, `table`): a `#rrggbb` colour or a
 colour name of the scheme (`accent`, `hazard`, `mauve`, ...), empty for the
-scheme's own; what is neither is taken as empty. The same colours are used by Document control and
-the shift log's NOTES page, which lay Markdown out with the same renderer
+scheme's own; what is neither is taken as empty. The same colours are
+used by Document control and by the shift log's NOTES page and work
+orders, which lay Markdown out with the same renderer
 (`components/Markdown.qml`).
 
 The conversation is set as a column of text, not from edge to edge: room
@@ -4462,7 +4467,7 @@ as what it means, since the file is your own:
   LARGE TO READ HERE). A file that is not there is still a new one.
 - What is read can be selected from any place on the page to any other and
   copied with Ctrl+C, as in the [assistant](#assistant)'s replies; so it is
-  on the shift log's NOTES page.
+  on the shift log's NOTES page and in a work order's description.
 - Escape does nothing here; the window shuts by its close or the IPC call.
 
 A colour for a kind of Markdown is set under `assistant.markdown`

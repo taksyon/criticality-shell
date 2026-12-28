@@ -212,9 +212,25 @@ Singleton {
         return out;
     }
     // Words typed in the log's plain boxes as Markdown: their line breaks
-    // kept, which Markdown would run together.
-    function lines(text: string): string {
-        return String(text ?? "").replace(/([^\n])\n(?=[^\n])/g, "$1  \n");
+    // kept, which Markdown would run together (but for a block of code's,
+    // which is copied as it is). With `low`, for a card: no heading
+    // larger than its title. Line for line the words given.
+    function lines(text: string, low = false): string {
+        const all = String(text ?? "").split("\n");
+        let fence = "";
+        return all.map((line, i) => {
+            const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? "";
+            if (mark !== "" && (fence === "" || mark.startsWith(fence))) {
+                fence = fence === "" ? mark : "";
+                return line;
+            }
+            if (fence !== "" || line === "")
+                return line;
+            // (Qt lays a third heading out a little over the words' size,
+            // and a fourth at it)
+            const says = low ? line.replace(/^( {0,3})(#{1,6})(?=\s)/, (m, room, marks) => room + (marks === "#" ? "###" : "####")) : line;
+            return all[i + 1] ? says + "  " : says;
+        }).join("\n");
     }
     // an order as Markdown (its key that copies it)
     function markdown(o: var): string {

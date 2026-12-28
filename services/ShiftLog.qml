@@ -451,6 +451,18 @@ Singleton {
         changeOrder(id, next);
         return true;
     }
+    // The start of a description, for a card that shows no more of it
+    // until it is asked to: more than such a card has room for and never
+    // much, as a whole document may be kept in one, and what is given to
+    // be laid out is laid out whole. The words as given when that is all.
+    function start(words: string): string {
+        const most = 2000;
+        const head = words.split("\n", 24).join("\n");
+        if (head.length <= most)
+            return head;
+        const at = Math.max(head.lastIndexOf("\n", most), head.lastIndexOf(" ", most));
+        return head.slice(0, at > 0 ? at : most);
+    }
     // a priority as it is said (ROUTINE, --urgent, high), as its key; ""
     // for none of them
     function priorityKey(said: string): string {

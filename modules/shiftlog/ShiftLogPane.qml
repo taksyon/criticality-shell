@@ -38,8 +38,9 @@ import qs.modules.settings
 //     by urgency, one group under another, each a heading across the page
 //     and its cards in rows under it, its cleared cards last. A
 //     card has a
-//     title and, under it, a description if it was given one; its pencil
-//     key (or a click on the title) opens it to change the two and its
+//     title and, under it, a description if it was given one, laid out as
+//     Markdown (a long one shut on its first lines, SHOW ALL opening it);
+//     its pencil key (or a click on the title) opens it to change the two and its
 //     priority: Enter in the title or Ctrl+Enter in the description
 //     saves, Escape leaves it as it was. A new one is hung from the title
 //     box over the cards (Enter, or the HANG key beside it, lit once
@@ -288,6 +289,35 @@ Item {
         else
             still.forceActiveFocus();
     }
+    // the cards whose long description is open to its end, by the order's
+    // id (kept here, as `changing` is)
+    property var unfolded: ({})
+    function unfold(id: string, on: bool): void {
+        const next = Object.assign({}, unfolded);
+        if (on)
+            next[id] = true;
+        else
+            delete next[id];
+        unfolded = next;
+        Sounds.play("tick");
+        // (shut from its end, far down: the card is still what is on show)
+        if (!on)
+            Qt.callLater(win.keepCard, id);
+    }
+    function keepCard(id: string): void {
+        const row = rows.rowOf(id);
+        const it = page.itemAtIndex(row);
+        if (row >= 0 && (!it || it.y + it.lead < page.contentY))
+            toTop(row);
+    }
+    // a row of cards put just under the window's top, or as far down as the
+    // page goes
+    function toTop(row: int): void {
+        page.positionViewAtIndex(row, ListView.Beginning);
+        const it = page.itemAtIndex(row);
+        if (it)
+            page.contentY = Math.max(page.originY, Math.min(it.y + it.lead - Tokens.t(8), page.originY + page.contentHeight - page.height));
+    }
     // the rack's tab: "tags", the cards, or "overview", every order a line
     // in groups by what its title is about (ShiftLog.groupsOf)
     property string rackTab: "tags"
@@ -460,14 +490,8 @@ Item {
             Qt.callLater(win.reveal);
             return;
         }
-        // (its row made, then the page put so the card's top is just
-        // under the window's, or as far down as the page goes)
-        if (row >= 0) {
-            page.positionViewAtIndex(row, ListView.Beginning);
-            const it = page.itemAtIndex(row);
-            if (it)
-                page.contentY = Math.max(page.originY, Math.min(it.y + it.lead - Tokens.t(8), page.originY + page.contentHeight - page.height));
-        }
+        if (row >= 0)
+            toTop(row);
         soughtAway.restart();
     }
     Connections {
@@ -2179,14 +2203,17 @@ Item {
         // put in its place at the height of the one it was before, and as
         // that came right every card under it moved. The inner ones first.
         function layOut(): void {
-            for (const its of [cardShots, cardBody, actions, estimate, idTag, foot, body])
+            for (const its of [cardSays, cardShots, cardBody, actions, estimate, idTag, foot, body])
                 its.forceLayout();
         }
+        Component.onCompleted: layOut()
 
         height: own
         opacity: job.open ? 1 : 0.6
 
         CutBox {
+            id: face
+
             anchors.fill: parent
             tl: Tokens.t(10)
             br: Tokens.t(10)
@@ -2262,17 +2289,67 @@ Item {
                         onClicked: win.beginOrder(card.job)
                     }
                 }
-                Txt {
-                    objectName: "cardSays"
-                    visible: (card.job.description ?? "") !== ""
+                // its description, Markdown laid out to be read: a long one
+                // shut on its first lines until its key opens it
+                Item {
+                    id: says
+
+                    readonly property string words: card.job.description ?? ""
+                    readonly property string head: ShiftLog.start(words)
+                    readonly property bool whole: win.unfolded[card.job.id] === true
+                    // (ten lines of the plain words)
+                    readonly property real most: Math.round(Tokens.font.small * 1.35) * 10
+                    readonly property bool long: whole || head !== words || cardSays.height > most
+
+                    objectName: "cardSaysBox"
+                    visible: words !== ""
                     width: parent.width
-                    text: card.job.description ?? ""
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 10
-                    elide: Text.ElideRight
-                    // (a shade under the title's: what is read second)
-                    color: Colours.label
-                    font.pixelSize: Tokens.font.small
+                    height: whole ? cardSays.height : Math.min(cardSays.height, most)
+                    clip: !whole
+
+                    // (Line n of it is the description's line n: what is to
+                    // change one from here, a box ticked in a list of
+                    // tasks, writes the description back with
+                    // ShiftLog.amend(card.job.id, { description: ... }).)
+                    Markdown {
+                        id: cardSays
+
+                        objectName: "cardSays"
+                        width: parent.width
+                        form: true
+                        // (only what there is room for: what is cut off
+                        // would be laid out all the same)
+                        text: ShiftArchive.lines(says.whole ? says.words : says.head, true)
+                        // (a shade under the title's: what is read second)
+                        ink: Colours.label
+                        px: Tokens.font.small
+                        scroller: page
+                    }
+                    // (fading out where it is cut)
+                    Rectangle {
+                        visible: says.long && !says.whole
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: Tokens.t(36)
+                        gradient: Gradient {
+                            GradientStop {
+                                position: 0
+                                color: Colours.alpha(face.color, 0)
+                            }
+                            GradientStop {
+                                position: 1
+                                color: face.color
+                            }
+                        }
+                    }
+                }
+                SetButton {
+                    objectName: "cardUnfold"
+                    visible: says.words !== "" && says.long
+                    text: says.whole ? "SHOW LESS" : "SHOW ALL"
+                    glyph: says.whole ? "unfold_less" : "unfold_more"
+                    tone: Colours.label
+                    onClicked: win.unfold(card.job.id, !says.whole)
                 }
                 // its pictures: a click opens one, the corner mark held
                 // takes it off (held, so a slip doesn't lose it)
