@@ -4,6 +4,8 @@
 
 #include <QColor>
 #include <QMetaEnum>
+#include <algorithm>
+#include <utility>
 #include <KSyntaxHighlighting/Definition>
 #include <KSyntaxHighlighting/Format>
 #include <KSyntaxHighlighting/Theme>
@@ -70,15 +72,50 @@ void CodeHighlighter::setStyles(const QVariantMap &styles)
 
 void CodeHighlighter::setSyntax(const KSyntaxHighlighting::Definition &definition)
 {
+    m_functions.setLanguage(definition.isValid() ? definition.name() : QString());
     // the base re-highlights when the definition really changes
     setDefinition(definition);
 }
 
+void CodeHighlighter::highlightBlock(const QString &text)
+{
+    const auto function = m_styles.constFind(KSyntaxHighlighting::Theme::Function);
+    if (!m_functions.active() || function == m_styles.cend()) {
+        m_line.clear();
+        KSyntaxHighlighting::SyntaxHighlighter::highlightBlock(text);
+        return;
+    }
+    m_line.fill(0, text.size());
+    KSyntaxHighlighting::SyntaxHighlighter::highlightBlock(text);
+    m_names.clear();
+    m_functions.find(text, m_line, m_names);
+    for (const CodeFunctions::Span &name : std::as_const(m_names))
+        setFormat(name.offset, name.length, function.value());
+}
+
 void CodeHighlighter::applyFormat(int offset, int length, const KSyntaxHighlighting::Format &format)
 {
-    if (length <= 0 || !format.isValid() || format.textStyle() == KSyntaxHighlighting::Theme::Normal)
+    if (length <= 0 || !format.isValid())
         return;
-    const auto it = m_styles.constFind(format.textStyle());
+    int style = format.textStyle();
+    if (m_functions.isMethodStyle(style)) {
+        style = KSyntaxHighlighting::Theme::Function;
+        // its dot comes with it
+        if (length > 1 && currentBlock().text().at(offset) == u'.') {
+            ++offset;
+            --length;
+        }
+    }
+    if (!m_line.isEmpty()) {
+        quint8 mark = quint8(style);
+        if (style == KSyntaxHighlighting::Theme::Normal && m_functions.isProse(format.name()))
+            mark = CodeFunctions::Barred;
+        const qsizetype end = qMin<qsizetype>(m_line.size(), qsizetype(offset) + length);
+        std::fill(m_line.begin() + qMin<qsizetype>(offset, end), m_line.begin() + end, mark);
+    }
+    if (style == KSyntaxHighlighting::Theme::Normal)
+        return;
+    const auto it = m_styles.constFind(style);
     if (it == m_styles.cend())
         return;
     setFormat(offset, length, it.value());

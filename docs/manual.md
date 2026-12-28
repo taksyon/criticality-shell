@@ -4445,6 +4445,16 @@ untrusted folder go under its words, and the status strip drops the
 encoding, the line endings, the indentation, the language and the
 server's lamp, in that order, as it needs the room.
 
+**Colours.** The syntax colours come from the shell's scheme. The names of
+functions and methods have one of their own, where they are defined and
+where they are called, in C and C++, Python, Go, Rust, Java, C#, Kotlin,
+Swift, Zig, JavaScript, TypeScript, QML, Lua, PHP, Ruby, SQL and most
+other languages that call with brackets, and in Nix. The colour goes by
+the shape of the line, a name before a bracket, not by what the code
+means: `QString s(x)` is coloured as a call. Languages that index with the same
+brackets (Fortran, MATLAB) or call without any (Haskell, Lisp) have only
+the colours of their syntax definition.
+
 **Layout.** The header has the reactor core at the top left, beside the
 menu key (☰). The key slides the menu bar out to its right: FILE (new
 file and folder, open from the tree, open files or a folder in the
@@ -7633,6 +7643,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
 | `check_editor_tree.*` | the key at the head of the editor's tree collapses every open folder, those inside others too, and the keys go to the folder at the top that they were in |
+| `check_editor_colours.check_functions_are_coloured` | function names have their colour at definitions and calls in ten languages, and nothing else has it: keywords, comments, strings, indexes, Nix lists, the HTML round PHP |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
@@ -7847,7 +7858,7 @@ awkward at:
 | `Transcript` | An assistant conversation's rows (a channel's `log`), with a ListModel's calls (`count`, `get`, `setProperty`, `append`, `remove`, `clear`); a change to one field of one row tells the view only that. |
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
-| `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme, find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
+| `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme (function names too: `codefunctions.h`), find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
 | `CodeGutter` | The editor's line numbers, fault lamps and current-line tint, read from the document's own layout. |
 | `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
 | `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |

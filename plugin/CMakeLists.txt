@@ -115,6 +115,7 @@ qt_add_qml_module(criticality
         src/keyinfo.h src/keyinfo.cpp
         src/terminal.h src/terminal.cpp
         src/codefiles.h src/codefiles.cpp
+        src/codefunctions.h src/codefunctions.cpp
         src/codehighlighter.h src/codehighlighter.cpp
         src/codedocument.h src/codedocument.cpp
         src/codegutter.h src/codegutter.cpp
