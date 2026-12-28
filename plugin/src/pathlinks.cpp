@@ -150,7 +150,8 @@ Found fromHref(const QString &href, const QString &folder)
         const QUrl u(h);
         if (!u.isLocalFile())
             return {};
-        static const QRegularExpression frag(QStringLiteral("^L(\\d+)"));
+        // (#L42, or #42 as jdtls writes it)
+        static const QRegularExpression frag(QStringLiteral("^L?(\\d+)"));
         const QRegularExpressionMatch f = frag.match(u.fragment());
         line = f.hasMatch() ? f.captured(1).toInt() : 0;
         h = u.toLocalFile();
