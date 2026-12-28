@@ -236,7 +236,7 @@ def check_the_whole_rail_is_keys(rig):
 
 
 def check_the_touchpad_is_asked_as_the_user(rig):
-    """The reader is libinput record on each touchpad there is (here the
+    """What listens is libinput record, on each touchpad there is (here the
     rig's stand-in for it: the real pad is never read), and a finger put
     down in what it prints is known."""
     tape = os.path.join(rig.dir, "libinput-record")
