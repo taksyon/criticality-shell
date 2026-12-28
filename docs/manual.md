@@ -6538,7 +6538,7 @@ when the pointer leaves the chip.
 | `M` | pixelate | the same, in coarse blocks |
 | `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
 | `X` | crop | drag out what to keep |
-| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it, a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
+| `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it (Ctrl+Z puts it back, still picked up), a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
 
 **Editing placed text.** A text already on the shot opens again for typing:
@@ -7545,6 +7545,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
+| `check_darkroom_tools.check_delete_takes_off_what_is_picked_up` | Delete takes off a mark of each kind, also after a swatch, a weight key or the mark menu; Ctrl+Z puts it back picked up |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |

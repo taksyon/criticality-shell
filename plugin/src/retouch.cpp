@@ -1347,9 +1347,9 @@ bool Retouch::straighten()
     return true;
 }
 
-void Retouch::checkpoint()
+void Retouch::checkpoint(int picked)
 {
-    m_past.append(m_marks);
+    m_past.append({m_marks, picked});
     m_future.clear();
     m_tinted = -1;
 }
@@ -1358,7 +1358,7 @@ void Retouch::remove()
 {
     if (m_selected < 0)
         return;
-    checkpoint();
+    checkpoint(m_selected);
     m_marks.removeAt(m_selected);
     select(-1);
     rebuild();
@@ -1467,9 +1467,12 @@ void Retouch::undo()
         return;
     m_drawing = m_moving = false;
     m_resizing = NoHandle;
-    m_future.append(m_marks);
-    m_marks = m_past.takeLast();
-    keepSelection(m_future.last());
+    const Step back = m_past.takeLast();
+    m_future.append({m_marks, back.picked});
+    m_marks = back.marks;
+    keepSelection(m_future.last().marks);
+    if (back.picked >= 0 && kindOf(m_tool) == Select)
+        select(back.picked);
     rebuild();
     bump();
 }
@@ -1485,9 +1488,10 @@ void Retouch::redo()
         return;
     m_drawing = m_moving = false;
     m_resizing = NoHandle;
-    m_past.append(m_marks);
-    m_marks = m_future.takeLast();
-    keepSelection(m_past.last());
+    const Step on = m_future.takeLast();
+    m_past.append({m_marks, on.picked});
+    m_marks = on.marks;
+    keepSelection(m_past.last().marks);
     rebuild();
     bump();
 }

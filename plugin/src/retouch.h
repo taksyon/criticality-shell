@@ -159,7 +159,7 @@ public:
     Q_INVOKABLE void redo();
     // every mark off
     Q_INVOKABLE void reset();
-    // the picked-up mark off
+    // the picked-up mark off (undo puts it back, picked up)
     Q_INVOKABLE void remove();
     // the topmost mark at (x, y), item coordinates, picked up (the select
     // tool's press, without the drag); false, and none picked up, if there
@@ -283,6 +283,12 @@ private:
         int number = 0;
     };
 
+    // the marks before a change, or after one that was undone
+    struct Step {
+        QList<Mark> marks;
+        int picked = -1; // picked up again when undo comes back to it
+    };
+
     // a copied mark, for paste(): shared by every desk
     static Mark s_held;
     static bool s_holding;
@@ -302,8 +308,9 @@ private:
     void apply(const Mark &m);
     void rebuild();
     void add(const Mark &m);
-    // the marks as they stand, kept for undo (before a change to them)
-    void checkpoint();
+    // the marks as they stand, kept for undo (before a change to them).
+    // `picked`: the one to pick up when they come back (a mark taken off)
+    void checkpoint(int picked = -1);
     QRectF boundsOf(const Mark &m) const;
     // the box its points span (a text's or a number's own box): what the
     // handles stretch
@@ -366,8 +373,8 @@ private:
     quint64 m_fitRevision = 0;
     quint64 m_flatRevision = 1;
     QList<Mark> m_marks;
-    QList<QList<Mark>> m_past;   // the list before each change, for undo
-    QList<QList<Mark>> m_future; // and what undo took back, for redo
+    QList<Step> m_past;   // the list before each change, for undo
+    QList<Step> m_future; // and what undo took back, for redo
     int m_selected = -1;
     // the mark whose colour the last change was to, while tinting
     int m_tinted = -1;
