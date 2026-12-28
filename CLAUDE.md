@@ -109,6 +109,14 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 - Plain English in comments and docs, British spelling in names
   (`Colours`), no em dashes. Comments say why.
 - Escape never closes or hides an app window.
+- Apps are hover-to-focus, never click-to-focus, as Hyprland and tiling
+  window managers are: the pointer coming into a part of an app window (a
+  pane, a tree, a terminal, a section) gives it the keys, and its edge
+  glows cyan. `HoverFocus` in the part, `FocusEdge` last in it
+  (`docs/dev/components.md`, "Focus").
+- What has text on it and comes out of a key or a panel slides out: the
+  text travels with the edge that opens. Never a clip opening over text
+  that stands still (`docs/dev/components.md`, "Motion").
 
 ## Every change
 

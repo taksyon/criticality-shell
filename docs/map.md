@@ -159,6 +159,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `Display.qml`: A display window: the smoked glass a clock's digits, a counter or a chart trace sit behind
 - `Divider.qml`: A hairline between two things, lying or `vertical`, in the edge colour
 - `Drive.qml`: Drives a drawer out and back: `target.reveal` runs 0 (shut) .
+- `FocusEdge.qml`: The light round the part of an app window that has the keys (or, where there are none to have, the part the pointer is in): a thin line along its ...
 - `FoldTile.qml`: A row that opens: what it is and how it stands, and under it, once it is clicked, the controls that set it (the control panel's keep-awake and night ...
 - `FrameSlot.qml`: A lit slot machined into the right frame (or, `across`, lying along the top frame), which brings a drawer out when clicked: a strip lit from its ...
 - `Geom.qml`: Polygon geometry for the shell's machined shapes: cut-corner boxes, and the drawer plates that come out of the frame
@@ -167,6 +168,7 @@ Drawn parts shared by the modules: plates, text, keys, motion.
 - `HazardStripes.qml`: Diagonal hazard striping, as round the SCRAM guard
 - `Highlight.js`: Syntax colours for the code in Markdown the shell lays out (Markdown.qml)
 - `HoldButton.qml`: Press and hold to confirm (from the SDDM plant-power panel): a bar fills while held; let go early to cancel
+- `HoverFocus.qml`: Focus goes with the pointer: put one in each part of an app window that can have the keys, and give the keys to the part on `entered`, as Hyprland ...
 - `Icon.qml`: A Material Symbols glyph by ligature name ("volume_up", "wifi", ...)
 - `Key.qml`: A hardware push key: a cut-corner cap on a dark skirt, so it stands proud of the panel
 - `KeySwitch.qml`: A two-position panel switch: a lit window when on, dark when off
