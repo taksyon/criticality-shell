@@ -1371,7 +1371,10 @@ names with a word that starts with it, then initials (`sl` finds SHIFT
 LOG), and last the other names a key goes by (`log` puts SHIFT LOG and
 EVENT LOG before JOURNAL, which also answers to "log"). The keys found stand at the
 top of the plate, which keeps its height while you type, so the line
-you type in stays where it is.
+you type in stays where it is. That line is out of sight until it is
+wanted: the magnifier key beside the title holds it. Type, and it comes
+out over the title; empty it, and it goes back. The key itself brings it
+out too, and pressed again empties it and puts it away.
 
 The picked key is lit: its face takes its lamp's colour and stands out
 from every other key by its lightness, not its hue alone, with a dark or
@@ -1379,21 +1382,25 @@ light legend, whichever reads. The
 pointer over a key only lifts its face a little and leaves its lamp
 dark, so the lit key is always the one Enter starts.
 
-Four keys stand at the end of its title line. The first is a drop-down
+Four more keys stand at the end of its title line (rest the pointer on
+one to read what it does). The first is a drop-down
 of the order the keys stand in: RACK ORDER (the shell's own, the one to
 learn places by), A TO Z, Z TO A, MOST USED (the ones you start most
-first) and LAST USED (the latest started first); Ctrl+S goes round them.
+first) and LAST USED (the latest started first); Ctrl+S goes round them,
+and the title says the one it came to.
 The next two choose how the apps are shown, the lit one being the one
 in use: a grid of keys, or a list (the one it starts with), a row to
-each app with its icon, its name and a line saying what it is (Ctrl+T
-changes between them). The plate is the same size either way; the list
-scrolls in it. With something typed, the best answers still come first
+each app with its icon and its name (Ctrl+T
+changes between them). Rest the pointer on a row, and a line beside the
+plate says what the app is. The plate is as narrow as the list's names
+let it be, and widens for the grid's four keys to a row; it is as tall
+either way and scrolls, with a thin mark at its edge for where you are. With something typed, the best answers still come first
 and the order chosen only settles equals.
 
 The last is the lock key, which keeps the rack out: an app started
 leaves it there with a fresh line, for the next one; Escape, a click
 elsewhere and another plate coming out only take the keyboard away, and
-a click on its line brings it back. Its own shortcut, `apps close`, a
+a click on its line or its magnifier key brings it back. Its own shortcut, `apps close`, a
 stroke back toward the frame and a fullscreen window still put it away,
 and unlock it.
 

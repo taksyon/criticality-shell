@@ -5,6 +5,7 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // The apparatus keys (an AppRack's), `columns` to a row, as the rack's plate
 // and the launcher's APPARATUS tab show them: a big key each, the picked
@@ -17,9 +18,15 @@ Item {
     required property AppRack rack
     readonly property var shown: rack.shown
     property int columns: 5
-    // rows instead of keys: one to a line, its icon, its name and a line
-    // saying what it is
+    // rows instead of keys: one to a line, its icon and its name, and on
+    // hover a line saying what it is, beside it (`tipsLeft`: which side)
     property bool list: false
+    property bool tipsLeft: false
+    // a list no narrower than this (its holder's title line), else as wide
+    // as its longest name needs
+    property real least: 0
+    // the row the pointer is on
+    property Item over: null
     // how many stand across
     readonly property int across: list ? 1 : columns
     readonly property real gapY: list ? Tokens.s(4) : Tokens.s(8)
@@ -39,8 +46,10 @@ Item {
     // every key wider)
     readonly property real tileWidth: Math.max(Tokens.s(88), Math.ceil(widest.implicitWidth) + Tokens.s(16))
     readonly property real tileHeight: Tokens.s(24) + Tokens.s(8) + Math.ceil(widest.implicitHeight) + Tokens.s(12) * 2 + Tokens.s(3)
+    // a row of the list: the lamp strip, its icon and the longest name
+    readonly property real listWidth: Math.max(least, Tokens.s(16) + rowIcon.implicitWidth + Tokens.s(12) + Math.ceil(longest.implicitWidth) + Tokens.s(14))
     // the full row across, however few are found
-    readonly property real gridWidth: tileWidth * columns + Tokens.s(8) * (columns - 1)
+    readonly property real gridWidth: list ? listWidth : tileWidth * columns + Tokens.s(8) * (columns - 1)
     readonly property real gridHeight: grid.height
 
     signal launched(string key)
@@ -55,6 +64,13 @@ Item {
 
     implicitWidth: gridWidth
     implicitHeight: Math.max(fullHeight, none.implicitHeight)
+
+    // the height for so many rows of the grid at the most: what a plate
+    // that scrolls the rest keeps
+    function keptHeight(rows: int): real {
+        const n = Math.min(rows, fullRows);
+        return Math.max(n > 0 ? tileHeight * n + Tokens.s(8) * (n - 1) : 0, none.implicitHeight);
+    }
 
     onListChanged: scroller.contentY = 0
 
@@ -109,6 +125,24 @@ Item {
         font.weight: Font.Bold
     }
 
+    // a row's icon, for its width
+    Icon {
+        id: rowIcon
+
+        visible: false
+        text: "apps"
+        size: 18
+    }
+
+    // what the row under the pointer is, beside the plate
+    SetTip {
+        parent: root.over ?? root
+        want: root.list && root.over !== null
+        x: root.tipsLeft ? -implicitWidth - Tokens.s(20) : root.gridWidth + Tokens.s(20)
+        y: ((parent?.height ?? 0) - implicitHeight) / 2
+        text: root.over?.modelData?.about ?? ""
+    }
+
     // taller than the screen (a large font scale on a short
     // screen): the plate stops at the top and its keys scroll
     Flickable {
@@ -132,7 +166,7 @@ Item {
             columns: root.across
             columnSpacing: Tokens.s(8)
             rowSpacing: root.gapY
-            // the full five across, however few are found
+            // the full row across, however few are found
             width: root.gridWidth
 
             Repeater {
@@ -211,7 +245,7 @@ Item {
                             color: tile.picked ? tile.ink : Colours.alpha(Colours.edge, 0.35)
                         }
 
-                        // a row of the list: icon, name, and what it is
+                        // a row of the list: icon and name
                         Row {
                             visible: root.list
                             x: Tokens.s(16)
@@ -233,14 +267,6 @@ Item {
                                 font.pixelSize: Tokens.font.tiny
                                 font.weight: Font.Bold
                                 color: tile.picked ? tile.ink : tile.hovered ? Colours.bright : Colours.label
-                            }
-                            Txt {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(0, tile.width - x - Tokens.s(28))
-                                elide: Text.ElideRight
-                                text: tile.modelData.about
-                                font.pixelSize: Tokens.font.tiny
-                                color: tile.picked ? tile.ink : Colours.engraving
                             }
                         }
 
@@ -284,6 +310,12 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: {
+                            if (containsMouse)
+                                root.over = tile;
+                            else if (root.over === tile)
+                                root.over = null;
+                        }
                         onPressed: Sounds.play("key-down")
                         onReleased: Sounds.play("key-up")
                         onClicked: root.launched(tile.modelData.key)
@@ -291,6 +323,17 @@ Item {
                 }
             }
         }
+    }
+
+    // where the rows stand, where there are more than fit
+    Rectangle {
+        objectName: "rackScroll"
+        visible: scroller.contentHeight > scroller.height + 1
+        x: root.width + Tokens.s(5)
+        y: scroller.visibleArea.yPosition * scroller.height
+        width: 2
+        height: Math.max(Tokens.s(12), scroller.visibleArea.heightRatio * scroller.height)
+        color: Colours.alpha(Colours.hazard, 0.6)
     }
 
     // nothing found

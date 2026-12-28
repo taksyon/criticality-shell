@@ -198,7 +198,7 @@ def check_keys_say_what_the_app_is(rig):
 # room over its own width]
 _LEGENDS = "(() => { const out = []; function w(i, tile){ if (!i || !i.visible) return;" \
            " if (i.picked !== undefined && i.modelData?.about) tile = i;" \
-           " if (tile && i.truncated !== undefined && /[A-Za-z]{2}/.test(i.text) && [tile.modelData.name, tile.modelData.about].includes(i.text)) {" \
+           " if (tile && i.truncated !== undefined && /[A-Za-z]{2}/.test(i.text) && tile.modelData.name === i.text) {" \
            " const y = i.mapToItem(tile, 0, 0).y;" \
            " out.push([i.text, i.truncated, i.lineCount, y, tile.height - tile.skirt - y - i.height, i.width - i.contentWidth]); }" \
            " for (const k of i.children) w(k, tile); }" \
@@ -207,8 +207,7 @@ _LEGENDS = "(() => { const out = []; function w(i, tile){ if (!i || !i.visible) 
 
 def check_legends_whole(rig):
     """At a text size of 1.35 and of 1 no name is cut short, on the grid's
-    keys or in the list's column of names, nor the list's line on what an
-    app is. The longest name stands on two lines of its key, inside it,
+    keys or in the list's rows. The longest name stands on two lines of its key, inside it,
     and makes no key wider than the others' names need."""
     _open(rig)
     try:
@@ -325,6 +324,9 @@ def check_list_view(rig):
         assert a[1] == b[1] and b[0] > a[0], (a, b)
         rig.click(*rig.spot("objectName", "rack-sort"))
         rig.wait_probe(RACK + ".sortOpen", True)
+        # (the menu names every order in full, on the plate)
+        menu = rig.probe("(m => { const a = m.parent.parent, p = a.parent; return [a.x >= 0, a.x + a.width <= p.width]; })(root.find(null, 'objectName', 'rack-sort-az'))")
+        assert menu == [True, True], menu
         rig.click(*rig.spot("objectName", "rack-sort-az"))
         rig.wait_probe("RackState.sort", "az")
         rig.wait_probe(RACK + ".sortOpen", False)
@@ -410,22 +412,89 @@ def check_video_trimmer_is_named_trim_video(rig):
         rig.probe("root.panel('launcher', '').forget()")
 
 
-def check_one_size(rig):
-    """The plate is as wide and as tall showing a list as a grid, and
-    every app says what it is in a line (the list's)."""
+def check_width_by_view(rig):
+    """The plate is as narrow as the list's names and its own title line
+    need, and widens for the grid's four keys to a row; it is as tall
+    either way and scrolls. At the text sizes 1, 1.1 and 1.35."""
     _open(rig)
     try:
-        sizes = {}
-        for view in ("grid", "list"):
-            rig.ipc("apps", "view", view)
-            rig.wait_probe("RackState.view", view)
-            sizes[view] = rig.probe("[%s.bodyWidth, %s.bodyHeight]" % (RACK, RACK))
-        assert sizes["grid"] == sizes["list"], sizes
-        blank = rig.probe(RACK + ".rack.apps.filter(a => !(a.about && a.about.length > 8)).map(a => a.key)")
-        assert blank == [], blank
-        assert rig.spot("text", "Quick sums on a pull-out calculator") or rig.probe(RACK + ".rack.available.some(a => a.key === 'calc')") is False
+        for scale in (1, 1.1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 15)
+            sizes = {}
+            for view in ("grid", "list"):
+                rig.ipc("apps", "view", view)
+                rig.wait_probe("RackState.view", view)
+                rig.settle(0.8)
+                sizes[view] = rig.probe("[%s.bodyWidth, %s.bodyHeight]" % (RACK, RACK))
+                if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                    rig.shot("rack-%s-%s" % (view, scale))
+                assert rig.probe("root.find(%s, 'objectName', 'rackScroll') !== null" % RACK), "nothing says the %s scrolls" % view
+                # the title line's parts stand side by side, on the plate
+                title = rig.probe("(t => [t.mapToItem(null, 0, 0).x, t.mapToItem(null, t.width, 0).x])(root.find(%s, 'text', 'APPARATUS'))" % RACK)
+                keys = [rig.probe("(t => [t.mapToItem(null, 0, 0).x, t.mapToItem(null, t.width, 0).x])(root.find(%s, 'objectName', '%s'))" % (RACK, n))
+                        for n in ("rack-find", "rack-sort", "rack-view-grid", "rack-view-list", "rack-lock")]
+                row = [title] + keys
+                assert all(p[1] <= q[0] for p, q in zip(row, row[1:])), (scale, view, row)
+                assert max(k[1] - k[0] for k in keys) - min(k[1] - k[0] for k in keys) < 1, (scale, keys)
+            assert sizes["grid"][1] == sizes["list"][1], sizes
+            longest = rig.probe("root.spot(root.find(%s, 'text', 'MARKDOWN READER')) && root.find(%s, 'text', 'MARKDOWN READER').width" % (RACK, RACK))
+            assert longest < sizes["list"][0] < longest * 2.4, (scale, longest, sizes)
+            assert sizes["list"][0] < sizes["grid"][0] * 0.65, (scale, sizes)
     finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
         rig.ipc("apps", "view", "list")
+        rig.ipc("apps", "close")
+
+
+def check_hover_says_what_an_app_is(rig):
+    """The list's rows are names alone: held over one, the pointer brings
+    up what it is, beside the plate and not over the rows."""
+    blank = rig.probe(RACK + ".rack.apps.filter(a => !(a.about && a.about.length > 8)).map(a => a.key)")
+    assert blank == [], blank
+    _open(rig)
+    tip = "Array.from(root.find(%s, 'objectName', 'rackKeys').data).find(o => String(o).includes('SetTip'))" % RACK
+    try:
+        rig.settle(0.5)
+        about = rig.probe(RACK + ".rack.available.find(a => a.key === 'calc').about")
+        assert rig.spot("text", about, top=RACK) is None
+        rig.move(*rig.spot("text", "CALCULATOR"))
+        rig.wait_probe("[%s.visible, %s.text]" % (tip, tip), [True, about], 5)
+        x, w = rig.probe("(t => [t.contentItem.mapToItem(null, 0, 0).x, t.contentItem.width])(%s)" % tip)
+        left, right = rig.probe("(k => [k.mapToItem(null, 0, 0).x, k.mapToItem(null, k.width, 0).x])(root.find(%s, 'objectName', 'rackKeys'))" % RACK)
+        assert x + w <= left or x >= right, (x, w, left, right)
+        rig.move(5, 5)
+        rig.wait_probe("%s.visible" % tip, False, 5)
+    finally:
+        rig.move(900, 400)
+        rig.ipc("apps", "close")
+
+
+def check_find_line(rig):
+    """The search line is out of sight in its magnifier key; typing alone
+    brings it out over the title and finds, emptied it goes back; its key
+    does both by hand."""
+    line, title = "root.find(%s, 'objectName', 'rack-find-line')" % RACK, "root.find(%s, 'text', 'APPARATUS')" % RACK
+    _open(rig)
+    try:
+        rig.wait_probe("[%s.out, %s !== null]" % (line, title), [0, True], 5)
+        # (sway gives the rack the keyboard at a click)
+        rig.settle(0.8)
+        rig.click(*rig.spot("text", "APPARATUS"))
+        rig.type("net")
+        rig.wait_probe("[%s.query, %s.out, %s === null]" % (RACK, line, title), ["net", 1, True], 5)
+        assert _keys(rig)[0] == "netmon"
+        rig.key("BackSpace", "BackSpace", "BackSpace")
+        rig.wait_probe("[%s.query, %s.out]" % (RACK, line), ["", 0], 5)
+        rig.click(*rig.spot("objectName", "rack-find"))
+        rig.wait_probe("%s.out" % line, 1, 5)
+        rig.type("cal")
+        rig.wait_probe(RACK + ".query", "cal", 5)
+        rig.click(*rig.spot("objectName", "rack-find"))
+        rig.wait_probe("[%s.query, %s.out]" % (RACK, line), ["", 0], 5)
+        assert rig.probe(RACK + ".isOpen") is True
+    finally:
         rig.ipc("apps", "close")
 
 

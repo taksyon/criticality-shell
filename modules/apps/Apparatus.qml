@@ -5,15 +5,19 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
 
 // The apparatus rack: every one of the shell's own apps and instruments as
-// a big key on a plate driven out of a corner of the frame. Like the
+// a row of a list, or a big key of a grid, on a plate driven out of a
+// corner of the frame. The plate is as wide as what it shows: narrow round
+// the list's names, wider round the grid's four keys. Like the
 // control panel it lives in a hot corner with no mark (`fromTop`,
 // `atRight`: the window picks the corner from bar.side): the pointer in the
 // corner brings it out, a finger's stroke in from there or a tap too;
 // opened by its shortcut or IPC it stays up, with the keyboard: type to
 // pick out keys by name, arrows move between them, Enter starts one,
-// Escape or a click elsewhere puts it away.
+// Escape or a click elsewhere puts it away. The line that is typed on
+// comes out of its magnifier key over the title, and goes back in empty.
 //   crit-shell ipc call apps toggle | open | close
 // A key puts the rack away and opens its app the way the app's own
 // shortcut or IPC does (ShellState and the services).
@@ -25,22 +29,22 @@ import qs.components
 Item {
     id: root
 
-    // a small key of the title line: an icon, and a legend when it has one;
+    // a small key of the title line: an icon, and what it is for on hover;
     // `lit` while what it sets is on
     component HeadKey: Item {
         id: key
 
         property string icon
-        property string text
-        property string trailing
+        property string tip
         property bool lit: false
-        property real textWidth: 0
+        // no taller than the line it stands on
+        property real most: parent.height
 
         signal clicked
 
         anchors.verticalCenter: parent.verticalCenter
-        width: inner.implicitWidth + Tokens.s(16)
-        height: Math.min(parent.height, Math.max(Tokens.s(28), inner.implicitHeight + Tokens.s(10)))
+        width: inner.implicitWidth + Tokens.s(12)
+        height: Math.min(most, Math.max(Tokens.s(28), inner.implicitHeight + Tokens.s(10)))
 
         CutBox {
             anchors.fill: parent
@@ -49,36 +53,14 @@ Item {
             color: key.lit ? Colours.lampFill(Colours.hazard) : keyMouse.containsMouse ? Colours.plateRaised : Colours.frame
             borderColor: key.lit ? Colours.alpha(Colours.hazard, 0.7) : keyMouse.containsMouse ? Colours.edgeStrong : Colours.edge
         }
-        Row {
+        Icon {
             id: inner
 
             anchors.centerIn: parent
-            spacing: Tokens.s(6)
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                text: key.icon
-                size: 16
-                fill: key.lit ? 1 : 0
-                color: key.lit ? Colours.hazard : keyMouse.containsMouse ? Colours.bright : Colours.label
-            }
-            Txt {
-                visible: key.text.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(key.textWidth, implicitWidth)
-                text: key.text
-                label: true
-                font.pixelSize: Tokens.font.tiny
-                font.weight: Font.Bold
-                color: key.lit || keyMouse.containsMouse ? Colours.bright : Colours.label
-            }
-            Icon {
-                visible: key.trailing.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: key.trailing
-                size: 16
-                color: Colours.label
-            }
+            text: key.icon
+            size: 16
+            fill: key.lit ? 1 : 0
+            color: key.lit ? Colours.hazard : keyMouse.containsMouse ? Colours.bright : Colours.label
         }
         MouseArea {
             id: keyMouse
@@ -89,6 +71,12 @@ Item {
             // (a flat key, which only lights: no tick as it is let go)
             onPressed: Sounds.play("key-down")
             onClicked: key.clicked()
+        }
+        SetTip {
+            // (over the plate, clear of its keys, where there is room)
+            y: root.fromTop ? key.height + Tokens.s(6) : -implicitHeight - Tokens.s(20)
+            want: keyMouse.containsMouse && !root.sortOpen
+            text: key.tip
         }
     }
 
@@ -128,20 +116,46 @@ Item {
 
     // 0 in the frame .. 1 up; driven by `Drive`, never bound
     property real reveal: 0
-    readonly property real bodyWidth: keys.gridWidth + gap * 2
+    // as wide as the list or the grid on it (the one to the other is a
+    // stroke of its own while the plate is out)
+    property real spread: keys.gridWidth
+    readonly property real bodyWidth: spread + gap * 2
+
+    Behavior on spread {
+        enabled: root.reveal > 0
+
+        Anim {}
+    }
+
     // the title line, the keys (or the line saying none were found) and
     // the margins; no taller than the screen leaves above the frame
-    readonly property real keysHeight: keys.implicitHeight
+    readonly property real keysHeight: keys.keptHeight(root.rows)
     readonly property real bodyHeight: Math.min(head.height + Tokens.s(10) + keysHeight + gap * 2, height - thickness * 2 - brace - Tokens.s(24))
 
-    // the keys, five to a row
-    readonly property int columns: 5
+    // the grid's keys to a row, and the rows of them the plate is tall
+    // enough for (a list has the same height, and both scroll)
+    readonly property int columns: 4
+    readonly property int rows: 10
 
     // the key picked by the keyboard, in `shown`
     property alias current: keys.current
     property string query: ""
     // the drop-down of orders is down
     property bool sortOpen: false
+    // the search line is out: something is typed on it (whether or not it
+    // was out: typing alone brings it), Vim's keys are at work in it, or its
+    // key was pressed
+    property bool finder: false
+    readonly property bool finding: finder || search.text.length > 0 || searchVim.mode !== "insert"
+    // the order just picked by its keys, said in the title for a moment
+    property string said: ""
+
+    Timer {
+        id: unsay
+
+        interval: 1500
+        onTriggered: root.said = ""
+    }
 
     // the apps, the ones the line finds, and how to start them
     readonly property AppRack rack: AppRack {
@@ -177,6 +191,7 @@ Item {
         isOpen = false;
         query = "";
         search.text = "";
+        finder = false;
         current = 0;
     }
 
@@ -327,46 +342,68 @@ Item {
                 // plate from the bottom
                 x: (root.atRight ? root.gusset : 0) + root.gap
                 y: root.gap + (root.fromTop ? 0 : root.brace)
-                width: keys.gridWidth
+                width: root.spread
                 height: root.bodyHeight - root.gap * 2
 
-                // the title and the search line
+                // the title, and the search line over it once it is out
                 Item {
                     id: head
 
-                    width: keys.gridWidth
+                    // what the title and the keys need side by side
+                    readonly property real need: title.implicitWidth + findKey.width + tools.width + Tokens.s(8) + Tokens.s(4)
+
+                    width: root.spread
                     height: Math.max(title.implicitHeight, Tokens.s(34), search.implicitHeight + Tokens.s(12))
 
-                    Row {
+                    Column {
                         id: title
 
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s(8)
+                        opacity: 1 - field.out
+                        visible: opacity > 0
 
                         Txt {
                             text: "APPARATUS"
                             label: true
                             color: Colours.text
-                            font.letterSpacing: Tokens.font.trackingWide
+                            font.pixelSize: Tokens.font.small
+                            font.letterSpacing: Tokens.font.tracking
                         }
                         Txt {
-                            text: root.shown.length + " UNITS"
+                            // (never wider than the title: the plate's
+                            // width goes by it)
+                            width: Math.min(implicitWidth, parent.children[0].implicitWidth)
+                            elide: Text.ElideRight
+                            text: root.said || root.shown.length + " UNITS"
                             label: true
-                            color: Colours.engraving
+                            color: root.said ? Colours.hazard : Colours.engraving
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: 0.5
                         }
                     }
 
                     Item {
                         id: field
 
+                        objectName: "rack-find-line"
+                        // 0 in its key .. 1 over the whole title
+                        property real out: root.finding ? 1 : 0
+
+                        Behavior on out {
+                            enabled: root.reveal > 0
+
+                            Anim {}
+                        }
+
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.rightMargin: tools.width + Tokens.s(8)
-                        width: Math.max(Tokens.s(120), parent.width - title.width - tools.width - Tokens.s(24))
-                        height: parent.height
+                        anchors.rightMargin: tools.width + Tokens.s(4)
+                        width: findKey.width + (parent.width - tools.width - Tokens.s(4) - findKey.width) * out
+                        height: findKey.height + (parent.height - findKey.height) * out
 
                         CutBox {
                             anchors.fill: parent
+                            visible: field.out > 0
                             tl: Tokens.s(6)
                             br: Tokens.s(6)
                             color: Colours.frame
@@ -376,11 +413,13 @@ Item {
                         TextReach {
                             field: search
                         }
+
                         Txt {
                             id: prompt
 
                             x: Tokens.s(10)
                             anchors.verticalCenter: parent.verticalCenter
+                            visible: field.out > 0.5
                             text: ">"
                             color: Colours.hazard
                             font.weight: Font.Bold
@@ -402,9 +441,10 @@ Item {
 
                             anchors.left: prompt.right
                             anchors.leftMargin: Tokens.s(8)
-                            anchors.right: parent.right
-                            anchors.rightMargin: Tokens.s(10)
+                            anchors.right: findKey.left
+                            anchors.rightMargin: Tokens.s(4)
                             anchors.verticalCenter: parent.verticalCenter
+                            opacity: field.out
                             color: Colours.bright
                             selectionColor: Colours.alpha(Colours.hazard, 0.4)
                             selectedTextColor: Colours.bright
@@ -437,6 +477,8 @@ Item {
                                     root.move(0, -1);
                                 else if (ctrl && event.key === Qt.Key_S) {
                                     RackState.cycleSort();
+                                    root.said = RackState.sortName;
+                                    unsay.restart();
                                     root.current = 0;
                                 } else if (ctrl && event.key === Qt.Key_T) {
                                     RackState.setView(RackState.view === "list" ? "grid" : "list");
@@ -455,7 +497,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: root.pinned ? "TYPE TO FIND" : "CLICK TO FIND"
+                                text: "TYPE TO FIND"
                                 label: true
                                 color: Colours.engraving
                                 font.pixelSize: Tokens.font.tiny
@@ -466,9 +508,27 @@ Item {
                         // a click on the line takes it
                         MouseArea {
                             anchors.fill: parent
-                            visible: !root.pinned
+                            visible: !root.pinned && root.finding
                             cursorShape: Qt.IBeamCursor
                             onClicked: root.open(true)
+                        }
+
+                        // the line's key: out with it, and back in, empty
+                        HeadKey {
+                            id: findKey
+
+                            objectName: "rack-find"
+                            anchors.right: parent.right
+                            most: head.height
+                            icon: root.finding ? "close" : "search"
+                            tip: root.finding ? "Empty the line and put it away" : "Find by name: or just type"
+                            onClicked: {
+                                const out = root.finding;
+                                search.text = "";
+                                searchVim.reset();
+                                root.finder = !out;
+                                root.open(true);
+                            }
                         }
                     }
 
@@ -480,34 +540,21 @@ Item {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         height: parent.height
-                        spacing: Tokens.s(6)
+                        spacing: Tokens.s(4)
 
                         HeadKey {
                             id: sortKey
 
                             objectName: "rack-sort"
                             icon: "sort"
-                            text: RackState.sortName
+                            tip: "Order: " + RackState.sortName.toLowerCase() + " (Ctrl+S: the next)"
                             lit: root.sortOpen
-                            trailing: root.sortOpen ? "arrow_drop_up" : "arrow_drop_down"
-                            // as wide as the longest order, so it doesn't
-                            // jump as the order changes
-                            textWidth: Math.ceil(longest.implicitWidth)
                             onClicked: root.sortOpen = !root.sortOpen
-
-                            Txt {
-                                id: longest
-
-                                visible: false
-                                text: RackState.sorts.reduce((a, b) => b.name.length > a.length ? b.name : a, "")
-                                label: true
-                                font.pixelSize: Tokens.font.tiny
-                                font.weight: Font.Bold
-                            }
                         }
                         HeadKey {
                             objectName: "rack-view-grid"
                             icon: "grid_view"
+                            tip: "Keys in a grid (Ctrl+T)"
                             lit: RackState.view === "grid"
                             onClicked: {
                                 RackState.setView("grid");
@@ -517,6 +564,7 @@ Item {
                         HeadKey {
                             objectName: "rack-view-list"
                             icon: "view_list"
+                            tip: "Rows in a list (Ctrl+T)"
                             lit: RackState.view === "list"
                             onClicked: {
                                 RackState.setView("list");
@@ -527,6 +575,7 @@ Item {
                         HeadKey {
                             objectName: "rack-lock"
                             icon: root.locked ? "lock" : "lock_open"
+                            tip: root.locked ? "Let it go away again" : "Keep it out"
                             lit: root.locked
                             onClicked: {
                                 root.locked = !root.locked;
@@ -554,11 +603,22 @@ Item {
 
                     visible: root.sortOpen
                     z: 20
-                    x: tools.x + sortKey.x + sortKey.width - width
+                    // under its key, as far in as the plate has room for it
+                    x: Math.max(0, Math.min(tools.x + sortKey.x, parent.width - width))
                     y: head.height + Tokens.s(4)
-                    width: sortKey.width
+                    // the longest order, the mark beside it and the margins
+                    width: Math.ceil(longest.implicitWidth) + Tokens.s(10) + Tokens.s(30) + Tokens.s(12)
                     height: choices.implicitHeight + Tokens.s(12)
 
+                    Txt {
+                        id: longest
+
+                        visible: false
+                        text: RackState.sorts.reduce((a, b) => b.name.length > a.length ? b.name : a, "")
+                        label: true
+                        font.pixelSize: Tokens.font.tiny
+                        font.weight: Font.Bold
+                    }
                     CutBox {
                         anchors.fill: parent
                         br: Tokens.s(8)
@@ -637,12 +697,15 @@ Item {
                 RackKeys {
                     id: keys
 
+                    objectName: "rackKeys"
                     y: head.height + Tokens.s(10)
                     width: keys.gridWidth
                     height: Math.max(0, parent.height - y)
                     rack: root.rack
                     columns: root.columns
                     list: RackState.view === "list"
+                    least: head.need
+                    tipsLeft: root.atRight
                     showPick: root.pinned
                     onLaunched: key => root.launch(key)
                 }
