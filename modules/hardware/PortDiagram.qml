@@ -187,7 +187,7 @@ Item {
         Txt {
             anchors.horizontalCenter: parent.horizontalCenter
             y: parent.height * 0.55
-            visible: root.placing && parent.width > Tokens.t(200)
+            visible: root.placing && implicitWidth < parent.width * 0.9
             text: "Hinge at the top, you at the foot"
             label: true
             color: Colours.label

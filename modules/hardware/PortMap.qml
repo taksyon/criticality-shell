@@ -155,7 +155,7 @@ Item {
                 Txt {
                     x: diagram.body.x
                     width: diagram.body.width
-                    y: diagram.body.y + (diagram.body.height - height) / 2
+                    y: diagram.body.y + diagram.body.height * 0.77 - height / 2
                     visible: diagram.shown.length === 0
                     text: "No port has a place yet"
                     horizontalAlignment: Text.AlignHCenter
@@ -265,7 +265,7 @@ Item {
             Txt {
                 width: parent.width
                 visible: root.map.unresolved.length > 0
-                text: "Unresolved: these belong to ports of this machine, but which ones can't be told" + (root.map.laptop ? " until you calibrate" : "")
+                text: "Unresolved: these belong to ports of this machine, but which ones can't be told" + (!root.map.laptop ? "" : root.map.calibrated ? " until a USB 3 drive or hub has been tried in each port" : " until you calibrate")
                 label: true
                 wrapMode: Text.Wrap
                 color: Colours.label

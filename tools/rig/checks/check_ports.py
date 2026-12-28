@@ -720,7 +720,8 @@ def _press(rig, text):
 
 def check_the_wizard_by_its_keys(rig):
     """A port placed with the pointer alone, from CALIBRATE to SAVE: a
-    press on the drawing's right edge is where it goes."""
+    press on the drawing's right edge is where it goes, and the distances
+    in mm put it to the hair."""
     try:
         m = Machine(rig, "hand")
         m.bus(1, 2)
@@ -746,6 +747,11 @@ def check_the_wizard_by_its_keys(rig):
         rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
         rig.wait_for(lambda: rig.spot("text", "Right side, 25% of the way from the hinge", top=PANE), 5, what="the place marked")
         rig.shot("ports-place")
+        for field, mm in (("fromHinge", "60"), ("wholeSide", "200")):
+            at = rig.probe("(f => { const q = f.mapToItem(null, f.width / 2, f.height / 2); return [q.x, q.y]; })(root.find(%s, 'objectName', '%s'))" % (PANE, field))
+            rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
+            rig.type(mm)
+        rig.wait_for(lambda: rig.spot("text", "Right side, 30% of the way from the hinge", top=PANE), 5, what="the place by its distances")
         _press(rig, "It is here")
         _step(rig, "unplug")
         m.pull("1-1")
@@ -756,7 +762,7 @@ def check_the_wizard_by_its_keys(rig):
         _press(rig, "Save")
         _step(rig, "idle")
         p = Ports(rig).all[0]
-        assert p["label"] == "Right USB-A" and abs(p["position"] - 0.25) < 0.02, p
+        assert p["label"] == "Right USB-A" and abs(p["position"] - 0.3) < 0.001, p
         assert rig.wait_for(lambda: rig.spot("text", "Recalibrate", top=PANE), 5, what="RECALIBRATE")
     finally:
         _back(rig)
