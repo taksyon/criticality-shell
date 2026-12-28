@@ -449,7 +449,16 @@ COMMANDS
     shiftlog priority <which> <level>
                                 an open order's priority: low, routine,
                                 priority or urgent
-    shiftlog scrap <which>      an open order gone for good
+    shiftlog scrap <which>      an open order out of the log for good:
+                                its words go to the archive
+    shiftlog archive            the window with the archive over it:
+                                every scrapped order's words as a page
+                                to read, newest first, by day
+    shiftlog takeIn <file>      the orders of a file into the archive,
+                                but for those still in the log: an older
+                                copy of shiftlog.json, or another
+                                machine's shiftlog-archive.json (a full
+                                path; the file is only read)
     shiftlog attach <which> <file>
                                 a picture file (png, jpg, webp, gif)
                                 onto an open order

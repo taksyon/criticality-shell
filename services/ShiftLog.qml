@@ -45,7 +45,8 @@ import qs.config
 // An order's pictures (screenshots, mostly) are files of their own in
 // $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
 // so they stay when what they were taken from goes, and they go with the
-// order when it is scrapped. One comes from the darkroom's WORK ORDER key
+// order when it is scrapped (its words go to the archive then, a file of
+// its own that is read only when asked for: services/ShiftArchive). One comes from the darkroom's WORK ORDER key
 // (it is then in hand, `offered`, until a card or a new order takes it),
 // from the clipboard (the picture key in a card's row of keys) or from a
 // file (IPC).
@@ -122,6 +123,11 @@ import qs.config
 //                                              ("2 h"; "" for none)
 //   crit-shell ipc call shiftlog scrap <which> an open order gone for good
 //                                              (one hung by mistake)
+//   crit-shell ipc call shiftlog archive       the window, the scrapped orders
+//                                              over it as a page to read
+//   crit-shell ipc call shiftlog takeIn <file> a file's orders into the
+//                                              archive (an older copy of the
+//                                              log, another machine's archive)
 //   crit-shell ipc call shiftlog notes         the window, on the notes page
 //   crit-shell ipc call shiftlog day <day>     the page for 2026-12-18
 //   crit-shell ipc call shiftlog sync          merge with shiftlog.sync's file
@@ -586,21 +592,31 @@ Singleton {
             return h + " H" + (m > 0 ? " " + m + " MIN" : "");
         return min < 1 ? "UNDER 1 MIN" : m + " MIN";
     }
-    function removeOrder(id: string): void {
+    // Scrap an order: out of the log, its words into the archive, its
+    // pictures gone. False, and nothing done, when the archive can't be
+    // read (the words would be lost).
+    function removeOrder(id: string): bool {
         if (!changeable())
-            return;
+            return false;
         const gone = orders.find(o => o.id === id);
+        if (!gone)
+            return true;
+        const at = Math.max(Date.now(), (gone.changed || 0) + 1);
+        if (!ShiftArchive.put([Object.assign({}, gone, {
+                gone: at
+            })]))
+            return false;
         orders = orders.filter(o => o.id !== id);
-        if (gone)
-            scrapped = [...scrapped.filter(g => g.id !== id),
-                {
-                    id: id,
-                    at: Math.max(Date.now(), (gone.changed || 0) + 1)
-                }
-            ];
+        scrapped = [...scrapped.filter(g => g.id !== id),
+            {
+                id: id,
+                at: at
+            }
+        ];
         save();
-        for (const name of gone?.shots ?? [])
+        for (const name of gone.shots ?? [])
             dropFile(name);
+        return true;
     }
 
     // ---- an order's pictures ---------------------------------------------
@@ -663,6 +679,7 @@ Singleton {
         side = "orders";
         page = todayKey();
         leaf = "orders";
+        ShiftArchive.up = false;
         // (over the darkroom: floated if it is tiled)
         Windows.summon("shiftlog", false, true);
     }
@@ -795,6 +812,9 @@ Singleton {
     // tab `tab` if one is given ("log" for a day's notes); a window opening
     // anew without one is on WORK ORDERS, one open already stays where it is.
     function show(k: string, tab = ""): void {
+        // (asked for a page of its own: the archive's off it)
+        if (k || tab)
+            ShiftArchive.up = false;
         if (/^\d{4}-\d\d-\d\d$/.test(k ?? ""))
             page = k;
         if (tab !== "")
@@ -803,6 +823,12 @@ Singleton {
             leaf = "orders";
         // (through its keeper: open elsewhere, it comes to you)
         Windows.summon("shiftlog", false);
+    }
+
+    // the window with the archive's page over it
+    function showArchive(): void {
+        show("");
+        ShiftArchive.up = true;
     }
 
     // back after a restart of the shell (ShellApp.resumes)
@@ -1111,6 +1137,12 @@ Singleton {
         if (!sameSet(merged, here)) {
             const kept = new Set(merged.orders.map(o => o.id));
             const dropped = orders.filter(o => !kept.has(o.id));
+            // (scrapped on another machine: into this one's archive too)
+            const goneAt = new Map(merged.scrapped.map(g => [g.id, g.at]));
+            if (!ShiftArchive.put(dropped.map(o => Object.assign({}, o, {
+                    gone: goneAt.get(o.id) ?? 0
+                }))))
+                return void syncEnd("refused", ShiftArchive.refusal);
             orders = merged.orders;
             scrapped = merged.scrapped;
             save();
@@ -1473,7 +1505,7 @@ Singleton {
             });
             return `${root.priorities.find(x => x.key === p).name}: ${found.order.title}`;
         }
-        // an open order gone for good
+        // an open order out of the log for good: its words go to the archive
         function scrap(which: string): string {
             const no = root.unread() || root.refused();
             if (no)
@@ -1481,8 +1513,18 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            root.removeOrder(found.order.id);
-            return "scrapped: " + found.order.title;
+            return root.removeOrder(found.order.id) ? "scrapped: " + found.order.title : ShiftArchive.refusal;
+        }
+        // the window with the archive over it: every scrapped order's words
+        // as a page to read, newest first, by day
+        function archive(): void {
+            root.showArchive();
+        }
+        // the orders of a file into the archive, but for those still in the
+        // log: an older copy of shiftlog.json, or another machine's
+        // shiftlog-archive.json (a full path; the file is only read)
+        function takeIn(file: string): string {
+            return root.unread() || ShiftArchive.takeIn(file);
         }
         // a picture file (png, jpg, webp, gif) onto an open order
         function attach(which: string, file: string): string {

@@ -45,8 +45,8 @@ import qs.modules.settings
 //     box over the cards (Enter, or the HANG key beside it, lit once
 //     there is a title), with the description box under it
 //     (Ctrl+Enter there hangs it too; Tab goes between them). CLEAR TAG closes one and stamps
-//     when; a cleared card can be hung again, or held to scrap it for
-//     good, and its REPORT key opens what was done and how long it hung
+//     when; a cleared card can be hung again, or held to scrap it (its
+//     words go to the archive), and its REPORT key opens what was done and how long it hung
 //     (from hung to cleared), with a pencil to write that summary. A hanging card has a small SCRAP of its own, held too, for
 //     one hung by mistake.
 // Over the cards, TAGS and OVERVIEW: the overview has every order as a
@@ -68,6 +68,9 @@ import qs.modules.settings
 // With shiftlog.sync set, the header's SYNC key carries the work orders
 // to and from that file in a git checkout (ShiftLog.sync), its legend
 // how the last sync went and why not under the title.
+//
+// The header's ARCHIVE key brings a page up over all of it: the words of
+// the orders scrapped (ArchiveSheet).
 //
 // It opens on WORK ORDERS, unless it was opened for a day (the LOG) or
 // the notes (ShiftLog.show).
@@ -350,6 +353,7 @@ Item {
             text: orderDesc.text,
             priority: priority,
             entry: entry.text,
+            archive: ShiftArchive.up,
             down: downAt.at
         };
         if (changing !== "")
@@ -416,6 +420,7 @@ Item {
             draftNote = String(n.text ?? "");
             editing = n.id;
         }
+        ShiftArchive.up = c.archive === true;
         downAt.go(Number(c.down));
     }
     ScrollBack {
@@ -433,6 +438,7 @@ Item {
     function reveal(): void {
         if (ShiftLog.sought === "")
             return;
+        ShiftArchive.up = false;
         // (the cards are on the WORK ORDERS tab; the keys on none of its
         // boxes, which the card may push out of view)
         if (!ordersUp) {
@@ -546,6 +552,7 @@ Item {
             ShiftLog.setSpent(timing, draftSpent);
         if (ShiftLog.pane === win) {
             ShiftLog.pane = null;
+            ShiftArchive.up = false;
             // (its light goes with the window: left on, it would turn the
             // next one from the log to its card)
             ShiftLog.sought = "";
@@ -625,7 +632,7 @@ Item {
                 width: page.width - Tokens.t(40)
                 // the keys sit beside the title when they fit, under it when
                 // the window is narrow or the text large; the height follows
-                readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.implicitWidth > width
+                readonly property bool stacked: titles.x + Math.max(titleTxt.implicitWidth, subTxt.implicitWidth) + Tokens.t(16) + nav.line > width
                 // (stacked, the titles are at the top: not read from titles.y,
                 // which follows this height while they are beside the keys,
                 // and made a binding loop as the two changed over)
@@ -676,9 +683,14 @@ Item {
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
-                Row {
+                // (under the title, as many lines as they need)
+                Flow {
                     id: nav
 
+                    // the keys' width all on one line
+                    readonly property real line: visibleChildren.reduce((w, k) => w + k.implicitWidth + spacing, -spacing)
+
+                    width: header.stacked ? parent.width - x : line
                     x: header.stacked ? titles.x : parent.width - width
                     y: header.stacked ? titles.y + titles.implicitHeight + Tokens.t(8) : (header.height - height) / 2
                     spacing: Tokens.t(8)
@@ -709,6 +721,17 @@ Item {
                         visible: Config.calendar.enabled
                         tone: Colours.hazard
                         onClicked: Agenda.show(ShiftLog.page)
+                    }
+                    // the orders scrapped, as a page to read over the log
+                    SetButton {
+                        objectName: "shiftArchive"
+                        glyph: "inventory_2"
+                        text: "ARCHIVE"
+                        tip: "Read the work orders scrapped from the log"
+                        onClicked: {
+                            Sounds.play("tab");
+                            ShiftArchive.up = true;
+                        }
                     }
                     // the orders carried to and from shiftlog.sync's file; the
                     // key's legend is how the last sync went
@@ -1596,6 +1619,23 @@ Item {
 
         focus: true
         Keys.onEscapePressed: win.dismissed()
+    }
+
+    // the archive, over the log
+    Loader {
+        anchors.fill: parent
+        z: 10
+        active: ShiftArchive.up
+        // (the field that had the keys went with it)
+        onActiveChanged: if (!active)
+            still.forceActiveFocus()
+
+        sourceComponent: ArchiveSheet {
+            onClosed: {
+                Sounds.play("tab");
+                ShiftArchive.up = false;
+            }
+        }
     }
 
     // A row of the rack (WorkOrderRows): a group's heading (an urgency's

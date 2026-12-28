@@ -1607,7 +1607,7 @@ What each shows again:
 | Settings | the section, the page, the search and how far down |
 | Graphing calculator | its sheet and view (in `grapher.json` as ever) |
 | Shift calendar | the day, and an entry being written |
-| Shift log | the page, its tab, the rack's tab and search, the order being changed or summed up or its time being written, the log's entry being changed, what was typed and not hung or logged, and how far down |
+| Shift log | the page, its tab, the rack's tab and search, the archive if it was up, the order being changed or summed up or its time being written, the log's entry being changed, what was typed and not hung or logged, and how far down |
 | Alarm history | the book, its filters and the entry read |
 | Processes | the order, the tree, the search and the process picked, if it still runs |
 | Effluent monitor | the tab, the order, the filters and what was picked |
@@ -2275,7 +2275,8 @@ ringing.
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
   today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
   search <words> | clear <which> | done <which> <summary> | summary
-  <which> <text> | spent <which> <time> | report <which> | sync | synced`, `:log <text>` and `:wo <text>` in the
+  <which> <text> | spent <which> <time> | report <which> | archive |
+  takeIn <file> | sync | synced`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
@@ -2445,7 +2446,8 @@ ringing.
   the ID. Tab goes round the three fields. A card with a time shows it
   beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
-  by mistake: it is gone for good, pictures and all. From a terminal:
+  by mistake: it is out of the log for good, its pictures gone and its
+  words in the [archive](#shift-log-archive). From a terminal:
   `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
   (`""` takes the description off), `shiftlog estimate <which> <time>`
   (`""` takes the time off), `shiftlog priority <which> low |
@@ -2455,6 +2457,32 @@ ringing.
   Each card shows its **ID** after when it was hung: a click copies it,
   to paste wherever the order is to be named (`shiftlog clear <id>` and
   the commands above, or a message to Claude).
+
+  <a id="shift-log-archive"></a>**The archive:** scrapping a tag, cleared
+  or hanging, takes it off the log, which then has less to carry, and its
+  words go to the archive. The **ARCHIVE** key in the window's header (`shiftlog
+  archive` from a terminal) brings them up over the log as a page to
+  read, not as tags: newest first, under a heading for the day each was
+  cleared (or scrapped, for one that was still hanging), with its title,
+  its times and ID in one line, its description, and what was done beside
+  a teal rule, both laid out as Markdown. The line at the top searches:
+  the orders stay that have every word typed in the title, the
+  description, the summary or the ID. Up, Down, Page Up and Page Down
+  scroll while you type there; Escape empties it, and Escape again (or
+  **BACK**, or a click beside the page) puts the page away. An order's
+  copy key takes it as Markdown.
+  Its pictures are not kept; the page says how many there were.
+  The archive is a file of its own,
+  `$XDG_STATE_HOME/criticality/shiftlog-archive.json`, read only while
+  the page is up and for the moment an order goes in. While it can't be
+  read, scrapping is refused, since the words would be lost. Each machine
+  has its own: SYNC does not carry it, but an order it takes away here
+  because it was scrapped elsewhere goes into this one too, so all that
+  is missing is what was hung and scrapped elsewhere between two syncs.
+  `shiftlog takeIn <file>` reads those in from the other machine's
+  archive file, or the orders of an older copy of `shiftlog.json`: the
+  ones still in the log are left out, none is put in twice (the newer
+  version stays), and the file is only read.
 
   **Searching the orders:** `:wo --search fan door` (or `:wo -s …`) in the
   launcher lists the open orders whose title or description holds every
@@ -2503,7 +2531,8 @@ ringing.
   lists an order's pictures. On a card a click opens a picture; the mark
   in its corner, held, takes it off. The pictures are copies, kept in
   `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
-  `shots`; they go when the order is scrapped. A dot on the clock panel's month
+  `shots`; they go when the order is scrapped (its words are kept in the
+  archive). A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. In the
   shift calendar the picked day's notes are listed under its entries
   (SHIFT LOG), and a click on one opens the log on that day. Kept in
@@ -2546,7 +2575,7 @@ ringing.
     in the log's own format with its keys in a fixed order, so a diff
     shows only what changed (whatever else that file holds, a dated log
     copied in by hand, is kept as it was; the dated log and the notes
-    page are not synced);
+    page are not synced, nor is the [archive](#shift-log-archive));
   - commits that file alone, `shift log: sync from <hostname>` (what
     else was staged stays staged), and pushes it. It pushes only its own
     commits: with a commit of yours not pushed yet on that branch it
@@ -7365,6 +7394,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_day_at_a_glance` | a mark for each note, order hung or cleared and trip of the day on show, at its time in its lane, with the counts; the one under the pointer named; a press brings the note into view, lit, or opens the order's card or the alarm history; the present time's line today only; another day's orders and trips as lines |
 | `check_journal.check_shift_log_box_shares_the_follow` | one `journalctl` for the shift log's box and the journal window, running only while one of them is seen (not on another tab or day, hidden, or with the screens off), every line once in each; the window's filter and hold leave the box alone |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
+| `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

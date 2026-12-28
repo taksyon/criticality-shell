@@ -233,7 +233,8 @@ flicker of bad signal before they lock on.
   the work took; a page a day, over a 24 hour strip of its notes, orders
   and alarms and the system journal live
   ([manual](docs/manual.md#the-day-at-a-glance)), and a notes page rendered
-  as Markdown. A SYNC key carries the
+  as Markdown. Scrapped orders are kept as an archive to read and search
+  ([manual](docs/manual.md#shift-log-archive)). A SYNC key carries the
   orders between machines through a file in a git repo you keep
   ([manual](docs/manual.md#shift-log-sync)).
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the

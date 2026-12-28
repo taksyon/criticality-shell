@@ -307,11 +307,18 @@ def check_sync_carries_a_scrap(rig):
 
     # B still has it hanging: the scrap is newer, so it goes here too and
     # is not brought back to the remote
+    # (one shell plays both machines: A's archive is not B's)
+    rig.wait_for(lambda: rig.read_state("shiftlog-archive.json") is not None, what="A's archive")
+    os.remove(rig.state_path("shiftlog-archive.json"))
     _machine(rig, w["b"], b)
     said = _sync(rig)
     assert said == "SYNCED", said
     b = _saved(rig)
     assert _ids(b) == ["s2"] and [g["id"] for g in b["scrapped"]] == ["s1"], b
+    # its words are in this machine's archive too, once, and in no synced file
+    kept = lambda: [o["title"] for o in (rig.read_state("shiftlog-archive.json") or {}).get("orders", []) if o["id"] == "s1"]  # noqa: E731
+    rig.wait_for(lambda: kept() == ["hung by mistake"], what="the archive's file")
+    assert "hung by mistake" not in json.dumps(_remote(rig, w))
     assert _ids(_remote(rig, w)) == ["s2"]
 
 
