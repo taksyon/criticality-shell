@@ -559,3 +559,78 @@ def check_git_console_reads_are_kept_out_of_submodules():
         assert word in runner, word
     assert '"--ignore-submodules=all"' in src and '"--ignore-submodules=all"' in runner
     assert "GitTrust.ask(" in src
+
+
+def check_git_console_in_a_narrow_tile(rig):
+    """In a tile a third of the screen wide, at the text sizes 1 and 1.35:
+    the page keys stand under the name, side by side and whole, the row of
+    the repository ends inside the window, and the list and what is picked
+    in it take turns, with BACK between them. (They kept their size and ran
+    over the name and off the side.) Wide again, both stand side by side."""
+    import check_apps as apps
+    top = _make_repo(rig, "narrow")
+    with open(os.path.join(top, "core.txt"), "w") as f:
+        f.write("rods out\n")
+    _git(top, "branch", "fix/a")
+    find = "root.find(%s, '%s', '%s')"
+    span = "(i => i === null ? null : [i.mapToItem(%s, 0, 0).x, i.mapToItem(%s, i.width, 0).x, i.mapToItem(%s, 0, i.height).y])(%s)"
+
+    def at(pane, prop, value):
+        return rig.probe(span % (pane, pane, pane, find % (pane, prop, value)))
+
+    rig.ipc("gitconsole", "open", top)
+    try:
+        rig.wait_probe("GitConsole.repo", top, 20)
+        _settled(rig)
+        for scale in (1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Tokens.font.scale", scale, 15)
+            pane = apps._made(rig, "narrowGit", "gitconsole", 340, "GitConsolePane")
+            wide = rig.wait_for(lambda: rig.probe("%s.width" % pane) or None, 5, what="the pane")
+            rig.settle(0.8)
+            keys = [at(pane, "text", t) for t in ("CHANGES", "BRANCHES", "HISTORY")]
+            name = at(pane, "text", "CONFIGURATION CONTROL")
+            assert all(k for k in keys) and name, (scale, keys, name)
+            assert all(a[1] <= b[0] for a, b in zip(keys, keys[1:])), ("the page keys lie over each other", scale, keys)
+            assert keys[0][0] >= 0 and keys[-1][1] <= wide, ("the page keys run off the side", scale, keys, wide)
+            assert min(k[2] for k in keys) > name[2], ("the page keys lie on the name", scale, keys, name)
+            opens = at(pane, "text", "OPEN")
+            assert opens[1] <= wide, (scale, opens, wide)
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("git-narrow-changes-%s" % scale)
+            # the list alone, then the file picked in its place, and back
+            assert at(pane, "objectName", "gitChanges") and at(pane, "objectName", "gitDiffBay") is None
+            rig.probe("GitConsole.choose('core.txt', 'unstaged')")
+            rig.probe("(%s.deep = true)" % pane)
+            rig.wait_probe("GitConsole.diff.includes('+rods out')", True)
+            rig.settle(0.4)
+            assert at(pane, "objectName", "gitChanges") is None
+            bay = at(pane, "objectName", "gitDiffBay")
+            assert bay[0] >= 0 and bay[1] <= wide, (scale, bay, wide)
+            drop = at(pane, "text", "DISCARD CHANGES")
+            assert drop and drop[1] <= wide, (scale, drop, wide)
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("git-narrow-diff-%s" % scale)
+            rig.probe(find % (pane, "objectName", "gitBack") + ".clicked()")
+            assert at(pane, "objectName", "gitChanges")
+            rig.probe("(p => { p.page = 'branches'; p.pickedBranch = 'fix/a'; p.deep = true; return true; })(%s)" % pane)
+            rig.settle(0.4)
+            for what in ("SWITCH", "DELETE BRANCH", "CREATE"):
+                end = at(pane, "text", what)
+                assert end and 0 <= end[0] and end[1] <= wide, (scale, what, end, wide)
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("git-narrow-branch-%s" % scale)
+            apps._unmake(rig, "narrowGit")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Tokens.font.scale", 1, 15)
+        pane = apps._made(rig, "wideGit", "gitconsole", 900, "GitConsolePane")
+        rig.settle(0.8)
+        left, right = at(pane, "objectName", "gitChanges"), at(pane, "objectName", "gitDiffBay")
+        assert left and right and left[1] <= right[0], (left, right)
+        assert at(pane, "objectName", "gitBack") is None
+    finally:
+        for name in ("narrowGit", "wideGit"):
+            apps._unmake(rig, name)
+        rig.ipc("gitconsole", "close")
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)

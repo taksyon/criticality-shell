@@ -33,6 +33,14 @@ Item {
 
     // "changes", "branches" or "history"
     property string page: "changes"
+    // A narrow window (a tile): the page keys go under the name, sharing the
+    // width; and where the two bays do not fit side by side, one is shown
+    // at a time: the list, and over it what is picked in it (`deep`), with
+    // a key back to the list.
+    readonly property bool narrow: width < Tokens.t(830)
+    readonly property bool single: width < Tokens.t(700)
+    property bool deep: false
+    onPageChanged: deep = false
     // the branch picked in BRANCHES
     property string pickedBranch: ""
     readonly property var picked: GitConsole.branches.find(b => b.name === pickedBranch) ?? null
@@ -172,22 +180,27 @@ Item {
             x: Tokens.t(20)
             y: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            height: Tokens.t(44) + (pane.narrow ? Tokens.t(10) + tabs.height : 0)
 
             Rectangle {
                 width: Tokens.t(4)
-                height: parent.height
+                height: Tokens.t(44)
                 color: GitConsole.error ? Colours.hazard : GitConsole.busy ? Colours.uranium : Colours.coolant
             }
             Column {
                 x: Tokens.t(14)
-                width: tabs.x - x - Tokens.t(16)
-                anchors.verticalCenter: parent.verticalCenter
+                y: Math.round((Tokens.t(44) - height) / 2)
+                width: (pane.narrow ? refresh.x : tabs.x) - x - Tokens.t(16)
                 spacing: Tokens.t(3)
 
                 Txt {
+                    width: parent.width
                     text: "CONFIGURATION CONTROL"
+                    elide: Text.ElideRight
                     color: Colours.bright
+                    // (smaller in a narrow window before it is cut)
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: Tokens.font.small
                     font.pixelSize: Tokens.font.large
                     font.weight: Font.Bold
                     font.letterSpacing: Tokens.font.trackingWide
@@ -204,9 +217,12 @@ Item {
             Row {
                 id: tabs
 
-                anchors.right: refresh.left
-                anchors.rightMargin: Tokens.t(18)
-                anchors.verticalCenter: parent.verticalCenter
+                // (side by side with the name, or a line of their own that
+                // they share out)
+                readonly property real each: pane.narrow ? Math.floor((header.width - spacing * 2) / 3) : Tokens.t(108)
+
+                x: pane.narrow ? 0 : refresh.x - Tokens.t(18) - width
+                y: pane.narrow ? Tokens.t(54) : Math.round((Tokens.t(44) - height) / 2)
                 spacing: Tokens.t(6)
 
                 Repeater {
@@ -215,7 +231,7 @@ Item {
                     Key {
                         required property var modelData
 
-                        width: Tokens.t(108)
+                        width: tabs.each
                         height: Tokens.t(36)
                         text: modelData[1]
                         latch: true
@@ -233,10 +249,11 @@ Item {
                 id: refresh
 
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: Tokens.t(96)
+                y: Math.round((Tokens.t(44) - height) / 2)
+                width: pane.narrow ? Tokens.t(40) : Tokens.t(96)
                 height: Tokens.t(36)
-                text: "REFRESH"
+                text: pane.narrow ? "" : "REFRESH"
+                icon: pane.narrow ? "refresh" : ""
                 led: true
                 lit: GitConsole.busy
                 lamp: Colours.ion
@@ -261,6 +278,7 @@ Item {
             Txt {
                 id: folderLegend
 
+                visible: !pane.narrow
                 anchors.verticalCenter: parent.verticalCenter
                 text: "REPOSITORY"
                 label: true
@@ -269,9 +287,9 @@ Item {
             SetField {
                 id: folder
 
-                x: folderLegend.width + Tokens.t(10)
+                x: pane.narrow ? 0 : folderLegend.width + Tokens.t(10)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(Tokens.t(460), parent.width * 0.4)
+                width: Math.min(Tokens.t(460), pane.narrow ? parent.width - browseKey.width - openKey.width - Tokens.t(12) : parent.width * 0.4)
                 height: Tokens.t(28)
                 scratch: true
                 hint: "a folder in a repository: ~/Dev/project"
@@ -383,7 +401,28 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Tokens.t(16)
             width: parent.width - Tokens.t(40)
-            readonly property real leftWidth: Math.max(Tokens.t(340), width * 0.4)
+            readonly property real leftWidth: pane.single ? width : Math.max(Tokens.t(340), width * 0.4)
+            // what is picked: beside the list, or in its place under the
+            // key back to it
+            readonly property bool listShown: !pane.single || !pane.deep
+            readonly property bool pickShown: !pane.single || pane.deep
+            readonly property real pickX: pane.single ? 0 : leftWidth + Tokens.t(12)
+            readonly property real pickY: pane.single ? backKey.height + Tokens.t(10) : 0
+
+            Key {
+                id: backKey
+
+                objectName: "gitBack"
+                visible: pane.single && pane.deep
+                width: Tokens.t(110)
+                height: Tokens.t(30)
+                icon: "arrow_back"
+                text: "BACK"
+                onClicked: {
+                    Sounds.play("tab");
+                    pane.deep = false;
+                }
+            }
 
             // ---- CHANGES -------------------------------------------------
             Item {
@@ -393,6 +432,7 @@ Item {
                 Bay {
                     id: changesBay
 
+                    visible: body.listShown
                     width: body.leftWidth
                     height: parent.height - commitBay.height - Tokens.t(12)
                     legend: "CHANGES"
@@ -476,6 +516,7 @@ Item {
                                 onClicked: {
                                     Sounds.play("tab");
                                     GitConsole.choose(row.modelData.path, row.modelData.area);
+                                    pane.deep = true;
                                 }
                             }
                             Txt {
@@ -538,6 +579,7 @@ Item {
                     id: commitBay
 
                     objectName: "gitCommitBay"
+                    visible: body.listShown
                     anchors.bottom: parent.bottom
                     width: body.leftWidth
                     // (gives way in a short window, down to two lines of
@@ -633,10 +675,12 @@ Item {
                 Bay {
                     id: diffBay
 
-                    anchors.left: changesBay.right
-                    anchors.leftMargin: Tokens.t(12)
-                    anchors.right: parent.right
-                    height: parent.height - (discard.visible ? discard.height + Tokens.t(10) : 0)
+                    objectName: "gitDiffBay"
+                    visible: body.pickShown
+                    x: body.pickX
+                    y: body.pickY
+                    width: parent.width - x
+                    height: parent.height - y - (discard.wanted ? discard.height + Tokens.t(10) : 0)
                     legend: GitConsole.chosenPath === "" ? "DIFF" : "DIFF  ·  " + (GitConsole.chosenArea === "staged" ? "STAGED" : GitConsole.chosenArea === "untracked" ? "UNTRACKED" : "NOT STAGED")
                     note: GitConsole.chosenPath
 
@@ -649,6 +693,9 @@ Item {
                     Txt {
                         anchors.centerIn: parent
                         visible: GitConsole.diff === ""
+                        width: Math.min(implicitWidth, parent.width - Tokens.t(16))
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
                         text: GitConsole.chosenPath === "" ? "PICK A FILE TO SEE ITS DIFF" : "NO TEXT DIFFERENCE"
                         label: true
                         color: Colours.label
@@ -659,9 +706,11 @@ Item {
 
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    width: Tokens.t(400)
+                    width: Math.min(Tokens.t(400), diffBay.width)
                     height: Tokens.t(48)
-                    visible: GitConsole.chosenArea === "unstaged" && GitConsole.unstaged.some(f => f.path === GitConsole.chosenPath && f.code !== "U")
+                    readonly property bool wanted: GitConsole.chosenArea === "unstaged" && GitConsole.unstaged.some(f => f.path === GitConsole.chosenPath && f.code !== "U")
+
+                    visible: wanted && body.pickShown
                     label: "DISCARD CHANGES"
                     detail: "HOLD TO PUT THE FILE BACK"
                     icon: "undo"
@@ -678,10 +727,28 @@ Item {
                 Bay {
                     id: branchBay
 
+                    visible: body.listShown
                     width: body.leftWidth
                     height: parent.height
                     legend: "BRANCHES"
                     note: GitConsole.branches.length + " LOCAL"
+
+                    // (its form is beside the list where there is room)
+                    Key {
+                        objectName: "gitNewBranch"
+                        visible: pane.single
+                        anchors.right: parent.right
+                        y: -Tokens.t(24)
+                        width: Tokens.t(110)
+                        height: Tokens.t(22)
+                        text: "NEW BRANCH"
+                        fontSize: Tokens.font.tiny
+                        onClicked: {
+                            Sounds.play("tab");
+                            pane.pickedBranch = "";
+                            pane.deep = true;
+                        }
+                    }
 
                     ListView {
                         id: branchList
@@ -752,6 +819,7 @@ Item {
                                 onClicked: {
                                     Sounds.play("tab");
                                     pane.pickedBranch = brow.modelData.name;
+                                    pane.deep = true;
                                 }
                                 onDoubleClicked: GitConsole.switchTo(brow.modelData.name)
                             }
@@ -764,10 +832,11 @@ Item {
                     id: branchPage
 
                     objectName: "gitBranchPage"
-                    anchors.left: branchBay.right
-                    anchors.leftMargin: Tokens.t(20)
-                    anchors.right: parent.right
-                    height: parent.height
+                    visible: body.pickShown
+                    x: body.pickX + (pane.single ? 0 : Tokens.t(8))
+                    y: body.pickY
+                    width: parent.width - x
+                    height: parent.height - y
                     contentWidth: width
                     contentHeight: branchDetail.height
                     clip: true
@@ -804,7 +873,9 @@ Item {
                             color: pane.picked && pane.picked.current ? Colours.coolant : Colours.label
                             font.pixelSize: Tokens.font.tiny
                         }
-                        Row {
+                        // (one under the other where there is no room beside)
+                        Flow {
+                            width: parent.width
                             spacing: Tokens.t(10)
                             visible: pane.picked !== null && !pane.picked.current
 
@@ -824,7 +895,7 @@ Item {
 
                                 objectName: "gitDeleteBranch"
                                 // (narrows rather than run out of the column)
-                                width: Math.min(Tokens.t(380), branchDetail.width - Tokens.t(130))
+                                width: Math.min(Tokens.t(380), branchDetail.width - (pane.single ? 0 : Tokens.t(130)))
                                 height: Tokens.t(48)
                                 label: "DELETE BRANCH"
                                 detail: "HOLD: ONLY IF MERGED"
@@ -849,7 +920,7 @@ Item {
                             SetField {
                                 id: newBranch
 
-                                width: Tokens.t(300)
+                                width: Math.min(Tokens.t(300), branchDetail.width - createKey.width - Tokens.t(6))
                                 height: Tokens.t(30)
                                 scratch: true
                                 hint: "name: fix/the-thing"
@@ -881,6 +952,7 @@ Item {
                 Bay {
                     id: logBay
 
+                    visible: body.listShown
                     width: body.leftWidth
                     height: parent.height
                     legend: "HISTORY"
@@ -944,6 +1016,7 @@ Item {
                                 onClicked: {
                                     Sounds.play("tab");
                                     GitConsole.chooseCommit(crow.modelData.hash);
+                                    pane.deep = true;
                                 }
                             }
                         }
@@ -960,9 +1033,10 @@ Item {
                 Bay {
                     id: filesBay
 
-                    anchors.left: logBay.right
-                    anchors.leftMargin: Tokens.t(12)
-                    anchors.right: parent.right
+                    visible: body.pickShown
+                    x: body.pickX
+                    y: body.pickY
+                    width: parent.width - x
                     height: Math.min(parent.height * 0.3, Tokens.t(40) + GitConsole.commitFiles.length * Tokens.t(22))
                     legend: "FILES"
                     note: GitConsole.chosenCommit === "" ? "" : GitConsole.commitFiles.length + " IN " + GitConsole.chosenCommit.slice(0, 10)
@@ -1012,6 +1086,7 @@ Item {
                     }
                 }
                 Bay {
+                    visible: body.pickShown
                     anchors.left: filesBay.left
                     anchors.right: parent.right
                     anchors.top: filesBay.bottom
@@ -1026,6 +1101,9 @@ Item {
                     Txt {
                         anchors.centerIn: parent
                         visible: GitConsole.commitDiff === ""
+                        width: Math.min(implicitWidth, parent.width - Tokens.t(16))
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
                         text: GitConsole.chosenCommit === "" ? "PICK A COMMIT TO SEE WHAT IT CHANGED" : "READING…"
                         label: true
                         color: Colours.label

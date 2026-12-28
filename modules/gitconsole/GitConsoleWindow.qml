@@ -12,7 +12,7 @@ AppWindow {
 
     app: "gitconsole"
     shows: pane
-    minimumSize: Qt.size(Tokens.t(900), Tokens.t(380))
+    minimumSize: Qt.size(Tokens.t(340), Tokens.t(380))
 
     GitConsolePane {
         id: pane
