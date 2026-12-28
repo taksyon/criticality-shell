@@ -84,94 +84,14 @@ void PortCalibration::go(const QString &step)
 
 // ---- what is plugged in ----------------------------------------------------
 
-// the ids of all that is on now, on the machine's own ports: a hub plugged
-// in is one thing on one port, whatever is on it
 QSet<QString> PortCalibration::occupied(const QStringList &internal) const
 {
-    QSet<QString> out;
-    if (!m_ports)
-        return out;
-    const Scan &s = m_ports->scan();
-    for (const Half &h : s.halves) {
-        if (h.occupied && !insideHub(h, internal) && onMachine(s, h, internal) && !onDock(s, h, m_ports->userLayout()))
-            out << h.id;
-    }
-    for (const TypeC &t : s.typecs) {
-        if (t.partner)
-            out << t.id;
-    }
-    for (const Jack &j : s.jacks) {
-        if (j.on)
-            out << j.id;
-    }
-    for (const Video &v : s.videos) {
-        if (v.on && v.typec.isEmpty())
-            out << v.id;
-    }
-    for (const Net &n : s.nets) {
-        if (n.on)
-            out << n.id;
-    }
-    for (const CardSlot &c : s.cards) {
-        if (c.on)
-            out << c.id;
-    }
-    for (const Mains &m : s.mains) {
-        if (m.on)
-            out << m.id;
-    }
-    return out;
+    return m_ports ? portmap::occupied(m_ports->scan(), internal, m_ports->userLayout()) : QSet<QString>();
 }
 
-PortCalibration::New PortCalibration::whatCame() const
+Plug PortCalibration::whatCame() const
 {
-    New n;
-    const QSet<QString> now = occupied(m_internal) - m_base;
-    if (now.isEmpty() || !m_ports)
-        return n;
-    const Scan &s = m_ports->scan();
-    int two = 0, three = 0, c = 0, jack = 0, net = 0, card = 0, video = 0, mains = 0;
-    const auto take = [&](const QString &id, QString SavedPort::*field, int &count) {
-        if (now.contains(id)) {
-            n.ids.*field = id;
-            ++count;
-        }
-    };
-    for (const Half &h : s.halves)
-        take(h.id, h.side == 2 ? &SavedPort::usb2 : &SavedPort::usb3, h.side == 2 ? two : three);
-    for (const TypeC &t : s.typecs)
-        take(t.id, &SavedPort::typec, c);
-    for (const Jack &j : s.jacks)
-        take(j.id, &SavedPort::jack, jack);
-    for (const Net &e : s.nets)
-        take(e.id, &SavedPort::net, net);
-    for (const CardSlot &k : s.cards)
-        take(k.id, &SavedPort::sd, card);
-    for (const Video &v : s.videos)
-        take(v.id, &SavedPort::video, video);
-    for (const Mains &m : s.mains)
-        take(m.id, &SavedPort::power, mains);
-
-    // Two of a kind are two things. So are two halves the firmware pairs
-    // with others.
-    n.several = two > 1 || three > 1 || c > 1 || jack > 1 || net > 1 || card > 1;
-    const Half *a = s.half(n.ids.usb2);
-    const Half *b = s.half(n.ids.usb3);
-    if (a && b && ((!a->peer.isEmpty() && a->peer != b->id) || (!b->peer.isEmpty() && b->peer != a->id)))
-        n.several = true;
-    // one thing on USB, on the jack, on the network or in the card slot; a
-    // picture and power may come over the same USB-C as the rest
-    const bool usb = two || three || c;
-    if (int(usb) + int(jack > 0) + int(net > 0) + int(card > 0) > 1)
-        n.several = true;
-    if (usb) {
-        n.ids.video.clear();
-        n.ids.power.clear();
-    } else if (video > 1 || (video && (jack || net || card || mains)) || (mains && (jack || net || card))) {
-        n.several = true;
-    }
-    n.any = !n.ids.ids().isEmpty();
-    return n;
+    return m_ports ? onePlug(m_ports->scan(), occupied(m_internal) - m_base) : Plug();
 }
 
 QStringList PortCalibration::stillPlugged() const
@@ -340,7 +260,7 @@ void PortCalibration::heard()
         }
     } else if (m_step == QLatin1String("place") && !m_manual && !m_single && !m_fromReview) {
         // a half that was slow to come, or came with a second try at it
-        const New n = whatCame();
+        const Plug n = whatCame();
         if (n.any && !n.several && (n.ids.shares(m_found) || n.ids.fits(m_found))) {
             const int other = holder(n.ids);
             if (other < 0 || other == m_replace)
@@ -364,7 +284,7 @@ void PortCalibration::settled()
 {
     if (m_step != QLatin1String("settle"))
         return;
-    const New n = whatCame();
+    const Plug n = whatCame();
     if (!n.any) {
         go(QStringLiteral("plug"));
         return;
@@ -386,7 +306,7 @@ int PortCalibration::holder(const SavedPort &p) const
     return -1;
 }
 
-void PortCalibration::look(const New &n)
+void PortCalibration::look(const Plug &n)
 {
     const Scan &s = m_ports->scan();
     m_found = n.ids;
@@ -418,17 +338,7 @@ void PortCalibration::look(const New &n)
         return;
     }
 
-    m_found.type = !n.ids.typec.isEmpty() ? QStringLiteral("usb-c")
-        : !n.ids.usb2.isEmpty() || !n.ids.usb3.isEmpty() ? QStringLiteral("usb-a")
-        : !n.ids.jack.isEmpty()                          ? QStringLiteral("audio")
-        : !n.ids.net.isEmpty()                           ? QStringLiteral("ethernet")
-        : !n.ids.sd.isEmpty()                            ? QStringLiteral("sd")
-        : !n.ids.power.isEmpty()                         ? QStringLiteral("power")
-                                                         : QStringLiteral("hdmi");
-    for (const Video &v : s.videos) {
-        if (v.id == n.ids.video)
-            m_found.type = v.type;
-    }
+    m_found.type = typeOfPlug(n.ids, s);
     // where a shipped layout or the firmware has it
     for (const Row &r : m_ports->resolved().rows) {
         if (r.port.side.isEmpty() || !r.port.shares(n.ids))

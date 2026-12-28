@@ -342,9 +342,9 @@ def check_usb_a_and_hdmi(rig):
         _back(rig)
 
 
-def check_a_desktop_is_a_list(rig):
-    """No laptop: the ports in a list with what is in them, no drawing and
-    no CALIBRATE."""
+def check_a_desktop_with_nothing_placed(rig):
+    """No laptop, and no drawing of one: the ports in a list with what is
+    in them and no made-up places, and a CALIBRATE that finds them."""
     try:
         m = Machine(rig, "desktop", chassis=3)
         m.bus(1, 2)
@@ -353,10 +353,11 @@ def check_a_desktop_is_a_list(rig):
         m.plug("1-2", "Rig Stick")
         got = m.on()
         assert got.laptop is False and len(got.all) == 2
+        assert {(p["side"], p["positionSource"], p["placed"]) for p in got.all} == {("", "none", False)}, got.all
         rig.ipc("hardware", "open")
         rig.wait_for(lambda: rig.spot("text", "USB-A 2  ·  Rig Stick  ·  USB 2, 480 Mb/s", top=PANE), 10, what="the stick's line")
         assert rig.probe("root.find(%s, 'objectName', 'portDiagram') === null" % PANE) is True
-        assert not rig.spot("text", "Calibrate", top=PANE)
+        assert rig.spot("text", "Calibrate", top=PANE)
     finally:
         _back(rig)
 

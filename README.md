@@ -346,9 +346,10 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#records-room-the-pdf-reader))
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do. Its port map
-  draws the laptop with a line to each socket and what is in it, on any
-  model: a short calibration finds where they are.
-  ([manual](docs/manual.md#port-map-where-the-laptops-ports-are))
+  draws the laptop, or the desktop's back and front, with a line to each
+  socket and what is in it, on any model: a short calibration finds where
+  they are, on a desktop with nothing it needs unplugged.
+  ([manual](docs/manual.md#port-map-where-the-ports-are))
 - **Parameter display**: a system monitor with a tab each for CPU, memory,
   GPU, disks, network, power and sensors: every figure the kernel gives, with
   its history. A sleeping GPU is left asleep.

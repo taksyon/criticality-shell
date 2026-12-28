@@ -6,6 +6,7 @@
 #include "portscan.h"
 
 #include <QList>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
@@ -31,6 +32,14 @@ struct Row {
     bool connected = false;
     QString device;
     QString speed;
+
+    // on a desktop (portdesk.h): the module it is on by its device, even
+    // where its place isn't known; and where it is on its face, 0 to 1 each
+    // way, and how far turned
+    QString owner;
+    double fx = 0.5;
+    double fy = 0.5;
+    int turn = 0;
 };
 
 // something the kernel has that can't be told to be, or be part of, a socket
@@ -60,6 +69,15 @@ struct Spot {
     bool orderKnown = true;
 };
 QList<Spot> spotsFromFirmware(const QList<Told> &ports);
+// a desktop's: a face, and one of nine parts of it
+struct FaceSpot {
+    bool good = false;
+    QString face;
+    double x = 0.5;
+    double y = 0.5;
+    bool orderKnown = true;
+};
+QList<FaceSpot> faceSpotsFromFirmware(const QList<Told> &ports);
 
 // Whether a hub is part of the machine: soldered in by the firmware's or
 // the kernel's word, or there with every socket empty.
@@ -69,7 +87,22 @@ bool onMachine(const Scan &s, const Half &h, const QStringList &internal);
 // whether a half came with a Thunderbolt dock
 bool onDock(const Scan &s, const Half &h, const Layout &user);
 
-Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped);
+// `desk`: no laptop: no USB-C of its own is taken to explain a screen's
+// socket, and one no screen was ever on may not be real
+Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool desk = false);
+
+// The ids of all that is on now, on the machine's own ports: a hub plugged
+// in is one thing on one port, whatever is on it.
+QSet<QString> occupied(const Scan &s, const QStringList &internal, const Layout &user);
+// what of it one plug would be: a port's ids
+struct Plug {
+    SavedPort ids;
+    bool any = false;
+    bool several = false; // more than one plug's
+};
+Plug onePlug(const Scan &s, const QSet<QString> &ids);
+// the kind of port it says it is
+QString typeOfPlug(const SavedPort &ids, const Scan &s, bool desk = false);
 
 // which half of a USB port isn't known, so that what is on it won't show
 // here: "usb2", "usb3", "both", or "" (all known, or no USB port)

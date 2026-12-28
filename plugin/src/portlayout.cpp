@@ -25,16 +25,6 @@ constexpr qint64 LayoutMostBytes = 256 * 1024;
 constexpr int LayoutMostPorts = 64;
 constexpr int LayoutMostIds = 256;
 
-// the ids by the name each has in the file
-const QList<std::pair<QString, QString SavedPort::*>> &idFields()
-{
-    static const QList<std::pair<QString, QString SavedPort::*>> fields{
-        {QStringLiteral("usb2"), &SavedPort::usb2},   {QStringLiteral("usb3"), &SavedPort::usb3}, {QStringLiteral("typec"), &SavedPort::typec},
-        {QStringLiteral("jack"), &SavedPort::jack},   {QStringLiteral("video"), &SavedPort::video}, {QStringLiteral("net"), &SavedPort::net},
-        {QStringLiteral("sd"), &SavedPort::sd},       {QStringLiteral("power"), &SavedPort::power}};
-    return fields;
-}
-
 QStringList idList(const QJsonValue &v)
 {
     QStringList out;
@@ -95,6 +85,15 @@ QString readPorts(const QJsonObject &o, Layout &out)
 
 } // namespace
 
+const QList<std::pair<QString, QString SavedPort::*>> &idFields()
+{
+    static const QList<std::pair<QString, QString SavedPort::*>> fields{
+        {QStringLiteral("usb2"), &SavedPort::usb2},   {QStringLiteral("usb3"), &SavedPort::usb3}, {QStringLiteral("typec"), &SavedPort::typec},
+        {QStringLiteral("jack"), &SavedPort::jack},   {QStringLiteral("video"), &SavedPort::video}, {QStringLiteral("net"), &SavedPort::net},
+        {QStringLiteral("sd"), &SavedPort::sd},       {QStringLiteral("power"), &SavedPort::power}};
+    return fields;
+}
+
 QStringList SavedPort::ids() const
 {
     QStringList out;
@@ -139,6 +138,13 @@ const QStringList &portTypes()
     return types;
 }
 
+const QStringList &deskTypes()
+{
+    static const QStringList types = portTypes()
+        + QStringList{QStringLiteral("dvi"), QStringLiteral("vga"), QStringLiteral("ps2"), QStringLiteral("serial"), QStringLiteral("optical")};
+    return types;
+}
+
 const QStringList &portSides()
 {
     static const QStringList sides{QStringLiteral("left"), QStringLiteral("right"), QStringLiteral("back"), QStringLiteral("front")};
@@ -150,13 +156,19 @@ QString knownType(const QString &s)
     return portTypes().contains(s) ? s : QString();
 }
 
-QString plainLabel(const QString &type, const QString &side, const QStringList &taken)
+QString typeName(const QString &type)
 {
     static const QStringList names{QStringLiteral("USB-A"),       QStringLiteral("USB-C"),    QStringLiteral("Headphones"), QStringLiteral("HDMI"),
                                    QStringLiteral("DisplayPort"), QStringLiteral("Ethernet"), QStringLiteral("SD card"),    QStringLiteral("Power"),
-                                   QStringLiteral("Port")};
-    const qsizetype i = portTypes().indexOf(type);
-    const QString name = i < 0 ? names.last() : names.at(i);
+                                   QStringLiteral("Port"),        QStringLiteral("DVI"),      QStringLiteral("VGA"),        QStringLiteral("PS/2"),
+                                   QStringLiteral("Serial"),      QStringLiteral("Optical audio")};
+    const qsizetype i = deskTypes().indexOf(type);
+    return i < 0 ? QStringLiteral("Port") : names.at(i);
+}
+
+QString plainLabel(const QString &type, const QString &side, const QStringList &taken)
+{
+    const QString name = typeName(type);
     const QString base = side.isEmpty() ? name : side.left(1).toUpper() + side.mid(1) + QLatin1Char(' ') + name;
     QString out = base;
     for (int n = 2; taken.contains(out); ++n)

@@ -383,11 +383,18 @@ COMMANDS
     ports dump                  the machine's ports as the kernel, the
                                 firmware and the layouts give them, as
                                 text
+    ports view <how>            draw the machine as laptop, tower or
+                                compact (a small box), or auto: as its
+                                firmware says it is built
     ports calibrate             open the port map and start placing the
                                 ports
     ports exportTo <path>       write the calibrated layout to a file or
                                 a directory (a whole path), to share
                                 with others who have this model
+    ports exportPart <part> <path>
+                                the same for one part of a desktop
+                                (board, card-1, as dump names them), for
+                                others who have that part
     sysmon toggle               the parameter display: the system
                                 monitor, a tab a kind of hardware
     sysmon open <tab>           open it on a tab: overview, cpu, memory,

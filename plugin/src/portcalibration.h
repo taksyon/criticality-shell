@@ -110,17 +110,12 @@ private:
         portmap::SavedPort port;
         bool fresh = false;
     };
-    struct New {
-        portmap::SavedPort ids;
-        bool any = false;
-        bool several = false;
-    };
     void go(const QString &step);
     void heard();
     void settled();
     QSet<QString> occupied(const QStringList &internal) const;
-    New whatCame() const;
-    void look(const New &n);
+    portmap::Plug whatCame() const;
+    void look(const portmap::Plug &n);
     void store(portmap::SavedPort p);
     void after();
     int holder(const portmap::SavedPort &p) const;

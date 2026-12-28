@@ -9,12 +9,15 @@
 #include <QString>
 #include <QStringList>
 
+#include <utility>
+
 // A machine's port layout as a file: which sockets it has and where, a JSON
 // file a model (assets/ports/README.md has the format). The shell's own are
 // in assets/ports, the user's calibration in
 // $XDG_CONFIG_HOME/criticality/ports. A file is matched to the machine by
 // the DMI vendor, product and version written in it, never by its name.
 // What is read is checked piece by piece: a file may be anyone's.
+// (A desktop's is another kind of file, made of modules: portdesk.h.)
 namespace portmap {
 
 inline constexpr int SchemaVersion = 1;
@@ -34,6 +37,12 @@ struct SavedPort {
     QString net;
     QString sd;
     QString power;
+    // on a desktop (portdesk.h) `side` is a face of the case, and the place
+    // is in a module of it: across and down, before the module is turned
+    QString module;
+    double x = 0.5;
+    double y = 0.5;
+    int turn = 0; // the port's own, in degrees, on top of the module's
 
     QStringList ids() const;
     bool shares(const SavedPort &other) const;
@@ -57,7 +66,12 @@ struct Layout {
     QStringList controllers; // the USB controllers there were then
 };
 
+// every id a port can have, by the name it has in a file
+const QList<std::pair<QString, QString SavedPort::*>> &idFields();
+
 const QStringList &portTypes();
+// those a desktop has besides
+const QStringList &deskTypes();
 const QStringList &portSides();
 // "" where the word is none of ours
 QString knownType(const QString &s);
@@ -72,6 +86,8 @@ QByteArray layoutJson(const Layout &l, const Machine &m, bool shared);
 // written to a temporary file and moved into place; "" or what went wrong
 QString saveLayout(const QString &dir, const Layout &l, const Machine &m);
 
+// "USB-C"
+QString typeName(const QString &type);
 // "Left USB-C", and "Left USB-C 2" where `taken` has that
 QString plainLabel(const QString &type, const QString &side, const QStringList &taken = {});
 

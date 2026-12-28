@@ -83,9 +83,11 @@
 #                 (maptiles: the tiles, from the server and kept on disk)
 #   LaptopPorts   the machine's sockets: where each is on the case and what is
 #                 in it (portscan: what the kernel says; portlayout: the layout
-#                 files; portresolve: the two made into sockets; jackwatch: the
-#                 sound cards' jacks)
+#                 files; portresolve: the two made into sockets; portdesk: a
+#                 desktop's, by its parts; portleaders: its labels; jackwatch:
+#                 the sound cards' jacks)
 #   PortCalibration  the steps of placing those sockets by plugging things in
+#   DeskCalibration  and a desktop's, which unplugs nothing it needs
 #   VideoFacts    what a video file is, as ffprobe reads it (TRIM VIDEO)
 #   VideoExport   an edit of TRIM VIDEO made into a file by ffmpeg: progress,
 #                 cancel, a name nothing has (videoplan: the edit made into
@@ -192,9 +194,12 @@ qt_add_qml_module(criticality
         src/portscan.h src/portscan.cpp
         src/portlayout.h src/portlayout.cpp
         src/portresolve.h src/portresolve.cpp
+        src/portdesk.h src/portdesk.cpp
+        src/portleaders.h src/portleaders.cpp
         src/jackwatch.h src/jackwatch.cpp
         src/laptopports.h src/laptopports.cpp
         src/portcalibration.h src/portcalibration.cpp
+        src/deskcalibration.h src/deskcalibration.cpp
         src/videoplan.h src/videoplan.cpp
         src/videofacts.h src/videofacts.cpp
         src/videoexport.h src/videoexport.cpp
@@ -228,11 +233,13 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # which goes on reading Qt's headers. These have helpers of their own by a name
 # another source uses too, and are compiled by themselves. A new source whose
 # helper's name is taken fails the package's build ("redefinition of", or
-# "ambiguous"): give it another name, or add the source here. (markdowntasks
-# and shotstore and weblink have none: one more source in a run moves the rest along, and
-# procmonitor and systemmonitor, both with a Row, came to be in the same one.)
+# "ambiguous"): give it another name, or add the source here. (markdowntasks,
+# shotstore and weblink have none: one more source in a run moves the rest
+# along, and procmonitor and systemmonitor, both with a Row, came to be in
+# the same one.)
 set_source_files_properties(
-    src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp src/laptopports.cpp
+    src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp
+    src/deskcalibration.cpp src/laptopports.cpp
     src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
     src/powermeter.cpp src/shotstore.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp src/weblink.cpp

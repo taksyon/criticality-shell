@@ -2156,7 +2156,7 @@ bad file and missing tools say. The reading-mode shader is
 
 PENETRATIONS (HARDWARE on the apparatus rack, `:hardware` in the launcher,
 `crit-shell ipc call hardware toggle|open|close`) opens on the
-[port map](#port-map-where-the-laptops-ports-are), a drawing of the laptop
+[port map](#port-map-where-the-ports-are), a drawing of the machine
 with what is in each of its sockets. Its other pages list every port and
 adapter of the machine, as a plant lists the lines through its
 containment wall, and says in a line what each can do. The buses down the
@@ -2186,7 +2186,7 @@ and when udev sees a device come or go while it is open. Nothing is read
 while it is shut. Checks: `check_hardware.py`, and the window's lines in
 `check_windows.py`.
 
-### Port map: where the laptop's ports are
+### Port map: where the ports are
 
 PORT MAP, the first page of the penetrations window, draws a laptop from
 above, its hinge at the top, with a line from each port to a label beside
@@ -2234,8 +2234,6 @@ says nothing of; a calibration leaves out the ones you never used. The eye
 key hides one that is not real. Ports of a Thunderbolt dock are not the
 laptop's: its devices are "via dock".
 
-On a desktop there is no drawing, only the list.
-
 Your layout is `$XDG_CONFIG_HOME/criticality/ports/<model>.json`, found by
 the DMI vendor, product and version in it. EXPORT LAYOUT (or
 `crit-shell ipc call ports exportTo <path>`) writes a copy to share, with
@@ -2248,6 +2246,50 @@ cards, power), ALSA (the jack) and the kernel's routing socket (a network
 cable), never on a timer, and nothing listens while the window is shut. No
 root is needed. The firmware's own distances in mm are not used: the kernel
 does not show them. Check: `check_ports.py`, on made-up machines.
+
+#### A desktop's port map
+
+A desktop is drawn as a tower, back and front side by side (a tab each where
+the window is narrow, with how many ports are in use), or as a small box for
+a mini PC or an all-in-one. **Left and right on the back are yours as you
+look at the back.** The box at the top right says what it is drawn as: it
+follows the kind of case the firmware names until you pick one
+(`crit-shell ipc call ports view laptop | tower | compact | auto`). THE WHOLE
+CASE, over the drawing, shows one part alone, bigger.
+
+The layout is kept by part: the motherboard, each card, the panels of the
+case, the supply. A card that is taken out is flagged and its ports leave the
+map, with their places kept for when it is back; a new one is flagged until
+its ports are drawn; the rest stays as it was. INTERNAL (HIDE) on a port
+takes a socket inside the case off the map.
+
+**CALIBRATE** never asks for everything to be unplugged. Its steps are tabs,
+so any can be gone back to:
+
+1. *The case.* Drag the parts to where they are, add a front or top panel,
+   put the supply at the other end. A phone photo of the back helps. What is
+   a card and what is on the board is a guess, and a key puts it right.
+2. *Its ports.* Pick a kind and press where each is on the part. DRAW THE
+   NAMED ONES puts in the network, sound and screen sockets the kernel lists.
+3. *What is plugged in.* For each thing, press the port it is in. UNPLUG IT
+   AND SEE is offered only where that is safe: never for the only keyboard or
+   mouse, a screen, or a drive that is mounted or holds swap, and it says why.
+4. *The empty ports.* START, go behind the machine, and put a stick into each
+   port by its number. One sound says it was found and the next is due,
+   another that it was wrong or done before, a third (every 20 seconds) that
+   it is still waiting; the keys play them first. The screen shows the last
+   thing heard in large letters, and stays on. In and out of one port twice
+   within five seconds leaves out the next. Back at the screen, what was heard
+   is beside the numbers: drag it to the right port if one was passed over.
+5. *Save.* Only this writes the layout. Cancelled or cut off before, what you
+   did is kept as a draft and offered the next time.
+
+The file is `$XDG_CONFIG_HOME/criticality/ports/desktop/<machine>.json` (the
+draft is under `drafts/` there); a layout an older shell made for the machine
+is taken over and never written to. EXPORT LAYOUT by a part under the map, or
+`crit-shell ipc call ports exportPart <part> <path>`, writes that part for
+others who have the same board, card or model; a layout from somebody else
+goes into `ports/modules/`. Check: `check_ports_desktop.py`.
 
 ### Parameter display: the system monitor
 
@@ -9161,6 +9203,7 @@ awkward at:
 | `SystemMonitor` | The parameter display's reading: `/proc` and `/sys`, a tab at a time, on a worker thread, as plates of rows changed in place, with their histories. It reads a tree of files in place of the machine's when given one (`tree`). |
 | `LaptopPorts` | The machine's sockets for the port map: found in `/sys`, placed by your layout, the shell's or the firmware's, with what is in each, on udev's and ALSA's events. It reads a tree of files in place of the machine's when given one (`root`). |
 | `PortCalibration` | The steps of placing those sockets by plugging something into each. |
+| `DeskCalibration` | The same for a desktop, by its parts, with nothing it needs unplugged. |
 | `TraceChart` | The parameter display's charts: lines, or a heat map, drawn from `SystemMonitor`'s histories, with the readings under the pointer. |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |

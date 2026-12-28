@@ -9,7 +9,7 @@ import qs.components
 // THE PENETRATIONS: each port and adapter of the machine, as the lines
 // through a containment wall are listed, and what it can do
 // (services/Hardware).
-//   - PORT MAP first: a drawing of the laptop with a line to each of its
+//   - PORT MAP first: a drawing of the machine with a line to each of its
 //     sockets and what is in it (PortMap, services/Ports).
 //   - The buses on the left: USB, USB-C, displays, audio, storage,
 //     cameras, network, power, PCI and the board, each with how many of
@@ -140,7 +140,7 @@ Item {
                         width: Tokens.t(8)
                         height: width
                         radius: width / 2
-                        color: Ports.map.reads === 0 ? Colours.base : Ports.map.laptop && !Ports.map.calibrated ? Colours.hazard : Colours.coolant
+                        color: Ports.map.reads === 0 ? Colours.base : !Ports.map.calibrated ? Colours.hazard : Colours.coolant
                         border.width: 1
                         border.color: Colours.edgeStrong
                     }

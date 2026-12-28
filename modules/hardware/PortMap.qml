@@ -14,23 +14,34 @@ import qs.modules.settings
 //   - The laptop (PortDiagram). Point at a port or its label for its
 //     details; press it to keep them up and place that port alone.
 //   - Below it the ports whose place nothing gives, and what the kernel has
-//     that can't be told to be a port. On a machine that is no laptop, a
-//     list of the ports and no drawing.
+//     that can't be told to be a port.
+// A desktop has its case drawn instead (PortDesk), a calibration of its own
+// (PortDeskWizard) and a note for each card that came or went.
 Item {
     id: root
 
     readonly property var map: Ports.map
-    readonly property var nowhere: map.ports.filter(p => p.side === "" || !map.laptop)
+    readonly property var nowhere: map.ports.filter(p => p.side === "")
     // every port on the drawing is where the user put it
     readonly property bool confirmed: map.calibrated && !map.ports.some(p => p.side !== "" && !p.calibrated)
     property string chosen: ""
-    readonly property var detail: map.ports.find(p => p.id === (diagram.hot || chosen)) ?? null
+    readonly property var detail: map.ports.find(p => p.id === ((map.laptop ? diagram.hot : desk.hot) || chosen)) ?? null
+    // a desktop's cards that are not as they were
+    readonly property var changed: map.modules.filter(m => m.state !== "")
+    readonly property var exported: map.modules.filter(m => m.exports)
 
     PortWizard {
         id: wizard
 
         anchors.fill: parent
-        visible: Ports.calibrating
+        visible: Ports.wizard.step !== "idle"
+    }
+    Loader {
+        id: deskWizard
+
+        anchors.fill: parent
+        active: Ports.deskWizard.step !== "idle"
+        sourceComponent: PortDeskWizard {}
     }
 
     Flickable {
@@ -79,7 +90,6 @@ Item {
                     Txt {
                         objectName: "portsKnown"
                         width: parent.width
-                        visible: root.map.laptop
                         text: root.confirmed ? "Port positions confirmed by you" : root.map.calibrated ? "Some port positions not confirmed (≈)" : root.map.ports.some(p => p.positionSource === "firmware") ? "Port positions not confirmed: approximate, reported by firmware. Calibrate if they look wrong." : "Port positions not confirmed"
                         wrapMode: Text.Wrap
                         color: root.confirmed ? Colours.coolant : Colours.hazard
@@ -93,6 +103,21 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Tokens.t(8)
 
+                    // (nothing to ask of a machine whose firmware says it is a
+                    // laptop)
+                    SetCombo {
+                        objectName: "drawnAs"
+                        visible: !root.map.viewSure
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Tokens.t(120)
+                        options: Ports.views
+                        value: root.map.view
+                        onPicked: v => {
+                            const wrong = root.map.chooseView(v);
+                            if (wrong)
+                                Toasts.show("The view stays as it is", wrong, "cable", "error", -1);
+                        }
+                    }
                     SetButton {
                         visible: root.map.laptop && root.map.calibrated
                         glyph: "download"
@@ -113,13 +138,13 @@ Item {
                         })
                     }
                     SetButton {
-                        visible: root.map.laptop && root.map.calibrated
+                        visible: root.map.calibrated
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Recalibrate"
                         onClicked: Ports.calibrate()
                     }
                     Key {
-                        visible: root.map.laptop && !root.map.calibrated
+                        visible: !root.map.calibrated
                         strong: true
                         led: true
                         lit: true
@@ -166,13 +191,41 @@ Item {
                 }
             }
 
+            // ---- or the desktop ----
+            Repeater {
+                model: root.changed
+
+                PortRow {
+                    required property var modelData
+
+                    width: page.width
+                    icon: "warning"
+                    title: modelData.name
+                    doing: modelData.state === "new" ? "new here" : modelData.state === "gone" ? "no longer in the machine" : "another is in its place"
+                    note: modelData.state === "new" ? "Its ports have no place yet: Recalibrate, and draw them on it." : modelData.kind === "card" ? "Its ports are off the map and their places are kept, for when it is back." + (modelData.there ? ` In its slot now: ${modelData.there}.` : "") : `This layout was made on another board than ${modelData.there}: Recalibrate.`
+                }
+            }
+            PortDesk {
+                id: desk
+
+                objectName: "portDesk"
+                width: parent.width
+                // (some room for the list under it, while it is all there is)
+                height: Math.max(leastHeight, root.map.ports.some(p => p.side !== "") ? view.height - head.height - about.height - Tokens.t(24) : view.height * 0.6)
+                visible: root.map.reads > 0 && !root.map.laptop
+                modules: root.map.laptop ? [] : root.map.modules
+                ports: root.map.laptop ? [] : root.map.ports
+                chosen: root.chosen
+                onPortClicked: p => root.chosen = root.chosen === p.id ? "" : p.id
+            }
+
             // ---- the one pointed at ----
             Item {
                 id: about
 
                 width: parent.width
                 height: Tokens.t(46)
-                visible: diagram.visible && diagram.shown.length > 0
+                visible: root.map.reads > 0 && root.map.ports.some(p => p.side !== "")
 
                 Txt {
                     anchors.centerIn: parent
@@ -183,7 +236,7 @@ Item {
                 }
                 Column {
                     anchors.left: parent.left
-                    anchors.right: anew.left
+                    anchors.right: acts.left
                     anchors.rightMargin: Tokens.t(10)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.detail !== null
@@ -204,17 +257,37 @@ Item {
                         font.pixelSize: Tokens.font.tiny
                     }
                 }
-                SetButton {
-                    id: anew
+                Row {
+                    id: acts
 
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.chosen !== "" && root.detail !== null
-                    text: "Recalibrate this port"
-                    onClicked: {
-                        const id = root.chosen;
-                        root.chosen = "";
-                        Ports.wizard.only(id);
+                    spacing: Tokens.t(8)
+
+                    SetButton {
+                        visible: !root.map.laptop
+                        glyph: "visibility_off"
+                        text: "Internal (hide)"
+                        tip: "Not a port of the case: a socket on the board, or one the card doesn't have"
+                        onClicked: {
+                            const id = root.chosen;
+                            root.chosen = "";
+                            root.hide(id);
+                        }
+                    }
+                    SetButton {
+                        text: root.map.laptop ? "Recalibrate this port" : "Change this port"
+                        onClicked: {
+                            const row = root.detail, id = root.chosen;
+                            root.chosen = "";
+                            if (root.map.laptop) {
+                                Ports.wizard.only(id);
+                                return;
+                            }
+                            Ports.deskWizard.change();
+                            deskWizard.item?.choose(row);
+                        }
                     }
                 }
             }
@@ -222,7 +295,7 @@ Item {
             // ---- those with no place ----
             Txt {
                 visible: root.nowhere.length > 0
-                text: root.map.laptop ? "Position unknown" : "Ports"
+                text: "Position unknown"
                 label: true
                 color: Colours.label
                 font.pixelSize: Tokens.font.tiny
@@ -240,7 +313,7 @@ Item {
                     title: modelData.label
                     doing: Ports.state(modelData)
                     live: modelData.connected
-                    note: modelData.possible ? "Possible port: the firmware doesn't say whether it is a real one." : modelData.hint && root.map.laptop ? `The sound card's setup says ${modelData.hint}.` : ""
+                    note: modelData.possible ? "Possible port: " + (["hdmi", "displayport", "dvi", "vga"].includes(modelData.type) ? "nothing has ever been in it, and a card can say it has more than it does." : "the firmware doesn't say whether it is a real one.") : modelData.hint && root.map.laptop ? `The sound card's setup says ${modelData.hint}.` : ""
 
                     SetButton {
                         visible: root.map.laptop
@@ -249,7 +322,7 @@ Item {
                     }
                     SetToolButton {
                         glyph: "visibility_off"
-                        tip: "Not a real port: hide it"
+                        tip: root.map.laptop ? "Not a real port: hide it" : "Internal, or not a real port: hide it"
                         onClicked: root.hide(row.modelData.id)
                     }
                 }
@@ -289,6 +362,47 @@ Item {
                         glyph: "visibility_off"
                         tip: "Leave it out of this list"
                         onClicked: root.hide(loose.modelData.id)
+                    }
+                }
+            }
+
+            // ---- a part's layout, for others who have it ----
+            Txt {
+                visible: root.exported.length > 0
+                text: "Layouts for others with the same part"
+                label: true
+                color: Colours.label
+                font.pixelSize: Tokens.font.tiny
+            }
+            Repeater {
+                model: root.exported
+
+                PortRow {
+                    id: part
+
+                    required property var modelData
+
+                    width: page.width
+                    icon: "developer_board"
+                    title: modelData.what || modelData.name
+                    doing: modelData.ports === 1 ? "1 port" : modelData.ports + " ports"
+
+                    SetButton {
+                        glyph: "download"
+                        text: "Export layout"
+                        onClicked: FilePicker.ask({
+                            caller: "ports",
+                            owner: root,
+                            mode: "save",
+                            title: "Export the port layout of " + (part.modelData.what || part.modelData.name),
+                            name: root.map.exportModuleName(part.modelData.id),
+                            ending: "json"
+                        }, answer => {
+                            if (!answer.ok)
+                                return;
+                            const wrong = root.map.exportModule(part.modelData.id, answer.path);
+                            Toasts.show(wrong ? "Layout not exported" : "Layout exported", wrong || answer.path, "cable", wrong ? "error" : "ok", -1);
+                        })
                     }
                 }
             }

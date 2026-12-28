@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -45,6 +46,7 @@ struct Half {
 
     // what is plugged into it
     bool occupied = false;
+    QString dev; // "3-2", the kernel's name of it
     bool holdsHub = false;
     bool fixed = false; // the kernel calls the device part of the machine
     QString device;
@@ -65,12 +67,14 @@ struct Jack {
     QString name;
     bool on = false;
     QString side; // the codec's word for it: a hint, never drawn
+    QString pci;  // the sound card's PCI address, where it has one
 };
 
 struct Video {
     QString id;
     QString name;
     QString type; // "hdmi", "displayport" or "other"
+    QString shape; // the same, with "dvi" and "vga" told apart
     QString typec; // the USB-C connector it is behind, where the kernel says
     bool on = false;
     QString screen;
@@ -100,12 +104,45 @@ struct Dock {
     QString typec;
 };
 
+// a PCI device that some socket here is of, and which card it is on: what
+// tells an expansion card from the parts of the motherboard (portdesk.h)
+struct Pci {
+    QString address; // "0000:01:00.0": the numbers after the first can
+                     // change when a card is put in or taken out
+    QString path;    // "0000:00:01.0/00.0": by the bridges it is behind,
+                     // which a card elsewhere doesn't change
+    // the card's own: of its first function, four hex digits each
+    QString vendor;
+    QString device;
+    QString subVendor;
+    QString subDevice;
+    QString name;         // from the system's list of devices, if it is there
+    int kind = 0;         // the class of its first function (0x03 is graphics)
+    bool onBoard = false; // most likely soldered to the motherboard
+    bool dock = false;    // it came with a dock
+
+    QString slot() const { return address.section(QLatin1Char('.'), 0, 0); }
+    QString slotPath() const { return path.section(QLatin1Char('.'), 0, -2); }
+};
+
+// What something on USB is needed for, so that nobody is asked to pull it
+// out from under themselves (deskcalibration.h). By the halves' `dev`.
+struct Need {
+    bool keyboard = false;
+    bool pointer = false;
+    bool drive = false;
+    QString busy; // a drive that must stay in: why, in words
+};
+
 struct Machine {
     QString vendor;
     QString product;
     QString version;
+    QString boardVendor;
+    QString boardName;
     int chassis = 0;
     bool battery = false;
+    bool screen = false; // it has a built-in display
 
     bool known() const { return !vendor.isEmpty() || !product.isEmpty() || !version.isEmpty(); }
     bool laptop() const;
@@ -121,9 +158,18 @@ struct Scan {
     QList<CardSlot> cards;
     QList<Mains> mains;
     QList<Dock> docks;
+    QList<Pci> pci;
+
+    // for a desktop alone (readNeeds)
+    QHash<QString, Need> needs;
+    // keyboards and pointers, each by the USB device it is ("" for one that
+    // is on something else), only those that are nothing but that
+    QStringList keyboards;
+    QStringList pointers;
 
     const Half *half(const QString &id) const;
     const TypeC *typec(const QString &id) const;
+    const Pci *pciAt(const QString &address) const;
 };
 
 // a jack control as ALSA has it (JackWatch), or as a made-up machine's
@@ -138,6 +184,10 @@ struct RawJack {
 // and a proc/ of a made-up one (and then a `jacks` file, "card<tab>name
 // <tab>0|1" a line, in the place of `raw`)
 Scan scan(const QString &root, QList<RawJack> raw);
+
+// what the things on USB are needed for: drives in use, the keyboards and
+// the pointers there are
+void readNeeds(Scan &s, const QString &root);
 
 // text from a device, made fit to show: one line, no control characters
 QString plainName(const QString &s, int most = 80);

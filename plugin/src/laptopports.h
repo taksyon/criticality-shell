@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "portdesk.h"
 #include "portlayout.h"
 #include "portresolve.h"
 #include "portscan.h"
 
 #include <QAbstractListModel>
+#include <QSizeF>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -26,6 +28,8 @@ struct udev_monitor;
 // when something comes or goes: udev says so for USB, USB-C, screens and
 // cards, ALSA for the jacks, the kernel's routing socket for a network
 // cable. Nothing is polled, and shut it holds nothing open.
+// (By its name for laptops, which came first: a desktop is shown by its
+// parts, `modules`, portdesk.h.)
 class LaptopPorts : public QAbstractListModel
 {
     Q_OBJECT
@@ -50,6 +54,15 @@ class LaptopPorts : public QAbstractListModel
     Q_PROPERTY(QStringList viaDock READ viaDock NOTIFY scanned)
     Q_PROPERTY(bool laptop READ laptop NOTIFY scanned)
     Q_PROPERTY(QString machine READ machine NOTIFY scanned)
+    // how the machine is drawn: "laptop", "tower" or "compact" (a small box),
+    // guessed from its kind of case until the user picks one (chooseView)
+    Q_PROPERTY(QString view READ view NOTIFY scanned)
+    Q_PROPERTY(bool viewChosen READ viewChosen NOTIFY scanned)
+    // the firmware says outright that it is a laptop: nothing to ask
+    Q_PROPERTY(bool viewSure READ viewSure NOTIFY scanned)
+    // no laptop: the parts of the case, each { id, kind, name, face, x, y, w,
+    // h (of its face), turn, source, state, there, what, ports, exports }
+    Q_PROPERTY(QVariantList modules READ modules NOTIFY scanned)
     // the user has placed at least one port
     Q_PROPERTY(bool calibrated READ calibrated NOTIFY scanned)
     // a layout of this machine's that is there and can't be used, in words
@@ -95,9 +108,13 @@ public:
     QVariantList ports() const;
     QVariantList unresolved() const;
     QStringList viaDock() const { return m_now.viaDock; }
-    bool laptop() const { return m_scan.machine.laptop(); }
+    bool laptop() const { return m_view == QLatin1String("laptop"); }
+    QString view() const { return m_view; }
+    bool viewChosen() const { return !m_desk.view.isEmpty(); }
+    bool viewSure() const { return m_desk.view.isEmpty() && m_scan.machine.chassis > 2 && m_scan.machine.laptop(); }
+    QVariantList modules() const;
     QString machine() const;
-    bool calibrated() const { return !m_user.ports.isEmpty(); }
+    bool calibrated() const;
     QString layoutError() const;
 
     // read it all again now (off the GUI thread; `scanned` when it is in)
@@ -110,6 +127,19 @@ public:
     // (a whole path, or a directory). "" or what went wrong
     Q_INVOKABLE QString exportLayout(const QString &path) const;
     Q_INVOKABLE QString exportName() const;
+    // draw it as "laptop", "tower" or "compact" from now on ("": as its case
+    // says). "" or what went wrong
+    Q_INVOKABLE QString chooseView(const QString &view);
+    // one part's calibrated layout, for others who have the same part
+    Q_INVOKABLE QString exportModule(const QString &id, const QString &path) const;
+    Q_INVOKABLE QString exportModuleName(const QString &id) const;
+    // a face of a case in millimetres
+    Q_INVOKABLE static QSizeF faceSize(const QString &face, const QString &view) { return portmap::faceSize(view, face); }
+    // Lines and labels for ports on a face (portleaders.h). `ports`: { x, y,
+    // module } in px; `room`: LeaderRoom's by name. For each { left, y, high,
+    // heads, line }
+    Q_INVOKABLE static QVariantList leaders(const QVariantList &ports, const QVariantMap &room);
+    Q_INVOKABLE static double leaderHeight(int ports, int modules, double high, double gap, double heading);
     // Where labels go beside anchors along an edge: each as near its anchor
     // as it can be, `gap` apart at least, inside lo..hi, in the anchors'
     // order (so no two lines cross). `anchors` in any order; a centre for
@@ -123,8 +153,14 @@ public:
     const portmap::Resolved &resolved() const { return m_now; }
     // write the user's layout and show it at once; "" or what went wrong
     QString keep(const portmap::Layout &l);
+    // a desktop's layout, as it fits the machine now (ids as the scan has them)
+    const portmap::Desk &desk() const { return m_here; }
+    const QList<portmap::Module> &knownModules() const { return m_known; }
+    QString deskDir() const { return m_userDir + QStringLiteral("/desktop"); }
+    QString keepDesk(const portmap::Desk &d);
 
     static QVariantMap asMap(const portmap::Row &r);
+    static QVariantMap moduleMap(const portmap::Module &m);
 
 Q_SIGNALS:
     void runningChanged();
@@ -136,8 +172,12 @@ private:
         portmap::Scan scan;
         portmap::Layout user;
         portmap::Layout shipped;
+        portmap::Desk desk;
+        QString view;
+        QList<portmap::Module> known;
     };
     static Read readAll(const QString &root, const QList<portmap::RawJack> &raw, const QString &userDir, const QString &shippedDir);
+    static void readDesk(Read &r, const QString &userDir);
     void take(Read &&r);
     void show();
     void listen();
@@ -155,6 +195,12 @@ private:
     portmap::Layout m_user;
     portmap::Layout m_shipped;
     portmap::Resolved m_now;
+    // a desktop's: as the file has it, as it is on the machine now, and what
+    // is known of parts like its own
+    portmap::Desk m_desk;
+    portmap::Desk m_here;
+    QString m_view; // ("" until it is read)
+    QList<portmap::Module> m_known;
 
     // a hub brings a burst of events: read once they pause
     QTimer m_soon;

@@ -1,6 +1,8 @@
 // modules/hardware/HardwareWindow.qml
 import QtQuick
+import Quickshell.Wayland
 import qs.config
+import qs.services
 import qs.components
 
 // THE PENETRATIONS in a window of their own (HardwarePane.qml is what it
@@ -13,6 +15,12 @@ AppWindow {
     shows: pane
     minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
+    // the screen stays on and unlocked while somebody goes from port to port
+    // behind the machine, away from the keyboard
+    IdleInhibitor {
+        window: win
+        enabled: Ports.deskWizard.listening !== ""
+    }
     HardwarePane {
         id: pane
 
