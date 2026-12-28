@@ -29,6 +29,12 @@ FocusScope {
     // this machine's own value (hosts.<name>.<key>), not the shared one
     readonly property bool hosted: store.hosted(key)
     readonly property bool locked: store.readOnly || store.broken !== ""
+    // where the window has a panel with a setting's details: a click on the
+    // row, beside its control, is `tapped` while it is `tappable`, and the
+    // one the panel is kept on is `held`
+    property bool tappable: false
+    property bool held: false
+    signal tapped
     // a tick box carries its own name; the rest get the name column
     readonly property bool selfNamed: fd.kind === "check"
     readonly property bool tall: ["list", "ints", "map", "dial", "records"].includes(fd.kind)
@@ -81,12 +87,32 @@ FocusScope {
         }
     }
 
+    // the details are kept on this one
+    Rectangle {
+        objectName: "fieldHeld"
+        visible: root.held
+        anchors.fill: parent
+        anchors.margins: -Tokens.t(3)
+        color: Colours.alpha(Colours.coolant, 0.12)
+        border.width: 1
+        border.color: Colours.alpha(Colours.coolant, 0.5)
+
+        Rectangle {
+            width: Tokens.t(3)
+            height: parent.height
+            color: Colours.coolant
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.RightButton
+        acceptedButtons: root.tappable ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
         onClicked: mouse => {
             Sounds.play("tick");
-            root.ui.menu(root.fd, root, mouse.x, mouse.y);
+            if (mouse.button === Qt.RightButton)
+                root.ui.menu(root.fd, root, mouse.x, mouse.y);
+            else
+                root.tapped();
         }
     }
     HoverHandler {
@@ -117,7 +143,7 @@ FocusScope {
         width: root.nameWidth - Tokens.t(6) - (root.hosted ? hostTag.width + Tokens.t(6) : 0)
         height: root.tall ? Tokens.t(28) : root.height
         text: root.fd.label
-        color: nameHover.hovered ? Colours.bright : Colours.text
+        color: root.held ? Colours.coolant : nameHover.hovered ? Colours.bright : Colours.text
         font.pixelSize: Tokens.font.small
         elide: Text.ElideRight
 
@@ -203,19 +229,28 @@ FocusScope {
     Component {
         id: aCheck
 
-        SetCheck {
-            text: root.fd.label
-            enabled: !root.locked
-            checked: root.value === true
-            onToggled: {
-                root.set(checked);
-                checked = Qt.binding(() => root.value === true);
-            }
+        Item {
+            implicitWidth: tick.implicitWidth
+            implicitHeight: tick.implicitHeight
 
-            HoverHandler {
-                id: tickHover
+            SetCheck {
+                id: tick
 
-                onHoveredChanged: root.ui.hint(hovered ? parent : null, root.fd, tickHover)
+                // (as wide as its words: beside them is the row)
+                width: Math.min(Math.ceil(implicitWidth), parent.width)
+                text: root.fd.label
+                enabled: !root.locked
+                checked: root.value === true
+                onToggled: {
+                    root.set(checked);
+                    checked = Qt.binding(() => root.value === true);
+                }
+
+                HoverHandler {
+                    id: tickHover
+
+                    onHoveredChanged: root.ui.hint(hovered ? tick : null, root.fd, tickHover)
+                }
             }
         }
     }

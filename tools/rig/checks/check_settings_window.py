@@ -525,6 +525,113 @@ def check_the_details_fit_the_lowest_window(rig):
         rig.probe("Windows.forget('')")
 
 
+def _setting(rig, key):
+    """The box of a setting's row on the page, in the window."""
+    return rig.probe("(r => { if (!r) return null; const p = r.mapToItem(null, 0, 0); return [p.x, p.y, r.width, r.height]; })(%s.shows.rows[%s])" % (WIN, json.dumps(key)))
+
+
+def _beside(rig, key, rect):
+    """A place on a setting's row that is no part of its control: over its
+    name, on the screen."""
+    box = _setting(rig, key)
+    return round(rect[0] + box[0] + 40), round(rect[1] + box[1] + box[3] / 2)
+
+
+def _read(rig):
+    """[what the details are of, what they are held on]"""
+    return rig.probe("[%s.shows.shownField?.k ?? '', %s.shows.heldKey]" % (WIN, WIN))
+
+
+def check_the_details_wait_for_the_pointer(rig):
+    """The details stay on the setting last pointed at while the pointer
+    goes to the keys under them, over other settings on its way, and the
+    keys work. A click on a row beside its control holds them there (the
+    row and the panel say so) until it is clicked again, another is, or
+    Escape or the tag by their title lets go, and none of it shuts the
+    window; the row's own control still works. With the details put away a
+    row holds nothing. As both panels are out, and in a narrow window with
+    the details alone."""
+    mark = rig.mark()
+    a, b, c = "bar.clickToOpen", "bar.side", "bar.width"
+    held = lambda key: rig.probe("root.find(%s.shows.rows[%s], 'objectName', 'fieldHeld') !== null" % (WIN, json.dumps(key)))
+    reset = "root.find(%s, 'text', 'Reset to default')" % _item("settingsInfoTray")
+    try:
+        for size, scale, outs in (((1500, 900), 1, 1), ((1000, 900), 1.35, 2)):
+            rect = _open(rig, "bar", size, scale)
+            for _ in range(outs):
+                _press(rig, "settingsPanelsKey")
+            rig.wait_probe(WIN + ".shapeTrays[1].slid", 1, 5)
+            rig.wait_probe("%s.shapeTrays[0].slid" % WIN, 1 if outs == 1 else 0, 5)
+            at = {k: _beside(rig, k, rect) for k in (a, b, c)}
+            rig.probe("(%s.shows.rows[%s].store.set(%s, true), true)" % (WIN, json.dumps(a), json.dumps(a)))
+            rig.wait_probe("Config.bar.clickToOpen", True, 5)
+            # pointed at, left, and its key pressed
+            rig.move(*at[c])
+            rig.wait_for(lambda: _read(rig) == [c, ""], 5, what="the details of %s" % c)
+            rig.move(*at[a])
+            rig.wait_for(lambda: _read(rig) == [a, ""], 5, what="the details of %s" % a)
+            key = rig.probe("root.spot(%s)" % reset)
+            to = round(rect[0] + key[0]), round(rect[1] + key[1])
+            rig.pointer.glide(*at[b], steps=2, pause=0.005)
+            rig.pointer.glide(*to, steps=4, pause=0.005)
+            rig.settle(0.4)
+            assert _read(rig) == [a, ""], (size, _read(rig))
+            rig.click(*to)
+            rig.wait_probe("Config.bar.clickToOpen", False, 5)
+            # held, whatever is pointed at
+            rig.click(*at[a])
+            rig.wait_for(lambda: _read(rig) == [a, a], 5, what="the details held")
+            rig.move(*at[c])
+            rig.settle(0.5)
+            assert _read(rig) == [a, a] and held(a) and not held(c) and _box(rig, "settingsLetGo"), (_read(rig), held(a), held(c))
+            _keep(rig, "settings-held-%d" % size[0])
+            # (a long description's keys can be scrolled to)
+            view = _item("settingsDetails")
+            if size[0] == 1000:
+                keys = "%s.shows.shownFields().sort((a, b) => b.tip.length - a.tip.length)[0].k" % WIN
+                rig.probe("(%s.shows.heldKey = %s, true)" % (WIN, keys))
+                rig.settle(0.3)
+                assert rig.probe("(v => v.contentHeight > v.height)(%s)" % view), "nothing to scroll"
+                rig.move(to[0], to[1] - 60)
+                rig.wheel(8)
+                rig.wait_probe("(v => Math.abs(v.contentY - (v.contentHeight - v.height)) < 1)(%s)" % view, True, 5)
+                _keep(rig, "settings-held-long")
+                rig.probe("(%s.shows.heldKey = %s, true)" % (WIN, json.dumps(a)))
+                rig.wait_probe(view + ".contentY", 0, 5)
+            # its control is its control
+            on = rig.probe("root.spot(root.find(%s.shows.rows[%s], 'checked', false))" % (WIN, json.dumps(a)))
+            rig.click(round(rect[0] + on[0]), round(rect[1] + on[1]))
+            rig.wait_probe("Config.bar.clickToOpen", True, 5)
+            assert _read(rig) == [a, a], _read(rig)
+            # let go: another clicked, itself again, Escape, the tag
+            rig.click(*at[b])
+            rig.wait_for(lambda: _read(rig) == [b, b], 5, what="the other one held")
+            rig.click(*at[b])
+            rig.wait_for(lambda: _read(rig) == [b, ""], 5, what="let go by a second click")
+            rig.click(*at[c])
+            rig.wait_for(lambda: _read(rig) == [c, c], 5, what="held again")
+            rig.key_until("Escape", lambda: _read(rig) == [c, ""], what="let go by Escape")
+            rig.click(*at[c])
+            rig.wait_for(lambda: _read(rig) == [c, c], 5, what="held once more")
+            _press(rig, "settingsLetGo")
+            rig.wait_for(lambda: _read(rig) == [c, ""], 5, what="let go by the tag")
+            assert _box(rig, "settingsLetGo") is None and rig.probe(TOP + " !== null")
+            # put away, nothing is held, and a row takes no click
+            rig.click(*at[c])
+            rig.wait_for(lambda: _read(rig) == [c, c], 5, what="held at last")
+            _press(rig, "settingsPanelsKey")
+            rig.wait_probe(WIN + ".shapeTrays[1].slid", 0, 5)
+            rig.click(*_beside(rig, c, rect))
+            rig.settle(0.3)
+            assert _read(rig)[1] == "", _read(rig)
+            _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}, "bar": {"clickToOpen": False}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
 def check_table_tools_reflow(rig):
     """"Only what is off its default" and the filter beside it stand clear
     of the title and of each other, and inside the window, from a wide

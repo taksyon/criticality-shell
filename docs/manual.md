@@ -6146,6 +6146,13 @@ it is centred there; on the same screen it keeps where you left it.
 - On the right panel, what the setting under the pointer does, over the file
   as a **tree**: click a leaf to go to its control. Drag the divider
   between the two to give one more room.
+  The details stay as the pointer leaves the setting, so you can go to the
+  keys under them; others it only crosses on the way don't take them. To
+  keep them whatever you point at, **click the setting** beside its control
+  (on its name, say): it is marked in teal, and the details say **HELD**.
+  Click it again, or that tag, or press Escape, to let go; a click on
+  another holds that one instead. Another page, or the panel put away, lets
+  go too.
 - **Find** (Ctrl+F) lists the settings whose name, key or description holds
   what you type.
 - **Appearance › Colours** is the [scheme editor](#colours): every colour
@@ -8148,6 +8155,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_the_outline_is_the_tablet_and_its_panels` | with hyprshapes taken as there: one polygon of the tablet with its bar and chin, the grips and the panels that are out, sent once a slide, no border of the plugin's unless the darkroom has one; the tablet stays put; a pinch is cut to it; a tile |
 | `check_settings_window.check_it_opens_with_room_for_its_panels` | the tablet opens at `settings.size` with the panels beside it, in the middle of the window, clear from its first picture; a size kept from before it had them is not used |
 | `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the panel |
+| `check_settings_window.check_the_details_wait_for_the_pointer` | the details stay for the pointer to reach their keys, past other settings; a click on a setting holds them, and it again, another, Escape or the tag lets go; the setting's own control still works; a long description scrolls; with both panels out and in a narrow window |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |

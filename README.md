@@ -341,8 +341,9 @@ flicker of bad signal before they lock on.
   you keep it. ([manual](docs/manual.md#displays))
 - **Network and Bluetooth** windows.
 - **Settings window**: the common ones on one page, and every key, with
-  help beside it and Ctrl+Z, on a floating steel tablet whose hand grips
-  slide out with a panel behind each.
+  help beside it (a click on a setting holds it there) and Ctrl+Z, on a
+  floating steel tablet whose hand grips slide out with a panel behind
+  each.
   ([manual](docs/manual.md#settings))
 - **Per-machine settings**: one `shell.json` shared by several machines,
   each with keys of its own, marked HOST in the settings window.

@@ -169,7 +169,57 @@ AppWindow {
         property string pointKey: ""
         property string focusKey: ""
         property string flashKey: ""
-        readonly property var shownField: plan.byKey[pointKey] ?? plan.byKey[focusKey] ?? null
+        // the one the details are of: the last that was pointed at or given
+        // the keyboard. They stay as the pointer leaves it, so that it can
+        // go to the keys under them, and another it only crosses on the way
+        // there does not take them (`dwell`).
+        property string readKey: ""
+        // ...or the one a click holds them on, until it is let go: clicked
+        // again, another clicked, Escape, or the key by the details' title
+        property string heldKey: ""
+        readonly property var shownField: plan.byKey[heldKey] ?? plan.byKey[readKey] ?? null
+
+        onPointKeyChanged: {
+            if (pointKey === "" || pointKey === readKey)
+                dwell.stop();
+            else if (readKey === "")
+                readKey = pointKey;
+            else
+                dwell.restart();
+        }
+        onFocusKeyChanged: if (focusKey !== "")
+            readKey = focusKey
+        // (what is no longer listed is not read on; a pointer that stays is
+        // over another row now, which says so itself)
+        onGroupsChanged: {
+            const here = shownFields().map(fd => fd.k);
+            pointKey = "";
+            if (!here.includes(readKey))
+                readKey = "";
+            if (!here.includes(heldKey))
+                heldKey = "";
+        }
+        // the panel put away: nothing to see that is held
+        onInfoOutChanged: if (!infoOut)
+            heldKey = ""
+
+        function hold(key: string): void {
+            readKey = key;
+            heldKey = heldKey === key ? "" : key;
+            // (for Escape, where nothing in here has the keyboard)
+            if (Window.activeFocusItem === win.zoomStage)
+                forceActiveFocus();
+        }
+        Keys.onEscapePressed: event => {
+            event.accepted = heldKey !== "";
+            heldKey = "";
+        }
+        Timer {
+            id: dwell
+
+            interval: 140
+            onTriggered: desk.readKey = desk.pointKey
+        }
 
         // the rows on show, by key (each FieldRow signs in)
         property var rows: ({})
@@ -261,6 +311,8 @@ AppWindow {
             found();
             section = fd.section;
             page = fd.page;
+            heldKey = "";
+            readKey = key;
             tree.reveal(key);
             Qt.callLater(() => {
                 const row = desk.rows[key];
@@ -1115,6 +1167,9 @@ AppWindow {
                                                 fd: modelData
                                                 store: book
                                                 ui: desk
+                                                tappable: desk.infoOut
+                                                held: desk.heldKey === fd.k
+                                                onTapped: desk.hold(fd.k)
                                                 // tick boxes two to a line, where there is room
                                                 width: fd.kind === "check" && flow.width > Tokens.t(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
 
@@ -1267,11 +1322,23 @@ AppWindow {
                 anchors.bottomMargin: tally.height + Tokens.t(10)
                 orientation: Qt.Vertical
 
-                Rectangle {
+                Flickable {
+                    id: sheetView
+
+                    objectName: "settingsDetails"
                     T.SplitView.preferredHeight: Tokens.t(250)
                     T.SplitView.minimumHeight: Tokens.t(120)
-                    color: "transparent"
+                    contentHeight: sheet.height
                     clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    // (a long description puts the keys under it past the
+                    // divider)
+                    T.ScrollBar.vertical: SetScrollBar {}
+
+                    Coast {
+                        target: sheetView
+                    }
 
                     Column {
                         id: sheet
@@ -1279,20 +1346,36 @@ AppWindow {
                         readonly property var fd: desk.shownField
                         readonly property bool hosted: !!fd && book.hosted(fd.k)
 
-                        width: parent.width
+                        onFdChanged: sheetView.contentY = 0
+                        width: sheetView.width - Tokens.t(12)
                         spacing: Tokens.t(8)
 
-                        Txt {
-                            text: "Details"
-                            label: true
-                            color: Colours.label
-                            font.pixelSize: Tokens.font.tiny
-                            font.weight: Font.Bold
+                        Item {
+                            width: parent.width
+                            height: letGo.implicitHeight
+
+                            Txt {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Details"
+                                label: true
+                                color: Colours.label
+                                font.pixelSize: Tokens.font.tiny
+                                font.weight: Font.Bold
+                            }
+                            // kept on the one that was clicked: lets go
+                            LetGo {
+                                id: letGo
+
+                                objectName: "settingsLetGo"
+                                visible: desk.heldKey !== ""
+                                anchors.right: parent.right
+                                onClicked: desk.heldKey = ""
+                            }
                         }
                         Txt {
                             width: parent.width
                             visible: !sheet.fd
-                            text: "Point at a setting, or Tab to one, to read what it does."
+                            text: "Point at a setting, or Tab to one, to read what it does. Click one, beside its control, to hold it here."
                             color: Colours.engraving
                             font.pixelSize: Tokens.font.small
                             wrapMode: Text.Wrap
@@ -1504,6 +1587,46 @@ AppWindow {
         }
     }
 
+    // the tag on details that are held, and the key that lets them go
+    component LetGo: T.Button {
+        id: tag
+
+        implicitWidth: said.implicitWidth + Tokens.t(12)
+        implicitHeight: said.implicitHeight + Tokens.t(4)
+        text: "Held  ×"
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus
+        onPressed: Sounds.play("key-down")
+
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+        SetTip {
+            want: tag.hovered && !tag.down
+            text: "Let go: the details follow the pointer again (Escape)"
+        }
+
+        background: Rectangle {
+            radius: Tokens.t(2)
+            color: tag.down || tag.hovered ? Colours.surface1 : Colours.alpha(Colours.coolant, 0.12)
+            border.width: 1
+            border.color: Colours.coolant
+
+            FocusRing {
+                on: tag.visualFocus
+            }
+        }
+        contentItem: Txt {
+            id: said
+
+            text: tag.text
+            label: true
+            color: Colours.coolant
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
     // a few tool buttons with a line before them
     component ToolGroup: Row {
         spacing: Tokens.t(2)
