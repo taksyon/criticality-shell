@@ -78,6 +78,7 @@ Singleton {
         else
             probe.running = true;
     }
+    // asked for while a read was under way: read once more after it
     property bool again: false
 
     function take(text: string): void {
@@ -484,9 +485,9 @@ Singleton {
         interval: 600
         onTriggered: root.refresh()
     }
-    readonly property alias poll: again
+    readonly property alias poll: polling
     Timer {
-        id: again
+        id: polling
 
         running: root.enabled && root.watching && Idle.watched
         interval: 3000

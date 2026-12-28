@@ -197,3 +197,9 @@ def check_a_deaf_server_is_waited_for(rig):
         for pid in _in(top):
             os.kill(pid, signal.SIGKILL)
         _done(rig)
+
+
+def check_a_refresh_during_a_read_is_not_lost(rig):
+    """(a timer once had the property's name, and the second call threw)"""
+    assert rig.probe("(() => { Drives.refresh(); Drives.refresh(); return Drives.again })()") is True
+    rig.wait_probe("Drives.again", False, 10)
