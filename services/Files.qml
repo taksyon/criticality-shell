@@ -571,6 +571,11 @@ Singleton {
     // nothing.
     property var opening: ({})
     function open(path: string): void {
+        // (the editor's own kind of file, which nothing else opens)
+        if (Config.editor?.enabled && Procedures.isWorkspace(path)) {
+            Procedures.show(path);
+            return;
+        }
         if (!(Config.editor?.enabled ?? false) || !(Config.editor?.openText ?? false)) {
             Quickshell.execDetached(["xdg-open", path]);
             return;

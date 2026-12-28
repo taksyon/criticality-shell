@@ -44,6 +44,12 @@ import qs.config
 // folder moves it to the file's own project (the nearest folder above it
 // with a .git, a flake.nix, ...), and so does a file in a project inside
 // a root that isn't one itself and wasn't picked (home, at the start).
+//
+// A workspace is several folders as one project (`workspace`, a file
+// NAME.procedure, services/WorkspaceFile): the tree has each of `folders`
+// as a root, and `root` is then the one worked in, which the search, git
+// and the vty go by: the one the file shown is in, or the one picked.
+// Opening such a file, by any of the ways a file is opened, opens it.
 //   crit-shell ipc call editor toggle | open [path] | openAt <path> <line>
 //                              | close | bench [path] | unsaved
 Singleton {
@@ -88,6 +94,15 @@ Singleton {
     // the root was picked (a folder opened, the tree's UP), not found from
     // a file: a file inside it doesn't move it
     property bool rootChosen: false
+    // the workspace open: its file ("" none), and its folders
+    property string workspace: ""
+    property var folders: []
+    // the folder of it the vty is in: the one last picked, not the one of
+    // the file shown (a shell sent to and fro with the tabs is no help)
+    property string vtyRoot: ""
+    readonly property string workspaceName: workspace === "" ? "" : workspace.slice(workspace.lastIndexOf("/") + 1, -book.ending.length)
+    // a workspace was opened (the editor brings its tree out)
+    signal workspaceOpened
     // written by the editor: how many buffers have unsaved edits, and
     // [{path, modified}] for every open one
     property int unsaved: 0
@@ -131,7 +146,11 @@ Singleton {
     // a file to open in the editor rather than the desktop's app: a text
     // file, with editor.openText on
     function takes(path: string): bool {
-        if (!Config.editor.enabled || !Config.editor.openText)
+        if (!Config.editor.enabled)
+            return false;
+        if (book.names(path))
+            return CodeFiles.probe(expand(path)).exists === true;
+        if (!Config.editor.openText)
             return false;
         const info = CodeFiles.probe(expand(path));
         return info.exists === true && !info.dir && info.text === true;
@@ -216,9 +235,17 @@ Singleton {
             return;
         }
         const info = CodeFiles.probe(path);
+        // (one that can't be read as a workspace opens as the text it is)
+        if (!info.dir && book.names(path) && openWorkspace(path))
+            return;
         if (info.dir) {
-            root = path;
-            rootChosen = true;
+            // (one of the workspace's own is worked in; any other is a
+            // project by itself, and the workspace is left)
+            if (!folders.includes(path))
+                leaveWorkspace();
+            workIn(path);
+        } else if (workspace !== "") {
+            follow(path);
         } else if (!inside(path, root)) {
             root = CodeFiles.projectRoot(path, markers) || dirOf(path);
             rootChosen = false;
@@ -236,6 +263,120 @@ Singleton {
         pending = [];
         for (const r of wait)
             open(r.path, r.line, r.column);
+    }
+
+    // ---- the workspace ---------------------------------------------------
+    WorkspaceFile {
+        id: book
+    }
+    function isWorkspace(path: string): bool {
+        return book.names(path);
+    }
+    function refuse(what: string, why: string): void {
+        Toasts.show(what, why, "workspaces", "warn", -1, Procedures.toastFrom);
+    }
+    // the file's folders in the tree; false (and why, in a toast) for a
+    // file that is no workspace
+    function openWorkspace(path: string): bool {
+        const w = book.read(path);
+        if (w.error) {
+            refuse("Can't open " + path.slice(path.lastIndexOf("/") + 1) + " as a workspace", w.error);
+            return false;
+        }
+        workspace = path;
+        folders = w.folders;
+        settleRoot();
+        if (w.left.length > 0)
+            refuse("Not every folder is shown", w.left.map(tilde).join(", ") + (w.left.length > 1 ? " are" : " is") + " in, or around, another folder of the workspace");
+        workspaceOpened();
+        return true;
+    }
+    // the folder worked in is one of the workspace's; with none in it yet,
+    // the one its file is in
+    function settleRoot(): void {
+        const at = (pane?.term ?? pane?.buffer)?.path ?? "";
+        const was = vtyRoot;
+        workIn(folderOf(at) || (folders.includes(root) ? root : folders[0] ?? dirOf(workspace)));
+        // (a folder added or taken out is no reason to move the vty)
+        if (folders.includes(was))
+            vtyRoot = was;
+    }
+    // this folder, picked
+    function workIn(folder: string): void {
+        vtyRoot = folder;
+        root = folder;
+        rootChosen = true;
+    }
+    // the workspace's folder that a file is in, "" for none
+    function folderOf(path: string): string {
+        return path === "" ? "" : folders.find(f => inside(path, f)) ?? "";
+    }
+    // the file shown is another one: its folder is the one worked in
+    function follow(path: string): void {
+        const f = folderOf(path);
+        if (f !== "")
+            root = f;
+    }
+    // a blank one, made and opened (`replace`: over a file of that name)
+    function newWorkspace(path: string, replace: bool): void {
+        if (!book.names(path)) {
+            path += book.ending;
+            replace = false;
+        }
+        const name = path.slice(path.lastIndexOf("/") + 1);
+        if (!replace && CodeFiles.probe(path).exists) {
+            refuse("Can't make " + name, "There is one there: open it instead");
+            return;
+        }
+        const why = book.write(path, {
+            folders: []
+        });
+        if (why !== "")
+            refuse("Can't make " + name, why);
+        else
+            openWorkspace(path);
+    }
+    // its folders changed, in the file as it is now (it may have been
+    // edited since it was opened): `change` is given the entries and gives
+    // back the new ones
+    function changeFolders(change: var): bool {
+        const w = book.read(workspace);
+        const why = w.error || book.write(workspace, Object.assign(w.data, {
+            folders: change(w.data.folders)
+        }));
+        if (why) {
+            refuse("Can't change " + workspaceName, why);
+            return false;
+        }
+        folders = book.read(workspace).folders ?? [];
+        settleRoot();
+        return true;
+    }
+    function addFolder(path: string): bool {
+        path = expand(path);
+        if (workspace === "" || !CodeFiles.probe(path).dir)
+            return false;
+        const by = book.meets(path, folders);
+        if (by !== "") {
+            refuse("Can't add " + tilde(path), by === path ? "It is in the workspace already" : tilde(by) + (inside(path, by) ? ", which it is in, is in the workspace" : ", in the workspace, is inside it"));
+            return false;
+        }
+        if (folders.length >= book.most) {
+            refuse("Can't add " + tilde(path), "A workspace has " + book.most + " folders at most");
+            return false;
+        }
+        return changeFolders(list => list.concat([book.entry(path, workspace)]));
+    }
+    // out of the workspace: the folder itself is left alone
+    function removeFolder(path: string): void {
+        if (workspace !== "")
+            changeFolders(list => list.filter(e => book.place(e, dirOf(workspace)) !== path));
+    }
+    // back to one folder, the one worked in
+    function leaveWorkspace(): void {
+        workspace = "";
+        folders = [];
+        rootChosen = true;
     }
 
     // a host showing the editor takes it; letting go parks it
@@ -275,7 +416,7 @@ Singleton {
     }
 
     // ---- the session: $XDG_STATE_HOME/criticality/procedures.json -----------
-    // {root, rootChosen, files: [{path, line, column, fresh}], active (a
+    // {root, rootChosen, workspace (its file), files: [{path, line, column, fresh}], active (a
     // path), split: {dir, other, otherFirst, viewKeys} or null, tree, vty,
     // treeWidth, vtyHeight, expanded: [...]}
     property var keep: null

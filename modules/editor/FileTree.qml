@@ -34,6 +34,12 @@ import "VimKeys.js" as VimKeys
 // longer than the tree is wide are cut off at its edge, and it scrolls
 // sideways to them: two fingers, a wheel with Shift, or the bar under it.
 //
+// In a workspace (Procedures) each of its folders is a root, a row of its
+// own that opens and shuts, the one worked in lit; the head has the
+// workspace's name, a folder typed there is added to it, and its last key
+// picks one. A root's own folder is not renamed, moved or deleted from
+// here: the menu takes it out of the workspace.
+//
 // Keys: arrows (Right opens a folder, Left shuts it or goes to its
 // parent), Enter opens a file or a folder, Space picks, F2 renames, Ctrl+N
 // a new file and Ctrl+Shift+N a new folder (in the folder the keys are on),
@@ -56,6 +62,9 @@ FocusScope {
 
     required property Item pane
     property string root: Files.home
+    // a workspace's folders, each a root; null for the one root
+    property var roots: null
+    readonly property bool many: roots !== null
     property bool showHidden: Config.editor.hidden
     // a click opens (editor.treeSingleClick); otherwise it picks the row and
     // a double click opens, as in Fuel handling
@@ -133,13 +142,29 @@ FocusScope {
     }
 
     // ---- the folders read ----------------------------------------------------
-    // the root, and every open folder whose folders above are open too
+    // whether a path is one of the workspace's own folders, and if so says
+    // that it is not to be renamed, moved or deleted
+    function isRoot(path: string): bool {
+        return many && roots.includes(path);
+    }
+    function kept(paths: var): bool {
+        const top = paths.find(p => isRoot(p));
+        if (top !== undefined)
+            Toasts.show(base(top) + " is a folder of the workspace", "The menu takes it out of the workspace; the folder itself is left alone here", "workspaces", "info", 4000, Procedures.toastFrom);
+        return top !== undefined;
+    }
+    // the root a path is under
+    function rootOf(path: string): string {
+        return (many ? roots : [root]).find(r => path === r || path.startsWith(r === "/" ? "/" : r + "/")) ?? "";
+    }
+    // the root (of a workspace, each one open), and every open folder whose
+    // folders above are open too
     readonly property var dirs: {
-        const out = [root];
-        const keys = Object.keys(expanded).filter(d => d !== root && d.startsWith(root === "/" ? "/" : root + "/")).sort();
+        const out = many ? roots.filter(r => expanded[r] === true) : [root];
+        const keys = Object.keys(expanded).filter(d => !out.includes(d) && out.some(r => d.startsWith(r === "/" ? "/" : r + "/"))).sort();
         for (const d of keys) {
             const up = d.slice(0, d.lastIndexOf("/")) || "/";
-            if (up === root || out.includes(up))
+            if (out.includes(up))
                 out.push(d);
         }
         return out;
@@ -158,7 +183,7 @@ FocusScope {
     readonly property bool reading: {
         const _ = rev;
         const m = models[root];
-        return !m || m.status === FolderListModel.Loading;
+        return !many && (!m || m.status === FolderListModel.Loading);
     }
     // a path to show once its row is there
     property string revealing: ""
@@ -228,7 +253,21 @@ FocusScope {
                     walk(path, depth + 1);
             }
         };
-        walk(root, 0);
+        if (!many)
+            walk(root, 0);
+        for (const r of many ? roots : []) {
+            const open = expanded[r] === true;
+            out.push({
+                name: base(r) || "/",
+                path: r,
+                dir: true,
+                depth: 0,
+                open: open,
+                suffix: ""
+            });
+            if (open)
+                walk(r, 1);
+        }
         rev++;
 
         // the view's rows brought up to these: the ones that stay are left
@@ -323,7 +362,12 @@ FocusScope {
         id: rowModel
     }
 
-    onRootChanged: {
+    // (in a workspace the root moves with the file shown, and the rows stay)
+    onRootChanged: if (!many)
+        forget()
+    onRootsChanged: bump()
+    onManyChanged: forget()
+    function forget(): void {
         chosen = {};
         current = 0;
         currentPath = "";
@@ -332,12 +376,17 @@ FocusScope {
 
     // the folders down to `path` opened, and its row made the current one
     function reveal(path: string): void {
-        if (!path || !path.startsWith(root === "/" ? "/" : root + "/"))
+        const top = path ? rootOf(path) : "";
+        if (top === "" || top === path)
             return;
         const e = Object.assign({}, expanded);
         let opened = false;
+        if (many && !e[top]) {
+            e[top] = true;
+            opened = true;
+        }
         let d = path.slice(0, path.lastIndexOf("/"));
-        while (d.length > root.length) {
+        while (d.length > top.length) {
             if (!e[d]) {
                 e[d] = true;
                 opened = true;
@@ -367,7 +416,9 @@ FocusScope {
     // at the top that their row was in, in view
     function foldAll(): void {
         const r = rows[current];
-        if (r) {
+        if (r && many)
+            revealing = rootOf(r.path);
+        else if (r) {
             const top = root === "/" ? "/" : root + "/";
             revealing = top + r.path.slice(top.length).split("/")[0];
         }
@@ -442,8 +493,11 @@ FocusScope {
     }
     // onto the clipboard, a line each; relative: to the project folder
     function copyPaths(paths: var, relative: bool): void {
-        const top = root === "/" ? "/" : root + "/";
-        const text = paths.map(p => relative && p.startsWith(top) ? p.slice(top.length) : p).join("\n");
+        const text = paths.map(p => {
+            const at = rootOf(p);
+            const top = at === "/" ? "/" : at + "/";
+            return relative && at !== "" && p.startsWith(top) ? p.slice(top.length) : p;
+        }).join("\n");
         pane.copyText(text);
         Toasts.show(paths.length > 1 ? "Paths copied" : "Path copied", text.split("\n")[0] + (paths.length > 1 ? " · and " + (paths.length - 1) + " more" : ""), "link", "info", 2500, Procedures.toastFrom);
     }
@@ -473,7 +527,7 @@ FocusScope {
         }
     }
     function up(): void {
-        if (root !== "/") {
+        if (root !== "/" && !many) {
             Procedures.root = root.slice(0, root.lastIndexOf("/")) || "/";
             Procedures.rootChosen = true;
         }
@@ -558,20 +612,20 @@ FocusScope {
             ask("mkdir", [here]);
             break;
         case "rename":
-            if (picked.length === 1)
+            if (picked.length === 1 && !kept(picked))
                 ask("rename", picked);
             break;
         case "delete":
-            if (picked.length > 0)
+            if (picked.length > 0 && !kept(picked))
                 ask("delete", picked);
             break;
         case "trash":
-            if (picked.length > 0)
+            if (picked.length > 0 && !kept(picked))
                 Files.trash(picked);
             break;
         case "copy":
         case "cut":
-            if (picked.length > 0) {
+            if (picked.length > 0 && !(command === "cut" && kept(picked))) {
                 Files.copy(picked, command === "cut");
                 Sounds.play("tick");
             }
@@ -715,18 +769,23 @@ FocusScope {
         else if (k === Qt.Key_Space && !ctrl && r) {
             toggle(r.path);
             setCurrent(current + 1);
-        } else if (k === Qt.Key_F2 && picked.length === 1)
-            ask("rename", picked);
-        else if (ctrl && shift && k === Qt.Key_N)
+        } else if (k === Qt.Key_F2 && picked.length === 1) {
+            if (!kept(picked))
+                ask("rename", picked);
+        } else if (ctrl && shift && k === Qt.Key_N)
             ask("mkdir", [here]);
         else if (ctrl && k === Qt.Key_N)
             ask("newfile", [here]);
         else if (k === Qt.Key_Delete && picked.length > 0) {
+            if (kept(picked))
+                return true;
             if (shift)
                 ask("delete", picked);
             else
                 Files.trash(picked);
         } else if (ctrl && !shift && (k === Qt.Key_C || k === Qt.Key_X) && picked.length > 0) {
+            if (k === Qt.Key_X && kept(picked))
+                return true;
             Files.copy(picked, k === Qt.Key_X);
             Sounds.play("tick");
         } else if (ctrl && shift && k === Qt.Key_C && picked.length > 0)
@@ -750,7 +809,7 @@ FocusScope {
     function typePath(): void {
         pathField.fault = "";
         completer.reset();
-        pathField.text = Procedures.tilde(root);
+        pathField.text = many ? "" : Procedures.tilde(root);
         pathField.visible = true;
         pathField.forceActiveFocus();
         pathField.selectAll();
@@ -783,10 +842,10 @@ FocusScope {
 
             x: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
-            text: "folder_open"
+            text: tree.many ? "workspaces" : "folder_open"
             fill: 1
             size: tree.sizedIcon(15)
-            color: Colours.hazard
+            color: tree.many ? Colours.coolant : Colours.hazard
         }
         Txt {
             id: rootName
@@ -797,7 +856,7 @@ FocusScope {
             anchors.right: foldKey.left
             anchors.rightMargin: Tokens.t(6)
             anchors.verticalCenter: parent.verticalCenter
-            text: tree.root === "/" ? "/" : tree.base(tree.root)
+            text: tree.many ? Procedures.workspaceName : tree.root === "/" ? "/" : tree.base(tree.root)
             elide: Text.ElideMiddle
             font.pixelSize: tree.namePx
             font.weight: Font.Bold
@@ -823,7 +882,7 @@ FocusScope {
                 scale: Zoom.factor("editor")
                 transformOrigin: Item.TopLeft
                 want: rootHit.containsMouse
-                text: Procedures.tilde(tree.root) + "\nClick to type another folder (Ctrl+L)"
+                text: tree.many ? Procedures.tilde(Procedures.workspace) + "\nClick to type a folder to add (Ctrl+L)" : Procedures.tilde(tree.root) + "\nClick to type another folder (Ctrl+L)"
             }
         }
         // (over the keys beside it: a path is long, and the tree narrow)
@@ -842,7 +901,7 @@ FocusScope {
             anchors.rightMargin: Tokens.t(4)
             anchors.verticalCenter: parent.verticalCenter
             scratch: true
-            hint: "A folder · Tab completes"
+            hint: tree.many ? "A folder to add · Tab completes" : "A folder · Tab completes"
             function go(): void {
                 if (text.trim() === "") {
                     leave();
@@ -855,7 +914,9 @@ FocusScope {
                     return;
                 }
                 leave();
-                if (p !== tree.root)
+                if (tree.many && CodeFiles.probe(p).dir)
+                    tree.pane.addFolder(p);
+                else if (p !== tree.root)
                     Procedures.open(p, -1, 0);
             }
             function leave(): void {
@@ -982,11 +1043,16 @@ FocusScope {
             anchors.rightMargin: Tokens.t(4)
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: Tokens.t(30)
-            glyph: "arrow_upward"
+            objectName: "treeUp"
+            glyph: tree.many ? "create_new_folder" : "arrow_upward"
             text: ""
-            tip: "Up a folder"
-            enabled: tree.root !== "/"
+            tip: tree.many ? "Add a folder to the workspace" : "Up a folder"
+            enabled: tree.many || tree.root !== "/"
             onClicked: {
+                if (tree.many) {
+                    tree.pane.pickFolder();
+                    return;
+                }
                 tree.up();
                 tree.focusView();
             }
@@ -1077,6 +1143,9 @@ FocusScope {
             readonly property bool isActive: path === tree.active
             readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path)
             readonly property bool isCurrent: index === tree.current
+            // a workspace's folder, and the one worked in
+            readonly property bool isTop: tree.many && depth === 0
+            readonly property bool isWorked: isTop && path === tree.root
 
             width: view.contentWidth
             height: tree.rowHeight
@@ -1126,7 +1195,7 @@ FocusScope {
                 text: Files.glyph(row.suffix, row.dir, row.open)
                 fill: row.dir ? 1 : 0
                 size: tree.sizedIcon(15)
-                color: row.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
+                color: row.isWorked ? Colours.coolant : row.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
                 opacity: row.isCut ? 0.4 : 1
             }
             Txt {
@@ -1139,6 +1208,7 @@ FocusScope {
                 text: row.name
                 elide: Text.ElideRight
                 font.pixelSize: tree.namePx
+                font.weight: row.isTop ? Font.Bold : Font.Normal
                 color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.uranium : row.isActive ? Colours.bright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
                 opacity: row.isCut ? 0.5 : 1
             }
@@ -1186,7 +1256,7 @@ FocusScope {
                     const p = mapToItem(tree, mouse.x, mouse.y);
                     ghost.x = p.x - ghost.width / 2;
                     ghost.y = p.y - ghost.height / 2;
-                    ghost.paths = tree.picked;
+                    ghost.paths = tree.picked.filter(p => !tree.isRoot(p));
                 }
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton) {
@@ -1257,6 +1327,8 @@ FocusScope {
             y: view.contentHeight - view.contentY
             width: view.width
             height: Math.max(0, view.height - y)
+            // (a workspace has no one folder they would go to)
+            enabled: !tree.many
             keys: ["crit-files"]
             onEntered: drag => {
                 if (drag.source?.from === tree)
@@ -1285,11 +1357,32 @@ FocusScope {
 
         Txt {
             anchors.centerIn: parent
-            visible: tree.rows.length === 0
+            visible: tree.rows.length === 0 && !tree.many
             label: true
             color: Colours.displayLabel
             font.pixelSize: Tokens.font.tiny
             text: tree.reading ? "Reading" : "Empty"
+        }
+        // a workspace with nothing in it yet
+        Column {
+            anchors.centerIn: parent
+            visible: tree.many && tree.roots.length === 0
+            spacing: Tokens.t(10)
+
+            Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                label: true
+                color: Colours.displayLabel
+                font.pixelSize: Tokens.font.tiny
+                text: "No folders yet"
+            }
+            SetButton {
+                objectName: "treeAddFolder"
+                anchors.horizontalCenter: parent.horizontalCenter
+                glyph: "create_new_folder"
+                text: "Add a folder"
+                onClicked: tree.pane.pickFolder()
+            }
         }
     }
 

@@ -262,7 +262,8 @@ flicker of bad signal before they lock on.
   beside the conversation in the assistant's window, right-click menus
   on the text and the file tree, F12 or Ctrl+click to a definition and
   Alt+Left back, a search across the folder's files, a git tab (stage,
-  commit, and a sync that only ever fast-forwards) and a
+  commit, and a sync that only ever fast-forwards), workspaces of several
+  folders and a
   split showing two files side by side, or one file twice with a cursor in
   each; it can hold its text while you resize it and re-wrap once you stop,
   and run in a process of its own, so it can't hold the bar up (off by default).

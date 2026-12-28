@@ -23,6 +23,9 @@ SetMenu {
     property var paths: []
     readonly property bool one: row !== null && paths.length === 1
     readonly property bool some: paths.length > 0
+    // a folder of the workspace: taken out of it, not renamed or deleted
+    readonly property bool top: one && tree.isRoot(row.path)
+    readonly property bool fixed: paths.some(p => tree.isRoot(p))
     // where a new file goes, and what is pasted: the folder, or the file's
     readonly property string folder: !row ? tree.root : row.dir ? row.path : Files.dirOf(row.path)
 
@@ -96,7 +99,7 @@ SetMenu {
         onTriggered: menu.then = () => menu.pane.openBeside(menu.row.path)
     }
     Act {
-        text: "Make it the project folder"
+        text: menu.top ? "Work in it: search, git, the vty" : "Make it the project folder"
         glyph: "drive_folder_upload"
         enabled: menu.one && menu.row.dir
         onTriggered: menu.act(() => Procedures.open(menu.row.path, -1, 0))
@@ -119,7 +122,7 @@ SetMenu {
         text: "Cut"
         keys: "Ctrl+X"
         glyph: "content_cut"
-        enabled: menu.some
+        enabled: menu.some && !menu.fixed
         onTriggered: menu.act(() => Files.copy(menu.paths, true))
     }
     Act {
@@ -153,22 +156,23 @@ SetMenu {
         text: "Rename"
         keys: "F2"
         glyph: "edit"
-        enabled: menu.one
+        enabled: menu.one && !menu.top
         onTriggered: menu.then = () => menu.tree.ask("rename", menu.paths)
     }
+    // (for a workspace's folder: out of the workspace, and no more)
     Act {
-        text: "Move to the trash"
-        keys: "Delete"
-        glyph: "delete"
-        enabled: menu.some
-        onTriggered: menu.act(() => Files.trash(menu.paths))
+        text: menu.top ? "Take it out of the workspace" : "Move to the trash"
+        keys: menu.top ? "" : "Delete"
+        glyph: menu.top ? "folder_off" : "delete"
+        enabled: menu.some && (menu.top || !menu.fixed)
+        onTriggered: menu.act(menu.top ? () => Procedures.removeFolder(menu.row.path) : () => Files.trash(menu.paths))
     }
     Act {
         text: "Delete for good…"
         keys: "Shift+Delete"
         glyph: "delete_forever"
         tone: Colours.accent
-        enabled: menu.some
+        enabled: menu.some && !menu.fixed
         onTriggered: menu.then = () => menu.tree.ask("delete", menu.paths)
     }
     SetMenuSeparator {}

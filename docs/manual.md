@@ -2813,7 +2813,8 @@ picker](#file-picker) has it too.
 **Opening.** Enter opens a folder, and a file with the desktop's own app
 (`xdg-open`), or in [Procedures](#procedures-text-editor) when
 `editor.openText` is on and the file is text (found out off the main
-thread). A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
+thread). A `.procedure` file opens there as a [workspace](#workspaces)
+either way. A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
 **Open with…** lists the shell's own first: its PDF reader for a PDF
 ([Records room](#records-room-the-pdf-reader)), its editor (when it is on)
 and, for a Markdown file, [Document
@@ -4474,6 +4475,48 @@ Ctrl+W w (or W, p) goes to the other pane, and `:q`, `:close`, Ctrl+W c
 and q close the focused pane while it is split, keeping its file open as
 a tab.
 
+### Workspaces
+
+Several folders in one tree, kept in a file. *New workspace…* in the FILE
+menu asks where to keep it and under what name (`NAME.procedure`), and
+opens it blank: no folders, and the files you had open still in their
+tabs. Put folders in it with *Add a folder to it…*, the key at the right of
+the tree's head (where UP is without a workspace), or the workspace's name
+at the head: click it (or Ctrl+L) and type the folder's path. Each is a root
+in the tree, in bold, and opens and shuts like any folder. *Take it out of
+the workspace* in a root's right-click menu, or *Take NAME out of it* in the
+FILE menu for the folder worked in, only takes it off the list: the folder
+stays on the disk as it is, and a root can't be renamed, moved or deleted from
+the tree. *Close the workspace* leaves you in the folder worked in; so does
+opening a folder that isn't one of its own.
+
+The search and git work in one folder of the workspace at a time: the one
+the file shown is in, or the one you pick from the names above them (or
+with *Work in it* in its menu). The folder is written at the top right,
+after the workspace's name. The vty goes only to a folder you pick, so
+changing tabs doesn't move it. A file from outside every folder opens in a
+tab and changes nothing else.
+
+Open a workspace with *Open a workspace…*, from the tree, from
+[Fuel handling](#shift-log-file-manager-and-the-mimic-panel) (whatever
+`editor.openText` says) or with `crit-shell ipc call editor open
+~/src/unit.procedure`. The session keeps it, and `editor.restore` brings it
+back. The file is a little JSON:
+
+```json
+{
+  "folders": ["reactor", "/srv/turbine", "~/notes"]
+}
+```
+
+A folder beside the file or under it is written from there, so the lot can be
+moved together; `.` is the file's own folder. Anything else you put in the
+file is kept. It holds at most 64 folders, and one inside another is left
+out, with a message. A folder that is gone stays on the list, empty. The paths are only
+places to look: a workspace runs nothing and trusts nothing, and each folder
+is trusted by itself, as without one. A file that can't be read as a workspace opens as
+text, with why; *Open to the side* always shows it as text.
+
 ### Resizing the window
 
 A long file lags behind the pointer when you drag the window's edge: its
@@ -4584,7 +4627,8 @@ the colours of their syntax definition.
 **Layout.** The header has the reactor core at the top left, beside the
 menu key (☰). The key slides the menu bar out to its right: FILE (new
 file and folder, open from the tree, open files or a folder in the
-[file picker](#file-picker), save, save as, close the tab), EDIT
+[file picker](#file-picker), the [workspace](#workspaces)'s rows, save,
+save as, close the tab), EDIT
 (find, replace, go to a line, format, and *Format on save*, ticked while
 files are formatted as they are saved: it flips `editor.formatOnSave` in
 shell.json), VIEW (the file tree, the terminal (VTY) and the faults list,
@@ -4760,7 +4804,9 @@ to the trash, delete for good (asked, and held); show it in the file manager
 (`files.folders` says which), and a terminal in the folder. With several rows
 picked, a right click on one of them is for them all, and on any other row
 for that one alone. On the empty part under the rows it is for the project
-folder. A row that can't act on what is picked is dimmed.
+folder. A row that can't act on what is picked is dimmed. On a folder of a
+[workspace](#workspaces) it takes the folder out of the workspace, and
+doesn't rename, move or delete it.
 
 **The left column's tabs.** Three square keys over the left column say
 what it shows: the file tree (Ctrl+Shift+E), the search across the folder
@@ -5000,7 +5046,7 @@ as they are. The table:
 | shellscript | `shfmt` |
 
 **Sessions and recovery.** With `editor.restore`, the next start reopens
-the last session's folder, files, tree and vty. With `editor.recovery`,
+the last session's folder or workspace, files, tree and vty. With `editor.recovery`,
 unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
 type (two seconds after the last change, and as the shell is stopped).
 A restart or a crash of the shell with the window open

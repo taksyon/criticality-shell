@@ -1709,6 +1709,56 @@ FocusScope {
                 Procedures.open(p, -1, 0);
         });
     }
+    // a workspace: its file made, or one opened; and a folder put in it
+    readonly property var workspaceKinds: [
+        {
+            name: "Workspaces",
+            kinds: ["procedure"]
+        }
+    ]
+    function pickWorkspace(fresh: bool): void {
+        FilePicker.ask({
+            caller: "editor:workspace",
+            owner: pane,
+            mode: fresh ? "save" : "open",
+            title: fresh ? "Make a workspace" : "Open a workspace",
+            name: fresh ? "workspace.procedure" : undefined,
+            filters: workspaceKinds,
+            // (it goes beside its folders, not in one)
+            start: Procedures.root
+        }, answer => {
+            if (!answer.ok)
+                return;
+            if (fresh)
+                Procedures.newWorkspace(answer.path, answer.replace);
+            else
+                Procedures.open(answer.path, -1, 0);
+        });
+    }
+    function pickFolder(): void {
+        FilePicker.ask({
+            caller: "editor:folder",
+            owner: pane,
+            mode: "folder",
+            title: "Add a folder to " + Procedures.workspaceName,
+            start: tree.here
+        }, answer => {
+            if (answer.ok)
+                addFolder(answer.path);
+        });
+    }
+    // it comes in open, with the keys on it
+    function addFolder(path: string): bool {
+        if (!Procedures.addFolder(path))
+            return false;
+        path = Procedures.expand(path);
+        const e = Object.assign({}, tree.expanded);
+        e[path] = true;
+        tree.expanded = e;
+        tree.revealing = path;
+        showTree();
+        return true;
+    }
     function saveAs(b: var): void {
         // (an engine's tab saves by its own commands)
         if (!b?.doc)
@@ -2141,6 +2191,7 @@ FocusScope {
         Procedures.remember({
             root: Procedures.root,
             rootChosen: Procedures.rootChosen,
+            workspace: Procedures.workspace,
             files: pane.buffers.filter(b => b.path !== "" && (b.doc.status === "ready" || b.doc.status === "empty")).map(b => ({
                         path: b.path,
                         line: b.line,
@@ -2169,6 +2220,9 @@ FocusScope {
             hinted: pane.hinted
         });
     }
+    // the workspace's folder that the file shown is in is the one worked in
+    readonly property string shownPath: (term ?? buffer)?.path ?? ""
+    onShownPathChanged: Procedures.follow(shownPath)
     // where the cursor is, now and then
     Timer {
         id: keepCursor
@@ -2181,6 +2235,22 @@ FocusScope {
 
         function onRootChanged(): void {
             pane.keep();
+        }
+        function onWorkspaceChanged(): void {
+            pane.keep();
+        }
+        // its folders open in the tree, and the tree out with the keys
+        function onWorkspaceOpened(): void {
+            const e = Object.assign({}, tree.expanded);
+            for (const f of Procedures.folders)
+                e[f] = true;
+            tree.expanded = e;
+            if (!pane.restored)
+                return;
+            pane.side = "tree";
+            pane.treeShown = true;
+            if (Procedures.seat)
+                Qt.callLater(tree.focusView);
         }
         // the shell, or the editor's process, is to end: the edits not in
         // their recovery copies yet, and the session as it is now
@@ -2198,6 +2268,13 @@ FocusScope {
             if (s.root && CodeFiles.probe(s.root).dir) {
                 Procedures.root = s.root;
                 Procedures.rootChosen = s.rootChosen === true;
+            }
+            // (gone, or no workspace any more: the folder worked in alone;
+            // a broken one is said)
+            if (typeof s.workspace === "string" && s.workspace !== "" && CodeFiles.probe(s.workspace).exists) {
+                const at = Procedures.root;
+                if (Procedures.openWorkspace(s.workspace) && Procedures.folders.includes(at))
+                    Procedures.workIn(at);
             }
             treeShown = s.tree ?? Config.editor.tree;
             if (s.treeWidth > 0)
@@ -2319,7 +2396,7 @@ FocusScope {
         height: implicitHeight
         keyName: "editorMenuKey"
         title: "PROCEDURES"
-        line: Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
+        line: (Procedures.workspace !== "" ? Procedures.workspaceName + "  ·  " : "") + Procedures.tilde(Procedures.root) + (Procedures.unsaved > 0 ? "  ·  " + Procedures.unsaved + " UNSAVED" : "")
         lineTone: Procedures.unsaved > 0 ? Colours.peach : Colours.coolant
         tone: (pane.term ?? pane.buffer)?.dirty ? Colours.peach : Colours.coolant
 
@@ -2375,6 +2452,50 @@ FocusScope {
                     onTriggered: {
                         pane.menuTaken();
                         pane.pickOpen(true);
+                    }
+                }
+                SetMenuSeparator {}
+                Act {
+                    text: "New workspace…"
+                    glyph: "workspaces"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.pickWorkspace(true);
+                    }
+                }
+                Act {
+                    text: "Open a workspace…"
+                    glyph: "folder_special"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.pickWorkspace(false);
+                    }
+                }
+                Act {
+                    text: "Add a folder to it…"
+                    glyph: "create_new_folder"
+                    enabled: Procedures.workspace !== ""
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.pickFolder();
+                    }
+                }
+                Act {
+                    text: enabled ? "Take " + pane.base(Procedures.root) + " out of it" : "Take a folder out of it"
+                    glyph: "folder_off"
+                    enabled: Procedures.folders.includes(Procedures.root)
+                    onTriggered: {
+                        pane.menuTaken();
+                        Procedures.removeFolder(Procedures.root);
+                    }
+                }
+                Act {
+                    text: "Close the workspace"
+                    glyph: "close"
+                    enabled: Procedures.workspace !== ""
+                    onTriggered: {
+                        pane.menuTaken();
+                        Procedures.leaveWorkspace();
                     }
                 }
                 SetMenuSeparator {}
@@ -2686,20 +2807,31 @@ FocusScope {
                 height: jobStrip.y - y
                 pane: pane
                 root: Procedures.root || Files.home
+                roots: Procedures.workspace !== "" ? Procedures.folders : null
                 active: (pane.term ?? pane.buffer)?.path ?? ""
                 dirty: pane.dirty
-                onOpenFile: path => pane.open(path, -1, 0)
+                // (a workspace file opens the workspace)
+                onOpenFile: path => Procedures.isWorkspace(path) ? Procedures.open(path, -1, 0) : pane.open(path, -1, 0)
                 onAsk: (what, paths) => pane.ask(what, paths, null)
                 onExpandedChanged: pane.keep()
+            }
+            FolderPick {
+                id: folderPick
+
+                visible: pane.side !== "tree" && Procedures.folders.length > 1
+                x: 1
+                y: tree.y
+                width: body.treeRoom - 2
+                height: implicitHeight
             }
             SearchPanel {
                 id: searchPanel
 
                 visible: pane.side === "search"
                 x: 1
-                y: tree.y
+                y: folderPick.y + folderPick.height
                 width: body.treeRoom - 2
-                height: tree.height
+                height: jobStrip.y - y
                 pane: pane
                 root: Procedures.root || Files.home
                 onOpenAt: (path, line, column) => pane.open(path, line, column)
@@ -2709,9 +2841,9 @@ FocusScope {
 
                 visible: pane.side === "git"
                 x: 1
-                y: tree.y
+                y: searchPanel.y
                 width: body.treeRoom - 2
-                height: tree.height
+                height: searchPanel.height
                 pane: pane
                 root: Procedures.root || Files.home
                 onOpenFile: path => pane.open(path, -1, 0)
@@ -2984,7 +3116,7 @@ FocusScope {
         width: parent.width - pane.margin * 2
         height: implicitHeight
         keepAlive: true
-        directory: Procedures.root || Files.home
+        directory: (Procedures.workspace !== "" ? Procedures.vtyRoot : Procedures.root) || Files.home
         // the text keeps a few lines at least, with the find bar and the
         // faults up (on a short bench too)
         maxHeight: Math.max(minHeight, pane.height - body.y - prompt.height - pane.margin - Tokens.t(300))
