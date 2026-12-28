@@ -244,6 +244,8 @@ def check_the_touchpad_is_asked_as_the_user(rig):
                 "    - [  3, 141592,   3,  57,    1420] # EV_ABS / ABS_MT_TRACKING_ID  1420\n"
                 "    - [  3, 141592,   1, 330,       1] # EV_KEY / BTN_TOUCH  1\n"
                 "    - [  3, 141592,   0,   0,       0] # ------------ SYN_REPORT (0) ---------- +0ms\n")
+    rig.write_config({"border": {"toolsRelease": True}})
+    rig.wait_probe("Config.border.toolsRelease", True, 5)
     try:
         _to_the_rail(rig)
         rig.settle(0.8)
@@ -252,6 +254,7 @@ def check_the_touchpad_is_asked_as_the_user(rig):
     finally:
         os.remove(tape)
         rig.move(rig.size[0] // 2, rig.size[1] // 2)
+        rig.write_config({"border": {"toolsRelease": False}})
     if not pads:
         raise Skip("no touchpad here that this user may read")
     for pad in pads:
