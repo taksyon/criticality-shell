@@ -273,6 +273,17 @@ QtObject {
             }
         },
         {
+            // the terminal docked under the panes, which the editor calls
+            // its VTY; "Terminal here" is a window of the launcher's
+            id: "vty",
+            text: "Open VTY here",
+            glyph: "bottom_panel_open",
+            group: "open",
+            where: root.anywhere.concat(["place"]),
+            shown: c => c.kind !== "place" || c.dir.startsWith("/"),
+            run: c => root.win.openVty(c.dir)
+        },
+        {
             id: "terminal",
             text: "Terminal here",
             glyph: "terminal",

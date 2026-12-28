@@ -244,7 +244,8 @@ flicker of bad signal before they lock on.
   orders between machines through a file in a git repo you keep
   ([manual](docs/manual.md#shift-log-sync)).
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
-  trash, a menu bar, a terminal docked below, a preview of the picture,
+  trash, a menu bar, a terminal docked below (Open VTY here, in the menu,
+  puts it in that folder), a preview of the picture,
   video or PDF (page by page) under the cursor, a search inside files that opens each
   match in the editor at its line, places of your own choice in a side bar
   you can drag wider, two fingers across the touchpad for back and forward,

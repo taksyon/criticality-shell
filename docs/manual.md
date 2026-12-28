@@ -2742,29 +2742,32 @@ folder, and so do Backspace and Alt+Up.)
 Shift+F10 from the keys, `m` with vim keys) opens a menu of what can be done
 there, each row with its key:
 
-- on a file: Open, Open with…, Open in the editor, Compare with git HEAD
-  (in the [channel check](#channel-check-the-diff-window)), Terminal here (in the
-  folder shown), Cut, Copy, Paste (into the folder shown; grey when there
-  is nothing to paste), Copy path, Copy or Move to the other pane, Rename,
-  Compress…, Extract here and to the other pane (an archive, when `bsdtar`
-  or `tar`/`unzip`/`7z` and `zip`/`zstd` are on the PATH), Move to trash,
-  Delete permanently, Properties;
-- on a folder: the same (less Compare), with Open in the other pane, Paste into, Terminal
-  here (in that folder), Bookmark this folder and Add to the station;
+- on a file: Open, Open with…, Open in the editor, Compare with git HEAD (in
+  the [channel check](#channel-check-the-diff-window)), Open VTY here (the
+  docked terminal, up in the folder shown; one with a program running in it
+  is left alone), Terminal here (a terminal window there), Cut, Copy, Paste
+  (into the folder shown; grey when there is nothing to paste), Copy path,
+  Copy or Move to the other pane, Rename, Compress…, Extract here and to the
+  other pane (an archive, when `bsdtar` or `tar`/`unzip`/`7z` and
+  `zip`/`zstd` are on the PATH), Move to trash, Delete permanently,
+  Properties;
+- on a folder: the same (less Compare), with Open in the other pane, Paste
+  into, Open VTY here and Terminal here (in that folder), Bookmark this
+  folder and Add to the station;
 - on several picked: what applies to all, with the count ("Move 5 to
   trash"), and with exactly two picked, Compare the two;
-- on the folder's empty space: Terminal here, Paste (grey when there is
-  nothing to paste), Copy path, New (file, folder), Undo, Select all,
-  Invert the selection, Search subfolders, Sort by (name,
-  size, changed, type, reversed, folders first), View (grid, hidden files),
-  Read again, Bookmark, Add to the station, Properties;
+- on the folder's empty space: Open VTY here, Terminal here, Paste (grey
+  when there is nothing to paste), Copy path, New (file, folder), Undo,
+  Select all, Invert the selection, Search subfolders, Sort by (name, size,
+  changed, type, reversed, folders first), View (grid, hidden files), Read
+  again, Bookmark, Add to the station, Properties;
 - in the trash: Restore, Delete permanently, Empty the trash;
-- on a place: Open, Open in the other pane, Terminal here, Copy path and
-  Properties, and what fits its kind: Rename its label and Remove from the
-  station on one of the station's, Empty the trash on Spent fuel (grey when
-  nothing is in it), Mount, Unmount and Eject the drive on a volume, Remove
-  the bookmark on a bookmark, Forget this folder on a recent one, and Add to
-  the station on all but the station's own.
+- on a place: Open, Open in the other pane, Open VTY here, Terminal here,
+  Copy path and Properties, and what fits its kind: Rename its label and
+  Remove from the station on one of the station's, Empty the trash on Spent
+  fuel (grey when nothing is in it), Mount, Unmount and Eject the drive on a
+  volume, Remove the bookmark on a bookmark, Forget this folder on a recent
+  one, and Add to the station on all but the station's own.
 
 A right click on a row that is not picked picks it alone; one inside what
 is picked keeps it all. A right button held down opens it as well, and a

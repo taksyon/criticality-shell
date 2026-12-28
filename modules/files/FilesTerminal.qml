@@ -21,6 +21,8 @@ Item {
     property bool open: false
     // where it starts, and where it follows to
     property string directory: ""
+    // the folder goTo() asked for, in its place until that is another
+    property string asked: ""
     // the height it is dragged to, kept for the next time it comes up
     property real dockHeight: Tokens.t(260)
     // the most it may take of the room it sits in
@@ -45,6 +47,19 @@ Item {
 
     function grabKeys(): void {
         tray.item?.grabKeys();
+    }
+
+    // up, in this folder; false where a program runs in it: it is left alone
+    function goTo(dir: string): bool {
+        if (open && busy())
+            return false;
+        asked = dir;
+        if (open) {
+            tray.item?.cd(dir);
+            grabKeys();
+        } else
+            open = true;
+        return true;
     }
 
     // a program runs in it: its shell is there, and not at its prompt
@@ -82,15 +97,17 @@ Item {
             // exited (a new one starts in the folder as it is now)
             if (tray.item && !tray.item.running)
                 tray.item.start();
-            else if (behind && tray.item)
-                tray.item.cd(directory);
+            else if ((behind || asked !== "") && tray.item)
+                tray.item.cd(asked || directory);
             behind = false;
             Qt.callLater(root.grabKeys);
-        }
+        } else
+            asked = "";
     }
     Component.onCompleted: if (open)
         started = true
     onDirectoryChanged: {
+        asked = "";
         if (open)
             tray.item?.cd(directory);
         else if (started && keepAlive)
@@ -150,7 +167,7 @@ Item {
 
         sourceComponent: TerminalTray {
             fill: true
-            directory: root.directory
+            directory: root.asked || root.directory
             focused: hasKeys
             pointable: root.hovers && !root.held
             lit: root.hovers && root.lit

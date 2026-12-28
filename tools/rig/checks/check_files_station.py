@@ -156,7 +156,7 @@ def check_menu_on_a_place(rig):
     try:
         home = rig.probe("Files.home")
         rows = _menu(rig, home)
-        assert rows == ["Open", "Open in the other pane", "Terminal here", "Copy path", "Rename its label…", "Remove from the station", "The station's places…", "Properties"], rows
+        assert rows == ["Open", "Open in the other pane", "Open VTY here", "Terminal here", "Copy path", "Rename its label…", "Remove from the station", "The station's places…", "Properties"], rows
         rig.key("Escape")
         rig.wait_probe(MENU + ".visible", False, 3)
         rows = _menu(rig, "trash:")
@@ -215,9 +215,9 @@ def check_menu_on_a_place(rig):
         # a drive (made up: a rig has none): mounted, and not
         rows = lambda place: rig.probe("%s.actions.menuFor(%s.actions.placeContext(%s, %s)).filter(e => e.id).map(e => e.id)" % (PANE, PANE, HERE, json.dumps(place)))
         stick = {"name": "STICK", "from": "casks", "icon": "usb", "volume": {"device": "/dev/rig1"}, "drive": {"ejectable": True}}
-        assert rows(dict(stick, path="/run/media/stick")) == ["open", "otherPane", "terminal", "copyPath", "unmount", "eject", "toStation", "props"], rows(dict(stick, path="/run/media/stick"))
+        assert rows(dict(stick, path="/run/media/stick")) == ["open", "otherPane", "vty", "terminal", "copyPath", "unmount", "eject", "toStation", "props"], rows(dict(stick, path="/run/media/stick"))
         got = rows(dict(stick, path=""))
-        assert "mount" in got and not {"unmount", "terminal", "toStation", "props"} & set(got), got
+        assert "mount" in got and not {"unmount", "vty", "terminal", "toStation", "props"} & set(got), got
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("Files.setStation(null)")

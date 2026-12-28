@@ -133,6 +133,12 @@ Item {
             use(activeSide);
         dock.open = !dock.open;
     }
+    // up (or as it is) with its shell in `dir`, till the pane it follows goes
+    // to another folder
+    function openVty(dir: string): void {
+        if (!dock.goTo(dir))
+            Toasts.show("The VTY is busy", "A program is running in it: it stays in its folder.", "terminal", "info", 3000);
+    }
     function menuAtCursor(pane: var): void {
         pane.menuAtCursor();
     }
