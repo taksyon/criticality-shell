@@ -393,6 +393,67 @@ def check_fill_and_the_rest_of_the_desk(rig):
         _end(rig, mark, path, kept)
 
 
+def check_a_colour_while_typing_is_for_the_next_text(rig):
+    """With the text tool or the text box tool in hand a swatch pressed
+    while a text is typed leaves that text in its own colour, the letters
+    typed after it too, and the next text is in the new one. With the
+    select tool the swatch goes to the text: picked up, and opened by a
+    double click."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    try:
+        red, _, _, green, _, blue = dark._palette(rig)[:6]
+        inks = {"red": red, "green": green, "blue": blue}
+
+        def only(spot, name, what):
+            dark._wait_colour(desk, spot, inks[name], 80, "%s in %s" % (what, name))
+            for other, c in inks.items():
+                assert other == name or desk.count(spot, c) == 0, "%s has %s in it" % (what, other)
+
+        for key, tool, y in (("t", "text", 80), ("shift+t", "textbox", 200)):
+            rig.probe("%s.setInk(%s.palette[0])" % (PREVIEW, PREVIEW))
+            _take(rig, key, tool)
+
+            def begin(x):
+                if tool == "text":
+                    rig.click(*desk.at((x, y)))
+                else:
+                    rig.drag(desk.at((x, y - 15)), desk.at((x + 200, y + 15)))
+                rig.wait_probe(DESK + ".typing", True)
+
+            first, second = ((40, y - 15), (240, y + 15)), ((320, y - 15), (520, y + 15))
+            begin(40)
+            _type(rig, "pump", "pump")
+            only(first, "red", "the %s being typed" % tool)
+            desk.press("swatch5")
+            rig.wait_probe("String(%s.ink)" % PREVIEW, "#%02x%02x%02x" % blue)
+            assert rig.probe(DESK + ".typing") is True, "the swatch ended the typing"
+            _type(rig, " rods", "pump rods")
+            only(first, "red", "the %s after a swatch" % tool)
+            _done(rig)
+            only(first, "red", "the %s kept" % tool)
+            begin(320)
+            _type(rig, "scram", "scram")
+            only(second, "blue", "the next %s" % tool)
+            _done(rig)
+            # the select tool: picked up, then opened by a double click
+            _take(rig, "v", "select")
+            rig.click(*desk.at((60, y)))
+            rig.wait_probe(DESK + ".selected", True)
+            desk.press("swatch3")
+            only(first, "green", "the %s picked up" % tool)
+            rig.settle(0.6)
+            rig.click(*desk.at((60, y)))
+            rig.pointer.click(*desk.at((60, y)))
+            rig.wait_probe(DESK + ".typing", True)
+            desk.press("swatch5")
+            only(first, "blue", "the %s opened with the select tool" % tool)
+            _done(rig)
+            only(first, "blue", "the %s opened with the select tool and kept" % tool)
+    finally:
+        _end(rig, mark, path)
+
+
 @on_rig(config={"appearance": {"fontScale": 1.2}}, size=(1280, 800))
 def check_its_key_is_drawn_small_and_at_large_text(rig):
     """At text scale 1.2 on a small screen the key with the dotted square

@@ -579,7 +579,8 @@ Scope {
 
     // a colour into hand, the wheel turned to it; a mark picked up takes
     // it too (even the colour in hand already, which the desk's own
-    // binding would not pass on)
+    // binding would not pass on), but not a text being typed with a text
+    // tool: that keeps its own
     function setInk(c: color): void {
         ink = c;
         if (ink.hsvSaturation > 0 && ink.hsvValue > 0 && ink.hsvHue >= 0)

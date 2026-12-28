@@ -188,7 +188,8 @@ public:
     // hand already). Nothing for a mark it is no part of: a blur, a
     // pixelation and a spotlight have no colour or weight, and only a
     // rectangle, a polygon, an ellipse and a text box are filled (the box
-    // being typed in too)
+    // being typed in too). A text being typed takes a colour only with the
+    // select tool in hand: with a text tool it is the next text's
     Q_INVOKABLE void tint();
     Q_INVOKABLE void weigh();
     Q_INVOKABLE void refill();

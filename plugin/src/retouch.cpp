@@ -540,10 +540,6 @@ void Retouch::setColour(const QColor &colour)
     if (colour == m_colour)
         return;
     m_colour = colour;
-    if (m_typing) {
-        m_live.colour = colour;
-        update();
-    }
     // the mark picked up takes it
     tint();
     Q_EMIT colourChanged();
@@ -561,6 +557,16 @@ void Retouch::setTinting(bool tinting)
 
 void Retouch::tint()
 {
+    // A text being typed keeps the colour it was begun in: with a text tool
+    // in hand a colour is for the next one. With the select tool (a text
+    // double-clicked) it is the text in hand that is meant.
+    if (m_typing) {
+        if (kindOf(m_tool) == Select && m_live.colour != m_colour) {
+            m_live.colour = m_colour;
+            update();
+        }
+        return;
+    }
     // (not one with no colour to it: that would be a change to undo
     // with nothing to see)
     if (m_selected < 0 || m_marks[m_selected].colour == m_colour)

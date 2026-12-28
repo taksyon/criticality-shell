@@ -6544,7 +6544,10 @@ when the pointer leaves the chip.
 **Editing placed text.** A text already on the shot opens again for typing:
 click it with the text tool, double-click it with the select tool, or pick
 it up and press Enter. The cursor is at its end: Backspace takes letters
-off, typing adds them, and a colour or weight key changes the whole text.
+off, typing adds them, and a weight key changes the whole text. A colour
+picked while you type with either text tool is for the next text: the one
+you are typing keeps its own. To recolour a text, pick it up with the select
+tool (or double-click it with that) and then pick the colour.
 Enter keeps it as one change for Ctrl+Z, Esc puts it back as it was, and
 emptying it takes it off. Ctrl+Z while you type takes the text off (or puts
 it back as it was), and Ctrl+Y brings back what you had typed.
@@ -7546,6 +7549,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_darkroom_tools.check_delete_takes_off_what_is_picked_up` | Delete takes off a mark of each kind, also after a swatch, a weight key or the mark menu; Ctrl+Z puts it back picked up |
+| `check_darkroom_textbox.check_a_colour_while_typing_is_for_the_next_text` | with either text tool a swatch leaves the text being typed as it is and colours the next; with the select tool it colours the text |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
