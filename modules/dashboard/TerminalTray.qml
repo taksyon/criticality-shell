@@ -60,6 +60,11 @@ Item {
 
     // a button went down on the screen
     signal pressed
+    // the pointer came onto it, and may take the keys there (HoverFocus)
+    signal pointed
+    property bool pointable: false
+    // the edge of its glass lit, as FocusEdge does a part with square corners
+    property bool lit: false
     // the shell ended (exit, Ctrl+D), with its exit status
     signal ended(int status)
 
@@ -166,8 +171,11 @@ Item {
             selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
             palette: [Colours.displayGrid, Colours.displayAccent, Colours.displayUranium, Colours.displayHazard, Colours.displayBlue, Colours.displayIon, Colours.displayCoolant, Colours.displayLabel, Qt.lighter(Colours.displayGrid, 2.2), Qt.lighter(Colours.displayAccent, 1.25), Qt.lighter(Colours.displayUranium, 1.25), Qt.lighter(Colours.displayHazard, 1.25), Qt.lighter(Colours.displayBlue, 1.25), Qt.lighter(Colours.displayIon, 1.25), Colours.displaySky, Colours.displayText]
 
-            HoverHandler {
+            HoverFocus {
                 id: screenHover
+
+                when: root.pointable
+                onEntered: root.pointed()
             }
 
             onPressed: root.pressed()
@@ -185,6 +193,36 @@ Item {
                 clip.command = primary ? ["wl-paste", "--no-newline", "--primary"] : ["wl-paste", "--no-newline"];
                 clip.running = true;
             }
+        }
+    }
+
+    Item {
+        anchors.fill: glass
+        opacity: root.lit ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            enabled: root.visible
+            NumberAnimation {
+                duration: Tokens.anim.fast
+            }
+        }
+
+        CutBox {
+            anchors.fill: parent
+            tl: glass.cut
+            br: glass.cut
+            color: "transparent"
+            borderColor: Colours.displayCoolant
+        }
+        CutBox {
+            anchors.fill: parent
+            anchors.margins: 1
+            tl: glass.cut
+            br: glass.cut
+            color: "transparent"
+            borderColor: Colours.alpha(Colours.displayCoolant, 0.18)
+            borderWidth: Tokens.t(3)
         }
     }
 

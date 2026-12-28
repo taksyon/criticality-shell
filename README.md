@@ -248,8 +248,8 @@ flicker of bad signal before they lock on.
   video or PDF (page by page) under the cursor, a search inside files that opens each
   match in the editor at its line, places of your own choice in a side bar
   you can drag wider, two fingers across the touchpad for back and forward,
-  its settings a key away, a deck that plays the sound under it or
-  opens it in a trimmer, and a name cut short shown whole as the pointer
+  the keys in the pane the pointer is in, its settings a key away, a deck
+  that plays the sound under it or opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.
   ([manual](docs/manual.md#fuel-handling))
 - **File picker**: opening and saving in a window made of the file

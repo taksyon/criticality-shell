@@ -4,11 +4,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.config
 import qs.services
+import qs.components
 import qs.modules.dashboard
 
 // The terminal docked under the directories, Dolphin's way: F4 (or
-// Ctrl+`, VS Code's key, or Ctrl+T) slides it up, started in the folder
-// the active pane is in, and it follows that pane about (a cd typed for
+// Ctrl+`, VS Code's key, or Ctrl+T) slides it up, started in the folder of
+// the pane last used, and it follows that pane about (a cd typed for
 // you) whenever the shell is at its prompt; a program running in it is
 // left alone. Drag the bar along its top to size it. The shell only lives
 // while the dock is up: closing it, or the shell exiting, hangs it up;
@@ -32,6 +33,12 @@ Item {
     property bool behind: false
     // up as it was left, not by a hand: not heard
     property bool quiet: false
+    // the pointer coming in gives the shell the keys, but not while they are
+    // held where they are; and it is lit while it has them
+    property bool hovers: false
+    property bool held: false
+    readonly property bool hasKeys: tray.item?.hasKeys ?? false
+    property bool lit: hasKeys
 
     readonly property real minHeight: Tokens.t(120)
     readonly property real upHeight: Math.max(minHeight, Math.min(dockHeight, maxHeight))
@@ -145,9 +152,18 @@ Item {
             fill: true
             directory: root.directory
             focused: hasKeys
+            pointable: root.hovers && !root.held
+            lit: root.hovers && root.lit
+            onPointed: grabKeys()
             onPressed: grabKeys()
             onEnded: root.open = false
             Component.onCompleted: start()
         }
+    }
+    // (its screen takes the hover, and says so itself: `pointed`)
+    HoverFocus {
+        enabled: root.hovers
+        when: !root.held
+        onEntered: root.grabKeys()
     }
 }

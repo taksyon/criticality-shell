@@ -347,6 +347,50 @@ def check_picking_and_widths_by_the_mouse(rig):
         _shut(rig)
 
 
+def check_the_keys_go_with_the_pointer(rig):
+    """Over the line above the grid it has them, with nothing begun, and the
+    grid has them again as the pointer leaves it. What is typed there begins
+    a change of the cell, which the pointer neither takes nor drops."""
+    mark = rig.mark()
+    desk, bar = _named("spreadsheetDesk"), _named("spreadsheetBar")
+
+    def point(at):
+        rig.move(*at)
+        rig.settle(0.05)
+        rig.move(at[0] + 3, at[1] + 2)
+
+    def on_line():
+        x, y = rig.probe("(b => { const p = b.mapToItem(null, b.width / 2, b.height / 2); return [p.x, p.y]; })(%s)" % bar)
+        rect = [w["rect"] for w in rig.windows() if w["title"] == "Heat balance"][0]
+        return round(rect[0] + x), round(rect[1] + y)
+
+    try:
+        _open(rig)
+        _keys(rig)
+        point(on_line())
+        rig.wait_probe("[%s.activeFocus, %s.editing]" % (bar, PANE), [True, False], 5)
+        point(_cell(rig, 2, 1))
+        rig.wait_probe("[%s.activeFocus, %s.editing, %s.dirty]" % (desk, PANE, S), [True, False, False], 5)
+        point(on_line())
+        rig.wait_probe(bar + ".activeFocus", True, 5)
+        rig.type("s")
+        rig.wait_probe("[%s.editing, %s.draft]" % (PANE, PANE), [True, "pumps"], 5)
+        point(_cell(rig, 2, 1))
+        rig.settle(0.4)
+        assert rig.probe("[%s.editing, %s.draft, %s.dirty]" % (PANE, PANE, S)) == [True, "pumps", False], "the pointer took or dropped what was typed"
+        rig.type("!")
+        rig.key("Return")
+        rig.wait_probe("[%s.raw(0, 0), %s.row, %s.editing]" % (S, PANE, PANE), ["pumps!", 1, False], 5)
+        # a click into the line begins a change, the pointer there or not
+        rig.click(*on_line())
+        rig.wait_probe("[%s.editing, %s.draft]" % (PANE, PANE), [True, "P1"], 5)
+        rig.key("Escape")
+        rig.wait_probe("[%s.editing, %s.raw(1, 0)]" % (PANE, S), [False, "P1"], 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
 def check_fuel_handling_opens_a_sheet(rig):
     """Fuel handling's Open with lists the spreadsheet for a CSV file, and
     Enter on it opens the file here; it is not listed for another kind."""

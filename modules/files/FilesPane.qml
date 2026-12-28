@@ -13,9 +13,9 @@ import qs.modules.settings
 //   - The PLACES down the left: home, the trash ("Spent fuel"), the XDG
 //     directories, the folders last visited, the drives (services/Drives,
 //     with a key to unmount each) and the GTK bookmarks.
-//   - Two DIRECTORIES side by side (FilePane.qml): Tab goes from one to
-//     the other; drag between them to copy (Shift to move), or F5 to copy
-//     and F6 to move what is picked to the other.
+//   - Two DIRECTORIES side by side (FilePane.qml): the pointer coming into
+//     one, or Tab, gives it the keys; drag between them to copy (Shift to
+//     move), or F5 to copy and F6 to move what is picked to the other.
 //   - The header is the editor's: the core, the menu key sliding the menu
 //     bar out (FilesMenuBar.qml), the job's keys, and at the right the
 //     name over the job line: what is running and how far.
@@ -38,7 +38,7 @@ import qs.modules.settings
 // does.
 // The TERMINAL docks under the directories (FilesTerminal.qml): F4, Ctrl+`
 // bring it up and put it away from anywhere in the window (Ctrl+T too,
-// from the panes); it follows the pane keys go to. Ctrl+Shift+T (or a middle click on a
+// from the panes); it follows the pane last used. Ctrl+Shift+T (or a middle click on a
 // folder) opens the launcher's terminal there instead, in a window.
 //   crit-shell ipc call files toggle | open [dir] | close
 Item {
@@ -51,6 +51,48 @@ Item {
     readonly property var panes: [leftPane, rightPane]
     readonly property var here: panes[activeSide]
     readonly property var there: panes[1 - activeSide]
+
+    // ---- the keys go with the pointer (HoverFocus) ----------------------------
+    // not while something is up over the panes, or half typed in one of them
+    readonly property bool held: menu.visible || menuBar.open || asking !== "" || sheet !== "" || legendOpen || jobsOpen || props.open || chooser.visible || clash.open || leftPane.halfTyped || rightPane.halfTyped
+    // The pane last put to use (a press, a key), or that the pointer stayed
+    // in: what the preview, the deck and the disks go by. The way from the
+    // right pane to the places is over the left one: a pane only crossed
+    // gives the keys back as the pointer leaves it, so a place opens in the
+    // pane they came from.
+    property int workSide: 0
+    readonly property var work: panes[workSide]
+    // The one put to use alone: the docked terminal follows it. (To follow
+    // the pointer it would drop a line half typed for a look at the other.)
+    property int usedSide: 0
+    function use(side: int): void {
+        workSide = side;
+        usedSide = side;
+    }
+    // the keys are in the docked terminal (kept while the window is without)
+    property bool inDock: false
+    function keysIn(side: int): void {
+        activeSide = side;
+        inDock = false;
+    }
+    function pointInto(pane: var): void {
+        pane.takeKeys();
+        stay.restart();
+    }
+    function pointOut(pane: var): void {
+        stay.stop();
+        if (pane !== here || activeSide === workSide)
+            return;
+        activeSide = workSide;
+        if (!held)
+            here.takeKeys();
+    }
+    Timer {
+        id: stay
+
+        interval: 800
+        onTriggered: root.workSide = root.activeSide
+    }
     readonly property alias menu: menu
     readonly property alias actions: actions
     // the menu bar is out, beside the header's menu key
@@ -82,9 +124,13 @@ Item {
     }
     function swap(): void {
         activeSide = 1 - activeSide;
+        use(activeSide);
         here.focusView();
     }
     function toggleTerminal(): void {
+        // (it comes up in the folder of the pane that is lit)
+        if (!dock.open)
+            use(activeSide);
         dock.open = !dock.open;
     }
     function menuAtCursor(pane: var): void {
@@ -147,6 +193,7 @@ Item {
         function onStartPathChanged(): void {
             if (Files.startPath === "")
                 return;
+            root.use(root.activeSide);
             root.here.go(Files.startPath, false, Files.startOn);
             Files.startOn = "";
             Files.startPath = "";
@@ -232,6 +279,7 @@ Item {
             if (p.path !== "trash:" && !FileFacts.exists(p.path))
                 p.go(Files.home, false, "");
         activeSide = c.side === 1 ? 1 : 0;
+        use(activeSide);
         here.focusView();
     }
 
@@ -415,7 +463,7 @@ Item {
                 width: parent.width - 2
                 height: implicitHeight
                 visible: !root.slim && deck.wanted && parent.height >= height + Tokens.t(120)
-                pane: root.here
+                pane: root.work
             }
             // the preview, over the deck: a picture or a video's poster
             // (the places keep a few rows; without room it is away, and
@@ -428,7 +476,7 @@ Item {
                 width: parent.width - 2
                 height: implicitHeight
                 visible: !root.slim && preview.wanted && parent.height >= height + (deck.visible ? deck.height : 0) + Tokens.t(120)
-                pane: root.here
+                pane: root.work
             }
         }
 
@@ -470,7 +518,12 @@ Item {
             actions: actions
             win: root
             active: root.activeSide === 0
-            onActivated: root.activeSide = 0
+            lit: active && !root.inDock
+            onActivated: root.keysIn(0)
+            onUsed: root.use(0)
+            // (a place, a menu's row or a swipe took it there)
+            onPathChanged: if (active)
+                root.use(0)
         }
         FilePane {
             id: rightPane
@@ -486,7 +539,11 @@ Item {
             actions: actions
             win: root
             active: root.activeSide === 1
-            onActivated: root.activeSide = 1
+            lit: active && !root.inDock
+            onActivated: root.keysIn(1)
+            onUsed: root.use(1)
+            onPathChanged: if (active)
+                root.use(1)
         }
 
         // PROPERTIES, over the pane keys are not in
@@ -584,7 +641,7 @@ Item {
             width: side.width
             height: Math.max(0, dock.height - Tokens.t(8))
             visible: !root.slim && height >= Tokens.t(90)
-            pane: root.here
+            pane: root.work
             busy: header.busy
         }
 
@@ -596,11 +653,18 @@ Item {
             y: side.y + side.height
             width: paneArea.width
             height: implicitHeight
-            directory: root.here.inTrash ? Files.home : root.here.path
+            directory: root.panes[root.usedSide].inTrash ? Files.home : root.panes[root.usedSide].path
+            hovers: true
+            held: root.held
+            lit: root.inDock
+            onHasKeysChanged: if (hasKeys)
+                root.inDock = true
             // the directories keep a few rows at least
             maxHeight: Math.max(minHeight, parent.height - side.y - prompt.height - root.margin - Tokens.t(160))
-            onOpenChanged: if (!open)
-                root.here.focusView()
+            onOpenChanged: if (!open) {
+                root.inDock = false;
+                root.here.focusView();
+            }
         }
         Shortcut {
             sequences: ["F4", "Ctrl+`"]

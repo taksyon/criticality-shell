@@ -22,6 +22,10 @@ Item {
 
     implicitHeight: backKey.height
 
+    // a path or a search is being typed: the pointer going over another part
+    // of the window leaves the keys here
+    readonly property bool halfTyped: pathField.activeFocus || (searchField.activeFocus && searchField.text !== "")
+
     // to the search field, with what is in it picked; or a letter typed in
     // the rows put after it
     function toSearch(): void {

@@ -2850,9 +2850,17 @@ The settings window has the same ones, under Panels, Drives and network.
   `t` terminal, `H L` back and forward, `g/` search the tree, `q` close.
   The foot shows a chord half typed (`d…`). The plain keys above still work.
 
-**With the pointer and a finger.** A press anywhere in a pane (its path bar,
-a column's head, the foot, the bare part) gives it the keys, whatever else it
-does. A double click opens, as the second press goes down; a middle click on a
+**With the pointer and a finger.** The keys go with the pointer: the pane it
+comes into has them, and its edge glows cyan, and so with the docked terminal.
+They stay where they are while a name, a path or a search is half typed, a
+menu, a sheet or a question is up, or a button is held; Tab still moves them
+on. A pane only crossed gives them back, so from the right pane, over the left
+one, to a place opens it in the right one: the pane that is lit is the one a
+place opens in. The preview and the deck go by the pane you last used or
+stayed in for most of a second; the docked terminal follows only one you use
+(a press, a key, a place opened). A press anywhere in a pane
+(its path bar, a column's head, the foot, the bare part) gives it the keys too,
+whatever else it does. A double click opens, as the second press goes down; a middle click on a
 folder opens a terminal there; drag what is picked onto the other pane, a
 folder in it or a place to copy it (Shift as you let go moves it; onto
 Spent fuel trashes it). A finger scrolls the list (it never drags files),
@@ -4513,6 +4521,10 @@ What you typed is shown as you typed it: `007` stays `007` and `1.50` stays
 `1.50`, in the cell and in the file. `12`, `-1.5e3`, `1,234.50`, `$12` and
 `8%` count as numbers. A `'` first keeps what looks like a number or a
 formula as text. There are no dates: they are text.
+
+The keys go with the pointer: over the line above the grid they are in it
+(nothing is begun until you type or click), and back in the grid as it leaves.
+A cell being typed in keeps them wherever the pointer goes.
 
 **Picking.** Arrows, or the mouse; Shift with either picks a block. Ctrl
 and an arrow goes to the end of what is filled, Home and End along the row,

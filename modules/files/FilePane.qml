@@ -38,6 +38,8 @@ Item {
 
     // the pane keys go to; the other one is where F5/F6 copy and move to
     property bool active: false
+    // lit as it: not while the keys are in another part of the window
+    property bool lit: active
     // 0 the left pane, 1 the right: which half of the remembered view
     property int side: 0
     // FileActions and the window (FilesPane), for the keys and the menu
@@ -94,6 +96,11 @@ Item {
     property var seenAt: ({})
 
     signal activated
+    // it was put to use, by a press or a key: more than the pointer over it
+    signal used
+
+    // a name, a path or a search is being typed here
+    readonly property bool halfTyped: editing !== "" || bar.halfTyped
 
     readonly property real rowH: Tokens.t(({
             compact: 24,
@@ -842,6 +849,7 @@ Item {
 
     // ---- keys -----------------------------------------------------------------
     function keys(event: var): void {
+        used();
         const ctrl = event.modifiers & Qt.ControlModifier;
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
         const alt = event.modifiers & Qt.AltModifier;
@@ -881,17 +889,27 @@ Item {
             event.accepted = false;
     }
 
-    // the frame: lit along the top while it is the pane keys go to
+    // the frame: lit along the top, and round it (the FocusEdge over it
+    // all), while it is the pane keys go to
     Rectangle {
         anchors.fill: parent
         color: Colours.display
-        border.color: pane.active ? Colours.alpha(Colours.coolant, 0.6) : Colours.displayEdge
+        border.color: Colours.displayEdge
         border.width: 1
     }
     Rectangle {
         width: parent.width
         height: Tokens.t(2)
-        color: pane.active ? Colours.coolant : "transparent"
+        color: pane.lit ? Colours.coolant : "transparent"
+    }
+    // the pointer coming in makes it the pane keys go to (not in the file
+    // picker: there is no other, and a name may be being typed under it)
+    HoverFocus {
+        enabled: !pane.picker
+        when: !(pane.win.held ?? false)
+        onEntered: pane.win.pointInto(pane)
+        onHoveredChanged: if (!hovered)
+            pane.win.pointOut(pane)
     }
 
     // ---- the path, and search (PathBar.qml) ---------------------------------
@@ -1782,8 +1800,15 @@ Item {
         PointHandler {
             enabled: !pane.picker
             acceptedButtons: Qt.AllButtons
-            onActiveChanged: if (active)
-                pane.takeKeys()
+            onActiveChanged: if (active) {
+                pane.takeKeys();
+                pane.used();
+            }
         }
+    }
+    FocusEdge {
+        z: 50
+        on: pane.lit
+        tone: Colours.displayCoolant
     }
 }

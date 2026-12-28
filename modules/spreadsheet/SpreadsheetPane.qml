@@ -13,10 +13,11 @@ import qs.modules.settings
 // under a header with the file's name and its keys, the path line, and the
 // line that holds what the picked cell was typed as. Typing goes into the
 // picked cell; F2, a second click or the line over the grid change what is
-// there. Enter and Tab take it and go on, Escape gives it up. In a formula
-// a click on a cell writes its name. The foot says what the picked block
-// comes to. Escape does nothing else here: the window shuts by its own
-// close or IPC.
+// there. Enter and Tab take it and go on, Escape gives it up. The keys go
+// with the pointer between the grid and the line, but for a cell half
+// typed. In a formula a click on a cell writes its name. The foot says what
+// the picked block comes to. Escape does nothing else here: the window shuts
+// by its own close or IPC.
 Item {
     id: root
 
@@ -76,6 +77,10 @@ Item {
     function takeKeys(): void {
         desk.forceActiveFocus();
     }
+    // The keys go with the pointer (HoverFocus) between the grid and the line
+    // over it, but not while a cell, a path or a place is being typed, or with
+    // a menu or a card up: nothing is taken into the sheet or dropped by it.
+    readonly property bool held: editing || menu.visible || Spreadsheet.notice || leaf.popup.visible || (where.activeFocus && where.text !== where.value) || (place.activeFocus && place.text !== place.here)
 
     // ---- a cell being typed in ----
     property bool editing: false
@@ -677,17 +682,40 @@ Item {
         font.family: Tokens.font.fixed
         hint: "Empty: type a value, or a formula such as =SUM(A1:A9)"
         onTextEdited: root.typed(bar)
+        // the keys came with the pointer: nothing is begun until something is
+        // typed or clicked, and they go back to the grid as it leaves
+        property bool visited: false
         // (a click into the line is a change begun)
+        onPressed: if (visited)
+            root.begin(null, bar)
         onActiveFocusChanged: if (activeFocus) {
             if (root.editing)
                 root.typing = bar;
-            else {
+            else if (!visited) {
                 const at = cursorPosition;
                 root.begin(null, bar);
                 cursorPosition = at;
             }
         }
         Keys.onPressed: event => root.editKeyed(event)
+
+        HoverFocus {
+            when: !root.held
+            onEntered: {
+                bar.visited = true;
+                bar.forceActiveFocus();
+                bar.cursorPosition = bar.length;
+            }
+            onHoveredChanged: if (!hovered && bar.visited) {
+                bar.visited = false;
+                if (!root.editing && bar.focus)
+                    root.takeKeys();
+            }
+        }
+        FocusEdge {
+            on: bar.activeFocus
+            tone: Colours.displayCoolant
+        }
     }
 
     // ---- the sheet ---------------------------------------------------
@@ -700,7 +728,12 @@ Item {
         height: foot.y - y - Tokens.t(8)
         color: Colours.display
         border.width: 1
-        border.color: desk.activeFocus ? Colours.displayCoolant : Colours.displayEdge
+        border.color: Colours.displayEdge
+
+        HoverFocus {
+            when: !root.held
+            onEntered: root.takeKeys()
+        }
 
         Item {
             id: desk
@@ -930,6 +963,10 @@ Item {
         CornerTicks {
             atTop: true
             color: Colours.displayEdge
+        }
+        FocusEdge {
+            on: desk.activeFocus || box.activeFocus
+            tone: Colours.displayCoolant
         }
     }
     SheetMenu {

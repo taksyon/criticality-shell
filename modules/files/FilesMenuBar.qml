@@ -22,6 +22,11 @@ SetMenuBar {
 
     background: null
 
+    // one of its menus is down
+    readonly property bool open: Array.from({
+        length: count
+    }, (x, i) => menuAt(i)).some(m => m?.visible ?? false)
+
     // the rows of `m` afresh, for what is picked now
     function fill(m: var): void {
         while (m.count > 0)
