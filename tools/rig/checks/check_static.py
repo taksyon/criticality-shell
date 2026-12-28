@@ -243,7 +243,8 @@ def check_buttons_without_words_have_a_hint():
     bare, some = [], 0
     for path in qml_files():
         with open(path, encoding="utf-8") as f:
-            text = apart.sub(blank, f.read())
+            raw = f.read()
+        text = apart.sub(blank, raw)
         here, blocks = Block("", 0, None), []
         for m in re.finditer(r"[{}]", text):
             if m.group() == "{":
@@ -278,7 +279,8 @@ def check_buttons_without_words_have_a_hint():
                 whole, told = text[b.start:b.end], None
             else:
                 continue
-            if not told and not re.search(r"SetTip|win\.hint|\btip\b", whole):
+            # (a box to tick is no button: it says so in a comment)
+            if not told and not re.search(r"SetTip|win\.hint|\btip\b", whole) and "no hint:" not in raw[b.start:b.end]:
                 bare.append("%s:%d" % (os.path.relpath(path, REPO), text.count("\n", 0, b.start) + 1))
     assert some > 60, "only %d buttons without words found: has the way they are written changed?" % some
     assert not bare, "only an icon, and nothing says what it does:\n  " + "\n  ".join(sorted(set(bare)))

@@ -596,7 +596,8 @@ Column {
             }
             readonly property var tasks: ink.tasks
 
-            // the boxes of a task list, over the room of the list's mark
+            // The boxes of a task list, over the room of the list's mark.
+            // (no hint: a box beside its words is ticked, as anywhere)
             Repeater {
                 model: ink.tasks.length
 
@@ -613,6 +614,7 @@ Column {
                         return laid && prose.positionToRectangle(task?.at ?? 0);
                     }
 
+                    // (no hint: as above)
                     objectName: "taskBox"
                     visible: (task?.at ?? -1) >= 0
                     width: Math.round(root.px * 0.95)
