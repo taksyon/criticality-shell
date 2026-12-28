@@ -520,7 +520,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no launcher or rack entry, no EDIT key in Fuel handling, and the shortcut and IPC do nothing. |
 | `ownProcess` | `false` | The editor runs as a process of its own, started the first time it is opened: what it does can't hold the bar up, and its memory goes when it ends (`windows.keepAlive`). Read once, as the shell starts: a change waits for the next start. The bench can't hold it then: the editor's keys, the bench's shortcut and its IPC call open the window instead. Off while it is new. See [the manual](manual.md#the-editor-in-a-process-of-its-own). |
-| `bench` | `true` | The editor's key left of the assistant plate's tabs, which slides the editor out from under it, as tall as the plate and across the rest of the screen ([the bench](manual.md#the-bench)), and the same key in the assistant's window, which lays the editor beside the conversation there. `false` takes both keys away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
+| `bench` | `true` | The editor's key left of the assistant plate's tabs, which slides the editor out from under it, a little lower than the plate and part of the way across the screen ([the bench](manual.md#the-bench)), and the same key in the assistant's window, which lays the editor beside the conversation there. `false` takes both keys away; the shortcut and IPC still bring it out. The bench needs the assistant (`assistant.enabled`): with that off, the shortcut and IPC open the window instead. |
 | `font` | `""` | The code's face, and that of a tab of nvim or Vim. Empty is the panel font (`appearance.font`) when its letters are all one width, as the default's are, else the system's monospace: a sans panel font leaves the code in columns, as the terminal does. |
 | `fontSize` | `13` | The code's size in px, before `appearance.fontScale`. |
 | `tabWidth` | `4` | Columns to a tab stop and to an indent (1 to 16). |
@@ -895,7 +895,7 @@ both. See the [manual](manual.md#assistant).
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, between the event log's and the gauges, that opens and closes it. It glows while a reply is coming and flashes red while leave is asked. |
-| `width` | `520` | How wide the plate's contents are, in px before the shell's own scaling. Never more than half the screen. The conversation's margins (`margin`) come out of it. The editor's bench takes the room left beside it. |
+| `width` | `520` | How wide the plate's contents are, in px before the shell's own scaling. Never more than half the screen. The conversation's margins (`margin`) come out of it. The editor's bench takes its share of the room left beside it. |
 | `margin` | `24` | The room left either side of the conversation, in px before the shell's own scaling, so that it reads as a column of text with margins and not from edge to edge. |
 | `measure` | `760` | The widest the conversation's column of text goes, in px before the shell's own scaling: in a wider plate or window it stays this wide, in the middle. `0` is as wide as there is room. |
 | `command` | `"claude"` | The Claude Code CLI: a name on `PATH`, or a path. |

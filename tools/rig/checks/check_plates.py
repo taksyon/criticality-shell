@@ -1171,3 +1171,45 @@ def check_bench_takes_its_time(rig):
         rig.write_config({"appearance": {"animationSpeed": 1}})
         rig.ipc("assistant", "close")
         rig.probe("(root.made = [], true)")
+
+
+def check_bench_leaves_room(rig):
+    """The editor's bench is a part of the room beside the assistant plate:
+    about two thirds of its width and three quarters of the plate's height,
+    against the plate and level with its middle; beside a plate dragged so
+    wide and low that such a part is too small to work in, it takes more of
+    the room, and never more than there is."""
+    sums = """(b => ({
+        w: b.benchW, h: b.benchH, roomW: b.roomW, roomH: b.roomH, unit: Tokens.s(100) / 100,
+        box: [b.hitbox.x, b.hitbox.y, b.hitbox.width, b.hitbox.height],
+        edge: b.freeEdge + b.rim, rim: b.rim, far: b.farEdge,
+        middle: b.assistant.plateY + b.assistant.gusset + b.assistant.bodyHeight / 2,
+        seat: [b.seat.width, b.seat.height], gap: b.gap
+    }))(root.panel('bench', ''))"""
+
+    def look(what):
+        rig.wait_probe("Procedures.seat !== null && root.panel('bench', '').shown === 1", True, 20)
+        rig.settle(0.5)
+        rig.shot("bench-" + what)
+        s = rig.probe(sums)
+        x, y, w, h = s["box"]
+        assert abs(x + w - s["edge"]) < 1 and abs(w - s["w"] - s["rim"]) < 1, "not against the plate: %s" % s
+        assert x >= s["far"], "over the far edge: %s" % s
+        assert abs(y + h / 2 - s["middle"]) <= 1, "not level with the plate's middle: %s" % s
+        assert abs(s["seat"][0] - (s["w"] - 2 * s["gap"])) < 1 and abs(s["seat"][1] - (s["h"] - 2 * s["gap"])) < 1, "the editor does not fill it: %s" % s
+        assert s["w"] <= s["roomW"] and s["h"] <= s["roomH"], s
+        return s
+
+    try:
+        rig.ipc("editor", "bench", "")
+        s = look("usual")
+        assert 0.6 < s["w"] / s["roomW"] < 0.75 and 0.7 < s["h"] / s["roomH"] < 0.85, "%s" % s
+        rig.probe("(PlateSizes.set('assistant', 'w', 5000), PlateSizes.set('assistant', 'h', Tokens.s(400)), true)")
+        rig.wait_probe("root.panel('bench', '').roomW < %f && root.panel('bench', '').roomH < %f" % (s["roomW"] - 100, s["roomH"] - 100), True, 10)
+        s = look("cramped")
+        assert s["roomW"] * 0.69 < 760 * s["unit"] and s["roomH"] * 0.77 < 480 * s["unit"], "not cramped: %s" % s
+        for part, room, least in ((s["w"], s["roomW"], 760), (s["h"], s["roomH"], 480)):
+            assert part >= min(room, least * s["unit"]) - 1, "too small to work in: %s" % s
+    finally:
+        rig.probe("PlateSizes.reset('assistant', '')")
+        rig.ipc("assistant", "close")

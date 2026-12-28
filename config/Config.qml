@@ -1494,7 +1494,7 @@ Singleton {
                 // How wide the plate's contents are, in px before the shell's
                 // own scaling. Never more than half the screen. The
                 // conversation's margins (`margin`) come out of it. The
-                // editor's bench takes the room left beside it.
+                // editor's bench takes its share of the room left beside it.
                 property int width: 520
                 // The room left either side of the conversation, in px before
                 // the shell's own scaling, so that it reads as a column of
@@ -2118,8 +2118,8 @@ Singleton {
                 // manual](manual.md#the-editor-in-a-process-of-its-own).
                 property bool ownProcess: false
                 // The editor's key left of the assistant plate's tabs, which
-                // slides the editor out from under it, as tall as the plate and
-                // across the rest of the screen ([the
+                // slides the editor out from under it, a little lower than the
+                // plate and part of the way across the screen ([the
                 // bench](manual.md#the-bench)), and the same key in the
                 // assistant's window, which lays the editor beside the
                 // conversation there. `false` takes both keys away; the

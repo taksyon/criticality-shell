@@ -5,9 +5,9 @@ import qs.services
 import qs.components
 
 // The procedures bench: the editor (EditorPane, the one there is) on a
-// wide plate slid out from under the assistant plate's free edge, the
-// assistant's height, filling the room left across the screen to a little
-// short of the far frame or bar. The plate's editor key, or the slot on
+// plate slid out from under the assistant plate's free edge: about two
+// thirds of the room left across the screen and three quarters of the
+// assistant's height, level with its middle. The plate's editor key, or the slot on
 // that edge, brings it out and puts it back (AssistantPlate `benchOut`), as do `editor bench` and the
 // criticality:editorBench shortcut; it goes back in with the plate.
 //
@@ -40,9 +40,14 @@ Item {
     // where the plate's free edge stands fully out, and now
     readonly property real freeEdgeOpen: assistant.frameEdge - assistant.bodyWidth
     readonly property real freeEdge: assistant.frameEdge - assistant.bodyWidth * assistant.reveal
-    // its body's width: all the room left (fixed from where the plate
+    // all the room there is for its body (fixed from where the plate
     // stands fully out, so the editor never resizes as it slides)
-    readonly property real benchW: Math.max(0, freeEdgeOpen - farEdge - clear)
+    readonly property real roomW: Math.max(0, freeEdgeOpen - farEdge - clear)
+    readonly property real roomH: assistant.bodyHeight
+    // its body: a part of that room, but where the part would be too small
+    // to work in (a small screen, a big text size), as much as it needs
+    readonly property real benchW: Math.min(roomW, Math.max(Tokens.s(760), Math.round(roomW * 0.69)))
+    readonly property real benchH: Math.min(roomH, Math.max(Tokens.s(480), Math.round(roomH * 0.77)))
     // out only once the plate is all the way out
     readonly property bool out: Config.editor.enabled && !Procedures.apart && assistant.benchOut && assistant.isOpen && assistant.reveal > 0.99 && benchW > Tokens.s(200)
     // 0 in .. 1 out
@@ -131,9 +136,9 @@ Item {
         id: hitbox
 
         x: Math.min(bench.freeEdge + bench.rim, bench.assistant.frameEdge) - width
-        y: bench.assistant.plateY
+        y: bench.assistant.plateY + Math.round((bench.roomH - bench.benchH) / 2)
         width: (bench.benchW + bench.rim) * bench.shown
-        height: bench.assistant.bodyHeight + bench.assistant.gusset * 2
+        height: bench.benchH + bench.assistant.gusset * 2
         clip: true
         visible: bench.shown > 0
 
@@ -142,7 +147,7 @@ Item {
 
             x: hitbox.width - width
             edge: "right"
-            along: bench.assistant.bodyHeight
+            along: bench.benchH
             out: bench.benchW + bench.rim
             gusset: bench.assistant.gusset
             cutStart: Tokens.s(14)
@@ -170,7 +175,7 @@ Item {
                 x: bench.gap
                 y: bench.assistant.gusset + bench.gap
                 width: bench.benchW - bench.gap * 2
-                height: bench.assistant.bodyHeight - bench.gap * 2
+                height: bench.benchH - bench.gap * 2
 
                 EditorSeat {
                     id: seat

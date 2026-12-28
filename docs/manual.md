@@ -4022,8 +4022,9 @@ empty leaves it to the CLI.
 
 The key left of the tabs, a page with a pencil (there on every tab, locked
 or not, lit teal while it is out), slides the text editor out from under
-the plate: the [procedures bench](#the-bench), as tall as the plate and as
-wide as the rest of the screen allows; `editor.bench` takes the key away.
+the plate: the [procedures bench](#the-bench), a little lower than the
+plate and about two thirds of the way across the rest of the screen;
+`editor.bench` takes the key away.
 The bench goes back in with the plate, and a click on the plate gives the
 keys back to the box to type in.
 
@@ -4366,9 +4367,11 @@ grapher's paper hold the same way ([Windows of the apps](#windows-of-the-apps)).
 ### The bench
 
 The same editor also slides out from under the [assistant](#assistant)'s
-plate, on its far side: a wide plate as tall as the assistant's, reaching
-across the screen to a little short of the far frame (or the bar, if it is
-there). It comes out with the key left of the assistant plate's tabs, the
+plate, on its far side: a plate about three quarters of the assistant's
+height, level with its middle, and about two thirds as wide as the room
+left across the screen. On a small screen, or beside an assistant dragged wide or low,
+it takes more of that room, up to all of it, so there is still a working
+width for the text. It comes out with the key left of the assistant plate's tabs, the
 global shortcut `criticality:editorBench` (no key by default; in the
 shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
@@ -7540,6 +7543,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
+| `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
 | `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
 
