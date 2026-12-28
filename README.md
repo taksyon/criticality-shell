@@ -137,7 +137,8 @@ flicker of bad signal before they lock on.
   the files changed and a submodule's new commits by their titles, and an
   EDIT key for the flake file.
   ([manual](docs/manual.md#update-status))
-- **Cask handling**: removable and encrypted drives, with EJECT.
+- **Cask handling**: removable and encrypted drives, with an EJECT that
+  frees the drive first and names whatever is in the way.
   ([manual](docs/manual.md#removable-drives))
 - **Notifications glance**, **keyboard layout** and **script lamps**.
 

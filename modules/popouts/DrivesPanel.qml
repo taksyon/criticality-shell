@@ -11,7 +11,9 @@ import qs.components
 // drive, with its volumes under it: label, filesystem, size, and where it
 // is mounted with how full; a key to mount or unmount each, one to open it
 // in the file manager, and EJECT, which unmounts (and locks) all of it and
-// powers the drive off, so it can be pulled. An encrypted volume asks for
+// powers the drive off, so it can be pulled. With something in the way of
+// that (files not saved, a program using it), what it is and the keys to
+// answer with come out under the drive. An encrypted volume asks for
 // its passphrase in a field under it; unlocked, it is mounted.
 Panel {
     id: root
@@ -50,6 +52,20 @@ Panel {
 
                 required property var modelData
                 required property int index
+                // on its way out (services/DriveOut)
+                readonly property var way: Drives.outs[modelData.path] ?? null
+                readonly property string doing: {
+                    if (!way || way.asks)
+                        return "WAITING";
+                    // (under this it is over before it is read)
+                    if (way.stage === "writing" && way.left > 16000000)
+                        return "WRITING, UP TO " + Drives.size(way.left) + " LEFT";
+                    return {
+                        saving: "SAVING…",
+                        closing: "CLOSING WHAT USES IT…",
+                        writing: "WRITING…"
+                    }[way.stage] ?? (way.power ? "EJECTING…" : "UNMOUNTING…");
+                }
                 readonly property bool working: !!Drives.busy[modelData.path] || modelData.volumes.some(v => !!Drives.busy[v.device])
 
                 Layout.fillWidth: true
@@ -85,7 +101,7 @@ Panel {
                         }
                         Txt {
                             Layout.fillWidth: true
-                            text: [Drives.size(drive.modelData.size), drive.modelData.bus.toUpperCase(), drive.working ? "WORKING…" : ""].filter(s => !!s).join("  ·  ")
+                            text: [Drives.size(drive.modelData.size), drive.modelData.bus.toUpperCase(), drive.way ? drive.doing : drive.working ? "WORKING…" : ""].filter(s => !!s).join("  ·  ")
                             label: true
                             color: drive.working ? Colours.hazard : Colours.engraving
                             font.pixelSize: Tokens.font.tiny
@@ -102,6 +118,81 @@ Panel {
                         lit: drive.working
                         enabled: !drive.working
                         onClicked: Drives.eject(drive.modelData)
+                    }
+                }
+
+                // on its way out, and something is in the way: what, and what
+                // to do about it
+                ColumnLayout {
+                    id: question
+
+                    objectName: "driveQuestion"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Tokens.s(12)
+                    visible: drive.way?.asks ?? false
+                    spacing: Tokens.s(6)
+
+                    Txt {
+                        Layout.fillWidth: true
+                        text: drive.way?.heading ?? ""
+                        label: true
+                        wrapMode: Text.Wrap
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                    }
+                    Repeater {
+                        // (the first few: it may be a whole workspace)
+                        model: question.visible ? drive.way.lines.slice(0, 5) : []
+
+                        Txt {
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            text: modelData.name + (modelData.does ? " " + modelData.does : "")
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            color: Colours.text
+                            font.pixelSize: Tokens.font.small
+                        }
+                    }
+                    Txt {
+                        visible: question.visible && drive.way.lines.length > 5
+                        text: "and " + ((drive.way?.lines.length ?? 0) - 5) + " more"
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.small
+                    }
+                    Txt {
+                        Layout.fillWidth: true
+                        text: drive.way?.note ?? ""
+                        wrapMode: Text.Wrap
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.s(8)
+
+                        Key {
+                            objectName: "driveYes"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Tokens.s(30)
+                            visible: (drive.way?.answer ?? "") !== ""
+                            fontSize: Tokens.font.tiny
+                            text: drive.way?.answer ?? ""
+                            led: true
+                            ledLit: true
+                            lamp: drive.way?.stage === "unsaved" ? Colours.coolant : Colours.hazard
+                            onClicked: drive.way.yes()
+                        }
+                        Key {
+                            objectName: "driveCancel"
+                            Layout.preferredWidth: Tokens.s(92)
+                            Layout.preferredHeight: Tokens.s(30)
+                            fontSize: Tokens.font.tiny
+                            text: "CANCEL"
+                            onClicked: drive.way.cancel()
+                        }
                     }
                 }
 
@@ -144,7 +235,7 @@ Panel {
                                 }
                                 Txt {
                                     Layout.fillWidth: true
-                                    text: vol.busy ? vol.busy.toUpperCase() + "ING…" : vol.isMounted ? vol.v.mountPoints[0] : vol.v.encrypted && !vol.v.unlocked ? "LOCKED" : "NOT MOUNTED"
+                                    text: vol.busy && drive.way ? drive.doing : vol.busy ? vol.busy.toUpperCase() + "ING…" : vol.isMounted ? vol.v.mountPoints[0] : vol.v.encrypted && !vol.v.unlocked ? "LOCKED" : "NOT MOUNTED"
                                     elide: Text.ElideMiddle
                                     label: !vol.isMounted || !!vol.busy
                                     color: vol.busy ? Colours.hazard : vol.isMounted ? Colours.coolant : Colours.engraving

@@ -6906,13 +6906,34 @@ everything on the drive, locks what was unlocked and powers it down; the
 toast says when it's safe to pull. Everything goes through UDisks, so no
 root is needed for removable drives.
 
-A file of the drive's may still be open in the text editor: its [language
-server](#procedures-text-editor) runs in the project's folder, which would keep the
-drive busy, so UNMOUNT and EJECT here and in the file manager stop the
-servers on it first. The file stays open. They start again when the drive
-is next mounted from the shell, or at once if something else (a terminal
-in one of its folders) keeps it in. An unmount by another program doesn't
-stop them.
+A drive can't go out while something uses it, so UNMOUNT and EJECT, here
+and in the file manager (whose eject key takes the whole drive out), first
+get the drive free:
+
+1. The editor's [language servers](#procedures-text-editor) on it are
+   stopped (its files stay open), the file manager's panes go home, and
+   terminals sitting at a prompt in one of its folders are closed.
+2. What was written to it is waited for: the panel says WRITING, with the
+   most that can be left.
+3. It is unmounted, and for EJECT locked and powered off.
+
+It stops to ask, in the panel, only where something could be lost. It goes
+on by itself if that ends first:
+
+| In the way | Keys |
+|---|---|
+| A file on it has edits not saved | SAVE AND EJECT, CANCEL |
+| A program is using it, by name (a player with a film open, a terminal with something running in it) | CLOSE IT AND EJECT, CANCEL. One that doesn't close can then be killed |
+| A copy to it is still going | STOP IT AND EJECT (the copy is left unfinished), CANCEL |
+| Nobody to be seen: another user's program, or the system's | TRY AGAIN, CANCEL |
+
+Nothing is ever forced out: a drive that only looks unmounted while
+programs still write to it is how a copy gets broken. With the lamp off the
+bar the question is a toast; `drives yes` and `drives cancel` answer it.
+
+Other programs' unmounts can't ask the shell to let go, so with the text
+editor closed its servers and its vty on a removable drive end by
+themselves after 3 s. They start again when it is opened.
 
 `drives.automount` mounts what's on a drive as it comes in (an encrypted
 one waits for its passphrase), and `drives.openOnMount` opens it.
@@ -6920,6 +6941,7 @@ one waits for its passphrase), and `drives.openOnMount` opens it.
 ```bash
 crit-shell ipc call drives list         # drives and volumes, mounted where
 crit-shell ipc call drives mount /dev/sdb1   # or unmount; eject takes a drive's volume too
+crit-shell ipc call drives yes /dev/sdb1     # what it asks before it goes out: do it, or cancel
 ```
 
 ### Empty special workspaces
@@ -8332,6 +8354,7 @@ awkward at:
 | `RetouchLens` | The darkroom's colour picker, looked at closer: a round patch of the shot's own pixels under the pointer, and the colour in the middle. |
 | `LastCall` | Said once as the shell is told to go (a signal, Quickshell's quit or kill), with every window still there, for whatever waits on a timer to be written; nothing of it runs in the signal handler, and a hung main thread is not waited for. |
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
+| `DriveHolders` | Who uses a mounted drive (open files, programs, working folders) and which of them is a shell at its prompt, read from `/proc` off the GUI's thread; signals for one of them, by pid and start time. |
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
 | `NetSockets` | The effluent monitor's reading: every TCP and UDP socket from the kernel's socket diagnostics (netlink `sock_diag`, as `ss` reads them), with TCP's byte counts, the owner of each of the user's own through `/proc/<pid>/fd`, and `/proc/net/dev`, read on a worker thread. |
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |

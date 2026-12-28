@@ -855,6 +855,18 @@ FocusScope {
         }
         b.write();
     }
+    // every file of these folders with edits (a drive is to go out). An
+    // engine's tab is its own program's to save
+    function saveIn(folders: var): void {
+        for (const b of buffers)
+            if (b.dirty && folders.some(at => Procedures.inside(b.path, at)))
+                save(b);
+    }
+    // the vty's shell, at its prompt in one of these folders, ended
+    function leaveVty(folders: var): void {
+        if (!dock.busy() && folders.some(at => Procedures.inside(dock.directory, at)))
+            dock.hangUp();
+    }
     // a save that didn't happen: a SAVE in the close question is off
     function saveFailed(b: var): void {
         if (closeAfterSave === b)

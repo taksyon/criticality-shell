@@ -73,12 +73,19 @@ ListView {
         pane.enter(place.path, "");
         pane.focusView();
     }
-    // a volume out: the panes leave it first (a folder being shown keeps
-    // nothing open, but the docked terminal's shell sitting in it would)
+    // a volume goes out, by our key or from the bar: the panes leave it (a
+    // folder being shown keeps nothing open, but the docked terminal's shell
+    // sitting in it would)
+    Connections {
+        target: Drives
+
+        function onLeaving(folders: var): void {
+            for (const p of root.win.panes)
+                if (folders.some(at => p.path === at || p.path.startsWith(at + "/")))
+                    p.go(Files.home, false, "");
+        }
+    }
     function unmount(place: var, eject: bool): void {
-        for (const p of win.panes)
-            if (place.path && (p.path === place.path || p.path.startsWith(place.path + "/")))
-                p.go(Files.home, false, "");
         if (eject && place.drive)
             Drives.eject(place.drive);
         else
@@ -179,6 +186,8 @@ ListView {
         readonly property bool isHere: !isHead && modelData.path !== "" && (isFile ? root.win.here.currentPath : root.win.here.path) === modelData.path
         readonly property bool mounted: !!modelData.volume && modelData.path !== ""
         readonly property string doing: modelData.volume ? (Drives.busy[modelData.volume.device] ?? "") : ""
+        // on its way out, with a question (the drives panel has it)
+        readonly property bool asks: !!modelData.drive && (Drives.outs[modelData.drive.path]?.asks ?? false)
 
         width: ListView.view.width
         height: isHead ? (!root.win.slim ? Tokens.t(26) : modelData.station ? Tokens.t(28) : Tokens.t(10)) : Tokens.t(32)
@@ -319,7 +328,8 @@ ListView {
             font.pixelSize: Tokens.font.tiny
             color: Colours.displayLabel
         }
-        // a mounted volume: out with it
+        // a mounted volume: out with it, the whole drive where it can be
+        // pulled
         MouseArea {
             id: ejectKey
 
@@ -328,16 +338,17 @@ ListView {
             width: Tokens.t(34)
             height: parent.height
             hoverEnabled: true
-            onClicked: root.unmount(place.modelData, false)
+            onClicked: root.unmount(place.modelData, place.modelData.drive.ejectable || place.modelData.drive.removable || place.modelData.drive.canPowerOff)
 
             Icon {
                 anchors.centerIn: parent
                 size: 16
-                text: place.doing !== "" ? "progress_activity" : "eject"
-                color: parent.containsMouse ? Colours.hazard : Colours.displayLabel
+                text: place.asks ? "priority_high" : place.doing !== "" ? "progress_activity" : "eject"
+                color: parent.containsMouse || place.asks ? Colours.hazard : Colours.displayLabel
 
                 RotationAnimation on rotation {
-                    running: place.doing !== "" && ejectKey.visible
+                    running: place.doing !== "" && !place.asks && ejectKey.visible
+                    onStopped: parent.rotation = 0
                     loops: Animation.Infinite
                     from: 0
                     to: 360

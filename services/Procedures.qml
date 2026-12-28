@@ -427,6 +427,31 @@ Singleton {
         } else
             folders.forEach(f => pool.vacate(f));
     }
+    // the editor is before the user, wherever it is shown
+    readonly property bool shown: apart ? windowOpen : seat !== null
+    // It is put away with files of these folders open in it: what it runs
+    // there (its servers, a vty at its prompt) ends, till readmit().
+    function park(folders: var): void {
+        if (apart) {
+            if (running())
+                tell("park", {
+                    folders: folders
+                });
+            return;
+        }
+        folders.forEach(f => pool.vacate(f));
+        pane?.leaveVty(folders);
+    }
+    // the edits to files of these folders written (Drives); openFiles says
+    // when they are
+    function saveIn(folders: var): void {
+        if (!apart)
+            pane?.saveIn(folders);
+        else if (running())
+            tell("save", {
+                folders: folders
+            });
+    }
     // it is out, or stayed in after all, or was mounted: the open files
     // there ask for their servers again
     function readmit(folders: var): void {

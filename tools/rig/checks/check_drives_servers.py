@@ -34,14 +34,14 @@ def say(*what):
         f.write(json.dumps(what) + "\n")
 def sitting():
     found = []
-    for link in glob.glob("/proc/[0-9]*/cwd"):
+    for link in glob.glob("/proc/[0-9]*/cwd") + glob.glob("/proc/[0-9]*/fd/*"):
         try:
             at = os.readlink(link)
         except OSError:
             continue
         if at == stick or at.startswith(stick + "/"):
             found.append(int(link.split("/")[2]))
-    return found
+    return sorted(set(found))
 if "Unmount" in args:
     held = sitting()
     say("Unmount", held)
@@ -158,16 +158,17 @@ def check_refused_and_mounted_again_bring_it_back(rig):
     try:
         rig.wait_for(lambda: len(_in(top)) == 2, 5, what="the sleep in the project")
         sleep = next(p for p in _in(top) if p not in server)
-        # something else sits there: the unmount fails, and the server is back
+        # something else sits there: asked about, left in, and the server is
+        # back
         rig.ipc("drives", "unmount", DEVICE)
-        rig.wait_for(lambda: len(asked()) == 1, 10, what="the unmount")
-        assert len(asked()[0][1]) == 1, "only the sleep should sit there: %s" % asked()
+        rig.wait_probe("Object.values(Drives.outs)[0]?.stage ?? ''", "held", 10)
+        rig.ipc("drives", "cancel", DEVICE)
         _served(rig, top, 2, mark)
         os.kill(sleep, signal.SIGKILL)
         rig.wait_for(lambda: sleep not in _in(top), 5, what="the sleep gone")
         rig.ipc("drives", "unmount", DEVICE)
-        rig.wait_for(lambda: len(asked()) == 2, 10, what="the second unmount")
-        assert asked()[1] == ["Unmount", []], asked()
+        rig.wait_for(lambda: len(asked()) == 1, 10, what="the second unmount")
+        assert asked() == [["Unmount", []]], asked()
         rig.wait_probe("Object.keys(Drives.busy).length", 0, 5)
         assert rig.probe(BUF + ".assist.client") is None
         # in again

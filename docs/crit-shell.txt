@@ -319,6 +319,10 @@ COMMANDS
                                 mount or unmount a volume, as /dev/sdb1
                                 or sdb1
     drives eject <device>       a drive, by it or one of its volumes
+    drives yes <device>         what a drive on its way out waits for:
+                                do what its panel offers (save the
+                                files, close what uses it, or try again)
+    drives cancel <device>      or leave the drive in
     drives refresh              read the drives again
     polkit status               whether the shell is the polkit agent,
                                 and what is asking

@@ -20,7 +20,12 @@ import qs.config
 // (Polkit.qml). UDisks is read again whenever udev sees a block device come,
 // go or change, after each action, and every few seconds while the panel is
 // open (a mount by another program makes no udev event).
+//
+// Taking one out (unmount, eject, lock) is a DriveOut's work, one for each
+// drive on its way: it gets whatever uses the drive off it first, and asks
+// when something could be lost. The drives panel puts the question.
 //   crit-shell ipc call drives list | mount <dev> | unmount <dev> | eject <dev>
+//                              | yes <dev> | cancel <dev>
 Singleton {
     id: root
 
@@ -212,7 +217,7 @@ Singleton {
         const points = [];
         for (const d of drives)
             for (const v of d.volumes)
-                if (v.mountPoints.length > 0)
+                if (v.mountPoints.length > 0 && !outs[d.path])
                     points.push(v.mountPoints[0]);
         if (points.length === 0 || df.running)
             return;
@@ -246,15 +251,15 @@ Singleton {
 
     // a UDisks method, by busctl: `then` gets the output on success; a
     // failure is a toast
-    // (`after`, if given, is called either way)
-    function call(key: string, what: string, path: string, iface: string, method: string, sig: string, args: var, then: var, after: var): void {
+    // (unless `fail`, given why, says it has seen to it)
+    function call(key: string, what: string, path: string, iface: string, method: string, sig: string, args: var, then: var, fail: var): void {
         setBusy(key, what);
         const p = actionComp.createObject(root, {
-            command: ["busctl", "--system", "call", "--timeout=120", udisks, path, udisks + "." + iface, method, sig, ...args],
+            command: ["busctl", "--system", "call", "--timeout=600", udisks, path, udisks + "." + iface, method, sig, ...args],
             key: key,
             what: what,
             then: then ?? null,
-            after: after ?? null
+            fail: fail ?? null
         });
         p.running = true;
     }
@@ -287,23 +292,112 @@ Singleton {
             const at = (out.match(/"(.*)"/) ?? [])[1] ?? "";
             Logger.info("drives", `mounted ${v.device} at ${at}`);
             // (files still open in the editor from when it was last in)
-            if (at)
+            if (at && Procedures.shown)
                 Procedures.readmit([at]);
             if (at && (thenOpen || Config.drives.openOnMount))
                 open(at);
         });
     }
-    function unmount(v: var): void {
-        if (v)
-            release(v, () => Logger.info("drives", `unmounted ${v.device}`));
+    // ---- out ---------------------------------------------------------------
+    // the drives on their way out, by the drive's path: a DriveOut each
+    property var outs: ({})
+    // the folders a drive about to go was mounted at: whoever shows one of
+    // them goes elsewhere (the file manager's panes)
+    signal leaving(var folders)
+
+    function takeOut(d: var, volumes: var, locks: bool, power: bool): void {
+        const now = outs[d.path];
+        if (now) {
+            // (asked for again while it waits for an answer: show it)
+            if (now.asks)
+                asked(now);
+            return;
+        }
+        const o = outComp.createObject(root, {
+            drive: d,
+            volumes: volumes,
+            locks: locks,
+            power: power
+        });
+        outs = Object.assign({}, outs, {
+            [d.path]: o
+        });
+        if (power)
+            setBusy(d.path, "eject");
+        for (const v of volumes)
+            setBusy(v.device, power ? "eject" : "unmount");
+        leaving(o.folders);
+        o.begin();
     }
-    // Every unmount goes through here. A language server of the editor's
-    // sits in its project's folder, and one on the volume keeps it busy:
-    // they are stopped first, and may start again if it stays in.
-    function release(v: var, then: var): void {
-        const at = v.mountPoints.slice();
-        setBusy(v.device, "unmount");
-        Procedures.vacate(at, () => call(v.device, "unmount", v.unlocked ? v.clear : v.path, "Filesystem", "Unmount", "a{sv}", ["0"], then, () => Procedures.readmit(at)));
+    function outOver(o: var, done: bool): void {
+        const left = Object.assign({}, outs);
+        delete left[o.drive.path];
+        outs = left;
+        setBusy(o.drive.path, "");
+        for (const v of o.volumes)
+            setBusy(v.device, "");
+        if (done && o.power) {
+            Logger.info("drives", `ejected: ${name(o.drive)}`);
+            if (Config.drives.toast)
+                Toasts.show("Cask released", name(o.drive) + " · safe to remove", "eject", "ok", -1, "panel:drives");
+        }
+        o.destroy();
+        settleEditor();
+        refresh();
+    }
+    // it has a question: the panel comes out with it; with no lamp on the
+    // bar to hang it from, a toast says what is in the way
+    function asked(o: var): void {
+        if (Config.bar.status.drives && !ShellState.barHidden)
+            ShellState.showRequested("drives");
+        else
+            Toasts.show(name(o.drive) + ": " + o.heading.toLowerCase(), o.lines.map(l => [l.name, l.does].filter(s => s !== "").join(" ")).join("\n"), "eject", "warn", -1);
+    }
+    Component {
+        id: outComp
+
+        DriveOut {
+            id: way
+
+            onEnded: done => root.outOver(way, done)
+        }
+    }
+
+    function unmount(v: var): void {
+        const d = v ? findDrive(v.device) : null;
+        if (d)
+            takeOut(d, [v], false, false);
+    }
+
+    // ---- the editor put away -------------------------------------------------
+    // Its files stay open in it, and so would its language servers and its
+    // terminal, which keeps a drive busy for whoever unmounts it by other
+    // means than ours. With the editor out of sight those on a drive are
+    // stopped; brought back, they start again.
+    readonly property string mountedAt: JSON.stringify(drives.filter(d => !outs[d.path]).reduce((all, d) => all.concat(d.volumes.reduce((at, v) => at.concat(v.mountPoints), [])), []))
+    onMountedAtChanged: settleEditor()
+    Connections {
+        target: Procedures
+
+        function onShownChanged(): void {
+            // (moved from the window to the bench, it is away for a moment)
+            away.restart();
+        }
+    }
+    Timer {
+        id: away
+
+        interval: Procedures.shown ? 1 : 3000
+        onTriggered: root.settleEditor()
+    }
+    function settleEditor(): void {
+        const at = JSON.parse(mountedAt);
+        if (at.length === 0)
+            return;
+        if (Procedures.shown)
+            Procedures.readmit(at);
+        else if (!away.running)
+            Procedures.park(at);
     }
     // a LUKS volume: the passphrase goes on udisksctl's stdin, never on a
     // command line (anyone can read those)
@@ -324,39 +418,16 @@ Singleton {
     function lock(v: var): void {
         if (!v || !v.unlocked)
             return;
-        const go = () => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], null);
         if (v.mountPoints.length > 0)
-            release(v, go);
+            takeOut(findDrive(v.device), [v], true, false);
         else
-            go();
+            call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], null);
     }
     // Everything on the drive unmounted (and locked), then the drive powered
-    // off (or the media ejected): safe to pull. One step at a time, so a
-    // busy volume stops it before the power goes.
+    // off (or the media ejected): safe to pull.
     function eject(d: var): void {
-        if (!d)
-            return;
-        const steps = [];
-        for (const v of d.volumes) {
-            if (v.mountPoints.length > 0)
-                steps.push(next => release(v, next));
-            if (v.unlocked)
-                steps.push(next => call(v.device, "lock", v.path, "Encrypted", "Lock", "a{sv}", ["0"], next));
-        }
-        if (d.canPowerOff)
-            steps.push(next => call(d.path, "eject", d.path, "Drive", "PowerOff", "a{sv}", ["0"], next));
-        else if (d.ejectable)
-            steps.push(next => call(d.path, "eject", d.path, "Drive", "Eject", "a{sv}", ["0"], next));
-        const run = i => {
-            if (i >= steps.length) {
-                Logger.info("drives", `ejected: ${name(d)}`);
-                if (Config.drives.toast)
-                    Toasts.show("Cask released", name(d) + " · safe to remove", "eject", "ok", -1, "panel:drives");
-                return;
-            }
-            steps[i](() => run(i + 1));
-        };
-        run(0);
+        if (d)
+            takeOut(d, d.volumes, true, true);
     }
     function open(dir: string): void {
         if (dir)
@@ -375,7 +446,7 @@ Singleton {
             property string what
             property string secret: ""
             property var then
-            property var after
+            property var fail
             property int code: -1
             property int streams: 0
 
@@ -390,10 +461,9 @@ Singleton {
                     // busctl says "Call failed: <why>"; udisksctl "Error ...: <why>"
                     const why = actErr.text.trim().split("\n").pop().replace(/^Call failed:\s*/, "").replace(/^Error [^:]*:\s*/, "").replace(/^GDBus\.Error:[\w.]+:\s*/, "") || "exit " + code;
                     Logger.warn("drives", `${what} ${key}: ${why}`);
-                    Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1, "panel:drives");
+                    if (!fail || !fail(why))
+                        Toasts.show(what.charAt(0).toUpperCase() + what.slice(1) + " failed", why, "usb_off", "error", -1, "panel:drives");
                 }
-                if (after)
-                    after();
                 root.refresh();
                 destroy();
             }
@@ -508,6 +578,9 @@ Singleton {
             const lines = [];
             for (const d of root.drives) {
                 lines.push(`${root.name(d)}  ${root.size(d.size)}  ${d.bus}${d.canPowerOff || d.ejectable ? "" : "  (can't be ejected)"}`);
+                const o = root.outs[d.path];
+                if (o)
+                    lines.push("  " + (o.asks ? [o.heading.toLowerCase(), ...o.lines.map(l => [l.name, l.does].filter(s => s !== "").join(" "))].join("; ") : "on its way out: " + o.stage));
                 for (const v of d.volumes)
                     lines.push(`  ${v.device}  ${v.label || "-"}  ${v.fsType}  ${root.size(v.size)}  ${v.encrypted ? (v.unlocked ? "unlocked" : "locked") + "  " : ""}${v.mountPoints.join(", ") || "not mounted"}`);
             }
@@ -535,6 +608,24 @@ Singleton {
                 return "no such drive: " + device;
             root.eject(d);
             return "ejecting " + root.name(d);
+        }
+        // what a drive on its way out waits for: do what its panel offers
+        // (save the files, close what uses it, or try again)
+        function yes(device: string): string {
+            const o = root.outs[root.findDrive(device)?.path ?? ""];
+            if (!o || !o.asks || o.answer === "")
+                return "nothing is asked about " + device;
+            const said = o.answer.toLowerCase();
+            o.yes();
+            return said;
+        }
+        // or leave the drive in
+        function cancel(device: string): string {
+            const o = root.outs[root.findDrive(device)?.path ?? ""];
+            if (!o || !o.asks)
+                return "nothing is asked about " + device;
+            o.cancel();
+            return "it stays in";
         }
         // read the drives again
         function refresh(): void {

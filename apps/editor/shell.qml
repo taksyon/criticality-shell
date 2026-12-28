@@ -105,6 +105,10 @@ ShellRoot {
                 Procedures.vacate(data.folders, () => data.folders.forEach(f => CoreLink.tell("vacated", {
                             folder: f
                         })));
+            else if (what === "park")
+                Procedures.park(data.folders);
+            else if (what === "save")
+                Procedures.saveIn(data.folders);
             else if (what === "readmit")
                 Procedures.readmit(data.folders);
             else

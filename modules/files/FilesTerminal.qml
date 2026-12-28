@@ -45,6 +45,15 @@ Item {
         return tray.item?.busy() ?? false;
     }
 
+    // a kept shell ended, and the dock down with it: the next is a new one
+    function hangUp(): void {
+        hanging = true;
+        open = false;
+        started = false;
+        hanging = false;
+    }
+    property bool hanging: false
+
     implicitHeight: open ? upHeight : 0
     clip: true
     visible: height > 0
@@ -58,7 +67,7 @@ Item {
     }
 
     onOpenChanged: {
-        if (!quiet)
+        if (!quiet && !hanging)
             Sounds.move(open ? Sounds.pick("dock-out", "tray-out") : Sounds.pick("dock-in", "tray-in"));
         if (open) {
             started = true;

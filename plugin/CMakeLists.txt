@@ -113,6 +113,7 @@ qt_add_qml_module(criticality
         src/lastcall.h src/lastcall.cpp
         src/crashinfo.h src/crashinfo.cpp
         src/procmonitor.h src/procmonitor.cpp
+        src/driveholders.h src/driveholders.cpp
         src/netsockets.h src/netsockets.cpp
         src/powermeter.h src/powermeter.cpp
         src/inputmethod.h src/inputmethod.cpp
