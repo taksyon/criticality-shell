@@ -2799,7 +2799,8 @@ The settings window has the same ones, under Panels, Drives and network.
   `t` terminal, `H L` back and forward, `g/` search the tree, `q` close.
   The foot shows a chord half typed (`d…`). The plain keys above still work.
 
-**With the pointer and a finger.** A double click opens; a middle click on a
+**With the pointer and a finger.** A double click opens, as the second press
+goes down; a middle click on a
 folder opens a terminal there; drag what is picked onto the other pane, a
 folder in it or a place to copy it (Shift as you let go moves it; onto
 Spent fuel trashes it). A finger scrolls the list (it never drags files),
@@ -2812,7 +2813,8 @@ that wanders sideways is never one (`files.swipe` turns it off). The [file
 picker](#file-picker) has it too.
 
 **Opening.** Enter opens a folder, and a file with the desktop's own app
-(`xdg-open`), or in [Procedures](#procedures-text-editor) when
+(its default for that kind, as `gio mime` has it, started at once; where
+there is none, by `xdg-open`), or in [Procedures](#procedures-text-editor) when
 `editor.openText` is on and the file is text (found out off the main
 thread). A `.procedure` file opens there as a [workspace](#workspaces)
 either way. A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
@@ -3938,8 +3940,8 @@ picture, and takes no HTML: a reply cannot talk its way round that).
 Paths in a reply are links too, once the shell has found them there: an
 absolute path, a `~/` one, or (on a Claude Code tab) one relative to the
 tab's folder, with a line or without (`src/foo.cpp:42`). A click opens the
-file with `xdg-open` (in the shell's editor instead with `editor.openText`),
-and a text file given a line in the shell's editor at that line, on the
+file in the desktop's own app (in the shell's editor instead with
+`editor.openText`), and a text file given a line in the shell's editor at that line, on the
 bench if the editor is there; a folder opens in the file manager (the
 one [`files.folders`](#where-folders-open) says). A path that is not there stays words,
 and is looked for again a few seconds later while it is on screen: a file

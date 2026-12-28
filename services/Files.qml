@@ -565,8 +565,8 @@ Singleton {
     }
 
     // a file: the editor, for a text file when editor.openText is on;
-    // otherwise (and for anything else) the desktop's own app. Whether it is
-    // text is found out off the GUI thread (FileOps.describe reads its first
+    // otherwise (and for anything else) the desktop's own app. What it is
+    // is found out off the GUI thread (FileOps.describe reads its first
     // bytes), so a file on a mount that has stopped answering holds up
     // nothing.
     property var opening: ({})
@@ -574,10 +574,6 @@ Singleton {
         // (the editor's own kind of file, which nothing else opens)
         if (Config.editor?.enabled && Procedures.isWorkspace(path)) {
             Procedures.show(path);
-            return;
-        }
-        if (!(Config.editor?.enabled ?? false) || !(Config.editor?.openText ?? false)) {
-            Quickshell.execDetached(["xdg-open", path]);
             return;
         }
         const o = Object.assign({}, opening);
@@ -594,10 +590,55 @@ Singleton {
             const o = Object.assign({}, root.opening);
             delete o[ticket];
             root.opening = o;
-            if (facts.text === true && !facts.dir)
+            if (facts.text === true && !facts.dir && (Config.editor?.enabled ?? false) && (Config.editor?.openText ?? false))
                 Procedures.show(path);
-            else
+            else if (facts.error || facts.dir || !facts.mime)
                 Quickshell.execDetached(["xdg-open", path]);
+            else {
+                root.handing = root.handing.concat([
+                    {
+                        path: path,
+                        mime: facts.mime
+                    }
+                ]);
+                handApp.next();
+            }
+        }
+    }
+    // A file on its way to the desktop's application for its kind. xdg-open
+    // would do, but it is a shell script of many small programs: a third of a
+    // second before the application is so much as started, where asking `gio
+    // mime` and starting it from here is a few hundredths. What this can't
+    // be sure to start right (no default, no such entry, a command that
+    // doesn't end in the file) is xdg-open's all the same.
+    property var handing: []
+    Process {
+        id: handApp
+
+        property var file: null
+
+        function next(): void {
+            if (running || file || root.handing.length === 0)
+                return;
+            file = root.handing[0];
+            root.handing = root.handing.slice(1);
+            command = ["sh", "-c", "LC_ALL=C exec gio mime \"$1\" 2>/dev/null", "sh", file.mime];
+            running = true;
+        }
+        onRunningChanged: if (!running)
+            Qt.callLater(next)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const f = handApp.file;
+                handApp.file = null;
+                const e = DesktopEntries.byId(root.appsIn(text).def.replace(/\.desktop$/, ""));
+                if (e && /\s%[fFuU]\s*$/.test(e.execString))
+                    root.launch(e, f.path, root.dirOf(f.path));
+                else
+                    Quickshell.execDetached(["xdg-open", f.path]);
+                // (this or the process's end is the last of the two)
+                Qt.callLater(handApp.next);
+            }
         }
     }
     // a Material Symbols glyph for a file, from what its name ends in

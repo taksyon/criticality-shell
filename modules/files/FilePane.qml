@@ -1235,8 +1235,9 @@ Item {
         }
 
         // ---- the pointer: one set of handlers for all the rows ----------------
-        // the mouse and the touchpad: press picks, double click opens, the
-        // right button (let go) opens the menu, the middle a terminal
+        // the mouse and the touchpad: press picks, a second press on the row
+        // opens it, the right button (let go) opens the menu, the middle a
+        // terminal
         TapHandler {
             id: mouseTap
 
@@ -1248,9 +1249,17 @@ Item {
             property bool wasChosen: false
             property point downAt: Qt.point(0, 0)
             property int downMods: 0
+            // The row last pressed with the bare left button, and when: the
+            // press after it on the same row opens it. At the press, as
+            // everywhere: TapHandler's own double tap waits for the button to
+            // be let go again, a tenth of a second for nothing.
+            property string lastPath: ""
+            property real lastAt: 0
             onPressedChanged: {
                 if (!pressed)
                     return;
+                const path = lastPath;
+                lastPath = "";
                 pane.activated();
                 stack.forceActiveFocus();
                 downAt = Qt.point(point.pressPosition.x, point.pressPosition.y);
@@ -1289,6 +1298,23 @@ Item {
                     Sounds.play("tick");
                 pane.current = i;
                 pane.sync();
+                if (m & (Qt.ControlModifier | Qt.ShiftModifier))
+                    return;
+                const now = Date.now();
+                if (r.path !== path || now - lastAt >= Application.styleHints.mouseDoubleClickInterval) {
+                    lastPath = r.path;
+                    lastAt = now;
+                    return;
+                }
+                // (the button's release is no tap on what comes up here; and
+                // out of the event first: the picker's window may go)
+                downOn = -1;
+                Qt.callLater(() => {
+                    if (pane.currentPath !== r.path)
+                        return;
+                    Sounds.play("tick");
+                    pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
+                });
             }
             onTapped: (eventPoint, button) => {
                 const i = downOn;
@@ -1310,14 +1336,6 @@ Item {
             // on nothing, so it takes no row)
             onLongPressed: if (point.pressedButtons & Qt.RightButton)
                 pane.menuAt(downOn, downAt.x, downAt.y, false, false)
-            onDoubleTapped: (eventPoint, button) => {
-                if (button !== Qt.LeftButton || (downMods & (Qt.ControlModifier | Qt.ShiftModifier)))
-                    return;
-                if (!pane.rowAt(downOn))
-                    return;
-                Sounds.play("tick");
-                pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
-            }
         }
         // a pull with the mouse: what is picked, carried
         DragHandler {
@@ -1329,6 +1347,7 @@ Item {
             target: null
             dragThreshold: Tokens.t(8)
             onActiveChanged: {
+                mouseTap.lastPath = "";
                 if (active) {
                     if (mouseTap.downOn < 0 || pane.inTrash || pane.picked.length === 0)
                         return;
