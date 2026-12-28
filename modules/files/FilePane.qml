@@ -108,6 +108,24 @@ Item {
     function focusView(): void {
         stack.forceActiveFocus();
     }
+    // something in it has the keys: the rows, a field, what a search inside
+    // files found
+    function holdsKeys(): bool {
+        for (let it = Window.activeFocusItem; it; it = it.parent)
+            if (it === pane)
+                return true;
+        return false;
+    }
+    // the pane keys go to, from now on; what has them in it keeps them
+    function takeKeys(): void {
+        activated();
+        if (holdsKeys())
+            return;
+        if (inside && hits.rows.length > 0)
+            hits.focusList();
+        else
+            focusView();
+    }
 
     // ---- rows ---------------------------------------------------------------
     function rowAt(i: int): var {
@@ -1751,6 +1769,21 @@ Item {
             font.pixelSize: Tokens.font.tiny
             color: dir.spaceTotal > 0 && dir.spaceFree / dir.spaceTotal < 0.05 ? Colours.hazard : Colours.displayLabel
             text: pane.size(dir.spaceFree) + " free of " + pane.size(dir.spaceTotal)
+        }
+    }
+
+    // A press anywhere in the pane (beside the path, on a head, at the foot)
+    // gives it the keys, whatever else that press does. This lies over it all
+    // and only looks on: what is under it is pressed as if it were not here.
+    Item {
+        anchors.fill: parent
+        z: 50
+
+        PointHandler {
+            enabled: !pane.picker
+            acceptedButtons: Qt.AllButtons
+            onActiveChanged: if (active)
+                pane.takeKeys()
         }
     }
 }

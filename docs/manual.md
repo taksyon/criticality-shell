@@ -2850,8 +2850,9 @@ The settings window has the same ones, under Panels, Drives and network.
   `t` terminal, `H L` back and forward, `g/` search the tree, `q` close.
   The foot shows a chord half typed (`d…`). The plain keys above still work.
 
-**With the pointer and a finger.** A double click opens, as the second press
-goes down; a middle click on a
+**With the pointer and a finger.** A press anywhere in a pane (its path bar,
+a column's head, the foot, the bare part) gives it the keys, whatever else it
+does. A double click opens, as the second press goes down; a middle click on a
 folder opens a terminal there; drag what is picked onto the other pane, a
 folder in it or a place to copy it (Shift as you let go moves it; onto
 Spent fuel trashes it). A finger scrolls the list (it never drags files),
