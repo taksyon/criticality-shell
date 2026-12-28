@@ -93,7 +93,7 @@ qreal TextBox::heightFor(const Look &look, qreal width)
     return lay(layout, look, inner(look, width)) + 2 * padding(look.height);
 }
 
-void TextBox::draw(QPainter &p, const Look &look, const QRectF &box, const QColor &colour, bool fill, int caret)
+void TextBox::draw(QPainter &p, const Look &look, const QRectF &box, const QColor &colour, bool fill, int caret, int anchor)
 {
     const QColor ink = fill ? inkOn(colour) : colour;
     p.setPen(Qt::NoPen);
@@ -108,6 +108,24 @@ void TextBox::draw(QPainter &p, const Look &look, const QRectF &box, const QColo
     const QFont font = fontOf(look);
     const QFontMetricsF fm(font);
     const QPointF from = box.topLeft() + QPointF(pad, pad);
+    if (caret >= 0 && anchor >= 0 && anchor != caret) {
+        // what is selected, under its letters: they stay as they are, so
+        // the wash is thin enough for them to read on
+        const int first = std::min(caret, anchor), last = std::max(caret, anchor);
+        QColor wash = ink;
+        wash.setAlphaF(0.35);
+        for (int i = 0; i < layout.lineCount(); ++i) {
+            const QTextLine line = layout.lineAt(i);
+            const int start = line.textStart(), end = start + line.textLength();
+            if (last <= start || first >= end)
+                continue;
+            const qreal x0 = line.cursorToX(std::max(first, start));
+            // (a line ended by hand shows its end as selected too)
+            const bool ended = last >= end && end > start && layout.text().at(end - 1) == QChar::LineSeparator;
+            const qreal x1 = ended ? line.cursorToX(end - 1) + look.height * 0.3 : line.cursorToX(std::min(last, end));
+            p.fillRect(QRectF(from + QPointF(x0, line.y()), QSizeF(std::max<qreal>(0, x1 - x0), fm.lineSpacing())), wash);
+        }
+    }
     for (int i = 0; i < layout.lineCount(); ++i) {
         const QTextLine line = layout.lineAt(i);
         QString text = layout.text().mid(line.textStart(), line.textLength());
@@ -155,6 +173,31 @@ int TextBox::hop(const Look &look, int caret, int way)
     QTextLayout layout;
     setUp(layout, look);
     return way < 0 ? layout.previousCursorPosition(caret) : layout.nextCursorPosition(caret);
+}
+
+std::pair<int, int> TextBox::wordAt(const Look &look, int at)
+{
+    const QString &t = look.text;
+    if (t.isEmpty())
+        return {0, 0};
+    const int size = int(t.size());
+    // (past the last letter, or at a line's end, it is the word before)
+    int i = std::clamp(at, 0, size - 1);
+    if (i > 0 && (at >= size || t.at(i) == QLatin1Char('\n')))
+        --i;
+    const auto kind = [&t](int k) {
+        const QChar c = t.at(k);
+        return c == QLatin1Char('\n') ? 3 : c.isSpace() ? 1 : c.isLetterOrNumber() || c.isMark() || c.isSurrogate() || c == QLatin1Char('_') ? 0 : 2;
+    };
+    const int of = kind(i);
+    int from = i, to = i + 1;
+    if (of < 2) {
+        while (from > 0 && kind(from - 1) == of)
+            --from;
+        while (to < size && kind(to) == of)
+            ++to;
+    }
+    return {from, to};
 }
 
 int TextBox::step(const Look &look, const QRectF &box, int caret, int way)

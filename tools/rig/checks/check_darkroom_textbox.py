@@ -14,9 +14,10 @@ counted in the pixels of the screen; the text being typed is read through
 the probe (typed(), typedBox())."""
 
 import os
+import subprocess
 import sys
 
-from rig import RigError, on_rig
+from rig import RigError, on_rig, tool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_darkroom as dark  # noqa: E402
@@ -450,6 +451,110 @@ def check_a_colour_while_typing_is_for_the_next_text(rig):
             only(first, "blue", "the %s opened with the select tool" % tool)
             _done(rig)
             only(first, "blue", "the %s opened with the select tool and kept" % tool)
+    finally:
+        _end(rig, mark, path)
+
+
+def _clip(rig, text=None):
+    """The rig's clipboard set, as another app would, or read by one."""
+    if text is not None:
+        subprocess.run([tool("wl-copy"), "--type", "text/plain;charset=utf-8"], input=text, env=rig.env(), text=True, timeout=5, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return text
+    r = subprocess.run([tool("wl-paste"), "--no-newline"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, text=True, timeout=5)
+    return r.stdout if r.returncode == 0 else None
+
+
+def check_text_in_the_box_is_selected_copied_and_pasted(rig):
+    """In a text box a drag, a double click on a word, Shift with an arrow,
+    Home or a click, and Ctrl+A select, and what is selected is washed in
+    the box's ink; Ctrl+C gives it to other apps, Ctrl+V takes theirs (its
+    lines kept, its tabs spaces), Ctrl+X cuts, and Delete and typing take
+    its place. Ctrl+Z brings each back in turn, Ctrl+Y does it again, and
+    only with none of those left does Ctrl+Z take the text off."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    selected = lambda: rig.probe(DESK + ".typedSelection()")  # noqa: E731
+    holds = lambda want, what: rig.wait_for(lambda: _typed(rig) == want, 5, what="%s (%r, not %r)" % (what, _typed(rig), want))  # noqa: E731
+    picks = lambda want, what: rig.wait_for(lambda: selected() == want, 5, what="%s (%r, not %r)" % (what, selected(), want))  # noqa: E731
+    try:
+        _take(rig, "shift+t", "textbox")
+        rig.drag(desk.at((60, 60)), desk.at((400, 100)))
+        rig.wait_probe(DESK + ".typing", True)
+        _type(rig, "pump rods and scram", "pump rods and scram")
+        at = _box(rig)
+        # (clear of the handles in the middle of its sides)
+        y, left, right = (at[1] + at[3]) / 2, at[0] + 7, at[2] - 12
+        spot = ((at[0], at[1]), (at[2], at[3]))
+        wash = lambda: rig.image((round(desk.x + at[0]) + 4, round(desk.y + at[1]) + 4, 150, 20)).mean()[0]  # noqa: E731
+        plain = wash()
+        # by the pointer: a drag over all of it, a word, a click lets go
+        rig.drag(desk.at((left, y)), desk.at((right, y)))
+        picks("pump rods and scram", "a drag over all of it")
+        rig.wait_for(lambda: wash() > plain + 15, 5, what="the selected text to show it (%r, plain %r)" % (wash(), plain))
+        rig.shot("textbox-selected")
+        rig.click(*desk.at((right, y)))
+        picks("", "a click")
+        rig.wait_for(lambda: abs(wash() - plain) < 3, 5, what="the wash to go")
+        rig.settle(0.6)
+        rig.click(*desk.at((left + 8, y)))
+        rig.pointer.click(*desk.at((left + 8, y)))
+        picks("pump", "a double click on a word")
+        # out to another app, and one's text in for what is selected
+        rig.key_until("ctrl+c", lambda: _clip(rig) == "pump", what="Ctrl+C")
+        holds("pump rods and scram", "copied, the text is as it was")
+        assert rig.probe(DESK + ".typing") is True and rig.probe(PREVIEW + ".copied") is False, "Ctrl+C with letters selected copied the shot"
+        _clip(rig, "two\tcontrol\r\nbank")
+        rig.key("ctrl+v")
+        holds("two control\nbank rods and scram", "Ctrl+V over a word")
+        rig.key("ctrl+z")
+        holds("pump rods and scram", "Ctrl+Z after the paste")
+        rig.key("ctrl+y")
+        holds("two control\nbank rods and scram", "Ctrl+Y")
+        rig.key("ctrl+z")
+        holds("pump rods and scram", "Ctrl+Z again")
+        # by the keys
+        rig.key("End", "shift+Left", "shift+Left")
+        picks("am", "Shift and Left, twice")
+        rig.key("shift+Home")
+        picks("pump rods and scram", "Shift+Home")
+        rig.key("Left")
+        picks("", "Left out of it")
+        rig.key("shift+End")
+        picks("pump rods and scram", "Shift+End from its start")
+        rig.key("Home")
+        rig.pointer.click(*desk.at((left, y)))
+        rig.key("End", "shift+Left", "shift+Left", "shift+Left", "shift+Left", "shift+Left", "ctrl+x")
+        holds("pump rods and ", "Ctrl+X")
+        rig.wait_for(lambda: _clip(rig) == "scram", 5, what="the cut word on the clipboard")
+        rig.key("Home", "ctrl+v")
+        holds("scrampump rods and ", "Ctrl+V with nothing selected")
+        rig.key("ctrl+z", "ctrl+z")
+        holds("pump rods and scram", "Ctrl+Z for the paste and for the cut")
+        # Delete, and typing over
+        rig.key("ctrl+a")
+        picks("pump rods and scram", "Ctrl+A")
+        rig.key("Delete")
+        holds("", "Delete on all of it")
+        rig.key("ctrl+z")
+        holds("pump rods and scram", "Ctrl+Z after Delete")
+        rig.key("ctrl+a")
+        picks("pump rods and scram", "Ctrl+A again")
+        _type(rig, "x", "x")
+        rig.key("ctrl+z")
+        holds("pump rods and scram", "Ctrl+Z after typing over it")
+        # none left: the text off, and back, as without a selection
+        rig.key("ctrl+z")
+        rig.wait_probe(DESK + ".typing", False)
+        dark._wait_gone(desk, spot, dark._palette(rig)[0], "Ctrl+Z to take the text off", most=0)
+        rig.key("ctrl+y")
+        dark._wait_colour(desk, spot, dark._palette(rig)[0], 80, "Ctrl+Y to bring it back")
+        # opened again by a press that goes on into a drag
+        rig.settle(0.6)
+        rig.drag(desk.at((left, y)), desk.at((right, y)))
+        picks("pump rods and scram", "a drag that opened the box")
+        _done(rig)
     finally:
         _end(rig, mark, path)
 

@@ -6560,7 +6560,13 @@ FILL off only the text is drawn; with FILL lit the box is filled with the colour
 in hand and its text is black or white, whichever reads on it (the FILL key
 goes for the box you are typing in, too). Enter keeps it, Shift+Enter starts
 a new line, Esc drops it, and in a box the arrows, Home, End, Delete and a
-click move about in the text. It stays editable: press on it with the text
+click move about in the text. Drag over the text to select some of it, double
+click a word, hold Shift with those keys (or a click), or press Ctrl+A for all
+of it: then Ctrl+C copies it, Ctrl+X cuts it, Delete takes it out, and typing
+or Ctrl+V puts something else in its place. Ctrl+V takes text from anywhere,
+and Ctrl+C gives it to any app. Ctrl+Z first brings back text taken out or
+pasted over like that, one step at a time, and only then takes off the box.
+(With nothing selected Ctrl+C copies the shot, as ever.) It stays editable: press on it with the text
 box tool or the text tool (each opens the other's texts as well), or double
 click it with the select tool. While you type, the handles round the box
 resize it; the letters keep their size (that is the weight's) and wrap to
@@ -7550,6 +7556,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_darkroom_tools.check_delete_takes_off_what_is_picked_up` | Delete takes off a mark of each kind, also after a swatch, a weight key or the mark menu; Ctrl+Z puts it back picked up |
 | `check_darkroom_textbox.check_a_colour_while_typing_is_for_the_next_text` | with either text tool a swatch leaves the text being typed as it is and colours the next; with the select tool it colours the text |
+| `check_darkroom_textbox.check_text_in_the_box_is_selected_copied_and_pasted` | a drag, a double click, Shift with a key or a click and Ctrl+A select in a text box, and it shows; copy, cut and paste to and from other apps; Delete, and undo a step at a time |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |

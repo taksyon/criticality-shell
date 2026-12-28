@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QImage>
 #include <QList>
+#include <QPair>
 #include <QPointF>
 #include <QQuickPaintedItem>
 #include <QRect>
@@ -40,7 +41,9 @@
 //              is the colour and its text black or white; else only the
 //              text is drawn. A click makes a box of one line. Keys as
 //              for text, and the arrows, Home, End and Delete too; its
-//              handles resize it while it is typed in
+//              handles resize it while it is typed in. Its text is
+//              selected with a drag, a double click (a word), Shift and
+//              those keys, or Ctrl+A, and copied, cut and pasted
 //   marker     a numbered disc at each click: 1, 2, 3, ...
 //   crop       drag out what to keep
 //   select     click a mark to pick it up: drag moves it, the handles
@@ -154,7 +157,9 @@ public:
     // the picture is pulled (held inside the picture)
     Q_INVOKABLE void panBy(qreal dx, qreal dy);
 
-    // (while a text is typed, what was typed: redo() brings it back)
+    // (while a text is typed, what was typed: redo() brings it back. In a
+    // text box, selected letters cut, deleted, typed over or pasted on
+    // come back first, one at a time)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     // every mark off
@@ -198,7 +203,7 @@ public:
     // mark's fill, not the one in hand, which may differ from it)
     Q_INVOKABLE int markFill() const;
     // a key for the text being typed; false if it isn't one
-    Q_INVOKABLE bool type(int key, const QString &text, int modifiers);
+    Q_INVOKABLE bool type(int key, const QString &text, int held);
     // a placed text or text box opened again for typing: the topmost at
     // (x, y) in item coordinates, or the one picked up when x is below 0.
     // Typing then goes on from its end; Esc puts it back as it was, and
@@ -208,6 +213,8 @@ public:
     // box's; picture pixels): for the rig to read
     Q_INVOKABLE QString typed() const { return m_typing ? m_live.text : QString(); }
     Q_INVOKABLE QRectF typedBox() const { return typingBox() ? coreOf(m_live) : QRectF(); }
+    // what of it is selected (in a text box)
+    Q_INVOKABLE QString typedSelection() const;
     // the text being typed, kept (a mark) or dropped
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
@@ -249,7 +256,8 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
-    // with the select tool, a double click on a text edits it
+    // with the select tool, a double click on a text edits it; one in the
+    // text box being typed in selects a word
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     void hoverMoveEvent(QHoverEvent *event) override;
     void geometryChange(const QRectF &now, const QRectF &before) override;
@@ -328,7 +336,19 @@ private:
     void grow(Mark &m, int handle) const;
     // the text box being typed in, as it was drawn or as tall as its text
     void fitLive();
-    bool moveCaret(int key);
+    bool moveCaret(int key, bool shift);
+    // Ctrl and a letter in a text box: select all, copy, cut, paste. false
+    // for any other, and for a copy with nothing selected (the shot's)
+    bool clip(int key);
+    bool picked() const { return typingBox() && m_anchor >= 0 && m_anchor != m_caret; }
+    // the selected letters (none: nothing) out and `text` in their place.
+    // Letters taken out so come back with undo, before the typing is undone
+    void replaceSelection(const QString &text);
+    // the text as it stands kept for that, and one of those taken up
+    void keepTyped();
+    bool retype(QList<QPair<QString, int>> &from, QList<QPair<QString, int>> &to);
+    // the caret to a point of the picture, in the text box typed in
+    void caretTo(const QPointF &at);
     bool typingBox() const { return m_typing && m_live.kind == Box; }
     Mark resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const;
     void pickAt(const QPointF &at);
@@ -394,6 +414,12 @@ private:
     bool m_drawing = false;
     bool m_typing = false;
     int m_caret = 0; // where in the text typing goes (a plain text's: its end)
+    int m_anchor = -1; // the other end of what is selected in a text box; -1: nothing
+    bool m_marking = false; // the pointer is down in the text, selecting
+    // the text and caret before each time selected letters were taken out
+    // of the box being typed in, and what undo took back of that
+    QList<QPair<QString, int>> m_typedPast;
+    QList<QPair<QString, int>> m_typedFuture;
     QRectF m_boxDrawn; // the text box being typed in, as it was drawn
     // the text being typed was a placed one: where it stood in m_marks,
     // and how it was (for Esc); -1 for a new text

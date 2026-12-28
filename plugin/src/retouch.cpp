@@ -3,11 +3,13 @@
 #include "retouch.h"
 #include "textbox.h"
 
+#include <QClipboard>
 #include <QCursor>
 #include <QDir>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QHoverEvent>
 #include <QImageReader>
 #include <QLineF>
@@ -940,7 +942,7 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         break;
     }
     case Box:
-        TextBox::draw(p, {m.text, m_fontFamily, m.width}, QRectF(a, b).normalized(), m.colour, m.fill, live && m_typing ? m_caret : -1);
+        TextBox::draw(p, {m.text, m_fontFamily, m.width}, QRectF(a, b).normalized(), m.colour, m.fill, live && m_typing ? m_caret : -1, live && m_typing ? m_anchor : -1);
         break;
     // (a spotlight is not drawn over the picture: see apply())
     case Spotlight:
@@ -1454,11 +1456,60 @@ void Retouch::setTyping(bool typing)
     if (typing == m_typing)
         return;
     m_typing = typing;
+    m_anchor = -1;
+    m_marking = false;
+    m_typedPast.clear();
+    m_typedFuture.clear();
     Q_EMIT typingChanged();
+}
+
+QString Retouch::typedSelection() const
+{
+    return picked() ? m_live.text.mid(std::min(m_caret, m_anchor), std::abs(m_caret - m_anchor)) : QString();
+}
+
+void Retouch::keepTyped()
+{
+    m_typedPast.append({m_live.text, m_caret});
+    m_typedFuture.clear();
+}
+
+void Retouch::replaceSelection(const QString &text)
+{
+    if (picked()) {
+        keepTyped();
+        const int from = std::min(m_caret, m_anchor);
+        m_live.text.remove(from, std::abs(m_caret - m_anchor));
+        m_caret = from;
+    }
+    m_anchor = -1;
+    m_live.text.insert(m_caret, text);
+    m_caret += int(text.size());
+}
+
+bool Retouch::retype(QList<QPair<QString, int>> &from, QList<QPair<QString, int>> &to)
+{
+    if (!m_typing || from.isEmpty())
+        return false;
+    to.append({m_live.text, m_caret});
+    const QPair<QString, int> back = from.takeLast();
+    m_live.text = back.first;
+    m_caret = back.second;
+    m_anchor = -1;
+    fitLive();
+    update();
+    return true;
+}
+
+void Retouch::caretTo(const QPointF &at)
+{
+    m_caret = TextBox::placeAt({m_live.text, m_fontFamily, m_live.width}, coreOf(m_live), at);
 }
 
 void Retouch::undo()
 {
+    if (retype(m_typedPast, m_typedFuture))
+        return;
     if (m_typing) {
         // The text is kept first, as a change like any other, and that
         // taken back: redo has it still. With nothing typed there is no
@@ -1485,6 +1536,8 @@ void Retouch::undo()
 
 void Retouch::redo()
 {
+    if (retype(m_typedFuture, m_typedPast))
+        return;
     if (m_typing) {
         // (keeping the text is a change of its own: nothing left to redo)
         commit();
@@ -1527,40 +1580,105 @@ void Retouch::reset()
     bump();
 }
 
-bool Retouch::type(int key, const QString &text, int modifiers)
+bool Retouch::type(int key, const QString &text, int held)
 {
     if (!m_typing)
         return false;
+    const auto modifiers = Qt::KeyboardModifiers::fromInt(held);
+    const QString was = m_live.text;
     if (key == Qt::Key_Escape) {
         cancel();
     } else if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         if (modifiers & Qt::ShiftModifier)
-            m_live.text.insert(m_caret++, QLatin1Char('\n'));
+            replaceSelection(QStringLiteral("\n"));
         else
             commit();
+    } else if (picked() && (key == Qt::Key_Backspace || key == Qt::Key_Delete)) {
+        replaceSelection({});
     } else if (key == Qt::Key_Backspace) {
         const int from = TextBox::hop({m_live.text, m_fontFamily, m_live.width}, m_caret, -1);
         m_live.text.remove(from, m_caret - from);
         m_caret = from;
-    } else if (typingBox() && moveCaret(key)) {
+        m_anchor = -1;
+    } else if (typingBox() && modifiers.testFlag(Qt::ControlModifier) && clip(key)) {
+        // (done)
+    } else if (typingBox() && moveCaret(key, modifiers.testFlag(Qt::ShiftModifier))) {
         // (done)
     } else if (!(modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) && !text.isEmpty() && text.at(0).isPrint()) {
-        m_live.text.insert(m_caret, text);
-        m_caret += int(text.size());
+        replaceSelection(text);
     } else {
         // a key that isn't text (an arrow, a shortcut with Ctrl): not
         // taken, but not let through to the tool keys either
         return !(modifiers & Qt::ControlModifier);
     }
-    if (m_typing)
+    if (m_typing) {
+        // (typed on after an undo: what that took back is gone)
+        if (m_live.text != was)
+            m_typedFuture.clear();
         fitLive();
+    }
     update();
     return true;
 }
 
-// the keys that go about in a text box; false if it is none of them
-bool Retouch::moveCaret(int key)
+bool Retouch::clip(int key)
 {
+    switch (key) {
+    case Qt::Key_A:
+        m_anchor = 0;
+        m_caret = int(m_live.text.size());
+        return true;
+    case Qt::Key_C:
+    case Qt::Key_X:
+        // (with nothing selected Ctrl+C is the shot's, as everywhere else
+        // in the darkroom)
+        if (!picked())
+            return key == Qt::Key_X;
+        QGuiApplication::clipboard()->setText(typedSelection());
+        if (key == Qt::Key_X)
+            replaceSelection({});
+        return true;
+    case Qt::Key_V: {
+        // what is drawn in the box: lines, and in them nothing but signs
+        // (a tab is a space). No more than a picture has room for: every
+        // key lays all of it out again
+        QString text = QGuiApplication::clipboard()->text().left(10000);
+        text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+        text.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+        text.replace(QLatin1Char('\t'), QLatin1Char(' '));
+        text.removeIf([](QChar c) { return c != QLatin1Char('\n') && c.category() == QChar::Other_Control; });
+        if (text.isEmpty())
+            return true;
+        // one paste is one undo, whether or not it took letters' place
+        if (!picked())
+            keepTyped();
+        replaceSelection(text);
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+// the keys that go about in a text box; false if it is none of them. With
+// Shift they select on the way
+bool Retouch::moveCaret(int key, bool shift)
+{
+    const bool goes = key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Home || key == Qt::Key_End;
+    if (goes && shift) {
+        if (m_anchor < 0)
+            m_anchor = m_caret;
+    } else if (goes && picked()) {
+        // out of what was selected: an arrow to that end of it
+        const int first = std::min(m_caret, m_anchor), last = std::max(m_caret, m_anchor);
+        m_anchor = -1;
+        if (key == Qt::Key_Left || key == Qt::Key_Right) {
+            m_caret = key == Qt::Key_Left ? first : last;
+            return true;
+        }
+    } else if (goes) {
+        m_anchor = -1;
+    }
     const TextBox::Look look{m_live.text, m_fontFamily, m_live.width};
     const QRectF box = coreOf(m_live);
     switch (key) {
@@ -1584,6 +1702,7 @@ bool Retouch::moveCaret(int key)
         return true;
     case Qt::Key_Delete:
         m_live.text.remove(m_caret, TextBox::hop(look, m_caret, 1) - m_caret);
+        m_anchor = -1;
         return true;
     default:
         return false;
@@ -1701,7 +1820,6 @@ bool Retouch::save(const QString &path, bool replace)
 
 void Retouch::press(qreal x, qreal y, bool constrain)
 {
-    Q_UNUSED(constrain)
     const Kind kind = kindOf(m_tool);
     if (kind == None || m_flat.isNull())
         return;
@@ -1718,7 +1836,11 @@ void Retouch::press(qreal x, qreal y, bool constrain)
             return;
         }
         if (coreOf(m_live).contains(at)) {
-            m_caret = TextBox::placeAt({m_live.text, m_fontFamily, m_live.width}, coreOf(m_live), at);
+            // (Shift: what is selected goes on to there)
+            const int from = !constrain ? -1 : m_anchor >= 0 ? m_anchor : m_caret;
+            caretTo(at);
+            m_anchor = from >= 0 ? from : m_caret;
+            m_marking = true;
             update();
             return;
         }
@@ -1756,8 +1878,11 @@ void Retouch::press(qreal x, qreal y, bool constrain)
     // either text tool on a placed text or text box: that one, to type on
     // (a box from where it was pressed)
     if ((kind == Text || kind == Box) && reopen(textAt(at))) {
-        if (m_live.kind == Box)
-            m_caret = TextBox::placeAt({m_live.text, m_fontFamily, m_live.width}, coreOf(m_live), at);
+        if (m_live.kind == Box) {
+            caretTo(at);
+            m_anchor = m_caret;
+            m_marking = true;
+        }
         return;
     }
     m_live = {};
@@ -1793,6 +1918,13 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
     }
     if (m_erasing) {
         eraseAt(toImage(x, y));
+        return;
+    }
+    if (m_marking && typingBox()) {
+        const int was = m_caret;
+        caretTo(toImage(x, y));
+        if (m_caret != was)
+            update();
         return;
     }
     if (m_resizing != NoHandle && typingBox()) {
@@ -1898,6 +2030,13 @@ void Retouch::release(qreal x, qreal y, bool constrain)
             bump();
         return;
     }
+    if (m_marking) {
+        drag(x, y, constrain);
+        m_marking = false;
+        if (m_anchor == m_caret)
+            m_anchor = -1;
+        return;
+    }
     if (m_resizing != NoHandle) {
         drag(x, y, constrain);
         m_resizing = NoHandle;
@@ -1980,6 +2119,22 @@ void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton) {
         event->ignore();
         return;
+    }
+    // in the text box being typed in, a word
+    if (typingBox() && handleOn(m_live, event->position().x(), event->position().y()) == NoHandle) {
+        const QPointF at = toImage(event->position().x(), event->position().y());
+        if (coreOf(m_live).contains(at)) {
+            caretTo(at);
+            const auto [from, to] = TextBox::wordAt({m_live.text, m_fontFamily, m_live.width}, m_caret);
+            m_anchor = from;
+            m_caret = to;
+            // (Qt sent this press as one too: letting go is not the end of
+            // a drag from there)
+            m_marking = false;
+            update();
+            event->accept();
+            return;
+        }
     }
     if (kindOf(m_tool) == Select && edit(event->position().x(), event->position().y())) {
         event->accept();
