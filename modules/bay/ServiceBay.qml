@@ -78,7 +78,10 @@ Item {
     readonly property alias edge: edge
 
     readonly property real keyH: Tokens.s(54)
-    readonly property real keyW: Tokens.s(116)
+    // (as wide as the longest legend needs, at any text size)
+    readonly property real glyphX: Tokens.s(10)
+    readonly property real wordsX: glyphX + Math.ceil(glyphWide.implicitWidth) + Tokens.s(8)
+    readonly property real keyW: Math.max(Tokens.s(116), wordsX + Math.ceil(legendWide.implicitWidth) + Tokens.s(8))
     readonly property real keyGap: Tokens.s(6)
     readonly property real pad: Tokens.s(8)
     readonly property real gusset: Tokens.s(8)
@@ -104,6 +107,23 @@ Item {
     readonly property bool alarmed: tools.some(k => root.condition(k) === "alarm")
     // some tool's plate is out: flags keep to the frame
     readonly property bool covered: tools.some(k => !!root.opened[k])
+
+    // (what the keys' width is measured on)
+    Icon {
+        id: glyphWide
+
+        visible: false
+        text: "forum"
+        size: 20
+    }
+    Txt {
+        id: legendWide
+
+        visible: false
+        label: true
+        text: root.tools.map(k => root.legend(k)).join("\n")
+        font.weight: Font.Bold
+    }
 
     Behavior on reveal {
         Anim {
@@ -162,7 +182,7 @@ Item {
     function legend(k: string): string {
         return ({
                 log: "LOG",
-                assistant: "CLAUDE",
+                assistant: "ASSISTANT",
                 levels: "LEVELS",
                 calc: "CALC",
                 timer: "TIMER"
@@ -558,7 +578,7 @@ Item {
                 Icon {
                     id: glyph
 
-                    x: Tokens.s(10)
+                    x: root.glyphX
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 2
                     text: root.icon(key.tool)
@@ -567,13 +587,14 @@ Item {
                 }
 
                 Column {
-                    x: glyph.x + glyph.width + Tokens.s(8)
+                    x: root.wordsX
                     width: parent.width - x - Tokens.s(6)
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 2
                     spacing: 1
 
                     Txt {
+                        objectName: "bayLegend"
                         width: parent.width
                         elide: Text.ElideRight
                         label: true

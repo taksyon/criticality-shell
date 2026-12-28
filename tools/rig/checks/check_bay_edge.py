@@ -7,7 +7,8 @@ the panel goes as from its corner. The bar on top, so the control panel is
 in the bottom right corner, beside the bay's stretch.
 
 And the rail's own sounds: it sounds its stroke out and back, but not
-back when a key picked is what put it away."""
+back when a key picked is what put it away. And its legends, which are
+read whole at any text size."""
 
 import os
 
@@ -260,3 +261,24 @@ def check_the_touchpad_is_asked_as_the_user(rig):
     for pad in pads:
         assert ["record", pad] in asked, (pads, asked)
     assert down is True, "a finger down in the recording, and the shell does not know"
+
+
+def check_the_legends_are_read_whole(rig):
+    """The keys are named LOG, ASSISTANT, LEVELS, CALC and TIMER, none cut
+    short at the usual text size or a large one."""
+    try:
+        for scale in (1.0, 1.1, 1.35):
+            rig.probe("Config.appearance.fontScale = %s" % scale)
+            rig.ipc("bay", "open")
+            rig.wait_probe(BAY + ".shown", True, 5)
+            rig.settle(0.5)
+            rig.shot("bay-legends-%s" % scale)
+            got = rig.probe("""(function(b) { const o = []; (function w(i) { if (!i || !i.visible) return;
+                if (i.objectName === 'bayLegend') o.push([i.text, i.truncated]);
+                for (const k of (i.children || [])) w(k); })(b); return o; })(%s)""" % BAY)
+            assert got == [[k, False] for k in ("LOG", "ASSISTANT", "LEVELS", "CALC", "TIMER")], (scale, got)
+            rig.ipc("bay", "close")
+            rig.wait_probe(BAY + ".shown", False, 5)
+    finally:
+        rig.probe("Config.appearance.fontScale = 1.0")
+        rig.ipc("bay", "close")

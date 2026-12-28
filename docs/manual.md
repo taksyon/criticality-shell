@@ -639,7 +639,7 @@ there while they are put away:
 - `"bay"`: no slots at all. One service bay at mid-height of the tool edge,
   marked by two seam ticks in the frame's own line, holds all five. Rest
   the pointer on that stretch of frame and a rail of keys comes out: LOG,
-  CLAUDE, LEVELS, CALC, TIMER, each with what its tool has to say (work
+  ASSISTANT, LEVELS, CALC, TIMER, each with what its tool has to say (work
   orders open, Claude busy, asking, with a NEW MESSAGE or with agents AT
   WORK after the reply, the volume, time left). A key brings its
   tool's plate out and the rail goes back in: the assistant, the
@@ -680,7 +680,7 @@ there while they are put away:
 
   A tool that wants looking at puts a flag out of the frame at its key's
   place: steady amber for Claude waiting for leave, steady orange for a
-  reply of Claude's that finished while you weren't looking (the CLAUDE
+  reply of Claude's that finished while you weren't looking (the ASSISTANT
   key reads NEW MESSAGE, in orange, until you open the plate on that tab),
   flashing red for a timer ringing (a critical notification flashes the
   bar's lamp, not a flag here). A click on it opens the tool, on the tab that wants you. One flag is out at a time,
@@ -3573,7 +3573,7 @@ the list says so.
 
 A reply that finishes (or fails) while you aren't looking at its tab, the
 plate away or on another tab, waits as a new message: the slot in the
-frame lights orange and stays lit (in `"dark"` too), the bay's CLAUDE key
+frame lights orange and stays lit (in `"dark"` too), the bay's ASSISTANT key
 turns orange and reads NEW MESSAGE, and on the plate that tab's lamp
 is orange (for another code tab than the one on show, the code key's
 caret). Opening the plate on that tab, which the slot, the key, the
