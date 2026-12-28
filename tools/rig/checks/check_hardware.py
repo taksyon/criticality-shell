@@ -1,5 +1,6 @@
 # tools/rig/checks/check_hardware.py
-"""The penetrations, the hardware window: the survey is read when the
+"""The penetrations, the hardware window: it opens on the port map
+(check_ports.py has that page), the survey is read when the
 window opens and on REFRESH or F5, never while it is shut, the bus picked
 is the one lit, and its helper reads ports and their abilities out of
 sysfs."""
@@ -49,8 +50,8 @@ def _click(rig, text):
 
 
 def check_survey_on_open_and_refresh_only(rig):
-    """Shut, nothing is read; opened, every bus is read and shown, the
-    first one lit; a bus picked (a click, or Up and Down) is the one lit
+    """Shut, nothing is read; opened, every bus is read, with the port map
+    on show and no bus lit; a bus picked (a click, or Up and Down) is the one lit
     and shows its cards; the REFRESH key and F5 read again; shut again, it
     is let go and nothing more is read."""
     mark = rig.mark()
@@ -68,8 +69,10 @@ def check_survey_on_open_and_refresh_only(rig):
         board = rig.probe("Hardware.groups.find(g => g.key === 'board').cards.map(c => c.title)")
         assert "Board and firmware" in board, board
         rig.wait_for(lambda: rig.spot("text", "PENETRATIONS", top=PANE), 10, what="the window's name")
-        # the bus whose cards show is the one lit, from the start
-        rig.wait_probe(LIT, "usb")
+        # the port map is the page, from the start, and no bus is lit
+        assert rig.probe(PANE + ".picked") == "map"
+        rig.wait_probe(LIT, "")
+        assert rig.probe("root.find(%s, 'objectName', 'portMap') !== null" % PANE) is True
         # (sway gives a window the clicks after the first: one on its header)
         rect = _rect(rig)
         rig.click(rect[0] + rect[2] // 2, rect[1] + 40)
@@ -81,12 +84,15 @@ def check_survey_on_open_and_refresh_only(rig):
         n = rig.probe("Hardware.surveys")
         _click(rig, "REFRESH")
         rig.wait_probe("Hardware.surveys > %d" % n, True, 20)
-        # the keys: Up and Down step through the buses (round the ends), F5
-        # reads again
+        # the keys: Up and Down step through the pages (round the ends, by
+        # way of the port map), F5 reads again
         rig.key("Up")
         rig.wait_probe(PANE + ".picked", "pci")
         rig.wait_probe(LIT, "pci")
         rig.key("Down")
+        rig.key("Down")
+        rig.wait_probe(PANE + ".picked", "map")
+        rig.wait_probe(LIT, "")
         rig.key("Down")
         rig.wait_probe(PANE + ".picked", "usb")
         n = rig.probe("Hardware.surveys")

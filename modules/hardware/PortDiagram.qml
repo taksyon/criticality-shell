@@ -45,6 +45,8 @@ Item {
     readonly property bool below: along("front").length > 0
     readonly property real topBand: (above ? labelHigh + reach : 0) + lidHigh + Tokens.t(4)
     readonly property real footBand: below ? labelHigh + reach : Tokens.t(8)
+    // the least height at which every label stays clear of the body
+    readonly property real leastHeight: topBand + footBand + Tokens.t(160)
     readonly property rect body: {
         const wide = Math.max(Tokens.t(80), width - 2 * (labelWide + reach));
         const high = Math.max(Tokens.t(60), height - topBand - footBand);
@@ -166,7 +168,7 @@ Item {
                         Rectangle {
                             width: (keys.width - (rank.modelData - 1) * keys.spacing) / rank.modelData
                             height: keys.cap
-                            color: Colours.base
+                            color: Colours.edge
                         }
                     }
                 }

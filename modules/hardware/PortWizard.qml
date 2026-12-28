@@ -35,10 +35,12 @@ Item {
         view.contentY = 0;
         if (step !== "place")
             return;
-        side = found.side;
-        position = found.position;
-        type = found.type;
-        typed = found.label;
+        // (from the wizard itself: the binding above may not have been told yet)
+        const f = wizard.found;
+        side = f.side;
+        position = f.position;
+        type = f.type || "other";
+        typed = f.label;
         from.text = "";
         whole.text = "";
     }
@@ -329,7 +331,7 @@ Item {
             PortDiagram {
                 objectName: "wizardDiagram"
                 width: parent.width
-                height: Math.max(Tokens.t(230), Math.min(Tokens.t(440), view.height - card.height - Tokens.t(24)))
+                height: Math.max(leastHeight, root.step === "review" ? Math.min(Tokens.t(400), view.height * 0.6) : view.height - card.height - Tokens.t(16))
                 visible: root.step !== "start"
                 ports: root.wizard.placed
                 placing: root.step === "place" && !root.asksMerge

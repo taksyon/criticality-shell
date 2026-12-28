@@ -149,8 +149,6 @@ Item {
                 spacing: Tokens.t(5)
 
                 Item {
-                    readonly property bool chosen: pane.mapped
-
                     objectName: "mapRow"
                     width: buses.width
                     height: Tokens.t(34)

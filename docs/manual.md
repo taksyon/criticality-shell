@@ -1993,7 +1993,9 @@ bad file and missing tools say. The reading-mode shader is
 ### Penetrations: the hardware window
 
 PENETRATIONS (HARDWARE on the apparatus rack, `:hardware` in the launcher,
-`crit-shell ipc call hardware toggle|open|close`) lists every port and
+`crit-shell ipc call hardware toggle|open|close`) opens on the
+[port map](#port-map-where-the-laptops-ports-are), a drawing of the laptop
+with what is in each of its sockets. Its other pages list every port and
 adapter of the machine, as a plant lists the lines through its
 containment wall, and says in a line what each can do. The buses down the
 left are USB (each socket, with its USB 2 and USB 3 halves, what it holds,
@@ -2009,7 +2011,7 @@ USB-C supplies), PCI (each device, its driver and its PCIe link) and BOARD
 lit in the list. The count by a bus is how many of its cards are live; its
 lamp is amber when one wants a look (an overcurrent, a battery under 70% of
 its new size, a bus that could not be read). A radio you switched off is
-no fault: its card is grey, not amber. Up and Down step through the buses.
+no fault: its card is grey, not amber. Up and Down step through the pages.
 
 It says what the machine's firmware and the kernel say, and no more: a USB
 socket is named by its kernel port (`usb3-port2`), the two halves of a
@@ -2021,6 +2023,68 @@ It is read without root, from sysfs and `lspci`, by
 and when udev sees a device come or go while it is open. Nothing is read
 while it is shut. Checks: `check_hardware.py`, and the window's lines in
 `check_windows.py`.
+
+### Port map: where the laptop's ports are
+
+PORT MAP, the first page of the penetrations window, draws a laptop from
+above, its hinge at the top, with a line from each port to a label beside
+it: its name, and what is plugged in now. A port in use is a filled block
+with a thick line, an empty one an outline with a thin line. A port whose
+place you have not confirmed is dashed, with "≈" by its name. Point at a
+port or its label for its details; press it to keep them up and to place
+that port alone (RECALIBRATE THIS PORT).
+
+**Where a port is** comes from the first of these that knows:
+
+1. Your calibration.
+2. A layout the shell has for this model (`assets/ports`; none yet).
+3. The firmware, if it can be believed. Many makers leave the same words
+   for every port, and then none of it is used. It only names a side and a
+   third of it, so it is shown as "approximate, reported by firmware".
+4. Nothing: the port is in a list under the drawing, POSITION UNKNOWN.
+
+**What is plugged in** always comes from the kernel. A device on a hub is
+shown on the port the hub is in.
+
+**CALIBRATE** goes round the machine with you. Unplug everything, plug a
+device into any port, wait two seconds, press on the drawing where that port
+is (or give the distance from the hinge and the length of the side in mm),
+unplug it, and go on to the next. One device for each shape of port is
+enough. The headphone jack is done the same way with any headphones. FINISH
+shows the whole for a last look, and only SAVE writes it: cancel at any step
+and the layout is as it was. Later RECALIBRATE starts from what you have, so
+it can add one port or do all of them again.
+
+- A mouse or keyboard dongle shows only the USB 2 half of a port. That is
+  enough to place it, but a USB 3 device may not show there until a USB 3
+  drive or hub has been tried in it too (in a second round: "this port is
+  placed already", and the half is added).
+- Two devices at once can't be told apart: unplug both.
+- A port nothing shows up on can be placed by hand. It has no live state.
+- What is still plugged in when you go on from the first step is taken as
+  built into the laptop.
+
+Under the drawing, UNRESOLVED lists what the kernel has that can't be told to
+belong to a port: USB 3 halves the firmware pairs with nothing, and USB-C
+connectors before a calibration. "Possible ports" are those the firmware
+says nothing of; a calibration leaves out the ones you never used. The eye
+key hides one that is not real. Ports of a Thunderbolt dock are not the
+laptop's: its devices are "via dock".
+
+On a desktop there is no drawing, only the list.
+
+Your layout is `$XDG_CONFIG_HOME/criticality/ports/<model>.json`, found by
+the DMI vendor, product and version in it. EXPORT LAYOUT (or
+`crit-shell ipc call ports exportTo <path>`) writes a copy to share, with
+plain labels in place of your own and no serial numbers; `assets/ports/README.md`
+has the format. `crit-shell ipc call ports dump` prints all that is known of
+each port, and `ports calibrate` opens the window and starts.
+
+It is read as the window opens and on events of udev (USB, USB-C, screens,
+cards, power), ALSA (the jack) and the kernel's routing socket (a network
+cable), never on a timer, and nothing listens while the window is shut. No
+root is needed. The firmware's own distances in mm are not used: the kernel
+does not show them. Check: `check_ports.py`, on made-up machines.
 
 ### Parameter display: the system monitor
 
@@ -8526,6 +8590,8 @@ awkward at:
 | `FileFacts` | What a path is, asked without opening it: the size of a regular file, or that it is none (a pipe, a device, a folder), for paths another program chose. |
 | `PlantMonitor` | Reads `/proc` and hwmon for CPU, memory, load, uptime and temperature. It picks a sensor itself (coretemp, k10temp, zenpower, cpu_thermal, then `x86_pkg_temp`). |
 | `SystemMonitor` | The parameter display's reading: `/proc` and `/sys`, a tab at a time, on a worker thread, as plates of rows changed in place, with their histories. It reads a tree of files in place of the machine's when given one (`tree`). |
+| `LaptopPorts` | The machine's sockets for the port map: found in `/sys`, placed by your layout, the shell's or the firmware's, with what is in each, on udev's and ALSA's events. It reads a tree of files in place of the machine's when given one (`root`). |
+| `PortCalibration` | The steps of placing those sockets by plugging something into each. |
 | `TraceChart` | The parameter display's charts: lines, or a heat map, drawn from `SystemMonitor`'s histories, with the readings under the pointer. |
 | `LockKeys` | Caps/Num/Scroll Lock state from the keyboard LEDs in sysfs. It's shared with the SDDM theme. |
 | `SevenSegment` | Glowing seven-segment digits (and letters, `:` `.` `°`). |

@@ -501,6 +501,20 @@ void PortCalibration::separate()
 
 void PortCalibration::store(SavedPort p)
 {
+    // the half the firmware pairs with the one that was found, if no other
+    // port has it: a dongle then places the whole port
+    if (m_ports && p.usb2.isEmpty() != p.usb3.isEmpty()) {
+        const Scan &s = m_ports->scan();
+        const Half *h = s.half(p.usb2.isEmpty() ? p.usb3 : p.usb2);
+        const Half *peer = h ? s.half(h->peer) : nullptr;
+        if (peer && peer->peer == h->id && peer->side != h->side) {
+            SavedPort more;
+            (peer->side == 2 ? more.usb2 : more.usb3) = peer->id;
+            const int other = holder(more);
+            if (other < 0 || other == m_replace)
+                p.fill(more);
+        }
+    }
     if (m_replace >= 0 && m_replace < m_draft.size()) {
         p.fill(m_draft.at(m_replace).port);
         m_draft[m_replace] = Draft{p, true};

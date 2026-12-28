@@ -21,6 +21,8 @@ Item {
 
     readonly property var map: Ports.map
     readonly property var nowhere: map.ports.filter(p => p.side === "" || !map.laptop)
+    // every port on the drawing is where the user put it
+    readonly property bool confirmed: map.calibrated && !map.ports.some(p => p.side !== "" && !p.calibrated)
     property string chosen: ""
     readonly property var detail: map.ports.find(p => p.id === (diagram.hot || chosen)) ?? null
 
@@ -78,9 +80,9 @@ Item {
                         objectName: "portsKnown"
                         width: parent.width
                         visible: root.map.laptop
-                        text: root.map.calibrated ? "Port positions confirmed by you" : root.map.ports.some(p => p.positionSource === "firmware") ? "Port positions not confirmed: approximate, reported by firmware. Calibrate if they look wrong." : "Port positions not confirmed"
+                        text: root.confirmed ? "Port positions confirmed by you" : root.map.calibrated ? "Some port positions not confirmed (≈)" : root.map.ports.some(p => p.positionSource === "firmware") ? "Port positions not confirmed: approximate, reported by firmware. Calibrate if they look wrong." : "Port positions not confirmed"
                         wrapMode: Text.Wrap
-                        color: root.map.calibrated ? Colours.coolant : Colours.hazard
+                        color: root.confirmed ? Colours.coolant : Colours.hazard
                         font.pixelSize: Tokens.font.small
                     }
                 }
@@ -143,7 +145,8 @@ Item {
 
                 objectName: "portDiagram"
                 width: parent.width
-                height: Math.max(Tokens.t(230), Math.min(Tokens.t(460), view.height - head.height - about.height - Tokens.t(24)))
+                // (some room for the lists under it, when there are any)
+                height: Math.max(leastHeight, Math.min(view.height - head.height - about.height - Tokens.t(24), root.nowhere.length + root.map.unresolved.length > 0 ? view.height * 0.6 : view.height))
                 visible: root.map.reads > 0 && root.map.laptop
                 ports: root.map.laptop ? root.map.ports : []
                 chosen: root.chosen
