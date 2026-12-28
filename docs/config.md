@@ -533,6 +533,7 @@ server and formatter tables. The vty follows `terminal.fontSize`,
 | `tree` | `true` | The file tree is out when the editor first opens; TREE and Ctrl+B change it after. |
 | `vty` | `false` | The vty is up when the editor first opens; VTY and F4 change it after. |
 | `hidden` | `true` | Dot files in the tree (Ctrl+H there flips it for now). |
+| `treeFontSize` | `12` | The size of the names in the tree in px, before `appearance.fontScale` (6 to 40); its rows and icons go with it. |
 | `ignore` | `[".git", "node_modules", "result", ".direnv", "__pycache__"]` | Names left out of the tree. |
 | `treeSingleClick` | `false` | A click in the tree opens the file, or opens and shuts the folder. `false`: a click picks the row and a double click opens, as in Fuel handling (a folder's chevron takes one click either way). |
 | `directory` | `""` | The folder it opens on with nothing else to go on. Empty is the home directory; `~` works. |

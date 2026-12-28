@@ -58,6 +58,18 @@ FocusScope {
     // a double click opens, as in Fuel handling
     readonly property bool singleClick: Config.editor.treeSingleClick
     readonly property var ignore: Config.editor.ignore
+    // editor.treeFontSize at the text size, and the rest of a row (its
+    // height, its icons, the steps of its depth) as much larger or smaller
+    // than it is by default
+    readonly property int namePx: Tokens.font.px(Math.max(6, Math.min(40, Config.editor.treeFontSize)))
+    readonly property real grown: namePx / Tokens.font.small
+    readonly property real rowHeight: Math.max(sized(26), named.implicitHeight + Tokens.t(6))
+    function sized(n: real): real {
+        return grown === 1 ? Tokens.t(n) : Math.round(Tokens.t(n) * grown);
+    }
+    function sizedIcon(n: real): int {
+        return grown === 1 ? Tokens.ti(n) : Math.round(Tokens.ti(n) * grown);
+    }
     // the folders open, as a set of paths
     property var expanded: ({})
     // the paths picked, as a set; `current` is the row the keys are on
@@ -363,7 +375,7 @@ FocusScope {
         view.positionViewAtIndex(current, ListView.Contain);
         // and sideways, but only to a row whose name starts out of sight: a
         // long name's end is no reason to move the others about
-        const starts = Tokens.t(14) * (rows[current]?.depth ?? 0);
+        const starts = sized(14) * (rows[current]?.depth ?? 0);
         if (starts < view.contentX || starts > view.contentX + view.width - Tokens.t(90))
             view.contentX = Math.max(0, Math.min(starts, view.contentWidth - view.width));
     }
@@ -372,7 +384,7 @@ FocusScope {
     // where a name starts, and what is right of it: room for the dot of
     // unsaved edits
     function nameX(depth: int): real {
-        return Tokens.t(14) * depth + Tokens.t(28) + glyphs.width;
+        return sized(14) * depth + sized(22) + Tokens.t(6) + glyphs.width;
     }
     readonly property real afterName: Tokens.t(21)
     // (a name is measured only if it could be the widest: in a face of one
@@ -398,14 +410,15 @@ FocusScope {
         id: named
 
         visible: false
-        font.pixelSize: Tokens.font.small
+        text: "Ag"
+        font.pixelSize: tree.namePx
     }
     Icon {
         id: glyphs
 
         visible: false
         text: "folder"
-        size: Tokens.ti(15)
+        size: tree.sizedIcon(15)
     }
     function toggle(p: string): void {
         const c = Object.assign({}, chosen);
@@ -480,7 +493,7 @@ FocusScope {
     }
     function vimRun(command: string, n: int, had: bool): bool {
         const r = rows[current];
-        const page = Math.max(1, Math.floor(view.height / Math.max(1, view.currentItem?.height ?? Tokens.t(26))) - 1);
+        const page = Math.max(1, Math.floor(view.height / rowHeight) - 1);
         switch (command) {
         case "down":
             setCurrent(current + n);
@@ -675,9 +688,9 @@ FocusScope {
                 chosen = c;
             }
         } else if (k === Qt.Key_PageDown && !ctrl)
-            setCurrent(current + Math.max(1, Math.floor(view.height / Tokens.t(26)) - 1));
+            setCurrent(current + Math.max(1, Math.floor(view.height / rowHeight) - 1));
         else if (k === Qt.Key_PageUp && !ctrl)
-            setCurrent(current - Math.max(1, Math.floor(view.height / Tokens.t(26)) - 1));
+            setCurrent(current - Math.max(1, Math.floor(view.height / rowHeight) - 1));
         else if (k === Qt.Key_Home && !ctrl)
             setCurrent(0);
         else if (k === Qt.Key_End && !ctrl)
@@ -746,7 +759,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: "folder_open"
             fill: 1
-            size: Tokens.ti(15)
+            size: tree.sizedIcon(15)
             color: Colours.hazard
         }
         Txt {
@@ -760,7 +773,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: tree.root === "/" ? "/" : tree.base(tree.root)
             elide: Text.ElideMiddle
-            font.pixelSize: Tokens.font.small
+            font.pixelSize: tree.namePx
             font.weight: Font.Bold
             color: Colours.bright
         }
@@ -971,7 +984,7 @@ FocusScope {
             readonly property bool isCurrent: index === tree.current
 
             width: view.contentWidth
-            height: Math.max(Tokens.t(26), label.implicitHeight + Tokens.t(6))
+            height: tree.rowHeight
 
             Rectangle {
                 anchors.fill: parent
@@ -994,7 +1007,7 @@ FocusScope {
                 Rectangle {
                     required property int index
 
-                    x: Tokens.t(14) * index + Tokens.t(13)
+                    x: tree.sized(14) * index + tree.sized(13)
                     width: 1
                     height: row.height
                     color: Colours.alpha(Colours.displayEdge, 0.8)
@@ -1003,21 +1016,21 @@ FocusScope {
             Icon {
                 id: chevron
 
-                x: Tokens.t(14) * row.depth + Tokens.t(4)
+                x: tree.sized(14) * row.depth + tree.sized(4)
                 anchors.verticalCenter: parent.verticalCenter
                 visible: row.dir
                 text: row.open ? "expand_more" : "chevron_right"
-                size: Tokens.ti(14)
+                size: tree.sizedIcon(14)
                 color: Colours.displayLabel
             }
             Icon {
                 id: glyph
 
-                x: Tokens.t(14) * row.depth + Tokens.t(22)
+                x: tree.sized(14) * row.depth + tree.sized(22)
                 anchors.verticalCenter: parent.verticalCenter
                 text: Files.glyph(row.suffix, row.dir, row.open)
                 fill: row.dir ? 1 : 0
-                size: Tokens.ti(15)
+                size: tree.sizedIcon(15)
                 color: row.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
                 opacity: row.isCut ? 0.4 : 1
             }
@@ -1030,7 +1043,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.name
                 elide: Text.ElideRight
-                font.pixelSize: Tokens.font.small
+                font.pixelSize: tree.namePx
                 color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.uranium : row.isActive ? Colours.bright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
                 opacity: row.isCut ? 0.5 : 1
             }

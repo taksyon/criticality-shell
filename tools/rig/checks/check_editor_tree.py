@@ -1,7 +1,7 @@
 # tools/rig/checks/check_editor_tree.py
 """The editor's file tree (modules/editor/FileTree.qml): the key at its head
-that collapses every open folder at once, its menu, and its scrolling
-sideways."""
+that collapses every open folder at once, its menu, its scrolling
+sideways, and the size of its names."""
 
 import json
 import os
@@ -320,4 +320,28 @@ def check_the_tree_scrolls_sideways(rig):
         rig.wait_for(lambda: x() == 0 and not rig.probe(VIEW + ".sideways"), 5, what="back at the left with the folders shut")
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.ipc("editor", "close")
+
+
+def check_the_names_have_a_size_of_their_own(rig):
+    """editor.treeFontSize sizes the tree's names, and its rows and icons
+    with them; by default they are the panel's small text, and the code
+    keeps its own size."""
+    mark = rig.mark()
+    row = "(n => [n.font.pixelSize, n.parent.height, n.x])(root.find(%s, 'text', 'zeta.txt'))" % TREE
+    try:
+        proj, long = _open_long(rig)
+        assert rig.probe("Config.editor.treeFontSize") == 12
+        px, high, left = rig.probe(row)
+        assert px == rig.probe("Tokens.font.small") and high == rig.probe("Tokens.t(26)"), (px, high)
+        rig.write_config({"editor": {"treeFontSize": 18}})
+        rig.wait_for(lambda: rig.probe(row)[0] == rig.probe("Tokens.font.px(18)"), 5, what="the names larger")
+        _, higher, further = rig.probe(row)
+        assert higher == round(high * 1.5) and further > left, (high, higher, left, further)
+        assert rig.probe("Config.editor.fontSize") == 13
+        rig.write_config({"editor": {"treeFontSize": 8}})
+        rig.wait_for(lambda: rig.probe(row)[1] < high, 5, what="the rows smaller")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.write_config({"editor": {"treeFontSize": 12}})
         rig.ipc("editor", "close")

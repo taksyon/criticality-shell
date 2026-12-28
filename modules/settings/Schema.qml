@@ -1225,6 +1225,7 @@ QtObject {
                                 ck("editor.vty", "Vty up at first", "The vty (a shell in the folder) is up when the editor first opens; after that it stays as you left it."),
                                 ck("editor.hidden", "Dot files", "Show names starting with a dot in the tree (Ctrl+H there)."),
                                 ck("editor.treeSingleClick", "One click opens", "A click in the tree opens the file or the folder. Off, a click picks the row and a double click opens, as in Fuel handling."),
+                                sp("editor.treeFontSize", "Tree font size", "Of the names in the tree, before the text size setting; its rows and icons go with it.", 6, 40, 1, "px"),
                                 ls("editor.ignore", "Left out of the tree", "Names never shown in the tree, nor read.", {
                                     ordered: false,
                                     hint: "a file or folder name"

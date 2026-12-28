@@ -4633,7 +4633,9 @@ or opens and shuts the folder, as in Fuel handling; a folder's chevron
 takes a single click. With `editor.treeSingleClick` one click opens.
 Ctrl+click and Shift+click pick several. A name longer than the tree is wide
 runs off its edge, and the tree scrolls sideways to it: with two fingers, the
-wheel with Shift held, or the bar along its foot. The tree keeps its place, its open
+wheel with Shift held, or the bar along its foot. `editor.treeFontSize`
+sizes the names, and the rows and icons with them (12 by default, before the
+text size setting; the code has its own, `editor.fontSize`). The tree keeps its place, its open
 folders and the row the keys are on when files come and go under it. The
 arrows, Home, End and the page keys move; Right and Left
 open and close folders; Enter opens; F2 renames; Ctrl+N a new file and

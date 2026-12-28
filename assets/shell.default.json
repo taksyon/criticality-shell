@@ -520,6 +520,7 @@
         "tree": true,
         "vty": false,
         "hidden": true,
+        "treeFontSize": 12,
         "ignore": [
             ".git",
             "node_modules",

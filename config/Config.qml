@@ -2167,6 +2167,10 @@ Singleton {
                 property bool vty: false
                 // Dot files in the tree (Ctrl+H there flips it for now).
                 property bool hidden: true
+                // The size of the names in the tree in px, before
+                // `appearance.fontScale` (6 to 40); its rows and icons go with
+                // it.
+                property int treeFontSize: 12
                 // Names left out of the tree.
                 property list<string> ignore: [".git", "node_modules", "result", ".direnv", "__pycache__"]
                 // A click in the tree opens the file, or opens and shuts the
