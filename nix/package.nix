@@ -105,6 +105,8 @@ stdenv.mkDerivation (finalAttrs: {
   cmakeFlags = [
     (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
     (lib.cmakeFeature "INSTALL_QSCONFDIR" "share/criticality-shell")
+    # several sources to a compiler run (plugin/CMakeLists.txt)
+    (lib.cmakeBool "CMAKE_UNITY_BUILD" true)
   ];
 
   postInstall = ''

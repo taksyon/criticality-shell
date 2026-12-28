@@ -177,6 +177,18 @@ qt6_generate_wayland_protocol_client_sources(criticality
         "${CMAKE_CURRENT_SOURCE_DIR}/protocols/virtual-keyboard-unstable-v1.xml"
 )
 
+# The package is compiled with several sources to a compiler run
+# (CMAKE_UNITY_BUILD, from nix/package.nix): about half the time, most of
+# which goes on reading Qt's headers. These have helpers of their own by a name
+# another source uses too, and are compiled by themselves. A new source whose
+# helper's name is taken fails the package's build ("redefinition of", or
+# "ambiguous"): give it another name, or add the source here.
+set_source_files_properties(
+    src/codeassist.cpp src/codedocument.cpp src/markdownhtml.cpp
+    src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
+    src/sysreadpower.cpp src/textbox.cpp
+    PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
