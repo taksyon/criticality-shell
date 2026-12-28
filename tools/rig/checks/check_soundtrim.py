@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -34,6 +35,7 @@ OPEN = "Instruments.soundTrimOpen"
 PANE = "Instruments.soundPane"
 DECK = PANE + "?.fileDeck"
 LENGTH = 6.0
+ENTRY = "criticality-soundtrim.desktop"
 
 
 # ---- helpers -----------------------------------------------------------
@@ -1564,3 +1566,131 @@ def check_a_relative_path_is_from_home(rig):
     finally:
         _shut(rig)
     _errors(rig, mark)
+
+
+def check_it_opens_from_its_desktop_entry(rig):
+    """The package's criticality-soundtrim.desktop is kept out of menus and
+    names no kind of file (it would be a candidate for the default without
+    being asked), and what its Exec runs opens a file from the folder it
+    was called in: `crit-shell soundtrim`, the package's own wrapper
+    pointed at the rig's shell. A second file takes the first one's place."""
+    entry = os.path.join(rig.pkg, "share", "applications", ENTRY)
+    with open(entry) as f:
+        keys = dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line and not line.startswith("#"))
+    assert keys.get("Type") == "Application" and keys.get("NoDisplay") == "true", keys
+    assert "MimeType" not in keys, keys["MimeType"]
+    assert shlex.split(keys["Exec"]) == [os.path.join(rig.pkg, "bin", "crit-shell"), "soundtrim", "%f"], keys["Exec"]
+    path, other = _tone(rig), _tone(rig, "tone two.wav")
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        for cwd, arg, want in ((os.path.dirname(path), "tone.wav", path), (rig.home, other, other)):
+            r = subprocess.run([rig.wrapper, "soundtrim", arg], cwd=cwd, env=rig.env(), stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+            assert r.returncode == 0, r.stdout
+            rig.wait_probe("Instruments.soundTrimFile", want, 10)
+            _window(rig)
+            rig.wait_probe("(%s)?.ready === true" % DECK, True, 20)
+    finally:
+        _shut(rig)
+        os.remove(other)
+    _errors(rig, mark)
+
+
+def _default(rig, kind):
+    """What opens `kind`, as xdg-open and GLib find it: [the entry each
+    says], fewer where a tool is missing."""
+    env = dict(rig.env(), LC_ALL="C")
+    said = []
+    gio = shutil.which("gio", path=env["PATH"])
+    if gio:
+        out = subprocess.run([gio, "mime", kind], env=env, capture_output=True, text=True, timeout=20).stdout
+        m = re.search(r"^Default application for .*: (\S+)$", out, re.M)
+        said.append(m.group(1) if m else "")
+    xdg = shutil.which("xdg-mime", path=env["PATH"])
+    if xdg:
+        said.append(subprocess.run([xdg, "query", "default", kind], env=env, capture_output=True, text=True, timeout=20).stdout.strip())
+    return said
+
+
+def check_it_can_be_the_default_for_sound_files(rig):
+    """tools.soundTrimDefault, off by default, puts the trimmer first for
+    every kind of sound in the desktop's own list of defaults, and off
+    again takes it out: a list of the user's is byte for byte as it was,
+    and one the shell made is gone. mimeapps.list, a link to a file nobody
+    can write as Home Manager's is, is never touched, and what it says
+    counts again. A list that can't be written is left alone and said so."""
+    config = os.path.join(rig.dir, "config")
+    listed, usual = os.path.join(config, "hyprland-mimeapps.list"), os.path.join(config, "mimeapps.list")
+    kept = os.path.join(rig.dir, "kept-mimeapps.list")
+    apps = os.path.join(rig.dir, "data", "applications")
+    os.makedirs(apps, exist_ok=True)
+    mark = rig.mark()
+
+    def turn(on):
+        rig.write_config({"tools": {"soundTrimDefault": on}})
+        rig.wait_probe("Config.tools.soundTrimDefault", on, 10)
+
+    def text():
+        try:
+            with open(listed) as f:
+                return f.read()
+        except FileNotFoundError:
+            return None
+
+    # (what a desktop entry runs has to be there for xdg-mime)
+    shutil.copy(os.path.join(rig.pkg, "share", "applications", ENTRY), apps)
+    with open(os.path.join(apps, "rigplayer.desktop"), "w") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=Rig player\nExec=/bin/sh %f\nMimeType=audio/mpeg;audio/x-wav;audio/flac;\n")
+    with open(kept, "w") as f:
+        f.write("[Default Applications]\naudio/mpeg=rigplayer.desktop\naudio/x-wav=rigplayer.desktop\naudio/flac=rigplayer.desktop\n")
+    os.chmod(kept, 0o444)
+    os.symlink(kept, usual)
+    before = _sum(kept)
+    try:
+        assert rig.probe("Config.tools.soundTrimDefault") is False, "it is on by default"
+        assert text() is None, "a list was written with the setting off"
+        turn(True)
+        got = rig.wait_for(text, 5, what="the desktop's list")
+        lines = got.splitlines()
+        assert lines[0] == "[Default Applications]" and len(lines) > 15, got
+        for kind in ("audio/x-wav", "audio/mpeg", "audio/flac", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/mp4", "audio/aac", "audio/x-aiff"):
+            assert "%s=%s;" % (kind, ENTRY) in lines, (kind, got)
+        for kind in ("audio/mpeg", "audio/x-wav", "audio/flac"):
+            assert all(a == ENTRY for a in _default(rig, kind)), (kind, _default(rig, kind))
+        turn(False)
+        rig.wait_for(lambda: text() is None, 5, what="the shell's own list gone")
+        assert all(a == "rigplayer.desktop" for a in _default(rig, "audio/mpeg")), _default(rig, "audio/mpeg")
+        # a list of the user's: theirs stays, before, after and in between
+        mine = "# mine\n[Added Associations]\naudio/mpeg=a.desktop;\n\n[Default Applications]\ntext/plain=b.desktop\naudio/mpeg=c.desktop;d.desktop\n# more\n\n[Other]\naudio/flac=e.desktop\n"
+        with open(listed, "w") as f:
+            f.write(mine)
+        turn(True)
+        got = rig.wait_for(lambda: ENTRY in text() and text(), 5, what="the trimmer in the user's list")
+        assert "audio/mpeg=%s;c.desktop;d.desktop\n" % ENTRY in got and "text/plain=b.desktop\n" in got, got
+        assert got.startswith("# mine\n[Added Associations]\naudio/mpeg=a.desktop;\n") and got.endswith("[Other]\naudio/flac=e.desktop\n"), got
+        turn(False)
+        rig.wait_for(lambda: text() == mine, 5, what="the user's list as it was")
+        assert _sum(kept) == before and os.path.islink(usual), "mimeapps.list was touched"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+        # one nobody can write
+        os.remove(listed)
+        locked = os.path.join(rig.dir, "locked")
+        os.makedirs(locked)
+        with open(os.path.join(locked, "list"), "w") as f:
+            f.write(mine)
+        os.chmod(os.path.join(locked, "list"), 0o444)
+        os.chmod(locked, 0o555)
+        os.symlink(os.path.join(locked, "list"), listed)
+        turn(True)
+        rig.wait_for(lambda: "What sound files open in is as it was" in json.dumps(rig.probe("Toasts.toasts.map(t => t.title)")), 5, what="a toast that says so")
+        assert text() == mine and os.path.islink(listed), "a list nobody can write was replaced"
+        turn(False)
+        assert text() == mine and os.path.islink(listed)
+    finally:
+        turn(False)
+        if os.path.isdir(os.path.join(rig.dir, "locked")):
+            os.chmod(os.path.join(rig.dir, "locked"), 0o755)
+        for p in (listed, usual, kept, os.path.join(apps, ENTRY), os.path.join(apps, "rigplayer.desktop")):
+            if os.path.lexists(p):
+                os.remove(p)

@@ -88,6 +88,7 @@ package() {
   # crit-shell: Quickshell on the shell's directory; `help` is its own
   # page, `read FILE` opens a file in the running shell's document reader
   # (what the reader's .desktop entry, installed by cmake, runs);
+  # `soundtrim FILE` the same in the sound trimmer;
   # `app NAME ...` is Quickshell on an app's root of its own (apps/NAME),
   # which the shell starts itself; `standins` is what holds the windows'
   # places over a restart (hypr/standins, which hypr/restart.sh starts).
@@ -105,6 +106,10 @@ case \$1 in
     f=\${2:-}
     case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
     exec quickshell -p $share ipc call reader file "\$f" ;;
+  soundtrim)
+    f=\${2:-}
+    case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
+    exec quickshell -p $share ipc call instruments soundtrimfile "\$f" ;;
   app)
     a=\${2:-}
     case \$a in "" | *[!a-z0-9-]*) echo "crit-shell app NAME [...]" >&2; exit 2 ;; esac

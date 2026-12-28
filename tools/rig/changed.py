@@ -160,6 +160,7 @@ RULES = [
     (".gitignore", NAMED, "git's ignore list"),
     (".luarc.json", NAMED, "the Lua language server's settings"),
     ("packaging/criticality-reader.desktop", NAMED, "the reader's .desktop entry, installed by the package"),
+    ("packaging/criticality-soundtrim.desktop", NAMED, "the sound trimmer's .desktop entry, installed by the package", ["soundtrim"]),
     ("packaging/criticality.portal", NAMED, "the file chooser portal's own file, installed by the package", ["portal"]),
     ("packaging/criticality-portal.service.in", NAMED, "what D-Bus starts for the file chooser portal", ["portal"]),
     ("packaging/*", NAMED, "packaging, not used by the rig"),

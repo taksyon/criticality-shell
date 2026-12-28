@@ -192,7 +192,8 @@ stdenv.mkDerivation (finalAttrs: {
     # is also crit-shell(1); `crit-shell read FILE` opens a file in the
     # document reader of the running shell (from where it was called: the
     # shell's own folder is not the caller's), which is what the reader's
-    # .desktop entry runs; `crit-shell app NAME ...` is Quickshell on an
+    # .desktop entry runs; `crit-shell soundtrim FILE` the same in the
+    # sound trimmer; `crit-shell app NAME ...` is Quickshell on an
     # app's root of its own (apps/NAME, docs/dev/app-processes.md), which
     # the shell starts itself; `crit-shell standins` is what holds the
     # windows' places over a restart (hypr/standins), which hypr/restart.sh
@@ -211,6 +212,10 @@ stdenv.mkDerivation (finalAttrs: {
         f=\''${2:-}
         case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
         exec $out/libexec/crit-shell -p $out/share/criticality-shell ipc call reader file "\$f" ;;
+      soundtrim)
+        f=\''${2:-}
+        case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
+        exec $out/libexec/crit-shell -p $out/share/criticality-shell ipc call instruments soundtrimfile "\$f" ;;
       app)
         a=\''${2:-}
         case \$a in "" | *[!a-z0-9-]*) echo "crit-shell app NAME [...]" >&2; exit 2 ;; esac
@@ -222,8 +227,10 @@ stdenv.mkDerivation (finalAttrs: {
     exec $out/libexec/crit-shell -p $out/share/criticality-shell "\$@"
     EOF
     chmod +x $out/bin/crit-shell
-    substituteInPlace $out/share/applications/criticality-reader.desktop \
-      --replace-fail "Exec=crit-shell " "Exec=$out/bin/crit-shell "
+    for entry in reader soundtrim; do
+      substituteInPlace $out/share/applications/criticality-$entry.desktop \
+        --replace-fail "Exec=crit-shell " "Exec=$out/bin/crit-shell "
+    done
     {
       echo '.TH CRIT-SHELL 1 "" "criticality-shell ${finalAttrs.version}" "User Commands"'
       sed -e 's/\\/\\e/g' -e "s/^\\([.']\\)/\\\\\\&\\1/" -e 's/^[A-Z][A-Z '"'"']*$/.fi\n.SH "&"\n.nf/' $out/share/doc/criticality-shell/crit-shell.txt

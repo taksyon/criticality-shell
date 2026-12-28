@@ -5230,6 +5230,7 @@ file, and spans out of its middle if you want, and nothing more. It opens from T
 ```bash
 crit-shell ipc call instruments soundtrim             # the list of sound files
 crit-shell ipc call instruments soundtrimfile ~/Music/take.wav
+crit-shell soundtrim take.wav                        # from your folder
 ```
 
 A path there starts from `/` or `~`; a relative one is taken from your home
@@ -5250,6 +5251,22 @@ folder of [Fuel handling](#fuel-handling). Up and Down pick one, Enter
 opens it, Escape empties the field, and the header counts what is found
 (3 OF 120 SOUND FILES). The field takes a path typed or pasted in as well:
 anything with a `/` in it, or a `~` first, is a path, and Enter opens it.
+
+To have it open sound files from anywhere, a double click in a file
+manager or `xdg-open`, turn on **Settings › Tools › Open sound files in
+Trim sound** (`tools.soundTrimDefault`, off by default). It is then the
+default for every kind of sound file above. Turned off, they open in
+whatever they opened in before. The shell writes this in
+`~/.config/hyprland-mimeapps.list`, a list of defaults for Hyprland alone
+that goes before `mimeapps.list`; it changes only its own lines there and
+never `mimeapps.list` itself, so it works beside Home Manager's
+`xdg.mimeApps` too. While it is on, another default picked for a sound file
+(ALWAYS in Open with) waits until it is off. The package installs the entry
+it names, `criticality-soundtrim.desktop`, whose `Exec` is
+`crit-shell soundtrim %f`, so after a restart onto a new build it needs the
+shell of that build running. A file opened this way comes up in the trimmer
+in place of the one it shows, and the window comes to the workspace you are
+on.
 
 The file shows as its waveform, with a handle at each end. What lies
 between the handles is kept; the rest is dimmed. Drag a handle (press on

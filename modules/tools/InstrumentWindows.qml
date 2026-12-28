@@ -5,7 +5,8 @@ import qs.config
 import qs.services
 
 // The windows of the tool rack's later instruments (Instruments.qml): each
-// made only while it is out, so none costs anything put away.
+// made only while it is out, so none costs anything put away. And what
+// makes the sound trimmer the application for sound files.
 Scope {
     LazyLoader {
         active: Instruments.qrMode !== ""
@@ -72,6 +73,9 @@ Scope {
 
         SoundTrimWindow {}
     }
+
+    // what sound files open in, by tools.soundTrimDefault
+    SoundTrimDefault {}
 
     // a recording just made goes straight to the trimmer
     Connections {

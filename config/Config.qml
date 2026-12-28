@@ -1884,6 +1884,13 @@ Singleton {
                 // The time zones the converter shows a time in, by their
                 // IANA names (`"Asia/Tokyo"`), in that order.
                 property list<string> zones: ["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]
+                // WAV, MP3, FLAC, Ogg, Opus, M4A, AAC, AIFF, WavPack and
+                // MKA files open in TRIM SOUND from anywhere on the desktop
+                // (`xdg-open`, a file manager's double click). `false`
+                // gives them back to whatever opened them before. It
+                // writes `~/.config/hyprland-mimeapps.list`, never
+                // `mimeapps.list`.
+                property bool soundTrimDefault: false
             }
 
             // the settings window (criticality:settings)

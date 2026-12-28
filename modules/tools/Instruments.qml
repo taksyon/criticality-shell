@@ -217,6 +217,15 @@ printf '%s' "$out"`
         soundTrimOpen = true;
     }
 
+    // the same for a file another program opens: a trimmer that is out on
+    // some other workspace, or behind, comes to you with it
+    function summonSoundTrim(path: string): void {
+        const t = soundTrimOpen ? Hypr.shellToplevel("Trim sound") : null;
+        openSoundTrim(path);
+        if (t && !t.activated)
+            Hypr.bringWindow(t, Hypr.hereWorkspace(), false);
+    }
+
     function closeSoundTrim(): void {
         soundTrimOpen = false;
         soundTrimFile = "";
@@ -957,7 +966,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         // the sound trimmer, on that sound file (or a video's sound). A path
         // starts from / or ~, and a relative one from ~ ("$PWD/x" for here)
         function soundtrimfile(path: string): void {
-            root.openSoundTrim(path);
+            root.summonSoundTrim(path);
         }
         // put every instrument (the tool rack's later rows) away
         function close(): void {

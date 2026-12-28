@@ -1,0 +1,18 @@
+# packaging/criticality-soundtrim.desktop
+# TRIM SOUND, the shell's sound trimmer, as an application other programs
+# can open a sound file with. `crit-shell soundtrim` hands the file to the
+# running shell; there is no trimmer without the shell. Kept out of menus:
+# the shell's own launcher and rack already open it. It names no MimeType
+# on purpose: with one it could become what a sound opens in where no
+# player was ever made the default. tools.soundTrimDefault makes it that
+# (modules/tools/SoundTrimDefault.qml).
+[Desktop Entry]
+Type=Application
+Name=Trim Sound
+GenericName=Sound Trimmer
+Comment=Cut the ends or a stretch out of a sound file in criticality-shell
+Exec=crit-shell soundtrim %f
+Icon=audio-x-generic
+Terminal=false
+NoDisplay=true
+Categories=AudioVideo;Audio;

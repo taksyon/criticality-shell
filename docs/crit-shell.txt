@@ -6,6 +6,7 @@ SYNOPSIS
     crit-shell ipc call <target> <function> [arguments...]
     crit-shell ipc show
     crit-shell read <file>
+    crit-shell soundtrim <file>
     crit-shell app <name> [arguments...]
     crit-shell-restart [command...]
     crit-shell help | --help | -h
@@ -44,6 +45,11 @@ OPENING A FILE
         A relative path is taken from the folder it is called in (the
         "reader file" call takes it from home). The reader's .desktop
         entry, criticality-reader.desktop, runs this for text/markdown.
+
+    crit-shell soundtrim <file>
+        Open a sound file in the running shell's sound trimmer. Its
+        .desktop entry, criticality-soundtrim.desktop, runs this for
+        sound files with tools.soundTrimDefault on.
 
 APPS IN A PROCESS OF THEIR OWN
     crit-shell app <name> [arguments...]

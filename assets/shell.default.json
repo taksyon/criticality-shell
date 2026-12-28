@@ -418,7 +418,8 @@
             "America/New_York",
             "Europe/London",
             "Asia/Tokyo"
-        ]
+        ],
+        "soundTrimDefault": false
     },
     "settings": {
         "size": 0.25

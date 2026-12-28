@@ -1081,6 +1081,7 @@ run `wl-paste --watch cliphist store`.
 | `paste` | `true` | Enter on a clipboard entry puts it back on the clipboard and pastes it into the window you were in: Hyprland presses Ctrl+V there (Ctrl+Shift+V in a terminal). Shift+Enter only copies. `false` only copies. |
 | `keyNames` | `{}` | Names the key trace shows for keys, by XKB key code (the code the trace reads out), for keys that have no name of their own: `{ "248": "MODE" }`. A key the kernel doesn't know arrives as key code 248 and reads UNKNOWN. |
 | `zones` | `["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]` | The time zones the converter shows a time in, by their IANA names (`"Asia/Tokyo"`), in that order. |
+| `soundTrimDefault` | `false` | WAV, MP3, FLAC, Ogg, Opus, M4A, AAC, AIFF, WavPack and MKA files open in TRIM SOUND from anywhere on the desktop (`xdg-open`, a file manager's double click). `false` gives them back to whatever opened them before. It writes `~/.config/hyprland-mimeapps.list`, never `mimeapps.list`. |
 
 <!-- /keys -->
 

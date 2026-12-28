@@ -1123,7 +1123,8 @@ QtObject {
                                 }),
                                 ls("tools.zones", "Converter time zones", "The zones the converter shows a time in, by their IANA names (Asia/Tokyo), in that order.", {
                                     hint: "zone name"
-                                })
+                                }),
+                                ck("tools.soundTrimDefault", "Open sound files in Trim sound", "WAV, MP3, FLAC, Ogg, M4A and the like open in TRIM SOUND from anywhere on the desktop (a file manager's double click, xdg-open). Off: in whatever opened them before.")
                             ]
                         },
                         {
