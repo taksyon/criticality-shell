@@ -16,8 +16,8 @@ import qs.components
 // (Shift: in 15 degree steps). Its length stands in its middle. Under the
 // pointer a line in the accent runs across it, and the figure in the middle
 // is then that line's, in its colour: how far it is from the ruler's start.
-// A click leaves the line there as a marker with its figure beside it; the
-// next click on the ruler takes it off.
+// A click leaves the line there as a marker with its figure beside it, as many
+// as are wanted; a click on a marker takes that one off.
 Item {
     id: root
 
@@ -29,8 +29,8 @@ Item {
     property point from
     property point to
     property bool laid: false
-    // how far from the start the marker is (below 0: there is none)
-    property real marker: -1
+    // how far from the start each marker is, in order
+    property var markers: []
 
     readonly property rect view: desk.view
     // screen pixels to one of the picture's
@@ -52,11 +52,60 @@ Item {
     // how long the lines are at every 100, 50, 25 and 10 pixels
     readonly property var marks: [Tokens.s(16), Tokens.s(12), Tokens.s(8), Tokens.s(5)]
 
+    // A marker's figure is as wide as the ruler's own would be, so that where
+    // each goes is told from where the markers are. Those too close to stand
+    // side by side take turns: over the ruler, under it, then further out.
+    readonly property real tagWidth: Math.ceil(widest.advanceWidth) + Tokens.s(12)
+    readonly property real tagHeight: figure.implicitHeight + Tokens.s(6)
+    // a figure's size across the ruler
+    readonly property real tagAcross: Math.abs(up.x) * tagWidth + Math.abs(up.y) * tagHeight
+    // (the other way about, where over the ruler is off the shot)
+    readonly property int over: {
+        const mid = onShow(Qt.point((from.x + to.x) / 2, (from.y + to.y) / 2));
+        const far = thick / 2 + Tokens.s(4) + tagAcross / 2;
+        const fits = s => {
+            const x = mid.x + up.x * far * s, y = mid.y + up.y * far * s;
+            return x >= tagWidth / 2 && x <= width - tagWidth / 2 && y >= tagHeight / 2 && y <= height - tagHeight / 2;
+        };
+        return fits(1) || !fits(-1) ? 1 : -1;
+    }
+    // for each marker how many figures out from the ruler its own is, below 0
+    // on the under side: 1, -1, 2, -2, ... (-1 is the ruler's own figure's when
+    // it is too short to hold it)
+    readonly property var rows: {
+        const apart = Math.min(Math.abs(along.x) > 1e-6 ? tagWidth / Math.abs(along.x) : Infinity, Math.abs(along.y) > 1e-6 ? tagHeight / Math.abs(along.y) : Infinity) + Tokens.s(3);
+        const last = {};
+        return markers.map(px => {
+            for (let i = 0; ; i++) {
+                const row = i % 2 ? -(i + 1) / 2 : i / 2 + 1;
+                if (row === -1 && !figure.visible || row in last && (px - last[row]) * k < apart)
+                    continue;
+                last[row] = px;
+                return row;
+            }
+        });
+    }
+
     // the line under the pointer: how far from the start, below 0 for none
     readonly property real at: hand.containsMouse && !hand.pulled ? hand.at : -1
 
     function text(px: real): string {
         return Math.round(px) + " px";
+    }
+
+    // the marker the pointer is on, below 0 for none
+    function markerAt(px: real): int {
+        let best = -1;
+        markers.forEach((m, i) => {
+            if (Math.abs(m - px) * k <= 4 && (best < 0 || Math.abs(m - px) < Math.abs(markers[best] - px)))
+                best = i;
+        });
+        return best;
+    }
+    // a click: the marker there off, else one put there
+    function mark(px: real): void {
+        const i = markerAt(px);
+        markers = i >= 0 ? markers.filter((m, j) => j !== i) : markers.concat([px]).sort((a, b) => a - b);
     }
 
     // put across the middle of what is on show, as long as a round number
@@ -65,7 +114,7 @@ Item {
         const room = v.width * 0.6;
         const len = room >= 100 ? Math.floor(room / 100) * 100 : Math.max(10, Math.floor(room / 10) * 10);
         const x = Math.round(v.x + (v.width - len) / 2), y = Math.round(v.y + v.height / 2);
-        marker = -1;
+        markers = [];
         from = Qt.point(x, y);
         to = Qt.point(x + len, y);
         laid = true;
@@ -122,6 +171,13 @@ Item {
     visible: out
     clip: true
 
+    TextMetrics {
+        id: widest
+
+        font: figure.font
+        text: root.text(root.length)
+    }
+
     onOutChanged: find()
     Connections {
         target: root.desk
@@ -171,15 +227,15 @@ Item {
             }
         }
 
-        // the marker, and the line under the pointer
+        // the markers, and the line under the pointer
         Repeater {
-            model: 2
+            model: root.markers.length + 1
 
             Rectangle {
                 required property int index
-                readonly property real px: index === 0 ? root.marker : root.at
+                readonly property real px: root.markers[index] ?? root.at
 
-                objectName: index === 0 ? "stickMarker" : "stickLine"
+                objectName: index < root.markers.length ? "stickMarker" + index : "stickLine"
                 visible: px >= 0 && px <= root.length
                 x: px * root.k - width / 2
                 width: 2
@@ -208,7 +264,11 @@ Item {
         MouseArea {
             id: hand
 
-            readonly property real at: Math.max(0, Math.min(root.length, Math.round(mouseX / root.k)))
+            // (on a marker, that marker's own place)
+            readonly property real at: {
+                const px = Math.max(0, Math.min(root.length, Math.round(mouseX / root.k)));
+                return root.markers[root.markerAt(px)] ?? px;
+            }
             property bool pulled: false
             property point grip
             property point wasFrom
@@ -239,7 +299,7 @@ Item {
             }
             onReleased: {
                 if (!pulled) {
-                    root.marker = root.marker >= 0 ? -1 : at;
+                    root.mark(at);
                     Sounds.play("tick");
                 }
                 pulled = false;
@@ -248,35 +308,28 @@ Item {
         }
     }
 
-    // The figures that stand off it: the marker's, and the ruler's own when
-    // it is too short to hold it. Level whichever way the ruler lies; the
-    // one above it and the other below, or with no room there the other way.
+    // The figures that stand off it: the markers', and the ruler's own when
+    // it is too short to hold it. Level whichever way the ruler lies, and
+    // kept inside the shot.
     Repeater {
-        model: 2
+        model: root.markers.length + 1
 
         CutBox {
             id: tag
 
             required property int index
-            readonly property bool marks: index === 0
-            readonly property real px: marks ? root.marker : root.length / 2
+            readonly property bool marks: index < root.markers.length
+            readonly property real px: root.markers[index] ?? root.length / 2
+            readonly property int row: root.rows[index] ?? -1
             readonly property point foot: root.onShow(Qt.point(root.from.x + root.along.x * px, root.from.y + root.along.y * px))
-            readonly property real clear: root.thick / 2 + Tokens.s(4) + (Math.abs(root.up.x) * width + Math.abs(root.up.y) * height) / 2
-            readonly property int side: {
-                const want = marks ? 1 : -1;
-                const fits = s => {
-                    const x = foot.x + root.up.x * clear * s, y = foot.y + root.up.y * clear * s;
-                    return x >= width / 2 && x <= root.width - width / 2 && y >= height / 2 && y <= root.height - height / 2;
-                };
-                return fits(want) || !fits(-want) ? want : -want;
-            }
+            readonly property real off: root.over * Math.sign(row) * (root.thick / 2 + root.tagAcross / 2 + Tokens.s(4) + (Math.abs(row) - 1) * (root.tagAcross + Tokens.s(3)))
 
-            objectName: marks ? "stickMarkerTag" : "stickShortTag"
-            visible: marks ? root.marker >= 0 && root.marker <= root.length : !figure.visible
-            x: Math.round(foot.x + root.up.x * clear * side - width / 2)
-            y: Math.round(foot.y + root.up.y * clear * side - height / 2)
-            width: words.implicitWidth + Tokens.s(12)
-            height: words.implicitHeight + Tokens.s(6)
+            objectName: marks ? "stickMarkerTag" + index : "stickShortTag"
+            visible: marks ? px <= root.length : !figure.visible
+            x: Math.round(Math.max(0, Math.min(root.width - width, foot.x + root.up.x * off - width / 2)))
+            y: Math.round(Math.max(0, Math.min(root.height - height, foot.y + root.up.y * off - height / 2)))
+            width: root.tagWidth
+            height: root.tagHeight
             tl: Tokens.s(4)
             br: Tokens.s(4)
             color: Colours.alpha(Colours.crust, 0.9)
@@ -287,7 +340,7 @@ Item {
 
                 anchors.centerIn: parent
                 fades: false
-                text: tag.marks ? root.text(root.marker) : figure.text
+                text: tag.marks ? root.text(tag.px) : figure.text
                 color: tag.marks ? root.lit : figure.color
                 font.pixelSize: Tokens.font.small
                 font.weight: Font.Bold
@@ -358,9 +411,8 @@ Item {
                     else
                         root.to = Qt.point(x, y);
                 }
-                // (a marker the ruler no longer reaches is gone)
-                onReleased: if (root.marker > root.length)
-                    root.marker = -1
+                // (the markers the ruler no longer reaches are gone)
+                onReleased: root.markers = root.markers.filter(m => m <= root.length)
             }
         }
     }

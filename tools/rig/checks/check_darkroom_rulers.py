@@ -4,7 +4,7 @@ is a mark with its length on it, which follows as an end is pulled, is
 undone like any other and goes with the saved picture. The stick ruler
 (modules/shutter/StickRuler.qml) lies on the shot and is no part of it: it
 is dragged about, lengthened by its ends, says how far along the pointer is
-in another colour, and holds one such place with a click."""
+in another colour, and holds such places with a click each."""
 
 import os
 import sys
@@ -25,8 +25,8 @@ def _item(name, what):
 
 
 def _stick(rig):
-    """The stick's two ends, its length, its marker and the figure in it."""
-    got = rig.probe(_item("stick", "[i.from.x, i.from.y, i.to.x, i.to.y, i.length, i.marker]"))
+    """The stick's two ends, its length and its markers."""
+    got = rig.probe(_item("stick", "[i.from.x, i.from.y, i.to.x, i.to.y, i.length].concat(i.markers)"))
     return got and [round(v, 2) for v in got]
 
 
@@ -87,8 +87,8 @@ def check_a_line_with_its_length(rig):
 def check_the_stick_ruler(rig):
     """Shift+G lays the stick on the shot and takes it off, whatever tool is
     in hand. Its figure is its length, and under the pointer how far along
-    that is, in the colour of the line there; a click holds the place, the
-    next takes it off. It moves by its body and lengthens by its ends, stays
+    that is, in the colour of the line there; a click holds the place, as
+    many as wanted, and one on such a marker takes it off. It moves by its body and lengthens by its ends, stays
     on the same pixels zoomed in, and never makes a mark."""
     mark = rig.mark()
     path, desk = box._open(rig)
@@ -98,8 +98,8 @@ def check_the_stick_ruler(rig):
         rig.move(*desk.at((300, 380)))
         rig.key_until("shift+g", lambda: rig.probe(PREVIEW + ".stick") is True, what="the stick laid")
         assert rig.probe(DESK + ".tool") == "pen"
-        x0, y0, x1, y1, long, marker = _stick(rig)
-        assert (long, marker, y0) == (300, -1, y1), _stick(rig)
+        x0, y0, x1, y1, long = _stick(rig)
+        assert (long, y0) == (300, y1), _stick(rig)
         assert (x0, x1) == (150, 450)
         rest = _figure(rig)
         assert rest[0] == "300 px", rest
@@ -112,21 +112,35 @@ def check_the_stick_ruler(rig):
         assert _figure(rig)[1] == accent != rest[1]
         assert rig.probe(_item("stickLine", "String(i.color)")) == accent
         rig.click(*desk.at((220, y0)))
-        rig.wait_for(lambda: _stick(rig)[5] == 70, 5, what="the marker at 70")
+        rig.wait_for(lambda: _stick(rig)[5:] == [70], 5, what="the marker at 70")
         # away again: its length, and the marker holds its own figure
         rig.move(*desk.at((400, y0)))
         rig.wait_for(lambda: _figure(rig)[0] == "250 px", 5, what="250 px under the pointer")
         rig.shot("stick-marker")
         rig.move(*desk.at((300, 380)))
         rig.wait_for(lambda: _figure(rig) == rest, 5, what="the length again")
-        assert rig.probe(_item("stickMarkerTag", "i.y")) is not None
-        rig.click(*desk.at((400, y0)))
-        rig.wait_for(lambda: _stick(rig)[5] == -1, 5, what="the marker off")
-        assert rig.probe(_item("stickMarkerTag", "i.y")) is None
+        assert rig.probe(_item("stickMarkerTag0", "i.y")) is not None
+        # more of them, three so close that their figures take turns; none
+        # covers another
+        for x, all_ in ((400, [70, 250]), (232, [70, 82, 250]), (244, [70, 82, 94, 250])):
+            rig.click(*desk.at((x, y0)))
+            rig.wait_for(lambda: _stick(rig)[5:] == all_, 5, what="markers at %s" % all_)
+        rig.move(*desk.at((300, 380)))
+        tags = [rig.probe(_item("stickMarkerTag%d" % i, "[i.x, i.y, i.width, i.height]")) for i in range(4)]
+        for i, a in enumerate(tags):
+            for b in tags[i + 1:]:
+                assert a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], tags
+        rig.settle(0.3)
+        rig.shot("stick-markers")
+        # each off by a click on it (or a hair beside it), the others stay
+        for x, all_ in ((234, [70, 94, 250]), (400, [70, 94]), (220, [94]), (244, [])):
+            rig.click(*desk.at((x, y0)))
+            rig.wait_for(lambda: _stick(rig)[5:] == all_, 5, what="markers left at %s" % all_)
+        assert rig.probe(_item("stickMarkerTag0", "i.y")) is None
 
         # moved by its body, whole (and no click comes of it)
         rig.drag(desk.at((220, y0)), desk.at((180, y0 - 60)))
-        rig.wait_for(lambda: _stick(rig) == [110, y0 - 60, 410, y0 - 60, 300, -1], 5, what="the stick moved: %r" % _stick(rig))
+        rig.wait_for(lambda: _stick(rig) == [110, y0 - 60, 410, y0 - 60, 300], 5, what="the stick moved: %r" % _stick(rig))
         # and by an end alone: longer, then turned
         rig.drag(desk.at((410, y0 - 60)), desk.at((510, y0 - 60)))
         rig.wait_for(lambda: _stick(rig)[:5] == [110, y0 - 60, 510, y0 - 60, 400], 5, what="the stick longer: %r" % _stick(rig))
@@ -134,7 +148,7 @@ def check_the_stick_ruler(rig):
         rig.wait_for(lambda: _stick(rig)[:4] == [210, y0 + 160, 510, y0 - 60], 5, what="the stick turned: %r" % _stick(rig))
         assert round(_stick(rig)[4]) == 372
         rig.click(*desk.at((300, y0 + 94)))
-        rig.wait_for(lambda: _stick(rig)[5] > 100, 5, what="a marker on it, turned")
+        rig.wait_for(lambda: len(_stick(rig)) == 6 and _stick(rig)[5] > 100, 5, what="a marker on it, turned")
         rig.shot("stick-turned")
         rig.click(*desk.at((300, y0 + 94)))
 
@@ -156,9 +170,9 @@ def check_the_stick_ruler(rig):
         rig.wait_probe(DESK + ".zoom", 1)
         rig.move(*desk.at((360, y0 + 50)))
         rig.click(*desk.at((360, y0 + 50)))
-        rig.wait_for(lambda: _stick(rig)[5] > 100, 5, what="a marker again")
+        rig.wait_for(lambda: len(_stick(rig)) == 6 and _stick(rig)[5] > 100, 5, what="a marker again")
         rig.drag(desk.at((510, y0 - 60)), desk.at((210, y0 + 120)))
-        rig.wait_for(lambda: _stick(rig)[4:] == [40, -1], 5, what="the stick short: %r" % _stick(rig))
+        rig.wait_for(lambda: _stick(rig)[4:] == [40], 5, what="the stick short: %r" % _stick(rig))
         rig.move(*desk.at((400, 30)))
         rig.wait_for(lambda: rig.probe(_item("stickShortTag", "root.find(i, 'text', '40 px') !== null")) is True, 5, what="40 px beside it")
         assert _figure(rig) is None

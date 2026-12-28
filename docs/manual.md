@@ -6962,8 +6962,8 @@ screen.)
   tell them apart), and its length stands in its middle. Rest the pointer on
   it and a bright line runs across it there; the figure in the middle turns
   the same colour and says how far that is from the ruler's start. Click to
-  leave the line there as a marker with its figure beside it; click the
-  ruler again to take the marker off. Drag the ruler to move it, or the point
+  leave the line there as a marker with its figure beside it, and again
+  elsewhere for more; click a marker to take that one off. Drag the ruler to move it, or the point
   at either end to move that end alone (Shift: 15° steps), which makes it
   longer or shorter or turns it. The start is the end that was on the left
   when it was laid. The other tools go on working round it. `Shift+G` again
