@@ -1,9 +1,12 @@
 # tools/rig/checks/check_editor_tree.py
 """The editor's file tree (modules/editor/FileTree.qml): the key at its head
-that collapses every open folder at once, and its menu."""
+that collapses every open folder at once, its menu, and its scrolling
+sideways."""
 
 import json
 import os
+import threading
+import time
 
 RIG = {"group": "editor-tree", "timeout": 120, "config": {"editor": {"restore": False}, "files": {"folders": "shell"}}}
 
@@ -240,4 +243,81 @@ def check_a_right_click_brings_the_menu(rig):
     finally:
         rig.probe("(Files.clip = {paths: [], cut: false}, %s.asking = '', true)" % PANE)
         rig.ipc("files", "close")
+        rig.ipc("editor", "close")
+
+
+VIEW = "root.find(%s, 'objectName', 'treeView')" % TREE
+
+
+def _open_long(rig):
+    """The editor on a folder with a name longer than the tree is wide, deep
+    in it, and its row shown: the folder, and the long name's path."""
+    proj = os.path.join(rig.home, "side")
+    deep = os.path.join(proj, "alpha", "inner")
+    long = os.path.join(deep, "a_really_long_file_name_that_does_not_fit_in_the_tree.test.txt")
+    os.makedirs(deep, exist_ok=True)
+    os.makedirs(os.path.join(proj, "box"), exist_ok=True)
+    for f in (long, os.path.join(proj, "zeta.txt")):
+        with open(f, "w") as out:
+            out.write("x\n")
+    rig.ipc("editor", "open", proj)
+    rig.wait_probe(PANE + " !== null && Procedures.windowOpen", True, 10)
+    rig.wait_for(lambda: _names(rig) == ["alpha", "box", "zeta.txt"], 10, what="the project's rows")
+    rig.settle(1)
+    rect = _rect(rig)
+    rig.click(rect[0] + rect[2] * 2 // 3, rect[1] + rect[3] // 2)
+    return proj, long
+
+
+def check_the_tree_scrolls_sideways(rig):
+    """A name longer than the tree is wide is written whole and scrolled to:
+    with two fingers, a wheel on its side or with Shift, back again as the
+    folder shuts. With every name in sight there is nothing to scroll and no
+    bar. A file is still dragged from it onto a folder."""
+    mark = rig.mark()
+    try:
+        proj, long = _open_long(rig)
+        x = lambda: rig.probe(VIEW + ".contentX")
+        rig.wait_probe("[%s.sideways, root.find(%s, 'objectName', 'treeSideBar') !== null]" % (VIEW, TREE), [False, False], 5)
+        rig.probe("(%s.reveal(%s), true)" % (TREE, json.dumps(long)))
+        rig.wait_probe(TREE + ".currentPath", long, 5)
+        rig.wait_probe("[%s.sideways, root.find(%s, 'objectName', 'treeSideBar') !== null]" % (VIEW, TREE), [True, True], 5)
+        name = "root.find(%s, 'text', %s)" % (TREE, json.dumps(os.path.basename(long)))
+        assert rig.probe(name + ".truncated") is False, "the long name is cut short"
+        assert x() == 0
+        end = rig.probe("%s.contentWidth - %s.width" % (VIEW, VIEW))
+        assert rig.probe("(n => n.x + n.width)(%s)" % name) <= rig.probe(VIEW + ".contentWidth"), "the name runs past the end"
+
+        at = _row(rig, "zeta.txt")
+        rect = _rect(rig)
+        rig.move(rect[0] + at[0], rect[1] + at[1])
+        rig.pointer.scroll(120, horizontal=True)
+        rig.wait_for(lambda: x() > 20, 3, what="scrolled with two fingers")
+        rig.wheel(-30, horizontal=True)
+        rig.wait_for(lambda: x() == 0, 3, what="back with the wheel on its side")
+        # Shift held as the wheel turns
+        held = threading.Thread(target=rig._wtype, args=(["-M", "shift", "-s", "1500", "-m", "shift"],))
+        held.start()
+        time.sleep(0.6)
+        rig.wheel(1)
+        rig.wait_for(lambda: x() > 20, 3, what="scrolled by the wheel with Shift")
+        held.join()
+        rig.wheel(30, horizontal=True)
+        rig.wait_for(lambda: abs(x() - end) < 1, 3, what="scrolled to the end, no further")
+
+        # the keys to a row whose name starts out of sight on the left
+        rig.probe("(%s.setCurrent(0), true)" % TREE)
+        rig.wait_for(lambda: x() == 0, 3, what="alpha's name in sight")
+
+        # a quick drag is still the file's, not the view's
+        a, b = _row(rig, "zeta.txt"), _row(rig, "box")
+        rig.drag((rect[0] + a[0], rect[1] + a[1]), (rect[0] + b[0] + 90, rect[1] + b[1]), steps=3)
+        rig.wait_for(lambda: os.path.exists(proj + "/box/zeta.txt"), 5, what="zeta.txt dropped in box")
+        assert x() == 0, "the drag scrolled the tree"
+
+        rig.probe("(%s.contentX = 100, true)" % VIEW)
+        rig.probe("(%s.foldAll(), true)" % TREE)
+        rig.wait_for(lambda: x() == 0 and not rig.probe(VIEW + ".sideways"), 5, what="back at the left with the folders shut")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
         rig.ipc("editor", "close")

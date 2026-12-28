@@ -27,7 +27,9 @@ import "VimKeys.js" as VimKeys
 // a click with editor.treeSingleClick, opens a file or opens and shuts a
 // folder, and a click on a folder's chevron does that either way. The keys
 // at the head's right shut every folder at once and go up a folder. A right
-// click, the Menu key or Shift+F10 opens the menu (TreeMenu.qml).
+// click, the Menu key or Shift+F10 opens the menu (TreeMenu.qml). Names
+// longer than the tree is wide are cut off at its edge, and it scrolls
+// sideways to them: two fingers, a wheel with Shift, or the bar under it.
 //
 // Keys: arrows (Right opens a folder, Left shuts it or goes to its
 // parent), Enter opens a file or a folder, Space picks, F2 renames, Ctrl+N
@@ -359,6 +361,51 @@ FocusScope {
     function setCurrent(i: int): void {
         current = Math.max(0, Math.min(rows.length - 1, i));
         view.positionViewAtIndex(current, ListView.Contain);
+        // and sideways, but only to a row whose name starts out of sight: a
+        // long name's end is no reason to move the others about
+        const starts = Tokens.t(14) * (rows[current]?.depth ?? 0);
+        if (starts < view.contentX || starts > view.contentX + view.width - Tokens.t(90))
+            view.contentX = Math.max(0, Math.min(starts, view.contentWidth - view.width));
+    }
+
+    // ---- as wide as its widest row ---------------------------------------------
+    // where a name starts, and what is right of it: room for the dot of
+    // unsaved edits
+    function nameX(depth: int): real {
+        return Tokens.t(14) * depth + Tokens.t(28) + glyphs.width;
+    }
+    readonly property real afterName: Tokens.t(21)
+    // (a name is measured only if it could be the widest: in a face of one
+    // width that is a few of them, however many rows there are)
+    readonly property real widest: {
+        fm.font;
+        const letter = Math.max(fm.advanceWidth("W"), fm.advanceWidth("@"));
+        let w = 0;
+        for (const r of rows) {
+            const x = nameX(r.depth);
+            if (x + r.name.length * letter > w || !/^[ -~]*$/.test(r.name))
+                w = Math.max(w, x + fm.advanceWidth(r.name));
+        }
+        return Math.ceil(w + afterName);
+    }
+    FontMetrics {
+        id: fm
+
+        font: named.font
+    }
+    // (a row's own name and glyph, for the face and the width)
+    Txt {
+        id: named
+
+        visible: false
+        font.pixelSize: Tokens.font.small
+    }
+    Icon {
+        id: glyphs
+
+        visible: false
+        text: "folder"
+        size: Tokens.ti(15)
     }
     function toggle(p: string): void {
         const c = Object.assign({}, chosen);
@@ -852,12 +899,22 @@ FocusScope {
     ListView {
         id: view
 
+        objectName: "treeView"
         y: head.height
         width: parent.width
-        height: parent.height - y
+        // (over the bar that scrolls it sideways, while there is one)
+        height: parent.height - y - (sideways ? sideBar.height : 0)
         clip: true
         model: rowModel
         boundsBehavior: Flickable.StopAtBounds
+
+        readonly property bool sideways: contentWidth > width
+
+        contentWidth: Math.max(width, tree.widest)
+        flickableDirection: sideways ? Flickable.HorizontalAndVerticalFlick : Flickable.VerticalFlick
+        // (a list keeps itself within its ends down its length only)
+        onContentWidthChanged: contentX = Math.max(0, Math.min(contentX, contentWidth - width))
+        onWidthChanged: contentX = Math.max(0, Math.min(contentX, contentWidth - width))
         currentIndex: tree.current
         highlightFollowsCurrentItem: false
         Keys.onPressed: event => {
@@ -872,9 +929,30 @@ FocusScope {
                 color: Colours.edgeStrong
             }
         }
+        T.ScrollBar.horizontal: T.ScrollBar {
+            id: sideBar
+
+            objectName: "treeSideBar"
+            parent: tree
+            y: tree.height - height
+            width: view.width
+            height: Tokens.t(6)
+            visible: view.sideways
+            contentItem: Rectangle {
+                implicitHeight: Tokens.t(6)
+                color: Colours.edgeStrong
+            }
+        }
 
         Coast {
             target: view
+            // a wheel with Shift goes sideways
+            mouseWheel: w => {
+                if (!view.sideways || !(w.modifiers & Qt.ShiftModifier) || w.angleDelta.y === 0)
+                    return false;
+                view.contentX = Math.max(0, Math.min(view.contentWidth - view.width, view.contentX - w.angleDelta.y / 120 * Tokens.t(60)));
+                return true;
+            }
         }
 
         delegate: Item {
@@ -892,7 +970,7 @@ FocusScope {
             readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path)
             readonly property bool isCurrent: index === tree.current
 
-            width: ListView.view.width
+            width: view.contentWidth
             height: Math.max(Tokens.t(26), label.implicitHeight + Tokens.t(6))
 
             Rectangle {
@@ -946,23 +1024,22 @@ FocusScope {
             Txt {
                 id: label
 
-                anchors.left: glyph.right
-                anchors.leftMargin: Tokens.t(6)
-                anchors.right: dot.left
-                anchors.rightMargin: Tokens.t(4)
+                x: tree.nameX(row.depth)
+                // (never under the dot, which stays in view)
+                width: dot.width > 0 ? Math.max(0, Math.min(implicitWidth, dot.x - Tokens.t(4) - x)) : implicitWidth
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.name
-                elide: Text.ElideMiddle
+                elide: Text.ElideRight
                 font.pixelSize: Tokens.font.small
                 color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.uranium : row.isActive ? Colours.bright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
                 opacity: row.isCut ? 0.5 : 1
             }
-            // unsaved in the editor
+            // unsaved in the editor: at the tree's edge, however far it is
+            // scrolled sideways
             Rectangle {
                 id: dot
 
-                anchors.right: parent.right
-                anchors.rightMargin: Tokens.t(10)
+                x: view.contentX + view.width - Tokens.t(10) - width
                 anchors.verticalCenter: parent.verticalCenter
                 width: tree.dirty[row.path] ? Tokens.t(7) : 0
                 height: width
