@@ -4589,18 +4589,32 @@ few below that work from anywhere.
 | Enter | A new line, indented like the last (with a completion up: take it) |
 | Ctrl+Space | Completion; it also comes up as you type after a `.` and the like |
 | Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the name is, with its docs (also when the pointer rests on one). Again: the next page of a long card |
-| F12, Ctrl+click | Go to the definition; Alt+Left goes back |
+| F12, Ctrl+click | Go to the definition (below) |
+| Alt+Left / Alt+Right | Back to where the last jump was made / there again |
 | Ctrl+Shift+I | Format |
 | Ctrl+Shift+M | The fault list |
 | F8 / Shift+F8 | The next / previous fault, with its card |
-| Escape | Puts away the completion, the card, find or the question, in that order |
+| Escape | Puts away the completion, the list of definitions, the card, find or the question, in that order |
 | Right click, Menu, Shift+F10 | The text's menu, or the tree's (below) |
 | Ctrl+Shift+F | Search the project folder's files (below); Ctrl+Shift+E the tree back |
+
+**Go to the definition.** F12 on a name, Ctrl+click on one (the pointer
+is a hand while Ctrl is held) or the row in the text's menu opens the file
+it is defined in, at its place, as the file's language server says; `gd`
+does with the [Vim keys](#vim-keys). When the server names several places (a
+declaration and its body, two methods of one name) they are listed under the
+cursor, each with its file, its line's number and the line: Up, Down and
+Enter or a click picks one, Escape, or typing on, puts the list away.
+Alt+Left, or *Back* in the menu, comes back to the name, as many times as
+you jumped. A definition outside the folders you trust opens like any other
+file: to be read, with its own language server held until you trust that
+folder. Without a server to ask, a message says why: there is none for
+the language, it isn't installed, it is held, or it is still starting.
 
 **The text's menu.** A right click in the text opens a menu of what can
 be done there: cut, copy, paste, select all, find (the selection fills
 the find field) and replace, comment the lines, indent, outdent, format,
-go to the definition and what is this (the card). A right click on the
+go to the definition, back, and what is this (the card). A right click on the
 selection keeps it, so the rows act on what you picked; a right click
 anywhere else puts the cursor there first, so a paste lands where you
 clicked. The Menu key or Shift+F10 opens it at the cursor, Vim's normal
@@ -7644,6 +7658,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |
 | `check_editor_tree.*` | the key at the head of the editor's tree collapses every open folder, those inside others too, and the keys go to the folder at the top that they were in |
 | `check_editor_colours.check_functions_are_coloured` | function names have their colour at definitions and calls in ten languages, and nothing else has it: keywords, comments, strings, indexes, Nix lists, the HTML round PHP |
+| `check_editor_definition.*` | F12, Ctrl+click and the menu's row go to where a stand-in server says the name is defined, Alt+Left back; several places give a list; a file outside the trusted folder opens and starts no server; the message says why there is nothing to go to |
 | `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |

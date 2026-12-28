@@ -5,12 +5,17 @@
 #include "codehover.h"
 #include "foldertrust.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextDocument>
+#include <QThreadPool>
 #include <QUrl>
 
 #include <algorithm>
@@ -19,6 +24,10 @@ namespace {
 
 constexpr int ChangeDelayMs = 150;
 constexpr int MaxItems = 1000;
+// definitions listed when there are several, and how much of each file is
+// read for the line to show
+constexpr int MaxPlaces = 50;
+constexpr qint64 MaxPlaceBytes = 4 << 20;
 
 QString uriOf(const QString &path)
 {
@@ -47,6 +56,67 @@ QString plainSnippet(const QString &s)
     out.replace(QStringLiteral("\\$"), QStringLiteral("$"));
     out.replace(QStringLiteral("\\}"), QStringLiteral("}"));
     return out;
+}
+
+// a place a definition is at
+struct Place {
+    QString path;
+    int line = 0;
+    int column = 0;
+    QString text;
+};
+
+// The places of an answer to textDocument/definition: a Location, a list of
+// them, or of LocationLinks (their selection range). One line of a file
+// counts once, and what is no file on this machine not at all.
+QList<Place> placesOf(const QJsonValue &result)
+{
+    const QJsonArray all = result.isObject() ? QJsonArray{result} : result.toArray();
+    QList<Place> out;
+    for (const QJsonValue &v : all) {
+        const QJsonObject o = v.toObject();
+        const bool link = o.contains(QStringLiteral("targetUri"));
+        const QUrl url(o.value(link ? QStringLiteral("targetUri") : QStringLiteral("uri")).toString());
+        const QString local = url.toLocalFile();
+        if (local.isEmpty())
+            continue;
+        const QString key = !link ? QStringLiteral("range")
+            : o.contains(QStringLiteral("targetSelectionRange")) ? QStringLiteral("targetSelectionRange")
+                                                                 : QStringLiteral("targetRange");
+        const QJsonObject start = o.value(key).toObject().value(QStringLiteral("start")).toObject();
+        // cleaned: qmlls answers through the qmldir's ../ path
+        const Place p{QDir::cleanPath(local), start.value(QStringLiteral("line")).toInt(),
+                      start.value(QStringLiteral("character")).toInt(), QString()};
+        const bool known = std::any_of(out.cbegin(), out.cend(), [&p](const Place &q) {
+            return q.path == p.path && q.line == p.line;
+        });
+        if (!known)
+            out.append(p);
+        if (out.size() >= MaxPlaces)
+            break;
+    }
+    return out;
+}
+
+// each place with its line of the file as it is on disk; the files that
+// aren't there go, unless that is all of them
+QList<Place> readPlaces(const QList<Place> &places)
+{
+    QHash<QString, QList<QByteArray>> files;
+    QList<Place> out;
+    for (Place p : places) {
+        // (a pipe would be waited on for ever)
+        if (!QFileInfo(p.path).isFile())
+            continue;
+        if (!files.contains(p.path)) {
+            QFile f(p.path);
+            if (f.open(QIODevice::ReadOnly))
+                files.insert(p.path, f.read(MaxPlaceBytes).split('\n'));
+        }
+        p.text = QString::fromUtf8(files.value(p.path).value(p.line).left(400)).trimmed();
+        out.append(p);
+    }
+    return out.isEmpty() ? places : out;
 }
 
 QVariantMap rangeEdit(const QJsonObject &range, const QString &text)
@@ -675,33 +745,42 @@ void CodeAssist::definition(int pos)
             if (!self || seq != self->m_definitionSeq)
                 return;
             self->m_definitionId = -1;
-            QJsonObject first;
-            if (result.isArray() && !result.toArray().isEmpty())
-                first = result.toArray().first().toObject();
-            else if (result.isObject())
-                first = result.toObject();
-            if (!error.isEmpty() || first.isEmpty()) {
+            QList<Place> found;
+            if (error.isEmpty())
+                found = placesOf(result);
+            if (found.isEmpty()) {
                 Q_EMIT self->notFound();
                 return;
             }
-            // a Location, or a LocationLink (its selection range)
-            const bool link = first.contains(QStringLiteral("targetUri"));
-            const QString uri = first.value(link ? QStringLiteral("targetUri") : QStringLiteral("uri")).toString();
-            const QJsonObject range =
-                first.value(link ? (first.contains(QStringLiteral("targetSelectionRange"))
-                                        ? QStringLiteral("targetSelectionRange")
-                                        : QStringLiteral("targetRange"))
-                                 : QStringLiteral("range"))
-                    .toObject();
-            const QJsonObject start = range.value(QStringLiteral("start")).toObject();
-            // cleaned: qmlls answers through the qmldir's ../ path
-            const QString path = QDir::cleanPath(QUrl(uri).toLocalFile());
-            if (path.isEmpty() || path == QLatin1String(".")) {
-                Q_EMIT self->notFound();
-                return;
-            }
-            Q_EMIT self->located(path, start.value(QStringLiteral("line")).toInt(),
-                                 start.value(QStringLiteral("character")).toInt());
+            // the server's own name for this file may be another one (its
+            // real path): the open one, or it would open twice
+            const QString own = self->m_document ? self->m_document->path() : QString();
+            // the files are looked at off the GUI's thread: one may be on a
+            // slow disk or a share
+            QThreadPool::globalInstance()->start([self, seq, own, found]() mutable {
+                for (Place &p : found) {
+                    if (samePath(p.path, own))
+                        p.path = own;
+                }
+                if (found.size() > 1)
+                    found = readPlaces(found);
+                QMetaObject::invokeMethod(qApp, [self, seq, found] {
+                    if (!self || seq != self->m_definitionSeq)
+                        return;
+                    if (found.size() == 1) {
+                        Q_EMIT self->located(found.first().path, found.first().line, found.first().column);
+                        return;
+                    }
+                    QVariantList list;
+                    for (const Place &p : found) {
+                        list.append(QVariantMap{{QStringLiteral("path"), p.path},
+                                                {QStringLiteral("line"), p.line},
+                                                {QStringLiteral("column"), p.column},
+                                                {QStringLiteral("text"), p.text}});
+                    }
+                    Q_EMIT self->places(list);
+                });
+            });
         });
 }
 

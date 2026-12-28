@@ -508,6 +508,8 @@ Item {
             pane.textMenuAt(buffer, Qt.point(r.x, r.y + r.height), true);
             return true;
         }
+        if (pane.placing === buffer && pane.placeKeys(e))
+            return true;
         if (vim && vimKeys(e))
             return true;
         if (pane.completing === buffer && pane.completionKeys(e))
@@ -573,8 +575,6 @@ Item {
             // (not on to the end, which puts the card away)
             pane.hoverAt(buffer, edit.cursorPosition, true);
             return true;
-        } else if (k === Qt.Key_F12 && !ctrl) {
-            buffer.assist.definition(edit.cursorPosition);
         } else {
             // typed: the server's trigger characters open completion, and an
             // open list follows the word
@@ -637,7 +637,8 @@ Item {
         onCompletions: (pos, items, incomplete) => buffer.pane.showCompletions(buffer.answerer(buffer.pane.buffer), pos, items, incomplete)
         onHovered: (pos, answer) => buffer.pane.showHover(buffer.answerer(buffer.pane.hoverBuffer), pos, answer)
         onLocated: (path, line, column) => buffer.pane.jump(path, line, column)
-        onNotFound: Toasts.show("Procedures", "No definition found there", "search_off", "info", 2500)
+        onPlaces: list => buffer.pane.showPlaces(buffer.answerer(buffer.pane.buffer), list)
+        onNotFound: buffer.pane.noDefinition(buffer)
         // the view stays on the text it showed: where the cursor's line
         // stood in it as the formatted text went in, it stands after
         // (lines above may have come or gone)
@@ -896,7 +897,8 @@ Item {
                         // where the pointer last was (-1: not on the text)
                         property point last: Qt.point(-1, -1)
 
-                        cursorShape: Qt.IBeamCursor
+                        // a hand with Ctrl held: a click goes to the definition
+                        cursorShape: (point.modifiers & Qt.ControlModifier) && buffer.assist.connected ? Qt.PointingHandCursor : Qt.IBeamCursor
                         onPointChanged: {
                             if (!hovered)
                                 return;
@@ -964,7 +966,9 @@ Item {
                         acceptedButtons: Qt.LeftButton
                         onTapped: (point, button) => {
                             Sounds.play("tick");
-                            buffer.assist.definition(edit.positionAt(point.position.x, point.position.y));
+                            // (the cursor goes along: Alt+Left comes back here)
+                            edit.cursorPosition = edit.positionAt(point.position.x, point.position.y);
+                            buffer.assist.definition(edit.cursorPosition);
                         }
                     }
                 }

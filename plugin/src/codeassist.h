@@ -114,7 +114,9 @@ public:
     // ("rust-analyzer: Indexing"), "" with the last one. `keyed`: at the
     // cursor, where the word ending there counts
     Q_INVOKABLE void hover(int pos, bool keyed = false);
-    // located(path, line, column), or notFound()
+    // located(path, line, column), places(list) when there are several, or
+    // notFound(). Nothing is started for a file named in an answer: its
+    // line is read, no more
     Q_INVOKABLE void definition(int pos);
     // formatted(ok, message, cursor): cursor is where the cursor at
     // `cursor` went (-1 when nothing changed hands). With a budget (ms) it
@@ -151,6 +153,8 @@ Q_SIGNALS:
     // string or between words)}
     void hovered(int pos, const QVariantMap &answer);
     void located(const QString &path, int line, int column);
+    // [{path, line, column, text (the line, trimmed)}], in the server's order
+    void places(const QVariantList &list);
     void notFound();
     void formatted(bool ok, const QString &message, int cursor);
     // a format's text is about to go in (the view notes where it stands)

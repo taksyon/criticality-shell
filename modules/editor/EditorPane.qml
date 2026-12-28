@@ -246,6 +246,7 @@ FocusScope {
     onCurrentChanged: {
         if (completing)
             closeCompletion();
+        closePlaces();
         closeHover();
         keep();
     }
@@ -377,6 +378,8 @@ FocusScope {
             closeCompletion();
         if (hoverBuffer === b)
             closeHover();
+        if (placing === b)
+            closePlaces();
         // a discard: no recovery copy is left to be offered
         if (b.dirty)
             b.doc.discardRecovery();
@@ -591,6 +594,7 @@ FocusScope {
     function swapView(): void {
         if (completing)
             closeCompletion();
+        closePlaces();
         closeHover();
         const was = buffer;
         viewHere = !viewHere;
@@ -611,6 +615,8 @@ FocusScope {
             closeCompletion();
         if (hoverBuffer === v)
             closeHover();
+        if (placing === v)
+            closePlaces();
         if (pasteTo === v)
             pasteTo = s;
         if (menuBuffer === v)
@@ -778,6 +784,7 @@ FocusScope {
             return;
         if (completing)
             closeCompletion();
+        closePlaces();
         closeHover();
         if (findBar.mode !== "")
             findBar.close();
@@ -912,6 +919,7 @@ FocusScope {
             if (e.selectionStart === e.selectionEnd || pos < e.selectionStart || pos > e.selectionEnd)
                 e.cursorPosition = pos;
         }
+        closePlaces();
         closeHover();
         menuBuffer = b;
         textMenu.popup(e, at.x, at.y);
@@ -1035,6 +1043,16 @@ FocusScope {
             glyph: "north_east"
             enabled: !!textMenu.b && textMenu.b.assist.connected
             onTriggered: pane.textDo(textMenu.b, "definition")
+        }
+        Act {
+            text: "Back"
+            keys: "Alt+Left"
+            glyph: "arrow_back"
+            enabled: pane.history.length > 0
+            onTriggered: pane.menuThen = () => {
+                pane.focusEditor();
+                pane.goBack();
+            }
         }
         Act {
             text: "What is this"
@@ -1181,6 +1199,8 @@ FocusScope {
             Qt.callLater(refilter);
         if (hoverBuffer === b && hoverKeyed)
             closeHover();
+        if (placing === b)
+            closePlaces();
         keepCursor.restart();
     }
 
@@ -1190,6 +1210,12 @@ FocusScope {
     // (showHover). `keyed`: asked with a key, at the cursor, where a fault
     // ending there counts too; asked again there, the card turns a page.
     function hoverAt(b: var, pos: int, keyed: bool): void {
+        // (the pointer resting: not over the list of definitions)
+        if (placing) {
+            if (!keyed)
+                return;
+            closePlaces();
+        }
         if (keyed && card.visible && hoverKeyed && hoverBuffer === b && hoverPos === pos && hoverLine < 0) {
             card.page();
             return;
@@ -1321,6 +1347,8 @@ FocusScope {
     function scrolled(b: var): void {
         if (hoverBuffer === b && card.visible)
             closeHover();
+        if (placing === b)
+            closePlaces();
     }
     // A server sends its list again whenever it likes (clangd after its
     // preamble, rust-analyzer after cargo check), most often the same
@@ -1392,7 +1420,100 @@ FocusScope {
                     pos: buffer.edit.cursorPosition
                 }
             ]).slice(-50);
+        // (a new way: what was gone back from is behind no more)
+        future = [];
         open(path, line, column);
+    }
+    // Several definitions of the name asked about (a declaration and its
+    // body, an overload each): a list at the cursor to pick from, over
+    // the buffer it was asked in (null: none is up)
+    property var placing: null
+    // (for the rig, as completions)
+    readonly property alias places: places
+    function showPlaces(b: var, list: var): void {
+        if (b !== buffer || list.length === 0)
+            return;
+        if (completing)
+            closeCompletion();
+        closeHover();
+        places.items = list.map(p => ({
+                    label: (Procedures.inside(p.path, Procedures.root) ? p.path.slice(Procedures.root.replace(/\/$/, "").length + 1) : Procedures.tilde(p.path)) + ":" + (p.line + 1),
+                    detail: p.text,
+                    kind: 17,
+                    at: p
+                }));
+        placing = b;
+        placePlaces();
+    }
+    function placePlaces(): void {
+        const b = placing;
+        if (!b)
+            return;
+        const r = b.edit.cursorRectangle;
+        const p = b.edit.mapToItem(page, r.x, r.y);
+        const below = p.y + r.height + Tokens.t(2);
+        places.x = Math.max(0, Math.min(page.width - places.width, p.x - Tokens.t(30)));
+        places.y = below + places.height <= page.height ? below : Math.max(0, p.y - places.height - Tokens.t(2));
+    }
+    // the list's keys; any other puts it away and does what it does
+    function placeKeys(e: var): bool {
+        const k = e.key;
+        if (k === Qt.Key_Down)
+            places.move(1);
+        else if (k === Qt.Key_Up)
+            places.move(-1);
+        else if (k === Qt.Key_PageDown)
+            places.move(9);
+        else if (k === Qt.Key_PageUp)
+            places.move(-9);
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter)
+            takePlace(places.index);
+        else if (k === Qt.Key_Escape)
+            closePlaces();
+        else {
+            // (one that does nothing here, a modifier or a lock or a media
+            // key, leaves it; one that moves the cursor is cursorMoved's)
+            const held = [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta].includes(k);
+            if (!held && (e.text !== "" || e.modifiers !== Qt.NoModifier || k >= Qt.Key_F1 && k <= Qt.Key_F12))
+                closePlaces();
+            return false;
+        }
+        return true;
+    }
+    function takePlace(i: int): void {
+        const at = places.items[i]?.at;
+        const b = placing;
+        closePlaces();
+        if (!at)
+            return;
+        b?.focusText();
+        jump(at.path, at.line, at.column);
+    }
+    function closePlaces(): void {
+        placing = null;
+        places.items = [];
+    }
+    // no definition came: that there is none, or what is in the way of
+    // asking for it
+    function noDefinition(b: var): void {
+        const s = Procedures.servers.statusFor(b.doc.languageId, b.path);
+        const lang = b.doc.language || "this file";
+        let why = "No definition found there";
+        if (!Config.editor.lsp)
+            why = "Only a language server knows, and they are off (editor.lsp)";
+        else if (b.doc.languageId === "" || s.state === "none")
+            why = "Only a language server knows, and there is none for " + lang;
+        else if (s.state === "held")
+            why = s.serverName + " would know, but is held: this folder isn't trusted";
+        else if (s.state === "missing")
+            why = s.serverName + " would know, but isn't installed";
+        else if (s.state === "starting" || s.state === "idle")
+            why = s.serverName + " is still starting";
+        else if (s.state !== "ready")
+            why = s.serverName + " isn't running (its lamp starts it again)";
+        else if (!b.assist.client?.canDefinition)
+            why = s.serverName + " doesn't look up definitions";
+        Toasts.show("Procedures", why, "search_off", "info", s.state === "ready" ? 2500 : 5000);
     }
     function goBack(): void {
         // (a place on the cursor's own line is where it already is)
@@ -1814,6 +1935,8 @@ FocusScope {
     function putAway(): bool {
         if (completing)
             closeCompletion();
+        else if (placing)
+            closePlaces();
         else if (card.visible)
             closeHover();
         else if (findBar.mode !== "")
@@ -1877,6 +2000,8 @@ FocusScope {
             findBar.next(shift);
         else if (k === Qt.Key_F8 && !ctrl && !alt)
             nextFault(shift);
+        else if (k === Qt.Key_F12 && !ctrl && !alt && !shift)
+            buffer?.assist.definition(buffer.edit.cursorPosition);
         else if (alt && !ctrl && k === Qt.Key_Left)
             goBack();
         else if (alt && !ctrl && k === Qt.Key_Right)
@@ -2682,6 +2807,20 @@ FocusScope {
                     height: implicitHeight
                     onChosen: i => pane.acceptCompletion(i)
                     onHeightChanged: pane.placeCompletion()
+                }
+                CompletionList {
+                    id: places
+
+                    objectName: "definitionList"
+                    z: 5
+                    visible: !!pane.placing && items.length > 0
+                    width: Math.min(Tokens.t(620), page.width)
+                    height: implicitHeight
+                    // the line's number is at the end of its label
+                    labelElide: Text.ElideMiddle
+                    labelShare: 0.6
+                    onChosen: i => pane.takePlace(i)
+                    onHeightChanged: pane.placePlaces()
                 }
                 HoverCard {
                     id: card

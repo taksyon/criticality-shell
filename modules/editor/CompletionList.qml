@@ -10,7 +10,8 @@ import qs.components
 // The language server's completions for the word at the cursor, on a
 // plate under it (over it, near the bottom of the view): what kind each
 // is, its name and a dim detail. Up and Down pick, Enter or Tab puts it in,
-// Escape puts the list away; it narrows as the word is typed.
+// Escape puts the list away; it narrows as the word is typed. Several
+// definitions of one name are listed on another of it (EditorPane.places).
 Item {
     id: list
 
@@ -18,6 +19,10 @@ Item {
     // [{label, detail, kind, ...}] as CodeAssist gives them, narrowed
     property var items: []
     property int index: 0
+    // how a label too long for its row is cut
+    property int labelElide: Text.ElideRight
+    // how much of the row the label may have
+    property real labelShare: 1
     readonly property int rows: Math.min(10, items.length)
     readonly property real rowHeight: Math.max(Tokens.t(24), probe.implicitHeight + Tokens.t(6))
 
@@ -156,9 +161,9 @@ Item {
                 anchors.left: kind.right
                 anchors.leftMargin: Tokens.t(8)
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, row.width - x - Tokens.t(60))
+                width: Math.min(implicitWidth, row.width * list.labelShare - x, row.width - x - Tokens.t(60))
                 text: row.modelData.label
-                elide: Text.ElideRight
+                elide: list.labelElide
                 font.family: Procedures.face
                 font.pixelSize: Tokens.font.small
                 color: row.lit ? Colours.bright : Colours.text
