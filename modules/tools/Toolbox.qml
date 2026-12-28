@@ -367,31 +367,31 @@ Item {
             return;
         case "archive":
             close();
-            Instruments.archiveOpen = true;
+            Instruments.show("archiveOpen", "Capture archive");
             return;
         case "hash":
             close();
-            Instruments.hashOpen = true;
+            Instruments.show("hashOpen", "Checksum");
             return;
         case "scratch":
             close();
-            Instruments.scratchOpen = true;
+            Instruments.show("scratchOpen", "Scratch pad");
             return;
         case "regex":
             close();
-            Instruments.regexOpen = true;
+            Instruments.show("regexOpen", "Regex");
             return;
         case "converter":
             close();
-            Instruments.converterOpen = true;
+            Instruments.show("converterOpen", "Converter");
             return;
         case "trim":
             close();
-            Instruments.openTrim("");
+            Instruments.show("trimOpen", "Trim video");
             return;
         case "soundtrim":
             close();
-            Instruments.openSoundTrim("");
+            Instruments.show("soundTrimOpen", "Trim sound");
             return;
         default:
             closeNow();

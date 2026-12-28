@@ -1812,3 +1812,38 @@ def check_quiet_log(rig):
     assert os.path.isfile(os.path.join(REPO, "tools", "fake-hyprland.py"))
     errors = rig.log_errors()
     assert not errors, errors
+
+
+def check_an_instrument_follows(rig):
+    """The tool rack's instruments that are windows come to you as the
+    apps do: one open on another workspace is brought here by its key, on
+    either rack, with what it holds. (Their keys only opened them: one
+    out elsewhere stayed there.)"""
+    for key, flag, title in (("scratch", "scratchOpen", "Scratch pad"), ("soundtrim", "soundTrimOpen", "Trim sound")):
+        address = None
+        _go(rig, 3)
+        rig.ipc("instruments", "close")
+        try:
+            n = len(rig.dispatches())
+            rig.ipc("tools", "run", key)
+            rig.wait_probe("Instruments." + flag, True)
+            _none_sent(rig, n)
+            address = _stand_in(rig, title, 3)
+            _go(rig, 1)
+            n = len(rig.dispatches())
+            rig.ipc("tools", "run", key)
+            want = _bring(rig, address, 1)
+            assert _sent(rig, n, len(want)) == want, (key, rig.dispatches(n))
+            assert rig.ctl("where", address) == "1"
+            # here already: to the front, with the keyboard
+            n = len(rig.dispatches())
+            rig.ipc("tools", "run", key)
+            want = _front(rig, address)
+            assert _sent(rig, n, len(want)) == want, (key, rig.dispatches(n))
+            assert rig.probe("Instruments." + flag) is True
+        finally:
+            rig.ipc("instruments", "close")
+            rig.wait_probe("Instruments." + flag, False)
+            if address:
+                _retire(rig, address, title)
+            _go(rig, 1)

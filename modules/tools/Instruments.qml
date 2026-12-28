@@ -105,6 +105,41 @@ Singleton {
         return (i ? b.toFixed(1) : b) + " " + u[i];
     }
 
+    // ---- they follow you ---------------------------------------------------
+    // Open an instrument's window (`flag` says it is out), or follow you
+    // with it, as the shell's apps do (WindowKeep.summon): one that is out
+    // already comes to the workspace in front of you, with what it holds,
+    // and to the front.
+    function show(flag: string, title: string): void {
+        const t = root[flag] ? Hypr.shellToplevel(title) : null;
+        root[flag] = true;
+        if (!t)
+            return;
+        coming.window = t;
+        coming.going = Hypr.targetWorkspace();
+        coming.restart();
+    }
+    // (a moment later: the panel it was asked from may still hold the
+    // keyboard, and hands it back as it closes)
+    Timer {
+        id: coming
+
+        property var window: null
+        property var going: null
+
+        interval: 60
+        onTriggered: {
+            const t = window;
+            window = null;
+            if (!t)
+                return;
+            if (Hypr.summonPlan(true, false, t.workspace, going) === "bring")
+                Hypr.bringWindow(t, going, false);
+            else
+                Hypr.frontWindow(t, false);
+        }
+    }
+
     function openTrim(path: string): void {
         trimFile = localPath(path);
         trimOpen = true;
