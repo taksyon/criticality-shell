@@ -13,8 +13,9 @@ import qs.modules.settings
 // got, the agents set going in this conversation, those at work first, and
 // the files Claude has changed in it, the last changed first. An agent's eye
 // key goes to the call that set it going; a press on a file opens it, a
-// right click has the menu a link in a reply has. The AGENTS key in the box
-// folds the column away, and brings it back.
+// right click has the menu a link in a reply has. Its fold key puts the
+// column away, and a key at the end of the strip over the conversation
+// (DeskBar) brings it back; the AGENTS key in the box does both.
 // It is read again at most once a second, however fast a workflow says how
 // it goes, and only while the window is where it can be seen.
 Item {
@@ -181,7 +182,7 @@ Item {
 
         SetTip {
             want: foldKey.hovered && !foldKey.pressed
-            text: "Fold this column away (the AGENTS key brings it back)"
+            text: "Fold this column away (the UNDER WAY key over the conversation brings it back)"
         }
     }
 

@@ -55,6 +55,9 @@ PaneWords {
     // from tab to tab), and what is under way is in it
     readonly property bool workRoom: desk && Assistant.deskWork && workFits.over
     readonly property bool workShown: workRoom && talk.tools
+    // folded away by its key, where it would have its place: the strip over
+    // the conversation has the key that brings it back (DeskBar)
+    readonly property bool workFolded: desk && !Assistant.deskWork && workFits.over && talk.tools
     // the window it is in, whose resize holds the conversation's column
     // at its width till it rests (AppWindow.resizing; none on the plate)
     property AppWindow host: null

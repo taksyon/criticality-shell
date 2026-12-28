@@ -11,7 +11,8 @@ import qs.modules.settings
 // conversation it is and the folder it works in (a press picks another),
 // and at the right the pane's own keys, each as wide as its words: focus
 // mode, the editor beside it, and back onto the plate. Where the middle is
-// narrow they keep only their glyphs.
+// narrow they keep only their glyphs. With the right column (WorkColumn)
+// folded away, the last of them, by the edge it went to, brings it out.
 Item {
     id: bar
 
@@ -163,6 +164,33 @@ Item {
             SetTip {
                 want: popKey.hovered && !popKey.pressed
                 text: "Back onto the plate out of the frame"
+            }
+        }
+        // the column folded away stands here: how many agents are at work
+        // in it, and its key out again
+        Key {
+            id: workKey
+
+            readonly property int busy: bar.talk.agentsRunning
+
+            objectName: "workUnfold"
+            visible: bar.pane.workFolded
+            width: bar.wordy || busy > 0 ? implicitWidth : Tokens.s(32)
+            height: Tokens.s(27)
+            cut: Tokens.s(4)
+            strong: true
+            icon: "right_panel_open"
+            iconSize: 16
+            text: [bar.wordy ? "UNDER WAY" : "", busy > 0 ? String(busy) : ""].filter(w => w !== "").join(" ")
+            fontSize: Tokens.font.tiny
+            led: busy > 0
+            ledLit: busy > 0
+            lamp: Colours.hazard
+            onClicked: bar.pane.toggleAgents()
+
+            SetTip {
+                want: workKey.hovered && !workKey.pressed
+                text: "What is under way, in its column: agents, workflows and the files changed" + (workKey.busy > 0 ? ` (${workKey.busy} at work)` : "")
             }
         }
     }

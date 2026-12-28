@@ -444,7 +444,9 @@ def check_the_agents_plate_follows_its_key(rig):
 def check_what_is_under_way(rig):
     """The right column: the workflow with its stage, the files changed,
     each once with the last first; the AGENTS key puts it away and out
-    again, and it does nothing while the window is out of sight."""
+    again; folded by its own key, a key at the end of the strip over the
+    conversation brings it back, in a narrow middle too, and is there only
+    then."""
     mark = rig.mark()
     proj = os.path.join(rig.home, "proj")
     os.makedirs(proj, exist_ok=True)
@@ -479,6 +481,27 @@ def check_what_is_under_way(rig):
         rig.wait_for(lambda: box(rig, "workColumn", WINDOW), 5, what="the column out again")
         _click(rig, "workFold")
         rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column folded by its own key")
+        for scale in (1.0, 1.2):
+            rig.probe("Config.appearance.fontScale = %s" % scale)
+            for w in (1500, 1260 if scale == 1.0 else 1480):
+                sized(rig, w, 900)
+                key, middle = box(rig, "workUnfold", WINDOW), box(rig, "deskPopKey", WINDOW)
+                rig.shot("desk-work-folded-%d-%s" % (w, scale))
+                assert key and middle and not overlap(key, middle), "%d px at %s: folded, with no key to bring it back: %r" % (w, scale, key)
+                assert key["x"] >= middle["x"] and key["x"] + key["w"] <= rig.probe(WINDOW + ".width") + 0.5, (key, middle)
+        rig.probe("Config.appearance.fontScale = 1.0")
+        sized(rig, 1500, 900)
+        # (nothing under way on the tab that only talks: no key for it)
+        rig.probe("%s.goToTab('chat')" % WINDOW)
+        rig.wait_for(lambda: not box(rig, "workUnfold", WINDOW) or None, 5, what="no such key on the chat tab")
+        rig.probe("%s.goToTab('code')" % WINDOW)
+        _click(rig, "workUnfold")
+        rig.wait_for(lambda: box(rig, "workColumn", WINDOW), 5, what="the column brought back by the strip's key")
+        assert not box(rig, "workUnfold", WINDOW), "the key is still there with the column out"
+        # a window with no room for the column has no key for it either
+        _click(rig, "workFold")
+        sized(rig, 1000, 900)
+        assert not box(rig, "workUnfold", WINDOW)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _tidy(rig)
