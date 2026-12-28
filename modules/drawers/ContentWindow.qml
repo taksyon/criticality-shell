@@ -439,7 +439,9 @@ PanelWindow {
     // click beside it puts only the card away, the next one the rest)
     // (and through the rest of a wheel stroke that put them away: see
     // WheelAway)
-    readonly property bool grabbing: wantsKeyboard || bay.held || wheelAway.swallowing
+    // (not while the assistant's window shuts for its plate: on Hyprland
+    // that would end the grab at once, Assistant.dock)
+    readonly property bool grabbing: (wantsKeyboard && !Assistant.docking) || bay.held || wheelAway.swallowing
     HyprlandFocusGrab {
         active: win.grabbing
         windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)

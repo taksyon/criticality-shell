@@ -783,13 +783,34 @@ Singleton {
     // plate on the screen in front of you comes out on the window's tab
     // with what was typed, and the window shuts. Where no plate can come
     // out (a fullscreen window there), the window stays.
+    // The window is let go first and the plate takes the keyboard after
+    // it (`docking`): the frame holds the keyboard by a focus grab, and as
+    // a window with the keyboard shuts, the last on its workspace,
+    // Hyprland looks for what is under the pointer now, finds nothing the
+    // grab has, and ends the grab as a click elsewhere does. The plate
+    // went away the moment it came, and the window with it.
     function dock(tab: string, text: string, others: var): void {
         handOver("plate", tab, text, others);
+        docking = Hypr.available;
         ShellState.assistantRequested(false, tab);
-        if (plateOut)
+        if (plateOut) {
             windowOpen = false;
-        else
+        } else {
             handover = null;
+            docking = false;
+        }
+    }
+    // from the plate's coming out till Hyprland has let the window go: no
+    // plate has the focus grab (modules/drawers/ContentWindow.qml)
+    property bool docking: false
+    readonly property bool undocked: docking && !windowOpen && Hypr.shellToplevel(windowTitle) === null
+    onUndockedChanged: if (undocked)
+        Qt.callLater(() => root.docking = false)
+    // (never without the keyboard for long, whatever Hyprland says)
+    Timer {
+        running: root.docking
+        interval: 600
+        onTriggered: root.docking = false
     }
 
     // what the assistant takes with it from one place to the other: {to:

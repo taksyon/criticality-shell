@@ -960,6 +960,29 @@ def check_pop_out_and_dock(rig):
         assert rows(rig, "code") == [] and rows(rig, "chat") == []
 
 
+def check_dock_takes_the_keyboard_once_the_window_is_gone(rig):
+    """Sent back onto the plate, the plate is out at once with what was
+    typed, and takes the focus grab only when Hyprland has let the window
+    go: a window that shuts under a grab, the last on its workspace, ends
+    it there as a click elsewhere does, which put the plate away. It does
+    not wait for good on a Hyprland that never says so."""
+    held = "[root.frame('').grabbing, Assistant.docking]"
+    for said in (True, False):
+        with scene(rig):
+            open_window(rig, "code")
+            typed(rig, "window", "carried back")
+            # (in one breath: read a moment later, the wait may be over)
+            now = rig.probe("(%s.popRequested(), [Assistant.plateOut?.tab, Assistant.windowOpen].concat(%s))" % (PANE % "window", held))
+            assert now == ["code", False, False, True], "the plate, the window, the grab and the wait: %r" % now
+            wait_pane(rig, "plate", tab="code", draft="carried back")
+            if said:
+                for address in rig._assistant_windows:
+                    rig.ctl("shut", address)
+                rig._assistant_windows = []
+            rig.wait_probe(held, [True, False], 5)
+            wait_pane(rig, "plate", tab="code", draft="carried back")
+
+
 def check_every_tabs_draft_goes_along(rig):
     """Sent to the window and back, the assistant takes the words not sent
     on the tabs not on show along too, each after what is typed on its tab
