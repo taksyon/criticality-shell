@@ -9,6 +9,8 @@ import qs.components
 // THE PENETRATIONS: each port and adapter of the machine, as the lines
 // through a containment wall are listed, and what it can do
 // (services/Hardware).
+//   - PORT MAP first: a drawing of the laptop with a line to each of its
+//     sockets and what is in it (PortMap, services/Ports).
 //   - The buses on the left: USB, USB-C, displays, audio, storage,
 //     cameras, network, power, PCI and the board, each with how many of
 //     its cards are live (something on it, or working) and a lamp lit
@@ -28,9 +30,11 @@ Item {
             Hardware.pane = null;
     }
 
-    // the bus picked, by its key ("usb", "typec", ...)
-    property string picked: "usb"
-    readonly property var group: Hardware.groups.find(g => g.key === picked) ?? Hardware.groups[0] ?? null
+    // the page picked: "map", the port map, or a bus by its key ("usb",
+    // "typec", ...)
+    property string picked: "map"
+    readonly property bool mapped: picked === "map"
+    readonly property var group: mapped ? null : Hardware.groups.find(g => g.key === picked) ?? Hardware.groups[0] ?? null
 
     // what comes back with the window after a restart (AppWindow.shows)
     function leaves(): var {
@@ -39,18 +43,16 @@ Item {
         };
     }
     function takes(c: var): void {
-        picked = String(c.picked ?? "");
+        picked = String(c.picked || "map");
     }
 
     function stateColour(s: string): color {
         return s === "warn" ? Colours.hazard : s === "live" ? Colours.coolant : Colours.label;
     }
     function step(by: int): void {
-        const gs = Hardware.groups;
-        if (gs.length === 0)
-            return;
-        const i = Math.max(0, gs.findIndex(g => g.key === pane.picked));
-        pane.picked = gs[(i + by + gs.length) % gs.length].key;
+        const keys = ["map"].concat(Hardware.groups.map(g => g.key));
+        const i = Math.max(0, keys.indexOf(pane.picked));
+        pane.picked = keys[(i + by + keys.length) % keys.length];
         cards.contentY = 0;
     }
 
@@ -146,6 +148,50 @@ Item {
                 width: busList.width
                 spacing: Tokens.t(5)
 
+                Item {
+                    readonly property bool chosen: pane.mapped
+
+                    objectName: "mapRow"
+                    width: buses.width
+                    height: Tokens.t(34)
+
+                    CutBox {
+                        anchors.fill: parent
+                        tr: Tokens.t(8)
+                        color: pane.mapped ? Colours.plate : "transparent"
+                        borderColor: pane.mapped ? Colours.ion : mapMouse.containsMouse ? Colours.label : Colours.plate
+                    }
+                    // amber until the ports' places are confirmed
+                    Rectangle {
+                        x: Tokens.t(10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Tokens.t(8)
+                        height: width
+                        radius: width / 2
+                        color: Ports.map.reads === 0 ? Colours.base : Ports.map.laptop && !Ports.map.calibrated ? Colours.hazard : Colours.coolant
+                        border.width: 1
+                        border.color: Colours.edgeStrong
+                    }
+                    Txt {
+                        x: Tokens.t(26)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "PORT MAP"
+                        color: pane.mapped ? Colours.ion : Colours.bright
+                        font.pixelSize: Tokens.font.small
+                        font.letterSpacing: Tokens.font.trackingWide
+                    }
+                    MouseArea {
+                        id: mapMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.play("tab");
+                            pane.picked = "map";
+                        }
+                    }
+                }
                 Txt {
                     text: "BUSES"
                     label: true
@@ -219,9 +265,18 @@ Item {
             }
         }
 
+        // ---- the port map ------------------------------------------------
+        Loader {
+            anchors.fill: cards
+            active: pane.mapped
+            sourceComponent: PortMap {}
+        }
+
         // ---- the cards ---------------------------------------------------
         Flickable {
             id: cards
+
+            visible: !pane.mapped
 
             readonly property int columns: Math.max(1, Math.floor((width + Tokens.t(12)) / Tokens.t(380)))
             readonly property real cardWidth: (width - Tokens.t(12) * (columns - 1)) / columns
@@ -381,7 +436,7 @@ Item {
         }
         Txt {
             anchors.centerIn: cards
-            visible: !pane.group || pane.group.cards.length === 0
+            visible: !pane.mapped && (!pane.group || pane.group.cards.length === 0)
             text: Hardware.surveying || Hardware.groups.length === 0 ? "SURVEYING…" : "NOTHING ON THIS BUS"
             label: true
             color: Colours.label

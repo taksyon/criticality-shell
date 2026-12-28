@@ -111,6 +111,9 @@ ShellRoot {
         ChargeLimit.available;
         // and the power switches `ipc call power`
         PowerSwitches.hasUsb;
+        // the port map answers `ipc call ports` from the start (it reads
+        // nothing until the hardware window opens)
+        Ports.wanted;
         // the mimic panel's shortcut and the wake alarms' timer from the start
         Mimic.open;
         WakeAlarms.alarms;

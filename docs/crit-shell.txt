@@ -370,6 +370,14 @@ COMMANDS
                                 directory ("" as it was)
     hardware toggle|open|close  the penetrations: each port and adapter
                                 of the machine and what it can do
+    ports dump                  the machine's ports as the kernel, the
+                                firmware and the layouts give them, as
+                                text
+    ports calibrate             open the port map and start placing the
+                                ports
+    ports exportTo <path>       write the calibrated layout to a file or
+                                a directory (a whole path), to share
+                                with others who have this model
     sysmon toggle               the parameter display: the system
                                 monitor, a tab a kind of hardware
     sysmon open <tab>           open it on a tab: overview, cpu, memory,

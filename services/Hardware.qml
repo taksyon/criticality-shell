@@ -10,6 +10,7 @@ import Quickshell.Io
 // it from sysfs, without root, and says it as JSON. It is read when the
 // window opens, on REFRESH, and when udev sees a device come or go while
 // the window is open; never on a timer, and nothing runs while it is shut.
+// (The window's first page, the port map, is services/Ports'.)
 //   crit-shell ipc call hardware toggle | open | close
 Singleton {
     id: root

@@ -94,6 +94,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Players.qml`: Media players (MPRIS)
 - `playlists.py`: The tape deck's playlists: what a music player offers, and playing one
 - `Polkit.qml`: The polkit authentication agent: when a program asks the system for something it needs a password for (mounting a disk, pkexec, a printer ...
+- `Ports.qml`: The port map of the penetrations window: the machine's own sockets, where each is on its case and what is plugged into it ...
 - `PowerMode.qml`: The power mode, where two things keep one: the power-profiles daemon (what the power supply panel's keys set), and the laptop's firmware (the ACPI ...
 - `PowerSwitches.qml`: The power supply panel's ALWAYS-ON USB and TURBO switches
 - `Procedures.qml`: PROCEDURES: the text editor (modules/editor)
@@ -454,6 +455,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `HardwarePane.qml`: THE PENETRATIONS: each port and adapter of the machine, as the lines through a containment wall are listed, and what it can do (services/Hardware)
 - `HardwareWindow.qml`: THE PENETRATIONS in a window of their own (HardwarePane.qml is what it shows): each port of the machine and what it can do
+- `PortDiagram.qml`: A laptop seen from above, open, its hinge at the top, with a line from each of its ports to a label beside it
+- `PortMap.qml`: THE PORT MAP, the penetrations' first page: a laptop with a line to each of its ports, and what is plugged into each (services/Ports)
+- `PortRow.qml`: One port as a line of a list: its kind, its name, what is in it, and whatever keys it is given at the right
+- `PortTries.qml`: What to plug in while the ports are being placed: a line for each kind of port the machine seems to have
+- `PortWizard.qml`: The calibration of the port map, a step at a time: everything out, something into any port, where that port is, out again, the next, and a look at ...
 
 ### modules/idle
 
@@ -769,10 +775,12 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `hexcell.h`: One hexagonal fuel assembly, as drawn in the reactor core: a filled hex, an optional border ring and an optional inner hex, with a bloom
 - `hovertidy.h`: What a language server says of a word, made ready for the editor's hover card: every server lays its answer out in its own way (clangd puts the ...
 - `inputmethod.h`: The on-screen keyboard's link to the compositor
+- `jackwatch.h`: The sound cards' jack controls ("Headphone Jack"), each on or off, from ALSA's control interface: every card there is, by its events and never by a ...
 - `journalmodel.h`: The sequence of events: the journal's lines as `journalctl -o json` says them, one JSON object a line fed in by QML (services/Journal.qml runs the ...
 - `keyinfo.h`: Names for what a key event carries, for the key interrogator (the tool rack): QML gets the numbers, not what they are called
 - `languageclient.h`: One language server: its process, the JSON-RPC between us, and its life
 - `languagepool.h`: The text editor's language servers and formatters: which command serves which language, which project folder a file belongs to, and one running ...
+- `laptopports.h`: The machine's own sockets, one row each: what kind it is, where on the case, and what is plugged into it now (modules/hardware/PortMap.qml)
 - `lastcall.h`: The last call before the shell goes: said once, on the main thread, with every window and service still there, so that what waits on a timer is ...
 - `launchermodel.h`: The launcher's rows (modules/launcher/Launcher.qml), in the order shown: what QML works out first (a sum or a conversion), the apps the line finds in ...
 - `lazypainted.h`: A painted item that only paints while it can be seen
@@ -792,6 +800,10 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `picturebudget.h`: The pictures one document may draw, shared by the MarkdownInk of each of its paragraphs (components/Markdown.qml makes one per page): 64 files read ...
 - `plainfile.h`: Reading a file the editor was pointed at, on the GUI thread, without trusting what the file says it is
 - `plantmonitor.h`: System instrumentation for the "core monitor": CPU load, memory, CPU temperature, load average and uptime, read straight from /proc and /sys on a ...
+- `portcalibration.h`: Going round the machine to find where its sockets are: something is plugged into each in turn, the kernel says which port that was, and the user ...
+- `portlayout.h`: one socket of a layout
+- `portresolve.h`: something the kernel has that can't be told to be, or be part of, a socket
+- `portscan.h`: where the firmware says a port is (ACPI _PLD, physical_location/)
 - `powermeter.h`: How much power the machine is drawing, in watts, from whatever it will tell an ordinary user: battery a discharging battery's power_now (or current x ...
 - `procmonitor.h`: The busiest processes, for the fuel channel panel: what `top` shows, read from /proc on a timer, only while `running`
 - `pythondocs.h`: What the Python that is installed says of a name of its own standard library ("math.pi", "builtins.len"), for the editor's hover card
@@ -1144,6 +1156,7 @@ function. Where each target is handled:
 - `services/Perimeter.qml`: perimeter
 - `services/Players.qml`: media
 - `services/Polkit.qml`: polkit
+- `services/Ports.qml`: ports
 - `services/PowerSwitches.qml`: power
 - `services/Procedures.qml`: editor
 - `services/Processes.qml`: processes
