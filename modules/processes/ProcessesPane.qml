@@ -494,7 +494,7 @@ Item {
             }
 
             Txt {
-                text: "POWER" + (root.picked ? " · " + root.picked.cpu.toFixed(1) + "%" : "")
+                text: "POWER" + (root.picked ? " · " + Processes.pickedCpu.toFixed(1) + "%" : "")
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
@@ -511,13 +511,14 @@ Item {
                 penColor: Colours.lit(Colours.sky)
                 gridColor: Colours.displayGrid
                 gridRows: 2
-                gridColumns: 9
+                // (ten seconds each)
+                gridColumns: 6
                 backgroundColor: Colours.display
                 borderColor: Colours.displayEdge
                 lineWidth: 1
             }
             Txt {
-                text: "MASS" + (root.picked ? " · " + Processes.bytes(root.picked.mem) : "")
+                text: "MASS" + (root.picked ? " · " + Processes.bytes(Processes.pickedMem) : "")
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
@@ -534,7 +535,8 @@ Item {
                 penColor: Colours.lit(Colours.mauve)
                 gridColor: Colours.displayGrid
                 gridRows: 2
-                gridColumns: 9
+                // (ten seconds each)
+                gridColumns: 6
                 backgroundColor: Colours.display
                 borderColor: Colours.displayEdge
                 lineWidth: 1

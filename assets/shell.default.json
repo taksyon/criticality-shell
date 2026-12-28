@@ -442,7 +442,7 @@
         }
     },
     "sysmon": {
-        "interval": 1000,
+        "interval": 500,
         "span": 120
     },
     "netmon": {

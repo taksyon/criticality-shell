@@ -86,6 +86,9 @@ QString displayName(const QString &comm, const QByteArray &cmdline)
     return name;
 }
 
+// how often the watched process is read, ms
+constexpr int kWatchMs = 250;
+
 struct Row {
     qint64 pid;
     Stat stat;
@@ -100,7 +103,57 @@ ProcessMonitor::ProcessMonitor(QObject *parent)
 {
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &ProcessMonitor::refresh);
+    m_watch.setInterval(kWatchMs);
+    connect(&m_watch, &QTimer::timeout, this, &ProcessMonitor::readWatched);
     m_clock.start();
+}
+
+void ProcessMonitor::setWatched(qint64 pid)
+{
+    pid = pid > 0 ? pid : -1;
+    if (pid == m_watched)
+        return;
+    m_watched = pid;
+    m_watchedStart = 0;
+    Q_EMIT watchedChanged();
+    watchAgain();
+}
+
+// from nothing: at a new process, and after a time not running (a rate over
+// that would be of the whole time away)
+void ProcessMonitor::watchAgain()
+{
+    m_readings.clear();
+    if (m_watched < 0 || !m_timer.isActive()) {
+        m_watch.stop();
+        return;
+    }
+    m_watch.start();
+    readWatched();
+}
+
+void ProcessMonitor::readWatched()
+{
+    static const double hz = double(::sysconf(_SC_CLK_TCK));
+    static const double page = double(::sysconf(_SC_PAGESIZE));
+
+    const Stat s = readStat(m_watched);
+    // gone, or its number taken by another since
+    if (!s.ok || (m_watchedStart != 0 && s.start != m_watchedStart)) {
+        m_watch.stop();
+        return;
+    }
+    m_watchedStart = s.start;
+    const qint64 now = m_clock.elapsed();
+    m_readings.append(Reading{now, s.ticks});
+    // (one from just over a second ago is kept, to reckon from)
+    while (m_readings.size() > 2 && now - m_readings.at(1).ms >= 1000)
+        m_readings.removeFirst();
+    const Reading &from = m_readings.first();
+    if (now <= from.ms)
+        return;
+    const double cpu = double(s.ticks - std::min(s.ticks, from.ticks)) / hz / (double(now - from.ms) / 1000.0);
+    Q_EMIT watchedRead(cpu * 100, double(s.rssPages) * page);
 }
 
 void ProcessMonitor::setRunning(bool running)
@@ -130,6 +183,7 @@ void ProcessMonitor::setRunning(bool running)
     } else {
         m_timer.stop();
     }
+    watchAgain();
     Q_EMIT runningChanged();
 }
 

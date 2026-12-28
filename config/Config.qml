@@ -1966,8 +1966,8 @@ Singleton {
                 // 60000). The other tabs are read every ten seconds
                 // meanwhile, for their charts; nothing is read while the
                 // window is shut, out of sight or paused. The window's RATE
-                // key steps it through 500, 1000, 2000 and 5000.
-                property int interval: 1000
+                // key steps it through 250, 500, 1000, 2000 and 5000.
+                property int interval: 500
                 // Seconds the charts go back (10 to 3600). The window's SPAN
                 // key steps it through 1, 2, 5, 15 and 30 minutes.
                 property int span: 120

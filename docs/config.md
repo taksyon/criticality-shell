@@ -614,7 +614,7 @@ the [manual](manual.md#parameter-display-the-system-monitor).
 <!-- keys sysmon -->
 | Key | Default | What it does |
 |---|---|---|
-| `interval` | `1000` | Milliseconds between reads of the tab on show (250 to 60000). The other tabs are read every ten seconds meanwhile, for their charts; nothing is read while the window is shut, out of sight or paused. The window's RATE key steps it through 500, 1000, 2000 and 5000. |
+| `interval` | `500` | Milliseconds between reads of the tab on show (250 to 60000). The other tabs are read every ten seconds meanwhile, for their charts; nothing is read while the window is shut, out of sight or paused. The window's RATE key steps it through 250, 500, 1000, 2000 and 5000. |
 | `span` | `120` | Seconds the charts go back (10 to 3600). The window's SPAN key steps it through 1, 2, 5, 15 and 30 minutes. |
 
 <!-- /keys -->

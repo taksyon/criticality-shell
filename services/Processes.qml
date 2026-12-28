@@ -13,8 +13,8 @@ import qs.config
 // (`viewers`), every `interval` ms. CPU is worked out from the ticks between two reads (100% a whole
 // core, as top counts it); memory is the resident set.
 //
-// The one picked keeps a history (its CPU and memory, a sample a read) for
-// as long as it stays picked. Any signal can be sent to the user's own
+// The one picked is read by itself four times a second and keeps a history
+// (its CPU and memory over the last minute) for as long as it stays picked. Any signal can be sent to the user's own
 // processes with kill(1); not to anyone else's, and not to the shell.
 //   crit-shell ipc call processes toggle | open | close
 Singleton {
@@ -33,12 +33,15 @@ Singleton {
     readonly property int total: list.length
     property var byPid: ({})
 
-    // the picked one and its history (newest last)
+    // the picked one, its last reading and its history (newest last)
     property int picked: -1
     readonly property var pickedProc: byPid[picked] ?? null
+    property real pickedCpu: 0
+    property real pickedMem: 0
     property var cpuHistory: []
     property var memHistory: []
-    readonly property int historyLength: 90
+    // (a minute of them)
+    readonly property int historyLength: 240
     // its command line, read once when it is picked
     property string pickedCommand: ""
 
@@ -61,10 +64,8 @@ Singleton {
         pickedCommand = "";
         if (pid > 0) {
             const p = byPid[pid];
-            if (p) {
-                cpuHistory = [p.cpu];
-                memHistory = [p.mem];
-            }
+            pickedCpu = p?.cpu ?? 0;
+            pickedMem = p?.mem ?? 0;
             readCmdline(pid);
         }
     }
@@ -112,14 +113,6 @@ Singleton {
             map[p.pid] = p;
         byPid = map;
         list = rows;
-
-        if (picked > 0) {
-            const p = map[picked];
-            if (p) {
-                cpuHistory = cpuHistory.concat([p.cpu]).slice(-historyLength);
-                memHistory = memHistory.concat([p.mem]).slice(-historyLength);
-            }
-        }
     }
 
     // read in C++ (plugin ProcessMonitor), only while a pane is on screen
@@ -130,8 +123,15 @@ Singleton {
         everything: true
         running: root.listeners > 0 && root.viewers > 0 && Idle.watched
         interval: Math.max(1000, root.interval)
+        watched: root.picked
         onUpdated: if (root.listeners > 0)
             root.take(channels)
+        onWatchedRead: (cpu, mem) => {
+            root.pickedCpu = cpu;
+            root.pickedMem = mem;
+            root.cpuHistory = root.cpuHistory.concat([cpu]).slice(-root.historyLength);
+            root.memHistory = root.memHistory.concat([mem]).slice(-root.historyLength);
+        }
     }
 
     // the shell's own pid, the one process not to signal: read once

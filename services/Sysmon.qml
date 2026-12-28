@@ -127,7 +127,7 @@ Singleton {
     }
 
     // the rates and spans the keys step through (the settings take any)
-    readonly property var rates: [500, 1000, 2000, 5000]
+    readonly property var rates: [250, 500, 1000, 2000, 5000]
     readonly property var spans: [60, 120, 300, 900, 1800]
     function after(list: var, now: real): real {
         return list.find(v => v > now) ?? list[0];

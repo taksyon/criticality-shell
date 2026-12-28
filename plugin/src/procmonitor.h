@@ -22,6 +22,14 @@
 //             (services/Processes.qml) takes them: { pid, ppid, name, state,
 //             cpu, mem, uid, own }, `cpu` in per cent of a core, the kernel's comm for the name and
 //             no command line read. `limit` and `sortBy` are then not used.
+//   watched   one process read by itself four times a second while
+//             `running`, for a chart that moves smoothly: its one stat file,
+//             so it costs next to nothing beside a read of them all. Each
+//             reading comes as watchedRead(cpu, mem): `cpu` in per cent of a
+//             core over the second gone by (the kernel counts in
+//             hundredths of a second: a quarter of one alone would go up
+//             and down in steps of four per cent), `mem` resident bytes.
+//             None come for a process that is gone.
 //
 // A process's CPU is the change in its utime + stime between two samples,
 // so the first sample after `running` goes true reads 0 for everything; a
@@ -37,6 +45,7 @@ class ProcessMonitor : public QObject
     Q_PROPERTY(bool everything READ everything WRITE setEverything NOTIFY everythingChanged)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY updated)
     Q_PROPERTY(int total READ total NOTIFY updated)
+    Q_PROPERTY(qint64 watched READ watched WRITE setWatched NOTIFY watchedChanged)
 
 public:
     explicit ProcessMonitor(QObject *parent = nullptr);
@@ -56,6 +65,9 @@ public:
     QVariantList channels() const { return m_channels; }
     int total() const { return m_total; }
 
+    qint64 watched() const { return m_watched; }
+    void setWatched(qint64 pid);
+
     // sample now, without waiting for the timer
     Q_INVOKABLE void refresh();
     // SIGTERM (or SIGKILL with `force`) to one of the user's own processes.
@@ -70,8 +82,13 @@ Q_SIGNALS:
     void sortByChanged();
     void everythingChanged();
     void updated();
+    void watchedChanged();
+    void watchedRead(double cpu, double mem);
 
 private:
+    void watchAgain();
+    void readWatched();
+
     struct Seen {
         quint64 ticks = 0;
         quint64 start = 0;
@@ -86,4 +103,14 @@ private:
     QHash<qint64, Seen> m_seen;
     QVariantList m_channels;
     int m_total = 0;
+
+    struct Reading {
+        qint64 ms = 0;
+        quint64 ticks = 0;
+    };
+    qint64 m_watched = -1;
+    quint64 m_watchedStart = 0;
+    QTimer m_watch;
+    // the readings of the last second, oldest first
+    QList<Reading> m_readings;
 };
