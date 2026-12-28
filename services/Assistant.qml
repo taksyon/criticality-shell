@@ -1597,8 +1597,23 @@ Singleton {
         // the mode before the one claude was asked for last
         property string modeWas: ""
         function setMode(m: string): void {
-            if (!(m in root.modes) || m === mode)
+            if (!(m in root.modes))
                 return;
+            // (the same again: a claude that is up may have left it since,
+            // as the plan mode is left by a plan agreed to. No switch to
+            // say, and its answer is nobody's)
+            if (m === mode) {
+                if (listening)
+                    proc.say({
+                        type: "control_request",
+                        request_id: "again-" + Date.now(),
+                        request: {
+                            subtype: "set_permission_mode",
+                            mode: root.modes[m]
+                        }
+                    });
+                return;
+            }
             modeWas = mode;
             mode = m;
             order("mode", m, {

@@ -107,6 +107,11 @@ def check_a_turn_under_way_changes_over(rig):
         rig.wait_probe(NOTES, want, 5)
         assert _orders(rig)[n:] == [{"subtype": "set_model", "model": "haiku"}, {"subtype": "set_permission_mode", "mode": "plan"},
                                     {"subtype": "apply_flag_settings", "settings": {"ultracode": True}}], _orders(rig)[n:]
+        # the mode it is in, picked again: asked of claude, which may have
+        # left it, and nothing said
+        rig.probe("%s.setMode('plan')" % CODE)
+        rig.wait_for(lambda: len(_orders(rig)) == n + 4 or None, 5, what="the mode asked for again")
+        assert _orders(rig)[-1] == {"subtype": "set_permission_mode", "mode": "plan"}, _orders(rig)[-1]
         rig.wait_probe("%s.idle" % CODE, True, 15)
         rows = rig.probe("(function(l) { const o = []; for (let i = 0; i < l.count; i++) o.push(l.get(i).role); return [o, l.get(l.count - 1).body]; })(%s.log)" % CODE)
         assert rows == [["you", "note", "note", "note", "claude"], "Slow reply to: slow one"], rows
