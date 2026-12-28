@@ -42,6 +42,9 @@ Item {
                 count("edit", "edited 1 file", "edited %n files", c.body);
             else if (t === "Write")
                 count("write", "wrote 1 file", "wrote %n files", c.body);
+            else if (t === "Delete")
+                // (Codex's: Claude Code has no tool for it)
+                count("delete", "deleted 1 file", "deleted %n files", c.body);
             else if (t === "Bash" || t === "BashOutput" || t === "KillShell")
                 count("bash", "ran 1 command", "ran %n commands");
             else if (t === "Grep" || t === "Glob")

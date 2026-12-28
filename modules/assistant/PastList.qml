@@ -61,7 +61,7 @@ Item {
                 title: Assistant.rowTitle(a),
                 at: a.at,
                 outside: !!a.outside,
-                where: (a.outside ? past.pane.whereHad(a.where) : past.talk.tools ? Assistant.channel(a.tab || "code").title : "") + (past.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "")
+                where: (a.outside ? past.pane.whereHad(a.where) : Assistant.rowTab(a, past.talk.tools)) + (past.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "")
             });
         }
         return out;

@@ -714,6 +714,9 @@ The fake Hyprland and the stand-ins:
   gets a slow reply, a tool request or an error; `steps`, `agents`,
   `chain`, `big`, `spawn`, `asks`, `flood`, `stream`, `where`, `idle`,
   `deaf` and `exit` are other turns, listed at the top of that file).
+- `rig.codex_calls()`: what the fake `codex` was sent by the shell's own
+  bridge, services/assistant-codex.py (`fake_codex.py`: its turns, listed
+  at the top of that file, go by the prompt's first word too).
 - `rig.stub_calls(cmd=None)`: the calls of the stand-in commands.
   A user unit named on a line of `active-units` in the rig's dir is one
   `systemctl is-active` says runs (the rig's shell has no user manager);
@@ -879,7 +882,8 @@ user, and must not reach it.
   `nixos-rebuild`, `home-manager`: the update panel's REBUILD and the plant
   room's keys) are stand-ins on the rig's PATH (the names in `RULES` of
   `stub.py`). A call that only reads is passed on to the real command;
-  the rest are logged and end there. `claude` is `fake_claude.py`.
+  the rest are logged and end there. `claude` is `fake_claude.py`,
+  `codex` is `fake_codex.py`.
   Anything else on PATH is the real program.
 - No key to a locked rig. The lock screen's passkey is the one thing in
   a rig that reaches the real account: it goes to PAM (`pam_unix`),

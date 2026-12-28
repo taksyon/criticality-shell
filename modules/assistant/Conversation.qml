@@ -15,6 +15,11 @@ Item {
 
     required property PaneState pane
     readonly property alias view: view
+    readonly property string engine: listBox.pane.talk.engine
+    readonly property bool installed: Assistant.installedOf(listBox.engine)
+    // the server of the open model did not answer when it was asked (a
+    // message is sent all the same: it may be up by now)
+    readonly property bool down: listBox.engine === "local" && !Assistant.localUp
 
     // the column held while the window is resized, and the words as
     // they were fading into them laid out again
@@ -116,7 +121,7 @@ Item {
 
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: !listBox.pane.ready ? "link_off" : listBox.pane.talk.tools ? "terminal" : "forum"
+            text: !listBox.pane.ready || listBox.down ? "link_off" : listBox.pane.talk.tools ? "terminal" : "forum"
             size: 40
             color: Colours.surface2
         }
@@ -124,7 +129,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: !Assistant.installed ? "CLAUDE CODE IS NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : listBox.pane.talk.title
+            text: !listBox.installed ? (listBox.engine === "codex" ? "CODEX IS NOT INSTALLED" : "CLAUDE CODE IS NOT INSTALLED") : !listBox.pane.ready ? "NOT SIGNED IN" : listBox.down ? "NO OPEN MODEL TO TALK TO" : listBox.pane.talk.title
             label: true
             font.pixelSize: Tokens.font.small
             color: Colours.engraving
@@ -137,7 +142,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: !Assistant.installed ? `no "${Assistant.command}" command was found` : !Assistant.signedIn ? `run "${Assistant.command} auth login" in a terminal` : listBox.pane.talk.tools ? "reads files and runs commands in " + Assistant.tilde(listBox.pane.talk.directory) + ", and asks first" + (listBox.pane.talk.sharing.length > 0 ? "; " + listBox.pane.talk.sharing.map(c => c.title).join(", ") + (listBox.pane.talk.sharing.length === 1 ? " works" : " work") + (listBox.pane.talk.sharesFolder ? " there too" : " in the same repository too") : "") : "no files, no commands: only talk"
+            text: !listBox.installed ? (listBox.engine === "local" ? "an open model is run through it: " : "") + `no "${Assistant.commandOf(listBox.engine)}" command was found` : !listBox.pane.ready ? (listBox.engine === "codex" ? `run "${Assistant.codexCommand} login" in a terminal` : `run "${Assistant.command} auth login" in a terminal`) : listBox.down ? Assistant.localWhy + ". Start one there (llama-server, Ollama, LM Studio, vLLM), or give its address in the settings (Assistant, Open model's server)" : listBox.pane.talk.tools ? "reads files and runs commands in " + Assistant.tilde(listBox.pane.talk.directory) + ", and asks first" + (listBox.pane.talk.sharing.length > 0 ? "; " + listBox.pane.talk.sharing.map(c => c.title).join(", ") + (listBox.pane.talk.sharing.length === 1 ? " works" : " work") + (listBox.pane.talk.sharesFolder ? " there too" : " in the same repository too") : "") : "no files, no commands: only talk"
             label: true
             font.capitalization: Font.MixedCase
             font.pixelSize: Tokens.font.tiny

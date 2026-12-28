@@ -45,21 +45,22 @@ Item {
             {
                 page: "commands",
                 label: "commands",
-                enabled: talk.tools
+                enabled: talk.hasCommands
             },
             {
                 page: "agents",
                 label: running > 0 ? "agents " + running : "agents",
-                enabled: talk.tools,
+                enabled: talk.hasAgents,
                 hue: running > 0 ? Colours.hazard : undefined
             },
             {
                 page: "model",
-                label: "model · " + (lowMenu.pane.ultraOn ? "ultra " : "") + (talk.model || "default")
+                label: "model · " + (lowMenu.pane.ultraOn ? "ultra " : "") + (talk.modelName || "default")
             },
             {
                 page: "effort",
-                label: "effort · " + (talk.effort || "default")
+                label: "effort · " + (talk.effort || "default"),
+                enabled: talk.efforts.length > 1
             },
             {
                 page: "mode",
@@ -137,7 +138,7 @@ Item {
             return;
         }
         view.contentY = 0;
-        const at = entries.findIndex(it => first ? back !== "" && it.page === back : !it.head && it.lit);
+        const at = entries.findIndex(it => first ? back !== "" && it.page === back : !it.head && it.lit && !it.aside);
         current = usable(at) ? at : -1;
         if (current < 0)
             step(1);

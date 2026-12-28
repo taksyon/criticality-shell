@@ -3,10 +3,10 @@ import QtQuick
 import qs.config
 import qs.services
 
-// What the assistant's bank has to choose from (the model, the effort, the
-// permission mode, the slash commands) and what taking one does: the rows
-// of the menu that rises from a key (BankMenu), and the keys of a page of
-// the low pane's menu (LowMenu).
+// What the assistant's bank has to choose from (who answers and the model,
+// the effort, the permission mode, the slash commands) and what taking one
+// does: the rows of the menu that rises from a key (BankMenu), and the keys
+// of a page of the low pane's menu (LowMenu).
 QtObject {
     id: options
 
@@ -32,14 +32,42 @@ QtObject {
             detail: "plans, changes nothing"
         }
     ]
-    readonly property var efforts: Assistant.efforts.map(e => ({
+    // Who answers on the tab. Another begins a new conversation (Assistant's
+    // Channel.setEngine), and only once the one on it is not at work. (`lit`
+    // for its lamp, but the keyboard begins at the model: `aside`.)
+    function engines(): var {
+        const talk = options.pane.talk;
+        const idle = talk.idle, begun = talk.talkEngine !== "";
+        return Assistant.engines.map(e => {
+            const on = talk.engine === e;
+            const about = ({
+                    claude: "by Claude Code",
+                    codex: "OpenAI's models",
+                    local: "on your own server"
+                })[e];
+            return {
+                label: ({
+                        claude: "Claude",
+                        codex: "Codex",
+                        local: "Open model"
+                    })[e],
+                detail: on ? about : !idle ? "once this one is done" : begun ? "in a new conversation" : about,
+                lit: on,
+                aside: true,
+                enabled: on || idle,
+                engine: e
+            };
+        });
+    }
+    // (none for an open model, but for the default)
+    readonly property var efforts: options.pane.talk.efforts.map(e => ({
                 label: e === "" ? "default" : e,
                 lit: options.pane.talk.effort === e,
                 effort: e
             }))
-    readonly property var models: Assistant.models.map(m => ({
+    readonly property var models: options.pane.talk.models.map(m => ({
                 label: m === "" ? "default" : m,
-                detail: m === "" ? ((options.pane.talk.tools ? Config.assistant.codeModel : Config.assistant.model) || "the CLI's own") : "",
+                detail: m === "" ? (options.pane.talk.setModelName(options.pane.talk.engine) || Assistant.modelUnnamed(options.pane.talk.engine)) : "",
                 lit: options.pane.talk.pickModel === m,
                 model: m
             }))
@@ -74,7 +102,7 @@ QtObject {
     function itemsOf(menu: string): var {
         switch (menu) {
         case "model":
-            return models.concat(effortApart ? [] : [headed("EFFORT")].concat(efforts), [headed("ULTRACODE")], ultracode);
+            return [headed("ENGINE")].concat(engines(), [headed("MODEL")], models, effortApart || efforts.length < 2 ? [] : [headed("EFFORT")].concat(efforts), options.pane.talk.engine === "claude" ? [headed("ULTRACODE")].concat(ultracode) : []);
         case "effort":
             return efforts;
         case "mode":
@@ -110,6 +138,8 @@ QtObject {
             options.pane.entry.cursorPosition = options.pane.entry.length;
         } else if (it.mode !== undefined) {
             talk.setMode(it.mode);
+        } else if (it.engine !== undefined) {
+            options.pane.pickEngine(it.engine);
         } else if (it.ultra !== undefined) {
             options.pane.ultra(it.ultra);
         } else if (it.model !== undefined) {

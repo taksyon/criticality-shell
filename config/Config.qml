@@ -1520,27 +1520,68 @@ Singleton {
                 // it stays this wide, in the middle. `0` is as wide as there
                 // is room.
                 property int measure: 760
-                // The Claude Code CLI: a name on `PATH`, or a path.
+                // Who answers on the talking tab: `"claude"` (Claude, through the
+                // Claude Code CLI and the account it is signed in to),
+                // `"codex"` (OpenAI's models, through the Codex CLI and its
+                // sign-in) or `"local"` (an open model on a server of your
+                // own, `localUrl`). A tab can pick another in its model menu,
+                // or with `/engine`. A conversation stays with the one it was
+                // begun with: a change here is for the next one. Anything
+                // else is `"claude"`.
+                property string engine: "claude"
+                // The same, for the tabs that read files and run commands.
+                property string codeEngine: "claude"
+                // The Claude Code CLI: a name on `PATH`, or a path. An open
+                // model (`"local"`) is run through it too.
                 property string command: "claude"
-                // The model on the CLAUDE tab: `"sonnet"`, `"opus"`, `"haiku"`
-                // or a model's full name. Empty leaves it to the CLI.
+                // Claude's model on the talking tab: `"sonnet"`, `"opus"`,
+                // `"haiku"` or a model's full name. Empty leaves it to the CLI.
                 property string model: ""
                 // The same, for the CLAUDE CODE tabs.
                 property string codeModel: ""
-                // The model that names a conversation once it is put away (a
-                // new conversation begun, or a past one taken back): a few
-                // words on what it was about, in place of its first message,
-                // in the list of past conversations. One short turn on your
-                // account, with no tools. `""` keeps the first message as the
-                // name.
+                // The model that names a conversation with Claude once it is
+                // put away (a new conversation begun, or a past one taken
+                // back): a few words on what it was about, in place of its
+                // first message, in the list of past conversations. One short
+                // turn on your account, with no tools. `""` keeps the first
+                // message as the name. One with an open model is named by that
+                // model, never by Claude (`""`: not at all), and one with Codex
+                // keeps its first message.
                 property string nameModel: "haiku"
                 // How many of the conversations Claude Code keeps itself (a
                 // transcript each in `~/.claude/projects`: one had in a
                 // terminal, or on another machine whose `~/.claude` is synced
                 // here) the history lists beside those the panel put away,
-                // the newest first. Looked for only while the history is on
-                // show, and never written to. `0`: only the panel's own.
+                // the newest first, on a tab with Claude. Looked for only
+                // while the history is on show, and never written to. `0`:
+                // only the panel's own.
                 property int outsideSessions: 40
+                // The Codex CLI: a name on `PATH`, or a path. Sign in to it with
+                // `codex login` in a terminal.
+                property string codexCommand: "codex"
+                // Codex's model on the talking tab, as its model menu names it.
+                // Empty is Codex's own.
+                property string codexModel: ""
+                // The same, for the tabs with tools.
+                property string codexCodeModel: ""
+                // Where the server of an open model answers: any that speaks
+                // Anthropic's `/v1/messages` (llama-server, Ollama, LM Studio,
+                // vLLM).
+                property string localUrl: "http://127.0.0.1:8080" // services/assistant-local.py
+                // Its model on the talking tab, as the server lists it. Empty is
+                // the first it lists.
+                property string localModel: ""
+                // The same, for the tabs with tools.
+                property string localCodeModel: ""
+                // A file with the server's key in it, for a server that wants
+                // one. The file's path and not the key: this file is often in a
+                // repository others can read.
+                property string localKeyFile: ""
+                // The tools an open model has on a tab with tools, by Claude
+                // Code's names for them. All of them are a prompt of about
+                // 13,000 tokens, more than many a local model has room for;
+                // these six are about 5,000. `[]` for all of them.
+                property list<string> localTools: ["Bash", "Read", "Edit", "Write", "Glob", "Grep"]
                 // Where CLAUDE CODE works: files in it are read without asking,
                 // anything outside it is asked about. `~` is the home
                 // directory. A code tab given a folder of its own on the

@@ -9,7 +9,7 @@ import qs.components
 import qs.modules.settings
 
 // The side question's card (/btw): what was asked beside the conversation
-// and Claude's answer, over the foot of the conversation, which goes on
+// and the answer, over the foot of the conversation, which goes on
 // under it. Nothing waits on it: typing, scrolling and the turn under way
 // carry on. Another /btw while it is up asks on; Escape or its cross puts
 // it away, and /btw alone brings it back. (What is asked: AsideTalk.)
@@ -190,7 +190,7 @@ Item {
             Txt {
                 width: parent.width
                 visible: card.aside.asked.length === 0
-                text: "Type /btw and a question: Claude answers it here, and the conversation goes on without it."
+                text: card.aside.has ? "Type /btw and a question: " + Assistant.engineCalled(card.pane.talk.engine, true) + " answers it here, and the conversation goes on without it." : "Not to be had with Codex: it has no way to be asked beside its conversation."
                 wrapMode: Text.Wrap
                 color: Colours.text
                 font.pixelSize: Tokens.font.small
@@ -259,7 +259,7 @@ Item {
         y: parent.height - card.pad - height
         width: parent.width - card.pad * 2
         elide: Text.ElideRight
-        text: "NOT IN THE CONVERSATION · /BTW ASKS MORE"
+        text: "NOT IN THE CONVERSATION" + (card.aside.has ? " · /BTW ASKS MORE" : "")
         label: true
         color: Colours.engraving
         font.pixelSize: Tokens.font.tiny

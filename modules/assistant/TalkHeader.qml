@@ -85,7 +85,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         // (on show while there is a figure at all, so that the clock of the
         // figures runs until the last of them is out of date)
-        visible: !header.pane.desk && its.any
+        visible: !header.pane.desk && its.any && header.pane.talk.engine === "claude"
         spacing: Tokens.s(5)
 
         Txt {

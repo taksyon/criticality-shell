@@ -155,7 +155,8 @@ COMMANDS
     assistant tab <key>         the plate on a tab open, by its key:
                                 chat, code, codeb ... codee
     assistant tabs              the tabs open, a line each: key, name,
-                                what it is doing, a code tab's folder
+                                what it is doing, a code tab's folder,
+                                who answers where that is not claude
     assistant newTab            another Claude Code tab (five at most),
                                 with the plate out on it; says its key
     assistant closeTab <key>    close a Claude Code tab while it is
@@ -167,6 +168,12 @@ COMMANDS
                                 from its next message ("" for
                                 assistant.directory); says set (and
                                 which tabs work there too) or why not
+    assistant engine <key> <name>
+                                who answers on that tab: claude, codex
+                                or local (an open model); another than
+                                the one on it begins a new conversation,
+                                the one there put away; says set or why
+                                not
     assistant rename <key> <name>
                                 a name of your own for a Claude Code
                                 tab, in place of CLAUDE CODE n ("" for

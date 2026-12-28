@@ -1119,6 +1119,10 @@ class Rig:
         # the fake claude
         shutil.copy2(os.path.join(HERE, "fake_claude.py"), os.path.join(self.dir, "fake_claude.py"))
         self._script(os.path.join(self.bin_dir, "claude"), '#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (py, os.path.join(self.dir, "fake_claude.py")))
+        # and the fake codex, beside it: a tab whose engine is codex runs it
+        # behind services/assistant-codex.py
+        shutil.copy2(os.path.join(HERE, "fake_codex.py"), os.path.join(self.dir, "fake_codex.py"))
+        self._script(os.path.join(self.bin_dir, "codex"), '#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (py, os.path.join(self.dir, "fake_codex.py")))
         # hyprctl: the fake Hyprland answers under that name
         self._script(
             os.path.join(self.bin_dir, "hyprctl"),
@@ -1575,6 +1579,11 @@ class Rig:
     def claude_calls(self):
         """The prompts the fake claude was sent: [{"args": [...], "text": ...}]."""
         return self._json_lines(os.path.join(self.dir, "claude.log"))
+
+    def codex_calls(self):
+        """What the fake codex was sent (services/assistant-codex.py talks to
+        it): [{"args": [...], "method": ..., "params": {...}}]."""
+        return self._json_lines(os.path.join(self.dir, "codex.log"))
 
     def stub_calls(self, cmd=None):
         """The calls of the stand-in commands (systemctl, loginctl, curl,

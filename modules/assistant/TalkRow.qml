@@ -182,7 +182,7 @@ Item {
             x: Tokens.s(10)
             // (an update: the word on how a turn is
             // going that the CLI marks as one)
-            text: row.role === "you" ? "YOU" : row.tag === "update" ? "CLAUDE · UPDATE" : "CLAUDE"
+            text: row.role === "you" ? "YOU" : row.pane.talk.speaker + (row.tag === "update" ? " · UPDATE" : "")
             label: true
             color: row.role === "you" ? Colours.coolant : Colours.peach
             font.pixelSize: Tokens.font.tiny
@@ -228,7 +228,7 @@ Item {
             }
             SetTip {
                 want: passArea.containsMouse && !passArea.pressed
-                text: "Pass on to another Claude Code tab: the reply, or what is selected in it"
+                text: "Pass on to another " + (Assistant.allClaude ? "Claude Code" : "code") + " tab: the reply, or what is selected in it"
             }
         }
         // copies the reply (or what you asked; toolCopy, what a tool did)

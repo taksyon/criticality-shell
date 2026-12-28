@@ -17,7 +17,8 @@ Item {
     readonly property bool flat: usage.pane.low
 
     objectName: "usageRods"
-    visible: figures.any
+    // (the plan is Claude's)
+    visible: figures.any && usage.pane.talk.engine === "claude"
     height: visible ? lines.height + Tokens.s(8) : 0
 
     UsageFigures {

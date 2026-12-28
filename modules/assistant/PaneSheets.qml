@@ -18,7 +18,7 @@ Item {
         pane: sheets.pane
         visible: sheets.pane.sheet === "history"
         // (the code tabs' is one: each row names the tab it was on)
-        title: (sheets.pane.talk.tools ? "CLAUDE CODE" : "CLAUDE") + " · PAST CONVERSATIONS"
+        title: sheets.pane.pastOwner + " · PAST CONVERSATIONS"
         empty: "NONE PUT AWAY YET"
         removable: true
         // (one Claude Code keeps, not put away here, says where it was
@@ -26,7 +26,7 @@ Item {
         items: sheets.pane.talk.history.map(a => ({
                     label: Assistant.rowTitle(a),
                     detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
-                    note: a.outside ? sheets.pane.whereHad(a.where) + (sheets.pane.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "") : sheets.pane.talk.tools ? Assistant.channel(a.tab || "code").title + (a.dir ? " · " + Assistant.tilde(a.dir) : "") : "",
+                    note: a.outside ? sheets.pane.whereHad(a.where) + (sheets.pane.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "") : Assistant.rowTab(a, sheets.pane.talk.tools) + (sheets.pane.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : ""),
                     icon: a.outside ? "terminal" : "chat_bubble"
                 }))
         onPicked: index => {
@@ -40,7 +40,7 @@ Item {
     Sheet {
         pane: sheets.pane
         visible: sheets.pane.sheet === "tabs"
-        title: sheets.pane.nameSaid !== "" ? "NOT NAMED · " + sheets.pane.nameSaid.toUpperCase() : "CLAUDE CODE TABS · " + sheets.pane.codeTabs.length + " OF " + Assistant.pool.length
+        title: sheets.pane.nameSaid !== "" ? "NOT NAMED · " + sheets.pane.nameSaid.toUpperCase() : (Assistant.allClaude ? "CLAUDE CODE TABS · " : "CODE TABS · ") + sheets.pane.codeTabs.length + " OF " + Assistant.pool.length
         removable: true
         items: sheets.pane.tabRows
         onNamed: (index, name) => sheets.pane.nameTab(sheets.pane.tabRows[index].key, name)

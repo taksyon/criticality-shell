@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# tools/rig/checks/assistant/model-server
+"""model-server PID PORT KEY: what a model server of the user's own says of
+its models (GET /v1/models: open-one and open/two), on 127.0.0.1:PORT in the
+network namespace of the shell PID, which has no interface but a loopback
+that is down: it is brought up there. Without `KEY` as its bearer it says
+401, where KEY is not "". Prints "ready" once it listens. For
+checks/check_assistant_engines.py: the fake claude never asks it for more."""
+
+import ctypes
+import fcntl
+import http.server
+import json
+import os
+import socket
+import struct
+import sys
+
+PID, PORT, KEY = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+SIOCGIFFLAGS, SIOCSIFFLAGS, IFF_UP = 0x8913, 0x8914, 1
+CLONE_NEWUSER, CLONE_NEWNET = 0x10000000, 0x40000000
+
+
+class Models(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        ok = KEY == "" or self.headers.get("Authorization") == "Bearer " + KEY
+        body = json.dumps({"data": [{"id": "open-one"}, {"id": "open/two"}]} if ok else {"error": "no key"}).encode()
+        self.send_response(200 if ok else 401)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_args):
+        pass
+
+
+def main():
+    libc = ctypes.CDLL(None, use_errno=True)
+    for kind, name in ((CLONE_NEWUSER, "user"), (CLONE_NEWNET, "net")):
+        fd = os.open("/proc/%d/ns/%s" % (PID, name), os.O_RDONLY)
+        if libc.setns(fd, kind) != 0:
+            raise OSError(ctypes.get_errno(), "setns " + name)
+        os.close(fd)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        ask = struct.pack("16sH14s", b"lo", 0, b"")
+        flags = struct.unpack("16sH14s", fcntl.ioctl(s, SIOCGIFFLAGS, ask))[1]
+        fcntl.ioctl(s, SIOCSIFFLAGS, struct.pack("16sH14s", b"lo", flags | IFF_UP, b""))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Models)
+    print("ready", flush=True)
+    server.serve_forever()
+
+
+main()

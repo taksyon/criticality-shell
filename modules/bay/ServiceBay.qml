@@ -242,7 +242,7 @@ Item {
     function told(k: string): string {
         switch (condition(k)) {
         case "wait":
-            return "Claude asks something";
+            return Assistant.engineCalled(Assistant.channels.find(c => c.ask !== null)?.engine ?? "claude") + " asks something";
         case "new":
             return "A reply not yet read";
         case "alarm":

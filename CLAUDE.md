@@ -175,7 +175,8 @@ The live shell and a rig's shell are the same program under the same user.
   session. Use `rig.ipc` and `rig.ctl`, or `tools/rig/rig.py ipc DIR`.
 - Never start a second Hyprland, load the Hyprland plugin into the live
   one, or set `CRITICALITY_RIG=1` in a real session.
-- Never run the real `claude` in a check: `tools/rig/fake_claude.py`.
+- Never run the real `claude` or `codex` in a check:
+  `tools/rig/fake_claude.py`, `tools/rig/fake_codex.py`.
 - Never send a key to a locked rig: its passkey field goes to the real
   PAM and the real account. `rig.type` and `rig.key` refuse once a rig
   was locked through `rig.ipc`; do not lock one any other way.

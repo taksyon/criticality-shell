@@ -69,6 +69,8 @@ CASES = [
     (["modules/assistant/KeyBank.qml"],
      ["check_assistant.*", "check_assistant_tabs.*", "check_assistant_menus.*", "check_assistant_workflow.*", "check_assistant_model.*",
       "check_load.*"], ["check_terminal.*"], False),
+    # the rig's codex, which only its own checks start
+    (["tools/rig/fake_codex.py"], ["check_assistant_engines.*"], ["check_terminal.*", "check_assistant_sure.*"], False),
     # the Markdown reader's pane
     (["modules/reader/ReaderPane.qml"], ["check_reader.*", "check_windows.check_window_reader"], ["check_bay_edge.*"], False),
     # the maps' glass

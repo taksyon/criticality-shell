@@ -175,7 +175,9 @@ flicker of bad signal before they lock on.
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
-  CLI. One tab talks; up to five Claude Code tabs work on your files at
+  CLI; or, picked for all tabs in the settings or for one in its model
+  menu, OpenAI's Codex, or an open model on a server of your own
+  (llama-server, Ollama, LM Studio, vLLM). One tab talks; up to five Claude Code tabs work on your files at
   once, each in its own session and folder, under a name of your own if
   you give it one (the conversation keeps it on your other machines), and
   ask first; a reply can be passed on from one tab

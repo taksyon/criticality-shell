@@ -107,7 +107,8 @@ Row {
             text: "Attach files to the next message"
         }
     }
-    // slash commands: Claude Code's (the other tab has none)
+    // slash commands: Claude Code's (the tab that only talks has none, nor
+    // has Codex)
     Key {
         id: commandKey
 
@@ -118,15 +119,16 @@ Row {
         strong: true
         text: "/"
         fontSize: Tokens.font.large
-        enabled: bank.pane.talk.tools
+        enabled: bank.pane.talk.hasCommands
         latch: true
         lit: bank.pane.menu === "commands"
         lamp: Colours.peach
         onClicked: bank.pane.toggleMenu("commands")
 
         SetTip {
-            want: bank.natural && commandKey.hovered && !commandKey.pressed && !commandKey.lit
-            text: "Claude Code's slash commands"
+            objectName: "commandTip"
+            want: bank.pane.talk.tools && !commandKey.enabled ? bank.over(commandKey) : bank.natural && commandKey.hovered && !commandKey.pressed && !commandKey.lit
+            text: commandKey.enabled || !bank.pane.talk.tools ? "Claude Code's slash commands" : "No slash commands of Codex's here: /model, /effort and /engine can be typed"
         }
     }
     // the agents Claude has set going (Claude Code's), and
@@ -146,9 +148,9 @@ Row {
         icon: bank.compact && bank.pane.talk.agentsRunning === 0 ? "smart_toy" : ""
         iconSize: 18
         fontSize: Tokens.font.small
-        enabled: bank.pane.talk.tools
+        enabled: bank.pane.talk.hasAgents
         latch: true
-        led: bank.pane.talk.tools
+        led: bank.pane.talk.hasAgents
         ledLit: bank.pane.talk.agentsRunning > 0
         // (its list is a column of the desk's where that has room)
         lit: bank.pane.agentsOut || bank.pane.workShown
@@ -157,8 +159,8 @@ Row {
 
         SetTip {
             objectName: "agentTip"
-            want: bank.compact && (agentKey.enabled ? agentKey.hovered && !agentKey.pressed : bank.over(agentKey))
-            text: !bank.pane.talk.tools ? "No agents on this tab: it has no tools" : "Agents" + (bank.pane.talk.agentsRunning > 0 ? `: ${bank.pane.talk.agentsRunning} at work` : "")
+            want: bank.pane.talk.tools && !agentKey.enabled ? bank.over(agentKey) : bank.compact && (agentKey.enabled ? agentKey.hovered && !agentKey.pressed : bank.over(agentKey))
+            text: !bank.pane.talk.tools ? "No agents on this tab: it has no tools" : !agentKey.enabled ? (bank.pane.talk.engine === "codex" ? "No agents to follow with Codex" : "No agents: the open model has no tool to send them with (assistant.localTools)") : "Agents" + (bank.pane.talk.agentsRunning > 0 ? `: ${bank.pane.talk.agentsRunning} at work` : "")
         }
     }
     Key {
@@ -170,7 +172,7 @@ Row {
         cut: Tokens.s(4)
         strong: true
         // (ULTRA first, where it can't be cut short)
-        text: (bank.pane.ultraOn ? "ULTRA · " : "") + (bank.pane.talk.model || "MODEL") + (!bank.roomy && bank.pane.talk.effort ? " · " + bank.pane.talk.effort : "")
+        text: (bank.pane.ultraOn ? "ULTRA · " : "") + (bank.pane.talk.modelName || "MODEL") + (!bank.roomy && bank.pane.talk.effort ? " · " + bank.pane.talk.effort : "")
         fontSize: Tokens.font.small
         latch: true
         lit: bank.pane.menu === "model"
@@ -188,10 +190,16 @@ Row {
         strong: true
         text: bank.pane.talk.effort || "EFFORT"
         fontSize: Tokens.font.small
+        enabled: bank.pane.talk.efforts.length > 1
         latch: true
         lit: bank.pane.menu === "effort"
         lamp: Colours.peach
         onClicked: bank.pane.toggleMenu("effort")
+
+        SetTip {
+            want: !effortKey.enabled && bank.over(effortKey)
+            text: bank.pane.talk.engine === "local" ? "An open model has no effort to pick" : "Codex has not said which efforts this model has"
+        }
     }
     // the permission mode, from a menu (compact: a glyph for it)
     Key {

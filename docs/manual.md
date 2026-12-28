@@ -3600,7 +3600,9 @@ running is paced from then; and a figure whose time to start over has
 passed is taken off, since nothing is known of the new one until Claude
 is next used.) Nothing is read from a browser's claude.ai session. The
 same assistant also stands in
-[a window of its own](#in-a-window-of-its-own).
+[a window of its own](#in-a-window-of-its-own). Claude is who answers
+unless you pick another: [Codex, or an open model of your
+own](#codex-and-open-models).
 
 Each message has the time it was said beside its name (with the day, when
 that wasn't today). A tool Claude uses has a row of its own: a lamp
@@ -3941,9 +3943,10 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
   typing. The CLAUDE tab has none. At its head are the panel's own:
-  **/btw** (see below), **/effort** and **/model**, which work on both
-  kinds of tab. /model and /effort alone put their menu up; with a name
-  ("/model opus", "/effort high", "/effort ultracode") they pick it.
+  **/btw** (see below), **/effort**, **/engine** and **/model**, which
+  work on both kinds of tab. /model, /engine and /effort alone put their
+  menu up; with a name ("/model opus", "/effort high", "/effort
+  ultracode", "/engine codex") they pick it.
   A command typed at the head of a message is lit as you type it: green
   for one you can use on this tab, red for one that only Claude Code in a
   terminal has (/resume, /config, and any of Claude Code's on the CLAUDE
@@ -3978,8 +3981,9 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
   leaves them be. The question goes by itself when the agents finish. The
   list starts afresh with each new conversation; the rows are only to
   read, but for their eye keys.
-- The **model** key lists the models (default, fable, opus, sonnet, haiku)
-  and ULTRACODE; the **effort** key the efforts (default, low to max).
+- The **model** key lists who can answer (ENGINE: Claude, Codex or an open
+  model, [below](#codex-and-open-models)), the models (default, fable,
+  opus, sonnet, haiku) and ULTRACODE; the **effort** key the efforts (default, low to max).
   Where the bank is too narrow for both (the floated window at its
   usual size) there is no effort key: the efforts are in the model menu,
   and the model key reads the effort after the model. Each tab keeps its own
@@ -4226,6 +4230,106 @@ sessions), and a turn runs as one `claude -p` process that is gone when
 its reply is in (or, with agents in the background, when they are done
 and Claude has read their reports), so nothing idles in between.
 
+### Codex and open models
+
+A tab can have another than Claude answer it:
+
+| Engine | Who | What it needs |
+|---|---|---|
+| `claude` | Claude, as everything above says | Claude Code, signed in |
+| `codex` | OpenAI's models | the [Codex CLI](https://github.com/openai/codex) (`codex`), signed in with `codex login` in a terminal |
+| `local` | an open model (Qwen, GLM, gpt-oss, ...) on this machine or another of yours | a server that speaks Anthropic's `/v1/messages`, and Claude Code, which it is run through (no Claude account) |
+
+`assistant.engine` is who answers on the talking tab and
+`assistant.codeEngine` on the tabs with tools; both are in the settings
+window (Assistant). One tab alone changes over at the head of its **model**
+menu (ENGINE), with `/engine codex`, or by `crit-shell ipc call assistant
+engine <tab> <engine>`, and keeps that until you pick what the setting says
+again.
+
+A conversation stays with whoever it was begun with. So picking another
+engine on a tab with something said puts that conversation away, as a new
+one does, and the tab begins empty; it can't be picked while the tab is at
+work. A changed setting is for a tab's next conversation. Taken back from
+the past ones, a conversation goes on with its own engine, whatever the tab
+had; in that list a row says CODEX or LOCAL where it is not Claude's.
+
+The tabs are named for who is on them: CODEX CHAT, CODEX, CODEX 2; LOCAL,
+LOCAL CODE, LOCAL CODE 2. Asking leave, the permission modes, queued
+messages, attached files, the tabs' folders, passing a reply on and turns
+that outlive the shell are the same with each. The model menu lists the
+engine's own models, and each engine's model and effort are kept apart on a
+tab. What only Claude has is not there with the others: the plan's figures,
+ULTRACODE, and the past conversations Claude Code keeps itself.
+
+**Codex.** `assistant.codexCommand` is the CLI, `assistant.codexModel` and
+`assistant.codexCodeModel` the models ("default" is Codex's own). The efforts
+are those the model picked has. On the talking tab it has no tools, whatever
+`~/.codex/config.toml` gives it elsewhere. It has no slash commands here, no
+agents to list and no `/btw` (the card says so), takes no PDF on the talking
+tab, and a conversation put away keeps its first message as its name. (Your
+own `~/.codex/AGENTS.md` is read on both kinds of tab: Codex has no setting to
+leave it out.)
+
+Its commands run in Codex's sandbox, which lets them write in the tab's
+folder and the temporary ones and keeps them off the network. In manual mode
+and with edits accepted it asks before a command; in auto mode only before one
+that is to run outside that sandbox. Such a one is asked for as BASH OUTSIDE
+THE SANDBOX, in any mode, with Codex's reason, if it gives one, under the
+command. Where that can't be told for sure (OpenAI's newer models run commands
+from within scripts of their own, and one of those can be too involved to read)
+the card says BASH, MAYBE OUTSIDE THE SANDBOX: take it as one that is. ALWAYS given to BASH covers
+neither. A command that is to run in another folder than the tab's is shown
+with a `cd` to it at its head.
+
+With edits accepted, two kinds of change are still asked about, in every mode
+by a name of their own that ALWAYS for an ordinary change does not cover: EDIT
+OUTSIDE THE FOLDER, and EDIT IN A GUARDED PLACE, which is what can run
+something later or let somebody in: `.git`, `.claude`, `.mcp.json`, `.vscode`,
+`.husky`, `.ssh`, `.config`, the shells' startup files and their like, and on a
+tab whose folder is your home directory everything hidden in it.
+
+The tools of your MCP servers are asked for by name, but for a server (or
+tool) your own `~/.codex/config.toml` approves of beforehand
+(`default_tools_approval_mode = "approve"`): Codex runs those unasked, in plan
+mode too. Refused a command, Codex often ends its turn there, with nothing
+more said.
+
+A conversation Codex can't open for now, its configuration broken say, is
+kept: the note says what is wrong, and the next message after that is put
+right goes on with it.
+
+**An open model.** Start a server and give its address as
+`assistant.localUrl` (`http://127.0.0.1:8080` as it comes), for example:
+
+```sh
+llama-server -m model.gguf --jinja -c 32768 --port 8080
+ollama serve          # then assistant.localUrl = "http://127.0.0.1:11434"
+```
+
+`assistant.localModel` and `assistant.localCodeModel` name a model as the
+server lists it; empty is the first it lists. With no server there, an empty
+conversation says so and how to start one, and a message sent fails with the
+same words. A server that wants a key gets it from a file you name in
+`assistant.localKeyFile` (the file, never the key itself: `shell.json` is
+often in a repository others can read). On a tab with tools the model has the
+six in `assistant.localTools`; that is a prompt of about 5,000 tokens, and
+Claude Code's whole list (`[]`) one of about 13,000, so give the server a
+context to match (`-c`; 32,000 or more is comfortable, 8,000 soon full). A
+long conversation is summed up before it outgrows that context, if the server
+says how large it is in its list of models (llama-server and vLLM do; Ollama
+does not, so begin a new conversation there in good time). There
+is no effort to pick, and AGENTS is grey unless `Agent` is among the tools.
+
+Nothing of it goes to Anthropic: Claude Code runs with a configuration of its
+own there (`~/.local/state/criticality/assistant/local`), without your
+sign-in, settings, skills or any key in the environment, it does not ask
+Anthropic about the pages it reads, and a conversation put away is named by
+the open model itself. (Go back to a shell from before there were engines, and
+that one takes every conversation it finds for Claude's: it begins a new
+session for its next message, but sends the text to `assistant.nameModel` for
+a name when it is put away. Empty that setting first if that matters.)
+
 ### A turn outlives the shell
 
 That `claude` is not the shell's child (`assistant.detached`, on by
@@ -4375,6 +4479,7 @@ crit-shell ipc call assistant rename codeb "Shell work"    # a name of your own 
 crit-shell ipc call assistant newTab                # another code tab, the plate out on it; says its key
 crit-shell ipc call assistant askTab codeb "run the tests"
 crit-shell ipc call assistant tab codeb             # the plate on that tab
+crit-shell ipc call assistant engine codeb codex    # who answers there: claude, codex or local; begins a new conversation
 crit-shell ipc call assistant closeTab codeb        # only while it is idle; says closed, or why not
 ```
 
@@ -7582,7 +7687,7 @@ crit-shell ipc call scroll status       # Hyprland's touchpad scroll factors, as
 crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
-crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, rename KEY NAME, closeTab KEY
+crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, rename KEY NAME, engine KEY claude|codex|local, closeTab KEY
 crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
 crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved

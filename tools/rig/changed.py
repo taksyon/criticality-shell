@@ -141,6 +141,8 @@ RULES = [
     ("tools/rig/checks/check_*.py", OWN, "a check file"),
     ("tools/rig/checks/*", NAMED, "a check's helper"),
     ("tools/rig/README.md", NAMED, "the rig's docs"),
+    # (only a tab whose engine is codex runs it)
+    ("tools/rig/fake_codex.py", NAMED, "the rig's codex", ["codex"]),
     ("tools/rig/changed.py", NAMED, "this choice (its own check is static)"),
     ("tools/rig/*", FULL, "the rig itself"),
     # the root of an app process, its links and its stand-ins for the core's

@@ -95,7 +95,13 @@ PaneWords {
     // a tab's key: "chat", "code", "codeb" ... (Assistant.pool)
     property string tab: "chat"
     readonly property var talk: Assistant.channel(tab)
-    readonly property bool ready: Assistant.installed && Assistant.signedIn
+    readonly property bool ready: talk.ready
+    // What Codex or the model server has is asked as a tab with it comes on
+    // show, and again as where it is asked changes under one (for claude
+    // nothing is)
+    readonly property string engineAsk: shown ? Assistant.engineAsk(talk.engine) : ""
+    onEngineAskChanged: if (engineAsk !== "")
+        Assistant.askEngine(talk.engine)
 
     // ---- focus mode (assistant.focus) ----
     // A view over the conversation and nothing more: on a code tab each
@@ -208,9 +214,12 @@ PaneWords {
     // the history on show, by whose it is (the code tabs' is one): Claude
     // Code's own past conversations are looked for again, each time and
     // only then (Assistant.lookOutside)
-    readonly property string pastOf: (shown && sheet === "history") || (sideOpen && inView) ? talk.shelf.key : ""
+    readonly property string pastOf: (shown && sheet === "history") || (sideOpen && inView) ? talk.shelf.key + " " + talk.engine : ""
     onPastOfChanged: if (pastOf !== "")
         talk.lookOutside()
+    // whose they are headed as: CLAUDE CODE, unless another engine's are in
+    // the same list, or its tabs beside this one
+    readonly property string pastOwner: (talk.tools ? codeTabs : [talk]).every(c => c.engine === "claude") && !talk.shelf.archive.some(a => Assistant.engineOf(a.engine) !== "claude") ? (talk.tools ? "CLAUDE CODE" : "CLAUDE") : talk.tools ? "CODE TABS" : "CHAT"
     // Ctrl+H with the left column open: its search line has the history
     signal searchAsked
     // a menu rising from its key in the bank, over the conversation:
@@ -315,7 +324,7 @@ PaneWords {
                 kept: c.key === "code"
             })).concat(codeTabs.length < Assistant.pool.length ? [
         {
-            label: "NEW CLAUDE CODE TAB",
+            label: Assistant.newTabWords,
             icon: "add",
             kept: true,
             add: true
@@ -457,7 +466,7 @@ PaneWords {
                 icon: "terminal"
             })).concat(root.codeTabs.length < Assistant.pool.length ? [
         {
-            label: "NEW CLAUDE CODE TAB",
+            label: Assistant.newTabWords,
             icon: "add",
             add: true
         }
@@ -680,8 +689,10 @@ PaneWords {
         agentsOut = false;
         if (menu !== "")
             sheet = "";
-        if (menu === "model" && talk.tools)
+        if (menu === "model" && talk.tools && talk.engine === "claude")
             Assistant.checkUltracode(talk.model);
+        if (menu === "model")
+            Assistant.askEngine(talk.engine);
         engage();
     }
 
@@ -689,12 +700,28 @@ PaneWords {
     function pick(what: string, to: string): void {
         if (what === "model") {
             talk.setModel(to);
-            if (talk.tools)
+            if (talk.tools && talk.engine === "claude")
                 Assistant.checkUltracode(talk.model);
         } else {
             talk.effort = to;
             Assistant.save();
         }
+    }
+
+    // Another engine for the tab, from the model menu or by /engine: what
+    // was said on it goes to the past ones. Not taken (the tab at work, a
+    // word that is none): why, on the conversation.
+    function pickEngine(to: string): bool {
+        const had = talk.engine !== to && talk.log.count > 0;
+        const said = talk.setEngine(to);
+        if (said !== "set") {
+            talk.add("note", said);
+            Sounds.play("lockout");
+            return false;
+        }
+        if (had)
+            view.stick = true;
+        return true;
     }
 
     // focus mode on or off, kept in shell.json as the setting is
@@ -810,7 +837,7 @@ PaneWords {
 
     function send(): void {
         if (!ready) {
-            Assistant.check();
+            Assistant.check(talk.engine);
             return;
         }
         const btw = entry.text.match(/^\s*\/btw(?:\s+([\s\S]*))?$/);
@@ -819,7 +846,7 @@ PaneWords {
                 entry.clear();
             return;
         }
-        // (/model and /effort: nothing goes to Claude)
+        // (/engine, /model and /effort: nothing goes to Claude)
         const ran = slash.run(entry.text);
         if (ran !== "") {
             if (ran === "done")

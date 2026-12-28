@@ -14,13 +14,14 @@ QtObject {
     required property PaneState pane
 
     // the pane's own, on both kinds of tab: /btw (PaneState askAside),
-    // /model and /effort (run)
-    readonly property var own: ["btw", "effort", "model"]
-    // Claude Code's: as it named them last, or what it has as it comes
-    readonly property var claudes: slash.pane.talk.commands.length > 0 ? slash.pane.talk.commands : Assistant.commandsHeard.length > 0 ? Assistant.commandsHeard : Assistant.stockCommands
+    // /engine, /model and /effort (run)
+    readonly property var own: ["btw", "effort", "engine", "model"]
+    // Claude Code's: as it named them last, or what it has as it comes (an
+    // open model's is a Claude Code of its own, without what yours has)
+    readonly property var claudes: slash.pane.talk.commands.length > 0 ? slash.pane.talk.commands : Assistant.commandsHeard.length > 0 && slash.pane.talk.engine === "claude" ? Assistant.commandsHeard : Assistant.stockCommands
     // those that can be used here, for the menu (the CLAUDE tab has none
-    // of Claude Code's)
-    readonly property var names: own.concat(slash.pane.talk.tools ? claudes.filter(c => !own.includes(c)) : [])
+    // of Claude Code's, nor has Codex)
+    readonly property var names: own.concat(slash.pane.talk.hasCommands ? claudes.filter(c => !own.includes(c)) : [])
     // Claude Code's own that need its terminal: it names the rest itself
     // at each turn, so this only says which words are commands at all.
     // One of them it does name is one that can be used here.
@@ -44,22 +45,25 @@ QtObject {
         };
     }
 
-    // /model and /effort: alone, their menu; with one of its rows, that
+    // /engine, /model and /effort: alone, their menu; with one of its rows, that
     // picked. "" when it was neither, "done", or "no": there is no such one
     // (said on the conversation, the words left in the box to put right).
     function run(text: string): string {
-        const m = /^\s*\/(model|effort)(?:\s+(\S[\s\S]*))?$/.exec(text.replace(/\s+$/, ""));
+        const m = /^\s*\/(engine|model|effort)(?:\s+(\S[\s\S]*))?$/.exec(text.replace(/\s+$/, ""));
         if (!m)
             return "";
         const talk = slash.pane.talk;
         const menu = m[1];
         const arg = (m[2] ?? "").trim().toLowerCase();
         if (arg === "") {
-            slash.pane.showMenu(menu);
+            // (who answers is picked at the head of the model menu)
+            slash.pane.showMenu(menu === "engine" ? "model" : menu);
             return "done";
         }
+        if (menu === "engine")
+            return slash.pane.pickEngine(arg) ? "done" : "no";
         const to = arg === "default" ? "" : arg;
-        if (menu === "effort" && arg === "ultracode" && talk.tools) {
+        if (menu === "effort" && arg === "ultracode" && talk.tools && talk.engine === "claude") {
             if (talk.ultracodeAvailable === 0) {
                 talk.add("note", "ultracode is not to be had here");
                 return "no";
@@ -67,12 +71,14 @@ QtObject {
             slash.pane.ultra(true);
             return "done";
         }
-        const all = menu === "model" ? Assistant.models : Assistant.efforts;
-        if (!all.includes(to)) {
+        const all = menu === "model" ? talk.models : talk.efforts;
+        // (a server's names are spelt as they please)
+        const at = all.findIndex(o => o.toLowerCase() === to);
+        if (at < 0) {
             talk.add("note", "no " + menu + " " + arg + " here: " + all.map(o => o || "default").join(", "));
             return "no";
         }
-        slash.pane.pick(menu, to);
+        slash.pane.pick(menu, all[at]);
         return "done";
     }
 }

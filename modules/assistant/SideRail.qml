@@ -116,7 +116,7 @@ Item {
 
             SetTip {
                 want: tabsKey.hovered && !tabsKey.pressed && !tabsKey.lit
-                text: "The Claude Code tabs: another, a name, a folder, or close one"
+                text: (Assistant.allClaude ? "The Claude Code tabs" : "The code tabs") + ": another, a name, a folder, or close one"
             }
         }
         Key {
@@ -151,7 +151,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: Tokens.s(6)
         // (a low window with many tabs has no room for it)
-        visible: figures.any && y > keys.height + Tokens.s(8)
+        visible: figures.any && rail.pane.talk.engine === "claude" && y > keys.height + Tokens.s(8)
 
         Repeater {
             model: figures.all

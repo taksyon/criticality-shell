@@ -837,16 +837,56 @@ QtObject {
                         {
                             title: "Assistant",
                             fields: [
-                                sw("assistant.enabled", "Assistant", "Claude on a plate out of the right frame, through the Claude Code CLI and the account it is signed in to. CLAUDE only talks; the CLAUDE CODE tabs (up to five) read files and run commands, and ask first."),
+                                sw("assistant.enabled", "Assistant", "Claude on a plate out of the right frame, through the Claude Code CLI and the account it is signed in to; or Codex, or an open model of your own. CLAUDE only talks; the CLAUDE CODE tabs (up to five) read files and run commands, and ask first."),
                                 ck("assistant.handle", "Handle", "The lit slot in the right frame that brings it out. It glows while a reply is coming and flashes when leave is asked."),
                                 sp("assistant.width", "Width", "How wide the plate's contents are, before scaling. Never more than half the screen. The conversation's margins come out of it. Dragging the plate's edge sets a width of its own, which a change here lets go.", 320, 1200, 20, "px"),
                                 sp("assistant.margin", "Margin", "The room left either side of the conversation, before scaling, so it reads as a column of text.", 0, 160, 4, "px"),
                                 sp("assistant.measure", "Text column", "The widest the conversation's text goes, before scaling: it keeps to the middle of a wider plate or window. 0: as wide as there is room.", 0, 2000, 20, "px"),
-                                tx("assistant.command", "Command", "The Claude Code CLI."),
-                                tx("assistant.model", "Model, CLAUDE", "sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
+                                f("combo", "assistant.engine", "Who answers, talking", "On the tab that only talks. Claude: through the Claude Code CLI. Codex: OpenAI's models, through the Codex CLI. Open model: one on a server of your own. A tab can pick another in its model menu. A conversation stays with the one it was begun with.", {
+                                    opts: [
+                                        {
+                                            v: "claude",
+                                            l: "Claude"
+                                        },
+                                        {
+                                            v: "codex",
+                                            l: "Codex"
+                                        },
+                                        {
+                                            v: "local",
+                                            l: "Open model"
+                                        }
+                                    ]
+                                }),
+                                f("combo", "assistant.codeEngine", "Who answers, with tools", "The same, for the tabs that read files and run commands.", {
+                                    opts: [
+                                        {
+                                            v: "claude",
+                                            l: "Claude"
+                                        },
+                                        {
+                                            v: "codex",
+                                            l: "Codex"
+                                        },
+                                        {
+                                            v: "local",
+                                            l: "Open model"
+                                        }
+                                    ]
+                                }),
+                                tx("assistant.command", "Command", "The Claude Code CLI. An open model is run through it too."),
+                                tx("assistant.model", "Model, CLAUDE", "Claude's, on the talking tab: sonnet, opus, haiku or a model's full name. Empty: the CLI's own."),
                                 tx("assistant.codeModel", "Model, CLAUDE CODE", "The same, for the CLAUDE CODE tabs."),
-                                tx("assistant.nameModel", "Model, names", "Names a conversation put away with a few words on what it was about. One short turn on your account. Empty: its first message is its name."),
+                                tx("assistant.nameModel", "Model, names", "Names a conversation with Claude put away with a few words on what it was about. One short turn on your account. Empty: its first message is its name. One with an open model is named by that model, never by Claude."),
                                 sp("assistant.outsideSessions", "Claude Code's own", "How many of the conversations Claude Code keeps itself (in a terminal, or on another machine whose ~/.claude is synced here) the history lists beside the panel's own. 0: only the panel's.", 0, 200, 10, ""),
+                                tx("assistant.codexCommand", "Codex command", "The Codex CLI. Sign in to it with codex login in a terminal."),
+                                tx("assistant.codexModel", "Codex model, talking", "As the tab's model menu names it. Empty: Codex's own."),
+                                tx("assistant.codexCodeModel", "Codex model, with tools", "The same, for the tabs that read files and run commands."),
+                                tx("assistant.localUrl", "Open model's server", "Where it answers: llama-server, Ollama, LM Studio, vLLM, or any that speaks Anthropic's /v1/messages."),
+                                tx("assistant.localModel", "Open model, talking", "As the server lists it. Empty: the first it lists."),
+                                tx("assistant.localCodeModel", "Open model, with tools", "The same, for the tabs that read files and run commands."),
+                                tx("assistant.localKeyFile", "Open model's key file", "A file with the server's key in it, for a server that wants one. The file, not the key: shell.json is often in a repository others can read.", "", root.aFile),
+                                ls("assistant.localTools", "Open model's tools", "The tools it has on a tab with tools, by Claude Code's names, one to a row. Each makes the prompt longer: these six are about 5,000 tokens, all of them about 13,000. Empty: all of them.", {}),
                                 tx("assistant.directory", "Directory", "Where CLAUDE CODE works: files in it are read without asking. ~ is the home directory. A code tab given a folder of its own on the plate works there instead.", "", root.aFolder),
                                 ck("assistant.notify", "Notify", "A reply that finishes while its tab isn't in view, and leave asked, as a desktop notification. Clicking it opens the plate on the reply."),
                                 ck("assistant.focus", "Focus mode", "On the CLAUDE CODE tabs, each stretch of tool calls is one summary row that opens to the calls. What Claude says, failures and its questions always show. The FOCUS key in the header does the same."),

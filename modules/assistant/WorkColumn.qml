@@ -237,7 +237,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: "agents, workflows and the files Claude changes show here"
+            text: "agents, workflows and the files " + Assistant.engineCalled(work.pane.talk.engine, true) + " changes show here"
             color: Colours.surface2
             font.pixelSize: Tokens.font.tiny
         }

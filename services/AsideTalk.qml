@@ -12,13 +12,17 @@ import qs.config
 // the conversation it goes to that one, in the middle of its turn or not (a
 // side_question on its stdin); with none it goes to one of its own, which
 // resumes the conversation and keeps nothing. Each tab has one (Assistant's
-// Channel). None of it is kept over a restart of the shell.
+// Channel). None of it is kept over a restart of the shell. An open model is
+// asked the same way (its CLI is claude's); Codex has nothing of the kind,
+// and the card says so.
 Scope {
     id: aside
 
     // the conversation (Assistant's Channel)
     required property var talk
 
+    // it can be asked at all, with who answers on the tab
+    readonly property bool has: talk.engine !== "codex"
     // on its card (AsidePlate) and not put away
     property bool shown: false
     // the question and what was asked on after it, oldest first:
@@ -41,6 +45,16 @@ Scope {
         if (!shown)
             clear();
         shown = true;
+        if (!has) {
+            asked = [
+                {
+                    question: question,
+                    response: "",
+                    error: "Codex has no way to be asked beside its conversation"
+                }
+            ];
+            return true;
+        }
         if (waiting) {
             early = true;
             return false;

@@ -54,7 +54,7 @@ Column {
             width: Math.max(0, hint.x - x - Tokens.s(8))
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
-            text: Assistant.dictating === "rec" ? (foot.pane.low ? "LISTENING · ^D STOPS" : "LISTENING · THE MIC KEY STOPS") : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installed ? "NOT INSTALLED" : !Assistant.signedIn ? "NOT SIGNED IN" : foot.pane.talk.busy ? foot.pane.talk.status : foot.pane.talk.lingering ? (foot.pane.talk.ask !== null ? "WAITING FOR LEAVE" : foot.pane.talk.agentsRunning > 0 ? "AGENTS AT WORK" : "BACKGROUND TASKS AT WORK") : foot.pane.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
+            text: Assistant.dictating === "rec" ? (foot.pane.low ? "LISTENING · ^D STOPS" : "LISTENING · THE MIC KEY STOPS") : Assistant.dictating === "work" ? "WRITING IT OUT" : !Assistant.installedOf(foot.pane.talk.engine) ? "NOT INSTALLED" : !foot.pane.ready ? "NOT SIGNED IN" : foot.pane.talk.busy ? foot.pane.talk.status : foot.pane.talk.lingering ? (foot.pane.talk.ask !== null ? "WAITING FOR LEAVE" : foot.pane.talk.agentsRunning > 0 ? "AGENTS AT WORK" : "BACKGROUND TASKS AT WORK") : foot.pane.talk.reading.length > 0 ? "READING THE FILE" : Assistant.dictationNote || "READY"
             label: true
             color: foot.pane.talk.busy || foot.pane.talk.lingering || Assistant.dictating !== "" ? Colours.hazard : Colours.engraving
             font.pixelSize: Tokens.font.tiny

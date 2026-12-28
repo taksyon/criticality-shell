@@ -58,7 +58,7 @@ Row {
         visible: false
         // (the longest the code key can read: a tab's number, or a
         // longer name you gave one)
-        text: tabs.pane.codeTabs.reduce((a, c) => c.title.length > a.length ? c.title : a, "CLAUDE CODE 5")
+        text: tabs.pane.codeTabs.concat([Assistant.chat]).reduce((a, c) => c.title.length > a.length ? c.title : a, "CLAUDE CODE 5")
         label: true
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
@@ -67,7 +67,7 @@ Row {
         id: tabShort
 
         visible: false
-        text: tabs.pane.codeTabs.map(c => c.goesBy === "" ? c.title.replace("CLAUDE ", "") : c.title).reduce((a, t) => t.length > a.length ? t : a, "CLAUDE")
+        text: tabs.pane.codeTabs.concat([Assistant.chat]).map(c => c.shortTitle).reduce((a, t) => t.length > a.length ? t : a, "CLAUDE")
         label: true
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
@@ -111,7 +111,7 @@ Row {
         height: tabs.tall
         cut: tabs.pane.low ? Tokens.s(4) : Tokens.s(6)
         strong: true
-        text: "CLAUDE"
+        text: tabs.tight > 1 ? its.shortTitle : its.title
         icon: tabs.tight > 0 ? "" : "forum"
         iconSize: 16
         fontSize: Tokens.font.small
@@ -144,7 +144,7 @@ Row {
         strong: true
         // (only a tab's own name is shortened: one of yours is as
         // you wrote it)
-        text: tabs.tight > 1 && its.goesBy === "" ? its.title.replace("CLAUDE ", "") : its.title
+        text: tabs.tight > 1 ? its.shortTitle : its.title
         rightRoom: tabs.caretRoom
         icon: tabs.tight > 0 ? "" : "terminal"
         iconSize: 16

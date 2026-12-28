@@ -70,7 +70,7 @@ Item {
             }
             SetTip {
                 want: replyCopy.hovered && !replyCopy.pressed
-                text: "Copy the reply: all Claude said to your last message"
+                text: "Copy the reply: all " + Assistant.engineCalled(talkEnd.pane.talk.engine, true) + " said to your last message"
             }
         }
         Key {

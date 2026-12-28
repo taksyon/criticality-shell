@@ -57,6 +57,24 @@ Display {
                 glass: true
             }
         }
+        // why, where that is told apart (Codex's reason, and what it does not
+        // say of its sandbox)
+        Txt {
+            objectName: "leaveWhy"
+            width: parent.width
+            visible: text !== ""
+            text: leaveBar.pane.talk.ask?.why ?? ""
+            wrapMode: Text.Wrap
+            maximumLineCount: 4
+            elide: Text.ElideRight
+            color: Colours.displayLabel
+            font.pixelSize: Tokens.font.small
+
+            Pick {
+                pane: leaveBar.pane
+                glass: true
+            }
+        }
         Row {
             id: askKeys
 

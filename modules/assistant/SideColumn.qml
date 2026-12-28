@@ -157,7 +157,7 @@ Item {
                 visible: side.pane.codeTabs.length < Assistant.pool.length
                 width: parent.width
                 icon: "add"
-                text: "NEW CLAUDE CODE TAB"
+                text: Assistant.newTabWords
                 onPicked: side.pane.goToTab(Assistant.openTab())
             }
         }
@@ -175,7 +175,7 @@ Item {
         y: tabs.y + tabs.height + Tokens.s(2)
         width: parent.width - side.pad * 2
         height: implicitHeight + Tokens.s(6)
-        text: "PAST · " + (side.pane.talk.tools ? "CLAUDE CODE" : "CLAUDE")
+        text: "PAST · " + side.pane.pastOwner
     }
     PastList {
         id: past

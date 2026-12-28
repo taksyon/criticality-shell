@@ -13,7 +13,8 @@ import qs.services
 // scrolls when it is taller than the room over the key.
 //
 // items: [{label, detail, head, lit, enabled}] (`head`: a heading, not a
-// choice; `lit`: the one chosen now). Keys reach it from whatever has the
+// choice; `lit`: the one chosen now, where the keys begin, unless it is
+// marked `aside`: a choice of another kind over the menu's own). Keys reach it from whatever has the
 // keyboard: hand them to `keyPressed(event)`, which takes Up, Down, Home,
 // End, Enter and Escape and says whether it did. Escape only puts the
 // menu away (`dismissed`): what holds the menu decides nothing else.
@@ -56,7 +57,7 @@ Item {
         }
     }
     function home(): void {
-        current = items.findIndex(it => it.lit && !it.head);
+        current = items.findIndex(it => it.lit && !it.head && !it.aside);
         if (!pickable(current))
             step(1);
         show(current);

@@ -660,7 +660,7 @@ Singleton {
             return Assistant.stopJob(which);
         }
         // the tabs open, a line each: its key, its name, what it is doing,
-        // a code tab's folder
+        // a code tab's folder, and its engine where that is not claude
         function tabs(): string {
             return Assistant.tabs();
         }
@@ -669,7 +669,7 @@ Singleton {
         function newTab(): string {
             const key = Assistant.openTab();
             if (key === "")
-                return "no room: all " + Assistant.pool.length + " claude code tabs are open";
+                return "no room: all " + Assistant.pool.length + " " + (Assistant.allClaude ? "claude code" : "code") + " tabs are open";
             root.assistantRequested(false, key);
             return key;
         }
@@ -687,6 +687,15 @@ Singleton {
                 return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
             root.assistantWanted(key);
             return root.askedOf(Assistant.channel(key), text);
+        }
+        // who answers on the tab of that key: claude, codex or local (an
+        // open model). Another than the one on it begins a new
+        // conversation there, the one on it put away: set, busy, or no
+        // such tab or engine
+        function engine(key: string, name: string): string {
+            if (!Assistant.openTabs.includes(key))
+                return "no such tab: " + key + " (open: " + Assistant.openTabs.join(" ") + ")";
+            return Assistant.channel(key).setEngine(name);
         }
         // close a Claude Code tab, its conversation put away in the
         // history: only while it is idle (closed, busy, kept or no such tab)

@@ -53,6 +53,20 @@ import qs.config
 // apply_flag_settings control request; checkUltracode() asks the CLI
 // (get_settings, no model call) whether it can be had at all.
 //
+// Who answers on a tab is its engine (Channel.engine; assistant.engine and
+// codeEngine, or as picked on the tab: setEngine):
+//   claude  as above
+//   codex   OpenAI's Codex CLI, by services/assistant-codex.py, a bridge
+//           that takes and says the stream described below
+//   local   an open model behind a server of your own: the same `claude`
+//           CLI pointed at it by services/assistant-local.py, with a config
+//           directory of its own, so nothing of your sign-in is near it
+// All this file knows of the last two is another command line
+// (Channel.cliArgs) and what they have not (usage figures, ultracode, past
+// conversations kept elsewhere). A conversation belongs to the engine it
+// was begun with (Channel.talkEngine, kept with it): its session means
+// nothing to another, and is never handed to one.
+//
 // A reply that finishes while nobody is looking at its tab is `unseen`
 // until the plate is opened on it (the plate clears it): the frame and the
 // bay's key light orange for it. Kept past the shell (saveLive).
@@ -129,6 +143,214 @@ Singleton {
     readonly property string command: Config.assistant.command || "claude"
     readonly property string home: Quickshell.env("HOME") ?? ""
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || home + "/.local/state") + "/criticality"
+
+    // ---- who answers ----
+
+    // (anything else, in a setting or a file, is claude)
+    readonly property var engines: ["claude", "codex", "local"]
+    function engineOf(e: var): string {
+        return engines.includes(e) ? e : "claude";
+    }
+    // as one is spoken of (`within` a sentence), and as the panel heads what
+    // it says
+    function engineCalled(e: string, within = false): string {
+        return e === "codex" ? "Codex" : e === "local" ? (within ? "the open model" : "The open model") : "Claude";
+    }
+    function engineHead(e: string): string {
+        return e === "codex" ? "CODEX" : e === "local" ? "LOCAL" : "CLAUDE";
+    }
+    // Nobody but Claude is about: every word of the panel's on the tabs as a
+    // whole can name it.
+    readonly property bool allClaude: engineOf(Config.assistant.engine) === "claude" && engineOf(Config.assistant.codeEngine) === "claude" && channels.every(c => !c.opened || c.engine === "claude")
+    // what the key for another tab is called
+    readonly property string newTabWords: "NEW " + ({
+            claude: "CLAUDE CODE",
+            codex: "CODEX",
+            local: "LOCAL CODE"
+        })[engineOf(Config.assistant.codeEngine)] + " TAB"
+    // a tab's name with none given it, by its engine
+    function tabName(key: string, engine: string): string {
+        const n = pool.indexOf(key) + 1;
+        if (n <= 0)
+            return engine === "codex" ? "Codex Chat" : engine === "local" ? "Local" : "Claude";
+        return (engine === "codex" ? "Codex" : engine === "local" ? "Local Code" : "Claude Code") + (n > 1 ? " " + n : "");
+    }
+    // where a conversation put away was had, as its row in the history says
+    // it: the tab's name, and whose it is where that is not Claude's
+    function rowTab(a: var, tools: bool): string {
+        const engine = engineOf(a.engine);
+        const c = channel(a.tab || "code");
+        const tab = !tools ? "" : c.engine === engine ? c.title : tabName(c.key, engine).toUpperCase();
+        const head = engine === "claude" ? "" : engineHead(engine);
+        return head === "" || tab.startsWith(head) ? tab : head + (tab !== "" ? " · " + tab : "");
+    }
+    function commandOf(engine: string): string {
+        return engine === "codex" ? codexCommand : command;
+    }
+    // (an open model is run through the claude CLI, with no sign-in)
+    function installedOf(engine: string): bool {
+        return engine === "codex" ? codexInstalled : installed;
+    }
+    function signedInOf(engine: string): bool {
+        return engine === "codex" ? codexSignedIn : engine === "local" || signedIn;
+    }
+    // its command was not found, or its sign-in no longer good, as a turn
+    // of its own found: asked again by check()
+    function missing(engine: string): void {
+        if (engine === "codex")
+            codexInstalled = false;
+        else
+            installed = false;
+    }
+    function signedOut(engine: string): void {
+        if (engine === "codex")
+            codexSignedIn = false;
+        else if (engine === "claude")
+            signedIn = false;
+    }
+
+    readonly property var python: [Quickshell.env("CRITICALITY_PYTHON") || "python3"]
+    readonly property string codexCommand: expand(String(Config.assistant.codexCommand || "codex"))
+    readonly property var codexBridge: python.concat([Quickshell.shellDir + "/services/assistant-codex.py", "--command", codexCommand])
+    // the server's address and key file, as both of the script's uses take
+    // them
+    readonly property string localUrl: String(Config.assistant.localUrl || "").trim() || "http://127.0.0.1:8080"
+    readonly property var localServer: python.concat([Quickshell.shellDir + "/services/assistant-local.py", "--url", localUrl], Config.assistant.localKeyFile ? ["--key-file", expand(String(Config.assistant.localKeyFile))] : [])
+    readonly property var localTools: Array.from(Config.assistant.localTools ?? []).map(t => String(t).trim()).filter(t => t !== "")
+    // the claude CLI on the open model `model` ("": the server's first)
+    function localClaude(model: string): var {
+        return localServer.concat(["--config-dir", stateDir + "/assistant/local"], model !== "" ? ["--model", model] : [], ["--", command]);
+    }
+
+    // What the other two said when asked what they have (askEngine): Codex,
+    // whether it is there and signed in, and its models, [{id, name,
+    // default, efforts}]; the server, whether it answers (`localUp`: taken
+    // as up until it was asked), and its models, [{id}]. `Why`: what is
+    // wrong, in their words.
+    property bool codexInstalled: true
+    property bool codexSignedIn: true
+    property string codexWhy: ""
+    property var codexModels: []
+    property bool localUp: true
+    property string localWhy: ""
+    property var localModels: []
+    onCodexCommandChanged: {
+        codexInstalled = codexSignedIn = true;
+        codexWhy = "";
+        codexModels = [];
+    }
+
+    function modelsOf(engine: string): var {
+        return engine === "claude" ? models : [""].concat((engine === "codex" ? codexModels : localModels).map(m => m.id));
+    }
+    // (Codex's go by the model; an open model has none to pick)
+    function effortsOf(engine: string, model: string): var {
+        if (engine === "claude")
+            return efforts;
+        const m = engine === "codex" ? codexModels.find(m => model !== "" ? m.id === model : m.default) : null;
+        return [""].concat(m?.efforts ?? []);
+    }
+    // the model a tab runs on with none named, as the menu says it
+    function modelUnnamed(engine: string): string {
+        if (engine === "claude")
+            return "the CLI's own";
+        if (engine === "codex")
+            return codexModels.find(m => m.default)?.id ?? "Codex's own";
+        return localModels[0]?.id ?? "the server's first";
+    }
+
+    // What an engine has is asked of it as a tab with it comes on show, or
+    // its model menu up (the pane, by `engineAsk`), and before a send while
+    // it can't be had (check): never by the clock. Again within ten seconds
+    // only as what is asked has changed, or as it is `again` wanted.
+    // Nothing is asked of claude here (check).
+    function engineAsk(engine: string): string {
+        return engine === "codex" ? JSON.stringify(codexBridge.concat(["--list"])) : engine === "local" ? JSON.stringify(localServer.concat(["--list"])) : "";
+    }
+    function askEngine(engine: string, again = false): void {
+        if (engine === "codex")
+            codexList.ask(engineAsk(engine), again);
+        else if (engine === "local")
+            localList.ask(engineAsk(engine), again);
+    }
+
+    component Lister: Process {
+        id: its
+
+        // the command as JSON: of the last one begun, and the one wanted
+        // next ("" none)
+        property string asked: ""
+        property string next: ""
+        property real at: 0
+        // (null: nothing that can be read came)
+        signal told(var said)
+
+        function ask(what: string, again: bool): void {
+            if (running) {
+                // (the same: its answer is on its way, unless it hangs)
+                if (what !== asked || Date.now() - at > 30000) {
+                    next = what;
+                    running = false;
+                }
+                return;
+            }
+            if (what === asked && !again && Date.now() - at < 10000)
+                return;
+            asked = what;
+            at = Date.now();
+            command = ["setpriv", "--pdeathsig", "TERM"].concat(JSON.parse(what));
+            running = true;
+        }
+
+        onRunningChanged: if (!running && next !== "")
+            Qt.callLater(() => {
+                const what = next;
+                next = "";
+                if (what !== "")
+                    ask(what, true);
+            })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (its.next !== "")
+                    return;
+                let said = null;
+                try {
+                    said = JSON.parse(text);
+                } catch (e) {}
+                its.told(said && Array.isArray(said.models) ? said : null);
+            }
+        }
+    }
+    Lister {
+        id: codexList
+
+        onTold: said => {
+            if (said === null) {
+                Logger.warn("assistant", "Codex could not be asked what it has");
+                return;
+            }
+            root.codexInstalled = said.installed !== false;
+            root.codexSignedIn = said.signedIn !== false;
+            root.codexWhy = String(said.why ?? "");
+            root.codexModels = said.models.filter(m => m && m.id).map(m => ({
+                        id: String(m.id),
+                        name: String(m.name ?? m.id),
+                        default: m.default === true,
+                        efforts: Array.isArray(m.efforts) ? m.efforts.map(String) : []
+                    }));
+        }
+    }
+    Lister {
+        id: localList
+
+        onTold: said => {
+            root.localUp = said?.up === true;
+            root.localWhy = String(said?.why ?? "the model server could not be asked what it has");
+            root.localModels = (said?.models ?? []).filter(m => m && m.id).map(m => ({
+                        id: String(m.id)
+                    }));
+        }
+    }
 
     // the CLI: looked for when the panel first opens (check)
     property bool checked: false
@@ -449,7 +671,7 @@ Singleton {
     // ultracode can be had on the first code tab with the model it has
     // now, as the CLI said when asked (checkUltracode): -1 not known, 0
     // no, 1 yes. Each tab has its own (Channel.ultracodeAvailable).
-    readonly property int ultracodeAvailable: ultracodeFor(codeChannel.model)
+    readonly property int ultracodeAvailable: ultracodeFor(codeChannel.claudeModel)
     // what the CLI said, by model: {model: 0 | 1}
     property var ultracodeSaid: ({})
     // the model being asked about, and the ones waiting on that ask
@@ -485,8 +707,8 @@ Singleton {
             return "";
         c.clear();
         c.attachments = [];
-        c.pickModel = "";
-        c.effort = "";
+        c.pickEngine = "";
+        c.takePicks({});
         c.mode = "manual";
         c.ultracode = false;
         c.folder = "";
@@ -503,7 +725,7 @@ Singleton {
     // "closed", or why not.
     function closeTab(key: string): string {
         if (key === "chat" || key === "code")
-            return "kept: the " + (key === "chat" ? "claude" : "first claude code") + " tab is always there";
+            return "kept: the " + (key === "chat" ? channel(key).title.toLowerCase() : "first " + channel(key).ownName.toLowerCase()) + " tab is always there";
         if (!pool.includes(key) || !channel(key).opened)
             return "no such tab: " + key + " (open: " + openTabs.join(" ") + ")";
         const c = channel(key);
@@ -557,7 +779,7 @@ Singleton {
     }
     function renameTab(key: string, name: string): string {
         if (key === "chat")
-            return "kept: the claude tab has only that name";
+            return "kept: the " + channel(key).title.toLowerCase() + " tab has only that name";
         const c = channel(key);
         if (!pool.includes(key) || !c.opened)
             return "no such tab: " + key + " (code tabs open: " + openTabs.filter(k => k !== "chat").join(" ") + ")";
@@ -565,7 +787,7 @@ Singleton {
         const low = label.toLowerCase();
         if (low === c.ownName.toLowerCase())
             label = "";
-        else if (/^claude( code( \d+)?)?$/.test(low))
+        else if (/^claude( code( \d+)?)?$/.test(low) || (!allClaude && /^(codex( chat| \d+)?|local( code( \d+)?)?)$/.test(low)))
             return "taken: that is a name the tabs have of themselves";
         const other = label === "" ? null : channels.find(o => o !== c && o.opened && o.name.toLowerCase() === low);
         if (other)
@@ -612,6 +834,7 @@ Singleton {
         if (!c.shelve())
             return archiveStore.refusal;
         c.clear();
+        c.talkEngine = "claude";
         c.session = sid;
         c.sessionDir = dir;
         c.add("note", "took up session " + sid + ", made outside this panel: Claude remembers what was said");
@@ -622,9 +845,10 @@ Singleton {
     }
 
     // The tabs open, a line each, for `ipc call assistant tabs`: the key,
-    // the title, what it is doing, and a code tab's folder.
+    // the title, what it is doing, a code tab's folder, and its engine
+    // where that is not claude.
     function tabs(): string {
-        return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing + (c.tools ? "  " + tilde(c.directory) : "")).join("\n");
+        return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing + (c.tools ? "  " + tilde(c.directory) : "") + (c.engine === "claude" ? "" : "  " + c.engine)).join("\n");
     }
 
     // there, and a folder
@@ -697,7 +921,7 @@ Singleton {
             return "the folder " + lost + " of " + dest.title.toLowerCase() + " is not there";
         // (Channel.deliver: queued in a turn, or with the CLI on its way out)
         const waits = dest.busy || ((dest.proc.running || dest.proc.attaching || dest.proc.due) && !dest.input);
-        const said = "Passed on by the user from " + (src.tools ? "the " + src.name + " tab" : "the Claude chat tab") + ":\n\n" + text.trim();
+        const said = "Passed on by the user from " + (src.tools || src.engine !== "claude" ? "the " + src.name + " tab" : "the Claude chat tab") + ":\n\n" + text.trim();
         if (!dest.receive(said))
             return "refused: " + dest.title.toLowerCase() + " can't take a message now";
         return waits ? "queued" : "sent";
@@ -1147,9 +1371,11 @@ Singleton {
         }, t));
     }
 
-    function check(): void {
-        if (!auth.running)
+    function check(engine = "claude"): void {
+        // (an open model's command is claude's)
+        if (engine !== "codex" && !auth.running)
             auth.running = true;
+        askEngine(engine, true);
     }
 
     // ask the CLI whether ultracode can be had (dynamic workflows on, and
@@ -1158,7 +1384,7 @@ Singleton {
     // tab's, unless one is named); asked again after one that got no
     // answer.
     function checkUltracode(model = undefined): void {
-        const m = model === undefined ? codeChannel.model : String(model);
+        const m = model === undefined ? codeChannel.claudeModel : String(model);
         if (ultracodeFor(m) >= 0)
             return;
         // (one at a time: the others asked once that one is done)
@@ -1353,12 +1579,82 @@ Singleton {
         // the name the tab goes by ("": its number)
         readonly property string goesBy: talkName !== "" ? talkName : label
         // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ... or
-        // the name you gave it
-        readonly property string title: !tools ? "CLAUDE" : goesBy !== "" ? goesBy.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
+        // the name you gave it (CODEX CHAT, CODEX, CODEX 2; LOCAL, LOCAL
+        // CODE, LOCAL CODE 2 with another engine)
+        readonly property string title: name.toUpperCase()
+        // the same where there is little room: CODE 2, CODEX 2, LOCAL 2
+        readonly property string shortTitle: tools && goesBy !== "" ? title : engine === "codex" ? title.replace(" CHAT", "") : engine === "local" ? title.replace(" CODE", "") : title.replace("CLAUDE ", "")
         // and a notification: Claude, Claude Code, Claude Code 2 ...
-        readonly property string name: !tools ? "Claude" : goesBy !== "" ? goesBy : ownName
+        readonly property string name: tools && goesBy !== "" ? goesBy : ownName
         // (what it is called with no name given)
-        readonly property string ownName: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
+        readonly property string ownName: root.tabName(key, engine)
+
+        // ---- who answers ----
+
+        // as picked on the tab ("": as the setting says), kept with its
+        // prefs
+        property string pickEngine: ""
+        // Who the conversation on it was begun with ("" for none begun):
+        // set as its first message goes, kept with it here and in the
+        // history. Whatever is picked or set since, it goes on with that.
+        property string talkEngine: ""
+        // One of an engine this shell does not know (a later shell's),
+        // {engine, session, thread} as it was kept, or null: it can be read,
+        // and is kept and put away as whose it is. Nobody is sent any of
+        // it, and the next message begins a conversation of its own.
+        property var foreign: null
+        readonly property string engine: root.engineOf(talkEngine || pickEngine || String((tools ? Config.assistant.codeEngine : Config.assistant.engine) ?? ""))
+        // over a reply of its
+        readonly property string speaker: root.engineHead(engine)
+        readonly property bool ready: root.installedOf(engine) && root.signedInOf(engine)
+        readonly property var models: root.modelsOf(engine)
+        readonly property var efforts: root.effortsOf(engine, model)
+        // slash commands of the engine's own, and agents to send
+        readonly property bool hasCommands: tools && engine !== "codex"
+        readonly property bool hasAgents: tools && (engine === "claude" || (engine === "local" && (root.localTools.length === 0 || root.localTools.some(t => ["Agent", "Task", "Workflow"].includes(t)))))
+        // The model and effort picked are the engine's: those of the one on
+        // the tab are `pickModel` and `effort`, and the others' wait here,
+        // {engine: {model, effort}}.
+        property var picks: ({})
+        property string picksOf: "claude"
+        function allPicks(): var {
+            return Object.assign({}, picks, {
+                [picksOf]: {
+                    model: pickModel,
+                    effort: effort
+                }
+            });
+        }
+        function takePicks(all: var): void {
+            picks = all;
+            picksOf = engine;
+            pickModel = String(all[engine]?.model ?? "");
+            effort = String(all[engine]?.effort ?? "");
+        }
+        onEngineChanged: if (picksOf !== engine) {
+            takePicks(allPicks());
+            commands = [];
+        }
+
+        // Another engine for this tab, from the next message on. Only while
+        // it is idle. What was said on it stays with the engine it was said
+        // to: it is put away, as for a new conversation, and the tab begins
+        // empty (one put away can be taken back, and goes on as it was).
+        // Picked as the setting has it, the tab follows the setting. Says
+        // "set", or why not.
+        function setEngine(e: string): string {
+            if (!root.engines.includes(e))
+                return "no such engine: " + e + " (" + root.engines.join(" ") + ")";
+            if (e !== engine) {
+                if (!idle)
+                    return "busy: " + title.toLowerCase() + " is at work; stop it first";
+                if ((log.count > 0 || session !== "") && !reset())
+                    return root.archiveStore.refusal;
+            }
+            pickEngine = e === root.engineOf((tools ? Config.assistant.codeEngine : Config.assistant.engine)) ? "" : e;
+            root.save();
+            return "set";
+        }
         // the tab is on the plate (chat and the first code tab always are;
         // root.openTab, closeTab for the rest, kept in the state file)
         property bool opened: key === "chat" || key === "code"
@@ -1385,7 +1681,7 @@ Singleton {
         // what it is doing, in a word or two (ipc: assistant tabs)
         readonly property string doing: ask !== null ? "asking leave" : busy ? "working" : lingering ? "agents at work" : unseen ? "new message" : "idle"
         // ultracode can be had with this tab's model (root.checkUltracode)
-        readonly property int ultracodeAvailable: tools ? root.ultracodeFor(model) : 0
+        readonly property int ultracodeAvailable: tools && engine === "claude" ? root.ultracodeFor(model) : 0
         // what has been said: {role, body, tag, outcome, ref}
         //   role   you | claude | tool | note
         //   tag    a tool's name
@@ -1478,13 +1774,14 @@ Singleton {
         // sent while the CLI was leaving (stdin shut): for the next one
         property var later: []
         // The claude of this conversation, run apart from the shell
-        // (assistant.detached), or null: {id, base, first, at, dir, sent,
-        //   later, always, results, seen}, kept for a shell that comes
+        // (assistant.detached), or null: {id, base, first, at, dir, engine,
+        //   sent, later, always, results, seen}, kept for a shell that comes
         //   back (root.saveLive)
         //   id       the job's name, with the tab's key
         //   base     how many rows the log had when it was started
         //   first, at  the message it was started on, and when
         //   dir      the directory claude was started in
+        //   engine   and whose it is (none: claude)
         //   sent     what was written to its stdin after that:
         //            [{id, shown, said, pics, line, hosted, taken}]
         //            (line: what was written, until the host has it, but
@@ -1555,7 +1852,16 @@ Singleton {
         // the model the CLI said it runs on at the last turn, as
         // "claude-fable-5-2" ("" not told)
         property string runModel: ""
-        readonly property string model: pickModel || String((tools ? Config.assistant.codeModel : Config.assistant.model) || "")
+        readonly property string model: pickModel || setModelName(engine)
+        // as a key names it: an open model's is often a path
+        readonly property string modelName: engine === "local" ? model.split("/").pop() : model
+        // (what claude would run on here, whoever answers now)
+        readonly property string claudeModel: engine === "claude" ? model : String(picks.claude?.model ?? "") || setModelName("claude")
+        // the setting's
+        function setModelName(e: string): string {
+            const a = Config.assistant;
+            return String((e === "codex" ? (tools ? a.codexCodeModel : a.codexModel) : e === "local" ? (tools ? a.localCodeModel : a.localModel) : tools ? a.codeModel : a.model) || "");
+        }
         // manual | auto | edits | plan (the code tab's)
         property string mode: "manual"
         // the code tab's: Claude may run workflows of many subagents
@@ -1586,12 +1892,14 @@ Singleton {
         // conversations Claude Code keeps that it does not have (each
         // `outside`, with its `file`: root.lookOutside), by the shelf's
         // key ("chat", "code")
-        readonly property var history: root.withOutside(shelf.archive, shelf.key)
+        // (and those only with claude on the tab, whose they are)
+        readonly property var history: root.withOutside(shelf.archive, shelf.key, engine === "claude")
 
         // the history on show on a pane: what Claude Code keeps is looked
         // for again (only then: nothing is read while no pane shows it)
         function lookOutside(): void {
-            root.lookOutside(shelf.key);
+            if (engine === "claude")
+                root.lookOutside(shelf.key);
         }
 
         // The model, the permission mode and ultracode, changed from the
@@ -1616,6 +1924,9 @@ Singleton {
             if (pickModel === m)
                 return;
             pickModel = m;
+            // (an effort this model has not)
+            if (engine !== "claude" && !efforts.includes(effort))
+                effort = "";
             // (none named: the CLI's own)
             order("model", m, model === "" ? {
                 subtype: "set_model"
@@ -1694,7 +2005,7 @@ Singleton {
             return true;
         }
         function called(m: string): string {
-            const set = m === "" ? String((tools ? Config.assistant.codeModel : Config.assistant.model) || "") : "";
+            const set = m === "" ? setModelName(engine) : "";
             return m !== "" ? "model " + m : "the default model" + (set !== "" ? " (" + set + ")" : "");
         }
         // A switch, on the conversation: a row of the panel's own, tagged
@@ -2273,14 +2584,26 @@ Singleton {
 
         // put the conversation on the plate away: named by its first
         // message at once, and by Claude's few words on it once they come.
+        // (`thread`: the session, where it is not Claude's; as in dump)
         // False, and nothing put away, while the archive file can't be read
         // (root.archiveStore: the caller leaves the conversation as it is);
         // true too when there is nothing to put away.
         function shelve(): bool {
             let title = "";
-            for (let i = 0; i < log.count && title === ""; i++)
-                if (log.get(i).role === "you")
-                    title = log.get(i).body.split("\n")[0].slice(0, 120);
+            let reply = "";
+            let any = session !== "" || foreign !== null;
+            for (let i = 0; i < log.count && title === ""; i++) {
+                const r = log.get(i);
+                any = any || r.role !== "note";
+                if (r.role === "you")
+                    title = r.body.split("\n")[0].slice(0, 120);
+                else if (r.role === "claude" && reply === "")
+                    reply = r.body.trim().split("\n")[0].slice(0, 120);
+            }
+            // (a turn so long that your message is no longer among the rows
+            // kept: named by what is left of it)
+            if (title === "" && any)
+                title = talkName || reply || "A conversation with " + root.engineCalled(engine, true);
             if (title === "")
                 return true;
             if (!root.archiveStore.canChange())
@@ -2290,9 +2613,11 @@ Singleton {
                 {
                     title: title,
                     at: at,
-                    session: session,
+                    session: foreign ? foreign.session : engine === "claude" ? session : "",
+                    thread: foreign ? foreign.thread : engine === "claude" ? "" : session,
                     dir: sessionDir,
                     log: dump().log,
+                    engine: foreign?.engine || talkEngine || engine,
                     known: known,
                     named: false,
                     tab: key,
@@ -2312,7 +2637,7 @@ Singleton {
             for (let i = 0; i < log.count; i++) {
                 const m = log.get(i);
                 if (m.role === "you" || m.role === "claude")
-                    t += (m.role === "you" ? "User: " : "Claude: ") + m.body + "\n\n";
+                    t += (m.role === "you" ? "User: " : engine === "claude" ? "Claude: " : "Assistant: ") + m.body + "\n\n";
             }
             return t.length > 8000 ? t.slice(0, 4000) + "\n[...]\n\n" + t.slice(-4000) : t;
         }
@@ -2320,18 +2645,22 @@ Singleton {
         // Ask a small model (assistant.nameModel) for a few words on it:
         // one turn, no tools, no session kept, in a directory of its own
         // so no CLAUDE.md is read. Nothing comes back, or the model is
-        // "": the first message stays the name.
+        // "": the first message stays the name. A conversation with an open
+        // model is named by that model: it is never sent to Anthropic; and
+        // one with Codex keeps its first message.
         function nameLater(at: real): void {
             const model = String(Config.assistant.nameModel || "");
             const said = transcript();
-            if (model === "" || said === "")
+            if (model === "" || said === "" || engine === "codex" || foreign !== null)
                 return;
+            // (a small model, given Claude Code's own long prompt, names that)
+            const cli = engine === "local" ? root.localClaude(ch.model).concat(["-p", "--system-prompt", "You give conversations short names. You answer with the name alone."]) : [root.command, "-p", "--model", model];
             const prompt = "Name this conversation for a list of past conversations: three to six plain words saying what it was about, in sentence case, with no quotes and no full stop. Answer with the name alone.\n\n<conversation>\n" + said + "</conversation>";
             ch.namerMaker.createObject(ch, {
                 channel: ch,
                 at: at,
                 prompt: prompt,
-                command: ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; if command -v timeout >/dev/null 2>&1; then exec timeout 120 "$@"; fi; exec "$@"', root.cacheDir + "/namer", root.command, "-p", "--model", model, "--output-format", "text", "--no-session-persistence", "--tools", "", "--disable-slash-commands", "--strict-mcp-config"]
+                command: ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; if command -v timeout >/dev/null 2>&1; then exec timeout 120 "$@"; fi; exec "$@"', root.cacheDir + "/namer"].concat(cli, ["--output-format", "text", "--no-session-persistence", "--tools", "", "--disable-slash-commands", "--strict-mcp-config"])
             });
         }
 
@@ -2506,7 +2835,7 @@ Singleton {
 
         // The transcript of its session ("": none, or not one of Claude
         // Code's), and how it was when it was last read: the path and size.
-        readonly property string transcriptFile: opened ? root.transcriptOf(session, sessionDir) : ""
+        readonly property string transcriptFile: opened && engine === "claude" ? root.transcriptOf(session, sessionDir) : ""
         property string lookedAt: ""
         // A message was sent before the transcript was read: the time in
         // which something may have been said elsewhere, {file, from, to,
@@ -2830,11 +3159,22 @@ Singleton {
         // each a session of its own, and their folders. Kept short.
         function introduction(): string {
             const others = root.channels.filter(c => c !== ch && c.tools && c.opened);
-            return "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow. " + "You are the panel's \"" + name + "\" tab, working in " + root.tilde(directory) + ". " + (others.length === 0 ? "No other Claude Code tab is open." : "Other Claude Code tabs open, each a session of its own: " + others.map(c => "\"" + c.name + "\" in " + root.tilde(c.directory)).join(", ") + ". The user may pass a message from one tab to another; it says so.");
+            const kind = [ch].concat(others).every(c => c.engine === "claude") ? "Claude Code tab" : "code tab";
+            return "Your replies are shown in a narrow side panel of the user's desktop shell, not a terminal: keep them short, and keep lines of code and tables narrow. " + "You are the panel's \"" + name + "\" tab, working in " + root.tilde(directory) + ". " + (others.length === 0 ? "No other " + kind + " is open." : "Other " + kind + "s open, each a session of its own: " + others.map(c => "\"" + c.name + "\" in " + root.tilde(c.directory)).join(", ") + ". The user may pass a message from one tab to another; it says so.") + (engine === "local" ? " " + whoItIs() : "");
+        }
+
+        // an open model is not to say it is Claude, whatever the program it
+        // is run through says over this
+        function whoItIs(): string {
+            return "You are " + (model !== "" ? "the open model " + model : "an open model") + ", running on the user's own model server. You are not Claude, and were not made by Anthropic: Claude Code is only the program you are run through.";
         }
 
         // a CLI started on the first of these; the rest wait on its stdin
         function launch(entries: var): void {
+            // (not in the middle of what was said to somebody else, unless
+            // the history's file can't be read)
+            if (foreign !== null && !reset())
+                foreign = null;
             // (what was said elsewhere and is not read yet is read after
             // this turn: `known` moves past it now)
             if (missed === null && transcriptFile !== "" && transcriptFile + ":" + CodeFiles.probe(transcriptFile).size !== lookedAt)
@@ -2845,6 +3185,8 @@ Singleton {
                     sure: known > 0
                 };
             elsewhere = -1;
+            // (the conversation's from here on)
+            talkEngine = engine;
             const base = log.count;
             add("you", entries[0].shown, "", "", "", -1, "", entries[0].pics ?? "");
             begin("STARTING");
@@ -2864,6 +3206,7 @@ Singleton {
                 first: entries[0].shown,
                 at: Date.now(),
                 dir: directory,
+                engine: engine,
                 // (with no line: the host gets all of these or none)
                 sent: entries.slice(1).map(e => slip(e, false)),
                 results: 0,
@@ -2879,26 +3222,48 @@ Singleton {
             run(job ? root.relay.concat(["run", "--key", key, "--id", job.id, "--first", String(entries.length)], root.lean ? ["--lean"] : [], ["--"], proc.direct) : proc.direct);
         }
 
-        // claude's command line for this conversation as it stands (its
-        // session, model, effort, mode)
+        // The command line for this conversation as it stands (its engine,
+        // session, model, effort, mode). An open model's is claude's, with
+        // what puts it on the server before it (root.localClaude).
         function cliArgs(): var {
-            let args = [root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"];
+            if (engine === "codex")
+                return codexArgs();
+            const own = engine === "local";
+            let args = (own ? root.localClaude(model) : [root.command]).concat(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"]);
+            if (session !== "" && sessionDir === directory)
+                args = args.concat(["--resume", session]);
+            if (model !== "" && !own)
+                args = args.concat(["--model", model]);
+            if (effort !== "" && !own)
+                args = args.concat(["--effort", effort]);
+            if (tools)
+                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", introduction()]);
+            // (Claude Code's whole list is a longer prompt than many a
+            // local model has room for)
+            if (tools && own && root.localTools.length > 0)
+                args = args.concat(["--tools", root.localTools.join(",")]);
+            // (a settings layer over the user's own, for this process)
+            if (tools && ultracode && !own)
+                args = args.concat(["--settings", JSON.stringify({
+                        ultracode: true
+                    })]);
+            if (!tools)
+                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", chatPrompt()]);
+            return args;
+        }
+        function codexArgs(): var {
+            let args = root.codexBridge;
             if (session !== "" && sessionDir === directory)
                 args = args.concat(["--resume", session]);
             if (model !== "")
                 args = args.concat(["--model", model]);
             if (effort !== "")
                 args = args.concat(["--effort", effort]);
-            if (tools)
-                args = args.concat(["--permission-mode", root.modes[mode] ?? "manual", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion,EnterWorktree,ExitWorktree", "--append-system-prompt", introduction()]);
-            // (a settings layer over the user's own, for this process)
-            if (tools && ultracode)
-                args = args.concat(["--settings", JSON.stringify({
-                        ultracode: true
-                    })]);
-            if (!tools)
-                args = args.concat(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--system-prompt", "You are Claude, made by Anthropic, answering in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow."]);
-            return args;
+            return args.concat(tools ? ["--permission-mode", root.modes[mode] ?? "manual", "--instructions", introduction()] : ["--chat", "--instructions", chatPrompt()]);
+        }
+        // the whole system prompt of the tab that only talks
+        function chatPrompt(): string {
+            return (engine === "claude" ? "You are Claude, made by Anthropic, answering" : engine === "codex" ? "You are Codex, OpenAI's assistant, answering" : whoItIs() + " You are answering") + " in a narrow side panel of the user's Linux desktop shell. You have no tools here: you cannot read files, run commands or browse. Keep answers short and to the point, in Markdown, with lines of code kept narrow.";
         }
         // and as it is run, in the tab's folder
         function inFolder(args: var): var {
@@ -3516,8 +3881,14 @@ Singleton {
                         runModel = String(m.model);
                     // (a job's own: the setting may have changed since)
                     sessionDir = String(job?.dir ?? directory);
-                    if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
-                        root.commandsHeard = commands = m.slash_commands.map(c => String(c)).sort();
+                    if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0) {
+                        commands = m.slash_commands.map(c => String(c)).sort();
+                        if (engine === "claude")
+                            root.commandsHeard = commands;
+                    }
+                    // (it answered: whatever was found when it was asked)
+                    if (engine === "local" && !replaying)
+                        root.localUp = true;
                     if (ask === null)
                         status = "THINKING";
                 } else if (String(m.subtype ?? "").startsWith("task_") || m.subtype === "background_tasks_changed") {
@@ -3571,13 +3942,18 @@ Singleton {
                     aside.answered(m.response);
                 break;
             case "rate_limit_event":
-                root.counted(m.rate_limit_info, runModel);
+                if (engine === "claude")
+                    root.counted(m.rate_limit_info, runModel);
                 break;
             case "result":
                 endLive();
                 if (m.is_error && !stopped) {
                     add("note", String(m.result ?? m.subtype ?? "the turn failed"));
                     failed = true;
+                    // (the bridge says so when Codex's sign-in is no longer
+                    // good)
+                    if (engine === "codex" && !replaying && /codex login/i.test(String(m.result ?? "")))
+                        root.signedOut(engine);
                 }
                 finish();
                 break;
@@ -3690,7 +4066,9 @@ Singleton {
                 tool: String(req.tool_name ?? ""),
                 input: req.input ?? {},
                 ref: String(req.tool_use_id ?? ""),
-                summary: root.summary(req.tool_name, req.input)
+                summary: root.summary(req.tool_name, req.input),
+                // (Codex's reason: what it wants beyond its sandbox)
+                why: engine === "codex" && req.input?.description && root.summary(req.tool_name, req.input) !== req.input.description ? String(req.input.description) : ""
             };
             // (from a journal's past: the answer given then comes after it)
             if (always.includes(q.tool) && !replaying) {
@@ -3838,11 +4216,13 @@ Singleton {
         }
 
         // a new conversation; the one on the plate is put away (archive)
-        function reset(): void {
+        // (false: it can't be, and stays)
+        function reset(): bool {
             if (!shelve())
-                return;
+                return false;
             clear();
             root.save();
+            return true;
         }
 
         function clear(): void {
@@ -3857,6 +4237,8 @@ Singleton {
             origin = 0;
             session = "";
             sessionDir = "";
+            talkEngine = "";
+            foreign = null;
             talkName = "";
             // (its own again: another tab may have been given it meanwhile)
             if (label !== "" && root.fitName(label, ch) === "")
@@ -3885,6 +4267,9 @@ Singleton {
             pending = "";
         }
 
+        // (An id of Codex's or an open model's is the `thread`, never the
+        // `session`: a shell from before there was any but Claude reads that
+        // one, and would hand it to claude.)
         function dump(): var {
             const rows = [];
             for (let i = Math.max(0, log.count - keeps); i < log.count; i++) {
@@ -3900,8 +4285,10 @@ Singleton {
                 });
             }
             return {
-                session: session,
+                session: foreign ? foreign.session : engine === "claude" ? session : "",
+                thread: foreign ? foreign.thread : engine === "claude" ? "" : session,
                 dir: sessionDir,
+                engine: foreign?.engine ?? talkEngine,
                 name: talkName,
                 nameKept: nameKept,
                 known: known,
@@ -3942,6 +4329,10 @@ Singleton {
                 seen: Number(j.seen) || 0,
                 sent: Array.isArray(j.sent) ? j.sent.filter(e => e && typeof e === "object") : []
             }) : null;
+            // (whose the job is, if the conversation itself was not kept since
+            // it was begun)
+            if (job)
+                talkEngine = root.engineOf(j.engine);
             // (the tab's own from here on: a save before the job is found
             // again keeps them, and a second relay does not add them twice)
             if (job) {
@@ -3951,10 +4342,19 @@ Singleton {
             unseen = was?.unseen === true && log.count > 0;
         }
 
+        // (`model` and `effort` are claude's, as they were before there was
+        // another engine; the others' are in `picks`)
         function prefs(): var {
+            const all = allPicks();
+            const others = {};
+            for (const e of root.engines)
+                if (e !== "claude" && (all[e]?.model || all[e]?.effort))
+                    others[e] = all[e];
             return {
-                model: pickModel,
-                effort: effort,
+                model: String(all.claude?.model ?? ""),
+                effort: String(all.claude?.effort ?? ""),
+                engine: pickEngine,
+                picks: others,
                 mode: mode,
                 ultracode: ultracode,
                 folder: folder,
@@ -3965,11 +4365,21 @@ Singleton {
         function restore(j: var): void {
             if (!j)
                 return;
-            session = String(j.session ?? "");
+            // (Whose it is. One kept with no word on it is from before there
+            // was any but claude, if anything was said on it.)
+            const said = Array.isArray(j.log) && j.log.length > 0;
+            const whose = String(j.engine ?? "");
+            foreign = whose !== "" && !root.engines.includes(whose) ? {
+                engine: whose,
+                session: String(j.session ?? ""),
+                thread: String(j.thread ?? "")
+            } : null;
+            talkEngine = foreign ? "" : whose !== "" || j.engine === "" ? whose : said || j.session ? "claude" : "";
+            session = foreign ? "" : String((engine === "claude" ? j.session : j.thread) ?? "");
             sessionDir = String(j.dir ?? "");
             talkName = tools ? root.fitName(String(j.name ?? ""), ch) : "";
             nameKept = j.nameKept === true;
-            known = Math.max(0, Number(j.known) || 0);
+            ch.known = Math.max(0, Number(j.known) || 0);
             origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
                 add(String(r.role ?? "note"), String(r.body ?? ""), String(r.tag ?? ""), String(r.outcome ?? ""), "", Number(r.at) > 0 ? Number(r.at) : 0, String(r.why ?? ""), String(r.pics ?? ""));
@@ -4131,15 +4541,18 @@ Singleton {
                 if (!ch.stopped)
                     ch.failed = true;
                 if (code === 127) {
-                    root.installed = false;
+                    root.missing(ch.engine);
                 } else if (!ch.stopped) {
                     const why = ch.errors.trim();
                     if (/log ?in|logged in|authenticat|api key/i.test(why))
-                        root.signedIn = false;
-                    // (a session that can't be resumed: the next turn starts one)
-                    if (/no conversation found|session/i.test(why))
+                        root.signedOut(ch.engine);
+                    // (A session that can't be resumed: the next turn starts
+                    // one. Codex's only where there is no such thread: one it
+                    // can't open for now, its config in the way say, goes on
+                    // once that is put right.)
+                    if ((ch.engine === "codex" ? /no conversation found/i : /no conversation found|session/i).test(why))
                         ch.session = "";
-                    ch.add("note", why !== "" ? why.split("\n").pop() : "claude left with code " + code);
+                    ch.add("note", why !== "" ? why.split("\n").pop() : (ch.engine === "codex" ? "codex" : "claude") + " left with code " + code);
                     Logger.warn("assistant", `${ch.key}: exit ${code}: ${why}`);
                 }
                 ch.finish();
@@ -4401,7 +4814,7 @@ Singleton {
         let args = ["list", projectsDir, "--cap", String(cap), "--keep", projectOf(home)];
         args = args.concat(scope === "chat" ? ["--only", own] : ["--except", own, "--except", projectOf(cacheDir + "/namer")]);
         for (const a of (scope === "chat" ? chat : code).archive)
-            if (a.session)
+            if (a.session && (a.engine || "claude") === "claude")
                 args = args.concat(["--time", String(a.session)]);
         for (const sid of hiddenSessions)
             args = args.concat(["--not", sid]);
@@ -4454,8 +4867,11 @@ Singleton {
     // The history: the archive with what was found beside it, each once:
     // in time order, the archive's own order kept; none an open tab has,
     // none binned.
-    function withOutside(put: var, scope: string): var {
+    // (`all` false: the archive alone)
+    function withOutside(put: var, scope: string, all = true): var {
         const archive = archiveInTime(put, scope);
+        if (!all)
+            return archive;
         const kept = new Set(archive.map(a => String(a.session ?? "")).concat(channels.filter(c => c.opened).map(c => c.session), hiddenSessions));
         const found = (outside[scope] ?? []).filter(o => !kept.has(o.session));
         if (found.length === 0)
@@ -4745,9 +5161,15 @@ Singleton {
                     c.opened = c.key === "chat" || c.key === "code" || (Array.isArray(j.tabs) && j.tabs.includes(c.key));
                 for (const c of root.channels) {
                     const was = c.opened ? j[c.key] : null;
+                    c.pickEngine = root.engines.includes(was?.prefs?.engine) ? was.prefs.engine : "";
                     c.restore(was);
-                    c.pickModel = String(was?.prefs?.model ?? "");
-                    c.effort = String(was?.prefs?.effort ?? "");
+                    const others = was?.prefs?.picks;
+                    c.takePicks(Object.assign({}, others && typeof others === "object" ? others : {}, {
+                        claude: {
+                            model: String(was?.prefs?.model ?? ""),
+                            effort: String(was?.prefs?.effort ?? "")
+                        }
+                    }));
                     if (String(was?.prefs?.mode ?? "") in root.modes)
                         c.mode = was.prefs.mode;
                     c.ultracode = c.tools && was?.prefs?.ultracode === true;
