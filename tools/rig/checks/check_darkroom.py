@@ -491,7 +491,8 @@ def check_zoom(rig):
     shot zoomed in, a rectangle dragged out zoomed in is drawn where the
     pointer went (seen on the screen, then again fitted, where the view
     says it is in the shot), Ctrl+1 is actual size and Ctrl+0 the whole
-    shot again; the zoom keys in the tray do the same. (Ctrl+wheel is the
+    shot again; the 1:1 and whole-shot keys in the tray do the same (the zoom
+    tool is check_darkroom_tools'). (Ctrl+wheel is the
     same zoomBy() as +: the rig's pointer cannot hold Ctrl.)"""
     path = os.path.join(rig.work_dir, "rig-darkroom-zoom.png")
     _png(path, BIG, GROUND)
@@ -564,8 +565,8 @@ def check_zoom(rig):
         rig.wait_for(lambda: rig.image(top).count(red, 28) >= top[2], 5, what="the rectangle's top, fitted, where it was drawn zoomed in")
 
         # the tray's keys
-        _press(rig, win, "zoomIn")
-        rig.wait_for(lambda: rig.probe(DESK + ".zoom") > 1.4, 5, what="the zoom-in key")
+        _press(rig, win, "zoomActual")
+        rig.wait_for(lambda: rig.probe(DESK + ".zoom") > 1.4, 5, what="the 1:1 key")
         _press(rig, win, "zoomFit")
         rig.wait_probe(DESK + ".zoom", 1)
     finally:

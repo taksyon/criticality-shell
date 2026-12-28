@@ -35,8 +35,10 @@ import qs.modules.settings
 // way the terminal's does from under the dashboard, and the shot can be
 // drawn on (Retouch, in the plugin). The tools stand in groups: picking
 // (select, crop, the colour picker), drawing, shapes, text, covering up,
-// and erasing with undo; the screen ruler's key is at the head of the tray. Copy and save then take the shot with
-// its marks. Shift+E hands it to screenshot.editor instead, if one is set
+// and erasing; the screen ruler's key is at the head of the tray, and at its
+// foot are the zoom, undo and redo. The zoom is a tool too: a click looks
+// closer, a right click from further off, a drag moves the shot about.
+// Copy and save then take the shot with its marks. Shift+E hands it to screenshot.editor instead, if one is set
 // (none is by default).
 //
 // SAVE AS (Shift+S) asks where first: a card over the shot with the
@@ -257,7 +259,16 @@ Scope {
             ]
         }
     ]
-    readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), [])
+    // the zoom: a tool like them, its key with the zoom's others at the
+    // tray's foot
+    readonly property var zoomTool: ({
+            name: "zoom",
+            label: "zoom and pan",
+            icon: "search",
+            key: "Z",
+            tip: "Zoom: click in, right click out, drag to pan"
+        })
+    readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), []).concat([zoomTool])
     // every key the preview takes, for the KEYS chip's card: the desk's
     // while it is out (a tool each, then the rest), else the preview's own
     readonly property var keyList: editing ? tools.map(t => ({
@@ -1158,41 +1169,28 @@ Scope {
                         width: toolColumn.width
                         spacing: Tokens.s(6)
 
-                        // the zoom: out, in, the whole shot, actual size
+                        // the zoom: the tool, the whole shot, actual size
                         Row {
-                            readonly property real keyWidth: (toolColumn.width - spacing * 3) / 4
-
-                            spacing: Tokens.s(6)
+                            spacing: toolColumn.gap
 
                             Key {
-                                id: zoomOutKey
+                                id: zoomToolKey
 
-                                objectName: "zoomOut"
-                                width: parent.keyWidth
-                                icon: "zoom_out"
-                                iconSize: 16
-                                enabled: !!root.desk && root.desk.zoom > 1.001
-                                onClicked: root.zoomBy(1 / 1.5, -1, -1)
-                                onHoveredChanged: win.hint(zoomOutKey, "Zoom out", "−", -1, hovered)
-                            }
-                            Key {
-                                id: zoomInKey
-
-                                objectName: "zoomIn"
-                                width: parent.keyWidth
-                                icon: "zoom_in"
-                                iconSize: 16
-                                enabled: !!root.desk && root.desk.zoom < root.desk.maxZoom - 0.001
-                                onClicked: root.zoomBy(1.5, -1, -1)
-                                onHoveredChanged: win.hint(zoomInKey, "Zoom in", "+", -1, hovered)
+                                objectName: "zoomTool"
+                                width: toolColumn.keyWidth
+                                icon: root.zoomTool.icon
+                                latch: true
+                                lit: root.tool === root.zoomTool.name
+                                lamp: Colours.accent
+                                onClicked: root.pick(root.zoomTool.name)
+                                onHoveredChanged: win.hint(zoomToolKey, root.zoomTool.tip, root.zoomTool.key, -1, hovered)
                             }
                             Key {
                                 id: zoomFitKey
 
                                 objectName: "zoomFit"
-                                width: parent.keyWidth
+                                width: toolColumn.keyWidth
                                 icon: "fit_screen"
-                                iconSize: 16
                                 enabled: !!root.desk && root.desk.zoom > 1.001
                                 onClicked: root.zoomFit()
                                 onHoveredChanged: win.hint(zoomFitKey, "The whole shot", "Ctrl+0", -1, hovered)
@@ -1201,7 +1199,7 @@ Scope {
                                 id: zoomActualKey
 
                                 objectName: "zoomActual"
-                                width: parent.keyWidth
+                                width: toolColumn.keyWidth
                                 text: "1:1"
                                 fontSize: Tokens.font.tiny
                                 onClicked: root.zoomActual()
@@ -1976,12 +1974,17 @@ Scope {
                             onWheel: event => retouch.wheeled(event, true)
                         }
                         // a right click: the mark under it picked up (with
-                        // the select tool), and the mark menu at the pointer
+                        // the select tool), and the mark menu at the
+                        // pointer. With the zoom in hand, a step back
                         TapHandler {
                             acceptedButtons: Qt.RightButton
                             enabled: root.editing
                             onTapped: point => {
                                 const p = point.position;
+                                if (root.tool === root.zoomTool.name) {
+                                    root.zoomBy(1 / 1.5, p.x, p.y);
+                                    return;
+                                }
                                 if (retouch.pickUp(p.x, p.y) && root.tool !== "select") {
                                     root.pick("select");
                                     retouch.pickUp(p.x, p.y);

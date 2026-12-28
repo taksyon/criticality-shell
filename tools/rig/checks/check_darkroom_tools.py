@@ -1,7 +1,7 @@
 # tools/rig/checks/check_darkroom_tools.py
 """The darkroom's tools (modules/shutter/Preview.qml and its Retouch item in
-the plugin), those with no file of their own: what Delete takes off, and
-the signs on the line keys."""
+the plugin), those with no file of their own: what Delete takes off,
+the signs on the line keys, and the zoom."""
 
 import os
 import sys
@@ -99,5 +99,63 @@ def check_the_dashed_and_dotted_keys_tell_apart(rig):
         dash, dot = runs["dashedMark"], runs["dottedMark"]
         assert len(dash) == 3 and min(dash) >= 3, runs
         assert len(dot) >= 5 and max(dot) < min(dash), runs
+    finally:
+        box._end(rig, mark, path)
+
+
+def _big(rig, name):
+    """A shot larger than the screen has room for, with the desk out: its
+    path, the window, the view and the desk's corner on the screen."""
+    path = os.path.join(rig.work_dir, name)
+    dark._png(path, dark.BIG, dark.GROUND)
+    rig.ipc("screenshot", "open", path)
+    dark._window(rig)
+    rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+    rig.settle(0.8)
+    win = dark._window(rig)
+    title = rig.wait_for(lambda: rig.spot("text", "EXPOSURE", top=TOP), 10, what="the preview's title")
+    rig.click(round(win["rect"][0] + title[0]), round(win["rect"][1] + title[1]))
+    rig.key_until("e", lambda: rig.probe(PREVIEW + ".editing") is True and rig.probe(DESK + ".tool") != "", what="the desk out")
+    rig.settle(0.8)
+    return path, win, rig.probe(dark.VIEW_JS), dark._desk_box(rig, win)
+
+
+def check_the_zoom_tool(rig):
+    """One zoom key, a tool: with it in hand (the key, or Z) a click on the
+    shot zooms in and leaves the point clicked where it is, a right click
+    zooms out and brings up no mark menu, and a drag moves the shot as far
+    as the hand and is no click. None of them leaves a mark."""
+    mark = rig.mark()
+    path, win, v, (ox, oy) = _big(rig, "rig-darkroom-zoomtool.png")
+    try:
+        assert not rig.spot("objectName", "zoomIn", top=TOP) and not rig.spot("objectName", "zoomOut", top=TOP), "the two zoom keys are still there"
+        dark._press(rig, win, "zoomTool")
+        rig.wait_probe(DESK + ".tool", "zoom")
+        at = (round(v["width"] * 0.3), round(v["height"] * 0.4))
+        spot = (round(ox) + at[0], round(oy) + at[1])
+        under = lambda z: (z["x"] + at[0] * z["w"] / z["width"], z["y"] + at[1] * z["h"] / z["height"])  # noqa: E731
+        want = under(v)
+        for zoom in (1.5, 2.25):
+            rig.click(*spot)
+            rig.wait_for(lambda: abs(rig.probe(DESK + ".zoom") - zoom) < 0.01, 5, what="a click to zoom in to %s" % zoom)
+            got = under(rig.probe(dark.VIEW_JS))
+            assert abs(got[0] - want[0]) < 4 and abs(got[1] - want[1]) < 4, "the point clicked moved: %r, not %r" % (got, want)
+            rig.settle(0.5)
+        z = rig.probe(dark.VIEW_JS)
+        k = z["w"] / z["width"]
+        rig.drag(spot, (spot[0] - 90, spot[1] - 50))
+        moved = rig.wait_for(lambda: (lambda n: n if abs(n["x"] - z["x"] - 90 * k) < 3 and abs(n["y"] - z["y"] - 50 * k) < 3 else None)(rig.probe(dark.VIEW_JS)), 5, what="a drag to move the shot with the hand")
+        assert abs(moved["zoom"] - 2.25) < 0.01, "the drag zoomed as well: %r" % (moved,)
+        for zoom in (1.5, 1, 1):
+            rig.click(*spot, button="right")
+            rig.wait_for(lambda: abs(rig.probe(DESK + ".zoom") - zoom) < 0.01, 5, what="a right click to zoom out to %s" % zoom)
+            rig.settle(0.3)
+        assert rig.probe(dark.MENU_UP_JS) is False, "the right click brought up the mark menu"
+        got = rig.probe("[%s.revision, %s.edited, %s.canUndo, %s.tool]" % (DESK, DESK, DESK, PREVIEW))
+        assert got == [0, False, False, "zoom"], "the zoom tool left a mark, or was put down: %r" % (got,)
+        # by its key, from another tool
+        box._take(rig, "p", "pen")
+        box._take(rig, "z", "zoom")
+        rig.shot("zoom-tool")
     finally:
         box._end(rig, mark, path)

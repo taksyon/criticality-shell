@@ -60,6 +60,9 @@
 //              draws nothing
 //   eraser     takes off every mark the pointer passes over (not a crop,
 //              and never the picture itself); one drag is one undo
+//   zoom       a click looks closer at the point clicked, a drag moves the
+//              part on show; it draws nothing (a right click, which looks
+//              from further off, is the preview's: see Preview.qml)
 //
 // It can be looked at closer while marks are drawn: zoomAt() shows a part
 // of the picture larger (1 is the whole of it fitted to the item), about a
@@ -263,7 +266,7 @@ protected:
     void geometryChange(const QRectF &now, const QRectF &before) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, Box, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, Box, Zoom, None };
     // a handle of the mark picked up: the sides of its box it moves, or
     // an end of a line
     enum Handle { NoHandle = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, First = 16, Last = 32 };
@@ -409,6 +412,9 @@ private:
     bool m_picking = false;
     bool m_erasing = false;
     bool m_erased = false; // this drag of the eraser has taken one off
+    bool m_panning = false; // the zoom tool is down
+    bool m_panned = false;  // and has been dragged: no click
+    QPointF m_panAt;        // where it was last, item coordinates
     int m_cursor = -1;
     Mark m_live;    // the one being drawn or typed
     bool m_drawing = false;

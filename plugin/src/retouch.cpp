@@ -474,7 +474,7 @@ QPolygonF polygonIn(const QRectF &box, int sides)
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser", "textbox"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser", "textbox", "zoom"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -519,7 +519,7 @@ void Retouch::setTool(const QString &tool)
         return;
     commit();
     m_hold.stop();
-    m_drawing = m_moving = m_picking = m_erasing = false;
+    m_drawing = m_moving = m_picking = m_erasing = m_panning = false;
     m_resizing = NoHandle;
     select(-1);
     m_tool = tool;
@@ -950,6 +950,7 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
     case Select:
     case Picker:
     case Eraser:
+    case Zoom:
     case None:
         break;
     }
@@ -1846,6 +1847,12 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         }
     }
     commit();
+    if (kind == Zoom) {
+        m_panning = true;
+        m_panned = false;
+        m_panAt = QPointF(x, y);
+        return;
+    }
     if (kind == Picker) {
         m_picking = true;
         pickAt(at);
@@ -1912,6 +1919,19 @@ void Retouch::press(qreal x, qreal y, bool constrain)
 
 void Retouch::drag(qreal x, qreal y, bool constrain)
 {
+    if (m_panning) {
+        // (a hand that clicks moves a little: a drag is more than that,
+        // and then the picture goes all the way it was pulled)
+        const QPointF by = QPointF(x, y) - m_panAt;
+        if (!m_panned && std::hypot(by.x(), by.y()) < 5)
+            return;
+        if (!m_panned)
+            setCursor(QCursor(Qt::ClosedHandCursor));
+        m_panned = true;
+        m_panAt = QPointF(x, y);
+        panBy(by.x(), by.y());
+        return;
+    }
     if (m_picking) {
         pickAt(toImage(x, y));
         return;
@@ -2018,6 +2038,15 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
 
 void Retouch::release(qreal x, qreal y, bool constrain)
 {
+    if (m_panning) {
+        drag(x, y, constrain);
+        m_panning = false;
+        if (m_panned)
+            setCursor(QCursor(Qt::CrossCursor));
+        else
+            zoomAt(m_zoom * 1.5, x, y);
+        return;
+    }
     if (m_picking) {
         m_picking = false;
         Q_EMIT pickEnded();

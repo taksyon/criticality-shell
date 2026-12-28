@@ -6539,6 +6539,7 @@ when the pointer leaves the chip.
 | `D` | spotlight | everything outside the rectangle dimmed; with more than one, everything outside them all |
 | `X` | crop | drag out what to keep |
 | `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it (Ctrl+Z puts it back, still picked up), a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
+| `Z` | zoom | click to zoom in there, right click to zoom out, drag to move the shot about (below) |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
 
 **Editing placed text.** A text already on the shot opens again for typing:
@@ -6649,11 +6650,14 @@ for Ctrl+Z, and the new or changed mark is left picked up. Ctrl+C still
 copies the whole shot. Only the left button draws: a right click or a
 middle drag leaves no mark of its own.
 
-**Zoom.** To work on small things, look closer: `+` and `-` zoom in and out
+**Zoom.** To work on small things, look closer. The magnifier key over undo
+in the tools' tray (**Z**) is a tool: with it in hand a click on the shot
+zooms in there, a right click zooms out, and a drag moves the shot about.
+With any tool, `+` and `-` zoom in and out
 about the pointer (about the middle when it is off the shot), Ctrl+wheel
 zooms about the pointer too, Ctrl+1 shows the shot at actual size (one of its
-pixels to one of the screen's) and Ctrl+0 the whole of it again. The same
-four are keys over undo in the tools' tray. Zoomed in, the wheel pans
+pixels to one of the screen's) and Ctrl+0 the whole of it again (the two
+keys beside the magnifier). Zoomed in, the wheel pans
 (Shift+wheel across), two fingers on a touchpad pan it both ways as far as
 they move, and the middle button drags the shot about with any tool; a MAG
 reading at the shot's corner says how large it is shown (100% is actual
@@ -7558,6 +7562,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_textbox.check_a_colour_while_typing_is_for_the_next_text` | with either text tool a swatch leaves the text being typed as it is and colours the next; with the select tool it colours the text |
 | `check_darkroom_textbox.check_text_in_the_box_is_selected_copied_and_pasted` | a drag, a double click, Shift with a key or a click and Ctrl+A select in a text box, and it shows; copy, cut and paste to and from other apps; Delete, and undo a step at a time |
 | `check_darkroom_tools.check_the_dashed_and_dotted_keys_tell_apart` | the dashed line's key has a level line in dashes, the dotted one's a row of smaller dots, whole inside their caps, small and at large text |
+| `check_darkroom_tools.check_the_zoom_tool` | one zoom key: a click with it in hand zooms in about the point clicked, a right click out, a drag moves the shot and is no click; no mark and no menu comes of them |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
