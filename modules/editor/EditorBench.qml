@@ -45,7 +45,7 @@ Item {
     readonly property real roomW: Math.max(0, freeEdgeOpen - farEdge - clear)
     readonly property real roomH: assistant.bodyHeight
     // its body: a part of that room, but where the part would be too small
-    // to work in (a small screen, a big text size), as much as it needs
+    // to work in (a small screen, a plate dragged wide or low), as much as it needs
     readonly property real benchW: Math.min(roomW, Math.max(Tokens.s(760), Math.round(roomW * 0.69)))
     readonly property real benchH: Math.min(roomH, Math.max(Tokens.s(480), Math.round(roomH * 0.77)))
     // out only once the plate is all the way out
