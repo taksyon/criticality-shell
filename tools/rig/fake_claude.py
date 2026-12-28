@@ -72,6 +72,10 @@ shut, "Aside: " and the question, "(after N)" with N asked before it, and
 written to claude.log ({"args", "aside", "history"}). With "slowly" in it
 the answer takes three seconds, and stdin shut meanwhile cancels it as the
 real CLI does; with "broken" in it, it is an error.
+A change of the model, the permission mode or ultracode asked of it on its
+stdin (set_model, set_permission_mode, apply_flag_settings) is answered at
+once, whatever the turn does: done, or an error with "refuses" in the
+prompt.
 With `--output-format text` (a one-off turn, as a conversation's naming
 is) it reads the prompt from stdin and prints one line: "Fake name: "
 and the prompt's first user line ("fail" in it: no name, status 1;
@@ -281,12 +285,23 @@ def side_question(message, args, eof):
     out({"type": "control_response", "response": reply})
 
 
-def is_side_question(line):
+def asks_for(line, *what):
     try:
         m = json.loads(line)
     except ValueError:
         return False
-    return m.get("type") == "control_request" and (m.get("request") or {}).get("subtype") == "side_question"
+    return m.get("type") == "control_request" and (m.get("request") or {}).get("subtype") in what
+
+
+def is_side_question(line):
+    return asks_for(line, "side_question")
+
+
+def switch(message, refused):
+    """Answer a change of the model, the mode or a setting."""
+    said = {"request_id": message["request_id"]}
+    said.update({"subtype": "error", "error": "not to be had here"} if refused else {"subtype": "success", "response": {}})
+    out({"type": "control_response", "response": said})
 
 
 def main():
@@ -315,6 +330,8 @@ def main():
         for line in sys.stdin:
             if is_side_question(line):
                 threading.Thread(target=side_question, args=(json.loads(line), args, eof), daemon=True).start()
+            elif asks_for(line, "set_model", "set_permission_mode", "apply_flag_settings"):
+                switch(json.loads(line), "refuses" in first)
             else:
                 lines.append(line)
         eof.set()

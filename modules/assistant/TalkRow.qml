@@ -747,7 +747,9 @@ Item {
             wrapMode: Text.Wrap
             maximumLineCount: 4
             elide: Text.ElideRight
-            color: Colours.engraving
+            // (a switch of the model, the mode or ultracode: a step
+            // brighter, it is looked for)
+            color: row.tag !== "" ? Colours.label : Colours.engraving
             font.family: row.pane.summaryFace
             font.pixelSize: row.pane.summaryPx
 

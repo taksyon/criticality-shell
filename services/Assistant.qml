@@ -1527,40 +1527,109 @@ Singleton {
             root.lookOutside(shelf.key);
         }
 
-        function setMode(m: string): void {
-            if (!(m in root.modes))
-                return;
-            mode = m;
-            // a turn under way changes over at once
-            if (busy)
+        // The model, the permission mode and ultracode, changed from the
+        // panel's keys. With no claude up they are the next one's, and
+        // that is said on the conversation at once. One that is up is
+        // asked to change over, the turn under way with it, and it is said
+        // once claude has done it (switched), or that it has not.
+        // The request's id says what was asked, so that a shell coming
+        // back can tell from the answer in the journal.
+        readonly property bool listening: proc.running && input && !replaying
+        function order(what: string, to: string, request: var): void {
+            if (listening)
                 proc.say({
                     type: "control_request",
-                    request_id: "mode-" + Date.now(),
-                    request: {
-                        subtype: "set_permission_mode",
-                        mode: root.modes[m]
-                    }
+                    request_id: what + "-" + to + "-" + Date.now(),
+                    request: request
                 });
+            else if (!replaying && !proc.attaching)
+                note(what, to);
+        }
+        function setModel(m: string): void {
+            if (pickModel === m)
+                return;
+            pickModel = m;
+            // (none named: the CLI's own)
+            order("model", m, model === "" ? {
+                subtype: "set_model"
+            } : {
+                subtype: "set_model",
+                model: model
+            });
+            root.save();
+        }
+        // the mode before the one claude was asked for last
+        property string modeWas: ""
+        function setMode(m: string): void {
+            if (!(m in root.modes) || m === mode)
+                return;
+            modeWas = mode;
+            mode = m;
+            order("mode", m, {
+                subtype: "set_permission_mode",
+                mode: root.modes[m]
+            });
             root.save();
         }
 
         function setUltracode(on: bool): void {
-            if (!tools)
+            if (!tools || on === ultracode)
                 return;
             ultracode = on;
-            // (stdin open: a turn under way, or one the CLI may yet begin)
-            if (proc.running)
-                proc.say({
-                    type: "control_request",
-                    request_id: "ultra-" + Date.now(),
-                    request: {
-                        subtype: "apply_flag_settings",
-                        settings: {
-                            ultracode: on
-                        }
-                    }
-                });
+            order("ultra", on ? "on" : "off", {
+                subtype: "apply_flag_settings",
+                settings: {
+                    ultracode: on
+                }
+            });
             root.save();
+        }
+
+        // what claude answered to one of these; false: it was no answer to
+        // one
+        function switched(r: var): bool {
+            const of = /^(model|mode|ultra)-(.*)-\d+$/.exec(String(r?.request_id ?? ""));
+            if (!of)
+                return false;
+            const what = of[1], to = of[2];
+            if (r.subtype !== "error") {
+                note(what, to);
+                return true;
+            }
+            const why = String(r.error ?? "refused");
+            if (what === "ultra") {
+                add("note", "ultracode: " + why);
+            } else if (what === "model") {
+                add("note", "not switched to " + called(to) + " in this turn (" + why + "): it has the next one");
+            } else {
+                add("note", "not switched to " + to + " mode: " + why);
+                // (still the mode it was, which is what the key is to say)
+                if (!replaying && mode === to && modeWas in root.modes) {
+                    mode = modeWas;
+                    root.save();
+                }
+            }
+            return true;
+        }
+        function called(m: string): string {
+            const set = m === "" ? String((tools ? Config.assistant.codeModel : Config.assistant.model) || "") : "";
+            return m !== "" ? "model " + m : "the default model" + (set !== "" ? " (" + set + ")" : "");
+        }
+        // A switch, on the conversation: a row of the panel's own, tagged
+        // with what was switched. Gone on from one to the next with nothing
+        // said between, it is one row, on the last.
+        function note(what: string, to: string): void {
+            const said = what === "ultra" ? "ultracode " + to : "switched to " + (what === "model" ? called(to) : to + " mode");
+            const tag = "set-" + what;
+            const last = log.count > 0 ? log.get(log.count - 1) : null;
+            if (last?.role === "note" && last.tag === tag) {
+                log.setProperty(log.count - 1, "body", said);
+                log.setProperty(log.count - 1, "at", now());
+            } else {
+                add("note", said, tag);
+            }
+            if (!replaying)
+                root.save();
         }
 
         // ---- the desktop notification ----
@@ -1607,6 +1676,9 @@ Singleton {
             let any = -1;
             for (let i = log.count - 1; i >= Math.max(0, turnStart); i--) {
                 const r = log.get(i);
+                // (a switch is no word on how the turn went)
+                if (r.role === "note" && r.tag !== "")
+                    continue;
                 if (failed ? r.role === "note" : r.role === "claude" && r.body.trim() !== "")
                     return i;
                 if (any < 0 && r.role !== "tool")
@@ -3315,10 +3387,7 @@ Singleton {
                 asked(m);
                 break;
             case "control_response":
-                // ultracode refused in a turn under way
-                if (m.response?.subtype === "error" && String(m.response?.request_id ?? "").startsWith("ultra-"))
-                    add("note", "ultracode: " + String(m.response.error ?? "refused"));
-                else
+                if (!switched(m.response))
                     aside.answered(m.response);
                 break;
             case "rate_limit_event":

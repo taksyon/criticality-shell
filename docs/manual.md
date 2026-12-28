@@ -3698,6 +3698,15 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
   mode decides what needs asking), EDITS (file edits go through unasked;
   commands are still asked), PLAN (it only plans, and asks leave to leave
   the plan). Pressed during a turn, it changes over at once.
+- A **switch** of the model, the mode or ULTRACODE is said on the
+  conversation once it took effect, in a small row: SWITCHED TO MODEL
+  OPUS, SWITCHED TO AUTO MODE, ULTRACODE ON. With nothing running that is
+  as you pick it, and the next message goes with it. During a turn (or
+  with agents still at work) the Claude that is up is asked to change
+  over there and then, and the row comes when it has; if it won't, the row
+  says so and why, and the mode key goes back to the mode it is in.
+  Several picked one after another leave one row, on the last. The rows
+  are only for you: Claude doesn't read them.
 - The **microphone** starts dictation; press it again (or Ctrl+D) and what
   you said is typed in where the cursor is. The sound is recorded with
   `parecord` and written out on this machine by `assistant.dictation`, by

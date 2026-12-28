@@ -115,10 +115,9 @@ QtObject {
         } else if (it.ultra !== undefined) {
             options.pane.ultra(it.ultra);
         } else if (it.model !== undefined) {
-            talk.pickModel = it.model;
+            talk.setModel(it.model);
             if (talk.tools)
                 Assistant.checkUltracode(talk.model);
-            Assistant.save();
         } else {
             talk.effort = it.effort;
             Assistant.save();
