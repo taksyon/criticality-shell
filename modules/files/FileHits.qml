@@ -51,14 +51,14 @@ FocusScope {
         if (!r)
             return;
         list.currentIndex = i;
-        Sounds.play("tick");
         const hit = r.file ? rows[i + 1] : r;
         if (Config.editor.enabled) {
             const s = hit ? engine.span(hit.text) : null;
             Procedures.show("");
             Procedures.open(r.path, hit ? hit.line - 1 : -1, s ? s[0] : 0);
+            Sounds.play(Sounds.pick("open-file", "tick"));
         } else
-            Files.open(r.path);
+            Files.open(r.path, true);
     }
     function focusList(): void {
         if (rows.length === 0)

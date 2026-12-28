@@ -52,7 +52,7 @@ ListView {
                 for (const v of d.volumes)
                     if (v.device === root.mountWanted && v.mountPoints.length > 0) {
                         root.mountWanted = "";
-                        root.win.here.go(v.mountPoints[0], false, "");
+                        root.win.here.enter(v.mountPoints[0], "");
                         root.win.here.focusView();
                         return;
                     }
@@ -64,12 +64,10 @@ ListView {
         if (place.volume && !place.path) {
             mountWanted = place.volume.device;
             Drives.mount(place.volume, false);
-            Sounds.play("tick");
             return;
         }
-        pane.go(place.path, false, "");
+        pane.enter(place.path, "");
         pane.focusView();
-        Sounds.play("tick");
     }
     // a volume out: the panes leave it first (a folder being shown keeps
     // nothing open, but the docked terminal's shell sitting in it would)

@@ -568,39 +568,50 @@ Singleton {
     // otherwise (and for anything else) the desktop's own app. What it is
     // is found out off the GUI thread (FileOps.describe reads its first
     // bytes), so a file on a mount that has stopped answering holds up
-    // nothing.
+    // nothing. `heard`: it was a click or Enter on it, and it sounds as it
+    // is handed over (one that is gone does not).
     property var opening: ({})
-    function open(path: string): void {
+    function open(path: string, heard = false): void {
         // (the editor's own kind of file, which nothing else opens)
         if (Config.editor?.enabled && Procedures.isWorkspace(path)) {
             Procedures.show(path);
+            opened({
+                heard: heard
+            });
             return;
         }
         const o = Object.assign({}, opening);
-        o[ops.describe(path)] = path;
+        o[ops.describe(path)] = {
+            path: path,
+            heard: heard
+        };
         opening = o;
+    }
+    function opened(f: var): void {
+        if (f.heard)
+            Sounds.play(Sounds.pick("open-file", "tick"));
     }
     Connections {
         target: ops
 
         function onDescribed(ticket: int, facts: var): void {
-            const path = root.opening[ticket];
-            if (path === undefined)
+            const f = root.opening[ticket];
+            if (f === undefined)
                 return;
             const o = Object.assign({}, root.opening);
             delete o[ticket];
             root.opening = o;
-            if (facts.text === true && !facts.dir && (Config.editor?.enabled ?? false) && (Config.editor?.openText ?? false))
-                Procedures.show(path);
-            else if (facts.error || facts.dir || !facts.mime)
-                Quickshell.execDetached(["xdg-open", path]);
-            else {
-                root.handing = root.handing.concat([
-                    {
-                        path: path,
+            if (facts.text === true && !facts.dir && (Config.editor?.enabled ?? false) && (Config.editor?.openText ?? false)) {
+                Procedures.show(f.path);
+                root.opened(f);
+            } else if (facts.error || facts.dir || !facts.mime) {
+                Quickshell.execDetached(["xdg-open", f.path]);
+                if (!facts.error && !facts.broken)
+                    root.opened(f);
+            } else {
+                root.handing = root.handing.concat([Object.assign({
                         mime: facts.mime
-                    }
-                ]);
+                    }, f)]);
                 handApp.next();
             }
         }
@@ -636,6 +647,7 @@ Singleton {
                     root.launch(e, f.path, root.dirOf(f.path));
                 else
                     Quickshell.execDetached(["xdg-open", f.path]);
+                root.opened(f);
                 // (this or the process's end is the last of the two)
                 Qt.callLater(handApp.next);
             }

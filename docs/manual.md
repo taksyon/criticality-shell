@@ -5705,7 +5705,8 @@ the apparatus rack's title line), clicks once. A popout's plate knocks home as i
 shuts, and the key map, the mimic panel and the fuel map come and go with
 the panels' own pair. A step of volume or brightness and a change of
 workspace (a special one too) are a detent each, and so are a row picked in
-a list, a card passed in the window switcher or the fuel map, each
+a list (the file manager's and the file picker's are silent: there it is
+the folder or the file that is heard, as it opens), a card passed in the window switcher or the fuel map, each
 twentieth of a slider's way, a plate's edge or a colour wheel taken hold of,
 and a click that keeps a popout the pointer brought out; sort headings and
 tabs, copies, mutes and things removed have theirs. A lamp on the bar that
@@ -5785,6 +5786,7 @@ heard then. The others that look there first:
 | `map-out`, `map-in` | the fuel map out of the screen, and back into it | `panel-out`, `panel-in` |
 | `hold-drain` | a held key let go early | `key-up` |
 | `scram-guard-open`, `scram-guard-close` | the SCRAM guard | `lift`, `drop` |
+| `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show; a file handed to its application, or to whoever asked the picker | `tick` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
 | `wallpaper-set` | a new wallpaper fading in | `flap` |

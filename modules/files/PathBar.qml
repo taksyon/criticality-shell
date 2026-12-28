@@ -237,7 +237,6 @@ Item {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: mouse => {
-                            Sounds.play("tick");
                             root.pane.activated();
                             if (mouse.button === Qt.RightButton) {
                                 // (the menu gives the keys back to what had them)
@@ -248,10 +247,11 @@ Item {
                                     path: crumb.modelData.path,
                                     icon: "folder"
                                 }, root.pane.stackItem, p.x, p.y, false);
-                            } else if (crumb.last)
+                            } else if (crumb.last) {
+                                Sounds.play("tick");
                                 root.typePath();
-                            else {
-                                root.pane.go(crumb.modelData.path, false, "");
+                            } else {
+                                root.pane.enter(crumb.modelData.path, "");
                                 root.pane.focusView();
                             }
                         }

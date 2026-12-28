@@ -44,12 +44,15 @@ Item {
         if (what.path === undefined)
             FilePicker.keepView(what);
     }
-    // a file opened in the pane: that one, or all that are marked with it
+    // a file opened in the pane: that one, or all that are marked with it.
+    // It is heard as it is handed over (a key has a click of its own).
+    property bool heard: false
     function take(path: string): void {
+        heard = true;
         if (saving)
             saveTo(path);
         else if (!one && pane.chosen[path])
-            accept();
+            acceptPicked();
         else
             keeper.hand([path]);
     }
@@ -141,10 +144,16 @@ Item {
     }
 
     function answer(paths: var, replace: bool): void {
+        if (heard)
+            Sounds.play(Sounds.pick("open-file", "tick"));
         request.take(paths, replace, request.choices.map((c, i) => [c.id, chosenValues[i]]));
     }
     // the key under it all, or Ctrl+Enter from anywhere
     function accept(): void {
+        heard = false;
+        acceptPicked();
+    }
+    function acceptPicked(): void {
         if (keeper.asking)
             return;
         if (saving)
@@ -213,6 +222,7 @@ Item {
         return clicked || target(nameField.text);
     }
     function submit(): void {
+        heard = false;
         saveTo(aim());
     }
     function saveTo(to: string): void {
@@ -709,8 +719,11 @@ Item {
                         glyph: "warning"
                         text: "REPLACE"
                         tone: Colours.hazard
-                        onClicked: if (!keeper.going(root.replacing))
-                            root.answer([root.replacing], true)
+                        onClicked: {
+                            root.heard = false;
+                            if (!keeper.going(root.replacing))
+                                root.answer([root.replacing], true);
+                        }
                         Keys.onReturnPressed: clicked()
                         Keys.onEnterPressed: clicked()
                     }

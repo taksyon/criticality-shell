@@ -213,6 +213,7 @@ Item {
     // last time the pane was in that folder)
     function go(p: string, keepHistory: bool, cursorOn: string): void {
         p = tidy(p);
+        landing = "";
         if (p === "" || (picker && p === "trash:"))
             return;
         if (p === path && !finding) {
@@ -251,6 +252,13 @@ Item {
         path = p;
         if (inTrash && sortBy !== "name" && sortBy !== "deleted")
             sortBy = "name";
+    }
+    // go(), where a click or Enter asked for the folder: it is heard once
+    // it did open, and not where it can't be read (or is on show already)
+    property string landing: ""
+    function enter(p: string, cursorOn: string): void {
+        go(p, false, cursorOn);
+        landing = path === tidy(p) && dir.status === "reading" ? path : "";
     }
     function up(): void {
         if (inTrash)
@@ -303,7 +311,7 @@ Item {
         if (picker) {
             // (a result of a search too: it is the file that is wanted)
             if (r.dir)
-                go(r.path, false, "");
+                enter(r.path, "");
             else
                 picker.take(r.path);
             return;
@@ -311,11 +319,11 @@ Item {
         if (finding) {
             // a result: its folder, with the cursor on it
             const p = r.path;
-            go(Files.dirOf(p), false, p);
+            enter(Files.dirOf(p), p);
             return;
         }
         if (r.dir)
-            go(r.path, false, "");
+            enter(r.path, "");
         else if (r.broken)
             Toasts.show("A broken link", r.name + " points at " + r.linkTarget + ", which is not there.", "link_off", "error", -1, "app:files");
         else if (r.exec)
@@ -323,7 +331,7 @@ Item {
             // terminal, or edit
             win.askRun(r.path);
         else
-            Files.open(r.path);
+            Files.open(r.path, true);
     }
     // what is picked, in the text editor (Procedures): the files, or a
     // folder as the editor's project
@@ -601,6 +609,11 @@ Item {
         onRevisionChanged: pane.settle()
         onRowsReset: Qt.callLater(() => pane.view.positionViewAtIndex(pane.current, ListView.Contain))
         onStatusChanged: {
+            if (pane.landing !== "" && status !== "reading") {
+                if (status === "ready" && path === pane.landing)
+                    Sounds.play(Sounds.pick("open-folder", "tick"));
+                pane.landing = "";
+            }
             // remembered (and put in the recent places) once it has been
             // read, so a mistyped path or a file never is
             if (status === "ready" && path === pane.path && !pane.inTrash)
@@ -1292,10 +1305,7 @@ Item {
                         pane.setChosen({});
                     pane.anchor = i;
                 }
-                // (with Ctrl, and by a click in the picker, the row is marked
-                // or let go, the cursor on it or not)
-                if (pane.current !== i || (m & Qt.ControlModifier) || (pane.picker && !wasChosen))
-                    Sounds.play("tick");
+                // (a click is not heard: what it opens is)
                 pane.current = i;
                 pane.sync();
                 if (m & (Qt.ControlModifier | Qt.ShiftModifier))
@@ -1312,7 +1322,8 @@ Item {
                 Qt.callLater(() => {
                     if (pane.currentPath !== r.path)
                         return;
-                    Sounds.play("tick");
+                    if (pane.inTrash)
+                        Sounds.play("tick");
                     pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
                 });
             }
@@ -1404,8 +1415,6 @@ Item {
                 }
             }
             TapHandler {
-                id: touchTap
-
                 acceptedDevices: PointerDevice.TouchScreen
                 property point downAt: Qt.point(0, 0)
                 onPressedChanged: if (pressed)
@@ -1421,11 +1430,6 @@ Item {
                     }
                     // the picker: a tap marks the row as a click does
                     const clicks = pane.picker && (pane.nChosen === 0 || pane.clickMarked);
-                    const marks = clicks ? pane.chosen[r.path] !== true : pane.nChosen > 0;
-                    // (once anything is marked a tap marks the row or lets it
-                    // go; the second of a double tap sounds below)
-                    if (pane.current !== i || (marks && touchTap.tapCount < 2))
-                        Sounds.play("tick");
                     if (clicks)
                         pane.clickMark(r.path);
                     else if (pane.nChosen > 0)
@@ -1436,7 +1440,8 @@ Item {
                 }
                 onDoubleTapped: {
                     if (pane.rowAt(pane.indexAtPoint(downAt.x, downAt.y))) {
-                        Sounds.play("tick");
+                        if (pane.inTrash)
+                            Sounds.play("tick");
                         pane.setChosen({});
                         pane.actions.run(pane.inTrash ? "props" : "open", pane.actions.context(pane, false));
                     }

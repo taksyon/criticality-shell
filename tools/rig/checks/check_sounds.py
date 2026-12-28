@@ -460,9 +460,10 @@ def _folder(rig):
 
 
 def check_files_presses(rig):
-    """Fuel handling: a row, the same row again (nothing moves, and nothing
-    sounds), one marked and let go with Ctrl, a folder opened by a double
-    click, and the sample deck's tape."""
+    """Fuel handling: a click on a row is not heard, plain or with Ctrl; what
+    it opens is, once it did open: a folder and a file by a double click, a
+    folder from the path. A folder that can't be read is not. And the sample
+    deck's tape."""
     _ready(rig)
     d = _folder(rig)
     pane, title = "Files.pane", "Fuel handling"
@@ -472,16 +473,14 @@ def check_files_presses(rig):
         rig.settle(0.7)
         two = _spot(rig, title, "text", "two.txt", pane + ".here")
         rig.click(*two)
-        _expect(rig, ["tick"], "a file's row", 0.5)
-        rig.click(*two)
-        _expect(rig, [], "the same row", 0.5)
+        _expect(rig, [], "a file's row", 0.5)
         _held_ctrl(rig, lambda: rig.click(*two))
         assert rig.probe(pane + ".here.nChosen") == 1, "Ctrl and a click did not mark the row"
-        _expect(rig, ["tick"], "the row under the cursor marked", 0.4)
+        _expect(rig, [], "the row under the cursor marked", 0.4)
         tone = _spot(rig, title, "text", "tone.wav", pane + ".here")
         rig.click(*tone)
         rig.wait_probe(pane + ".deck.duration > 0", True, 8)
-        _expect(rig, ["tick"], "a sound's row", 0.4)
+        _expect(rig, [], "a sound's row", 0.4)
         # the tape: over the deck's keys, under the file's name
         x, y = _rect(rig, title)[:2]
         at = rig.probe("(t => (p => [p.x, p.y])(t.mapToItem(null, t.width / 2, t.height / 2)))"
@@ -492,16 +491,35 @@ def check_files_presses(rig):
         rig.click(*within)
         rig.click(*within)
         rig.wait_probe(pane + ".here.path", os.path.join(d, "within"), 5)
-        # (a press each: the row, and the folder opened)
-        _expect(rig, ["tick", "tick"], "a folder opened by a double click")
+        _expect(rig, ["open-folder"], "a folder opened by a double click")
+        rig.probe(pane + ".here.go(%s, false, '')" % json.dumps(d))
+        _expect(rig, [], "a folder nobody clicked")
+        rig.click(*_spot(rig, title, "text", "~", pane + ".here"))
+        rig.wait_probe(pane + ".here.path", rig.home, 5)
+        _expect(rig, ["open-folder"], "a folder of the path")
+        rig.probe(pane + ".here.go(%s, false, '')" % json.dumps(d))
+        rig.wait_probe(pane + ".here.model.status", "ready", 5)
+        rig.settle(0.5)
+        two = _spot(rig, title, "text", "two.txt", pane + ".here")
+        rig.click(*two)
+        rig.click(*two)
+        rig.wait_for(lambda: rig.stub_calls("xdg-open"), 5, what="the file handed over")
+        _expect(rig, ["open-file"], "a file opened by a double click")
+        os.chmod(os.path.join(d, "within"), 0)
+        within = _spot(rig, title, "text", "within", pane + ".here")
+        rig.click(*within)
+        rig.click(*within)
+        rig.wait_probe(pane + ".here.model.status", "denied", 5)
+        _expect(rig, [], "a folder that can't be read")
     finally:
+        os.chmod(os.path.join(d, "within"), 0o755)
         rig.ipc("files", "close")
 
 
 def check_picker_presses(rig):
-    """The file picker on the file manager's rows: a click marks the row, the
-    one the cursor is on already too, and each sounds once; the row that is
-    marked says nothing again."""
+    """The file picker on the file manager's rows: a click that marks a row
+    is not heard; a double click is, once the folder is on show or the file
+    handed over; the key that takes a file has its own click and no more."""
     _ready(rig)
     d = picker.folder(rig)
     asker = picker.Asker(rig)
@@ -512,14 +530,28 @@ def check_picker_presses(rig):
     at = picker.row(rig, here)
     rig.click(*at)
     assert rig.probe(picker.PANE + ".chosen") == {here: True}
-    _expect(rig, ["tick"], "the row under the cursor marked", 0.5)
-    rig.click(*at)
-    _expect(rig, [], "the same row", 0.5)
+    _expect(rig, [], "the row under the cursor marked", 0.5)
     rig.click(*picker.row(rig, os.path.join(d, "note.txt")))
-    _expect(rig, ["tick"], "another row", 0.5)
+    _expect(rig, [], "another row", 0.5)
     picker.press(rig, "pickerAccept")
     assert asker.answer(1)["path"] == os.path.join(d, "note.txt")
     _expect(rig, ["key-down"], "the key that takes it")
+    asker.ask(caller="pressed", folder=d)
+    _clear(rig)
+    at = picker.row(rig, os.path.join(d, "sub"))
+    rig.click(*at)
+    rig.click(*at)
+    rig.wait_probe(picker.PANE + ".path", os.path.join(d, "sub"), 5)
+    _expect(rig, ["open-folder"], "a folder opened by a double click")
+    rig.probe(picker.PANE + ".goBack()")
+    rig.wait_probe(picker.PANE + ".path", d, 5)
+    rig.settle(0.5)
+    _clear(rig)
+    at = picker.row(rig, os.path.join(d, "note.txt"))
+    rig.click(*at)
+    rig.click(*at)
+    assert asker.answer(2)["path"] == os.path.join(d, "note.txt")
+    _expect(rig, ["open-file"], "a file taken by a double click")
 
 
 def check_editor_presses(rig):
