@@ -4302,7 +4302,7 @@ Singleton {
 
     // both files read, whichever came first
     function start(): void {
-        if (loaded || !conversationsRead || !liveStore.ready)
+        if (loaded || !conversationsRead || !liveStore.ready || !archiveStore.ready || archiveEarly)
             return;
         comeBack();
         loaded = true;
@@ -4661,8 +4661,24 @@ Singleton {
     // once; one that can't be read is left as it is, and the old place's
     // are shown and kept there, until it is mended. One that reads at the
     // start but missed a change that could not be written (archiveWaiting)
-    // gives way to the old place's, which are written to it.
+    // gives way to the old place's, which are written to it. Never before
+    // assistant.json is read: that read sets each tab's archive to the old
+    // place's, so what was taken here would be gone, and written over by
+    // the next one put away. It waits (archiveEarly) and is taken then.
+    property bool archiveEarly: false
+    function conversationsIn(): void {
+        conversationsRead = true;
+        if (archiveEarly) {
+            archiveEarly = false;
+            takeArchive(archiveStore.value, false);
+        }
+        start();
+    }
     function takeArchive(value: var, outside: bool): void {
+        if (!conversationsRead) {
+            archiveEarly = true;
+            return;
+        }
         const waiting = archiveWaiting && !outside && archiveStore.broken === "";
         archiveWaiting = false;
         if (waiting) {
@@ -4690,7 +4706,10 @@ Singleton {
 
         name: "assistant-archive.json"
         tag: "assistant"
-        onTaken: (value, outside) => root.takeArchive(value, outside)
+        onTaken: (value, outside) => {
+            root.takeArchive(value, outside);
+            root.start();
+        }
         // (assistant.json keeps them in the old place while a change to
         // this waits or is not written, and lets go of them once it is)
         onPendingChanged: root.save()
@@ -4766,12 +4785,10 @@ Singleton {
                     Qt.callLater(() => Windows.seed("assistant", w, h));
                 }
             } catch (err) {}
-            root.conversationsRead = true;
-            root.start();
+            root.conversationsIn();
         }
         onLoadFailed: {
-            root.conversationsRead = true;
-            root.start();
+            root.conversationsIn();
         }
     }
 }

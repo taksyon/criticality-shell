@@ -22,6 +22,8 @@ RIG = {"group": "assistant-archive", "config": {"assistant": {"nameModel": ""}},
 ARCHIVE = "assistant-archive.json"
 STATE = "assistant.json"
 TITLES = "Assistant.%s.archive.map(a => a.title)"
+# spaces after assistant.json, for its read to end after the archive file's
+SLOW = 96 * 1024 * 1024
 
 
 def row(role, body):
@@ -145,6 +147,31 @@ def check_old_place_moves_over_once(rig):
         restart(rig)
         assert rig.probe(TITLES % "chat") == ["old chat"]
         assert rig.probe(TITLES % "code") == ["old code", "older code"]
+
+
+def check_slow_conversations_wipe_nothing_put_away(rig):
+    """assistant.json read after the archive file was (a busy machine; here
+    it is made long): the archive file's are kept, not emptied by the old
+    place that has none, and NEW adds to them; and the old place's still
+    move over at once when there is no archive file."""
+    with scene(rig):
+        prefs = {"model": "", "effort": "", "mode": "manual", "ultracode": False}
+
+        def slow(archive):
+            chat = {"session": "", "dir": "", "first": 0, "log": [], "prefs": prefs}
+            if archive:
+                chat["archive"] = archive
+            return json.dumps({"tabs": ["chat", "code"], "tab": "chat", "chat": chat}) + " " * SLOW
+
+        restart(rig, state=slow([]), archive={"chat": [put_away("kept", 1766500000011), put_away("kept too", 1766500000012)]})
+        assert rig.probe(TITLES % "chat") == ["kept", "kept too"]
+        said(rig, "one more")
+        rig.probe("Assistant.chat.reset()")
+        rig.wait_for(lambda: sorted(a["title"] for a in rig.read_state(ARCHIVE)["chat"]) == ["kept", "kept too", "one more"], 5, what="NEW added to the archive file")
+        restart(rig, state=slow([put_away("old chat", 1766500000013)]), archive=False)
+        assert rig.probe(TITLES % "chat") == ["old chat"]
+        rig.wait_for(lambda: rig.read_state(ARCHIVE) is not None, 5, what="the archive file written")
+        assert [a["title"] for a in rig.read_state(ARCHIVE)["chat"]] == ["old chat"]
 
 
 def check_garbled_archive_file_is_never_written_over(rig):
