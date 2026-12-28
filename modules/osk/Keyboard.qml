@@ -25,8 +25,9 @@ import "Swipe.js" as Swipe
 // word list in assets/words or osk.words). The word goes in when the finger
 // lifts, with the runners-up in the header: a tap on one swaps it in. A
 // space goes in ahead of the next word or letter, not after this one, so
-// punctuation sits against it; Backspace straight after takes the whole
-// word back. Not in password fields, and only on the letters page.
+// punctuation sits against it; one goes in ahead of a swiped word after a
+// tapped letter too ("i", then a word). Backspace straight after takes the
+// whole word back. Not in password fields, and only on the letters page.
 Scope {
     id: root
 
@@ -181,6 +182,10 @@ Scope {
             property int candPick: 0
             property var swiped: null
             property bool spaceOwed: false
+            // the last thing typed was a letter or a digit, tapped: a swiped
+            // word is a word of its own, and gets its space after it (another
+            // letter does not)
+            property bool tapped: false
 
             readonly property bool numbers: Osk.page === "numbers"
             readonly property var rows: root.pages[Osk.page] ?? root.pages.letters
@@ -249,6 +254,7 @@ Scope {
                 cands = [];
                 swiped = null;
                 spaceOwed = false;
+                tapped = false;
             }
 
             // a word in the case Shift asks for (and I as a capital)
@@ -282,7 +288,7 @@ Scope {
                 }
                 const mode = shift;
                 const word = cased(found[0].word, mode);
-                const lead = spaceOwed ? 1 : 0;
+                const lead = spaceOwed || tapped ? 1 : 0;
                 if (!Osk.im.type((lead ? " " : "") + word, 0)) {
                     Sounds.play("lockout", 0.5);
                     return;
@@ -293,9 +299,11 @@ Scope {
                 swiped = {
                     len: word.length,
                     lead: lead,
-                    mode: mode
+                    mode: mode,
+                    tapped: tapped
                 };
                 spaceOwed = true;
+                tapped = false;
                 if (shift === 1)
                     shift = 0;
             }
@@ -310,7 +318,8 @@ Scope {
                 swiped = {
                     len: word.length,
                     lead: swiped.lead,
-                    mode: swiped.mode
+                    mode: swiped.mode,
+                    tapped: swiped.tapped
                 };
                 candPick = i;
                 Sounds.play("tick");
@@ -335,13 +344,15 @@ Scope {
                     tapModifier(spec.m);
                     return true;
                 }
-                let ok;
+                let ok, letter = false;
                 if (spec.a === "BackSpace" && swiped && !modifiers()) {
                     // straight after a swipe: the whole word, and its space
                     const back = swiped;
                     forgetSwipe();
                     rubOut(back.len + back.lead);
-                    spaceOwed = back.lead === 1;
+                    // (as it was before that word)
+                    tapped = back.tapped;
+                    spaceOwed = back.lead === 1 && !tapped;
                     return true;
                 }
                 if (spec.a) {
@@ -352,8 +363,11 @@ Scope {
                     // or digit (punctuation sits against the word)
                     const lead = spaceOwed && !modifiers() && /^[A-Za-z0-9]$/.test(c);
                     ok = Osk.im.type((lead ? " " : "") + c, modifiers());
+                    // (é and the like are letters too: they have a capital)
+                    letter = ok && !modifiers() && (/^[0-9]$/.test(c) || c.toLowerCase() !== c.toUpperCase());
                 }
                 forgetSwipe();
+                tapped = letter;
                 // the ones held for one key let go
                 if (shift === 1)
                     shift = 0;
@@ -567,6 +581,7 @@ Scope {
             MultiPointTouchArea {
                 id: touch
 
+                objectName: "oskTouch"
                 // pointId: { key, sx, sy }
                 property var held: ({})
                 property bool moving: false

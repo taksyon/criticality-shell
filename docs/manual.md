@@ -6006,7 +6006,8 @@ hand there.
   path follows the line through its letters and by how common it is, so
   cutting corners is fine and a doubled letter needs no loop. The space
   goes in ahead of the next word or tapped letter, not after this one, so
-  a full stop or comma sits against the word. Backspace straight after a
+  a full stop or comma sits against the word. A word swiped after tapped
+  letters gets one as well: tap *i*, swipe *am*, and it reads *i am*. Backspace straight after a
   swipe takes the whole word back. Shift capitalises the word (locked: all
   capitals). Letters page only, and never in a password field. The words
   are the 40,000 commonest English ones (`assets/words/en.txt`, made from
