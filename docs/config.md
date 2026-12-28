@@ -847,6 +847,7 @@ Screen recordings, made with `wf-recorder` from the control panel's record key,
 | `directory` | `""` | Where recordings are saved, as `Recording_<date>.mp4`. `""` is `Recordings/` in your XDG videos directory. A leading `~` works. |
 | `hardware` | `true` | Encode on the GPU with VA-API (`/dev/dri/renderD128`). If that won't start, the recording falls back to the CPU at once. `false` always uses the CPU. |
 | `trimAfter` | `true` | A finished recording opens in TRIM VIDEO, to cut off its ends. `false`: only the notification. |
+| `sharePicker` | `false` | A program that asks to share the screen (a browser, a call) is answered from the shell's own plate, and not Hyprland's window. Only where the screen-share portal runs `crit-share-picker` (its `custom_picker_binary`: the manual, "Sharing the screen"). |
 
 <!-- /keys -->
 

@@ -253,10 +253,12 @@ stdenv.mkDerivation (finalAttrs: {
     # the screen-share portal's picker for recording one window
     # (hypr/share-picker.sh): xdg-desktop-portal-hyprland's
     # screencopy:custom_picker_binary, or the Home Manager module's
-    # hyprland.sharePicker.enable; anything else falls through to
+    # hyprland.sharePicker.enable; anything else is asked of the running
+    # shell (recording.sharePicker), or falls through to
     # hyprland-share-picker, which the portal puts on PATH
     makeWrapper ${runtimeShell} $out/bin/crit-share-picker \
       --add-flags $out/share/criticality-shell/hypr/share-picker.sh \
+      --prefix PATH : $out/bin \
       --suffix PATH : ${lib.makeBinPath [ coreutils ]}
   '';
 

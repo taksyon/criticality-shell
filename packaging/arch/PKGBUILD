@@ -133,7 +133,8 @@ exec /bin/sh $share/hypr/restart.sh "\$@"
 EOF
   chmod 755 "$pkgdir/usr/bin/crit-shell-restart"
 
-  # the screen-share portal's picker for recording one window: set it as
+  # the screen-share portal's picker, for recording one window and for the
+  # shell's own plate (recording.sharePicker): set it as
   # screencopy:custom_picker_binary in ~/.config/hypr/xdph.conf
   cat > "$pkgdir/usr/bin/crit-share-picker" <<EOF
 #!/bin/sh

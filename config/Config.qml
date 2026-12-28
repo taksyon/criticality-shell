@@ -1454,6 +1454,12 @@ Singleton {
                 // A finished recording opens in TRIM VIDEO, to cut off its
                 // ends. `false`: only the notification.
                 property bool trimAfter: true
+                // A program that asks to share the screen (a browser, a call)
+                // is answered from the shell's own plate, and not Hyprland's
+                // window. Only where the screen-share portal runs
+                // `crit-share-picker` (its `custom_picker_binary`: the manual,
+                // "Sharing the screen").
+                property bool sharePicker: false
             }
 
             // the notification daemon: popups at the top right, and the

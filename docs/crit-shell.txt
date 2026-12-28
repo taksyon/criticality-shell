@@ -257,6 +257,16 @@ COMMANDS
     record window               pick a window in the switcher and record
                                 it alone (through the screen-share
                                 portal), or stop the recording running
+    sharePicker ask <request>   for crit-share-picker, the screen-share
+                                portal's picker: the request in a
+                                directory of its own, asked in the
+                                shell's plate (up), or why it is not
+                                (off: recording.sharePicker)
+    sharePicker waiting <request>
+                                whether that request is still up (yes or
+                                no)
+    sharePicker cancel          refuse the request that is up, as CANCEL
+                                does
     brightness up|down          a step of backlight
     brightness set <percent>    the backlight, 0-100, or a step from
                                 where it is: +5, -3

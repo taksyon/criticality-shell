@@ -98,7 +98,8 @@ in
       `screencopy:custom_picker_binary` set to the package's
       `crit-share-picker`, so a window picked in the shell's switcher is
       recorded without the portal asking again. Every other share still gets
-      Hyprland's own picker. Restart `xdg-desktop-portal-hyprland` after
+      Hyprland's own picker, or the shell's with `recording.sharePicker` on
+      in its settings. Restart `xdg-desktop-portal-hyprland` after
       switching it on
     '';
 

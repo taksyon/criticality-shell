@@ -351,6 +351,9 @@ flicker of bad signal before they lock on.
 - **Screen recorder**, with desktop audio and the mic: the screen, a region,
   or one window picked in the switcher (through the screen-share portal).
   ([manual](docs/manual.md#recording-a-window))
+- **Screen sharing**, if you like: what a call or a browser may see is
+  picked on a plate of the shell's, a screen, a window or a region.
+  ([manual](docs/manual.md#sharing-the-screen))
 - **Glyph register**: emoji, symbols and Nerd Font glyphs.
   ([manual](docs/manual.md#emoji-picker))
 

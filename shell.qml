@@ -56,6 +56,7 @@ import qs.modules.tools
 import qs.modules.polkit
 import qs.modules.rig
 import qs.modules.shutter
+import qs.modules.sharepicker
 import qs.modules.switcher
 import qs.modules.fuelmap
 
@@ -216,6 +217,13 @@ ShellRoot {
         active: ShellState.switcherOpen
 
         Switcher {}
+    }
+
+    // a program asks to share the screen (recording.sharePicker)
+    LazyLoader {
+        active: SharePicker.up
+
+        SharePlate {}
     }
 
     LazyLoader {

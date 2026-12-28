@@ -270,7 +270,8 @@
     "recording": {
         "directory": "",
         "hardware": true,
-        "trimAfter": true
+        "trimAfter": true,
+        "sharePicker": false
     },
     "notifications": {
         "enabled": true,

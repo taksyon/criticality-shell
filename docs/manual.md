@@ -1336,7 +1336,8 @@ it, and needs no special permission (the Nix package brings it; on Arch it
 is an optional dependency). The portal asks which window with its own
 picker, unless the shell's is set up to answer it: `crit-share-picker`
 takes the window you picked in the switcher and answers at once, and hands
-every other share (a browser, a call) on to Hyprland's own picker.
+every other share (a browser, a call) on to Hyprland's own picker, or to
+the shell's ([below](#sharing-the-screen)).
 
 ```ini
 # ~/.config/hypr/xdph.conf; restart xdg-desktop-portal-hyprland after
@@ -1358,6 +1359,32 @@ itself. With `recording.hardware` on, a GPU encoder that won't start falls
 back to the CPU, as for a screen: the portal is asked once more, and the
 shell's picker answers again (without it, you pick the window a second
 time); off records on the CPU.
+
+#### Sharing the screen
+
+A program that asks to see the screen (a call in the browser, OBS) can be
+answered from the shell's own plate, **REMOTE VIEWING**, in place of
+Hyprland's picker window. It is off until you ask for it, and needs two
+things: the portal set to run `crit-share-picker`, as for recording a
+window just above, and `recording.sharePicker` on (Settings, under Screen
+recording).
+
+The plate has the kinds along its top, **SCREEN**, **WINDOW**,
+**WORKSPACE** (where the portal offers any) and **REGION**, each screen and
+window with a still picture taken as it is listed, the window last used
+first. Click one (or use the arrows) and press **SHARE**, Enter, or click
+it twice. Nothing is picked when the plate comes up, so an Enter you were
+typing elsewhere shares nothing. REGION has a key to draw a box with the
+pointer (Space does it too); the box is picked, not shared, until you say
+so, and can be drawn again. The line at the foot says what will be shared.
+The tick box, or T, allows the program a **restore token**, with which it
+can have the same again later without asking; it starts as
+`screencopy:allow_token_by_default` in `xdph.conf` has it. Tab and 1 to 4
+go through the kinds. **CANCEL**, Escape or a click off the plate refuses.
+
+Whatever the shell does, sharing goes on working: with the setting off, no
+shell running, one already asking, or one restarted while it asked,
+`crit-share-picker` runs Hyprland's own picker.
 
 ### Apparatus rack
 
@@ -7394,6 +7421,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_day_at_a_glance` | a mark for each note, order hung or cleared and trip of the day on show, at its time in its lane, with the counts; the one under the pointer named; a press brings the note into view, lit, or opens the order's card or the alarm history; the present time's line today only; another day's orders and trips as lines |
 | `check_journal.check_shift_log_box_shares_the_follow` | one `journalctl` for the shift log's box and the journal window, running only while one of them is seen (not on another tab or day, hidden, or with the screens off), every line once in each; the window's filter and hold leave the box alone |
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
+| `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
