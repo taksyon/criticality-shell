@@ -4578,7 +4578,7 @@ few below that work from anywhere.
 | Ctrl+Shift+M | The fault list |
 | F8 / Shift+F8 | The next / previous fault, with its card |
 | Escape | Puts away the completion, the card, find or the question, in that order |
-| Right click, Menu, Shift+F10 | The text's menu (below) |
+| Right click, Menu, Shift+F10 | The text's menu, or the tree's (below) |
 | Ctrl+Shift+F | Search the project folder's files (below); Ctrl+Shift+E the tree back |
 
 **The text's menu.** A right click in the text opens a menu of what can
@@ -4592,6 +4592,18 @@ mode too. Each row is written with the key that does the same; rows
 that cannot act (cut with nothing picked, anything that edits a read only
 file, the definition with no language server) are dimmed. It is for the
 built-in editor: an `editor.engine` tab (nvim, vim) has its own.
+
+**The tree's menu.** A right click in the file tree, or the Menu key or
+Shift+F10 with the keys there, opens a menu for the row: open (a folder
+opens or shuts), open to the side (the file beside the one you are in, or in
+the split's other pane), make it the project folder (a folder); a new file
+or folder in that folder, or in the file's; cut, copy and paste; copy the
+path (Ctrl+Shift+C) or the path relative to the project folder; rename, move
+to the trash, delete for good (asked, and held); show it in the file manager
+(`files.folders` says which), and a terminal in the folder. With several rows
+picked, a right click on one of them is for them all, and on any other row
+for that one alone. On the empty part under the rows it is for the project
+folder. A row that can't act on what is picked is dimmed.
 
 **Search in the folder.** Ctrl+Shift+F (or Search the folder in the EDIT
 menu or the text's menu) turns the left column from the tree to a search
@@ -4624,9 +4636,9 @@ folders and the row the keys are on when files come and go under it. The
 arrows, Home, End and the page keys move; Right and Left
 open and close folders; Enter opens; F2 renames; Ctrl+N a new file and
 Ctrl+Shift+N a new folder; Delete trashes and Shift+Delete deletes for good
-(held); Ctrl+C/X/V copy and move as in Fuel handling; Ctrl+H shows dot files;
-Ctrl+L types a path to go to. Drag files onto a folder to copy them
-(Shift to move), as in Fuel handling. A tab follows its file when the tree (or Fuel handling) renames
+(held); Ctrl+C/X/V copy and move as in Fuel handling and Ctrl+Shift+C
+copies the path; Ctrl+H shows dot files; Ctrl+L types a path to go to. Drag
+files onto a folder to copy them (Shift to move), as in Fuel handling. A tab follows its file when the tree (or Fuel handling) renames
 or moves it, and is marked gone when it is trashed or deleted.
 
 **Language servers and formatters.** A file gets the server for its
@@ -4813,8 +4825,7 @@ store opens read only: it can be read and copied but not typed in (SAVE
 AS makes a copy you can edit). Files are saved as they came (UTF-8 or Latin-1, a
 byte order mark and CRLF line endings kept, through a symlink to the file
 it points to, the mode kept), by writing a copy and moving it over. There
-is no split view, no multi-cursor, and no search across files (the vty is
-there for `rg`).
+is no multi-cursor.
 
 ### Vim keys
 

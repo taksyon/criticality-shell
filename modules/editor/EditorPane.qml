@@ -533,6 +533,26 @@ FocusScope {
         keep();
         return "";
     }
+    // a file (the tree's menu) beside the one with the keys, or in the
+    // split's other pane; with nothing open to be beside, by itself
+    function openBeside(path: string): void {
+        const why = buffer ? splitWith(splitShown ? splitDir : "beside", path) : (open(path, -1, 0), "");
+        if (why !== "")
+            Toasts.show("Procedures", why, "vertical_split", "info", 2500, Procedures.toastFrom);
+    }
+    // a file's folder with the file marked, or a folder, in the file manager
+    // files.folders names. (An app's process has none: the core is asked.)
+    function showOutside(path: string, dir: bool): void {
+        if (Role.app)
+            CoreLink.tell("reveal", {
+                path: path,
+                dir: dir
+            });
+        else if (dir)
+            Files.openFolder(path);
+        else
+            Files.reveal(path);
+    }
     // The focused file in both panes, as Vim's :vsplit with no file: a
     // second view of it comes in beside (or below) with the keys, where
     // the first is in it. Already so: turned that way.

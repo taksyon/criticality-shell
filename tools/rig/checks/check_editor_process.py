@@ -739,6 +739,26 @@ def check_files_cut_and_renamed_reach_it(rig):
         _end(rig)
 
 
+def check_the_core_shows_a_file_of_the_trees(rig):
+    """Show in the file manager, on the tree's menu: the editor's process has
+    no Fuel handling, so the core is asked, and brings it up on the file's
+    folder."""
+    path = _file(rig, "shown/here.txt")
+    try:
+        _, app = _open(rig, path)
+        rig.write_config({"files": {"folders": "shell"}})
+        app.wait_probe("Config.files.folders", "shell", 5)
+        mark = rig.mark()
+        app.probe("(%s.showOutside(%s, false), true)" % (PANE, json.dumps(path)))
+        rig.wait_probe("Files.windowOpen", True, 10)
+        rig.wait_probe("Files.pane?.here.path", os.path.dirname(path), 10)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")
+        rig.write_config({"files": {"folders": "auto"}})
+        _end(rig)
+
+
 def check_a_long_message_arrives(rig):
     """The clipboard of files at its longest (some thousands of paths) goes
     across whole, both ways, with what is said after it in its turn, and so

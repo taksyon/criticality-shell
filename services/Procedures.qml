@@ -328,6 +328,7 @@ Singleton {
     //   ready                 up, and to be given what it shares with here
     //   files {files, unsaved}  its open files, for `editor unsaved`
     //   clip {paths, cut}     files cut or copied in its tree
+    //   reveal {path, dir}    a file or a folder to show in the file manager
     function hear(what: string, data: var): void {
         if (what === "ready") {
             openFiles = [];
@@ -341,6 +342,11 @@ Singleton {
         } else if (what === "clip") {
             clipTold = JSON.stringify(data);
             Files.clip = data;
+        } else if (what === "reveal") {
+            if (data.dir === true)
+                Files.openFolder(data.path);
+            else
+                Files.reveal(data.path);
         }
     }
     // the clipboard of files is one, in Fuel handling and in the editor's

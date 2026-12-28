@@ -26,13 +26,15 @@ import "VimKeys.js" as VimKeys
 // A click puts the keys' row (the cyan frame) on a row; a double click, or
 // a click with editor.treeSingleClick, opens a file or opens and shuts a
 // folder, and a click on a folder's chevron does that either way. The keys
-// at the head's right shut every folder at once and go up a folder.
+// at the head's right shut every folder at once and go up a folder. A right
+// click, the Menu key or Shift+F10 opens the menu (TreeMenu.qml).
 //
 // Keys: arrows (Right opens a folder, Left shuts it or goes to its
 // parent), Enter opens a file or a folder, Space picks, F2 renames, Ctrl+N
 // a new file and Ctrl+Shift+N a new folder (in the folder the keys are on),
-// Delete to the trash and Shift+Delete for good (held), Ctrl+C/X/V, Ctrl+H
-// dot files, Ctrl+L the path. The others go on to the editor.
+// Delete to the trash and Shift+Delete for good (held), Ctrl+C/X/V,
+// Ctrl+Shift+C copies the path, Ctrl+H dot files, Ctrl+L the path. The others
+// go on to the editor.
 //
 // With editor.vim, Vim's keys besides (VimKeys.treeKeys; counts work): j k
 // down and up, h shuts a folder or goes to its parent, l, Enter and o do
@@ -91,6 +93,8 @@ FocusScope {
 
     // the rows themselves have the keys, not a field in the head
     readonly property bool listFocus: view.activeFocus
+    // (for the rig: a popup is not under the tree, so root.find misses it)
+    readonly property alias menu: menu
 
     function focusView(): void {
         view.forceActiveFocus();
@@ -370,6 +374,31 @@ FocusScope {
             c[rows[k].path] = true;
         chosen = c;
     }
+    function isDir(path: string): bool {
+        return rows.find(r => r.path === path)?.dir === true;
+    }
+    // onto the clipboard, a line each; relative: to the project folder
+    function copyPaths(paths: var, relative: bool): void {
+        const top = root === "/" ? "/" : root + "/";
+        const text = paths.map(p => relative && p.startsWith(top) ? p.slice(top.length) : p).join("\n");
+        pane.copyText(text);
+        Toasts.show(paths.length > 1 ? "Paths copied" : "Path copied", text.split("\n")[0] + (paths.length > 1 ? " · and " + (paths.length - 1) + " more" : ""), "link", "info", 2500, Procedures.toastFrom);
+    }
+    // The menu, at a place in `item`: for the row there (-1: the project
+    // folder), and for all that is picked if the row is among it, as it is
+    // then left picked; else the row alone is.
+    function menuAt(i: int, item: Item, x: real, y: real): void {
+        const r = rows[i] ?? null;
+        if (!r)
+            chosen = {};
+        else if (!chosen[r.path]) {
+            chosen = {};
+            current = i;
+        } else
+            current = i;
+        const p = item.mapToItem(tree, x, y);
+        menu.show(r, r ? picked : [], p.x, p.y);
+    }
     function openRow(r: var): void {
         if (!r)
             return;
@@ -574,6 +603,12 @@ FocusScope {
     }
 
     function keys(e: var): bool {
+        // the menu, at the keys' row (ahead of Vim, which takes every key)
+        if (e.key === Qt.Key_Menu || e.key === Qt.Key_F10 && e.modifiers === Qt.ShiftModifier) {
+            const on = view.itemAtIndex(current);
+            menuAt(on ? current : -1, on ?? view, Tokens.t(40), on ? on.height : 0);
+            return true;
+        }
         if (Config.editor.vim && vimKey(e))
             return true;
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
@@ -631,7 +666,9 @@ FocusScope {
         } else if (ctrl && !shift && (k === Qt.Key_C || k === Qt.Key_X) && picked.length > 0) {
             Files.copy(picked, k === Qt.Key_X);
             Sounds.play("tick");
-        } else if (ctrl && !shift && k === Qt.Key_V)
+        } else if (ctrl && shift && k === Qt.Key_C && picked.length > 0)
+            copyPaths(picked, false);
+        else if (ctrl && !shift && k === Qt.Key_V)
             Files.paste(here);
         else if (ctrl && !shift && k === Qt.Key_H) {
             showHidden = !showHidden;
@@ -938,13 +975,18 @@ FocusScope {
 
                 anchors.fill: parent
                 hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 drag.target: ghost
                 drag.threshold: Tokens.t(8)
                 onPressed: mouse => {
                     view.forceActiveFocus();
                     if (mouse.button === Qt.MiddleButton)
                         return;
+                    // (the menu says what it is for: no drag, no marking)
+                    if (mouse.button === Qt.RightButton) {
+                        ghost.paths = [];
+                        return;
+                    }
                     if (mouse.modifiers & Qt.ControlModifier)
                         tree.toggle(row.path);
                     else if (mouse.modifiers & Qt.ShiftModifier)
@@ -962,6 +1004,11 @@ FocusScope {
                     ghost.paths = tree.picked;
                 }
                 onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) {
+                        Sounds.play("tick");
+                        tree.menuAt(row.index, hit, mouse.x, mouse.y);
+                        return;
+                    }
                     if (mouse.button === Qt.MiddleButton) {
                         if (row.dir)
                             Files.terminal(row.path);
@@ -1038,6 +1085,17 @@ FocusScope {
                 Sounds.play("drop");
                 drop.accept(Qt.CopyAction);
             }
+
+            // the menu for the project folder
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onPressed: view.forceActiveFocus()
+                onClicked: mouse => {
+                    Sounds.play("tick");
+                    tree.menuAt(-1, this, mouse.x, mouse.y);
+                }
+            }
         }
 
         Txt {
@@ -1048,6 +1106,13 @@ FocusScope {
             font.pixelSize: Tokens.font.tiny
             text: tree.reading ? "Reading" : "Empty"
         }
+    }
+
+    TreeMenu {
+        id: menu
+
+        tree: tree
+        pane: tree.pane
     }
 
     Item {
