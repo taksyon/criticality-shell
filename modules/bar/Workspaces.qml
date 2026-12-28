@@ -150,19 +150,15 @@ Item {
     Component.onCompleted: if (!drawerAnim.running)
         drawer = drawerWanted ? 1 : 0
 
-    // Out: a drawer's stroke, catching on its detent and hitting the stop.
-    // Back in: a plain slide that eases to rest, with no knock. The stroke
-    // is set here as the drawer starts. As bindings on a Behavior's
-    // animation it was read before it had caught up with drawerWanted, so
-    // each way played the other's stroke: the detent on the way in.
+    // Out and back in: a plain slide that eases to rest, catching on
+    // nothing. One turned round on its way takes the time of what is left.
     function driveDrawer(): void {
         const to = drawerWanted ? 1 : 0;
-        const stroke = drawerWanted ? Tokens.anim.actuate : Tokens.anim.normal + 60 * Tokens.anim.speed;
+        const stroke = Tokens.anim.normal + 60 * Tokens.anim.speed;
         drawerAnim.stop();
         drawerAnim.from = drawer;
         drawerAnim.to = to;
         drawerAnim.duration = Math.max(60, stroke * Math.abs(to - drawer));
-        drawerAnim.easing.bezierCurve = drawerWanted ? Tokens.anim.actuator : Tokens.anim.slide;
         drawerAnim.start();
     }
 
@@ -172,6 +168,7 @@ Item {
         target: root
         property: "drawer"
         easing.type: Easing.BezierSpline
+        easing.bezierCurve: Tokens.anim.slide
     }
 
     // the numbered cells, eased when their count changes

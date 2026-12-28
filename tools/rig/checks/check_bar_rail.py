@@ -200,3 +200,27 @@ def check_spark_keeps_its_length(rig):
         assert legs >= 1 and abs(drawn - got["side"]) < 0.6, got
     rig.write_config({"bar": {"width": 52, "workspaces": STOCK}})
     rig.wait_probe(FIND % "return w.wide;", False)
+
+
+def check_the_special_drawer_slides_out_in_one_go(rig):
+    """The special cells' drawer comes out as it goes in, one slide: it
+    used to stop on a detent three fifths of the way."""
+    slow = 5
+    try:
+        _bar(rig, False, FIVE)
+        rig.write_config({"appearance": {"animationSpeed": slow}})
+        rig.wait_probe("Config.appearance.animationSpeed", slow)
+        rig.probe(FIND % "root.made = []; const seen = root.made; w.drawerChanged.connect(() => seen.push([Date.now(), w.drawer])); return true;")
+        rig.ctl("special", "scratch")
+        rig.wait_probe(FIND % "return w.drawer;", 1, 10)
+        steps = [s for s in rig.probe("root.made")]
+        assert len(steps) > 8, steps
+        took = steps[-1][0] - steps[0][0]
+        mid = [t for t, at in steps if 0.55 <= at <= 0.65]
+        dwelt = (max(mid) - min(mid)) if mid else 0
+        # (on the detent for a fifth of its stroke)
+        assert dwelt < took * 0.12, "it rests on the way: %d of %d ms" % (dwelt, took)
+    finally:
+        rig.ctl("special", "off")
+        rig.write_config({"appearance": {"animationSpeed": 1}, "bar": {"width": 52, "workspaces": STOCK}})
+        rig.probe("(root.made = [], true)")
