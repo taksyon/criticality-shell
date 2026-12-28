@@ -325,6 +325,61 @@ def check_scroll_settings(rig):
         _go(rig, 1)
 
 
+def check_corner_scroll(rig):
+    """In the corner of the screen by the workspaces the wheel changes
+    workspace, on every edge the bar can stand on, and over the core
+    beside them; not past the cells, nor with something else in the
+    corner. Up a side the workspaces are the first thing on the bar and
+    the core stands under them."""
+    bar = "root.find(null, 'objectName', 'barMenuArea').parent"
+    first = rig.read_config()["bar"]["entries"]
+    w, h = rig.size
+    _go(rig, 2)
+
+    def turns(x, y, why):
+        rig.move(x, y)
+        rig.settle(0.2)
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        assert _sent(rig, n) == [_focus(rig, "r+1")], (why, rig.dispatches(n))
+        rig.settle(0.3)
+
+    def still(x, y, why):
+        rig.move(x, y)
+        rig.settle(0.2)
+        n = len(rig.dispatches())
+        rig.wheel(1)
+        _none_sent(rig, n)
+
+    def stand(side, entries):
+        rig.write_config({"bar": {"side": side, "entries": entries}})
+        rig.wait_probe("Config.bar.side + Config.bar.entries.join()", side + ",".join(entries))
+        rig.settle(1)
+
+    try:
+        for side, x, y in (("left", 0, 0), ("right", w - 1, 0), ("top", 0, 0), ("bottom", 0, h - 1)):
+            for entries in (first, ["launcher", "workspaces"] + first[2:] + ["logo"]):
+                stand(side, entries)
+                if side in ("left", "right"):
+                    assert rig.probe(bar + ".shown.slice(0, 2)") == ["workspaces", "logo"], (side, entries, rig.probe(bar + ".shown"))
+                turns(x, y, "the corner, bar %s, %s" % (side, entries))
+            rig.shot("corner-" + side)
+        # along the top as it comes, the core is in the corner: over it too
+        stand("top", first)
+        assert rig.probe(bar + ".shown.slice(0, 2)") == ["logo", "workspaces"]
+        turns(*rig.probe("root.spot(root.find(%s, 'popoutName', 'core'))" % bar), "over the core")
+        far = rig.probe("(c => c.mapToItem(null, c.width, 0).x)(root.find(null, 'objectName', 'barCorner'))")
+        still(far + 12, 4, "past the cells")
+        # something else in the corner: nothing to turn
+        stand("top", ["clock"] + first[:-2])
+        still(0, 0, "the clock in the corner")
+    finally:
+        rig.write_config({"bar": {"side": "left", "entries": first}})
+        rig.wait_probe("Config.bar.side", "left")
+        rig.move(*REST)
+        _go(rig, 1)
+
+
 # ---- a window that follows you ---------------------------------------
 
 

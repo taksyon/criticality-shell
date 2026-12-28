@@ -219,7 +219,7 @@ The bar down the left (or right) side of the screen.
 | `height` | `44` | Height of a top or bottom bar, in px (40 at the least). Its entries run left to right. The pocket's cut, in two steps with a ledge between, stands at 45° up to 44 and steepens as the bar thickens, square at 120 (the settings window's widest) and beyond. |
 | `sideSizes` | `{"left": 0, "right": 0, "top": 0, "bottom": 0}` | The size the bar stood at when it was last on each edge: its width on the left or right, its height along the top or bottom. The shell keeps these as the bar moves: on going back to an edge it takes that edge's size again (into `width` or `height`), unless the size was changed along with the side. 0: never on that edge yet, so `width` or `height` stands as it is. |
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
-| `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. See the table after this one. |
+| `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. Up a side, `"logo"` right before `"workspaces"` stands right after it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
 
 <!-- /keys -->
@@ -315,7 +315,7 @@ Each key turns one status lamp on or off.
 <!-- keys bar.scroll -->
 | Key | Default | What it does |
 |---|---|---|
-| `workspaces` | `true` | Scrolling over the workspace cells switches workspace. A touchpad swipe moves one workspace. A mouse wheel moves one per notch. While a special workspace is open, scrolling steps through the special workspaces. |
+| `workspaces` | `true` | Scrolling over the workspace cells, or in the corner of the screen beside them, switches workspace. A touchpad swipe moves one workspace. A mouse wheel moves one per notch. While a special workspace is open, scrolling steps through the special workspaces. |
 | `volume` | `true` | Scrolling over the audio lamp sets the volume. |
 
 <!-- /keys -->

@@ -822,10 +822,19 @@ Item {
         }
     }
 
+    // a wheel over the cells, or over the bar's corner beside them (Bar)
+    function wheel(w: var): void {
+        wheeled.turn(w);
+    }
+
     MouseArea {
+        id: wheeled
+
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         cursorShape: undefined
+        onWheel: w => turn(w)
+
         // A wheel notch is one workspace. A touchpad sends a stream of
         // small deltas (and its glide after you lift off), which used to
         // run through a dozen; there one swipe is one workspace: it steps
@@ -837,7 +846,7 @@ Item {
         property bool stepped: false
         property real notches: 0
 
-        onWheel: w => {
+        function turn(w: var): void {
             if (!Config.bar.scroll.workspaces || w.angleDelta.y === 0)
                 return;
             const angle = Math.abs(w.angleDelta.y);

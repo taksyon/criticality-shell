@@ -825,7 +825,8 @@ Singleton {
                 // radio, the event log) moves to the middle or right button.
                 property bool clickToOpen: false
                 // What the bar shows, from top to bottom. Leave an entry out to
-                // remove it. See the table after this one.
+                // remove it. Up a side, `"logo"` right before `"workspaces"`
+                // stands right after it. See the table after this one.
                 property list<string> entries: ["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]
                 // Outputs that get no bar, by name, such as `"HDMI-A-1"`.
                 // `hyprctl monitors` lists the names.
@@ -965,7 +966,8 @@ Singleton {
                 }
 
                 property JsonObject scroll: JsonObject {
-                    // Scrolling over the workspace cells switches workspace. A
+                    // Scrolling over the workspace cells, or in the corner
+                    // of the screen beside them, switches workspace. A
                     // touchpad swipe moves one workspace. A mouse wheel moves
                     // one per notch. While a special workspace is open,
                     // scrolling steps through the special workspaces.

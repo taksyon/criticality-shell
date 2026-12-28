@@ -415,7 +415,7 @@ QtObject {
                                     ordered: false,
                                     hint: "part of an id or title"
                                 }),
-                                ck("bar.scroll.workspaces", "Wheel over the workspaces changes workspace", "Scrolling on the workspace cells steps through them."),
+                                ck("bar.scroll.workspaces", "Wheel over the workspaces changes workspace", "Scrolling on the workspace cells, or in the corner of the screen beside them, steps through them."),
                                 ck("bar.scroll.volume", "Wheel over the lamps changes volume", "Scrolling on the status lamps turns the volume.")
                             ]
                         }

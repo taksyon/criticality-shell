@@ -49,20 +49,45 @@ Item {
     // it: they come out of the frame, or of the bar's pocket (see
     // `pocketFrom`). Up a side the "launcher" entry says where the core
     // logo goes, where the launcher's key used to be; "dashboard" is
-    // passed over (both were keys once).
+    // passed over (both were keys once). Up a side the core never stands
+    // right over the workspaces but right under them: they are at the
+    // corner then, where the wheel turns them (`cornerCells`).
     readonly property var shown: {
         const all = Config.bar.entries.filter(e => e !== "dashboard");
-        const at = all.indexOf("launcher");
+        const out = all.filter(e => e !== "launcher");
         if (horizontal)
-            return all.filter(e => e !== "launcher");
-        if (at < 0)
-            return all;
-        const rest = all.filter(e => e !== "launcher");
-        if (!rest.includes("logo"))
-            return rest;
-        const out = rest.filter(e => e !== "logo");
-        out.splice(at, 0, "logo");
+            return out;
+        const at = all.indexOf("launcher");
+        if (at >= 0 && out.includes("logo")) {
+            out.splice(out.indexOf("logo"), 1);
+            out.splice(at, 0, "logo");
+        }
+        const core = out.indexOf("logo");
+        if (core >= 0 && out[core + 1] === "workspaces")
+            out.splice(core, 2, "workspaces", "logo");
         return out;
+    }
+
+    // The workspaces when they stand at the bar's first corner, by
+    // themselves or with the core alone before them. The pointer thrown
+    // into that corner of the screen, or anywhere on the bar from there to
+    // the last cell, turns them with the wheel.
+    readonly property Item cornerCells: {
+        const at = shown.indexOf("workspaces");
+        if (at < 0 || at > 1 || (at === 1 && shown[0] !== "logo"))
+            return null;
+        const it = entries.count > at ? entries.itemAt(at) : null;
+        return it?.fitted ? it : null;
+    }
+    MouseArea {
+        objectName: "barCorner"
+        // under the entries: one that takes the wheel itself has it first
+        z: -1
+        width: !root.cornerCells ? 0 : root.horizontal ? grid.x + root.cornerCells.x + root.cornerCells.width : root.width
+        height: !root.cornerCells ? 0 : root.horizontal ? root.height : grid.y + root.cornerCells.y + root.cornerCells.height
+        acceptedButtons: Qt.NoButton
+        cursorShape: undefined
+        onWheel: w => root.cornerCells?.item?.wheel(w)
     }
 
     // Where the spacer lies, along the bar, from the end of what comes
