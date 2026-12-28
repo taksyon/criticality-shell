@@ -1158,7 +1158,7 @@ LIT_JS = r"""(function(pane, cardName, key) {
 })(%s, %s, %s)"""
 
 VIEW_TEXT = ["cardStatus", "cardHeading", "cardSays"]
-VIEW_KEYS = ["cardTag", "cardShot", "cardEdit", "cardScrap"]
+VIEW_KEYS = ["cardTag", "cardShot", "cardAttach", "cardEdit", "cardScrap"]
 EDIT_FIELDS = ["cardTitle", "cardDescriptionBox", "cardEstimateField"]
 EDIT_KEYS = ["cardSave", "cardCancel"]
 
@@ -1509,6 +1509,89 @@ def _groups_lie(rig, win, what):
             if n:
                 assert row[0][1] >= _bottom(rows[n - 1][0]), "%s: a row of %s is not under the one before: %s" % (what, g, rows)
     return cols, got
+
+
+def _trashed(rig):
+    """What is in the rig's own trash, by name."""
+    try:
+        return sorted(os.listdir(os.path.join(rig.dir, "data", "Trash", "files")))
+    except OSError:
+        return []
+
+
+@on_rig(**FLOAT)
+def check_files_on_an_order(rig):
+    """Any file onto an order, over IPC and from the card's paper clip: a
+    copy, named as it was, that stays when the file goes; a picture among
+    the pictures. Its row says its name and size, a click opens it, the
+    mark at its end, held (not clicked), takes it off, into the trash. A
+    folder, nothing there and one over 100 MB are refused in words. What
+    a file of orders names outside the folder is not taken."""
+    mark = rig.mark()
+    # (an order from before there were files has no key for them; one that
+    # says it has, elsewhere)
+    _fresh(rig, [{"title": "The pump"}, {"title": "The fan", "files": ["../shiftlog.json", "a1/../../x", "a1/..", "/etc/passwd", "a1b2/on the other laptop.txt"]}])
+    assert rig.probe("ShiftLog.orders[0].files === undefined") is True
+    assert rig.probe("ShiftLog.orders[1].files") == ["a1b2/on the other laptop.txt"]
+    odd = "it's $(odd) & é.pdf"
+    for name, what in ((odd, "%PDF-1.4 the report"), ("run.log", "it ran\n" * 300)):
+        with open(os.path.join(rig.home, name), "w") as out:
+            out.write(what)
+    with open(os.path.join(rig.home, "disk.img"), "wb") as out:
+        out.truncate(100000001)
+    _png(os.path.join(rig.home, "shot.png"), 96, 64, (200, 120, 40))
+    files = lambda: rig.probe("ShiftLog.orders[0].files ?? []")  # noqa: E731
+    card = "root.find(%s, 'objectName', 'card-o0')" % PANE
+    try:
+        assert rig.ipc("shiftlog", "files", "o0") == "no files"
+        assert rig.ipc("shiftlog", "attach", "o0", os.path.join(rig.home, "disk.img")).startswith("over 100 MB")
+        assert rig.ipc("shiftlog", "attach", "o0", rig.home).startswith("not a file")
+        assert rig.ipc("shiftlog", "attach", "o0", rig.home + "/none").startswith("no such file")
+        assert rig.ipc("shiftlog", "attach", "o0", "run.log") == "give the file's full path"
+        assert rig.ipc("shiftlog", "attach", "o0", os.path.join(rig.home, odd)) == "attaching to: The pump"
+        rig.wait_for(lambda: len(files()) == 1, what="the file on the order")
+        kept = rig.ipc("shiftlog", "files", "o0")
+        assert kept == rig.state_path("shiftlog-files/" + files()[0]) and os.path.basename(kept) == odd, kept
+        os.remove(os.path.join(rig.home, odd))
+        with open(kept) as f:
+            assert f.read() == "%PDF-1.4 the report"
+        assert odd in rig.ipc("shiftlog", "report", "o0")
+        rig.wait_for(lambda: rig.read_state("shiftlog.json")["orders"][0].get("files") == files(), what="the log's file")
+        # the paper clip: two picked, one of them a picture
+        win = _open(rig, "open")
+        assert rig.probe("root.find(root.find(%s, 'objectName', 'card-o1'), 'objectName', 'enclosureSize').text" % PANE) == "MISSING"
+        rig.click(*_at(rig, win, "cardAttach", top=card))
+        rig.wait_probe("FilePicker.requests.map(r => [r.mode, r.title])", [["many", "Attach to: The pump"]])
+        rig.probe("FilePicker.requests[0].take(%s, false, [])" % json.dumps([os.path.join(rig.home, n) for n in ("run.log", "shot.png")]))
+        rig.wait_for(lambda: len(files()) == 2 and len(rig.probe("ShiftLog.orders[0].shots")) == 1, what="the two picked on the order")
+        rows = "Array.from(%s.children).filter(r => r.file).map(r => [r.store.name(r.file), root.find(r, 'objectName', 'enclosureSize').text])" % (
+            "root.find(%s, 'objectName', 'cardFiles')" % card)
+        rig.wait_probe(rows, [[odd, "19 B"], ["run.log", "2.1 K"]])
+        _keep(rig, "shiftlog-files")
+        # a click opens the copy
+        rig.click(*_at(rig, win, "enclosureName", top=card))
+        rig.wait_for(lambda: [c for c in rig.stub_calls("xdg-open") if c["args"] == [kept]], what="the copy opened")
+        # the mark: a click leaves it, held it goes
+        off = _at(rig, win, "enclosureOff", top=card)
+        rig.click(*off)
+        rig.settle(0.8)
+        assert len(files()) == 2 and os.path.exists(kept)
+        rig.pointer.press()
+        try:
+            rig.wait_for(lambda: [f.split("/", 1)[1] for f in files()] == ["run.log"], what="the file taken off")
+        finally:
+            rig.pointer.release()
+        rig.wait_for(lambda: _trashed(rig) == [odd], what="its copy in the trash")
+        rig.wait_for(lambda: not os.path.exists(os.path.dirname(kept)), what="its folder gone")
+        assert os.path.exists(os.path.join(rig.home, "run.log"))
+        # scrapped, the order's names go to the archive, its files to the trash
+        assert rig.ipc("shiftlog", "scrap", "o0") == "scrapped: The pump"
+        rig.wait_for(lambda: "run.log" in _trashed(rig), what="the order's file in the trash")
+        old = [o for o in rig.read_state("shiftlog-archive.json")["orders"] if o["id"] == "o0"][0]
+        assert [f.split("/", 1)[1] for f in old["files"]] == ["run.log"], old
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
 
 
 # a description as an agent hands one in, a whole document (15 KB)

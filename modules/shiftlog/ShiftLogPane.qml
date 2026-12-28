@@ -64,7 +64,9 @@ import qs.modules.settings
 // clipboard's on it, and the darkroom's WORK ORDER key brings a shot here
 // in hand, shown over the cards until a card's picture key (amber then),
 // or a new order, takes it. A
-// click on a picture opens it; its corner mark, held, takes it off.
+// click on a picture opens it; its corner mark, held, takes it off. Its
+// paper clip puts any file on it, from the file picker: a picture among
+// the pictures, another in a row of its own under them (EnclosureRow).
 //
 // With shiftlog.sync set, the header's SYNC key carries the work orders
 // to and from that file in a git checkout (ShiftLog.sync), its legend
@@ -138,7 +140,8 @@ Item {
             created: 0,
             closed: 0,
             summary: "",
-            shots: []
+            shots: [],
+            files: []
         })
     // a new order from the entry: its title, and the description under it;
     // both are kept when there is no title to hang it by
@@ -2203,7 +2206,7 @@ Item {
         // put in its place at the height of the one it was before, and as
         // that came right every card under it moved. The inner ones first.
         function layOut(): void {
-            for (const its of [cardSays, cardShots, cardBody, actions, estimate, idTag, foot, body])
+            for (const its of [cardSays, cardShots, cardFiles, cardBody, actions, estimate, idTag, foot, body])
                 its.forceLayout();
         }
         Component.onCompleted: layOut()
@@ -2442,6 +2445,30 @@ Item {
                         }
                     }
                 }
+                // its other files, a row each
+                Column {
+                    id: cardFiles
+
+                    objectName: "cardFiles"
+                    visible: (card.job.files ?? []).length > 0
+                    width: parent.width
+                    topPadding: Tokens.t(2)
+                    spacing: Tokens.t(4)
+
+                    Repeater {
+                        model: card.job.files ?? []
+
+                        EnclosureRow {
+                            required property string modelData
+
+                            width: cardFiles.width
+                            form: true
+                            store: ShiftLog.papers
+                            file: modelData
+                            onTakenOff: ShiftLog.removeFile(card.job.id, file)
+                        }
+                    }
+                }
             }
             // ---- the card opened (made only then): its title, description,
             // time to complete and priority, and under them SAVE and CANCEL
@@ -2603,7 +2630,8 @@ Item {
                 objectName: "cardKeys"
                 visible: !card.changing
                 width: parent.width
-                spacing: Tokens.t(6)
+                // (close: the five of them on one line in the narrowest card)
+                spacing: Tokens.t(4)
 
                 SetButton {
                     id: tagKey
@@ -2635,6 +2663,17 @@ Item {
                         else if (ShiftLog.takeOffered(card.job.id))
                             Sounds.play("lever-on");
                     }
+                }
+                // any file onto it
+                SetButton {
+                    objectName: "cardAttach"
+                    visible: card.job.open
+                    width: Tokens.t(30)
+                    glyph: "attach_file"
+                    tone: Colours.label
+                    tip: "ATTACH FILES: copies of the files you pick, kept with this card"
+                    Accessible.name: "ATTACH FILES"
+                    onClicked: ShiftLog.pickFiles(card.job)
                 }
                 // a hanging card: the pencil opens it to change, and a
                 // small SCRAP, held, takes away one hung by mistake

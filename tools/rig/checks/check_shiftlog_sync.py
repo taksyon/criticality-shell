@@ -238,13 +238,14 @@ def check_sync_takes_the_newer_edit(rig):
 
 
 def check_sync_keeps_a_time_to_clear_an_older_build_drops(rig):
-    """A machine on a build from before orders had a time to clear knows no
-    `spent` and leaves it out: its newer edit wins, the time stays. So does
-    one it left out of this machine's own file. A time taken off on a
-    build that knows it stays off."""
+    """A machine on a build from before orders had a time to clear, or
+    files, knows no `spent` or `files` and leaves it out: its newer edit
+    wins, the time and the files stay. So does one it left out of this
+    machine's own file. A time taken off on a build that knows it stays
+    off."""
     w = _world(rig, "older")
     done = {"open": False, "closed": 1797900001000}
-    _machine(rig, w["a"], {"orders": [_order("t1", "the fan", 1797900000000, spent="40 min", **done),
+    _machine(rig, w["a"], {"orders": [_order("t1", "the fan", 1797900000000, spent="40 min", files=["a1/run.log"], **done),
                                       _order("t2", "the pump", 1797900000000, spent="2 h", **done)]})
     assert _sync(rig) == "SYNCED: pushed"
     a = _saved(rig)
@@ -254,6 +255,7 @@ def check_sync_keeps_a_time_to_clear_an_older_build_drops(rig):
         out = json.loads(json.dumps(state))
         for o in out["orders"]:
             del o["spent"]
+            o.pop("files", None)
             if o["id"] == oid:
                 o.update(changes, changed=o["changed"] + 5000)
         return out
@@ -270,6 +272,8 @@ def check_sync_keeps_a_time_to_clear_an_older_build_drops(rig):
     says = lambda s: {o["id"]: (o["spent"], o["summary"]) for o in s["orders"]}  # noqa: E731
     want = {"t1": ("40 min", "new bearing"), "t2": ("2 h", "")}
     assert says(a) == want and says(_remote(rig, w)) == want, (says(a), says(_remote(rig, w)))
+    files = lambda s: [o.get("files") for o in s["orders"] if o["id"] == "t1"]  # noqa: E731
+    assert files(a) == files(_remote(rig, w)) == [["a1/run.log"]], (a, _remote(rig, w))
 
     # the machine then brought up to date: its own file has no key yet
     _machine(rig, w["b"], older(a, "t2", summary="new seal"))

@@ -2351,8 +2351,9 @@ ringing.
 - **Shift log** (`crit-shell ipc call shiftlog toggle | open | close |
   today | day <YYYY-MM-DD> | notes | add <text> | wo <text> | orders |
   search <words> | clear <which> | done <which> <summary> | summary
-  <which> <text> | spent <which> <time> | report <which> | archive |
-  takeIn <file> | sync | synced`, `:log <text>` and `:wo <text>` in the
+  <which> <text> | spent <which> <time> | report <which> | attach <which>
+  <file> | shots <which> | files <which> | archive | takeIn <file> | sync |
+  synced`, `:log <text>` and `:wo <text>` in the
   launcher): a page of time-stamped notes for each day
   and work orders as tag-out cards, the most pressing first and the newest
   first among those of one priority. An order hung with `wo` is routine
@@ -2510,8 +2511,8 @@ ringing.
   larger than the card's title). A long one shows its first ten lines or
   so: **SHOW ALL** under it opens it to its end, **SHOW LESS** shuts it.
   The pencil opens it as the plain text it is. Under them its keys are in one row: **CLEAR TAG**
-  (**HANG TAG** on a cleared card), the picture key, the pencil and a
-  small **SCRAP**; a cleared card has HANG TAG and its held SCRAP. Under
+  (**HANG TAG** on a cleared card), the picture key, the paper clip, the
+  pencil and a small **SCRAP**; a cleared card has HANG TAG and its held SCRAP. Under
   the row is the card's foot: when it was hung (and cleared), its time to
   complete and its ID.
 
@@ -2526,8 +2527,8 @@ ringing.
   the ID. Tab goes round the three fields. A card with a time shows it
   beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
-  by mistake: it is out of the log for good, its pictures gone and its
-  words in the [archive](#shift-log-archive). From a terminal:
+  by mistake: it is out of the log for good, its pictures and files gone
+  and its words in the [archive](#shift-log-archive). From a terminal:
   `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
   (`""` takes the description off), `shiftlog estimate <which> <time>`
   (`""` takes the time off), `shiftlog priority <which> low |
@@ -2551,7 +2552,8 @@ ringing.
   scroll while you type there; Escape empties it, and Escape again (or
   **BACK**, or a click beside the page) puts the page away. An order's
   copy key takes it as Markdown.
-  Its pictures are not kept; the page says how many there were.
+  Its pictures and files are not kept; the page says how many there were
+  (the files are in the desktop's trash).
   The archive is a file of its own,
   `$XDG_STATE_HOME/criticality/shiftlog-archive.json`, read only while
   the page is up and for the moment an order goes in. While it can't be
@@ -2607,12 +2609,28 @@ ringing.
   asks for, around where its tile was (centred if it came from another
   screen); toggling it floating again puts it back among the tiles. The preview stays open behind the
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
-  attaches a picture file from a terminal and `shiftlog shots <which>`
+  attaches a file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark
   in its corner, held, takes it off. The pictures are copies, kept in
   `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
   `shots`; they go when the order is scrapped (its words are kept in the
-  archive). A dot on the clock panel's month
+  archive).
+
+  Any other **file** goes on an order too, up to 100 MB: the **paper
+  clip** in a hanging card's row of keys opens the
+  [file picker](#file-picker), for one or several (a picture goes among
+  the pictures), and `shiftlog attach <which> <file>` does it from a
+  terminal. Each has a row under the pictures with its name and its size:
+  a click opens it in the program for its kind, and the cross at its end,
+  held, takes it off. They are copies, kept in
+  `$XDG_STATE_HOME/criticality/shiftlog-files` (`shiftlog files <which>`
+  lists them) and named in the order's `files`, so an order keeps its
+  file when the one you picked goes, and the one you picked is never
+  touched. A copy taken off, or whose order is scrapped, goes to the
+  desktop's trash. Like the pictures they stay on the machine they were
+  put on: after a sync another one shows the name with MISSING.
+
+  A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. In the
   shift calendar the picked day's notes are listed under its entries
   (SHIFT LOG), and a click on one opens the log on that day. Kept in
@@ -2645,9 +2663,10 @@ ringing.
     pictures too: a picture attached to an order on one machine is lost
     from it when the order is then changed on another machine that had
     not synced the picture yet (the picture's file stays where it was
-    taken; attach it again). Its time to clear alone is kept from the
+    taken; attach it again), and the same goes for its files. Its time
+    to clear and its files are kept from the
     older version where the newer one was written by a version of the
-    shell that knows no such time. Sync before working on the same order
+    shell that knows none. Sync before working on the same order
     elsewhere. An order written into the file by hand without an ID is
     given one made of its title and when it was hung, the same on every
     machine, so it is not hung twice;

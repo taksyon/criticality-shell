@@ -382,6 +382,8 @@ Item {
             said.push(ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "");
         if (o.shots.length > 0)
             said.push(o.shots.length + (o.shots.length === 1 ? " PICTURE, NOT KEPT" : " PICTURES, NOT KEPT"));
+        if (o.files?.length > 0)
+            said.push(o.files.length + (o.files.length === 1 ? " FILE, NOT KEPT" : " FILES, NOT KEPT"));
         said.push("ID " + o.id);
         // (a line breaks between two of them, never inside one)
         return said.map(w => w.replace(/ /g, "\u00a0")).join(" · ");

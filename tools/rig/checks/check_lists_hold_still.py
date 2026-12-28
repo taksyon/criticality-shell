@@ -112,7 +112,8 @@ def _orders():
     return [{"id": "h%03d" % i, "title": "panels: order %d %s" % (i, WORDS[:120] if i % 4 == 1 else ""),
              "description": _says(i), "priority": ["low", "normal", "high", "urgent"][i % 4],
              "open": i % 5 != 0, "created": 1797900000000 + i * 1000, "closed": 1797990000000 + i * 1000 if i % 5 == 0 else 0,
-             "changed": 1797900000000 + i * 1000, "estimate": "2 h" if i % 6 == 0 else "", "shots": ["gone.png"] if i % 9 == 4 else []} for i in range(160)]
+             "changed": 1797900000000 + i * 1000, "estimate": "2 h" if i % 6 == 0 else "", "shots": ["gone.png"] if i % 9 == 4 else [],
+             "files": ["a%d/gone.pdf" % k for k in range(i % 3)] if i % 9 == 5 else []} for i in range(160)]
 
 
 def _shift(rig, size):

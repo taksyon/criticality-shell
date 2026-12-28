@@ -21,7 +21,7 @@ NOON = 1797768000000
 ORDERS = [
     {"id": "arc-fan", "title": "Replace the fan", "open": False, "created": NOON - 3 * DAY, "closed": NOON, "priority": "high", "spent": "40 min",
      "description": "It rattles:\n\n- under load\n- at **2,000 rpm**", "summary": "New bearing, and `fancontrol` set to 40 %.\nQuiet since.",
-     "shots": ["gone-1.png"]},
+     "shots": ["gone-1.png"], "files": ["a1/bearing.pdf", "a2/run.log"]},
     {"id": "arc-door", "title": "Oil the <b>door</b> hinge", "open": False, "created": NOON - 2 * DAY, "closed": NOON + 60000},
     {"id": "arc-old", "title": "Clean the filter", "open": False, "created": NOON - 9 * DAY, "closed": NOON - 5 * DAY, "summary": "Vacuumed."},
     {"id": "arc-slip", "title": "Hung by mistake"},
@@ -89,6 +89,7 @@ def check_archive_page_reads_and_searches(rig):
         # a title is only words, whatever is in it
         assert rig.probe("root.find(%s, 'text', 'Oil the <b>door</b> hinge') !== null" % PANE), "the title is not on the page as written"
         assert "PICTURE, NOT KEPT" in rig.probe("root.find(root.find(%s, 'objectName', 'archivePage').itemAtIndex(2), 'objectName', 'archiveFacts').text" % PANE).replace("\u00a0", " ")
+        assert "2 FILES, NOT KEPT" in rig.probe("root.find(root.find(%s, 'objectName', 'archivePage').itemAtIndex(2), 'objectName', 'archiveFacts').text" % PANE).replace("\u00a0", " ")
         # the search takes the keys at once
         rig.type("bearing quiet")
         rig.wait_probe(listed, [1, "arc-fan"])

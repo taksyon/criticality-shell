@@ -21,7 +21,8 @@ import qs.config
 //                   "created": 1797600000000, "closed": 0,
 //                   "changed": 1797600000000,
 //                   "summary": "",
-//                   "shots": [ "shot-20261221-183000-4242.png" ] } ],
+//                   "shots": [ "shot-20261221-183000-4242.png" ],
+//                   "files": [ "my7at0k3x/report.pdf" ] } ],
 //     "scrapped": [ { "id": "…", "at": 1797700000000 } ] }
 //
 // An order's "changed" is when it was last changed (an older file's
@@ -35,12 +36,13 @@ import qs.config
 // nothing else in the checkout has changed), the orders here and there
 // are merged by id (the newer version of each wins whole, its list of
 // pictures too: a union would bring back a picture removed on one
-// machine; only a time to clear is kept from the older, where the newer
-// was written by a build that knows none; a scrap newer than the order
-// wins over it), and the set is
+// machine; only a time to clear and the files are kept from the older,
+// where the newer was written by a build that knows none; a scrap newer
+// than the order wins over it), and the set is
 // written here and there, that file alone committed and pushed (only
-// when every commit not pushed is a sync's own). Pictures stay where
-// they were taken: their names travel, a missing one shows as missing.
+// when every commit not pushed is a sync's own). Pictures and files stay
+// on the machine they were put on: their names travel, a missing one
+// shows as missing.
 //
 // An order's pictures (screenshots, mostly) are files of their own in
 // $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
@@ -49,7 +51,11 @@ import qs.config
 // its own that is read only when asked for: services/ShiftArchive). One comes from the darkroom's WORK ORDER key
 // (it is then in hand, `offered`, until a card or a new order takes it),
 // from the clipboard (the picture key in a card's row of keys) or from a
-// file (IPC).
+// file (the card's paper clip, IPC).
+//
+// Any other file goes on an order too ("files", services/Enclosures.qml):
+// a copy in $XDG_STATE_HOME/criticality/shiftlog-files, off to the trash
+// when it is taken off or its order is scrapped.
 //
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
@@ -102,9 +108,11 @@ import qs.config
 //                                              it hung, its time to clear
 //                                              and summary
 //   crit-shell ipc call shiftlog attach <which> <file>
-//                                              a picture file onto an open
-//                                              order (named as for clear)
+//                                              a file onto an open order
+//                                              (named as for clear), a
+//                                              picture among its pictures
 //   crit-shell ipc call shiftlog shots <which> its pictures, a path a line
+//   crit-shell ipc call shiftlog files <which> its other files, the same
 //   crit-shell ipc call shiftlog search <words> the open orders whose title
 //                                              or description holds every
 //                                              word, a line each; a word
@@ -155,7 +163,7 @@ Singleton {
     // { "2026-12-18": [ { id, at, text } ] }
     property var log: ({})
     // [ { id, title, description, priority, estimate, spent, open, created,
-    //     closed, changed, summary, shots } ]
+    //     closed, changed, summary, shots, files } ]
     property var orders: []
     // the orders scrapped for good: [ { id, at } ], kept so a sync does not
     // bring one back from a machine that still has it
@@ -392,7 +400,8 @@ Singleton {
             closed: 0,
             changed: Date.now(),
             summary: "",
-            shots: []
+            shots: [],
+            files: []
         };
         if (!loaded) {
             pending = [...pending,
@@ -626,9 +635,15 @@ Singleton {
             }
         ];
         save();
-        for (const name of gone.shots ?? [])
-            dropFile(name);
+        dropAll(gone);
         return true;
+    }
+    // what was put on an order that is gone
+    function dropAll(o: var): void {
+        for (const name of o.shots ?? [])
+            dropFile(name);
+        for (const file of o.files ?? [])
+            papers.drop(file);
     }
 
     // ---- an order's pictures ---------------------------------------------
@@ -776,6 +791,65 @@ Singleton {
         interval: 10000
         onTriggered: root.shotError = ""
     }
+
+    // ---- its other files ---------------------------------------------------
+    // a picture larger than this goes on as any file does, and is not
+    // drawn on the card (what services/shiftlog-shots.sh takes)
+    readonly property int shotMost: 20000000
+    readonly property alias papers: papers
+    Enclosures {
+        id: papers
+
+        folder: "shiftlog-files"
+        from: "app:shiftlog"
+        take: (id, file) => {
+            const o = root.changeable() ? root.orders.find(x => x.id === id) : null;
+            if (o)
+                root.changeOrder(id, {
+                    files: [...(o.files ?? []), file]
+                });
+            return !!o;
+        }
+    }
+    // A file onto an order, a picture among its pictures: "" as it is
+    // copied, else why not
+    function attach(id: string, file: string): string {
+        const f = papers.whole(file);
+        if (!/\.(png|jpe?g|webp|gif)$/i.test(f) || FileFacts.plainSize(f) > shotMost)
+            return papers.put(id, f);
+        const no = papers.fault(f);
+        if (!no)
+            attachFile(id, f);
+        return no;
+    }
+    // picked in the file picker (which is the order's, not the card's: a
+    // card is made again for another as the page scrolls)
+    function pickFiles(o: var): void {
+        const id = o.id;
+        FilePicker.ask({
+            caller: "shiftlog",
+            owner: root,
+            mode: "many",
+            title: "Attach to: " + o.title,
+            accept: "ATTACH"
+        }, answer => {
+            for (const f of answer.ok ? answer.paths : []) {
+                const no = root.attach(id, f);
+                if (no)
+                    papers.refuse(no);
+            }
+        });
+    }
+    function removeFile(id: string, file: string): void {
+        const o = changeable() ? orders.find(x => x.id === id) : null;
+        if (!(o?.files ?? []).includes(file))
+            return;
+        changeOrder(id, {
+            files: o.files.filter(f => f !== file)
+        });
+        papers.drop(file);
+    }
+
     // open first, the most pressing first; then the closed, latest first
     function sortedOrders(): var {
         const rank = p => priorities.findIndex(x => x.key === p);
@@ -933,7 +1007,10 @@ Singleton {
                 // (an order from before changes were timed: its latest time)
                 changed: Number(o.changed) || Math.max(created, closed),
                 summary: typeof o.summary === "string" ? o.summary : "",
-                shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : []
+                shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : [],
+                // (undefined in a file from before there were any, as
+                // `spent` is)
+                files: Array.isArray(o.files) ? papers.clean(o.files) : undefined
             };
         }) : [];
     }
@@ -1059,8 +1136,8 @@ Singleton {
     // as kept), and every scrap: a scrap as new as an order or newer takes
     // it away. Two versions of one time go by their text, so that every
     // machine picks the same one. A build from before orders had a time to
-    // clear leaves `spent` out of all it writes: where the version that
-    // wins has none at all, the other's stays.
+    // clear, or files, leaves `spent` or `files` out of all it writes:
+    // where the version that wins has none at all, the other's stays.
     function mergeOrders(a: var, b: var): var {
         const gone = {};
         for (const g of [...a.scrapped, ...b.scrapped])
@@ -1070,9 +1147,9 @@ Singleton {
             const was = best[o.id];
             const wins = !was || o.changed > was.changed || o.changed === was.changed && JSON.stringify(o) > JSON.stringify(was);
             const newer = wins ? o : was, other = wins ? was : o;
-            best[o.id] = newer.spent === undefined && other?.spent !== undefined ? Object.assign({}, newer, {
-                spent: other.spent
-            }) : newer;
+            best[o.id] = Object.assign({}, newer);
+            for (const k of ["spent", "files"])
+                best[o.id][k] = newer[k] ?? other?.[k];
         }
         return {
             orders: sortForFile(Object.values(best).filter(o => !(gone[o.id] >= o.changed))),
@@ -1158,10 +1235,9 @@ Singleton {
             orders = merged.orders;
             scrapped = merged.scrapped;
             save();
-            // (a scrap carried here takes the order's pictures with it)
+            // (a scrap carried here takes what was on the order with it)
             for (const o of dropped)
-                for (const name of o.shots ?? [])
-                    dropFile(name);
+                dropAll(o);
             syncMoved = true;
         }
         // the file there keeps what else it holds (a log copied in by hand)
@@ -1440,8 +1516,8 @@ Singleton {
             return (t === "" ? "time to clear taken off: " : "time to clear " + t + ": ") + found.order.title;
         }
         // an order's report: its line, when it was hung and cleared, how
-        // long it hung for, its time to clear and its summary (a cleared one
-        // is named as for summary)
+        // long it hung for, its time to clear, its files' names and its
+        // summary (a cleared one is named as for summary)
         function report(which: string): string {
             if (root.unread())
                 return root.unread();
@@ -1455,6 +1531,8 @@ Singleton {
                 lines.push("cleared " + at(o.closed), "hung for " + (root.hungFor(o).toLowerCase() || "-"));
             if (!o.open || o.spent)
                 lines.push("time to clear " + (o.spent || "-"));
+            if (o.files?.length > 0)
+                lines.push("files   " + o.files.map(f => papers.name(f)).join(", "));
             lines.push("", o.summary || "no summary");
             return lines.join("\n");
         }
@@ -1538,7 +1616,8 @@ Singleton {
         function takeIn(file: string): string {
             return root.unread() || ShiftArchive.takeIn(file);
         }
-        // a picture file (png, jpg, webp, gif) onto an open order
+        // a file onto an open order, by its full path: a copy, 100 MB at
+        // most; a picture (png, jpg, webp, gif) goes among its pictures
         function attach(which: string, file: string): string {
             const no = root.unread() || root.refused();
             if (no)
@@ -1546,10 +1625,7 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            if (!/\.(png|jpe?g|webp|gif)$/i.test(file ?? ""))
-                return "not a picture (png, jpg, webp, gif): " + file;
-            root.attachFile(found.order.id, file);
-            return "attaching to: " + found.order.title;
+            return root.attach(found.order.id, file) || "attaching to: " + found.order.title;
         }
         // merge the work orders with the ones in the file shiftlog.sync
         // names, in a git checkout (pulled when nothing else there has
@@ -1572,6 +1648,17 @@ Singleton {
                 return found.error;
             const names = found.order.shots ?? [];
             return names.length === 0 ? "no pictures" : names.map(n => root.shotPath(n)).join("\n");
+        }
+        // an order's other files, a path to a line (a cleared one is named
+        // as for summary)
+        function files(which: string): string {
+            if (root.unread())
+                return root.unread();
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            const files = found.order.files ?? [];
+            return files.length === 0 ? "no files" : files.map(f => papers.path(f)).join("\n");
         }
     }
 }

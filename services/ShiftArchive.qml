@@ -22,7 +22,7 @@ import qs.config
 // up, and for the moment it takes to put an order in; what it holds is
 // let go of again after. An order is in it once, by its id: put in again
 // (scrapped on two machines, a file taken in twice) the newer version
-// stays. Its pictures are not kept, only how many there were.
+// stays. Its pictures and files are not kept, only their names.
 //
 // Each machine has its own. SYNC does not carry it: the file it goes
 // through is committed whole at each sync, and an archive only grows. But
