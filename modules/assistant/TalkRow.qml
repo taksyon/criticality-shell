@@ -116,6 +116,8 @@ Item {
     ListView.onPooled: {
         pooled = true;
         copied.stop();
+        if (reply.selectedText !== "")
+            reply.deselect();
         if (row.pane.chosenRow === index) {
             row.pane.chosenEdit = null;
             row.pane.chosenRow = -1;
@@ -427,6 +429,7 @@ Item {
             // (paths relative to a code tab's folder; the CLAUDE
             // tab has none of its own)
             folder: row.pane.talk.tools ? row.pane.talk.directory : ""
+            scroller: row.view
             onTapped: words => row.pane.tapped(words)
             onChosen: words => row.pane.chose(words, row.index)
             onAsked: (link, words, at) => row.pane.linkAsked(link, words, at)

@@ -26,6 +26,10 @@ import "Highlight.js" as Highlight
 // (the document reader: a file the user opened) the common inline HTML of
 // a Markdown file is taken as what it means and pictures are drawn from
 // files on this machine, still never fetched (MarkdownHtml).
+// One selection runs over all of it, from any part to any other, though each
+// part is a TextEdit of its own: the mouse is read here (Picker) and each
+// part told what of it is selected. Ctrl+C copies it as plain text, Ctrl+A
+// takes the whole.
 Column {
     id: root
 
@@ -50,10 +54,18 @@ Column {
     // that is the whole of it)
     property bool paths: false
 
-    // a press on words that can be selected, and a change to what is
-    // selected in them (`words` is the TextEdit)
-    signal tapped(TextEdit words)
-    signal chosen(TextEdit words)
+    // what of it is selected, as plain text: the parts' own with a line
+    // between them ("": nothing). Only read it; deselect() lets go of it.
+    property string selectedText: ""
+    // the view it scrolls in, for a selection dragged past its top or its
+    // end to bring more of this into it: a Flickable, or one with a
+    // nudge(by) of its own
+    property Flickable scroller: null
+
+    // a click on the words, and a change to what is selected in them
+    // (`words` is this)
+    signal tapped(Item words)
+    signal chosen(Item words)
     // a right click on a link in `words`, at a point of them: the menu for
     // it is the host's (the assistant's LinkMenu)
     signal asked(string link, TextEdit words, point at)
@@ -106,6 +118,293 @@ Column {
             return -1;
         return lines.mapToItem(root, 0, lines.positionToRectangle(Math.min(spot.at, lines.length)).y + spot.into).y;
     }
+    // ---- selecting ----
+
+    // where the mouse took hold: the part, and the stretch of it that stays
+    // selected however the drag goes (a word or a paragraph where it was
+    // clicked twice or three times, else nothing), `by` which it goes on
+    property var hold: null
+    // the pointer in the window while a button is down on the words, else null
+    property var grip: null
+    // it has moved further than a click does
+    property bool dragged: false
+    // the last press, to count clicks by: {words, x, y, at, n}
+    property var pressed: null
+    // the parts are being told what is selected in them
+    property bool telling: false
+
+    function wordsOf(i: int): TextEdit {
+        return parts.itemAt(i)?.item?.lines ?? null;
+    }
+    function partOf(words: TextEdit): int {
+        for (let i = 0; i < parts.count; i++)
+            if (wordsOf(i) === words)
+                return i;
+        return -1;
+    }
+    // the place in the words nearest a point of this: {part, at}
+    function placeAt(p: point): var {
+        let i = -1;
+        for (let k = 0; k < parts.count; k++) {
+            if (!wordsOf(k))
+                continue;
+            i = k;
+            const part = parts.itemAt(k);
+            if (p.y < part.y + part.height)
+                break;
+        }
+        if (i < 0)
+            return null;
+        const words = wordsOf(i);
+        const at = words.mapFromItem(root, p.x, p.y);
+        return {
+            part: i,
+            at: at.y < 0 ? 0 : at.y >= words.height ? words.length : words.positionAt(at.x, at.y)
+        };
+    }
+    // the word or the paragraph at a place in some words, or the place
+    function stretch(words: TextEdit, at: int, by: string): var {
+        if (by === "word") {
+            words.cursorPosition = at;
+            words.selectWord();
+            return {
+                from: words.selectionStart,
+                to: words.selectionEnd
+            };
+        }
+        if (by === "")
+            return {
+                from: at,
+                to: at
+            };
+        const all = words.getText(0, words.length);
+        const next = all.slice(at).search(/[\n\u2029]/);
+        return {
+            from: Math.max(all.lastIndexOf("\u2029", at - 1), all.lastIndexOf("\n", at - 1)) + 1,
+            to: next < 0 ? words.length : at + next
+        };
+    }
+    // Select from one place to another, whole parts between them.
+    function select(from: var, to: var): void {
+        telling = true;
+        for (let i = 0; i < parts.count; i++) {
+            const words = wordsOf(i);
+            if (!words)
+                continue;
+            if (i >= from.part && i <= to.part)
+                words.select(i === from.part ? Math.min(from.at, words.length) : 0, i === to.part ? Math.min(to.at, words.length) : words.length);
+            else if (words.selectedText !== "")
+                words.deselect();
+        }
+        telling = false;
+        gather();
+    }
+    function selectAll(): void {
+        select({
+            part: 0,
+            at: 0
+        }, {
+            part: parts.count - 1,
+            at: Infinity
+        });
+    }
+    function deselect(): void {
+        select({
+            part: 0,
+            at: 0
+        }, {
+            part: -1,
+            at: 0
+        });
+    }
+    // from what was taken hold of to where the pointer is
+    function reachTo(p: point): void {
+        const to = placeAt(p);
+        if (hold === null || to === null)
+            return;
+        telling = true;
+        const s = stretch(wordsOf(to.part), to.at, hold.by);
+        telling = false;
+        const before = to.part < hold.part || (to.part === hold.part && s.from < hold.from);
+        const after = to.part > hold.part || (to.part === hold.part && s.to > hold.to);
+        select({
+            part: before ? to.part : hold.part,
+            at: before ? s.from : hold.from
+        }, {
+            part: after ? to.part : hold.part,
+            at: after ? s.to : hold.to
+        });
+    }
+    // What the parts have selected, as words: a paragraph's end inside one
+    // is U+2029, a line's U+2028, and Markdown's hard spaces are spaces.
+    function gather(): void {
+        const said = [];
+        for (let i = 0; i < parts.count; i++) {
+            const t = wordsOf(i)?.selectedText ?? "";
+            if (t !== "")
+                said.push(t.replace(/[\u2028\u2029]/g, "\n").replace(/\u00a0/g, " ").replace(/\ufffc/g, ""));
+        }
+        const all = said.join("\n\n");
+        if (all === selectedText)
+            return;
+        selectedText = all;
+        chosen(root);
+    }
+    // One part's selection changed by itself (its words written on, the
+    // keyboard gone elsewhere, a selection made in it alone): the others let
+    // go of theirs, so there is never half of one left standing.
+    function changed(words: TextEdit): void {
+        if (telling)
+            return;
+        telling = true;
+        for (let i = 0; i < parts.count; i++) {
+            const other = wordsOf(i);
+            if (other && other !== words && other.selectedText !== "")
+                other.deselect();
+        }
+        telling = false;
+        gather();
+    }
+    // where the selection begins and ends in another item: the left and top
+    // of its first letter and the foot of its last, or null
+    function spanIn(item: Item): var {
+        let first = null, last = null;
+        for (let i = 0; i < parts.count; i++) {
+            const words = wordsOf(i);
+            if (words && words.selectedText !== "") {
+                first = first ?? words;
+                last = words;
+            }
+        }
+        if (first === null)
+            return null;
+        const a = first.positionToRectangle(first.selectionStart), b = last.positionToRectangle(last.selectionEnd);
+        const p = first.mapToItem(item, a.x, a.y), q = last.mapToItem(item, b.x, b.y + b.height);
+        return {
+            x: p.x,
+            top: p.y,
+            bottom: q.y
+        };
+    }
+
+    // the mouse on some words (Picker)
+    function press(words: TextEdit, m: var): void {
+        const at = Date.now();
+        const again = pressed !== null && pressed.words === words && at - pressed.at < Application.styleHints.mouseDoubleClickInterval && Math.abs(pressed.x - m.x) + Math.abs(pressed.y - m.y) < u(6);
+        pressed = {
+            words: words,
+            x: m.x,
+            y: m.y,
+            at: at,
+            n: again ? pressed.n % 3 + 1 : 1
+        };
+        dragged = false;
+        grip = words.mapToItem(null, m.x, m.y);
+        // (Shift: on from where the selection there is was begun. Asked
+        // before the keyboard moves: a part it leaves lets go of all of it)
+        const on = (m.modifiers & Qt.ShiftModifier) && hold !== null && selectedText !== "";
+        words.forceActiveFocus(Qt.MouseFocusReason);
+        if (!on) {
+            const by = ["", "word", "paragraph"][pressed.n - 1];
+            const part = partOf(words);
+            telling = true;
+            const s = stretch(words, words.positionAt(m.x, m.y), by);
+            telling = false;
+            hold = {
+                part: part,
+                from: s.from,
+                to: s.to,
+                by: by
+            };
+        }
+        reachTo(words.mapToItem(root, m.x, m.y));
+    }
+    function drag(words: TextEdit, m: var): void {
+        if (grip === null)
+            return;
+        grip = words.mapToItem(null, m.x, m.y);
+        if (Math.abs(m.x - pressed.x) + Math.abs(m.y - pressed.y) > Application.styleHints.startDragDistance)
+            dragged = true;
+        reachTo(words.mapToItem(root, m.x, m.y));
+    }
+    function release(words: TextEdit, m: var): void {
+        if (grip === null)
+            return;
+        grip = null;
+        if (selectedText !== "") {
+            // (what a middle click pastes)
+            Quickshell.execDetached(["wl-copy", "--primary", "--", selectedText]);
+            // (taken hold of right at a part's end: the keyboard to one that
+            // has some of it, which lets go of it all as it loses it)
+            for (let i = 0; i < parts.count && words.selectedText === ""; i++)
+                if (wordsOf(i)?.selectedText) {
+                    wordsOf(i).forceActiveFocus(Qt.MouseFocusReason);
+                    break;
+                }
+        }
+        if (dragged)
+            return;
+        const link = selectedText === "" ? words.linkAt(m.x, m.y) : "";
+        tapped(root);
+        if (link !== "")
+            follow(link);
+    }
+    // the keys of words that have the keyboard
+    function key(event: var): void {
+        if (event.matches(StandardKey.SelectAll))
+            selectAll();
+        else if (event.matches(StandardKey.Copy) && selectedText !== "")
+            Quickshell.execDetached(["wl-copy", "--", selectedText]);
+        else
+            return;
+        event.accepted = true;
+    }
+    // While it is dragged: more of this brought into the view with the
+    // pointer over its top or under its end, no further than there is any,
+    // and the selection kept to the pointer as the words move under it (the
+    // wheel turned meanwhile).
+    Timer {
+        interval: 33
+        repeat: true
+        running: root.dragged && root.grip !== null
+        onTriggered: {
+            const v = root.scroller;
+            if (v) {
+                const y = v.mapFromItem(null, root.grip.x, root.grip.y).y;
+                const over = y < 0 ? y : Math.max(0, y - v.height);
+                const top = root.mapToItem(v, 0, 0).y;
+                const left = over < 0 ? Math.max(0, -top) : Math.max(0, top + root.height - v.height);
+                const by = Math.sign(over) * Math.min(left, root.u(40), Math.abs(over) / 3 + root.u(2));
+                if (by !== 0 && typeof v.nudge === "function")
+                    v.nudge(by);
+                else if (by !== 0)
+                    v.contentY = Math.max(v.originY, Math.min(v.originY + v.contentHeight - v.height, v.contentY + by));
+            }
+            root.reachTo(root.mapFromItem(null, root.grip.x, root.grip.y));
+        }
+    }
+
+    // The mouse on a part's words. A finger scrolls what they are in, as it
+    // does from any other place.
+    component Picker: MouseArea {
+        id: picker
+
+        required property Item its
+        readonly property TextEdit words: parent as TextEdit
+
+        anchors.fill: parent
+        onPressed: m => {
+            preventStealing = m.source === Qt.MouseEventNotSynthesized;
+            its.press(words, m);
+        }
+        onPositionChanged: m => {
+            if (preventStealing)
+                its.drag(words, m);
+        }
+        onReleased: m => its.release(words, m)
+        onCanceled: its.grip = null
+    }
+
     // what the tip over a link says: where it leads, whole
     function tipOf(link: string): string {
         const to = PathLinks.target(link);
@@ -198,6 +497,9 @@ Column {
         id: parts
 
         model: kept
+        // (what was selected in it went with it)
+        onItemRemoved: if (root.selectedText !== "")
+            Qt.callLater(root.gather)
 
         // one branch made per part: prose, or code on its glass
         Loader {
@@ -210,6 +512,8 @@ Column {
 
             width: root.width
             sourceComponent: code ? codePart : prosePart
+            onLoaded: if (root.selectedText !== "")
+                Qt.callLater(root.gather)
         }
     }
 
@@ -235,16 +539,17 @@ Column {
             font.weight: Font.Medium
             renderType: Zoom.renderType(prose)
             readOnly: true
-            selectByMouse: true
+            // (by the Picker)
+            selectByMouse: false
             selectionColor: root.selection
             selectedTextColor: root.ink
-            onLinkActivated: link => root.follow(link)
+            Keys.onPressed: event => root.key(event)
             readonly property point pointer: proseHover.point.position
             onHoveredLinkChanged: root.point(prose, hoveredLink)
-            onSelectedTextChanged: root.chosen(prose)
+            onSelectedTextChanged: root.changed(prose)
 
-            TapHandler {
-                onTapped: root.tapped(prose)
+            Picker {
+                its: root
             }
             TapHandler {
                 acceptedButtons: Qt.RightButton
@@ -304,17 +609,17 @@ Column {
                 font.pixelSize: root.codePx
                 renderType: Zoom.renderType(codeText)
                 readOnly: true
-                selectByMouse: true
+                selectByMouse: false
                 selectionColor: Colours.alpha(Colours.displayCoolant, 0.35)
                 selectedTextColor: Colours.displayText
                 palette.link: Colours.displayCoolant
-                onLinkActivated: link => root.follow(link)
+                Keys.onPressed: event => root.key(event)
                 readonly property point pointer: codeHover.point.position
                 onHoveredLinkChanged: root.point(codeText, hoveredLink)
-                onSelectedTextChanged: root.chosen(codeText)
+                onSelectedTextChanged: root.changed(codeText)
 
-                TapHandler {
-                    onTapped: root.tapped(codeText)
+                Picker {
+                    its: root
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton

@@ -937,6 +937,7 @@ Item {
                             text: win.notesUp && !win.notesEditing ? ShiftLog.notes : ""
                             ink: Colours.displayText
                             px: Tokens.font.body
+                            scroller: pad
                         }
                         TextEdit {
                             id: padText

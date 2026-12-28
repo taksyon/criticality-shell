@@ -267,6 +267,7 @@ Item {
                 folder: Reader.path.slice(0, Reader.path.lastIndexOf("/"))
                 face: Tokens.font.mono
                 px: Tokens.font.body
+                scroller: reading
                 onTapped: words => {
                     if (words.selectedText === "")
                         root.forceActiveFocus();

@@ -88,7 +88,8 @@ import qs.modules.settings
 // given the keyboard (Assistant.isFront).
 //
 // What is read here can be selected with the mouse and copied (Ctrl+C):
-// messages and code in themselves (a TextEdit that can't be typed in), the
+// a reply from any part of it to any other (Markdown), your own messages
+// in themselves (a TextEdit that can't be typed in), the
 // rest (times, a tool's row, the panel's notes, what leave is asked for,
 // the status line, queued messages, an agent's line, a workflow's) through
 // `Pick`. Not the legends: the header, the keys, the lists you pick from.

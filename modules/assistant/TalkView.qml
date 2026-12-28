@@ -245,9 +245,14 @@ ListView {
     }
     // Most of a view up (-1) or down (1): the page keys.
     function page(way: int): void {
+        nudge(way * height * 0.8);
+    }
+    // Up (less than 0) or down by so much, by hand (Markdown: a selection
+    // dragged past the edge).
+    function nudge(by: real): void {
         letGo();
         const over = originY + Math.max(0, contentHeight - height);
-        const y = Math.max(originY, Math.min(over, contentY + way * height * 0.8));
+        const y = Math.max(originY, Math.min(over, contentY + by));
         moving_ = true;
         contentY = y;
         moving_ = false;

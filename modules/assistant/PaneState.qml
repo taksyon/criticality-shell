@@ -451,9 +451,9 @@ PaneWords {
         }
     ] : [])
 
-    // the words selected in a reply last, and its row (selected words are
-    // only those of one paragraph or block of code)
-    property TextEdit chosenEdit: null
+    // the reply words were selected in last (its Markdown, which has them as
+    // `selectedText`), and its row
+    property Item chosenEdit: null
     property int chosenRow: -1
 
     // (`choosing`: the mouse has let go of them, or they have held still
@@ -467,7 +467,7 @@ PaneWords {
 
     // (words of nothing but space are no choice: there is nothing in
     // them to answer, copy or pass on)
-    function chose(words: TextEdit, row: int): void {
+    function chose(words: Item, row: int): void {
         if (words.selectedText.trim() !== "") {
             chosenEdit = words;
             chosenRow = row;
@@ -484,11 +484,8 @@ PaneWords {
     // quote, under what is written there already, with the cursor under
     // them. Each use adds a quote of its own, so one message can answer
     // several parts of a reply, each under the words it answers.
-    // the words chosen, as words: a selection over more than one
-    // paragraph has their breaks as U+2029, and a line break inside one
-    // as U+2028
     function chosenWords(): string {
-        return chosenEdit === null ? "" : chosenEdit.selectedText.replace(/[\u2028\u2029]/g, "\n");
+        return chosenEdit === null ? "" : chosenEdit.selectedText;
     }
     function quote(): void {
         const said = chosenWords().trim();
@@ -891,7 +888,7 @@ PaneWords {
     // Ctrl+C), and the plate under them never sees it. A click that
     // selected nothing was a click on the pane: the keys go back to the
     // box, as from a click anywhere else on it.
-    function tapped(words: TextEdit): void {
+    function tapped(words: Item): void {
         if (words.selectedText === "")
             engage();
     }

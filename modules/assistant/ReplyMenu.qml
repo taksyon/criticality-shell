@@ -31,13 +31,8 @@ Plate {
         const e = chosenMenu.pane.choosing ? chosenMenu.pane.chosenEdit : null;
         if (e === null || e.selectedText === "")
             return null;
-        const a = e.positionToRectangle(e.selectionStart), b = e.positionToRectangle(e.selectionEnd);
-        const p = e.mapToItem(chosenMenu.box, a.x, a.y), q = e.mapToItem(chosenMenu.box, b.x, b.y + b.height);
-        return q.y < 0 || p.y > chosenMenu.box.height ? null : {
-            x: p.x,
-            top: p.y,
-            bottom: q.y
-        };
+        const at = e.spanIn(chosenMenu.box);
+        return at === null || at.bottom < 0 || at.top > chosenMenu.box.height ? null : at;
     }
     readonly property real gap: Tokens.s(6)
 

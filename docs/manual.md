@@ -3487,11 +3487,16 @@ conversation: nothing kept changes, and turning it off draws every row
 again. The key turns the setting itself, so it holds on every code tab
 and across restarts.
 
-What is said can be selected with the mouse, a
-paragraph or a block of code at a time, and copied with Ctrl+C. So can
-the rest of what is read on the plate, a line at a time: a message's
-time, a tool's row (as much of the command as the row shows), the
-panel's own notes, what leave is asked for, the status line, a queued
+What is said can be selected with the mouse and copied with Ctrl+C, as
+plain text. One selection runs over a whole message: headings, paragraphs,
+lists and blocks of code, from any place in it to any other. Hold the drag
+over the top of the conversation or under its end and the rest of a long
+message comes into view; two clicks take a word, three a paragraph, Shift
+and a click carries the selection on to there, and Ctrl+A takes the whole
+message. A selection stays in the one message. The rest of what is read
+on the plate can be selected too, a line at a time: a message's time, a
+tool's row (as much of the command as the row shows), the panel's own
+notes, what leave is asked for, the status line, a queued
 message, and an agent's lines in the agents list. Not the legends: the
 header, the keys and the lists you pick from. A click that selects
 nothing, on any of them, puts the keys back in the box; after a
@@ -4430,6 +4435,9 @@ as what it means, since the file is your own:
   whole, and a path can name a pipe or a device that never ends. Anything
   else is not opened, and the header says why (NOT A FILE TO READ, TOO
   LARGE TO READ HERE). A file that is not there is still a new one.
+- What is read can be selected from any place on the page to any other and
+  copied with Ctrl+C, as in the [assistant](#assistant)'s replies; so it is
+  on the shift log's NOTES page.
 - Escape does nothing here; the window shuts by its close or the IPC call.
 
 A colour for a kind of Markdown is set under `assistant.markdown`

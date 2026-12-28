@@ -228,6 +228,7 @@ Item {
                         codePx: card.pane.codePx
                         paths: Config.assistant.fileLinks
                         folder: card.pane.talk.tools ? card.pane.talk.directory : ""
+                        scroller: view
                         onTapped: said => card.pane.tapped(said)
                         onAsked: (link, said, at) => card.pane.linkAsked(link, said, at)
                         onCopied: card.pane.engage()
