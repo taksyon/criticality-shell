@@ -252,9 +252,16 @@ Scope {
             tools: [
                 {
                     name: "eraser",
+                    label: "object eraser",
                     icon: "ink_eraser",
                     key: "W",
-                    tip: "Eraser: wipe marks off"
+                    tip: "Object eraser: whole marks off"
+                },
+                {
+                    name: "pixeleraser",
+                    label: "pixel eraser",
+                    key: "⇧P",
+                    tip: "Pixel eraser: rub out only where it goes"
                 }
             ]
         }
@@ -1144,6 +1151,13 @@ Scope {
                                                 anchors.verticalCenterOffset: toolKey.travel - 1
                                                 color: toolKey.lit ? toolKey.lamp : Colours.text
                                             }
+                                            PixelEraserMark {
+                                                visible: toolKey.modelData.name === "pixeleraser"
+                                                anchors.centerIn: parent
+                                                anchors.verticalCenterOffset: toolKey.travel - 1
+                                                fill: toolKey.lit ? 1 : 0
+                                                color: toolKey.lit ? toolKey.lamp : Colours.text
+                                            }
                                             // (the icons' dashes stand in rows,
                                             // and their dots are as large)
                                             LineMark {
@@ -2029,6 +2043,29 @@ Scope {
                         color: "transparent"
                         border.width: 1
                         border.color: Colours.edge
+                    }
+                    // the pixel eraser's reach round the pointer, light
+                    // inside dark so it shows on any shot
+                    Rectangle {
+                        objectName: "rubRing"
+                        visible: root.editing && root.tool === "pixeleraser" && retouch.pointerIn && !markMenu.visible
+                        x: retouch.pointer.x - width / 2
+                        y: retouch.pointer.y - height / 2
+                        width: retouch.rubSize + 2
+                        height: width
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 1
+                        border.color: "black"
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 1
+                            border.color: "white"
+                        }
                     }
                     // the zoom, while there is one: a reading at the
                     // shot's top right corner, like a scope's

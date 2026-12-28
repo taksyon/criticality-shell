@@ -6524,7 +6524,8 @@ when the pointer leaves the chip.
 | `K` | dashed line | a line in dashes |
 | `J` | dotted line | a line in round dots |
 | `A` | arrow | the head at the end you drag to |
-| `W` | eraser | drag over marks to take them off (never the shot or a crop); Ctrl+Z puts back the whole stroke |
+| `W` | object eraser | drag over marks to take them off whole (never the shot or a crop); Ctrl+Z puts back the whole stroke |
+| `Shift+P` | pixel eraser | drag to rub out only what the pointer goes over (below) |
 | `R` | rectangle | Shift: a square; `F` fills it |
 | `O` | ellipse | Shift: a circle; `F` fills it |
 | `Y` | triangle | fitted to the box dragged out, a corner up; Shift: equilateral; `F` fills it |
@@ -6573,6 +6574,15 @@ click it with the select tool. While you type, the handles round the box
 resize it; the letters keep their size (that is the weight's) and wrap to
 the new width. With the select tool it moves, resizes, recolours, fills and
 empties, duplicates and copies like any other mark.
+
+**The pixel eraser** (Shift+P, beside the object eraser) rubs out what you
+drew where the pointer goes, a piece of a line or a corner of a blur, and
+never the shot under it. The ring round the pointer is what it will take: the
+weight keys (`[` `]`) make it smaller and larger, and it covers the same part
+of the shot at any zoom. Ctrl+Z puts back one stroke at a
+time. What is rubbed out of a mark stays out of it when it is moved, resized,
+duplicated or recoloured; type on a text again and it is whole. A mark with
+nothing left is gone. A crop and a spotlight's dimming are not ink, and stay.
 
 **Smart shapes** (`screenshot.smartShapes`). Draw with the pen and, before
 letting go, hold still for half a second: a tick, and the stroke becomes the
@@ -7563,6 +7573,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_textbox.check_text_in_the_box_is_selected_copied_and_pasted` | a drag, a double click, Shift with a key or a click and Ctrl+A select in a text box, and it shows; copy, cut and paste to and from other apps; Delete, and undo a step at a time |
 | `check_darkroom_tools.check_the_dashed_and_dotted_keys_tell_apart` | the dashed line's key has a level line in dashes, the dotted one's a row of smaller dots, whole inside their caps, small and at large text |
 | `check_darkroom_tools.check_the_zoom_tool` | one zoom key: a click with it in hand zooms in about the point clicked, a right click out, a drag moves the shot and is no click; no mark and no menu comes of them |
+| `check_darkroom_tools.check_the_pixel_eraser` | a stroke through a line or a blur leaves the shot as it was there and the rest of the mark; one undo a stroke; the hole moves with the mark; nothing drawn there, no change; a mark all rubbed out is gone; the ring keeps to the pointer |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |

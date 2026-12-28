@@ -1,10 +1,12 @@
 # tools/rig/checks/check_darkroom_tools.py
 """The darkroom's tools (modules/shutter/Preview.qml and its Retouch item in
 the plugin), those with no file of their own: what Delete takes off,
-the signs on the line keys, and the zoom."""
+the signs on the line keys, the zoom and the pixel eraser."""
 
 import os
+import struct
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import on_rig  # noqa: E402
@@ -157,5 +159,146 @@ def check_the_zoom_tool(rig):
         box._take(rig, "p", "pen")
         box._take(rig, "z", "zoom")
         rig.shot("zoom-tool")
+    finally:
+        box._end(rig, mark, path)
+
+
+def _striped(path, size):
+    """A picture no two columns or rows of which are alike side by side:
+    what is under a mark can be told from anything else."""
+    w, h = size
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    rows = b"".join(b"\0" + bytes(v for x in range(w) for v in (20 + x * 7 % 60, 20 + y * 11 % 60, 40 + (x // 3 + y // 5) % 2 * 60)) for y in range(h))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+RING_JS = """(function (r) {
+    if (!r)
+        return null;
+    const p = r.mapToItem(%s, r.width / 2, r.height / 2);
+    return [p.x, p.y, r.width];
+})(root.find(%s, 'objectName', 'rubRing'))""" % (DESK, TOP)
+
+
+def check_the_pixel_eraser(rig):
+    """A stroke of the pixel eraser takes out of a line, a blur and a text
+    what it passes over and nothing else: the shot is there as it was, the
+    rest of the mark still drawn, and Ctrl+Z brings it back a stroke at a
+    time. Where nothing is drawn (the bare shot, inside an outline) it is
+    no change. The hole goes with the mark when that is moved (a text typed
+    on again is whole), a mark rubbed out whole is gone, and the ring round the pointer is as wide as
+    the stroke and keeps to the pointer while it is dragged."""
+    mark = rig.mark()
+    path = os.path.join(rig.work_dir, "rig-darkroom-rub.png")
+    _striped(path, dark.SIZE)
+    _, desk = box._open(rig, os.path.basename(path), make=False)
+    try:
+        red = dark._palette(rig)[0]
+        part = lambda x, y, w, h: rig.image((round(desk.x) + x, round(desk.y) + y, w, h))  # noqa: E731
+        bare = part(14, 14, 570, 370)
+        same = lambda x, y, w, h: part(x, y, w, h).diff(bare.crop(x - 14, y - 14, w, h), 2)  # noqa: E731
+        away = lambda: (rig.move(*desk.at((300, 440))), rig.settle(0.2))  # noqa: E731
+
+        def rub(a, b):
+            rig.drag(desk.at(a), desk.at(b))
+            away()
+
+        # a heavy line, a blur, a rectangle's outline, a text
+        rig.probe(PREVIEW + ".weight = 3")
+        box._take(rig, "l", "line")
+        rig.drag(desk.at((60, 60)), desk.at((360, 60)))
+        box._take(rig, "b", "blur")
+        rig.drag(desk.at((420, 40)), desk.at((560, 140)))
+        rig.probe(PREVIEW + ".weight = 2")
+        box._take(rig, "r", "rect")
+        rig.drag(desk.at((60, 120)), desk.at((200, 220)))
+        away()
+        drawn = part(14, 14, 570, 370)
+        revision = rig.probe(DESK + ".revision")
+
+        box._take(rig, "shift+p", "pixeleraser")
+        # nothing drawn there: no change to undo
+        rub((300, 180), (380, 240))
+        rub((100, 150), (160, 190))
+        assert rig.probe(DESK + ".revision") == revision, "rubbing where nothing is drawn made a change"
+        assert part(14, 14, 570, 370).diff(drawn, 2) == 0, "rubbing where nothing is drawn changed the picture"
+
+        # through the line: the shot is back there, the line either side
+        rub((200, 30), (200, 90))
+        rig.wait_for(lambda: same(194, 40, 12, 40) == 0, 5, what="the shot as it was where the line was rubbed out")
+        assert rig.probe(DESK + ".revision") == revision + 1, rig.probe(DESK + ".revision")
+        assert part(80, 57, 100, 6).count(red, 28) == 600 and part(220, 57, 100, 6).count(red, 28) == 600, "more of the line went than was rubbed"
+        # a part of the blur, and of the outline in the same stroke
+        rub((480, 90), (520, 90))
+        rig.wait_for(lambda: same(480, 84, 40, 12) == 0, 5, what="the shot under the blur, unblurred")
+        assert same(430, 110, 100, 20) > 1000, "the rest of the blur went"
+        # two strokes, two undos
+        rig.shot("pixel-eraser")
+        dark._step(rig, "ctrl+z", lambda: same(480, 84, 40, 12) > 300, "one Ctrl+Z to blur it again")
+        assert same(194, 40, 12, 40) == 0, "one undo took both strokes back"
+        dark._step(rig, "ctrl+z", lambda: part(14, 14, 570, 370).diff(drawn, 2) == 0, "a second Ctrl+Z to the whole line")
+        dark._step(rig, "ctrl+y", lambda: same(194, 40, 12, 40) == 0, "Ctrl+Y to rub it out again")
+
+        # the line moved: its hole with it; and what is under a hole is
+        # reached through it
+        box._take(rig, "v", "select")
+        rig.click(*desk.at((200, 60)))
+        rig.settle(0.3)
+        assert rig.probe(DESK + ".selected") is False, "the line was picked up by its hole"
+        rig.settle(0.4)
+        rig.drag(desk.at((100, 60)), desk.at((130, 90)))
+        rig.wait_for(lambda: part(110, 87, 100, 6).count(red, 28) == 600, 5, what="the line moved")
+        rig.click(*desk.at((300, 300)))
+        away()
+        assert same(224, 80, 12, 20) == 0 and same(194, 50, 12, 20) == 0, "the hole did not go with the line"
+
+        # a number rubbed out whole is gone; undone, it is there again
+        box._take(rig, "n", "marker")
+        rig.click(*desk.at((300, 200)))
+        number = lambda: rig.probe("(function (d) { const on = d.pickUp(300, 200); return on; })(%s)" % DESK)  # noqa: E731
+        rig.wait_for(number, 5, what="the number")
+        # (the tool first: a weight goes to a mark picked up)
+        box._take(rig, "shift+p", "pixeleraser")
+        rig.probe(PREVIEW + ".weight = 3")
+        rub((280, 200), (320, 200))
+        rig.wait_for(lambda: same(270, 170, 60, 60) == 0, 5, what="the number rubbed out")
+        assert number() is False, "nothing of the number shows, and it is still there to pick up"
+        dark._step(rig, "ctrl+z", number, "Ctrl+Z to bring the number back")
+
+        # a text rubbed through, and typed on again: whole
+        box._take(rig, "t", "text")
+        rig.click(*desk.at((60, 320)))
+        rig.wait_probe(DESK + ".typing", True)
+        box._type(rig, "SCRAM", "SCRAM")
+        box._done(rig)
+        letters = lambda: part(50, 290, 200, 60).count(red, 28)  # noqa: E731
+        away()
+        full = letters()
+        box._take(rig, "shift+p", "pixeleraser")
+        rub((115, 290), (115, 350))
+        rig.wait_for(lambda: 0 < letters() < full * 0.9, 5, what="a part of the text rubbed out (%d of %d)" % (letters(), full))
+        box._take(rig, "t", "text")
+        rig.click(*desk.at((68, 320)))
+        rig.wait_probe(DESK + ".typing", True)
+        box._type(rig, "S", "SCRAMS")
+        box._done(rig)
+        away()
+        rig.wait_for(lambda: letters() > full * 1.02, 5, what="the text whole once it is typed on")
+        box._take(rig, "shift+p", "pixeleraser")
+
+        # the ring: the stroke's width, at the pointer, also in a drag
+        rig.move(*desk.at((400, 300)))
+        ring = rig.wait_for(lambda: rig.probe(RING_JS), 5, what="the ring")
+        assert abs(ring[0] - 400) <= 1.5 and abs(ring[1] - 300) <= 1.5 and abs(ring[2] - 38) < 1, ring
+        rig.pointer.press("left")
+        rig.move(*desk.at((440, 320)))
+        ring = rig.wait_for(lambda: (lambda r: r if r and abs(r[0] - 440) <= 1.5 else None)(rig.probe(RING_JS)), 5, what="the ring to follow a drag")
+        assert abs(ring[1] - 320) <= 1.5, ring
+        rig.shot("rub-ring")
+        rig.pointer.release("left")
     finally:
         box._end(rig, mark, path)

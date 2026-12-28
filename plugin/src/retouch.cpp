@@ -111,6 +111,10 @@ Retouch::Retouch(QQuickItem *parent)
         if (m_drawing && !m_snapped && m_live.kind == Pen && recognise())
             update();
     });
+    // (the ring is as wide as the stroke will be, as the picture is shown)
+    connect(this, &Retouch::viewChanged, this, &Retouch::rubSizeChanged);
+    connect(this, &Retouch::weightChanged, this, &Retouch::rubSizeChanged);
+    connect(this, &Retouch::densityChanged, this, &Retouch::rubSizeChanged);
 }
 
 void Retouch::setSmart(bool smart)
@@ -474,7 +478,7 @@ QPolygonF polygonIn(const QRectF &box, int sides)
 
 Retouch::Kind Retouch::kindOf(const QString &tool)
 {
-    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser", "textbox", "zoom"};
+    static const char *const names[] = {"pen", "line", "arrow", "rect", "ellipse", "highlight", "blur", "text", "marker", "crop", "select", "pixelate", "spotlight", "picker", "eraser", "textbox", "zoom", "pixeleraser"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
@@ -527,7 +531,8 @@ void Retouch::setTool(const QString &tool)
     setAcceptedMouseButtons(kind == None ? Qt::NoButton : Qt::LeftButton);
     // (the select tool's pointer says what a press would do: see
     // hoverMoveEvent; the text tools', over a text already there)
-    setAcceptHoverEvents(kind == Select || kind == Text || kind == Box);
+    // (and pointer() says where it is, for any)
+    setAcceptHoverEvents(kind != None);
     m_cursor = -1;
     if (kind == None)
         unsetCursor();
@@ -763,6 +768,26 @@ qreal Retouch::textHeight() const
     return heights[m_weight - 1] * m_density;
 }
 
+qreal Retouch::rubWidth() const
+{
+    static const qreal widths[] = {8, 18, 36};
+    return widths[m_weight - 1] * m_density;
+}
+
+qreal Retouch::rubSize() const
+{
+    const QRectF v = view();
+    return v.width() > 0 ? rubWidth() * width() / v.width() : 0;
+}
+
+void Retouch::pointAt(qreal x, qreal y)
+{
+    if (m_pointer == QPointF(x, y))
+        return;
+    m_pointer = QPointF(x, y);
+    Q_EMIT pointerMoved();
+}
+
 int Retouch::nextNumber() const
 {
     int n = 0;
@@ -951,9 +976,52 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
     case Picker:
     case Eraser:
     case Zoom:
+    case Rubber:
     case None:
         break;
     }
+}
+
+QRect Retouch::reachOf(const Mark &m) const
+{
+    QRectF all = boundsOf(m);
+    if (m.kind == Arrow && m.points.size() == 3)
+        all |= bowOf(m.points[0], m.points[1], m.points[2]).boundingRect();
+    // round ends, sharp corners, a text's dark edge and its tails
+    const qreal room = m.width * 2 + 4;
+    return all.adjusted(-room, -room, room, room).toAlignedRect() & m_base.rect();
+}
+
+QImage Retouch::layerOf(const Mark &m, const QImage &under, const QRect &box) const
+{
+    if (box.isEmpty())
+        return {};
+    QImage layer(box.size(), QImage::Format_ARGB32_Premultiplied);
+    layer.fill(Qt::transparent);
+    QPainter p(&layer);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.translate(-box.topLeft());
+    draw(p, m, under, false);
+    p.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+    p.setBrush(Qt::NoBrush);
+    for (const Rub &r : m.rubs) {
+        p.setPen(QPen(Qt::black, r.width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (r.points.size() == 1)
+            p.drawPoint(r.points.first());
+        else
+            p.drawPolyline(QPolygonF(r.points));
+    }
+    return layer;
+}
+
+bool Retouch::rubbedAt(const Mark &m, const QPointF &at)
+{
+    for (const Rub &r : m.rubs)
+        for (qsizetype i = 0; i < r.points.size(); ++i)
+            if (distanceTo(at, r.points[std::max<qsizetype>(0, i - 1)], r.points[i]) <= r.width / 2)
+                return true;
+    return false;
 }
 
 // the box round a mark, in picture pixels: what a click has to land in
@@ -1005,6 +1073,9 @@ bool Retouch::hits(const Mark &m, const QPointF &at, qreal room) const
     if (m.points.isEmpty() || m.kind == Crop)
         return false;
     if (!boundsOf(m).adjusted(-room, -room, room, room).contains(at))
+        return false;
+    // (through a hole in it, what is under it is reached)
+    if (rubbedAt(m, at))
         return false;
     const qreal reach = room + m.width / 2;
     switch (m.kind) {
@@ -1190,6 +1261,11 @@ Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, 
     }
     for (QPointF &p : m.points)
         p = QPointF(to.left() + (p.x() - box.left()) * sx, to.top() + (p.y() - box.top()) * sy);
+    for (Rub &r : m.rubs) {
+        for (QPointF &p : r.points)
+            p = QPointF(to.left() + (p.x() - box.left()) * sx, to.top() + (p.y() - box.top()) * sy);
+        r.width *= std::sqrt(sx * sy);
+    }
     if (sized)
         m.width = from.width * sx;
     // (a text box's letters keep their size: they wrap anew, and it is
@@ -1236,6 +1312,78 @@ void Retouch::eraseAt(const QPointF &at)
     }
 }
 
+void Retouch::rubAt(const QPointF &at)
+{
+    QList<QPointF> &pts = m_rub.points;
+    if (!pts.isEmpty() && QLineF(pts.last(), at).length() < 0.75)
+        return;
+    pts.append(at);
+    const qreal room = m_rub.width / 2 + 1;
+    const QRect path = QPolygonF(pts).boundingRect().adjusted(-room, -room, room, room).toAlignedRect();
+    // the stroke so far through every mark it can have met (which of them
+    // it really took something from is told as it ends)
+    QList<Mark> marks = m_rubFrom;
+    bool met = false;
+    for (Mark &m : marks) {
+        if (m.kind == Crop || m.kind == Spotlight || !reachOf(m).intersects(path))
+            continue;
+        m.rubs.append(m_rub);
+        met = true;
+    }
+    if (!met)
+        return;
+    m_marks = marks;
+    rebuild();
+}
+
+void Retouch::endRub()
+{
+    if (!m_rubbing)
+        return;
+    m_rubbing = false;
+    // whether anything of it can be seen (the faint edge a stroke along
+    // its side leaves is nothing)
+    const auto blank = [](const QImage &layer) {
+        for (int y = 0; y < layer.height(); ++y) {
+            const QRgb *line = reinterpret_cast<const QRgb *>(layer.constScanLine(y));
+            for (int x = 0; x < layer.width(); ++x)
+                if (qAlpha(line[x]) > 24)
+                    return false;
+        }
+        return true;
+    };
+    bool cut = false;
+    QList<Mark> marks;
+    for (qsizetype i = 0; i < m_marks.size(); ++i) {
+        const Mark &now = m_marks.at(i), &was = m_rubFrom.at(i);
+        if (now.rubs.size() == was.rubs.size()) {
+            marks.append(was);
+            continue;
+        }
+        const QRect box = reachOf(was);
+        const QImage left = layerOf(now, m_base, box);
+        // (inside an outline, between letters: a hole there would only
+        // show once the mark is filled or typed on)
+        if (left == layerOf(was, m_base, box)) {
+            marks.append(was);
+            continue;
+        }
+        cut = true;
+        if (!blank(left))
+            marks.append(now);
+    }
+    if (cut) {
+        m_marks = m_rubFrom;
+        checkpoint();
+    }
+    m_marks = marks;
+    m_rubFrom.clear();
+    m_rub = {};
+    rebuild();
+    if (cut)
+        bump();
+}
+
 Retouch::Mark Retouch::s_held;
 bool Retouch::s_holding = false;
 
@@ -1264,6 +1412,9 @@ Retouch::Mark Retouch::shifted(Mark m, const QPointF &by)
 {
     for (QPointF &p : m.points)
         p += by;
+    for (Rub &r : m.rubs)
+        for (QPointF &p : r.points)
+            p += by;
     return m;
 }
 
@@ -1407,19 +1558,23 @@ void Retouch::apply(const Mark &m)
         }
         return;
     }
-    {
-        QPainter p(&m_flat);
+    const auto onto = [&](QImage &picture) {
+        // (one with holes in it is drawn by itself first, so that what
+        // shows through them is the picture as it was)
+        const QRect box = m.rubs.isEmpty() ? QRect() : reachOf(m);
+        const QImage layer = layerOf(m, picture, box);
+        QPainter p(&picture);
         p.setRenderHint(QPainter::Antialiasing);
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        draw(p, m, m_flat, false);
-    }
+        if (m.rubs.isEmpty())
+            draw(p, m, picture, false);
+        else if (!layer.isNull())
+            p.drawImage(box.topLeft(), layer);
+    };
+    onto(m_flat);
     // (and on the undimmed one, for a later spotlight to show)
-    if (!m_lit.isNull()) {
-        QPainter p(&m_lit);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        draw(p, m, m_lit, false);
-    }
+    if (!m_lit.isNull())
+        onto(m_lit);
 }
 
 void Retouch::rebuild()
@@ -1509,6 +1664,7 @@ void Retouch::caretTo(const QPointF &at)
 
 void Retouch::undo()
 {
+    endRub();
     if (retype(m_typedPast, m_typedFuture))
         return;
     if (m_typing) {
@@ -1537,6 +1693,7 @@ void Retouch::undo()
 
 void Retouch::redo()
 {
+    endRub();
     if (retype(m_typedFuture, m_typedPast))
         return;
     if (m_typing) {
@@ -1752,6 +1909,7 @@ bool Retouch::edit(qreal x, qreal y)
 
 void Retouch::commit()
 {
+    endRub();
     if (!m_typing)
         return;
     setTyping(false);
@@ -1763,6 +1921,9 @@ void Retouch::commit()
         const int at = std::min<int>(m_reopened, m_marks.size());
         const Mark &was = m_reopenedFrom;
         const bool same = m_live.text == was.text && m_live.colour == was.colour && m_live.width == was.width && m_live.fill == was.fill && m_live.points == was.points;
+        // (the holes rubbed in it were in those letters, where they stood)
+        if (m_live.text != was.text || m_live.width != was.width || m_live.points != was.points)
+            m_live.rubs.clear();
         if (!m_live.text.isEmpty())
             m_marks.insert(at, m_live);
         if (same && !m_past.isEmpty())
@@ -1782,6 +1943,7 @@ void Retouch::commit()
 
 void Retouch::cancel()
 {
+    endRub();
     m_hold.stop();
     m_drawing = false;
     if (m_reopened >= 0 && m_typing) {
@@ -1821,6 +1983,7 @@ bool Retouch::save(const QString &path, bool replace)
 
 void Retouch::press(qreal x, qreal y, bool constrain)
 {
+    pointAt(x, y);
     const Kind kind = kindOf(m_tool);
     if (kind == None || m_flat.isNull())
         return;
@@ -1863,6 +2026,14 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         m_erasing = true;
         m_erased = false;
         eraseAt(at);
+        return;
+    }
+    if (kind == Rubber) {
+        select(-1);
+        m_rubbing = true;
+        m_rubFrom = m_marks;
+        m_rub = {{}, rubWidth()};
+        rubAt(at);
         return;
     }
     if (kind == Select) {
@@ -1919,6 +2090,11 @@ void Retouch::press(qreal x, qreal y, bool constrain)
 
 void Retouch::drag(qreal x, qreal y, bool constrain)
 {
+    pointAt(x, y);
+    if (m_rubbing) {
+        rubAt(toImage(x, y));
+        return;
+    }
     if (m_panning) {
         // (a hand that clicks moves a little: a drag is more than that,
         // and then the picture goes all the way it was pulled)
@@ -1975,8 +2151,7 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
             checkpoint();
         m_moved = true;
         m_grip = at;
-        for (QPointF &p : m_marks[m_selected].points)
-            p += by;
+        m_marks[m_selected] = shifted(m_marks[m_selected], by);
         rebuild();
         return;
     }
@@ -2038,6 +2213,11 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
 
 void Retouch::release(qreal x, qreal y, bool constrain)
 {
+    if (m_rubbing) {
+        drag(x, y, constrain);
+        endRub();
+        return;
+    }
     if (m_panning) {
         drag(x, y, constrain);
         m_panning = false;
@@ -2176,6 +2356,7 @@ void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
 // the select tool's pointer, and the text tools': what a press here would do
 void Retouch::hoverMoveEvent(QHoverEvent *event)
 {
+    pointAt(event->position().x(), event->position().y());
     const Kind kind = kindOf(m_tool);
     if ((kind != Select && kind != Text && kind != Box) || m_flat.isNull())
         return;

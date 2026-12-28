@@ -601,6 +601,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `Exposure.qml`: One screen under the shutter: the frozen copy of the screen, and over it the sight
 - `HeadChip.qml`: A small chip in the darkroom's header: a glyph and a word, lit under the pointer (KEYS, which only shows a card, and the key to and from fullscreen)
 - `LineMark.qml`: The sign on the darkroom's dashed and dotted line keys: a level line in three long dashes, or in small dots
+- `PixelEraserMark.qml`: The sign on the darkroom's pixel eraser key: the object eraser's, with pixels coming off beside it
 - `Preview.qml`: The darkroom: a shot just taken, held up on a plate before anything is done with it
 - `Shutter.qml`: Freeze-frame screenshots
 - `TextBoxMark.qml`: The sign on the darkroom's text box key: a dotted square with Aa in it

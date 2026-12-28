@@ -60,6 +60,12 @@
 //              draws nothing
 //   eraser     takes off every mark the pointer passes over (not a crop,
 //              and never the picture itself); one drag is one undo
+//   pixeleraser  rubs out what was drawn where the pointer goes, as wide as
+//              the weight says, and leaves the picture under it: a part of
+//              a line, a corner of a blur. What is rubbed out of a mark
+//              goes with it when it is moved, stretched or copied; a mark
+//              with nothing left is gone. One drag is one undo. (Not a
+//              crop, nor a spotlight's dimming, which is no ink.)
 //   zoom       a click looks closer at the point clicked, a drag moves the
 //              part on show; it draws nothing (a right click, which looks
 //              from further off, is the preview's: see Preview.qml)
@@ -115,6 +121,12 @@ class Retouch : public QQuickPaintedItem
     Q_PROPERTY(qreal actualZoom READ actualZoom NOTIFY viewChanged)
     // the most: a pixel of the picture eight of the screen's across
     Q_PROPERTY(qreal maxZoom READ maxZoom NOTIFY viewChanged)
+    // where the pointer was last over it or dragging from it, item
+    // coordinates (a handler laid on it hears nothing of a drag)
+    Q_PROPERTY(QPointF pointer READ pointer NOTIFY pointerMoved)
+    // how wide the pixel eraser rubs, in item coordinates: for a ring round
+    // the pointer
+    Q_PROPERTY(qreal rubSize READ rubSize NOTIFY rubSizeChanged)
     // what of the picture is on show, in its pixels
     Q_PROPERTY(QRectF view READ view NOTIFY viewChanged)
 
@@ -150,6 +162,8 @@ public:
     qreal actualZoom() const;
     qreal maxZoom() const { return std::max<qreal>(1, actualZoom() * 8); }
     QRectF view() const;
+    QPointF pointer() const { return m_pointer; }
+    qreal rubSize() const;
 
     void paint(QPainter *painter) override;
 
@@ -250,6 +264,8 @@ Q_SIGNALS:
     void selectedChanged();
     void tintingChanged();
     void viewChanged();
+    void pointerMoved();
+    void rubSizeChanged();
     // the picker: the colour under the pointer while it is down, and when
     // it is let go
     void picked(const QColor &colour);
@@ -266,7 +282,7 @@ protected:
     void geometryChange(const QRectF &now, const QRectF &before) override;
 
 private:
-    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, Box, Zoom, None };
+    enum Kind { Pen, Line, Arrow, Rect, Ellipse, Highlight, Blur, Text, Marker, Crop, Select, Pixelate, Spotlight, Picker, Eraser, Box, Zoom, Rubber, None };
     // a handle of the mark picked up: the sides of its box it moves, or
     // an end of a line
     enum Handle { NoHandle = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, First = 16, Last = 32 };
@@ -274,6 +290,12 @@ private:
     struct Grip {
         QPointF at; // item coordinates
         int handle = NoHandle;
+    };
+
+    // a stroke of the pixel eraser through a mark
+    struct Rub {
+        QList<QPointF> points; // picture pixels
+        qreal width = 1;
     };
 
     struct Mark {
@@ -293,6 +315,7 @@ private:
         int dash = 0;
         QString text;
         int number = 0;
+        QList<Rub> rubs;
     };
 
     // the marks before a change, or after one that was undone
@@ -357,6 +380,20 @@ private:
     void pickAt(const QPointF &at);
     // the eraser: the topmost mark under it off
     void eraseAt(const QPointF &at);
+    // the pixel eraser: its width, its stroke on to a point, and let go
+    // (what it took nothing visible from is as it was; marks with nothing
+    // left are taken off; one change if there was any)
+    qreal rubWidth() const;
+    void rubAt(const QPointF &at);
+    void endRub();
+    static bool rubbedAt(const Mark &m, const QPointF &at);
+    // all a mark can draw on, in whole pixels of the picture
+    QRect reachOf(const Mark &m) const;
+    // the mark by itself on nothing, less what was rubbed out of it: the
+    // part `box` of the picture. `under` as for draw()
+    QImage layerOf(const Mark &m, const QImage &under, const QRect &box) const;
+    // where the pointer is, for pointer()
+    void pointAt(qreal x, qreal y);
     void select(int index);
     // after undo or redo: the mark picked up left picked up if it is
     // still the one at its place (`before`: the marks as they were)
@@ -412,6 +449,10 @@ private:
     bool m_picking = false;
     bool m_erasing = false;
     bool m_erased = false; // this drag of the eraser has taken one off
+    bool m_rubbing = false;   // the pixel eraser is down
+    Rub m_rub;                // its stroke
+    QList<Mark> m_rubFrom;    // the marks before it
+    QPointF m_pointer;
     bool m_panning = false; // the zoom tool is down
     bool m_panned = false;  // and has been dragged: no click
     QPointF m_panAt;        // where it was last, item coordinates
