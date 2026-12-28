@@ -270,6 +270,7 @@ shortcut open the window (as the bench always has with the assistant off).
 |---|---|
 | `ready` | The core sends what it holds for it: the clipboard |
 | `files {files, unsaved}` | `editor unsaved`, and which renames to pass on |
+| `git {path}` | A repository shown in the git console, where a held one is trusted |
 | `clip {paths, cut}` | The clipboard of files (`Files.clip`) is one: each end tells the other |
 
 | Said by the core | |
@@ -278,7 +279,9 @@ shortcut open the window (as the bench always has with the assistant off).
 | `moved {from, to}` | A file open there renamed or moved in Fuel handling |
 | `clip` | As above |
 
-`Files.qml` is loaded by both too, for the tree's jobs; its view file and
+`GitTrust.qml` is loaded by both, for the git tab, and only the core writes
+`gittrust.json`: a held repository is trusted in the git console, and the
+editor follows the file. `Files.qml` is loaded by both too, for the tree's jobs; its view file and
 its IPC target are cut from the app. Those jobs are the app's own, and
 Fuel handling knows nothing of them: a name that is taken is asked about in
 the editor's window (`ClashPrompt` in `EditorPane`), and `JobStrip` under

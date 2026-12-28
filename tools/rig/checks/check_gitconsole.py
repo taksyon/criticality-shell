@@ -23,6 +23,7 @@ RIG = {"group": "gitconsole", "timeout": 180, "env": {
 TITLE = "Configuration control"
 PANE = "GitConsole.pane"
 SERVICE = os.path.join(os.path.dirname(__file__), "..", "..", "..", "services", "GitConsole.qml")
+RUNNER = os.path.join(os.path.dirname(SERVICE), "GitRunner.qml")
 # an identity on the command line, so no config file is read or written for it
 IDENTITY = ["-c", "user.name=Rig Operator", "-c", "user.email=rig@example.invalid"]
 
@@ -232,7 +233,9 @@ def check_git_calls_are_lists_of_allowed_kinds():
     for word in ('"push"', '"fetch"', '"pull"', '"clean"', '"rebase"', '"--hard"', '"--force"', '"-D"', '"-f"',
                  '"sh"', '"bash"'):
         assert word not in src, word
-    assert 'command = ["git", "-C"' in src
+    runner = open(RUNNER).read()
+    assert "Process {" not in src and runner.count("Process {") == 1, "git runs another way than services/GitRunner"
+    assert 'command = ["git", "-C"' in runner and '"sh"' not in runner and '"bash"' not in runner
 
 
 # ---- the trust gate (services/GitTrust) ---------------------------------
@@ -550,8 +553,9 @@ def check_git_console_reads_are_kept_out_of_submodules():
     no optional locks and no submodule walk, and status and the diffs
     ignore submodules."""
     src = open(SERVICE).read()
+    runner = open(RUNNER).read()
     for word in ('"--no-optional-locks"', '"core.fsmonitor=false"', '"core.pager=cat"', '"submodule.recurse=false"',
-                 '"diff.ignoreSubmodules=all"'):
-        assert word in src, word
-    assert src.count('"--ignore-submodules=all"') >= 2
+                 '"diff.ignoreSubmodules=all"', '"protocol.ext.allow=never"'):
+        assert word in runner, word
+    assert '"--ignore-submodules=all"' in src and '"--ignore-submodules=all"' in runner
     assert "GitTrust.ask(" in src

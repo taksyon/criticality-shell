@@ -9,14 +9,14 @@ import Criticality
 // Configuration control, the git console (modules/gitconsole): status,
 // staging, commits, branches and history of one repository. Safe by
 // construction: every git call is an argument list run through one Process
-// (never a shell, never a string put together), paths always come after
-// `--`, and the only calls it knows are the ones written below. Nothing
-// here pushes, fetches, pulls, resets hard, cleans or rebases. Git runs
-// only while the window is open: on opening, after its own actions and on
-// REFRESH, never on a timer. Before any of that, and before each action,
-// services/GitTrust is asked: a repository that names programs of its own
-// (filters, hooks, submodules, ...) is HELD, nothing more is run in it,
-// and the pane shows what they are until TRUST is held.
+// (services/GitRunner; never a shell, never a string put together), paths
+// always come after `--`, and the only calls it knows are the ones written
+// below. Nothing here pushes, fetches, pulls, resets hard, cleans or
+// rebases. Git runs only while the window is open: on opening, after its
+// own actions and on REFRESH, never on a timer. Before any of that, and
+// before each action, services/GitTrust is asked: a repository that names
+// programs of its own (filters, hooks, submodules, ...) is HELD, nothing
+// more is run in it, and the pane shows what they are until TRUST is held.
 //   crit-shell ipc call gitconsole toggle | open [path] | close
 Singleton {
     id: root
@@ -59,7 +59,7 @@ Singleton {
     // what the last call said went wrong, and what the last one did
     property string error: ""
     property string notice: ""
-    readonly property bool busy: job !== null || jobs.length > 0 || asking > 0
+    readonly property bool busy: runner.busy || asking > 0
     // GitTrust asks still out
     property int asking: 0
     // the repository is held: it names programs of its own (heldItems, the
@@ -110,95 +110,23 @@ Singleton {
     }
 
     // ---- the runner -------------------------------------------------------
-    // Calls queue and run one at a time, so a write and the reads after it
-    // come in order. `gen` goes up when the repository changes or the
-    // window shuts: what comes back for an older one is dropped.
-    property var jobs: []
-    property var job: null
-    property int gen: 0
+    // (services/GitRunner: one call at a time, an argument list each; what
+    // comes back for an older `gen` is dropped)
+    GitRunner {
+        id: runner
+
+        dir: root.repo
+    }
+    property alias jobs: runner.jobs
+    property alias gen: runner.gen
 
     function git(args: var, done: var): void {
         // (nothing at all runs in a held repository)
-        if (!root.open || root.held)
-            return;
-        jobs = jobs.concat([
-            {
-                dir: repo,
-                args: args,
-                done: done,
-                gen: gen
-            }
-        ]);
-        next();
+        if (root.open && !root.held)
+            runner.git(args, done);
     }
-    function next(): void {
-        if (job !== null || jobs.length === 0)
-            return;
-        const j = jobs[0];
-        jobs = jobs.slice(1);
-        job = j;
-        runner.got = 0;
-        runner.code = -1;
-        // (settings that would have a repository's own config run a program
-        // of its choosing on a read are turned off for every call)
-        // (and git is kept out of submodules, which run under their own
-        // config: GitTrust lists them, these keep a trusted outer
-        // repository's reads from walking into one)
-        runner.command = ["git", "-C", j.dir, "--no-optional-locks", "-c", "core.quotepath=off", "-c", "color.ui=never", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "submodule.recurse=false", "-c", "diff.ignoreSubmodules=all"].concat(j.args);
-        runner.running = true;
-    }
-    function finish(): void {
-        const j = job;
-        const out = runner.out;
-        const err = runner.err;
-        const code = runner.code;
-        job = null;
-        if (j && j.gen === gen && j.done)
-            j.done(code, out, err);
-        next();
-    }
-
-    Process {
-        id: runner
-
-        // the two streams and the exit, in whichever order they come
-        property int got: 0
-        property int code: -1
-        property string out: ""
-        property string err: ""
-
-        environment: ({
-                GIT_TERMINAL_PROMPT: "0",
-                GIT_OPTIONAL_LOCKS: "0",
-                GIT_PAGER: "cat",
-                GIT_EDITOR: "false",
-                LC_ALL: "C"
-            })
-        stdout: StdioCollector {
-            onStreamFinished: {
-                runner.out = text;
-                if (++runner.got === 3)
-                    root.finish();
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                runner.err = text;
-                if (++runner.got === 3)
-                    root.finish();
-            }
-        }
-        onExited: code => {
-            runner.code = code;
-            if (++runner.got === 3)
-                root.finish();
-        }
-    }
-
     function said(err: string): string {
-        const lines = err.trim().split("\n").filter(l => l.trim() !== "");
-        const last = lines.find(l => /^(fatal|error):/.test(l)) ?? lines[lines.length - 1] ?? "";
-        return last.replace(/^(fatal|error):\s*/, "");
+        return runner.said(err);
     }
 
     // ---- choosing the repository -----------------------------------------
@@ -350,72 +278,19 @@ Singleton {
             readCommit();
     }
     function readStatus(): void {
-        git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--ignore-submodules=all"], (code, out, err) => {
+        git(runner.statusCall, (code, out, err) => {
             if (code !== 0) {
                 root.error = root.said(err) || "STATUS COULD NOT BE READ";
                 root.reads++;
                 return;
             }
-            const t = out.split("\0");
-            const fs = [];
-            let ahead = 0, behind = 0, head = "", up = "";
-            for (let i = 0; i < t.length; i++) {
-                const s = t[i];
-                if (s === "")
-                    continue;
-                if (s.startsWith("# branch.head "))
-                    head = s.slice(14);
-                else if (s.startsWith("# branch.upstream "))
-                    up = s.slice(18);
-                else if (s.startsWith("# branch.ab ")) {
-                    const m = s.match(/\+(\d+) -(\d+)/);
-                    if (m) {
-                        ahead = +m[1];
-                        behind = +m[2];
-                    }
-                } else if (s[0] === "1" || s[0] === "2" || s[0] === "u") {
-                    const parts = s.split(" ");
-                    const xy = parts[1];
-                    const skip = s[0] === "1" ? 8 : s[0] === "2" ? 9 : 10;
-                    const path = parts.slice(skip).join(" ");
-                    const orig = s[0] === "2" ? t[++i] : "";
-                    if (s[0] === "u") {
-                        fs.push({
-                            path: path,
-                            orig: "",
-                            code: "U",
-                            area: "unstaged"
-                        });
-                        continue;
-                    }
-                    if (xy[0] !== ".")
-                        fs.push({
-                            path: path,
-                            orig: orig,
-                            code: xy[0],
-                            area: "staged"
-                        });
-                    if (xy[1] !== ".")
-                        fs.push({
-                            path: path,
-                            orig: "",
-                            code: xy[1],
-                            area: "unstaged"
-                        });
-                } else if (s[0] === "?") {
-                    fs.push({
-                        path: s.slice(2),
-                        orig: "",
-                        code: "?",
-                        area: "untracked"
-                    });
-                }
-            }
+            const now = runner.status(out);
+            const fs = now.files;
             root.files = fs;
-            root.branch = head;
-            root.upstream = up;
-            root.ahead = ahead;
-            root.behind = behind;
+            root.branch = now.branch;
+            root.upstream = now.upstream;
+            root.ahead = now.ahead;
+            root.behind = now.behind;
             // the file chosen is gone from where it was: choose nothing
             if (root.chosenPath && !fs.some(f => f.path === root.chosenPath && f.area === root.chosenArea)) {
                 root.chosenPath = "";

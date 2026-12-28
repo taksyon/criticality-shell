@@ -20,8 +20,9 @@ import qs.modules.settings
 //              dropping down (new, save, format, find, the tree, the vty,
 //              the faults...); the name and the project folder at the
 //              right
-//   tree       the project folder down the left (FileTree.qml); drag its
-//              edge to size it
+//   tree       the project folder down the left (FileTree.qml), with
+//              square tabs over it for the search and for git
+//              (SideTabs.qml); drag its edge to size it
 //   tabs       the open files (TabStrip.qml), over the text of the one
 //              shown (CodeBuffer.qml), with find (FindBar.qml), the fault
 //              list (FaultList.qml) and the status strip (StatusStrip.qml)
@@ -38,16 +39,17 @@ import qs.modules.settings
 // its card: the hover card says the faults at a place before the word),
 // Alt+Left back from a definition, Escape puts away what is up. From
 // anywhere in it, the vty too: F4 or Ctrl+` the vty, Ctrl+Shift+E the
-// tree, Ctrl+Shift+F the search across the folder (SearchPanel), Ctrl+1
-// the text.
+// tree, Ctrl+Shift+F the search across the folder (SearchPanel),
+// Ctrl+Shift+G git (GitPanel), Ctrl+1 the text.
 //
 // editor.vim: Vim's keys in the text (CodeBuffer, VimKeys.js) and the tree;
 // what they ask of the editor (:w, :q, :e, gt, gd, Ctrl+O...) comes to
 // vimAction(). editor.engine: the files open in nvim, Vim or a command of
 // the user's own instead, in a terminal tab (TermBuffer.qml) after the
 // buffers' tabs; nvim takes every file into the one it runs. It has all the
-// keys but F4/Ctrl+`, Ctrl+Shift+E, Ctrl+1 and Ctrl+Tab/Ctrl+Shift+Tab
-// (Ctrl+PgDn/PgUp): the vty, the tree, back to it, the tabs.
+// keys but F4/Ctrl+`, Ctrl+Shift+E, F and G, Ctrl+1 and Ctrl+Tab/
+// Ctrl+Shift+Tab (Ctrl+PgDn/PgUp): the vty, the left column, back to it,
+// the tabs.
 FocusScope {
     id: pane
 
@@ -100,8 +102,9 @@ FocusScope {
     property bool engineWarned: false
 
     property bool treeShown: Config.editor.tree
-    // what the left column shows: "tree" (the file tree) or "search"
-    // (SearchPanel, across the project folder's files)
+    // what the left column shows, by the square tabs at its head
+    // (SideTabs): "tree" (the file tree), "search" (SearchPanel, across the
+    // project folder's files) or "git" (GitPanel, its repository)
     property string side: "tree"
     property real treeWidth: Tokens.t(280)
     // the tree's edge is being dragged: the text keeps the width it is laid
@@ -432,6 +435,8 @@ FocusScope {
     function focusSide(): void {
         if (side === "search")
             searchPanel.focusField();
+        else if (side === "git")
+            gitPanel.focusField();
         else
             tree.focusView();
     }
@@ -849,6 +854,7 @@ FocusScope {
     }
     function wasSaved(b: var): void {
         Sounds.play("tick");
+        gitPanel.work.touch();
         if (closeAfterSave === b) {
             closeAfterSave = null;
             closeBuffer(buffers.indexOf(b), true);
@@ -870,6 +876,7 @@ FocusScope {
             if (code === 0)
                 for (const [from, to] of Files.moves(cmd))
                     pane.follow(from, to);
+            gitPanel.work.touch();
         }
     }
     function follow(from: string, to: string): void {
@@ -910,6 +917,7 @@ FocusScope {
     property var menuBuffer: null
     // (for the rig, as textMenu)
     property alias searchPanel: searchPanel
+    property alias gitPanel: gitPanel
     // (for the rig: a popup is not under the pane, so root.find misses it)
     property alias textMenu: textMenu
     function textMenuAt(b: var, at: point, keyed: bool): void {
@@ -1073,6 +1081,22 @@ FocusScope {
         side = "search";
         treeShown = true;
         Qt.callLater(() => searchPanel.open(sel.indexOf("\n") < 0 && sel.indexOf("\u2029") < 0 ? sel : ""));
+    }
+
+    // git: the branch, what changed, a commit (GitPanel)
+    function showGit(): void {
+        side = "git";
+        treeShown = true;
+        Qt.callLater(gitPanel.focusField);
+    }
+    // a tab at the column's head
+    function showSide(key: string): void {
+        if (key === "search")
+            searchFolder();
+        else if (key === "git")
+            showGit();
+        else
+            showTree();
     }
 
     // ---- faults ------------------------------------------------------------
@@ -2042,6 +2066,15 @@ FocusScope {
         }
     }
     Shortcut {
+        sequence: "Ctrl+Shift+G"
+        enabled: pane.keysOn && pane.visible
+        onActivated: {
+            if (!pane.treeShown)
+                Sounds.play("tick");
+            pane.showGit();
+        }
+    }
+    Shortcut {
         sequence: "Ctrl+1"
         enabled: pane.keysOn && pane.visible
         onActivated: {
@@ -2458,6 +2491,15 @@ FocusScope {
                     }
                 }
                 Act {
+                    text: "Git"
+                    keys: "Ctrl+Shift+G"
+                    glyph: "account_tree"
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.menuThen = () => pane.showGit();
+                    }
+                }
+                Act {
                     text: "Terminal (VTY)"
                     keys: "F4"
                     checkable: true
@@ -2606,15 +2648,42 @@ FocusScope {
                 border.color: tree.activeFocus ? Colours.alpha(Colours.coolant, 0.5) : Colours.displayEdge
                 border.width: 1
             }
+            SideTabs {
+                id: sideTabs
+
+                x: 1
+                y: 1
+                width: body.treeRoom - 2
+                height: implicitHeight
+                shown: pane.side
+                tabs: [
+                    {
+                        key: "tree",
+                        glyph: "folder_open",
+                        tip: "The file tree (Ctrl+Shift+E)"
+                    },
+                    {
+                        key: "search",
+                        glyph: "manage_search",
+                        tip: "Search the folder (Ctrl+Shift+F)"
+                    },
+                    {
+                        key: "git",
+                        glyph: "account_tree",
+                        tip: "Git: what changed, commit, sync (Ctrl+Shift+G)"
+                    }
+                ]
+                onPicked: key => pane.showSide(key)
+            }
             FileTree {
                 id: tree
 
                 objectName: "editorTree"
                 visible: pane.side === "tree"
                 x: 1
-                y: 1
+                y: sideTabs.y + sideTabs.height
                 width: body.treeRoom - 2
-                height: jobStrip.y - 1
+                height: jobStrip.y - y
                 pane: pane
                 root: Procedures.root || Files.home
                 active: (pane.term ?? pane.buffer)?.path ?? ""
@@ -2628,12 +2697,24 @@ FocusScope {
 
                 visible: pane.side === "search"
                 x: 1
-                y: 1
+                y: tree.y
                 width: body.treeRoom - 2
-                height: jobStrip.y - 1
+                height: tree.height
                 pane: pane
                 root: Procedures.root || Files.home
                 onOpenAt: (path, line, column) => pane.open(path, line, column)
+            }
+            GitPanel {
+                id: gitPanel
+
+                visible: pane.side === "git"
+                x: 1
+                y: tree.y
+                width: body.treeRoom - 2
+                height: tree.height
+                pane: pane
+                root: Procedures.root || Files.home
+                onOpenFile: path => pane.open(path, -1, 0)
             }
             JobStrip {
                 id: jobStrip

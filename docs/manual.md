@@ -4723,6 +4723,7 @@ few below that work from anywhere.
 | Escape | Puts away the completion, the list of definitions, the card, find or the question, in that order |
 | Right click, Menu, Shift+F10 | The text's menu, or the tree's (below) |
 | Ctrl+Shift+F | Search the project folder's files (below); Ctrl+Shift+E the tree back |
+| Ctrl+Shift+G | Git: what changed, a commit, sync (below) |
 
 **Go to the definition.** F12 on a name, Ctrl+click on one (the pointer
 is a hand while Ctrl is held) or the row in the text's menu opens the file
@@ -4761,6 +4762,10 @@ picked, a right click on one of them is for them all, and on any other row
 for that one alone. On the empty part under the rows it is for the project
 folder. A row that can't act on what is picked is dimmed.
 
+**The left column's tabs.** Three square keys over the left column say
+what it shows: the file tree (Ctrl+Shift+E), the search across the folder
+(Ctrl+Shift+F) and git (Ctrl+Shift+G).
+
 **Search in the folder.** Ctrl+Shift+F (or Search the folder in the EDIT
 menu or the text's menu) turns the left column from the tree to a search
 across the files of the project folder, a selection on one line filling
@@ -4779,9 +4784,39 @@ what is wrong with it where the count is. Ctrl+Shift+E or Ctrl+O brings
 the tree back; Ctrl+B puts the column away and brings it out again as it
 was.
 
+**Git.** Ctrl+Shift+G (or Git in the VIEW menu, or its tab) turns the left
+column to the repository the project folder is in: the branch, how many
+commits it is ahead (↑) and behind (↓) of its upstream, and the changed
+files under STAGED, CHANGED and UNTRACKED, each with its letter as in the
+[git console](#configuration-control-the-git-console). A click on a file
+opens it; its + stages it and its − takes it out again (the file itself is
+not touched), and STAGE ALL stages everything. In the list Up and Down (or
+J and K) pick a file, Enter opens it and Space stages or unstages it; F5
+reads it all again and Escape gives the keys back to the text. Write the
+message in the field and press COMMIT or Ctrl+Enter to commit what is
+staged; the message stays if git refuses.
+
+SYNC fetches the branch's upstream, then pulls or pushes. Behind, it takes
+the new commits in if that is a fast forward; ahead, it pushes that one
+branch. Where both sides have commits the other lacks it says NOT A FAST
+FORWARD, with how many each, and changes nothing: merge or rebase in the vty.
+A branch with no upstream is pushed the first time by hand
+(`git push -u origin NAME`). While it waits on the network the key is STOP.
+Nothing here forces, discards, resets a file, rebases or merges anything
+but a fast forward.
+
+It is the git console's own git, under the same rules: a repository that
+names programs of its own (a filter, a hook, `core.hooksPath`) is held with
+the list of them and nothing run, until you trust it in the git console (the
+key there opens it). COMMIT and SYNC also want the folder trusted, as its
+language servers do: hold TRUST FOLDER under the branch. It is read when
+the tab comes to be seen, when you come back to the window, on a save or a
+file job of the editor's and after its own actions; never on a timer, and
+not while another tab is showing.
+
 From anywhere in it, the vty too: F4 or Ctrl+` brings the vty up or puts it
-down, Ctrl+Shift+E brings the tree out with the keys, Ctrl+1 gives the keys
-back to the text.
+down, Ctrl+Shift+E, F and G bring out the tree, the search and git with the
+keys, Ctrl+1 gives the keys back to the text.
 
 In the tree a click puts the keys on a row (the cyan frame, which stays,
 dimmer, while the keys are in the text) and a double click opens the file,
@@ -5094,8 +5129,8 @@ coloured by the shell's terminal palette, beside the tree and the vty.
 
 The tab goes when the editor in it quits. Every key is the editor's,
 Escape and Ctrl+W included, but for the editor's few that work from
-anywhere: F4 or Ctrl+` (the vty), Ctrl+Shift+E (the tree), Ctrl+1 (back
-to the text), and Ctrl+Tab / Ctrl+Shift+Tab (Ctrl+PgDn / Ctrl+PgUp) to the
+anywhere: F4 or Ctrl+` (the vty), Ctrl+Shift+E, F and G (the tree, the
+search, git), Ctrl+1 (back to the text), and Ctrl+Tab / Ctrl+Shift+Tab (Ctrl+PgDn / Ctrl+PgUp) to the
 next and previous tab. A click on the screen gives it the keys; Ctrl+Shift+C
 and Ctrl+Shift+V copy and paste as in the terminal tray. FIND, FORMAT,
 FAULTS and the status strip are the built-in editor's and do nothing for

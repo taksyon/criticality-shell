@@ -123,16 +123,19 @@ def _no_editor_in_the_core(rig):
 @static
 def check_app_keeps_only_the_editors_files():
     """The state files anything in the editor's process loads are the
-    editor's (the session and the trusted folders) and the two every app
-    follows and only the core writes (the window zoom, the scheme): not what
-    Fuel handling keeps, nor anything else."""
+    editor's (the session and the trusted folders) and the three it
+    follows and only the core writes (the window zoom, the scheme, the
+    repositories trusted in the git console): not what Fuel handling keeps,
+    nor anything else."""
     names = set()
     for path, code in ground._reached(os.path.join(REPO, "apps", "editor")).items():
         with open(path) as f:
             text = ground._in_role(f.read())
         if os.path.basename(path) != "StateFile.qml":
             names |= set(re.findall(r'StateFile \{[^{}]*?\bname: "([^"]+)"', text))
-    assert names == {SESSION, "editortrust.json", "zoom.json", "scheme.json"}, names
+    assert names == {SESSION, "editortrust.json", "zoom.json", "scheme.json", "gittrust.json"}, names
+    for path, code in ground._reached(os.path.join(REPO, "apps", "editor")).items():
+        assert "GitTrust.trust(" not in code, path
 
 
 def check_only_the_shell_starts_it(rig):
@@ -756,6 +759,36 @@ def check_the_core_shows_a_file_of_the_trees(rig):
     finally:
         rig.ipc("files", "close")
         rig.write_config({"files": {"folders": "auto"}})
+        _end(rig)
+
+
+def check_a_held_repository_is_trusted_in_the_core(rig):
+    """The git tab, in the editor's process: a repository with a hook is
+    held there, its key opens the core's git console on it, and once it is
+    trusted there the tab reads it."""
+    path = _file(rig, "hooked/here.txt")
+    top = os.path.dirname(path)
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": top, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", "-b", "main", top], env=env, check=True)
+    hook = os.path.join(top, ".git", "hooks", "pre-commit")
+    os.makedirs(os.path.dirname(hook), exist_ok=True)
+    with open(hook, "w") as f:
+        f.write("#!/bin/sh\nexit 0\n")
+    os.chmod(hook, 0o755)
+    work = PANE + ".gitPanel.work"
+    try:
+        _, app = _open(rig, path)
+        mark = rig.mark()
+        app.probe("(%s.showGit(), true)" % PANE)
+        app.wait_probe(work + ".held", True, 20)
+        assert app.probe(work + ".heldItems") == ["hook pre-commit"]
+        app.probe("(Procedures.showGit(%s.top), true)" % work)
+        rig.wait_probe("GitConsole.open && GitConsole.held && GitConsole.repo === %s" % json.dumps(top), True, 20)
+        rig.probe("(GitConsole.trustHeld(), true)")
+        app.wait_probe("%s.held === false && %s.files.map(f => f.path).join()" % (work, work), "here.txt", 20)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("gitconsole", "close")
         _end(rig)
 
 

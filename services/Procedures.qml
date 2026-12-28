@@ -175,6 +175,18 @@ Singleton {
     }
     //@ endif
 
+    // a repository in the git console, where one held is looked over and
+    // trusted. (An app's process has no console: the core is asked.)
+    function showGit(path: string): void {
+        if (Role.app)
+            CoreLink.tell("git", {
+                path: path
+            });
+        else
+            gitWanted(path);
+    }
+    signal gitWanted(string path)
+
     // a file (at a line, 0-based) or a folder, in whichever host has the
     // editor; it is made if need be
     function open(path: string, line: int, column: int): void {
@@ -329,6 +341,7 @@ Singleton {
     //   files {files, unsaved}  its open files, for `editor unsaved`
     //   clip {paths, cut}     files cut or copied in its tree
     //   reveal {path, dir}    a file or a folder to show in the file manager
+    //   git {path}            a repository to show in the git console
     function hear(what: string, data: var): void {
         if (what === "ready") {
             openFiles = [];
@@ -347,8 +360,10 @@ Singleton {
                 Files.openFolder(data.path);
             else
                 Files.reveal(data.path);
-        }
+        } else if (what === "git")
+            GitConsole.show(data.path);
     }
+    onGitWanted: path => GitConsole.show(path)
     // the clipboard of files is one, in Fuel handling and in the editor's
     // tree: each end tells the other of a change of its own
     property string clipTold: ""
