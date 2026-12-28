@@ -282,7 +282,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#document-control-markdown-reader))
 - **Heat balance**: a basic spreadsheet kept as CSV: some fifty functions,
   references that follow their cells, fill, undo, and the sums of what is
-  picked at the foot; a file keeps its separator and encoding.
+  picked at the foot; a file keeps its separator and encoding. Excel files
+  open read only, to copy from; a sheet exports to a new one.
   ([manual](docs/manual.md#heat-balance-spreadsheet))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.

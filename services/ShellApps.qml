@@ -781,7 +781,7 @@ Singleton {
             key: "spreadsheet"
             name: "SPREADSHEET"
             icon: "table_chart"
-            words: "heat balance sheet table cells csv tsv formula columns excel"
+            words: "heat balance sheet table cells csv tsv xlsx formula columns excel"
             about: "Cells, columns and formulas, in a CSV file"
             lamp: Colours.uranium
             holder: Spreadsheet

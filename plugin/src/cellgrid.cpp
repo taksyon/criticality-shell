@@ -215,7 +215,7 @@ void CellGrid::updatePolish()
                 s.text = m_sheet->shown(r, c).left(400);
                 if (const qsizetype end = s.text.indexOf(u'\n'); end >= 0)
                     s.text = s.text.left(end) + QStringLiteral(" ↵");
-                s.formula = m_sheet->isFormula(r, c);
+                s.formula = m_sheet->isFormula(r, c) && !m_sheet->isFixed(r, c);
             }
             m_shown << s;
         }

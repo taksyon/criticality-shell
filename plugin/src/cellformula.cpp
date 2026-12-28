@@ -1203,7 +1203,12 @@ Value Cell::literal() const
     if (kind == Value::Text) {
         // ' before what would be a number or a formula: as text. Before
         // anything else it is a letter like another ('tis).
-        const bool marked = raw.size() > 1 && raw.at(0) == u'\'' && (QStringView(u"=+-.$£€'").contains(raw.at(1)) || digit(raw.at(1)));
+        const auto other = [](QStringView t) {
+            double was = 0;
+            return QStringView(u"=+-.$£€'").contains(t.at(0)) || digit(t.at(0)) || t.compare(u"TRUE", Qt::CaseInsensitive) == 0
+                || t.compare(u"FALSE", Qt::CaseInsensitive) == 0 || readNumber(t, &was);
+        };
+        const bool marked = raw.size() > 1 && raw.at(0) == u'\'' && other(QStringView(raw).sliced(1));
         v.s = marked ? raw.sliced(1) : raw;
     }
     return v;
@@ -1306,6 +1311,106 @@ QString written(const Value &v)
     default:
         return v.s;
     }
+}
+
+QString typed(const Value &v)
+{
+    if (v.kind == Value::Number) {
+        // (as short as it can be said and still be the same number)
+        const QString s = QString::number(v.n, 'g', 15);
+        return s.toDouble() == v.n ? s : QString::number(v.n, 'g', 17);
+    }
+    if (v.kind != Value::Text || v.s.isEmpty())
+        return written(v);
+    const Cell plain(v.s);
+    return plain.kind == Value::Text && plain.literal().s == v.s ? v.s : u'\'' + v.s;
+}
+
+QString toExcel(const QString &formula)
+{
+    if (formula.size() < 2 || !formula.startsWith(u'='))
+        return QString();
+    const auto ours = [](const QString &e) { return e == u"#CYCLE!" || e == u"#LIMIT!" || e == u"#SYNTAX!"; };
+    // (one that does not compile is one error)
+    const Formula f = compile(QStringView(formula).sliced(1));
+    if (f.steps.size() == 1 && f.steps[0].what == Step::Err && (ours(f.texts.first()) || f.texts.first() == u"#NAME?"))
+        return QString();
+    struct Bracket
+    {
+        bool rounds;
+        int commas;
+    };
+    QList<Bracket> open;
+    QString out, name;
+    Word before;
+    for (Word w = wordAt(formula, 1); w.what != Word::End; w = wordAt(formula, w.at + w.length)) {
+        const QStringView text = QStringView(formula).sliced(w.at, w.length);
+        const bool corner = before.what == Word::Sign && before.s == u":";
+        QString called;
+        switch (w.what) {
+        case Word::Bad:
+            return QString();
+        case Word::Str:
+            if (w.s.size() > 255)
+                return QString();
+            out += text;
+            break;
+        case Word::Num:
+            out += typed(Value::number(w.n)).toUpper();
+            break;
+        case Word::Err:
+            if (ours(w.s) || corner)
+                return QString();
+            out += w.s;
+            break;
+        case Word::Name:
+            called = w.s;
+            out += (w.s == u"CONCAT" ? QStringLiteral("_xlfn.") : QString()) + w.s;
+            break;
+        case Word::Sign:
+            if (w.s == u":" && before.what == Word::Err)
+                return QString();
+            if (w.s == u"(") {
+                if (open.size() >= 60)
+                    return QString();
+                open << Bracket{name.startsWith(QLatin1StringView("ROUND")), 0};
+            } else if (w.s == u"," && !open.isEmpty()) {
+                ++open.last().commas;
+            } else if (w.s == u")" && !open.isEmpty()) {
+                // (ROUND(x) is Excel's ROUND(x,0))
+                if (const Bracket b = open.takeLast(); b.rounds && b.commas == 0)
+                    out += QStringLiteral(",0");
+            }
+            out += w.s;
+            break;
+        default:
+            out += text.toString().toUpper();
+        }
+        name = called;
+        before = w;
+    }
+    return out.size() < kMaxFormula ? out : QString();
+}
+
+QString fromExcel(const QString &text)
+{
+    if (!text.contains(u"_xl"))
+        return text;
+    QString out;
+    bool quoted = false;
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        if (text.at(i) == u'"')
+            quoted = !quoted;
+        if (!quoted && text.at(i) == u'_') {
+            const QStringView rest = QStringView(text).sliced(i);
+            if (rest.startsWith(u"_xlfn.") || rest.startsWith(u"_xlws.") || rest.startsWith(u"_xlpm.")) {
+                i += 5;
+                continue;
+            }
+        }
+        out += text.at(i);
+    }
+    return out;
 }
 
 QString columnName(int column)

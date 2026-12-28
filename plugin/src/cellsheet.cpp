@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 #include <QSaveFile>
@@ -25,6 +26,8 @@ constexpr int kUndoSteps = 200;
 constexpr qint64 kUndoCells = 2'000'000;
 constexpr qint64 kFollowed = 5'000'000; // looks for a change's readers
 constexpr qint64 kHeldText = 32 * 1024 * 1024;
+
+const QString kLooked = QStringLiteral("an Excel file is only looked at here: EDIT A COPY makes a sheet of it to change");
 
 bool tabbed(const QString &path)
 {
@@ -77,12 +80,15 @@ void CellSheet::emptied()
     m_manner.separator = tabbed(m_path) ? QChar(u'\t') : QChar(u',');
     m_reachRow = m_reachColumn = 0;
     m_fault.clear();
-    m_missing = m_locked = m_outside = m_warned = false;
+    m_missing = m_locked = m_outside = m_warned = m_excel = false;
+    m_sheets.clear();
+    m_formulaCount = m_fixed = 0;
     settleShape();
 }
 
-void CellSheet::open(const QString &path)
+void CellSheet::open(const QString &path, int sheet)
 {
+    m_sheetAt = std::max(0, sheet);
     m_draft.clear();
     m_hasDraft = false;
     m_widths.clear();
@@ -91,6 +97,7 @@ void CellSheet::open(const QString &path)
 
 void CellSheet::resume(const QString &path, const QString &draft)
 {
+    m_sheetAt = 0;
     m_draft = draft;
     m_hasDraft = true;
     m_widths.clear();
@@ -112,8 +119,8 @@ void CellSheet::begin(const QString &path)
     }
     Q_EMIT fileChanged();
     const QPointer<CellSheet> self(this);
-    fileutil::pool()->start([self, turn, path] {
-        auto got = std::make_shared<cells::FileRead>(cells::readFile(path));
+    fileutil::pool()->start([self, turn, path, sheet = m_sheetAt] {
+        auto got = std::make_shared<cells::FileRead>(cells::readFile(path, sheet));
         QMetaObject::invokeMethod(qApp, [self, turn, got] {
             if (self && self->m_turn == turn)
                 self->take(*got);
@@ -129,11 +136,16 @@ void CellSheet::take(cells::FileRead &got)
     m_fault = got.fault;
     m_locked = !got.fault.isEmpty();
     m_stamp = got.stamp;
+    m_excel = got.excel;
+    m_sheets = got.sheets;
+    m_sheetAt = got.sheet;
+    m_formulaCount = got.formulas;
+    m_fixed = got.fixed;
     m_rows = std::move(got.rows);
     // (one with nothing in it is written as a new one is)
-    if (!m_rows.empty())
+    if (!m_rows.empty() && !m_excel)
         m_manner = got.manner;
-    if (m_hasDraft && !m_locked) {
+    if (m_hasDraft && !m_locked && !m_excel) {
         cells::Rows rows;
         cells::Manner manner;
         if (cells::readRows(m_draft, m_manner.separator, &rows, &manner)) {
@@ -145,7 +157,10 @@ void CellSheet::take(cells::FileRead &got)
     m_hasDraft = false;
     settleShape();
     if (m_widths.isEmpty()) {
+        m_widths = got.widths;
         for (int c = 0; c < m_usedColumns; ++c) {
+            if (m_widths.contains(c))
+                continue;
             qsizetype most = 0;
             for (size_t r = 0; r < std::min<size_t>(m_rows.size(), 200); ++r) {
                 if (const Cell *it = cell(int(r), c); it && !it->formula)
@@ -208,6 +223,8 @@ void CellSheet::revert()
 
 bool CellSheet::save()
 {
+    if (m_excel)
+        return refuse(kLooked);
     if (m_path.isEmpty() || m_locked || m_loading)
         return false;
     if (m_outside && !m_warned) {
@@ -220,8 +237,13 @@ bool CellSheet::save()
 
 bool CellSheet::saveAs(const QString &path)
 {
+    if (m_excel)
+        return refuse(kLooked);
     if (path.isEmpty() || m_locked || m_loading)
         return false;
+    // (text under an Excel file's name is no Excel file)
+    if (cells::endsAsBook(path))
+        return refuse(QStringLiteral("that is an Excel file's name: give it one that ends in .csv"));
     const cells::Manner before = m_manner;
     if (tabbed(path))
         m_manner.separator = u'\t';
@@ -251,8 +273,9 @@ bool CellSheet::write(const QString &path)
     // (a link stays one: what it is to is written)
     const QString target = existed ? info.canonicalFilePath() : path;
     const QFile::Permissions mode = existed ? QFile::permissions(target) : QFile::Permissions();
-    const QByteArray bytes = cells::encoded(cells::writeRows(m_rows, m_manner, 0), &m_manner);
-    if (bytes.size() > cells::kMaxBytes)
+    const QString text = cells::writeRows(m_rows, m_manner, cells::kMaxBytes);
+    const QByteArray bytes = text.isNull() ? QByteArray() : cells::encoded(text, &m_manner);
+    if (text.isNull() || bytes.size() > cells::kMaxBytes)
         return failed(QStringLiteral("over %1 MiB, more than could be read again").arg(cells::kMaxBytes / 1048576));
     QSaveFile out(target);
     if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
@@ -269,6 +292,93 @@ bool CellSheet::write(const QString &path)
     watch();
     Q_EMIT fileChanged();
     bump();
+    return true;
+}
+
+bool CellSheet::detach()
+{
+    if (!m_excel || m_locked || m_loading)
+        return false;
+    unwind();
+    m_wanted.clear();
+    for (cells::Row &row : m_rows) {
+        for (Cell &c : row) {
+            if (c.formula && c.formula->fixed)
+                c = Cell(cells::typed(c.formula->value));
+        }
+    }
+    m_indexed = false;
+    staleAll();
+    if (!m_watcher.files().isEmpty())
+        m_watcher.removePaths(m_watcher.files());
+    m_look.stop();
+    ++m_turn;
+    m_path.clear();
+    m_stamp = {};
+    m_manner = {};
+    m_excel = false;
+    m_sheets.clear();
+    m_sheetAt = m_formulaCount = m_fixed = 0;
+    m_undo.clear();
+    m_redo.clear();
+    m_kept = 0;
+    m_base = m_undoneTo = ++m_steps;
+    m_savedAt = 0; // (on no file)
+    settleShape();
+    Q_EMIT fileChanged();
+    bump();
+    return true;
+}
+
+bool CellSheet::exportTo(const QString &path)
+{
+    if (m_excel)
+        return refuse(kLooked);
+    if (path.isEmpty() || m_locked || m_loading || m_exporting)
+        return false;
+    const QString there = QStringLiteral("there is a file of that name, and an Excel file is never written over");
+    if (QFileInfo::exists(path) || QFileInfo(path).isSymLink())
+        return refuse(there);
+    // (what is not worked out by then, Excel works out as it opens it)
+    index();
+    for (const Place &p : m_formulas)
+        ready(p.row, p.column);
+    finish(300);
+    QList<cells::BookCell> all;
+    all.reserve(m_slots);
+    for (size_t r = 0; r < m_rows.size(); ++r) {
+        for (size_t c = 0; c < m_rows[r].size(); ++c) {
+            const Cell &it = m_rows[r][c];
+            if (it.raw.isEmpty())
+                continue;
+            const bool known = it.formula && it.formula->state == FormulaCell::Done;
+            all << cells::BookCell{int(r), int(c), it.raw, known ? it.formula->value : Value(), known};
+        }
+    }
+    m_exporting = true;
+    Q_EMIT fileChanged();
+    const QPointer<CellSheet> self(this);
+    fileutil::pool()->start([self, path, there, all = std::move(all), widths = m_widths] {
+        QString why;
+        const QByteArray bytes = cells::writeBook(all, QFileInfo(path).completeBaseName(), widths, &why);
+        if (why.isEmpty()) {
+            // (made by this or not at all: never one that was there)
+            QFile out(path);
+            if (!out.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+                why = QFileInfo::exists(path) ? there : out.errorString();
+            } else if (out.write(bytes) != bytes.size() || !out.flush()) {
+                why = out.errorString();
+                out.remove();
+            }
+        }
+        QMetaObject::invokeMethod(qApp, [self, path, why] {
+            if (!self)
+                return;
+            self->m_exporting = false;
+            Q_EMIT self->fileChanged();
+            Q_EMIT self->exported(path, why);
+        });
+    });
     return true;
 }
 
@@ -303,6 +413,12 @@ bool CellSheet::isFormula(int row, int column) const
 {
     const Cell *c = cell(row, column);
     return c && c->formula;
+}
+
+bool CellSheet::isFixed(int row, int column) const
+{
+    const Cell *c = cell(row, column);
+    return c && c->formula && c->formula->fixed;
 }
 
 QString CellSheet::shown(int row, int column)
@@ -344,6 +460,8 @@ bool CellSheet::commit(Step step)
         return refuse(QStringLiteral("the file is still being read"));
     if (m_locked)
         return refuse(QStringLiteral("the file was not read"));
+    if (m_excel)
+        return refuse(kLooked);
     const auto same = [](const Change &c) { return c.before == c.after; };
     step.first.removeIf(same);
     if (step.n == 0)
@@ -603,7 +721,8 @@ QString CellSheet::copy(int r0, int c0, int r1, int c1, bool cut)
     for (int r = r0; r <= r1; ++r) {
         QStringList row;
         for (int c = c0; c <= c1; ++c) {
-            row << raw(r, c);
+            // (what is not worked out here goes as what it shows)
+            row << (isFixed(r, c) ? cells::typed(at(r, c)) : raw(r, c));
             text += (c > c0 ? QStringLiteral("\t") : QString()) + cells::field(shown(r, c), u'\t');
         }
         cellsOf << row;

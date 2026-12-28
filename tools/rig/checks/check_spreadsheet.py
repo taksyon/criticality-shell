@@ -5,14 +5,19 @@ that read each other, long chains and heavy formulas neither hang nor
 crash the shell; typing, picking and the clipboard work from the keyboard
 and the mouse; and a CSV file is written back as it was but for the cell
 that was changed, and never over one that could not be read or that
-another program changed."""
+another program changed. An Excel file is looked at and never written to."""
 
 import json
 import os
 import time
+import zipfile
+from xml.etree import ElementTree
 
 PUMPS = "pump,flow,on\nP1,10,TRUE\nP2,20,FALSE\nP3,30,TRUE\n"
-RIG = {"group": "spreadsheet", "files": {"home/heat/pumps.csv": PUMPS, "home/heat/other.csv": "a,b\n1,2\n"}}
+RIG = {"group": "spreadsheet", "files": {"home/heat/pumps.csv": PUMPS, "home/heat/other.csv": "a,b\n1,2\n",
+                                          # an office program: it notes what it is started with
+                                          "data/applications/libreoffice-calc.desktop": "[Desktop Entry]\nType=Application\nName=LibreOffice Calc\n"
+                                          "Exec=sh -c \"printf %s \\\\\"\\\\$1\\\\\" > heat-opened\" libreoffice %f\n"}}
 
 S = "Spreadsheet.sheet"
 PANE = "Spreadsheet.pane"
@@ -226,7 +231,7 @@ def check_a_file_is_not_written_over_unasked(rig):
         pipe = _path(rig, "pipe.csv")
         if not os.path.exists(pipe):
             os.mkfifo(pipe)
-        for path, why in ((packed, "Excel"), (pipe, "not a file")):
+        for path, why in ((packed, "damaged"), (pipe, "not a file")):
             rig.ipc("spreadsheet", "file", path)
             rig.wait_probe("[%s.path, %s.loading, %s.locked]" % (S, S, S), [path, False, True], 5)
             assert why in rig.probe(S + ".fault"), rig.probe(S + ".fault")
@@ -366,4 +371,194 @@ def check_fuel_handling_opens_a_sheet(rig):
         assert rig.spot("text", row, top="Files.pane") is None, "the spreadsheet is offered for a file that is not one"
     finally:
         rig.ipc("files", "close")
+        _shut(rig)
+
+
+# ---- Excel files ------------------------------------------------------------
+
+MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+LINKS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PLANT = """<cols><col min="1" max="1" width="25" customWidth="1"/></cols><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>
+<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>10</v></c><c r="C2" s="1"><v>46384</v></c><c r="D2"><f>SUM(B2:B3)</f><v>30.5</v></c></row>
+<row r="3"><c r="A3" t="inlineStr"><is><r><t>P</t></r><r><t>2</t></r></is></c><c r="B3"><v>20.5</v></c><c r="C3" s="2"><v>46384.31944444445</v></c>
+<c r="D3"><f>_xlfn.XLOOKUP("007",A:A,B:B)</f><v>10</v></c></row>
+<row r="4"><c r="D4"><f>C2+1</f><v>46385</v></c><c r="E4"><f>B2*2</f></c><c r="F4" s="1"/></row></sheetData>"""
+
+
+def _book(rig, name="plant.xlsx", sheets=(("Plant", PLANT), ("Tanks", '<sheetData><row><c t="b"><v>1</v></c></row></sheetData>'))):
+    """An Excel file, as Excel lays one out."""
+    path = _path(rig, name)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("_rels/.rels", '<Relationships xmlns="x"><Relationship Id="rId1" Type="%s/officeDocument" Target="xl/workbook.xml"/></Relationships>' % LINKS)
+        z.writestr("xl/workbook.xml", '<workbook xmlns="%s" xmlns:r="%s"><sheets>%s</sheets></workbook>' % (
+            MAIN, LINKS, "".join('<sheet name="%s" sheetId="%d" r:id="s%d"/>' % (n, i + 1, i) for i, (n, _) in enumerate(sheets))))
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="x">%s%s</Relationships>' % (
+            "".join('<Relationship Id="%s" Type="%s/%s" Target="%s.xml"/>' % (k, LINKS, k, k) for k in ("sharedStrings", "styles")),
+            "".join('<Relationship Id="s%d" Type="%s/worksheet" Target="/xl/worksheets/s%d.xml"/>' % (i, LINKS, i) for i in range(len(sheets)))))
+        z.writestr("xl/sharedStrings.xml", '<sst xmlns="%s"><si><t>pump</t></si><si><t>flow</t></si><si><t>day</t></si><si><t>007</t></si></sst>' % MAIN)
+        z.writestr("xl/styles.xml", '<styleSheet xmlns="%s"><numFmts><numFmt numFmtId="170" formatCode="yyyy\\-mm\\-dd\\ hh:mm"/></numFmts>'
+                   '<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="170"/></cellXfs></styleSheet>' % MAIN)
+        for i, (_, xml) in enumerate(sheets):
+            z.writestr("xl/worksheets/s%d.xml" % i, '<worksheet xmlns="%s">%s</worksheet>' % (MAIN, xml))
+    return path
+
+
+def _look(rig, path):
+    """The window up on an Excel file, its card over it."""
+    rig.probe("(%s.open(''), 1)" % S)
+    rig.ipc("spreadsheet", "file", path)
+    rig.wait_for(lambda: rig.probe(PANE + " !== null"), 10, what="the pane")
+    rig.wait_probe("[%s.path, %s.loading, %s.excel, Spreadsheet.notice]" % (S, S, S), [path, False, True, True], 10)
+    rig.wait_probe(_named("excelNotice") + ".visible", True, 5)
+    rig.settle(0.8)
+
+
+def _press(rig, name):
+    """A click on one of the pane's keys, by its objectName."""
+    win = [w for w in rig.windows() if w["title"] == "Heat balance"][0]
+    at = rig.probe("(i => { const p = i.mapToItem(null, i.width / 2, i.height / 2); return [p.x, p.y, i.visible]; })(%s)" % _named(name))
+    assert at[2], name + " is not there"
+    rig.click(round(win["rect"][0] + at[0]), round(win["rect"][1] + at[1]))
+
+
+def check_an_excel_file_is_only_looked_at(rig):
+    """It shows what Excel saved, a card says it is read only, and nothing
+    typed, cleared, pasted or saved changes it; its other sheet can be
+    turned to; it comes back after a restart without the card."""
+    mark = rig.mark()
+    path = _book(rig)
+    was = _read(rig, "plant.xlsx")
+    try:
+        _look(rig, path)
+        assert _shown(rig, [0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [2, 0], [2, 2], [2, 3], [3, 3], [3, 4]) == [
+            "pump", "007", "10", "2026-12-28", "30.5", "P2", "2026-12-28 07:40", "10", "46385", "20"]
+        assert rig.probe("[%s.formulas, %s.fixed, %s.isFixed(1, 3), %s.isFixed(2, 3), %s.widthOf(0), %s.widthOf(2), %s.sheets]" % ((S,) * 7)) == [
+            4, 2, False, True, 25, 18, ["Plant", "Tanks"]]
+        assert "READ ONLY" in _status(rig)
+        said = rig.probe(_named("excelNoticeText") + ".text")
+        assert "not change it" in said and "2 formulas of 4" in said and "LibreOffice" in said, said
+        rig.shot("excel-card")
+        # nothing typed gets through the card, and Enter puts it away
+        # (sway gives a window the keys once it was clicked: on its words)
+        _press(rig, "excelNoticeText")
+        rig.wait_probe(_named("excelCard") + ".activeFocus", True, 5)
+        rig.type("x")
+        rig.key("Return")
+        rig.wait_probe("Spreadsheet.notice", False, 5)
+        # and the grid has the keyboard
+        rig.key("Down")
+        rig.wait_probe("[%s.row, %s.said]" % (PANE, PANE), [1, ""], 5)
+        _keys(rig)
+        rig.type("x")
+        rig.key("Delete")
+        rig.key("ctrl+v")
+        rig.key("ctrl+s")
+        rig.settle(0.5)
+        assert rig.probe("[%s.editing, %s.dirty, %s.raw(0, 0), FilePicker.open]" % (PANE, S, S)) == [False, False, "pump", False]
+        assert "EDIT A COPY" in rig.probe(PANE + ".said")
+        assert rig.probe("[%s.put(0, 0, 'x'), %s.save(), %s.saveAs(%s), %s.insertRows(0, 1), %s.exportTo('/nowhere')]" % (
+            S, S, S, json.dumps(path), S, S)) == [False] * 5
+        rig.shot("excel-look")
+        # the other sheet, and over a restart
+        rig.probe("(Spreadsheet.turnTo(1), 1)")
+        rig.wait_probe("[%s.loading, %s.sheetAt, %s.shown(0, 0)]" % (S, S, S), [False, 1, "TRUE"], 5)
+        assert rig.probe("[Spreadsheet.notice, %s.visible]" % _named("spreadsheetSheets")) == [False, True]
+        rig.probe("(c => { %s.open(''); Spreadsheet.resume(c); return 1; })(JSON.parse(JSON.stringify(Spreadsheet.carried())))" % S)
+        rig.wait_probe("[%s.path, %s.loading, %s.sheetAt, Spreadsheet.notice]" % (S, S, S), [path, False, 1, False], 5)
+        assert _read(rig, "plant.xlsx") == was, "the Excel file was written to"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)
+
+
+def check_an_excel_file_is_changed_as_a_copy(rig):
+    """EDIT A COPY makes an unsaved sheet of no file: the formulas that can
+    be worked out go on, the others are their values. It saves as CSV, never
+    under an Excel file's name, and the Excel file is as it was."""
+    path = _book(rig)
+    was = _read(rig, "plant.xlsx")
+    try:
+        _look(rig, path)
+        _press(rig, "excelCopy")
+        rig.wait_probe("[%s.path, %s.excel, %s.dirty, Spreadsheet.notice, Spreadsheet.copyName]" % (S, S, S), ["", False, True, False, "plant Plant"], 5)
+        rig.shot("excel-copy")
+        _put(rig, [[1, 1, "100"]])
+        rig.wait_for(lambda: _shown(rig, [1, 3], [2, 3], [3, 3], [3, 4]) == ["120.5", "10", "46385", "200"], 5, what="the formulas worked out")
+        assert rig.probe("%s.raw(2, 3)" % S) == "10"
+        assert rig.probe("%s.saveAs(%s)" % (S, json.dumps(path))) is False
+        rig.probe("(%s.saveAs(%s), 1)" % (S, json.dumps(_path(rig, "copy.csv"))))
+        assert _read(rig, "copy.csv").decode().split("\n")[1] == "'007,100,2026-12-28,=SUM(B2:B3),", _read(rig, "copy.csv")
+        assert _read(rig, "plant.xlsx") == was, "the Excel file was written to"
+    finally:
+        _shut(rig)
+
+
+def check_an_office_program_opens_an_excel_file(rig):
+    """The card's key starts LibreOffice, when it is here, on the file."""
+    path = _book(rig, "a b.xlsx")
+    note = _path(rig, "heat-opened")
+    try:
+        _look(rig, path)
+        _press(rig, "excelOffice")
+        rig.wait_for(lambda: os.path.exists(note) and _read(rig, "heat-opened").decode() == path, 10, what="the office program started on it")
+        assert rig.probe("[Spreadsheet.notice, %s.path]" % S) == [False, path]
+    finally:
+        _shut(rig)
+
+
+def check_a_bad_excel_file_is_said_to_be_one(rig):
+    """One that is no Excel file inside, is cut short, has a password or is
+    the old kind is not shown, not written over, and the card says why."""
+    whole = open(_book(rig), "rb").read()
+    word = _path(rig, "word.xlsx")
+    with zipfile.ZipFile(word, "w") as z:
+        z.writestr("_rels/.rels", '<Relationships xmlns="x"><Relationship Id="a" Type="%s/officeDocument" Target="word/document.xml"/></Relationships>' % LINKS)
+        z.writestr("word/document.xml", "<document/>")
+    ole = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+    try:
+        for name, data, why in (("word.xlsx", None, "not an Excel file"), ("cut.xlsx", whole[:900], "can't be unpacked"),
+                                ("old.xls", ole + b"\0" * 900, "(.xls)"), ("locked.xlsx", ole + "EncryptedPackage".encode("utf-16le"), "password")):
+            path = _write(rig, name, data) if data else word
+            _look(rig, path)
+            said = rig.probe("[%s.fault, %s.text, %s.locked, %s !== null, %s.save()]" % (S, _named("excelNoticeText"), S, _named("excelCopy"), S))
+            assert why in said[0] and why in said[1] and said[2:] == [True, False, False], (name, said)
+    finally:
+        _shut(rig)
+
+
+def check_a_sheet_goes_into_a_new_excel_file(rig):
+    """EXPORT writes one that has the values, the formulas and how the
+    numbers were typed; never over a file that is there; and it is read here
+    as it was."""
+    out = _path(rig, "out.xlsx")
+    if os.path.exists(out):
+        os.remove(out)
+    try:
+        _open(rig)
+        _put(rig, [[1, 3, "=sum(B2:B4;1)"], [2, 3, '=CONCAT(A2,"<&>")'], [3, 3, "=nope("], [4, 0, "007"], [4, 1, "1.50"], [4, 2, "'=x"], [4, 3, "8%"]])
+        rig.probe("(%s.exportTo(%s), 1)" % (S, json.dumps(out)))
+        rig.wait_probe("%s.exporting" % S, False, 10)
+        with zipfile.ZipFile(out) as z:
+            assert z.testzip() is None
+            sheet = ElementTree.fromstring(z.read("xl/worksheets/sheet1.xml"))
+        cells = {c.get("r"): c for c in sheet.iter("{%s}c" % MAIN)}
+        text = lambda at, tag: cells[at].findtext(".//{%s}%s" % (MAIN, tag))  # noqa: E731
+        assert (text("D2", "f"), text("D2", "v")) == ("SUM(B2:B4,1)", "61")
+        assert (text("D3", "f"), text("D3", "v")) == ('_xlfn.CONCAT(A2,"<&>")', "P1<&>")
+        assert (text("D4", "f"), text("D4", "t")) == (None, "=nope("), "a formula Excel can't read would damage the file"
+        assert (text("A5", "v"), text("B5", "v"), text("C5", "t"), text("D5", "v")) == ("7", "1.5", "=x", "0.08")
+        assert cells["C2"].get("t") == "b" and all(cells[c].get("s") for c in ("A5", "B5", "D5"))
+        with open(out, "rb") as f:
+            was = f.read()
+        assert rig.probe("%s.exportTo(%s)" % (S, json.dumps(out))) is False
+        with open(out, "rb") as f:
+            assert f.read() == was, "the Excel file was written over"
+        assert rig.probe("%s.path" % S) == _path(rig), "the sheet went over to the Excel file"
+        rig.probe("(%s.revert(), 1)" % S)
+        rig.wait_probe("[%s.loading, %s.dirty]" % (S, S), [False, False], 5)
+        _look(rig, out)
+        assert _shown(rig, [1, 3], [2, 3], [3, 3], [4, 2]) == ["61", "P1<&>", "=nope(", "=x"]
+        assert rig.probe("%s.fixed" % S) == 0
+    finally:
         _shut(rig)

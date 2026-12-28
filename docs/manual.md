@@ -351,7 +351,8 @@ The package bundles the plugin, and points the shell at Hack Nerd Font,
 DejaVu Sans (for symbols Hack lacks), STIX Two Math (the graphing calculator's) and Material Symbols Sharp from nixpkgs, so you don't need any
 fonts installed.
 It also brings `brightnessctl`, `wl-copy`, `notify-send`, `bc` (the
-calculator's sums), libvterm (the terminal tray's screen) and KDE's
+calculator's sums), libvterm (the terminal tray's screen), libzip (the
+spreadsheet's Excel files) and KDE's
 KSyntaxHighlighting (the text editor's syntax colours) for the shell to run, and for the tool rack `cliphist`,
 `hyprpicker`, `ffmpeg` and Qt Multimedia (TRIM VIDEO and the sound trimmer) and `tesseract` with English (a `tesseract` earlier on your
 `PATH` wins, for other languages). Something still has to record the
@@ -387,7 +388,7 @@ commands (`updates.*` are NixOS's by default).
 ### Other distributions
 
 You need Quickshell 0.3 or newer, Qt 6.5 or newer (with its Wayland client
-module), PipeWire, libxkbcommon, wayland, libvterm 0.3 and KDE's
+module), PipeWire, libxkbcommon, wayland, libvterm 0.3, libzip and KDE's
 KSyntaxHighlighting 6 (`syntax-highlighting` on Arch, `libkf6syntaxhighlighting-dev`
 on Debian; all with their development headers), wayland-scanner, CMake, Ninja, pkg-config, and the
 [Material Symbols Sharp](https://github.com/google/material-design-icons/tree/master/variablefont)
@@ -2863,7 +2864,7 @@ either way. A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
 **Open with…** lists the shell's own first: its PDF reader for a PDF
 ([Records room](#records-room-the-pdf-reader)), its editor (when it is on)
 and, for a Markdown file, [Document
-control](#document-control-markdown-reader), for a CSV or TSV file [Heat
+control](#document-control-markdown-reader), for a CSV, TSV or Excel file [Heat
 balance](#heat-balance-spreadsheet). Then come the applications that
 say they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
@@ -4482,8 +4483,8 @@ DOCUMENT CONTROL. Without a running shell, nothing opens.
 HEAT BALANCE (SPREADSHEET on the apparatus rack, `:sheet` in the launcher)
 is a basic spreadsheet. A sheet is a CSV or TSV file and nothing else: what
 is in the file is what was typed in the cells, a formula as the formula.
-There is one sheet to a file, and no colours, number formats, charts or
-Excel files (save those as CSV first).
+There is one sheet to a file, and no colours, number formats or charts.
+An [Excel file](#excel-files) can be looked at and copied from, not changed.
 
 Open one with the path line (Enter), the key beside it, or **Open with** in
 the file manager; NEW starts an empty one, and its first SAVE asks where.
@@ -4555,6 +4556,35 @@ window was shut or, with the window open, after a restart of the shell. A
 file changed by another program is read again; with changes of your own
 here the header says so, and SAVE asks for a second press before it writes
 over it.
+
+### Excel files
+
+An `.xlsx`, `.xlsm`, `.xltx` or `.xltm` file opens **read only**, and a card
+says so each time one is opened. Heat balance can't keep all that such a
+file holds (colours, charts, macros, its other sheets), so it never writes
+to one. The card, and the keys in the header after it, give the ways on:
+
+- **OPEN IN LIBREOFFICE** starts that on the file, to change the file
+  itself. Without LibreOffice the key is for ONLYOFFICE, WPS or Gnumeric,
+  and names the one it found; with none of them there is no key.
+- **EDIT A COPY** makes a new sheet of the one on show. It is saved as CSV,
+  or exported (below). The Excel file stays as it is.
+- **JUST LOOK** (Enter, Escape) puts the card away.
+
+A file with several sheets has a box to pick one, left of the cell's name.
+What is shown is what Excel last saved. Dates are shown as `2026-12-28 07:40`
+and are text in a copy. A formula that would not come to the same here (a
+function that is not below, another sheet, a sum on dates) is not drawn as
+one; the foot says so when it is picked, and in a copy it is the value Excel
+saved. In a file whose program saved no values the formulas are worked out
+here. Files over 32 MiB, wider than 1,024 columns, with a password, or of
+the old `.xls` or the binary `.xlsb` kind are not read.
+
+The **export** key (before undo) puts the sheet in a new Excel file: values,
+formulas, the columns' widths, and numbers as they were typed (`1.50`,
+`007`, `$1,200`, `8%`). It is never written over a file that is there, and
+the sheet here stays the CSV it was. A formula Excel would not take goes in
+as text.
 
 ## Procedures (text editor)
 
@@ -8326,7 +8356,7 @@ awkward at:
 | `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |
 | `AppCatalogue` | The launcher's search over the desktop entries: what each is searched by (name, generic name, keywords, id, comment), read once and again only when the entry changes, ranked word by word with the launches counted; a scan that brings many entries in is put in order once. |
 | `LauncherModel` | The launcher's rows: the sums and conversions QML works out, the apps from the catalogue, then windows, files and the web, changed in place a keystroke at a time (rows moved, put in, taken out) so the list keeps its delegates. |
-| `CellSheet` | A spreadsheet: its cells, their formulas worked out a slice at a time, undo, and the CSV file it is of, read on a worker thread. |
+| `CellSheet` | A spreadsheet: its cells, their formulas worked out a slice at a time, undo, and the CSV file it is of, read on a worker thread; an Excel file to look at, and to export to. |
 | `CellGrid` | A `CellSheet`'s cells in view, with the column letters, the row numbers and what is picked, drawn as one picture. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |

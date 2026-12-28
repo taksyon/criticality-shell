@@ -81,6 +81,9 @@ struct FormulaCell
     Value value;
     State state = Stale;
     bool wanted = false; // asked for, and not begun
+    // an Excel file's, which would come to something else here than it did
+    // there: `value` is the one the file has, and stays
+    bool fixed = false;
 };
 struct Cell
 {
@@ -117,5 +120,15 @@ QString moved(const QString &formula, int rows, int columns);
 // below 0, taken out from there: its references follow their cells, and
 // one whose cells are gone is #REF!.
 QString shifted(const QString &formula, bool rows, int at, int n);
+
+// What to type in a cell for it to hold this value: a text that reads as a
+// number, a formula or TRUE gets a ' before it.
+QString typed(const Value &v);
+
+// A formula as an Excel file has it, without the =; null when Excel would
+// not take it (and call the whole file damaged). And the other way round:
+// the prefixes such a file puts before newer functions' names taken off.
+QString toExcel(const QString &formula);
+QString fromExcel(const QString &text);
 
 } // namespace criticality::cells

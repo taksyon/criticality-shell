@@ -21,9 +21,10 @@ Item {
     id: root
 
     readonly property var sheet: Spreadsheet.sheet
-    readonly property bool able: !sheet.locked && !sheet.loading
+    // (an Excel file is only looked at)
+    readonly property bool able: !sheet.locked && !sheet.loading && !sheet.excel
     readonly property bool bad: sheet.fault !== ""
-    readonly property color lamp: bad ? Colours.accent : sheet.dirty || sheet.outside ? Colours.hazard : Colours.coolant
+    readonly property color lamp: bad ? Colours.accent : sheet.excel || sheet.dirty || sheet.outside ? Colours.hazard : Colours.coolant
 
     // ---- what is picked: a cell, and the block from it to another ----
     property int row: 0
@@ -90,6 +91,8 @@ Item {
     property var pointed: null
 
     function begin(text: var, field: Item): void {
+        if (sheet.excel && !sheet.loading)
+            say("an Excel file is only looked at here: EDIT A COPY makes a sheet of it to change");
         if (!able || editing)
             return;
         const was = sheet.raw(row, column);
@@ -398,14 +401,16 @@ Item {
         }
     }
 
-    // the file the picked cell is of: another one starts at its top
-    property string of: Spreadsheet.path
+    // the file the picked cell is of (and its sheet): another one starts
+    // at its top
+    readonly property string now: sheet.path + "\n" + sheet.sheetAt
+    property string of: now
     Connections {
         target: root.sheet
 
         function onOpened(): void {
-            if (root.of !== root.sheet.path) {
-                root.of = root.sheet.path;
+            if (root.of !== root.now) {
+                root.of = root.now;
                 root.editing = false;
                 root.pick(0, 0, false);
             }
@@ -415,13 +420,16 @@ Item {
             root.pickBlock(r0, c0, r1, c1);
         }
         function onRefused(why: string): void {
-            root.said = why;
-            Sounds.play("toast-error");
-            quiet.restart();
+            root.say(why);
         }
     }
     // why something was not done, at the foot a while
     property string said: ""
+    function say(why: string): void {
+        said = why;
+        Sounds.play("toast-error");
+        quiet.restart();
+    }
     Timer {
         id: quiet
 
@@ -466,7 +474,7 @@ Item {
             Txt {
                 width: parent.width
                 elide: Text.ElideRight
-                text: Spreadsheet.name !== "" ? Spreadsheet.name : "HEAT BALANCE"
+                text: Spreadsheet.name || Spreadsheet.copyName || "HEAT BALANCE"
                 color: Colours.bright
                 font.pixelSize: Tokens.font.large
                 font.weight: Font.Bold
@@ -478,7 +486,7 @@ Item {
                 elide: Text.ElideRight
                 text: {
                     const s = root.sheet;
-                    return ["HEAT BALANCE", s.loading ? "READING" : root.bad ? s.fault.toUpperCase() : s.warned ? "CHANGED ON DISK: SAVE AGAIN TO WRITE OVER IT" : Spreadsheet.refused !== "" ? "UNSAVED: SAVE OR REVERT FIRST" : s.outside ? "UNSAVED, AND CHANGED ON DISK" : s.dirty ? "UNSAVED" : Spreadsheet.path === "" ? "NEW SHEET" : s.missing ? "NEW FILE" : "ON FILE"].join("  ·  ");
+                    return ["HEAT BALANCE", s.loading ? "READING" : root.bad ? s.fault.toUpperCase() : s.excel ? "EXCEL FILE: READ ONLY" : s.warned ? "CHANGED ON DISK: SAVE AGAIN TO WRITE OVER IT" : Spreadsheet.refused !== "" ? "UNSAVED: SAVE OR REVERT FIRST" : s.outside ? "UNSAVED, AND CHANGED ON DISK" : s.dirty ? "UNSAVED" : Spreadsheet.path === "" ? "NEW SHEET" : s.missing ? "NEW FILE" : "ON FILE"].join("  ·  ");
                 }
                 label: true
                 color: root.lamp
@@ -492,8 +500,21 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Tokens.t(6)
 
+            // (their icons say it where there is no room for the words)
+            readonly property bool narrow: header.width < Tokens.t(860)
+
+            SetToolButton {
+                objectName: "spreadsheetExport"
+                visible: !root.sheet.excel
+                enabled: root.able && !root.sheet.exporting && root.sheet.usedRows > 0
+                glyph: "output"
+                tip: "Export to a new Excel file"
+                onClicked: if (root.take(0, 0))
+                    Spreadsheet.exportExcel()
+            }
             SetToolButton {
                 objectName: "spreadsheetUndo"
+                visible: !root.sheet.excel
                 enabled: root.sheet.canUndo
                 glyph: "undo"
                 tip: "Undo  Ctrl+Z"
@@ -501,10 +522,28 @@ Item {
             }
             SetToolButton {
                 objectName: "spreadsheetRedo"
+                visible: !root.sheet.excel
                 enabled: root.sheet.canRedo
                 glyph: "redo"
                 tip: "Do it again  Ctrl+Y"
                 onClicked: root.step(false)
+            }
+            SetButton {
+                objectName: "spreadsheetCopy"
+                visible: root.sheet.excel && !root.bad
+                enabled: !root.sheet.loading
+                glyph: "edit_document"
+                text: keys.narrow ? "" : "EDIT A COPY"
+                tip: "A new sheet of what is here, to change and save as CSV"
+                onClicked: Spreadsheet.editCopy()
+            }
+            SetButton {
+                objectName: "spreadsheetOffice"
+                visible: root.sheet.excel && Spreadsheet.office !== null
+                glyph: "open_in_new"
+                text: keys.narrow ? "" : Spreadsheet.officeName.toUpperCase()
+                tip: "Change the Excel file itself, in " + Spreadsheet.officeName
+                onClicked: Spreadsheet.openOffice()
             }
             SetButton {
                 objectName: "spreadsheetNew"
@@ -519,6 +558,7 @@ Item {
             }
             SetButton {
                 objectName: "spreadsheetRevert"
+                visible: !root.sheet.excel
                 enabled: root.sheet.dirty || root.sheet.outside
                 glyph: "settings_backup_restore"
                 text: "REVERT"
@@ -531,6 +571,7 @@ Item {
             }
             SetButton {
                 objectName: "spreadsheetSave"
+                visible: !root.sheet.excel
                 enabled: root.able && (root.sheet.dirty || root.editing)
                 glyph: "save"
                 text: "SAVE"
@@ -550,7 +591,7 @@ Item {
         y: header.y + header.height + Tokens.t(12)
         width: header.width - browse.width - Tokens.t(6)
         value: Spreadsheet.path
-        hint: "Path to a CSV or TSV file (Enter opens it)"
+        hint: "Path to a CSV, TSV or Excel file (Enter opens it)"
         // (Enter alone opens, as in the document reader)
         onAccepted: {
             Spreadsheet.show(text);
@@ -572,10 +613,30 @@ Item {
                 caller: "spreadsheet",
                 title: "Open a sheet",
                 path: Spreadsheet.path,
-                kinds: Spreadsheet.kinds,
-                kindsName: "Separated values"
+                kinds: Spreadsheet.kinds.concat(Spreadsheet.excelKinds),
+                kindsName: "Sheets"
             })
         onGot: answer => Spreadsheet.show(answer.path)
+    }
+
+    // ---- which sheet of an Excel file --------------------------------
+    SetCombo {
+        id: leaf
+
+        objectName: "spreadsheetSheets"
+        visible: root.sheet.sheets.length > 1
+        x: header.x
+        y: where.y + where.height + Tokens.t(6)
+        width: visible ? Math.min(Tokens.t(190), header.width / 4) : 0
+        options: root.sheet.sheets.map((name, i) => ({
+                    v: i,
+                    l: name
+                }))
+        value: root.sheet.sheetAt
+        onPicked: at => {
+            Spreadsheet.turnTo(at);
+            root.takeKeys();
+        }
     }
 
     // ---- the picked cell ---------------------------------------------
@@ -585,7 +646,7 @@ Item {
         readonly property string here: root.sheet.cellName(root.firstRow, root.firstColumn) + (root.firstRow === root.lastRow && root.firstColumn === root.lastColumn ? "" : ":" + root.sheet.cellName(root.lastRow, root.lastColumn))
 
         objectName: "spreadsheetPlace"
-        x: header.x
+        x: header.x + (leaf.visible ? leaf.width + Tokens.t(6) : 0)
         y: where.y + where.height + Tokens.t(6)
         width: Tokens.t(120)
         scratch: true
@@ -610,7 +671,7 @@ Item {
         objectName: "spreadsheetBar"
         x: place.x + place.width + Tokens.t(6)
         y: place.y
-        width: header.width - place.width - Tokens.t(6)
+        width: header.x + header.width - x
         scratch: true
         enabled: root.able
         font.family: Tokens.font.fixed
@@ -877,6 +938,12 @@ Item {
         pane: root
     }
 
+    ExcelNotice {
+        anchors.fill: parent
+        z: 1
+        pane: root
+    }
+
     // ---- foot --------------------------------------------------------
     Item {
         id: foot
@@ -894,7 +961,7 @@ Item {
             objectName: "spreadsheetNote"
             width: Math.max(0, parent.width - total.width - Tokens.t(16))
             elide: Text.ElideRight
-            text: root.said !== "" ? "NOT DONE: " + root.said : root.sheet.working ? "Working out the formulas" : root.sheet.usedRows + " rows, " + root.sheet.usedColumns + " columns"
+            text: root.said !== "" ? "NOT DONE: " + root.said : root.sheet.working ? "Working out the formulas" : root.sheet.revision >= 0 && root.sheet.isFixed(root.row, root.column) ? "Not worked out here: this is the value Excel saved" : root.sheet.usedRows + " rows, " + root.sheet.usedColumns + " columns"
             label: true
             color: root.said !== "" ? Colours.hazard : Colours.engraving
             font.pixelSize: Tokens.font.tiny

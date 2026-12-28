@@ -5,14 +5,16 @@
 #include "cellformula.h"
 
 #include <QByteArray>
+#include <QHash>
 #include <QStringConverter>
+#include <QStringList>
 
 // The spreadsheet's files (CellSheet): comma, semicolon, tab or bar
 // separated text. How a file was written (its separator, line ends,
 // encoding, byte order mark, how many fields a line has) is found as it is
 // read and kept as it is saved, so that a cell changed is all that changes
 // in it. Only a regular file is read, up to a size, and no more cells are
-// held than kMaxSlots.
+// held than kMaxSlots. An Excel file is read by excelfile.h's readBook().
 namespace criticality::cells {
 
 constexpr qint64 kMaxBytes = 8 * 1024 * 1024;
@@ -48,8 +50,16 @@ struct FileRead
     Stamp stamp;
     bool missing = false; // no such file
     QString fault;        // why it was not read
+
+    // an Excel file, or another packed one: read, but never written to
+    bool excel = false;
+    QStringList sheets; // their names, and which of them this is
+    int sheet = 0;
+    QHash<int, qreal> widths;
+    // its formulas, and how many of them are `fixed`
+    int formulas = 0, fixed = 0;
 };
-FileRead readFile(const QString &path);
+FileRead readFile(const QString &path, int sheet = 0);
 
 // The rows in a text; false when it holds more than is kept. `separator`
 // null: found from the text.

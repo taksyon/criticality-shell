@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include "cellfile.h"
+#include "excelfile.h"
 
 #include <QFileSystemWatcher>
 #include <QHash>
@@ -32,6 +32,11 @@
 // written over it. One changed by another program is read again, unless
 // there are changes here: then `outside` says so, and the first save()
 // only `warned`s.
+//
+// An Excel file (`excel`) is only looked at: a sheet of it is shown as
+// Excel saved it, nothing in it can be changed, and neither save() nor
+// saveAs() nor exportTo() ever writes to one. detach() makes a new sheet of
+// what is shown, of no file; exportTo() puts the sheet in a new Excel file.
 class CellSheet : public QObject, private criticality::cells::Source
 {
     Q_OBJECT
@@ -47,6 +52,16 @@ class CellSheet : public QObject, private criticality::cells::Source
     Q_PROPERTY(bool outside READ outside NOTIFY fileChanged)
     Q_PROPERTY(bool warned READ warned NOTIFY fileChanged)
     Q_PROPERTY(QString separator READ separator NOTIFY fileChanged)
+    // an Excel file, read only here
+    Q_PROPERTY(bool excel READ excel NOTIFY fileChanged)
+    // the names of its sheets, and which of them this is
+    Q_PROPERTY(QStringList sheets READ sheets NOTIFY fileChanged)
+    Q_PROPERTY(int sheetAt READ sheetAt NOTIFY fileChanged)
+    // its formulas, and how many can't be worked out here as Excel did
+    Q_PROPERTY(int formulas READ formulas NOTIFY fileChanged)
+    Q_PROPERTY(int fixed READ fixed NOTIFY fileChanged)
+    // a new Excel file is being written
+    Q_PROPERTY(bool exporting READ exporting NOTIFY fileChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY revisionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY revisionChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY revisionChanged)
@@ -75,6 +90,12 @@ public:
     bool outside() const { return m_outside; }
     bool warned() const { return m_warned; }
     QString separator() const { return QString(m_manner.separator); }
+    bool excel() const { return m_excel; }
+    QStringList sheets() const { return m_sheets; }
+    int sheetAt() const { return m_sheetAt; }
+    int formulas() const { return m_formulaCount; }
+    int fixed() const { return m_fixed; }
+    bool exporting() const { return m_exporting; }
     bool dirty() const { return m_undoneTo != m_savedAt; }
     bool canUndo() const { return !m_undo.isEmpty(); }
     bool canRedo() const { return !m_redo.isEmpty(); }
@@ -86,14 +107,21 @@ public:
     int usedColumns() const { return m_usedColumns; }
 
     // ---- the file ----
-    // read a file in place of what is here ("": an empty sheet of no file)
-    Q_INVOKABLE void open(const QString &path);
+    // read a file in place of what is here ("": an empty sheet of no
+    // file); of an Excel file, one of its sheets
+    Q_INVOKABLE void open(const QString &path, int sheet = 0);
     // the same, and then what was typed in it and not saved (draft())
     Q_INVOKABLE void resume(const QString &path, const QString &draft);
     Q_INVOKABLE bool save();
     Q_INVOKABLE bool saveAs(const QString &path);
     // the file's own again, what was done here gone
     Q_INVOKABLE void revert();
+    // an Excel file's sheet made a new one, to be changed and saved
+    // elsewhere: `fixed` formulas become the values they show
+    Q_INVOKABLE bool detach();
+    // The sheet into a new Excel file, on a worker thread: `exported` says
+    // when. Not over a file that is there.
+    Q_INVOKABLE bool exportTo(const QString &path);
     // the sheet as text, for keeping; null when over `most` characters
     Q_INVOKABLE QVariant draft(int most) const;
 
@@ -102,6 +130,8 @@ public:
     Q_INVOKABLE QString shown(int row, int column);
     Q_INVOKABLE Look look(int row, int column);
     Q_INVOKABLE bool isFormula(int row, int column) const;
+    // a formula that shows what Excel saved, not worked out here
+    Q_INVOKABLE bool isFixed(int row, int column) const;
     Q_INVOKABLE bool put(int row, int column, const QString &text);
     Q_INVOKABLE bool clear(int r0, int c0, int r1, int c1);
     // the first row's (or column's) cells through the rest of the block
@@ -152,6 +182,8 @@ Q_SIGNALS:
     void went(int r0, int c0, int r1, int c1);
     // something asked for was not done, and why
     void refused(const QString &why);
+    // a new Excel file was written, or why not
+    void exported(const QString &path, const QString &why);
 
 private:
     using Cell = criticality::cells::Cell;
@@ -236,6 +268,9 @@ private:
     criticality::cells::Stamp m_stamp;
     QString m_fault;
     bool m_loading = false, m_missing = false, m_locked = false, m_outside = false, m_warned = false;
+    bool m_excel = false, m_exporting = false;
+    QStringList m_sheets;
+    int m_sheetAt = 0, m_formulaCount = 0, m_fixed = 0;
     int m_turn = 0;
     QString m_draft;
     bool m_hasDraft = false;

@@ -11,9 +11,9 @@ import qs.components
 import qs.modules.settings
 
 // OPEN WITH (Shift+Enter, o with vim keys): the shell's own PDF reader (for
-// a PDF), its own editor (when it is on) and, for a Markdown file, its
-// reader (Document control) or spreadsheet (Heat balance), the applications that say they open this
-// kind of file, the
+// a PDF), its own editor (when it is on), its reader for a Markdown file
+// (Document control) and its spreadsheet for a CSV or Excel file (Heat
+// balance), then the applications that say they open this kind of file, the
 // default first, then every other application. The kind comes from FileOps.describe (off the GUI
 // thread) and the applications for it from `gio mime <type>`, which reads
 // the same mimeapps.list everything else on the desktop does.
@@ -132,10 +132,10 @@ Item {
                 name: "Document control (the shell's Markdown reader)",
                 reader: true
             });
-        if (!web && !dir && /\.(csv|tsv|tab)$/i.test(path))
+        if (!web && !dir && /\.(csv|tsv|tab|xl[st][xm])$/i.test(path))
             mine.push({
                 id: "",
-                name: "Heat balance (the shell's spreadsheet)",
+                name: "Heat balance (the shell's spreadsheet" + (/\.xl..$/i.test(path) ? ", read only)" : ")"),
                 sheet: true
             });
         for (const e of mine)

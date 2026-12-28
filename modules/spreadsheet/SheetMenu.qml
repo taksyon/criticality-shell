@@ -13,7 +13,7 @@ SetMenu {
 
     required property var pane
     readonly property var sheet: pane.sheet
-    readonly property bool able: !sheet.locked && !sheet.loading
+    readonly property bool able: pane.able
     readonly property int rows: pane.lastRow - pane.firstRow + 1
     readonly property int columns: pane.lastColumn - pane.firstColumn + 1
     readonly property bool byRows: able && pane.whole !== "columns"

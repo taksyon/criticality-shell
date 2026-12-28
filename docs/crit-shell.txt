@@ -515,10 +515,11 @@ COMMANDS
                                 unsaved
     spreadsheet toggle|open|close
                                 the spreadsheet's window
-    spreadsheet file <path>     open it on a CSV or TSV file (a path,
-                                from home unless it starts with /, or a
-                                file:// URL); not while there are
-                                unsaved changes
+    spreadsheet file <path>     open it on a CSV or TSV file, or an
+                                Excel file to look at (a path, from home
+                                unless it starts with /, or a file://
+                                URL); not while there are unsaved
+                                changes
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments qrread          pick a region of the screen and read the
                                 QR code in it, onto the clipboard

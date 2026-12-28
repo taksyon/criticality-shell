@@ -71,7 +71,7 @@
 #   AppLine       what ties an app process to the core that started it: the pipe
 #                 it ends by, and the core's wait for one left from a crash
 #   CellSheet     a spreadsheet: cells, formulas, undo and its CSV file
-#                 (cellformula: the formulas; cellfile: the files)
+#                 (cellformula: the formulas; cellfile, excelfile: the files)
 #   CellGrid      its cells in view, drawn as one picture
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
@@ -162,6 +162,7 @@ qt_add_qml_module(criticality
         src/appline.h src/appline.cpp
         src/cellformula.h src/cellformula.cpp
         src/cellfile.h src/cellfile.cpp
+        src/excelfile.h src/excelfile.cpp src/excelpart.h src/excelwrite.cpp
         src/cellsheet.h src/cellsheet.cpp
         src/cellgrid.h src/cellgrid.cpp
 )
@@ -171,6 +172,8 @@ pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
+# an Excel file is a zip of XML (the spreadsheet)
+pkg_check_modules(ZIP REQUIRED IMPORTED_TARGET libzip)
 # the text editor's syntax definitions and highlighter
 find_package(KF6SyntaxHighlighting 6.0 REQUIRED)
 
@@ -200,7 +203,7 @@ target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::Network Qt6::DBus Qt6::WaylandClient
-    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM
+    PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM PkgConfig::ZIP
     KF6::SyntaxHighlighting)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)

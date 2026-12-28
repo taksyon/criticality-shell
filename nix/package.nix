@@ -17,6 +17,7 @@
   wayland-scanner,
   libxkbcommon,
   libvterm-neovim,
+  libzip,
   kdePackages,
   quickshell,
   material-symbols,
@@ -94,6 +95,8 @@ stdenv.mkDerivation (finalAttrs: {
     wayland
     # the terminal tray's screen (the pty and the drawing are the plugin's)
     libvterm-neovim
+    # the spreadsheet's Excel files (a zip of XML)
+    libzip
     # the text editor's syntax colours (KSyntaxHighlighting's definitions,
     # coloured by the plugin from the shell's scheme)
     kdePackages.syntax-highlighting

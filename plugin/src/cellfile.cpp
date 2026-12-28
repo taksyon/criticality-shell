@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "cellfile.h"
 
+#include "excelfile.h"
 #include "plainfile.h"
 
 #include <QDateTime>
@@ -148,12 +149,12 @@ bool readRows(QStringView t, QChar separator, Rows *rows, Manner *manner)
     return fields == 0 || end();
 }
 
-FileRead readFile(const QString &path)
+FileRead readFile(const QString &path, int sheet)
 {
     FileRead out;
     out.stamp = stampOf(path);
     QByteArray bytes;
-    switch (readPlainFile(path, kMaxBytes, &bytes)) {
+    switch (readPlainFile(path, kMaxBook, &bytes)) {
     case PlainRead::Missing:
         out.missing = true;
         return out;
@@ -162,6 +163,7 @@ FileRead readFile(const QString &path)
         return out;
     case PlainRead::Large:
         out.fault = QStringLiteral("too large to read here (%1 MiB at most)").arg(kMaxBytes / 1048576);
+        out.excel = bytes.startsWith("PK\x03\x04");
         return out;
     case PlainRead::Unreadable:
         out.fault = QStringLiteral("can't be read");
@@ -170,7 +172,11 @@ FileRead readFile(const QString &path)
         break;
     }
     if (bytes.startsWith("PK\x03\x04") || bytes.startsWith("\xD0\xCF\x11\xE0")) {
-        out.fault = QStringLiteral("an Excel or other packed file: save it as CSV first");
+        readBook(bytes, sheet, &out);
+        return out;
+    }
+    if (bytes.size() > kMaxBytes) {
+        out.fault = QStringLiteral("too large to read here (%1 MiB at most)").arg(kMaxBytes / 1048576);
         return out;
     }
     Manner &m = out.manner;
