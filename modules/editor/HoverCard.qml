@@ -6,6 +6,7 @@ import QtQuick.Templates as T
 import qs.config
 import qs.services
 import qs.components
+import "DocLinks.js" as DocLinks
 
 // What is under the pointer (a rest on it) or the cursor (Ctrl+I, Vim's K,
 // and F8 as it lands on a fault): the faults there first, each with its
@@ -28,6 +29,8 @@ Item {
     property string source: ""
     property string waits: ""
     property string note: ""
+    // the folder of the file (what a relative path in the words is from)
+    property string folder: ""
     // the editor's inks, for the code
     property var ink: ({})
     // [{severity (1 error .. 4 hint), message, source, code}]
@@ -173,8 +176,18 @@ Item {
                             id: say
 
                             width: parent.width
-                            text: fault.modelData.message
-                            textFormat: Text.PlainText
+                            // (a web address in it, as clippy and eslint
+                            // write, is a link)
+                            readonly property string linked: DocLinks.styled(fault.modelData.message, String(Colours.sky))
+
+                            objectName: "faultWords"
+                            text: linked || fault.modelData.message
+                            textFormat: linked !== "" ? Text.RichText : Text.PlainText
+                            onLinkActivated: link => card.followed(link)
+
+                            HoverHandler {
+                                cursorShape: say.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            }
                             wrapMode: Text.Wrap
                             verticalAlignment: Text.AlignTop
                             font.pixelSize: Tokens.font.small
@@ -210,6 +223,7 @@ Item {
                 text: card.text
                 markdown: card.markdown
                 lang: card.lang
+                folder: card.folder
                 ink: card.ink
                 onFollowed: link => card.followed(link)
             }

@@ -7,13 +7,16 @@ import qs.config
 import qs.services
 import qs.components
 import "../../components/Highlight.js" as Highlight
+import "DocLinks.js" as DocLinks
 
 // What a word is, on the hover card: Markdown laid out to be read in a
 // small place. How it is written comes on the display glass in the code's
 // face (Procedures.face, editor.font) and the text's own inks, as does
 // every block of code; the words between are set in the panel's font, their
 // code in the code's. No HTML is taken as HTML and no picture is fetched
-// (MarkdownInk); a link clicked is handed on (`followed`). It is as wide as
+// (MarkdownInk); a link clicked is handed on (`followed`). Links are those
+// of the Markdown, the web addresses in its words and its code, and the paths
+// in its words that are there, relative ones from `folder`. It is as wide as
 // its widest line would be (`wide`), for the card to size itself by.
 Column {
     id: doc
@@ -23,6 +26,8 @@ Column {
     property bool markdown: true
     // what a block that names no language is written in
     property string lang: ""
+    // the folder of the file it is about
+    property string folder: ""
     // the editor's inks (EditorPane.ink)
     property var ink: ({})
     // the widest part, each on one line
@@ -34,6 +39,12 @@ Column {
     }
 
     signal followed(string link)
+
+    // whether a link leads anywhere (EditorPane.followDoc): one a server
+    // made for an editor of its own (command:, vscode:) does not
+    function leads(link: string): bool {
+        return /^(https?|file):/i.test(link);
+    }
 
     readonly property var elements: ({
             strong: String(Colours.bright),
@@ -97,14 +108,16 @@ Column {
             onLinkActivated: link => doc.followed(link)
 
             HoverHandler {
-                cursorShape: prose.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
+                cursorShape: doc.leads(prose.hoveredLink) ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
             MarkdownInk {
                 objectName: "markdownInk"
                 document: prose.textDocument
                 colours: doc.elements
                 codeFace: Procedures.face
-                markdown: prose.part?.text ?? ""
+                paths: true
+                folder: doc.folder
+                markdown: DocLinks.coded(prose.part?.text ?? "")
             }
         }
     }
@@ -131,16 +144,22 @@ Column {
 
                 readonly property real wide: natural.implicitWidth
                 readonly property string written: glass.written
+                readonly property var cut: DocLinks.split(glass.written)
 
                 objectName: "wordCode"
                 width: parent.width
                 textFormat: Text.RichText
-                text: Highlight.html(glass.written, glass.part?.lang || doc.lang, doc.ink)
+                text: DocLinks.join(Highlight.html(cut.text, glass.part?.lang || doc.lang, doc.ink), cut.links, String(Colours.displayCoolant))
                 wrapMode: Text.Wrap
                 font.family: Procedures.face
                 font.pixelSize: Tokens.font.small
                 color: Colours.displayText
                 renderType: Zoom.renderType(words)
+                onLinkActivated: link => doc.followed(link)
+
+                HoverHandler {
+                    cursorShape: doc.leads(words.hoveredLink) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                }
             }
             Txt {
                 id: natural

@@ -1263,6 +1263,7 @@ FocusScope {
         hoverPoint = Qt.point(p.x, p.y);
         card.faults = hoverFaults.map(i => b.faults[i]).filter(d => !!d);
         card.lang = b.doc.languageId;
+        card.folder = Procedures.dirOf(b.path);
         card.markdown = answer?.markdown ?? false;
         card.source = answer?.source ?? "";
         card.waits = answer?.waits ?? "";
@@ -1346,19 +1347,29 @@ FocusScope {
         card.faults = faults.map(i => b.faults[i]).filter(d => !!d);
     }
     // a link of the card's clicked: a web page in the browser, a place in
-    // a file in the editor (jdtls names one so); anything else is a
-    // server's own and leads nowhere
+    // a file in the editor (jdtls names one so), a folder in the tree;
+    // anything else is a server's own and leads nowhere. Nothing is run for
+    // one: a file is read into a tab, never handed to an application.
     function followDoc(link: string): void {
         if (/^https?:\/\//i.test(link)) {
             closeHover();
             Qt.openUrlExternally(link);
             return;
         }
-        const m = /^file:\/\/(\/[^#]*)(?:#L?(\d+))?/.exec(link);
-        if (m) {
-            closeHover();
-            jump(decodeURIComponent(m[1]), Math.max(0, parseInt(m[2] ?? "1") - 1), 0);
+        const m = /^file:\/\/(\/[^#?]*)(?:#L?(\d+))?/i.exec(link);
+        if (!m)
+            return;
+        let path = m[1];
+        try {
+            path = decodeURIComponent(path);
+        } catch (e) {
+            // (a % that is only a %: as it is written)
         }
+        closeHover();
+        if (CodeFiles.probe(path).dir)
+            Procedures.open(path, -1, 0);
+        else
+            jump(path, Math.max(0, parseInt(m[2] ?? "1") - 1), 0);
     }
     function closeHover(): void {
         hoverBuffer?.assist.cancelHover();

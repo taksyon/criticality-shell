@@ -602,6 +602,99 @@ def check_hover_by_pointer_and_keys(rig):
         _close(rig, "rust")
 
 
+LINK_AT = """(function() {
+    const c = %s;
+    let hit = null;
+    const walk = it => {
+        if (hit || !it || it.visible === false) return;
+        if (it.linkAt)
+            for (let y = 2; y < it.height && !hit; y += 4)
+                for (let x = 1; x < it.width && !hit; x += 4)
+                    if (it.linkAt(x, y) === %s) { const p = it.mapToItem(null, x + 3, y + 2); hit = [p.x, p.y]; }
+        const kids = it.children || [];
+        for (let i = 0; i < kids.length; i++) walk(kids[i]);
+    };
+    walk(c);
+    return hit;
+})()"""
+
+
+def check_links_on_the_card(rig):
+    """A click on a link: a web address opens in the browser, from the words,
+    from code and from a fault's words alike; a file that is there opens in a
+    tab, at its line, relative or whole, and its folder starts nothing; a
+    folder is gone to. A server's own commands, a mail address and a program
+    are never run."""
+    folder = os.path.join(rig.home, "links")
+    os.makedirs(os.path.join(folder, "sub"), exist_ok=True)
+    os.makedirs(os.path.join(folder, ".git"), exist_ok=True)
+    path, other, tool = (os.path.join(folder, n) for n in ("a.py", "sub/b.py", "sub/run.sh"))
+    ran = os.path.join(folder, "ran")
+    for f, t in ((path, "import os\nprint(os)\n"), (other, "1\n2\n3\n4\n"), (tool, "#!/bin/sh\ntouch %s\n" % ran)):
+        with open(f, "w") as out:
+            out.write(t)
+    os.chmod(tool, 0o755)
+    words = "\n".join([
+        "```python",
+        "see(https://code.example/z?a=1&b=2)  # https://code.example/y.",
+        "```",
+        "A [web](https://web.example/x) page, `https://ticks.example/k` and https://bare.example/y. Then [file](file://%s#L3)," % other,
+        "[rel](sub/b.py#L2), sub/b.py:4 and [tool](file://%s)." % tool,
+        "[run](command:foo?x), [mail](mailto:a@b.example), [vs](vscode://file/x), [folder](file://%s/sub)." % folder,
+    ])
+    fault = "too many <args> & more\nsee https://fault.example/lints#many for why"
+    show = "(p => { const b = p.buffers.find(x => x.path === %s); p.select(p.buffers.indexOf(b)); p.closeHover(); p.hoverBuffer = b; p.hoverPos = 8; p.hoverKeyed = true; p.present(b, 8, {text: %s, markdown: true, source: '', waits: ''}); p.hoverCard.faults = [{severity: 2, message: %s, source: 'lint', code: 'x'}]; return true; })(%s)" % (
+        _js(path), _js(words), _js(fault), PANE)
+    rig.write_config({"editor": {"lsp": False}})
+    mark = rig.mark()
+    try:
+        rig.ipc("editor", "open", path)
+        rig.wait_probe("(%s?.doc.path ?? '') === %s && Procedures.windowOpen" % (BUF, _js(path)), True, 15)
+        rig.settle(1)
+        rect = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+        rig.click(rect[0] + rect[2] // 2, rect[1] + rect[3] * 3 // 4)
+
+        def click(link):
+            rig.probe(show)
+            at = rig.wait_for(lambda: rig.probe(LINK_AT % (CARD, _js(link))), 5, what="the link " + link)
+            rig.settle(0.2)
+            at = rig.probe(LINK_AT % (CARD, _js(link)))
+            before = len(rig.stub_calls())
+            rig.click(rect[0] + at[0], rect[1] + at[1])
+            return before
+
+        said = rig.probe(show) and rig.wait_for(lambda: rig.probe("root.find(%s, 'objectName', 'faultWords')?.linked" % CARD), 3, what="the fault's words")
+        assert "&lt;args&gt; &amp; more" in said, said
+        if os.environ.get("RIG_KEEP_SHOTS") == "1":
+            rig.settle(0.5)
+            rig.shot("hover-links")
+        for url in ("https://web.example/x", "https://ticks.example/k", "https://bare.example/y", "https://code.example/z?a=1&b=2", "https://code.example/y", "https://fault.example/lints#many"):
+            n = click(url)
+            rig.wait_for(lambda: len(rig.stub_calls()) > n, 5, what=url + " opened")
+            got = rig.stub_calls()[n:]
+            assert [(c["cmd"], c["args"]) for c in got] == [("xdg-open", [url])], got
+            rig.wait_for(lambda: rig.probe(LOOK) is None, 3, what="the card gone")
+        for link, line in (("file://%s#L3" % other, 2), ("file://%s#L2" % other, 1), ("file://%s#L4" % other, 3)):
+            n = click(link)
+            rig.wait_probe("[%s.path, %s.line]" % (BUF, BUF), [other, line], 5)
+            assert rig.stub_calls()[n:] == []
+        # a program is read into a tab, not run
+        n = click("file://" + tool)
+        rig.wait_probe(BUF + ".path", tool, 5)
+        for link in ("command:foo?x", "mailto:a@b.example", "vscode://file/x"):
+            n = click(link)
+            rig.settle(0.5)
+            assert rig.probe(LOOK) is not None and rig.probe(BUF + ".path") == path, "%s did something" % link
+            assert rig.stub_calls()[n:] == [], rig.stub_calls()[n:]
+        n = click("file://%s/sub" % folder)
+        rig.wait_probe("Procedures.root", folder + "/sub", 5)
+        assert rig.stub_calls()[n:] == [] and not os.path.exists(ran), "a link ran something"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(p => { p.closeHover(); while (p.buffers.length) p.closeBuffer(0, true); p.treeShown = false; return true; })(%s)" % PANE)
+        rig.write_config({"editor": {"lsp": True}})
+
+
 def check_hover_card_fits_a_small_window(rig):
     """In a small window, at text scale 1 and 1.2: the card is within the
     page, clear of the line it is about, its bar in its right margin. A link

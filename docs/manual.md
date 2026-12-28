@@ -4543,9 +4543,15 @@ reading the project or slow to answer is waited for, and its answer comes
 onto the card; what is known without it shows meanwhile.
 
 The card never takes the keys. Move the pointer onto it to keep it and
-scroll it; Ctrl+I or `K` again turns a page of a long one. A link to the web
-opens in the browser, one to a file in the editor. The card goes when the
-pointer leaves, when you type, when the text scrolls, or on Escape.
+scroll it; Ctrl+I or `K` again turns a page of a long one. Links are clicked:
+a web address opens in the browser, whether it is a link in the words, only
+written there, in the code or in what a fault says; a file opens in a tab at
+its line, and a path in the words is a link once it is known to be there
+(relative ones are from the file's folder); a folder becomes the project
+folder. Nothing is ever run for a link: a script opens as text, and a
+server's own commands (`command:`, `vscode:`) and mail addresses do nothing.
+The card goes when the pointer leaves, when you type, when the text scrolls,
+or on Escape.
 
 **The vty** is Fuel handling's docked terminal, in the project folder. It
 keeps running while it is down, so a build or a REPL in it carries on. Its

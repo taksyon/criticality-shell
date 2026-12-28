@@ -355,6 +355,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `CodeBuffer.qml`: One open file in the editor (EditorPane makes one per tab): the text on display glass, with the line numbers and fault marks down its gutter
 - `CompletionList.qml`: The language server's completions for the word at the cursor, on a plate under it (over it, near the bottom of the view): what kind each is, its name ...
+- `DocLinks.js`: The web addresses in what the hover card shows that is no Markdown: a block of code (a docstring sent as plain text is one) and a fault's words
 - `EditorBench.qml`: The procedures bench: the editor (EditorPane, the one there is) on a plate slid out from under the assistant plate's free edge: about two thirds of ...
 - `EditorDepot.qml`: Where the one editor lives (shell.qml loads this the first time the editor is wanted, and keeps it)
 - `EditorPane.qml`: PROCEDURES: the text editor itself (EditorDepot keeps the one there is; the window and the bench show it)
