@@ -240,6 +240,8 @@ Item {
                             Sounds.play("tick");
                             root.pane.activated();
                             if (mouse.button === Qt.RightButton) {
+                                // (the menu gives the keys back to what had them)
+                                root.pane.focusView();
                                 const p = crumb.mapToItem(root.pane.stackItem, 0, crumb.height);
                                 root.pane.win.placeMenu(pane, {
                                     name: crumb.modelData.name,
@@ -301,6 +303,7 @@ Item {
     SetField {
         id: searchField
 
+        objectName: "filesSearch"
         x: root.width - width
         width: Math.round(root.width * 0.28)
         height: parent.height

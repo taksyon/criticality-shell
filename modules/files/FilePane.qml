@@ -1001,7 +1001,10 @@ Item {
         width: parent.width - Tokens.t(2)
         height: parent.height - y - foot.height - Tokens.t(1)
         clip: true
-        focus: pane.active
+        // (no `focus: pane.active`: the search field of the pane the keys were
+        // not in makes it the active one as it is clicked, and a binding
+        // here would take the keys off the field again. Whoever makes a
+        // pane active says where in it the keys go: focusView().)
         Keys.onPressed: event => pane.keys(event)
         onActiveFocusChanged: if (activeFocus)
             pane.activated()

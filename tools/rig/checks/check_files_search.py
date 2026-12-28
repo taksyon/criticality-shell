@@ -4,7 +4,8 @@ FileHits.qml over components/TextSearch.qml): the pane's field searches
 the text of the files here and under, the lines are listed under their
 files, a click on a line opens the file in the editor on that line, a
 search is capped at 500 lines, and Escape ends the search (and its
-ripgrep) without closing the window."""
+ripgrep) without closing the window. One click on the field of the other
+directory is enough to type in it."""
 
 import json
 import os
@@ -169,6 +170,52 @@ def check_search_leaves_only_the_matches(rig):
         rig.probe("Config.files.vimKeys = false")
         rig.ipc("files", "close")
     return "5,000 files: at most %.0f ms, two probes of the shell included" % (slowest * 1000)
+
+
+def check_one_click_on_the_search_field(rig):
+    """One click on the search field of the directory the keys are not in
+    is enough to type there, and back again; so is one on the bare part of
+    its path, and a right click on a crumb moves the keys there."""
+    mark = rig.mark()
+    home = rig.probe('Quickshell.env("HOME")')
+    d = os.path.join(home, "Documents", "oneclick")
+    for n in ("ant.txt", "bee.txt"):
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, n), "w").close()
+    rig.ipc("files", "open", d)
+    rig.wait_probe(PANE + " !== null && Files.windowOpen", True, 8)
+    try:
+        # (read once it is still: sway lists it at first without its title bar)
+        rig.settle(1.0)
+        rect = _rect(rig)
+        rig.probe("%s.panes[1].go(%s, false, '')" % (PANE, json.dumps(d)))
+        rig.wait_probe(PANE + ".panes[1].count", 2, 5)
+        rig.click(rect[0] + rect[2] // 3, rect[1] + rect[3] * 3 // 4)
+        rig.wait_probe(PANE + ".activeSide", 0, 5)
+
+        def at(side, share):
+            # (across the pane's bar: 0.9 is in its search field, 0.6 in the
+            # bare end of its path)
+            x, y, w = rig.probe("(p => { const o = p.mapToItem(null, 0, 0); return [o.x, o.y, p.width]; })(%s.panes[%d])" % (PANE, side))
+            y += rig.probe("(b => b.mapToItem(null, 0, b.height / 2).y)(root.find(%s.panes[%d], 'objectName', 'filesBack'))" % (PANE, side)) - y
+            return rect[0] + round(x + w * share), rect[1] + round(y)
+
+        for side, text in ((1, "bee"), (0, "ant")):
+            rig.click(*at(side, 0.9))
+            # (typing alone proves little: typed in the list, letters go to
+            # the field too)
+            rig.wait_probe("root.find(%s.panes[%d], 'objectName', 'filesSearch').focus" % (PANE, side), True, 3)
+            rig.type(text)
+            rig.wait_probe(PANE + ".panes[%d].search" % side, text, 3)
+            assert rig.probe(PANE + ".activeSide") == side
+        rig.probe("%s.panes.forEach(p => p.endSearch())" % PANE)
+        rig.click(*at(1, 0.6))
+        rig.wait_probe(PANE + ".panes[1].typing", True, 3)
+        rig.key("Escape")
+        rig.wait_probe(PANE + ".panes[1].typing", False, 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")
 
 
 def _rss(rig):

@@ -2771,7 +2771,8 @@ The settings window has the same ones, under Panels, Drives and network.
   Ctrl+0 reverses the order, Ctrl+G grid or list, Ctrl+H dot files, Ctrl+R
   reads the folder again, Ctrl+comma the settings.
 - Search: typing leaves only the names that match on show (Ctrl+F, or `/`
-  with vim keys), at each key, with the cursor on a match; Escape brings
+  with vim keys, or a click on the search field, in either pane), at each
+  key, with the cursor on a match; Escape brings
   the rest back. Ctrl+Shift+F searches the
   folders under this one by name, whatever the case, as a list of what was
   found with the folder each is in; Enter on one goes to it. Escape stops.
