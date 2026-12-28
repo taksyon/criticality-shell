@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from rig import REPO, on_rig, static
 
@@ -918,6 +919,77 @@ def check_update_panel_stows_on_a_click_elsewhere(rig):
     rig.key_until("Return", lambda: rig.probe(out("popouts")) is False)
     rig.wait_probe("%s.run === null && !Updates.panelRun" % P, True, 5)
     _away(rig)
+    _errors(rig, mark)
+
+
+# where the update panel's terminal is drawn, as a move goes: how far the
+# plate is out, the plate's visible window and the terminal's near and far
+# edge along the way it slides out, all in from the bar's edge of the screen
+TRAY = """(p => (c => p.run && p.runSlot && c.visible ? (at => [p.reveal, c.width, p.barRight ? p.width - at.x - at.width : at.x,
+    p.barRight ? p.width - at.x : at.x + at.width, p.barRight ? p.width - c.x : c.x + c.width])
+    (p.run.mapToItem(p, 0, 0, p.run.width, p.run.height)) : null)
+    (root.find(p, 'objectName', 'popoutClip')))(%s)"""
+
+
+@on_rig(group="plates-tray", config={"appearance": {"animationSpeed": 4}, "updates": {"rebuild": REBUILD}})
+def check_the_terminal_goes_in_with_the_panel(rig):
+    """The update panel put away with its terminal out takes it along: the
+    terminal follows the plate into the bar, on show until it is there,
+    and comes out with it again. From a left bar and from a right one;
+    from a top bar both go up together. The command runs on."""
+    P = item("popouts")
+    mark = rig.mark()
+
+    def strokes(opening):
+        """[reveal, window, near, far, window's end] through one move."""
+        seen, until = [], time.monotonic() + 8
+        while time.monotonic() < until:
+            r = rig.probe(TRAY % P)
+            if r and 0.02 < r[0] < 0.98:
+                seen.append(r)
+            if rig.probe(P + ".reveal") == (1 if opening else 0):
+                break
+        assert len(seen) >= 4, "too few looks at the move: %s" % seen
+        return seen
+
+    try:
+        for side in ("left", "right", "top"):
+            rig.write_config({"bar": {"side": side}})
+            rig.wait_probe("Config.bar.side", side, 5)
+            rig.settle(0.5)
+            rig.ipc("bar", "open", "updates")
+            rig.wait_probe("%s.current === 'updates' && %s.reveal === 1" % (P, P), True, 8)
+            if side == "left":
+                rig.click(*rig.wait_for(lambda: rig.spot("text", "REBUILD"), 5, what="the REBUILD key"))
+            rig.wait_probe("%s.run !== null && %s.runSlot !== null" % (P, P), True, 8)
+            rig.settle(1.5)
+            whole = rig.probe(TRAY % P)
+            rig.probe(P + ".close()")
+            seen = strokes(False)
+            if side == "top":
+                # (the window is as wide as ever, terminal and all)
+                assert all(abs(r[1] - whole[1]) < 1 for r in seen), (side, whole, seen)
+            else:
+                # the window ends where the terminal's plate does, as at
+                # rest, all the way in; and it moves in, never out
+                for r in seen:
+                    assert abs((r[4] - r[3]) - (whole[4] - whole[3])) <= 6, ("the terminal is cut short", side, whole, r)
+                assert all(b[3] <= a[3] + 1 for a, b in zip(seen, seen[1:])), (side, seen)
+                assert seen[0][3] < whole[3] and min(r[3] for r in seen) < whole[2], (side, whole, seen)
+            assert rig.probe(P + ".run.running") is True, "the command stopped with the panel put away"
+            rig.ipc("bar", "open", "updates")
+            seen = strokes(True)
+            if side != "top":
+                for r in seen:
+                    assert abs((r[4] - r[3]) - (whole[4] - whole[3])) <= 6, ("the terminal comes out cut short", side, whole, r)
+            rig.settle(0.3)
+            again = rig.probe(TRAY % P)
+            assert all(abs(a - b) < 1 for a, b in zip(again, whole)), ("not where it was", side, whole, again)
+            rig.probe(P + ".close(true)")
+            rig.wait_probe(P + ".reveal", 0, 8)
+    finally:
+        open(os.path.join(rig.run_dir, "rig-rebuild-go"), "w").close()
+        rig.write_config({"bar": {"side": "left"}})
     _errors(rig, mark)
 
 

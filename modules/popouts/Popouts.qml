@@ -144,12 +144,12 @@ Item {
         if (isOpen) {
             if (distance > 0.5 && !spoken)
                 Sounds.move("glitch", 0.7);
-            stroke.duration = Math.max(60, Tokens.anim.popout * distance);
+            stroke.duration = Math.max(60, Tokens.anim.popout * distance * haul);
             stroke.easing.bezierCurve = Tokens.anim.popoutCurve;
         } else {
             if (distance > 0.5 && !spoken)
                 Sounds.move("drawer-in", 0.8);
-            stroke.duration = Math.max(60, Tokens.anim.retract * distance);
+            stroke.duration = Math.max(60, Tokens.anim.retract * distance * haul);
             stroke.easing.bezierCurve = Tokens.anim.retractCurve;
         }
         stroke.start();
@@ -306,7 +306,7 @@ Item {
 
     // the stroke, on the glitch's grid
     function sample(): void {
-        const span = (horizontal ? bodyHeight : bodyWidth) + 2;
+        const span = (horizontal ? bodyHeight : bodyWidth + ride) + 2;
         shown = Math.max(0, Math.min(1, Math.round(reveal * span / glitch.step) * glitch.step / span));
     }
 
@@ -407,8 +407,14 @@ Item {
     // and where it lies at this moment, gliding along a horizontal bar
     readonly property real nowFrom: animatedX - leadPad
     readonly property real nowTo: animatedX + bodyWidth + tailPad
-    // what a side tray reaches past the plate, on its side
-    readonly property real trayExtra: !overhangBox.out ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
+    // What a side tray reaches past the plate, on its side. A tray that is
+    // out goes in and comes out with the plate, as one piece: from a bar
+    // down the side of the screen it follows the plate into the edge, so
+    // there the stroke is longer by this much (`ride`, and `haul` for the
+    // time it takes: not in proportion, or it would drag).
+    readonly property real ride: horizontal ? 0 : trayExtra
+    readonly property real haul: 1 + 0.5 * Math.min(1, ride / Math.max(1, bodyWidth))
+    readonly property real trayExtra: overhang.width <= 0 ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
 
     // the visible window of the drawer; everything outside is clipped away,
     // which is what makes it look like it slides out from under the bar
@@ -417,14 +423,18 @@ Item {
 
         x: root.horizontal ? clipper.x + drawer.x : root.barRight ? clipper.x + clipper.width - width : clipper.x
         y: !root.horizontal ? clipper.y : root.barBottom ? clipper.y + clipper.height - height : clipper.y
-        width: root.horizontal ? root.plateLength : (root.bodyWidth + 2) * root.shown
+        // (a tray following the plate in is all there is by the bar in the
+        // end: the frame stays open for it)
+        width: root.horizontal ? root.plateLength : Math.min(root.bodyWidth + 2, clipper.width)
         height: root.horizontal ? (root.bodyHeight + root.rise + 2) * root.shown : clipper.height
     }
     Item {
         id: overhangBox
 
         // past the plate's far edge: rightward from a left bar, leftward
-        // from a right one; from a horizontal bar, to the wider side
+        // from a right one; from a horizontal bar, to the wider side. It
+        // takes the pointer only at rest: on its way in it is let go of
+        // at once.
         readonly property bool out: root.reveal > 0.99 && root.overhang.width > 0 && (!root.trayLeft || root.overhang.x < 0)
 
         x: clipper.x + drawer.x + (root.horizontal ? root.leadPad : 0) + root.gap + root.overhang.x
@@ -434,11 +444,12 @@ Item {
     }
     Item {
         id: clipper
+        objectName: "popoutClip"
 
         x: root.horizontal ? root.animatedX - root.leadPad - (root.trayLeft ? root.trayExtra : 0) : root.barRight ? root.width - root.barWidth + 1 - width : root.barWidth - 1
         y: !root.horizontal ? root.animatedY - root.rounding : root.barBottom ? root.height - root.barWidth + 1 - height : root.barWidth - 1
         // (wider by what the panel ejects past the plate)
-        width: root.horizontal ? root.plateLength + root.trayExtra : (root.bodyWidth + 2) * root.shown + root.trayExtra
+        width: root.horizontal ? root.plateLength + root.trayExtra : (root.bodyWidth + 2 + root.ride) * root.shown
         height: root.horizontal ? (root.bodyHeight + root.rise + 2) * root.shown : root.bodyHeight + root.rounding * 2
         clip: true
         visible: root.reveal > 0
@@ -457,7 +468,7 @@ Item {
         Item {
             id: drawer
 
-            x: root.horizontal ? (root.trayLeft ? root.trayExtra : 0) : root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown : 1 - root.bodyWidth * (1 - root.shown)
+            x: root.horizontal ? (root.trayLeft ? root.trayExtra : 0) : root.barRight ? clipper.width - 1 - root.bodyWidth * root.shown + root.ride * (1 - root.shown) : 1 - (root.bodyWidth + root.ride) * (1 - root.shown)
             y: !root.horizontal ? 0 : root.barBottom ? clipper.height - 1 - (root.bodyHeight + root.rise) * root.shown : 1 - (root.bodyHeight + root.rise) * (1 - root.shown)
             width: root.horizontal ? root.plateLength : root.bodyWidth
             height: root.horizontal ? root.bodyHeight + root.rise : parent.height
