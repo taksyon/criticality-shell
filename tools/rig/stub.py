@@ -57,6 +57,9 @@ def reads(name, args):
         return not {"set", "s"} & set(args)
     if name == "ddcutil":
         return "setvcp" not in args
+    if name == "libinput":
+        # (never the real touchpad: a hand on it is no part of a check)
+        return "record" not in args
     if name == "rfkill":
         return not {"block", "unblock", "toggle"} & set(args)
     return False
@@ -69,6 +72,7 @@ RULES = {
     "brightnessctl": 0,
     "ddcutil": 0,
     "rfkill": 0,
+    "libinput": 0,
     "shutdown": 0,
     "reboot": 0,
     "poweroff": 0,
@@ -105,6 +109,13 @@ def main():
         pass
     if active(name, args):
         return 0
+    if name == "libinput" and not passed:
+        # a recording a check has left beside the stand-in
+        try:
+            with open(os.path.join(HERE, "libinput-record")) as f:
+                sys.stdout.write(f.read())
+        except OSError:
+            pass
     if passed:
         mine = os.path.join(HERE, "bin")
         for d in os.environ.get("PATH", "").split(":"):

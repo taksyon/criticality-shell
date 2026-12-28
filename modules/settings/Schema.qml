@@ -340,7 +340,8 @@ QtObject {
                                         }
                                     ]
                                 }),
-                                sp("border.toolsDwell", "Wake after", "How long the pointer rests against an edge before dark slots wake or the service bay's rail comes out.", 0, 1000, 10, "ms")
+                                sp("border.toolsDwell", "Wake after", "How long the pointer rests against an edge before dark slots wake or the service bay's rail comes out.", 0, 1000, 10, "ms"),
+                                sw("border.toolsRelease", "Open on release", "On a touchpad, run a finger to the service bay's rail and on to a key: the key it is lifted from opens. Needs the input group.")
                             ]
                         },
                         {

@@ -22,6 +22,11 @@ import qs.components
 // a finger on the edge (a tap, or a stroke either way: the window's touch
 // zone, which has the touch, so no tool opens under it).
 //
+// On a touchpad the tool can be had in one stroke: the finger runs the
+// pointer to the frame, the rail comes out, the finger goes on to a key,
+// and lifted from there it opens it (border.toolsRelease; Touchpad says
+// when the finger goes).
+//
 // What merely goes on (work orders open, a running timer) is read on the
 // rail and lights nothing in the frame. A tool that wants looking at puts
 // a flag out of the frame at its key's place: steady amber for Claude
@@ -129,8 +134,12 @@ Item {
         if (stroke !== "")
             Sounds.move(shown ? out : back);
     }
-    Component.onDestruction: if (shown)
-        Chrono.watchers--
+    Component.onDestruction: {
+        if (shown)
+            Chrono.watchers--;
+        if (reading)
+            Touchpad.watchers--;
+    }
     onOnChanged: if (!on)
         hide()
 
@@ -295,6 +304,44 @@ Item {
         }
     }
 
+    // ---- a finger lifted from a touchpad (border.toolsRelease) ---------
+
+    readonly property bool reading: shown && Config.border.toolsRelease
+    onReadingChanged: Touchpad.watchers += reading ? 1 : -1
+
+    // where the pointer was when the finger went down, or when the rail
+    // was right out for a finger down already: null off the rail. A finger
+    // that has not moved it since picks nothing: one lifted as the rail
+    // comes out under it, or a tap, which clicks in any case.
+    property var from: null
+    function pointer(): var {
+        if (railHover.hovered)
+            return rail.mapToItem(root, railHover.point.position);
+        return sense.containsMouse ? sense.mapToItem(root, sense.mouseX, sense.mouseY) : null;
+    }
+    onRevealChanged: if (reveal === 1)
+        from = pointer()
+
+    Connections {
+        target: Touchpad
+        enabled: root.reading
+
+        function onTouched(): void {
+            root.from = root.pointer();
+        }
+        function onLifted(alone: bool): void {
+            const at = root.pointer(), from = root.from;
+            if (!alone || !at || root.reveal < 1)
+                return;
+            if (from && Math.hypot(at.x - from.x, at.y - from.y) < Tokens.s(10))
+                return;
+            if (at.y < root.bodyTop || at.y >= root.bodyTop + root.along)
+                return;
+            Sounds.play("key-down");
+            root.pick(root.tools[root.zoneAt(at.y)]);
+        }
+    }
+
     readonly property bool hot: sense.containsMouse || railHover.hovered
     onHotChanged: {
         if (hot)
@@ -426,7 +473,6 @@ Item {
 
                 BayKey {
                     required property string modelData
-                    required property int index
 
                     x: root.pad
                     y: root.gusset + root.pad + index * (root.keyH + root.keyGap)
@@ -445,6 +491,7 @@ Item {
         id: key
 
         required property string tool
+        required property int index
         // the pointer is level with it, out on the frame
         property bool level: false
         // the wheel's remainder (Scroll.notches keeps it here)
@@ -553,7 +600,13 @@ Item {
         MouseArea {
             id: mouse
 
+            // each key has the rail round it too, to the frame and halfway
+            // to the next: nowhere on the rail is on none
             anchors.fill: parent
+            anchors.leftMargin: -root.pad
+            anchors.rightMargin: -root.pad
+            anchors.topMargin: key.index === 0 ? -root.pad : -root.keyGap / 2
+            anchors.bottomMargin: key.index === root.tools.length - 1 ? -root.pad : -root.keyGap / 2
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onPressed: Sounds.play("key-down")

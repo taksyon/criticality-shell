@@ -9,6 +9,10 @@ in the bottom right corner, beside the bay's stretch.
 And the rail's own sounds: it sounds its stroke out and back, but not
 back when a key picked is what put it away."""
 
+import os
+
+from rig import Skip
+
 RIG = {"group": "bay-edge", "config": {"bar": {"side": "top"}, "border": {"thickness": 8, "tools": "bay", "toolsDwell": 180}}}
 
 BAY = ("(function walk(i) { if (!i) return null; if (i.edge !== undefined && i.bodyTop !== undefined && i.fingered !== undefined) return i;"
@@ -122,3 +126,130 @@ def check_key_picked_puts_the_rail_away_without_its_sound(rig):
         rig.ipc("calc", "close")
         rig.ipc("bay", "close")
         rig.move(w // 2, h // 2)
+
+
+# lines of `libinput record`, as the touchpad's reader hands them on
+TOUCH, TWO, PRESS = 330, 333, 272
+
+
+def _pad(rig, code, value):
+    rig.probe("(Touchpad.read('  - [  3, 141592,   1, %d,       %d] # EV_KEY'), true)" % (code, value))
+
+
+def _key(rig, tool):
+    """The middle of a key on the rail, on the screen."""
+    return rig.probe("(b => { const p = b.mapToItem(null, b.frameEdge - b.out / 2, b.centreOf('%s')); return [p.x, p.y]; })(%s)" % (tool, BAY))
+
+
+def _to_the_rail(rig):
+    """The pointer run to the frame at the bay, until the rail is right out."""
+    w, h = rig.size
+    rig.move(w // 2, h // 2)
+    rig.wait_probe(BAY + ".reveal", 0, 5)
+    y = _key(rig, "assistant")[1]
+    rig.move(w - 40, y)
+    rig.move(w - 3, y)
+    rig.wait_probe(BAY + ".reveal", 1, 5)
+    rig.settle(0.2)
+
+
+def check_a_finger_lifted_from_a_key_opens_it(rig):
+    """On a touchpad, one stroke: the pointer to the frame, the rail out,
+    on to a key, and the finger lifted there opens it. Lifted before it
+    has moved on the rail, off it, after two fingers or a press of the pad
+    it opens nothing; nor with border.toolsRelease off. The touchpad is
+    read while the rail is out and at no other time."""
+    calc = "root.frame('').plateItems.calc.isOpen"
+    w, h = rig.size
+    rig.move(w // 2, h // 2)
+    rig.wait_probe(BAY + ".shown", False, 5)
+    assert rig.probe("Touchpad.active") is False, "the touchpad is read with the rail in"
+
+    def nothing(why):
+        rig.settle(0.3)
+        assert rig.probe("[%s.shown, %s]" % (BAY, calc)) == [True, False], why
+
+    _pad(rig, TOUCH, 1)
+    _to_the_rail(rig)
+    assert rig.probe("Touchpad.active") is True, "the touchpad is not read with the rail out"
+    _pad(rig, TOUCH, 0)
+    nothing("lifted as the rail came out")
+    at = _key(rig, "calc")
+    # a tap's own touch, without a move
+    rig.move(*at)
+    _pad(rig, TOUCH, 1)
+    _pad(rig, TOUCH, 0)
+    nothing("a touch that moved nothing")
+    # two fingers, then a press of the pad
+    for other in (TWO, PRESS):
+        rig.move(at[0], at[1] - 60)
+        _pad(rig, TOUCH, 1)
+        _pad(rig, other, 1)
+        rig.move(*at)
+        _pad(rig, other, 0)
+        _pad(rig, TOUCH, 0)
+        nothing("a lift after code %d" % other)
+    # turned off
+    rig.write_config({"border": {"toolsRelease": False}})
+    rig.wait_probe("Touchpad.active", False, 5)
+    rig.write_config({"border": {"toolsRelease": True}})
+    rig.wait_probe("Touchpad.active", True, 5)
+    # the stroke: from the frame on to CALC, and lifted
+    _to_the_rail(rig)
+    _pad(rig, TOUCH, 1)
+    rig.move(at[0] + 20, at[1] - 20)
+    rig.move(*at)
+    _pad(rig, TOUCH, 0)
+    rig.wait_probe("[%s.shown, %s]" % (BAY, calc), [False, True], 5)
+    rig.wait_probe("Touchpad.active", False, 5)
+    rig.ipc("panels", "dismiss")
+    rig.move(w // 2, h // 2)
+    rig.wait_probe(calc, False, 5)
+
+
+def check_the_whole_rail_is_keys(rig):
+    """Between two keys, and between a key and the edge of the screen, the
+    pointer is on a key: one is lit, whatever the height."""
+    lit = "(b => { const all = []; (function walk(i) { if (i.tool !== undefined && i.level !== undefined) all.push(i); for (const k of (i.children || [])) walk(k); })(b); return all.filter(k => k.hovered).map(k => k.tool); })(%s)" % BAY
+    _to_the_rail(rig)
+    w = rig.size[0]
+    top, bottom, out, tools = rig.probe("(b => [b.y + b.bodyTop, b.y + b.bodyTop + b.along, b.out, b.tools])(%s)" % BAY)
+    for x in (w - 3, w - 11, w - out // 2):
+        column = []
+        y = top + 2
+        while y < bottom - 1:
+            rig.move(x, y)
+            rig.settle(0.03)
+            on = rig.probe(lit)
+            assert len(on) == 1, "at %d, %d the pointer is on %r" % (x, y, on)
+            if on[0] not in column:
+                column.append(on[0])
+            y += 7
+        assert column == tools, (x, column)
+    rig.move(w // 2, rig.size[1] // 2)
+    rig.wait_probe(BAY + ".shown", False, 5)
+
+
+def check_the_touchpad_is_asked_as_the_user(rig):
+    """The reader is libinput record on each touchpad there is (here the
+    rig's stand-in for it: the real pad is never read), and a finger put
+    down in what it prints is known."""
+    tape = os.path.join(rig.dir, "libinput-record")
+    with open(tape, "w") as f:
+        f.write("events:\n  # Current time is 20:53:36\n  - evdev:\n"
+                "    - [  3, 141592,   3,  57,    1420] # EV_ABS / ABS_MT_TRACKING_ID  1420\n"
+                "    - [  3, 141592,   1, 330,       1] # EV_KEY / BTN_TOUCH  1\n"
+                "    - [  3, 141592,   0,   0,       0] # ------------ SYN_REPORT (0) ---------- +0ms\n")
+    try:
+        _to_the_rail(rig)
+        rig.settle(0.8)
+        pads, down = rig.probe("[Touchpad.devices, Touchpad.down]")
+        asked = [c["args"] for c in rig.stub_calls("libinput") if "record" in c["args"]]
+    finally:
+        os.remove(tape)
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
+    if not pads:
+        raise Skip("no touchpad here that this user may read")
+    for pad in pads:
+        assert ["record", pad] in asked, (pads, asked)
+    assert down is True, "a finger down in the recording, and the shell does not know"

@@ -760,6 +760,12 @@ Singleton {
                 // How long the pointer rests against an edge before `"dark"`
                 // wakes its slots or the `"bay"` puts its rail out, in ms.
                 property int toolsDwell: 180
+                // On a touchpad, run a finger to the `"bay"`'s rail and on
+                // to a key: the key it is lifted from opens, with no tap.
+                // The pad is read for this while the rail is out, which
+                // takes the `input` group. `false`: a key is tapped or
+                // clicked.
+                property bool toolsRelease: true
             }
 
             property JsonObject bar: JsonObject {

@@ -643,6 +643,17 @@ there while they are put away:
   TIMER with the bell going, it stops the bell first). The wheel on LEVELS
   turns the volume without bringing the rods out.
 
+  On a touchpad one stroke does it: run the finger to the frame, wait
+  for the rail, go on to a key and lift the finger there. The key it is
+  lifted from opens. A finger that has not moved since the rail came out
+  opens nothing, nor do two fingers or a lift off the rail; a tap or a
+  click opens a key as ever. For this the shell reads the touchpad
+  itself while the rail is out, and only then (`libinput record`, as you:
+  it takes the `input` group, and without that a key is tapped).
+  `border.toolsRelease` `false` (Settings, *Open on release*) turns it off.
+  The whole rail is keys: between two of them, or between them and the
+  edge of the screen, the pointer is on the nearest.
+
   The rail has a fixed place and a fixed order, so each key lines up with
   its own stretch of frame: a click on the frame there, without waiting
   for the rail, opens that tool at once. A click anywhere else on the tool

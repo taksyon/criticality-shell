@@ -51,7 +51,8 @@
         "rounding": 14,
         "brackets": true,
         "tools": "slots",
-        "toolsDwell": 180
+        "toolsDwell": 180,
+        "toolsRelease": true
     },
     "bar": {
         "persistent": true,
