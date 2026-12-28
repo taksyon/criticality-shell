@@ -75,6 +75,10 @@ PaneWords {
     // the box to type in, the conversation's view and the picture held up
     // over the pane, as the pane that holds this has them
     property TextEdit entry: null
+    // the slash commands, and what is made of one typed
+    readonly property SlashCommands slash: SlashCommands {
+        pane: root
+    }
     property var view: null
     property Item lightboxView: null
     // the editor's bench (the plate's): its key stands beside the tabs
@@ -654,7 +658,10 @@ PaneWords {
         engage();
     }
     function toggleMenu(name: string): void {
-        menu = menu === name ? "" : name;
+        showMenu(menu === name ? "" : name);
+    }
+    function showMenu(name: string): void {
+        menu = name;
         headOpen = false;
         agentsOut = false;
         if (menu !== "")
@@ -662,6 +669,18 @@ PaneWords {
         if (menu === "model" && talk.tools)
             Assistant.checkUltracode(talk.model);
         engage();
+    }
+
+    // a model or an effort picked, on its menu or by its command
+    function pick(what: string, to: string): void {
+        if (what === "model") {
+            talk.setModel(to);
+            if (talk.tools)
+                Assistant.checkUltracode(talk.model);
+        } else {
+            talk.effort = to;
+            Assistant.save();
+        }
     }
 
     // focus mode on or off, kept in shell.json as the setting is
@@ -783,6 +802,13 @@ PaneWords {
         const btw = entry.text.match(/^\s*\/btw(?:\s+([\s\S]*))?$/);
         if (btw) {
             if (askAside(btw[1] ?? ""))
+                entry.clear();
+            return;
+        }
+        // (/model and /effort: nothing goes to Claude)
+        const ran = slash.run(entry.text);
+        if (ran !== "") {
+            if (ran === "done")
                 entry.clear();
             return;
         }

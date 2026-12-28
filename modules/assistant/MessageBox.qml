@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -54,6 +55,18 @@ Display {
                 // a question, a sheet or a permission asked:
                 // Escape answers it, the first time
                 passEscape: messageBox.pane.menu !== "" || messageBox.pane.keysUp || messageBox.pane.headOpen || messageBox.pane.agentsOut || messageBox.pane.confirming !== "" || messageBox.pane.sheet !== "" || messageBox.pane.asideOut || messageBox.pane.talk.ask !== null
+            }
+
+            // a slash command at the head of the message, lit as it is
+            // known: one that can be used here, or one that only a
+            // terminal's Claude Code has
+            readonly property var command: messageBox.pane.slash.read(text)
+
+            readonly property LeadInk ink: LeadInk {
+                document: entry.textDocument
+                start: entry.command?.start ?? 0
+                length: entry.command?.length ?? 0
+                colour: entry.command?.here ? Colours.displayUranium : Colours.displayAccent
             }
 
             width: entryView.width

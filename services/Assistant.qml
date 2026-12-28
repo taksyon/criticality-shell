@@ -376,6 +376,8 @@ Singleton {
         })
     // what a slash command can be until the CLI has said what it has
     readonly property var stockCommands: ["compact", "context", "cost", "init", "review", "security-review"]
+    // and what it said last, on any tab: for a tab where none has run yet
+    property var commandsHeard: []
 
     function expand(path: string): string {
         return path === "~" ? home : path.startsWith("~/") ? home + path.slice(1) : path;
@@ -3337,7 +3339,7 @@ Singleton {
                     // (a job's own: the setting may have changed since)
                     sessionDir = String(job?.dir ?? directory);
                     if (Array.isArray(m.slash_commands) && m.slash_commands.length > 0)
-                        commands = m.slash_commands.map(c => String(c)).sort();
+                        root.commandsHeard = commands = m.slash_commands.map(c => String(c)).sort();
                     if (ask === null)
                         status = "THINKING";
                 } else if (String(m.subtype ?? "").startsWith("task_") || m.subtype === "background_tasks_changed") {
@@ -4046,7 +4048,8 @@ Singleton {
                 side: deskSide,
                 work: deskWork
             },
-            scopes: scopeNames
+            scopes: scopeNames,
+            commands: commandsHeard
         };
         // (asked now: called as archiveStore.pending changes, before the
         // binding of archiveHome has heard of it)
@@ -4523,6 +4526,8 @@ Singleton {
                     c.archive = Array.isArray(was?.archive) ? was.archive : [];
                 }
                 root.archiveWaiting = j.archiveWaiting === true;
+                if (Array.isArray(j.commands) && root.commandsHeard.length === 0)
+                    root.commandsHeard = j.commands.map(c => String(c));
                 root.deskSide = j.desk?.side !== false;
                 root.deskWork = j.desk?.work !== false;
                 // the models' own limits, by scope, as requests claimed

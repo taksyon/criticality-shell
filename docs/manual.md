@@ -3645,8 +3645,15 @@ desk](#in-a-window-of-its-own) they are inside the box, and in a
   inside the plate or the window; a long one scrolls.
 - **/** lists Claude Code's slash commands (its own, and your skills and
   plugins' once a turn has run); picking one puts it in what you are
-  typing. The CLAUDE tab has none. **/btw** at its head is the panel's own
-  and works on both kinds of tab: see below.
+  typing. The CLAUDE tab has none. At its head are the panel's own:
+  **/btw** (see below), **/effort** and **/model**, which work on both
+  kinds of tab. /model and /effort alone put their menu up; with a name
+  ("/model opus", "/effort high", "/effort ultracode") they pick it.
+  A command typed at the head of a message is lit as you type it: green
+  for one you can use on this tab, red for one that only Claude Code in a
+  terminal has (/resume, /config, and any of Claude Code's on the CLAUDE
+  tab). Anything else, a path too, stays the colour of the rest. A red one
+  can still be sent, and Claude Code says what it makes of it.
 - **AGENTS** (on the CLAUDE CODE tab) raises a plate over the
   conversation, which stays on show under it, with the agents Claude has
   set going in this conversation, those at work first: what each is doing,
