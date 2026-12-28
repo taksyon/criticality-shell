@@ -171,6 +171,8 @@ Singleton {
     // Returns polylines in item coordinates: outline (closed, for the fill),
     // hairline (round the outside, not along the frame), bevel, facets (with
     // opts.relief: the chamfer between the two, by how each faces the light),
+    // rim (with opts.bezel: the band between them in one piece, from the
+    // frame round to the frame again; closed, not for a corner),
     // stripe (an
     // accent mark on the outer edge), key (a mark under the notch) and bolts
     // (hexagon outlines).
@@ -260,25 +262,36 @@ Singleton {
         }
         // drop the closing edge, which would run along the frame (and in a
         // corner the first one, along the other frame)
-        const bevelLine = corner ? inner.slice(1) : inner.slice(0);
+        let bevelLine = corner ? inner.slice(1) : inner.slice(0);
+
+        // bezel: that band in one piece, and the line inside it, both
+        // carried on into the frame
+        let rim = [];
+        if (opts.bezel && !corner) {
+            const home = p => edge === "left" ? Qt.point(0, p.y) : Qt.point(p.x, 0);
+            bevelLine = [home(inner[0])].concat(inner, [home(inner[inner.length - 1])]);
+            rim = body.concat(bevelLine.slice().reverse(), [body[0]]);
+        }
 
         // the stripe is px(3) wide (MachinedPlate), and lies just inside the edge
         const stripeFrom = outerFrom + px(6), stripeAt = out - px(3) / 2;
         const stripe = [[stripeFrom, stripeAt], [stripeFrom + Math.min(px(34), (outerTo - outerFrom) * 0.25), stripeAt]].map(map);
         const key = hasNotch ? [[nAt + nd + px(3), out - nd - px(3)], [nAt + nl - nd - px(3), out - nd - px(3)]].map(map) : [];
 
+        // (in the middle of a bezel, or just inside the line)
+        const sunk = opts.bezel ? bevel / 2 : bevel + px(4);
         const bolts = [];
         const bolt = (a, o) => {
             const c = map([a, o]);
             bolts.push(hex(c.x, c.y, Tokens.sf(2.6)));
         };
         if (out - cA > g + px(30)) {
-            bolt(s + bevel + px(4), g + px(14));
-            bolt(s + along - bevel - px(4), g + px(14));
+            bolt(s + sunk, g + px(14));
+            bolt(s + along - sunk, g + px(14));
         }
         if (outerTo - outerFrom > px(60)) {
-            bolt(outerFrom + px(10), out - bevel - px(4));
-            bolt(outerTo - px(10), out - bevel - px(4));
+            bolt(outerFrom + px(10), out - sunk);
+            bolt(outerTo - px(10), out - sunk);
         }
 
         const outline = P.map(map);
@@ -287,6 +300,7 @@ Singleton {
             hairline: corner ? outline.slice(1) : outline,
             bevel: bevelLine,
             facets: facets,
+            rim: rim,
             stripe: stripe,
             key: key,
             bolts: bolts

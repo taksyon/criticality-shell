@@ -106,7 +106,10 @@ Item {
     // where the slot in the frame starts (the window sets it)
     property real handleY: height * 0.27
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
-    readonly property real gap: Tokens.s(14)
+    // (from the plate's edge: its bezel and some room inside it)
+    readonly property real gap: bezel + Tokens.s(10)
+    // the steel round the plate, and round the bench beside it
+    readonly property real bezel: Tokens.s(8)
     readonly property real frameEdge: width - thickness
 
     // what is on it, the pinch's lens over that and the pinch: for the
@@ -279,6 +282,7 @@ Item {
                 cutEnd: Tokens.s(10)
                 notchAt: 0.2
                 accent: Colours.peach
+                bezel: root.bezel
             }
 
             // a click on the plate gives a locked assistant the keyboard back

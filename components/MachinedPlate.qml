@@ -29,6 +29,11 @@ Item {
     // up and to the left, so the plate stands proud of what is behind it;
     // 0 for the flat plate with a bevel line
     property real relief: 0
+    // or a steel bezel this wide round the plate, as the settings' tablet
+    // has round its screen, with the plate's hairline in its accent; it
+    // comes out of the frame in the frame's colour. 0 for none, and not for
+    // a plate in a corner
+    property real bezel: 0
     // in the frame's corner: joined to the adjoining frame edge at its
     // start (the top, for a side plate) as well. See Geom.plate().
     property bool corner: false
@@ -49,7 +54,8 @@ Item {
         notchAt: notchAt,
         corner: corner,
         relief: relief > 0,
-        bevel: relief > 0 ? relief : Tokens.s(5)
+        bezel: bezel > 0,
+        bevel: bezel > 0 ? bezel : relief > 0 ? relief : Tokens.s(5)
     })
 
     readonly property LookSet look: Look.of(root)
@@ -164,10 +170,57 @@ Item {
             }
         }
 
+        // the bezel, lit from the top as steel is (Steel), and the frame's
+        // own black where it leaves the frame
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: root.flipY > 0 ? 0 : root.height
+                x2: 0
+                y2: root.flipY > 0 ? root.height : 0
+
+                GradientStop {
+                    position: 0
+                    color: Qt.tint(Colours.crust, Colours.alpha(Colours.edgeStrong, 0.75))
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.tint(Colours.crust, Colours.alpha(Colours.edgeStrong, 0.4))
+                }
+            }
+
+            PathPolyline {
+                path: root.geo.rim
+            }
+        }
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: root.horizontal ? 0 : root.gusset * 4
+                y2: root.horizontal ? root.gusset * 4 : 0
+
+                GradientStop {
+                    position: 0
+                    color: Colours.frame
+                }
+                GradientStop {
+                    position: 1
+                    color: Colours.alpha(Colours.frame, 0)
+                }
+            }
+
+            PathPolyline {
+                path: root.geo.rim
+            }
+        }
+
         // hairline round the outside, continuing the frame's inner edge
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Colours.edgeStrong
+            strokeColor: root.bezel > 0 ? Colours.alpha(root.accent, 0.6) : Colours.edgeStrong
             strokeWidth: 1
             joinStyle: ShapePath.MiterJoin
 
@@ -179,7 +232,7 @@ Item {
         // machined bevel just inside it
         ShapePath {
             fillColor: "transparent"
-            strokeColor: Colours.alpha(Colours.edge, 0.8)
+            strokeColor: root.bezel > 0 ? Colours.edgeStrong : Colours.alpha(Colours.edge, 0.8)
             strokeWidth: 1
             joinStyle: ShapePath.MiterJoin
 

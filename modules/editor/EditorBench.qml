@@ -37,7 +37,7 @@ Item {
     // before the far frame or bar
     readonly property real rim: Tokens.s(8)
     readonly property real clear: Tokens.s(12)
-    readonly property real gap: Tokens.s(14)
+    readonly property real gap: assistant.bezel + Tokens.s(10)
     // where the plate's free edge stands fully out, and now
     readonly property real freeEdgeOpen: assistant.frameEdge - assistant.bodyWidth
     readonly property real freeEdge: assistant.frameEdge - assistant.bodyWidth * assistant.reveal
@@ -165,6 +165,7 @@ Item {
             cutEnd: Tokens.s(8)
             notchAt: 0.8
             accent: Colours.coolant
+            bezel: bench.assistant.bezel
 
             // a press on the plate itself (not on the editor) gives the
             // editor the keys

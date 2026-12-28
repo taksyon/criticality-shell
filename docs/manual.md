@@ -4438,7 +4438,8 @@ grapher's paper hold the same way ([Windows of the apps](#windows-of-the-apps)).
 The same editor also slides out from under the [assistant](#assistant)'s
 plate, on its far side: a plate about three quarters of the assistant's
 height, level with its middle, and about two thirds as wide as the room
-left across the screen. On a small screen, or beside an assistant dragged
+left across the screen. Both have a steel bezel, as the settings' tablet
+has, edged in their own colour. On a small screen, or beside an assistant dragged
 wide or low, it takes more of that room, up to all of it, so there is
 still room to work in. It comes out with the key left of the assistant
 plate's tabs, the
