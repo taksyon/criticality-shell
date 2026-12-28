@@ -794,6 +794,31 @@ Singleton {
             command: "sheet"
             commandIcon: "table_chart"
             detail: "Heat balance: a spreadsheet, kept as CSV"
+        },
+        ShellApp {
+            key: "maps"
+            name: "MAPS"
+            icon: "map"
+            words: "site survey map openstreetmap osm places atlas coordinates latitude longitude"
+            about: "Look round the world, find a place and keep it"
+            lamp: Colours.uranium
+            holder: Maps
+            flag: "windowOpen"
+            // (the view and the saved places are in its file)
+            carries: () => ({
+                        mark: Maps.mark
+                    })
+            resumes: c => {
+                if (Maps.valid(c.mark))
+                    Maps.setMark(c.mark.lat, c.mark.lon, String(c.mark.name ?? ""));
+            }
+            window: "qs.modules.maps.MapsWindow"
+            title: "Site survey"
+            // the maps' window
+            ipc: "maps"
+            command: "maps"
+            commandIcon: "map"
+            detail: "Site survey: maps, and the places you keep"
         }
     ]
 

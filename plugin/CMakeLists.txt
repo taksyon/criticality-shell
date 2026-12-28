@@ -73,6 +73,8 @@
 #   CellSheet     a spreadsheet: cells, formulas, undo and its CSV file
 #                 (cellformula: the formulas; cellfile, excelfile: the files)
 #   CellGrid      its cells in view, drawn as one picture
+#   MapView       a slippy map: its tiles drawn, and the projection's sums
+#                 (maptiles: the tiles, from the server and kept on disk)
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -166,6 +168,8 @@ qt_add_qml_module(criticality
         src/excelfile.h src/excelfile.cpp src/excelpart.h src/excelwrite.cpp
         src/cellsheet.h src/cellsheet.cpp
         src/cellgrid.h src/cellgrid.cpp
+        src/maptiles.h src/maptiles.cpp
+        src/mapview.h src/mapview.cpp
 )
 
 find_package(PkgConfig REQUIRED)

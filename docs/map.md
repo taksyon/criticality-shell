@@ -77,6 +77,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Login.qml`: Which login session this shell is in, and whether a shell has run in it before this one (a restart of the shell, a rebuild that restarts it, a ...
 - `Look.qml`: The shell's two looks (appearance.look): the reactor control room, and the plain one, which is modern and quiet and has no theme
 - `LookSet.qml`: What a thing on screen may ask about how it is drawn: the same names for both looks, with the reactor's values here and the plain ones laid over them ...
+- `Maps.qml`: SITE SURVEY, the maps (modules/maps): the places you saved, the view and the colours it was left in (maps.json in the shell's state directory), the ...
 - `Mimic.qml`: The MIMIC PANEL's state: whether the workspace overview is up
 - `NetMon.qml`: THE EFFLUENT MONITOR (modules/netmon): what goes out of the plant and comes in, and what of it looks wrong
 - `Network.qml`: Summary of the NetworkManager state for the bar lamp and popout
@@ -477,6 +478,14 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `Passkey.qml`: The passkey field from the greeter: every character loads one fuel rod
 - `SessionDoors.qml`: The containment doors on the way out: shutting down or logging out (Session.depart), they shut over every screen, and the command runs once they have ...
 
+### modules/maps
+
+- `MapGlass.qml`: The map on the display glass, and the hand on it: a drag moves it and lets it coast, two fingers on the touchpad do too, a mouse wheel, a pinch and a ...
+- `MapMenu.qml`: The map's menu, for the place under the right click (`place`: x its longitude, y its latitude)
+- `MapsPane.qml`: SITE SURVEY: the map (MapGlass.qml) beside the search and the saved places (PlacesList.qml), under a header with how it stands and its keys
+- `MapsWindow.qml`: SITE SURVEY, the maps, in a window of its own (MapsPane.qml is what it shows)
+- `PlacesList.qml`: Down the left of the maps: the line a place is looked for in, what came of it, and the places you saved
+
 ### modules/mimic
 
 - `MimicPanel.qml`: MIMIC PANEL: every workspace as a board, the way a plant's mimic diagram shows every line at once
@@ -767,6 +776,8 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `lockkeys.h`: Caps Lock and Num Lock state, read from the keyboard LEDs in sysfs
 - `logger.h`: The shell's log: one file on disk, $XDG_STATE_HOME/criticality/shell.log (or $CRITICALITY_LOG; "off" for none), so it outlives a crash, a hard reboot ...
 - `logindsession.h`: This login session, as logind sees it
+- `maptiles.h`: One tile of the slippy map: the zoom level, and which across and down
+- `mapview.h`: A slippy map: tiles of a map server (`source`, with {z}, {x} and {y}) drawn round a place at a zoom, in the scheme's colours (`paper` for the map's ...
 - `markdownblocks.h`: Markdown cut into the parts components/Markdown.qml lays out one by one, a row each {code, text, lang, long}: each paragraph (prose), and each fenced ...
 - `markdownhtml.h`: The common inline HTML of a Markdown file, for the document reader (internal to MarkdownInk): <b>, <i>, <code>, <kbd>, <sup>, <br>, <a href>, <img ...
 - `markdownink.h`: Markdown for a TextEdit (components/Markdown.qml), laid out safely and coloured by element
@@ -1031,6 +1042,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_load.py`: The shell comes up clean on the rig, and the rig's own parts work
 - `check_lockkeys.py`: The bar's Caps and Num Lock lamps read the keyboard LEDs only while the screens are on, and read them again the moment they come back
 - `check_look.py`: The two looks (appearance.look, services/Look.qml; docs/dev/looks.md)
+- `check_maps.py`: SITE SURVEY, the maps, on a tile server and a geocoder of the check's own: the tiles asked for are those of the view and one ring round it, by the ...
 - `check_markdown_select.py`: One selection over all of a page of Markdown (components/Markdown.qml), though each paragraph and each block of code is words of its own: in the ...
 - `check_netmon.py`: Effluent, the network monitor: the C++ reader (NetSockets) sees the sockets a helper opens in the shell's network namespace, with their owner and ...
 - `check_network.py`: The network panel and Network settings on made-up networks: the key field keeps its place, its text, its cursor and the keyboard through rescans, and ...
@@ -1129,7 +1141,7 @@ function. Where each target is handled:
 - `services/Scroll.qml`: scroll
 - `services/Session.qml`: session
 - `services/SharePicker.qml`: sharePicker
-- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, journal, network-window, plant-room
+- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, journal, maps, network-window, plant-room
 - `services/ShellState.qml`: apps, assistant, assistant-window, bar, bay, brightness, calc, calendar, controls, dashboard, emoji, launcher, osd, panels, settings, switcher, terminal, tools
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds

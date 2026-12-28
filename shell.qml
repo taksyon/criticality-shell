@@ -45,6 +45,7 @@ import qs.modules.picker
 import qs.modules.settings
 import qs.modules.shiftlog
 import qs.modules.spreadsheet
+import qs.modules.maps
 import qs.modules.storage
 import qs.modules.sysmon
 import qs.modules.units

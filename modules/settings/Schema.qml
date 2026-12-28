@@ -988,6 +988,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Site survey",
+                            fields: [
+                                tx("maps.tiles", "Map tiles", "The tile server the maps' pictures come from, with {z}, {x} and {y} in its address. OpenStreetMap's own by default; another has rules of its own.", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+                            ]
+                        },
+                        {
                             title: "Effluent monitor",
                             fields: [
                                 sw("netmon.watch", "Watch in the background", "Read the sockets every few seconds even with the window shut, and trip the annunciator's EFFLUENT RADIATION HI window on a red mark. Off: nothing is read while the window is shut."),

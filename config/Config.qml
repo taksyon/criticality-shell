@@ -43,6 +43,7 @@ Singleton {
     readonly property alias network: adapter.network
     readonly property alias netmon: adapter.netmon
     readonly property alias sysmon: adapter.sysmon
+    readonly property alias maps: adapter.maps
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -1971,6 +1972,15 @@ Singleton {
                 // Seconds the charts go back (10 to 3600). The window's SPAN
                 // key steps it through 1, 2, 5, 15 and 30 minutes.
                 property int span: 120
+            }
+
+            // the maps' window (services/Maps.qml, modules/maps)
+            property JsonObject maps: JsonObject {
+                // The tile server the map's pictures come from: an `http` or
+                // `https` address with `{z}`, `{x}` and `{y}` in it.
+                // OpenStreetMap's own by default. Another has rules of its
+                // own, and may want a key in the address.
+                property string tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             }
 
             // the effluent monitor: the network monitor's window and its

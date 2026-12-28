@@ -28,10 +28,10 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 # every app of services/ShellApps.qml whose window comes back
 BACK = ["files", "editor", "reader", "diff", "pdf", "assistant", "settings", "grapher", "calendar", "shiftlog", "alarms",
         "processes", "netmon", "units", "storage", "journal", "hardware", "gitconsole", "displays", "network", "bluetooth",
-        "plant", "sysmon", "spreadsheet"]
+        "plant", "sysmon", "spreadsheet", "maps"]
 TITLES = {"files": "Fuel handling", "editor": "Procedures", "reader": "Document control", "assistant": "Assistant",
           "settings": "Shell settings", "calendar": "Shift calendar", "shiftlog": "Shift Log", "processes": "Processes",
-          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance"}
+          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance", "maps": "Site survey"}
 FALLS = "criticality-windows-falls"
 ORDER = "criticality-windows-order"
 SESSION_FILE = "criticality-windows-session"
@@ -322,6 +322,9 @@ def _show(rig, g):
     rig.probe("(Spreadsheet.sheet.put(0, 2, '=SUM(B:B)'), Spreadsheet.sheet.setWidth(0, 21), %s.pickBlock(200, 0, 202, 1), %s.begin('half', null), 1)" % (p["spreadsheet"], p["spreadsheet"]))
     want["spreadsheet"] += [("[Spreadsheet.sheet.raw(0, 2), Spreadsheet.sheet.shown(0, 2), Spreadsheet.sheet.dirty, Spreadsheet.sheet.widthOf(0)]", ["=SUM(B:B)", "448500", True, 21]),
                             ("(x => [x.firstRow, x.firstColumn, x.lastRow, x.lastColumn, x.editing, x.draft])(%s)" % p["spreadsheet"], [200, 0, 202, 1, True, "half"])]
+    # where the map was looked at, and the mark on it
+    set_("maps", ["Maps.pane.map.show(48.2, 16.37, 11)", "Maps.setMark(48.21, 16.4, 'Unit 3')"],
+         ("(m => [m.latitude.toFixed(3), m.longitude.toFixed(3), m.zoom])(Maps.pane.map)", ["48.200", "16.370", 11]), ("Maps.mark?.name ?? ''", "Unit 3"))
     set_("bluetooth", ["%s.showUnnamed = true" % p["bluetooth"]], (p["bluetooth"] + ".showUnnamed", True))
     # how far down each is, last: a window opened makes the rest narrower
     # here, and a page wrapped to another width stands elsewhere

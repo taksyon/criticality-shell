@@ -286,6 +286,9 @@ flicker of bad signal before they lock on.
   picked at the foot; a file keeps its separator and encoding. Excel files
   open read only, to copy from; a sheet exports to a new one.
   ([manual](docs/manual.md#heat-balance-spreadsheet))
+- **Site survey**: OpenStreetMap in the scheme's colours: drag, pinch, find
+  a place by name, keep your own list; what was seen is there offline.
+  ([manual](docs/manual.md#site-survey-maps))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.
 - **Window switcher** (Alt+Tab) with live pictures.

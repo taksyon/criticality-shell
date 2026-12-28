@@ -619,6 +619,18 @@ the [manual](manual.md#parameter-display-the-system-monitor).
 
 <!-- /keys -->
 
+## maps
+
+The maps' window (the apparatus rack's MAPS key, `:maps`, `crit-shell ipc
+call maps toggle`), described in the [manual](manual.md#site-survey-maps).
+
+<!-- keys maps -->
+| Key | Default | What it does |
+|---|---|---|
+| `tiles` | `"https://tile.openstreetmap.org/{z}/{x}/{y}.png"` | The tile server the map's pictures come from: an `http` or `https` address with `{z}`, `{x}` and `{y}` in it. OpenStreetMap's own by default. Another has rules of its own, and may want a key in the address. |
+
+<!-- /keys -->
+
 ## polkit
 
 <!-- keys polkit -->

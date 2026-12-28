@@ -524,6 +524,7 @@ COMMANDS
                                 unless it starts with /, or a file://
                                 URL); not while there are unsaved
                                 changes
+    maps toggle|open|close      the maps' window
     mimic toggle|open|close     the mimic panel: every workspace at once
     instruments qrread          pick a region of the screen and read the
                                 QR code in it, onto the clipboard

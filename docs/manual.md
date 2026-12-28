@@ -1435,9 +1435,9 @@ the left) with a key for each of the shell's own
 apps: files, the text editor, the assistant (in its window), the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
-Bluetooth windows, the plant room, the mimic panel, the spreadsheet, the tool
-rack and each of its tools, and the on-screen keyboard. Push the pointer
-into its corner, tap or stroke from there on a touchscreen, or use
+Bluetooth windows, the plant room, the mimic panel, the spreadsheet, the
+maps, the tool rack and each of its tools, and the on-screen keyboard. Push
+the pointer into its corner, tap or stroke from there on a touchscreen, or use
 `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut
 (Super+A by default), which
 give it the keyboard: type to find a key, arrows to move, Enter to start
@@ -1448,8 +1448,8 @@ How an app's window behaves once it is up is in
 A key says what its app is, where the app's window has a name from the
 plant: TEXT EDITOR opens PROCEDURES, MARKDOWN READER DOCUMENT CONTROL,
 DIFF VIEWER CHANNEL CHECK, PDF VIEWER the RECORDS ROOM, NETMON the
-EFFLUENT MONITOR, GIT CONSOLE CONFIGURATION CONTROL and SPREADSHEET HEAT
-BALANCE. Typing the plant's name finds the key too.
+EFFLUENT MONITOR, GIT CONSOLE CONFIGURATION CONTROL, SPREADSHEET HEAT
+BALANCE and MAPS SITE SURVEY. Typing the plant's name finds the key too.
 
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
@@ -1692,6 +1692,7 @@ What each shows again:
 | Bluetooth settings | the adapter, and whether nameless devices show; no scan is started |
 | Parameter display | its tab, live |
 | Heat balance | the file, the columns' widths, what is picked and how far down, a cell being typed in, and what was changed and not saved (up to 256 KiB as text), but not what could be undone |
+| Site survey | the view and the mark |
 
 All of this is as it was at the moment the shell was told to go. After a
 crash or a kill it is as it was a third of a second before, and an unsaved
@@ -4590,6 +4591,70 @@ formulas, the columns' widths, and numbers as they were typed (`1.50`,
 `007`, `$1,200`, `8%`). It is never written over a file that is there, and
 the sheet here stays the CSV it was. A formula Excel would not take goes in
 as text.
+
+## Site survey (maps)
+
+SITE SURVEY (MAPS on the apparatus rack, `:maps` in the launcher) is a map of
+the world, [OpenStreetMap](https://www.openstreetmap.org)'s, with places
+looked up by name and a list of your own. It has no routes, no satellite
+pictures, and does not follow where you are.
+
+```bash
+crit-shell ipc call maps toggle | open | close
+```
+
+Drag the map, or move it with two fingers on the touchpad; let go of it
+moving and it coasts. The mouse wheel, a pinch, a double click and the + and
+- keys zoom about the pointer. At the foot are the scale and the coordinates
+under the pointer (of the middle, with the pointer elsewhere).
+
+**Finding a place.** Type its name in the line at the left and press Enter,
+then pick from the hits (Enter again takes the first): the map goes there
+and marks it. A pair of coordinates (`51.5, -0.12`) works too. A right click
+marks any other spot. The house key goes to where the
+[weather](#dashboard) is for.
+
+**Saved places.** SAVE PLACE keeps the mark, or the middle of the map where
+there is none, and waits for a name. A click goes to a saved place; the
+pencil renames it, the bin takes it off the list, and the arrow by the
+heading puts the last one back.
+
+| Keys | |
+| --- | --- |
+| Arrows, or H J K L | move the map |
+| + and - | nearer, farther |
+| Home | where the weather is for |
+| / or Ctrl+F | look for a place |
+| M | mark the middle of the map |
+| S | save the mark, or the middle |
+| Y | copy its coordinates |
+| O | open it on openstreetmap.org in the browser |
+| C | the map's own colours, or the scheme's |
+| Escape | take the mark off |
+| In a list | Up and Down, Enter to go there, F2 to rename, Delete to remove |
+
+The saved places, the last view and the choice of colours are in
+`~/.local/state/criticality/maps.json`.
+
+**What goes over the network.** Nothing until the window is open, and
+nothing while it is out of sight (another workspace, a locked or dark
+screen).
+
+- *The tile server* (`tile.openstreetmap.org`, or the one in
+  [`maps.tiles`](config.md#maps)) is asked for the pictures of what is in
+  view and one ring round it, so it learns your address and roughly where
+  you look. The shell calls itself `desktop-map-viewer/1.0` there, asks for
+  two pictures at a time, and sends no cookies.
+- *Open-Meteo's geocoder* gets the name you look for, on Enter and never as
+  you type. Home sends it the weather's place name, where the weather has
+  not found it yet. Coordinates are sent to nobody.
+- The browser link is opened only when you ask for it.
+
+Pictures are kept in `~/.cache/criticality/maps` as long as the server says
+(a week where it doesn't), up to 200 MB, the longest unused going first.
+Without a network those are shown, older ones too, a quiet grid stands where
+there are none, and a line on the map says so. Deleting the folder does no
+harm.
 
 ## Procedures (text editor)
 
@@ -8398,6 +8463,7 @@ awkward at:
 | `LauncherModel` | The launcher's rows: the sums and conversions QML works out, the apps from the catalogue, then windows, files and the web, changed in place a keystroke at a time (rows moved, put in, taken out) so the list keeps its delegates. |
 | `CellSheet` | A spreadsheet: its cells, their formulas worked out a slice at a time, undo, and the CSV file it is of, read on a worker thread; an Excel file to look at, and to export to. |
 | `CellGrid` | A `CellSheet`'s cells in view, with the column letters, the row numbers and what is picked, drawn as one picture. |
+| `MapView` | A map of a tile server's pictures: what is in view and one ring round it asked for, two at a time, kept on the disk as long as the server says, put in the scheme's colours on a worker thread and drawn. It asks for nothing while `live` is off. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 
