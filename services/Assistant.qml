@@ -1351,12 +1351,12 @@ Singleton {
         property bool nameKept: false
         onSessionChanged: nameKept = false
         // the name the tab goes by ("": its number)
-        readonly property string called: talkName !== "" ? talkName : label
+        readonly property string goesBy: talkName !== "" ? talkName : label
         // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ... or
         // the name you gave it
-        readonly property string title: !tools ? "CLAUDE" : called !== "" ? called.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
+        readonly property string title: !tools ? "CLAUDE" : goesBy !== "" ? goesBy.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
         // and a notification: Claude, Claude Code, Claude Code 2 ...
-        readonly property string name: !tools ? "Claude" : called !== "" ? called : ownName
+        readonly property string name: !tools ? "Claude" : goesBy !== "" ? goesBy : ownName
         // (what it is called with no name given)
         readonly property string ownName: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
         // the tab is on the plate (chat and the first code tab always are;

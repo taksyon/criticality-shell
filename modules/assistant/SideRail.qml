@@ -84,7 +84,7 @@ Item {
                 iconSize: 16
                 // (a code tab by its number, or by the first letters of a
                 // name of yours)
-                text: !its.tools ? "" : its.called !== "" ? its.called.slice(0, 2) : ">" + (Assistant.pool.indexOf(its.key) + 1)
+                text: !its.tools ? "" : its.goesBy !== "" ? its.goesBy.slice(0, 2) : ">" + (Assistant.pool.indexOf(its.key) + 1)
                 fontSize: Tokens.font.tiny
                 latch: true
                 led: true
