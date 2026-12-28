@@ -28,6 +28,9 @@ import qs.services
 // by window (services/Zoom.qml). A touchpad pinch is the other of a
 // browser's zooms: it magnifies the picture about the pointer, with
 // nothing laid out again (components/PinchLens.qml), and is not kept.
+// Every window has it but over a part that zooms by itself: such a part
+// takes the pinch with an OwnPinch, and `pinchable: false` is for a window
+// that is to have none anywhere.
 FloatingWindow {
     id: frame
 
@@ -116,7 +119,8 @@ FloatingWindow {
     readonly property real stageHeight: stage.height
     readonly property PinchHandler pinch: pincher
     // false: a pinch is never the window's, wherever on it, for a window
-    // whose content has a zoom of its own for it (the PDF reader's pages)
+    // that is all about a thing with a zoom of its own (the PDF reader's
+    // pages, the map)
     property bool pinchable: true
     // The next stop in (1) or out (-1), or back to 100% (0, which ends a
     // pinch too): Ctrl and plus, minus or 0, and what the window holds
@@ -256,17 +260,27 @@ FloatingWindow {
         transformOrigin: Item.TopLeft
         focus: true
 
-        // A pinch the content does not take for itself (the graph's, a
-        // PDF's page take theirs), followed live, about the pointer
-        // (its place in the window: the stage moves under it).
+        // A pinch no part of the content has for itself (OwnPinch: the
+        // graph's), followed live, about the pointer (its place in the
+        // window: the stage moves under it).
         PinchHandler {
             id: pincher
 
+            // This one is a part's: Qt tells both of it. Settled as it
+            // begins, since the picture can move a part under the pointer,
+            // or out from under it, on the way.
+            property bool taken: false
+
             enabled: frame.pinchable
             target: null
-            onActiveChanged: if (!active)
-                glass.settle()
+            onActiveChanged: {
+                if (!active && !taken)
+                    glass.settle();
+                taken = active && Zoom.pinchTaken(frame, centroid.scenePosition);
+            }
             onScaleChanged: delta => {
+                if (taken)
+                    return;
                 glass.by(delta, centroid.scenePosition);
                 readout.show();
             }
@@ -298,7 +312,7 @@ FloatingWindow {
         anchors.rightMargin: Tokens.t(12) + (frame.seeThrough && frame.shapeTrays.length > 0 ? Math.max(0, frame.width - plateFill.x - plateFill.width) : 0)
         // (both together: how much larger than life it is drawn)
         zoom: frame.appZoom * glass.power
-        held: pincher.active
+        held: pincher.active && !pincher.taken
     }
 
     Timer {

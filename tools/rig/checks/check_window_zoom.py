@@ -16,6 +16,8 @@ of a zoomed window (a field, a combo, a spin box, a list's word, a
 TextEdit, the assistant's selection over a Txt) is drawn from outlines;
 the assistant's plate has the pinch too, its own text alone going to
 outlines and not the bar's, on either side of the screen;
+a part of a window that zooms by itself keeps its pinch, and the window
+leaves it alone (components/OwnPinch.qml);
 and a window of another kind with a zoom of its own leaves Txt alone.
 
 What stays untested here: sway's virtual pointer sends no pinch (the
@@ -24,8 +26,9 @@ the window's PinchHandler by emitting its scaleChanged(delta), as Qt
 does for each step of a touchpad pinch, or to the lens it hands each step
 to with the place of the pointer; Qt's delivery of a Wayland
 pinch to that handler, and Hyprland's passing a two-finger pinch on to
-the window, are not tested. Nor is a pinch the content takes first (the
-graph's, a PDF's page)."""
+the window, are not tested. A pinch over a part with one of its own (the
+graph's paper) is two fingers on a touchscreen, which Qt's own tests can
+send."""
 
 import json
 import os
@@ -909,6 +912,67 @@ def check_every_kind_of_text_goes_to_outlines(rig):
         rig.ipc("settings", "close")
         rig.probe("Assistant.chat.reset()")
         rig.write_state("zoom.json", {})
+
+
+# what puts fingers on a touchscreen, by Qt's own delivery
+FINGERS = "import QtTest\nTestEvent { objectName: 'rigFingers'; property var hand: null }"
+
+
+def _fingers(rig, item, x, y):
+    """Two fingers put down on an item about a point of it, drawn apart
+    and lifted. (A step at a time: a window has the moves of one frame as
+    one.)"""
+    hand = "root.made.find(o => o.objectName === 'rigFingers')"
+    at = lambda i: (item, x - 20 - i * 8, y, item, x + 20 + i * 8, y)  # noqa: E731
+    rig.probe("(() => { root.make(%s); const t = %s; t.hand = t.touchEvent(%s); return true; })()" % (json.dumps(FINGERS), hand, item))
+    try:
+        rig.probe("(%s.hand.press(1, %s, %r, %r).press(2, %s, %r, %r).commit(), 1)" % ((hand,) + at(0)))
+        for i in range(1, 9):
+            rig.settle(0.05)
+            rig.probe("(%s.hand.move(1, %s, %r, %r).move(2, %s, %r, %r).commit(), 1)" % ((hand,) + at(i)))
+        rig.settle(0.05)
+        rig.probe("(%s.hand.release(1, %s, %r, %r).release(2, %s, %r, %r).commit(), 1)" % ((hand,) + at(8)))
+    finally:
+        rig.probe("(() => { const o = %s; root.made = root.made.filter(m => m !== o); if (o) o.destroy(); return true; })()" % hand)
+
+
+def check_a_part_with_its_own_pinch_keeps_it(rig):
+    """The grapher: a pinch on the paper zooms the graph and leaves the
+    window at life size, one on the lines beside it magnifies the window
+    and leaves the graph; the window knows the one place from the other,
+    magnified too, and a part is forgotten with its window."""
+    win = "Windows.keeper('grapher').window"
+    paper = "root.find(%s.zoomStage, 'objectName', 'plotPaper')" % win
+    state = "[%s.lens.power, %s.ppu]" % (win, paper)
+    taken = "(p => Zoom.pinchTaken(%s, p))(%s.mapToItem(null, %%r, %%r))" % (win, paper)
+    before = rig.probe("Zoom.ownPinches.length")
+    mark = rig.mark()
+    rig.ipc("grapher", "open")
+    try:
+        rig.wait_probe("(%s ?? null) !== null && %s !== null && %s.ppu > 0" % (win, paper, paper), True, 15)
+        rig.settle(0.5)
+        w, h = rig.probe("[%s.width, %s.height]" % (paper, paper))
+        assert rig.probe(taken % (w / 2, h / 2)) is True and rig.probe(taken % (5, 5)) is True, "the paper is not known as its own"
+        assert rig.probe(taken % (-60, h / 2)) is False, "the lines beside the paper are taken for it"
+        assert rig.probe("(p => Zoom.pinchTaken(null, p))(Qt.point(400, 300))") is False, "another window's place is taken for the paper"
+
+        _, ppu = rig.probe(state)
+        _fingers(rig, paper, w / 2, h / 2)
+        rig.wait_for(lambda: rig.probe(state)[1] > ppu * 1.2, 5, what="the graph zoomed by the pinch on it (%r)" % rig.probe(state))
+        assert rig.probe(state)[0] == 1, "a pinch on the graph magnified the window: %r" % rig.probe(state)
+        assert not rig.probe("%s.zoomShown" % win), "the window's readout for the graph's pinch"
+
+        _, ppu = rig.probe(state)
+        _fingers(rig, paper, -120, h / 2)
+        rig.wait_for(lambda: rig.probe(state)[0] > 1.2, 5, what="the window magnified by the pinch beside the graph (%r)" % rig.probe(state))
+        assert rig.probe(state)[1] == ppu, "a pinch beside the graph zoomed it: %r" % rig.probe(state)
+        assert rig.probe(taken % (w / 2, h / 2)) is True, "magnified, the paper is not where it is seen"
+        power = rig.probe(state)[0]
+        rig.probe("(%s.lens.by(1 / %r, Qt.point(0, 0)), 1)" % (win, power))
+    finally:
+        rig.ipc("grapher", "close")
+    rig.wait_probe("Zoom.ownPinches.length", before)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 
 
 # a window of the shell's that is no AppWindow, with a zoom of its own

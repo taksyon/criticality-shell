@@ -109,6 +109,11 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 - Plain English in comments and docs, British spelling in names
   (`Colours`), no em dashes. Comments say why.
 - Escape never closes or hides an app window.
+- Every app window is magnified by a touchpad pinch, but never over a part
+  that zooms by itself (a map, a graph, a page): that part takes the pinch
+  with `OwnPinch`, never a bare `PinchHandler`, and the window leaves it
+  alone there. A window that is all about such a part turns its own off
+  (`pinchable: false`). `docs/dev/components.md`, "Window zoom".
 - Apps are hover-to-focus, never click-to-focus, as Hyprland and tiling
   window managers are: the pointer coming into a part of an app window (a
   pane, a tree, a terminal, a section) gives it the keys, and its edge

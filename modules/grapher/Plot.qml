@@ -760,9 +760,8 @@ Item {
             }
         }
 
-        PinchHandler {
-            target: null
-            onScaleChanged: delta => root.zoom(delta, centroid.position.x, centroid.position.y)
+        OwnPinch {
+            onZoomed: (by, at) => root.zoom(by, at.x, at.y)
         }
     }
 }

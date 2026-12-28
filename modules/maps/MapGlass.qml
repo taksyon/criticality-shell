@@ -21,7 +21,7 @@ Rectangle {
     property bool hasKeys: false
     readonly property alias map: view
     // for the rig's probe, which has no touchpad
-    readonly property PinchHandler pinch: pincher
+    readonly property OwnPinch pinch: pincher
     // the pointer on it, or the middle
     readonly property bool pointing: hand.containsMouse
     readonly property point aim: pointing ? Qt.point(hand.mouseX, hand.mouseY) : Qt.point(view.width / 2, view.height / 2)
@@ -179,17 +179,11 @@ Rectangle {
                 }
             }
         }
-        // (taken here, the pinch never gets to the window's own, which
-        // would magnify the lot)
-        PinchHandler {
+        OwnPinch {
             id: pincher
 
-            target: null
             onActiveChanged: root.still()
-            onScaleChanged: delta => {
-                if (delta > 0)
-                    view.zoomTo(view.zoom + Math.log2(delta), centroid.position.x, centroid.position.y);
-            }
+            onZoomed: (by, at) => view.zoomTo(view.zoom + Math.log2(by), at.x, at.y)
         }
 
         // ---- the mark ------------------------------------------------

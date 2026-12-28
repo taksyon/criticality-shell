@@ -1609,9 +1609,13 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   as the screen's own type (a file in the editor with very long lines, a
   minified one say, stays in the screen's type and is a little soft: its
   outlines would take gigabytes); the editor's line numbers and the terminals are
-  painted anew at the size they are seen at. What the window holds keeps its own pinch and
-  its own Ctrl+plus where it has one: a PDF's and the grapher's pinch
-  zoom the page and the graph.
+  painted anew at the size they are seen at. A part of a window with a
+  zoom of its own keeps the pinch to itself, and the window is not
+  magnified by it there: on the grapher's paper a pinch zooms the graph,
+  and beside it, over the lines, the window. In the
+  [maps](#site-survey-maps) and the PDF reader the window is never
+  magnified by a pinch. A Ctrl+plus of its own (a PDF's) comes before the
+  window's too.
   Menus and tooltips that open over a window stay at their size (the
   editor's go with its zoom). The
   pinch is the one Hyprland passes on to the window under the pointer: a
@@ -3452,9 +3456,10 @@ Enter adds a line, Backspace on an empty one takes it away, Up and Down
 move between them; the lamp beside a line hides it. The key at a line's
 end opens how it is drawn: its colour, three weights, solid, dashed or
 dotted, the span of t or θ, and a slider's ends (sums will do: `2pi`).
-Drag the paper to move it, scroll (or pinch) to zoom about the pointer,
-double click to go back to the origin. Near a curve y = f(x) the pointer
-reads its coordinates off. The sheet and the view are kept in
+Drag the paper to move it, scroll (or pinch) to zoom about the pointer (a
+pinch beside the paper magnifies the window instead), double click to go
+back to the origin. Near a curve y = f(x) the pointer reads its coordinates
+off. The sheet and the view are kept in
 `$XDG_STATE_HOME/criticality/grapher.json`.
 
 The folder key in the header opens the shelf. Type a name and press Enter
@@ -4674,7 +4679,9 @@ crit-shell ipc call maps toggle | open | close
 
 Drag the map, or move it with two fingers on the touchpad; let go of it
 moving and it coasts. The mouse wheel, a pinch, a double click and the + and
-- keys zoom about the pointer. At the foot are the scale and the coordinates
+- keys zoom about the pointer. A pinch zooms the map and never magnifies the
+window, as it does in most others; Ctrl and plus still make the window's
+text and controls larger. At the foot are the scale and the coordinates
 under the pointer (of the middle, with the pointer elsewhere).
 
 **Finding a place.** Type its name in the line at the left and press Enter,

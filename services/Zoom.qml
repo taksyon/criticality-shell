@@ -28,6 +28,9 @@ Singleton {
     // outlines while one is (components/Txt.qml), as type drawn for the
     // screen's pixels goes soft when it is magnified
     readonly property bool any: lenses > 0 || Object.keys(factors).length > 0
+    // the pinches of the parts that zoom by themselves, in whatever window
+    // each is (components/OwnPinch.qml puts itself here)
+    property var ownPinches: []
     // the windows open now, by key: for the rig, which has no other way
     // into a window of its own
     property var open: ({})
@@ -92,6 +95,11 @@ Singleton {
             return Qt.size(0, 0);
         const drawn = Math.min(larger, Math.max(1, Math.sqrt(6e6 / (width * height))));
         return Qt.size(Math.round(width * drawn), Math.round(height * drawn));
+    }
+    // A pinch at `at`, in the window `win`, is over a part with a pinch of
+    // its own: the window leaves it alone. (Asked once, as a pinch begins.)
+    function pinchTaken(win: var, at: point): bool {
+        return ownPinches.some(p => p.covers(win, at));
     }
     function factor(key: string): real {
         return factors[key] ?? 1;

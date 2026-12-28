@@ -161,8 +161,8 @@ flicker of bad signal before they lock on.
   and keeps the size you gave it; each goes down to a quarter of the
   screen at large text, scrolling what does not fit, and zooms like a
   browser: a touchpad pinch magnifies it about the pointer (the
-  assistant's plate too), and Ctrl+plus,
-  minus and 0 lay it out larger, kept by window.
+  assistant's plate too; over a graph or a map it zooms that alone), and
+  Ctrl+plus, minus and 0 lay it out larger, kept by window.
   The heavy ones (the editor, the assistant, the shift log, the grapher)
   can hold their text while you resize them and fade into it re-wrapped
   once you stop.

@@ -454,9 +454,9 @@ def check_a_hand_on_the_map(rig):
             rig.wait_probe(MAP + ".zoom", 13)
 
             # a pinch (there is no touchpad here: the handler is given one)
-            rig.probe("(%s.glass.pinch.scaleChanged(1.5), 1)" % PANE)
+            rig.probe("(%s.glass.pinch.zoomed(1.5, Qt.point(%r, %r)), 1)" % (PANE, w / 2, h / 2))
             assert abs(_view(rig)[2] - 13 - math.log2(1.5)) < 1e-6, _view(rig)
-            assert rig.probe("Windows.keeper('maps').window.lens.power") == 1, "the window was magnified"
+            assert rig.probe("Windows.keeper('maps').window.pinch.enabled") is False, "a pinch can magnify the maps' window"
             assert rig.probe("%s.glass.pinch.parent === %s" % (PANE, MAP)), "the pinch is not the map's own"
 
             # the scale: its bar against the ground it lies on

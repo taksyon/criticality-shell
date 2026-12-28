@@ -361,7 +361,7 @@ def check_pdf_zoom_keeps_what_you_look_at(rig):
                 assert abs(rig.probe(pane + ".ppt") / ppt - by) < 0.01
                 assert abs(now[0] - was[0]) < 0.02 and abs(now[1] - was[1]) < 0.02, (spot, by, was, now)
         ppt = rig.probe(pane + ".ppt")
-        rig.probe(pane + ".pinch.scaleChanged(1.25)")
+        rig.probe(pane + ".pinch.zoomed(1.25, Qt.point(300, 300))")
         assert abs(rig.probe(pane + ".ppt") / ppt - 1.25) < 0.01
         assert rig.probe(win + ".lens.power") == 1
         rig.probe("root.find(PdfReader.pane, 'objectName', 'pdfOther').clicked()")

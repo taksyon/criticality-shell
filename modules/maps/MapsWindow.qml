@@ -11,6 +11,8 @@ AppWindow {
     id: win
 
     app: "maps"
+    // (a pinch is the map's; beside it, over the places, it does nothing)
+    pinchable: false
     firstWidth: Math.min(Tokens.t(1300), Math.round((screen?.width ?? 1600) * 0.75))
     firstHeight: Math.min(Tokens.t(900), Math.round((screen?.height ?? 1000) * 0.8))
     minimumSize: Qt.size(Tokens.t(560), Tokens.t(380))

@@ -235,17 +235,15 @@ Item {
     }
 
     // A pinch zooms the pages about the pointer, wherever on the window it
-    // is (never the window: AppWindow.pinchable). (On the pages alone it
-    // reached the window's own handler as well, which magnified it all.)
-    readonly property PinchHandler pinch: pincher
-    PinchHandler {
+    // is (never the window: AppWindow.pinchable).
+    readonly property OwnPinch pinch: pincher
+    OwnPinch {
         id: pincher
 
-        target: null
         enabled: PdfReader.phase === "ready"
-        onScaleChanged: delta => {
-            const at = view.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
-            pane.zoom(delta, view.contains(at) ? at : undefined);
+        onZoomed: (by, at) => {
+            const on = view.mapFromItem(pane, at);
+            pane.zoom(by, view.contains(on) ? on : undefined);
         }
     }
 

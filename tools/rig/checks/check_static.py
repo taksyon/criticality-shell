@@ -218,6 +218,26 @@ def check_release_tick_is_for_caps_that_travel():
     assert not flat, "a release tick on a key with no skirt to come back up from:\n  " + "\n  ".join(flat)
 
 
+def check_a_part_that_zooms_has_its_own_pinch():
+    """What an app window holds takes a pinch with an OwnPinch, never a
+    bare PinchHandler (or a PinchArea): Qt tells the window's handler of the
+    same pinch, which would magnify the window as well. The few that are
+    in no app window, or are the window's own, are listed here."""
+    import re
+    apart = {"components/AppWindow.qml", "components/OwnPinch.qml",
+             # a plate of the frame's own lens; a layer surface of its own
+             "modules/assistant/AssistantPlate.qml", "modules/cheatsheet/Cheatsheet.qml"}
+    seen, bare = set(), []
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            text = re.sub(r"//[^\n]*", "", f.read())
+        if re.search(r"\bPinch(Handler|Area)\s*\{", text):
+            name = os.path.relpath(path, REPO)
+            (seen.add if name in apart else bare.append)(name)
+    assert seen == apart, "listed here, with no PinchHandler left: %s" % sorted(apart - seen)
+    assert not bare, "a pinch the window would take too (use OwnPinch):\n  " + "\n  ".join(bare)
+
+
 def check_buttons_without_words_have_a_hint():
     """A button that shows only an icon says what it does to a pointer
     resting on it: `tip:` on a Key, SetButton, SetToolButton or HeadKey, a
