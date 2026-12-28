@@ -20,7 +20,8 @@ import qs.modules.settings
 //   the reading and what it covers, a dial, three minutes of trace, the
 //   peak, mean and energy since the shell started, and each part that
 //   meters itself;
-//   the switches, each with its name over it and what it does on hover:
+//   the switches, each with its name on a label plate over it, lit in a
+//   colour of its own while it is on, and what it does on hover:
 //   ALWAYS-ON USB and TURBO (services/PowerSwitches.qml), AUTO SAVER
 //   (PowerMode's battery.autoSaver), and CONSERVATION, Lenovo's charge
 //   limit; or the battery's charge threshold as keys
@@ -154,16 +155,19 @@ Panel {
         RowLayout {
             id: switches
 
-            // each as wide as its longest word needs
-            readonly property real need: {
-                const shown = [usb, autoSaver, turbo, conserve].filter(x => x.visible);
-                return shown.reduce((a, x) => a + x.Layout.minimumWidth, 0) + spacing * Math.max(0, shown.length - 1);
-            }
+            readonly property list<Switch> shown: [usb, autoSaver, turbo, conserve].filter(x => x.visible)
+            // all as wide as the longest word of any needs, so that the
+            // plates are one size and the levers evenly apart
+            readonly property real each: shown.reduce((a, x) => Math.max(a, x.least), 0)
+            readonly property real need: each * shown.length + spacing * Math.max(0, shown.length - 1)
+            // the label plates are one height: the one with the most
+            // lines', so that the levers stand in a line under them
+            readonly property real plateHeight: shown.reduce((a, x) => Math.max(a, x.writing), 0) + Tokens.s(4) * 2
 
             // (not the switches' own `visible`: they are hidden while this is)
             visible: PowerSwitches.hasUsb || PowerSwitches.hasTurbo || root.hasBattery
             Layout.fillWidth: true
-            spacing: Tokens.s(6)
+            spacing: Tokens.s(8)
 
             Switch {
                 id: usb
@@ -174,7 +178,7 @@ Panel {
                 tip: "The always-on USB port keeps giving power while the laptop sleeps or is off, to charge a phone from it. Off saves a little battery while it sleeps."
                 checked: PowerSwitches.usbOn
                 busy: PowerSwitches.writing === "usb"
-                colour: Colours.coolant
+                colour: Colours.hazard
                 onToggled: c => PowerSwitches.setUsb(c)
             }
             Switch {
@@ -185,7 +189,7 @@ Panel {
                 title: "AUTO SAVER"
                 tip: "Power saver when the charger comes out, and the mode it had before back when the charger goes in. A mode picked by hand on battery is kept."
                 checked: PowerMode.autoSaver
-                colour: Colours.coolant
+                colour: Colours.uranium
                 onToggled: c => PowerMode.setAutoSaver(c)
             }
             Switch {
@@ -197,7 +201,7 @@ Panel {
                 tip: "Lets the processor run past its base clock when there is work for it. Off runs cooler, quieter and longer on battery, and slower under load."
                 checked: PowerSwitches.turboOn
                 busy: PowerSwitches.writing === "turbo"
-                colour: Colours.hazard
+                colour: Colours.coolant
                 onToggled: c => PowerSwitches.setTurbo(c)
             }
             Switch {
@@ -208,7 +212,7 @@ Panel {
                 title: "CONSERVATION"
                 tip: "Stops charging short of full (about 60 to 80 %, as the firmware has it), which keeps the cells young on a laptop that lives plugged in. Off charges to full."
                 checked: ChargeLimit.conserving
-                colour: Colours.uranium
+                colour: Colours.ion
                 onToggled: c => ChargeLimit.setConservation(c)
             }
         }
@@ -664,7 +668,8 @@ Panel {
         }
     }
 
-    // a switch of the row: its name over the lever, what it does on hover
+    // a switch of the row: its name on a label plate over the lever, what
+    // it does on hover
     component Switch: ColumnLayout {
         id: sw
 
@@ -673,16 +678,19 @@ Panel {
         property bool checked
         property bool busy
         property color colour
+        // how high its name is, wrapped
+        readonly property real writing: plate.writing
 
         signal toggled(bool checked)
 
-        // (as wide as the others, whatever their names, but never
-        // narrower than the longest word of its own)
+        // what its lever and the longest word of its name need
+        readonly property real least: Math.max(lever.implicitWidth, Math.ceil(word.advanceWidth) + plate.margin * 2 + Tokens.s(2))
+
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        Layout.minimumWidth: Math.max(lever.implicitWidth, Math.ceil(word.advanceWidth) + Tokens.s(2))
+        Layout.minimumWidth: switches.each
         Layout.alignment: Qt.AlignBottom
-        spacing: Tokens.s(4)
+        spacing: Tokens.s(6)
 
         HoverHandler {
             id: hover
@@ -694,16 +702,50 @@ Panel {
             font: heading.font
             text: sw.title.split(" ").reduce((a, w) => w.length > a.length ? w : a, "")
         }
-        Txt {
-            id: heading
+        // an engraved plate, a rivet at each end, lit while the switch is on
+        Rectangle {
+            id: plate
 
+            property alias text: heading.text
+            readonly property real writing: heading.implicitHeight
+            // the rivets' room at the sides
+            readonly property real margin: Tokens.s(8)
+
+            objectName: "switchPlate"
             Layout.fillWidth: true
-            text: sw.title
-            label: true
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            color: sw.checked ? Colours.bright : Colours.engraving
-            font.pixelSize: Tokens.font.tiny
+            implicitHeight: switches.plateHeight
+            radius: 2
+            color: sw.checked ? Colours.lampFill(sw.colour) : Colours.crust
+            border.width: 1
+            border.color: sw.checked ? Colours.alpha(sw.colour, 0.7) : Colours.edgeStrong
+
+            Repeater {
+                model: [Tokens.s(3), plate.width - Tokens.s(3) - 2]
+
+                Rectangle {
+                    required property real modelData
+
+                    x: modelData
+                    y: Math.round((plate.height - height) / 2)
+                    width: 2
+                    height: 2
+                    radius: 1
+                    color: sw.checked ? sw.colour : Colours.engraving
+                }
+            }
+            Txt {
+                id: heading
+
+                anchors.centerIn: parent
+                width: parent.width - plate.margin * 2
+                text: sw.title
+                label: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: sw.checked ? sw.colour : Colours.label
+                font.pixelSize: Tokens.font.tiny - 2
+                font.letterSpacing: 0.5
+            }
         }
         LeverSwitch {
             id: lever

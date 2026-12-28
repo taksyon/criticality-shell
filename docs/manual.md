@@ -913,9 +913,11 @@ setting them `0444`) or it has an AMD or Intel GPU with a power sensor.
 
 ### Switches, charge limit and history
 
-Under the battery is a row of switches, each with its name over it; hold
-the pointer on one to read what it does. A switch shows only where the
-machine has it.
+Under the battery is a row of switches, each with its name on a label
+plate over it; hold the pointer on one to read what it does. While it is
+on, the plate and the switch are lit in a colour of its own: always-on USB
+the scheme's yellow, the auto saver its green, turbo its cyan and
+conservation its magenta. A switch shows only where the machine has it.
 
 - **ALWAYS-ON USB**: Lenovo's always-on USB port (the ideapad driver's
   `usb_charging`) keeps giving power while the laptop sleeps or is off.

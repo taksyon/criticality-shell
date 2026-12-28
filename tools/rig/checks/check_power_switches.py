@@ -4,8 +4,8 @@ BatteryPanel row): ALWAYS-ON USB and TURBO read and write their sysfs
 files (here a stand-in tree under the rig's dir), TURBO the right way
 round for intel_pstate's no_turbo and for cpufreq's boost; a file the
 shell can't write is shown read-only, naming the NixOS option, and a
-click leaves it as it was; each switch has its name over it and what it
-does on hover; AUTO SAVER (`power saver on|off`) writes
+click leaves it as it was; each switch has its name on a label plate
+over it and what it does on hover; AUTO SAVER (`power saver on|off`) writes
 battery.autoSaver to shell.json. At the charger (PowerMode.charger, as
 UPower's change calls it) the auto saver asks for power saver, keeping the
 mode it was over; not before the shell is armed, not without a laptop
@@ -97,6 +97,40 @@ def check_switches_show_where_the_files_are(rig):
         _close(rig)
     _tree(rig, "sys-none", {"devices/system/cpu/online": "0-3\n"})
     rig.wait_probe("[PowerSwitches.hasUsb, PowerSwitches.hasTurbo]", [False, False], 5)
+
+
+def check_label_plates(rig):
+    """The switches' names are on label plates of one height and width,
+    each whole inside its plate, the levers in a line under them; each is
+    lit in a colour of its own while it is on. At the user's text size and
+    a large one, all four switches made to show (the rig has no battery)."""
+    _tree(rig, "sys-p", {USB: "1\n", NO_TURBO: "0\n"})
+    rig.wait_probe("[PowerSwitches.hasUsb, PowerSwitches.hasTurbo]", [True, True], 5)
+    try:
+        for scale in (1.1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 15)
+            _open(rig)
+            row = "Array.from(%s.parent.children).filter(c => c.objectName.startsWith('switch'))" % (TILE % "switchTurbo")
+            rig.probe("%s.forEach(s => { s.visible = true; s.checked = true; })" % row)
+            rig.settle(0.6)
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("power-switches-%s" % scale)
+            got = rig.probe("%s.map(s => { const p = s.children[0], t = Array.from(p.children).find(c => c.text === p.text), l = s.children[1];"
+                            " return [s.objectName, p.width, p.height, p.mapToItem(null, 0, 0).y, l.mapToItem(null, 0, 0).y,"
+                            " t.paintedWidth <= p.width - 10 && t.paintedHeight <= p.height, !t.truncated, p.y + p.height < l.y]; })" % row)
+            assert [g[0] for g in got] == ["switchUsb", "switchSaver", "switchTurbo", "switchConservation"], got
+            assert max(g[1] for g in got) - min(g[1] for g in got) <= 1, got
+            for i in (2, 3, 4):
+                assert len({g[i] for g in got}) == 1, got
+            assert all(all(g[5:]) for g in got), got
+            for role, name in (("hazard", "switchUsb"), ("uranium", "switchSaver"), ("coolant", "switchTurbo"), ("ion", "switchConservation")):
+                assert rig.probe("%s.find(s => s.objectName === %r).colour.toString() === Colours.%s.toString()" % (row, name, role)) is True, (name, role)
+            _close(rig)
+    finally:
+        _close(rig)
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
 
 
 def check_clicks_write_the_files(rig):
