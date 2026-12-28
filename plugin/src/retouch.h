@@ -57,7 +57,8 @@
 //              a pen stroke made the line, arrow or shape it looks like,
 //              as one held still is
 //   picker     the colour under the pointer, sent out as picked(); it
-//              draws nothing
+//              draws nothing, and has no pointer of its own: the lens
+//              over it (retouchlens.h) shows where it is
 //   eraser     takes off every mark the pointer passes over (not a crop,
 //              and never the picture itself); one drag is one undo
 //   pixeleraser  rubs out what was drawn where the pointer goes, as wide as
@@ -164,6 +165,11 @@ public:
     QRectF view() const;
     QPointF pointer() const { return m_pointer; }
     qreal rubSize() const;
+    // for the picker's lens (retouchlens.h): the colour of the pixel under
+    // the pointer (invalid off the picture), and the pixels `reach` either
+    // side of it, dark where there is no picture
+    QColor colourUnder() const { return colourAt(toImage(m_pointer.x(), m_pointer.y())); }
+    QImage patchUnder(int reach) const;
 
     void paint(QPainter *painter) override;
 
@@ -278,6 +284,7 @@ protected:
     // with the select tool, a double click on a text edits it; one in the
     // text box being typed in selects a word
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void hoverEnterEvent(QHoverEvent *event) override;
     void hoverMoveEvent(QHoverEvent *event) override;
     void geometryChange(const QRectF &now, const QRectF &before) override;
 
@@ -377,6 +384,7 @@ private:
     void caretTo(const QPointF &at);
     bool typingBox() const { return m_typing && m_live.kind == Box; }
     Mark resized(const Mark &from, const QRectF &box, int handle, const QPointF &by, const QPointF &at, bool constrain) const;
+    QColor colourAt(const QPointF &at) const;
     void pickAt(const QPointF &at);
     // the eraser: the topmost mark under it off
     void eraseAt(const QPointF &at);

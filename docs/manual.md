@@ -6541,7 +6541,7 @@ when the pointer leaves the chip.
 | `X` | crop | drag out what to keep |
 | `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it (Ctrl+Z puts it back, still picked up), a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
 | `Z` | zoom | click to zoom in there, right click to zoom out, drag to move the shot about (below) |
-| `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had |
+| `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had. A lens round the pointer shows the shot's pixels there much larger, the one you would take boxed in the middle, its colour as the lens's rim and in figures |
 
 **Editing placed text.** A text already on the shot opens again for typing:
 click it with the text tool, double-click it with the select tool, or pick
@@ -7574,6 +7574,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_tools.check_the_dashed_and_dotted_keys_tell_apart` | the dashed line's key has a level line in dashes, the dotted one's a row of smaller dots, whole inside their caps, small and at large text |
 | `check_darkroom_tools.check_the_zoom_tool` | one zoom key: a click with it in hand zooms in about the point clicked, a right click out, a drag moves the shot and is no click; no mark and no menu comes of them |
 | `check_darkroom_tools.check_the_pixel_eraser` | a stroke through a line or a blur leaves the shot as it was there and the rest of the mark; one undo a stroke; the hole moves with the mark; nothing drawn there, no change; a mark all rubbed out is gone; the ring keeps to the pointer |
+| `check_darkroom_tools.check_the_picker_has_a_lens` | with the colour picker a lens is round the pointer: the shot's own pixels, larger, the one under the pointer in its middle, its colour in figures and the one a click takes; it follows a drag, also to the shot's edge, and goes with the tool |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
@@ -7762,6 +7763,7 @@ awkward at:
 | `StripChart` | A chart recorder with grid, nominal line and fill. |
 | `LogindSession` | logind's Lock, Unlock and PrepareForSleep signals for this session, and its `LockedHint`. |
 | `Snapshot` | Grabs the frozen screen at its own resolution, crops the shot and writes the PNG off the GUI thread. |
+| `RetouchLens` | The darkroom's colour picker, looked at closer: a round patch of the shot's own pixels under the pointer, and the colour in the middle. |
 | `LastCall` | Said once as the shell is told to go (a signal, Quickshell's quit or kill), with every window still there, for whatever waits on a timer to be written; nothing of it runs in the signal handler, and a hung main thread is not waited for. |
 | `Logger` | The shell's log file: Qt's messages, the shell's lines, the heartbeat and a watchdog thread for a hung main thread, batched, folded and rotated. |
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |

@@ -1,7 +1,8 @@
 # tools/rig/checks/check_darkroom_tools.py
 """The darkroom's tools (modules/shutter/Preview.qml and its Retouch item in
 the plugin), those with no file of their own: what Delete takes off,
-the signs on the line keys, the zoom and the pixel eraser."""
+the signs on the line keys, the zoom, the pixel eraser and the picker's
+lens."""
 
 import os
 import struct
@@ -300,5 +301,81 @@ def check_the_pixel_eraser(rig):
         assert abs(ring[1] - 320) <= 1.5, ring
         rig.shot("rub-ring")
         rig.pointer.release("left")
+    finally:
+        box._end(rig, mark, path)
+
+
+LENS_JS = """(function (l) {
+    if (!l || !l.visible)
+        return null;
+    const p = l.mapToItem(%s, l.width / 2, l.height / 2), g = l.mapToItem(null, l.width / 2, l.height / 2);
+    return {at: [p.x, p.y], middle: [g.x, g.y], side: l.width, cell: l.cell, colour: String(l.colour), reading: root.find(l, 'objectName', 'pickReading').text};
+})(root.find(%s, 'objectName', 'pickLens'))""" % (DESK, TOP)
+
+
+def _under(n):
+    """The striped picture's colour at a pixel."""
+    x, y = n
+    return (20 + x * 7 % 60, 20 + y * 11 % 60, 40 + (x // 3 + y // 5) % 2 * 60)
+
+
+@on_rig(config={"appearance": {"fontScale": 1.1}})
+def check_the_picker_has_a_lens(rig):
+    """The colour picker taken up with the pointer on the shot has a lens
+    round it: the shot's own pixels in squares, the one under the pointer
+    in the middle, its colour in figures, which is the one a click takes.
+    It keeps to the pointer, in a drag and at the shot's corner, and is
+    gone with the pointer off the shot and once a colour is picked."""
+    mark = rig.mark()
+    path = os.path.join(rig.work_dir, "rig-darkroom-lens.png")
+    _striped(path, dark.SIZE)
+    _, desk = box._open(rig, os.path.basename(path), make=False)
+    try:
+        lens = lambda: rig.probe(LENS_JS)  # noqa: E731
+        hexed = lambda c: "#%02x%02x%02x" % c  # noqa: E731
+
+        def shows(p, what):
+            """The lens about the pixel p of the shot: its colour, and
+            the pixels round it as they are in the shot."""
+            now = rig.wait_for(lambda: (lambda n: n if n and abs(n["at"][0] - p[0]) <= 1.5 and abs(n["at"][1] - p[1]) <= 1.5 else None)(lens()), 5, what="the lens at %s" % what)
+            at = rig.probe("[%s.pointer.x, %s.pointer.y]" % (DESK, DESK))
+            px = (int(at[0]), int(at[1]))
+            assert now["colour"] == hexed(_under(px)) and now["reading"] == hexed(_under(px)).upper(), (what, px, now, hexed(_under(px)))
+            cell = now["cell"]
+            assert cell >= 6, now
+            rig.settle(0.3)
+            win = dark._window(rig)
+            mid = (win["rect"][0] + now["middle"][0], win["rect"][1] + now["middle"][1])
+            # (three pixels off the middle: clear of its box)
+            for dx, dy in ((0, 0), (3, 0), (-3, 0), (0, -3), (3, 3), (-4, -3)):
+                n = (px[0] + dx, px[1] + dy)
+                want = _under(n) if 0 <= n[0] < dark.SIZE[0] and 0 <= n[1] < dark.SIZE[1] else (10, 10, 10)
+                got = rig.pixel(int(mid[0] + dx * cell), int(mid[1] + dy * cell))
+                assert max(abs(a - b) for a, b in zip(got, want)) <= 3, "%s: the pixel %r of the shot is %r in the lens, not %r" % (what, n, got, want)
+            return px
+
+        assert lens() is None, "a lens with the pen in hand"
+        rig.move(*desk.at((300, 200)))
+        box._take(rig, "i", "picker")
+        shows((300, 200), "the pointer, not moved since the picker was taken up")
+        rig.shot("pick-lens")
+        rig.move(*desk.at((301, 200)))
+        shows((301, 200), "the next pixel")
+        rig.move(*desk.at((596, 2)))
+        shows((596, 2), "the shot's corner")
+        rig.shot("pick-lens-corner")
+        # off the shot, and back
+        rig.move(*desk.at((300, 440)))
+        rig.wait_for(lambda: lens() is None, 5, what="the lens to go with the pointer")
+        rig.move(*desk.at((100, 100)))
+        shows((100, 100), "the pointer back")
+        # a drag, and what is let go on is taken
+        rig.pointer.press("left")
+        rig.move(*desk.at((220, 150)))
+        px = shows((220, 150), "the pointer in a drag")
+        rig.pointer.release("left")
+        rig.wait_probe(PREVIEW + ".tool", "pen")
+        assert rig.probe("String(%s.ink)" % PREVIEW) == hexed(_under(px)), "the lens showed one colour and another was taken"
+        rig.wait_for(lambda: lens() is None, 5, what="the lens to go with the picker")
     finally:
         box._end(rig, mark, path)

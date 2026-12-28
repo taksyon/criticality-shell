@@ -10,6 +10,7 @@
 #   Telemetry     network throughput, filesystems and GPUs, for the dashboard
 #   Snapshot      crops and saves a grab of the frozen screen (screenshots)
 #   Retouch       marks drawn on a screenshot: pen, arrows, shapes, text, blur, crop
+#   RetouchLens   its picture's pixels under the pointer, magnified (the picker's)
 #   AudioMeter    VU levels, spectrum and tone of what's playing (PipeWire)
 #   Logger        the shell's log file: Qt messages, heartbeat, watchdog
 #   LastCall      the shell is about to go: what waits is written now, on a signal too
@@ -100,6 +101,7 @@ qt_add_qml_module(criticality
         src/telemetry.h src/telemetry.cpp
         src/snapshot.h src/snapshot.cpp
         src/retouch.h src/retouch.cpp
+        src/retouchlens.h src/retouchlens.cpp
         src/textbox.h src/textbox.cpp
         src/audiometer.h src/audiometer.cpp
         src/logger.h src/logger.cpp

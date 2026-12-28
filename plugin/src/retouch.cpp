@@ -105,6 +105,8 @@ Retouch::Retouch(QQuickItem *parent)
 {
     setAntialiasing(true);
     setAcceptedMouseButtons(Qt::NoButton);
+    // (pointer() is known before a tool that asks for it is taken up)
+    setAcceptHoverEvents(true);
     m_hold.setSingleShot(true);
     m_hold.setInterval(450);
     connect(&m_hold, &QTimer::timeout, this, [this] {
@@ -529,15 +531,11 @@ void Retouch::setTool(const QString &tool)
     m_tool = tool;
     const Kind kind = kindOf(tool);
     setAcceptedMouseButtons(kind == None ? Qt::NoButton : Qt::LeftButton);
-    // (the select tool's pointer says what a press would do: see
-    // hoverMoveEvent; the text tools', over a text already there)
-    // (and pointer() says where it is, for any)
-    setAcceptHoverEvents(kind != None);
     m_cursor = -1;
     if (kind == None)
         unsetCursor();
     else
-        setCursor(QCursor(kind == Text ? Qt::IBeamCursor : kind == Select ? Qt::ArrowCursor : Qt::CrossCursor));
+        setCursor(QCursor(kind == Text ? Qt::IBeamCursor : kind == Select ? Qt::ArrowCursor : kind == Picker ? Qt::BlankCursor : Qt::CrossCursor));
     Q_EMIT toolChanged();
     update();
 }
@@ -1274,14 +1272,36 @@ Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, 
     return m;
 }
 
-void Retouch::pickAt(const QPointF &at)
+QColor Retouch::colourAt(const QPointF &at) const
 {
     const QPoint px(qFloor(at.x()), qFloor(at.y()));
     if (!m_crop.contains(px) || !m_flat.rect().contains(px))
-        return;
+        return {};
     QColor c = m_flat.pixelColor(px);
     c.setAlpha(255);
-    Q_EMIT picked(c);
+    return c;
+}
+
+QImage Retouch::patchUnder(int reach) const
+{
+    if (m_flat.isNull() || m_crop.isEmpty())
+        return {};
+    const QPointF at = toImage(m_pointer.x(), m_pointer.y());
+    const QRect want(qFloor(at.x()) - reach, qFloor(at.y()) - reach, reach * 2 + 1, reach * 2 + 1);
+    QImage patch(want.size(), QImage::Format_ARGB32_Premultiplied);
+    patch.fill(QColor(10, 10, 10));
+    const QRect there = want & m_crop;
+    if (!there.isEmpty()) {
+        QPainter p(&patch);
+        p.drawImage(there.topLeft() - want.topLeft(), m_flat, there);
+    }
+    return patch;
+}
+
+void Retouch::pickAt(const QPointF &at)
+{
+    if (const QColor c = colourAt(at); c.isValid())
+        Q_EMIT picked(c);
 }
 
 void Retouch::select(int index)
@@ -2351,6 +2371,11 @@ void Retouch::mouseDoubleClickEvent(QMouseEvent *event)
     }
     // otherwise a second press, as Qt would have sent without this
     mousePressEvent(event);
+}
+
+void Retouch::hoverEnterEvent(QHoverEvent *event)
+{
+    hoverMoveEvent(event);
 }
 
 // the select tool's pointer, and the text tools': what a press here would do

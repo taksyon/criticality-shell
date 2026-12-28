@@ -601,6 +601,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `Exposure.qml`: One screen under the shutter: the frozen copy of the screen, and over it the sight
 - `HeadChip.qml`: A small chip in the darkroom's header: a glyph and a word, lit under the pointer (KEYS, which only shows a card, and the key to and from fullscreen)
 - `LineMark.qml`: The sign on the darkroom's dashed and dotted line keys: a level line in three long dashes, or in small dots
+- `PickLens.qml`: The darkroom's colour picker's lens, round the pointer: the pixels there magnified, the one a click takes boxed in the middle, its colour as the ...
 - `PixelEraserMark.qml`: The sign on the darkroom's pixel eraser key: the object eraser's, with pixels coming off beside it
 - `Preview.qml`: The darkroom: a shot just taken, held up on a plate before anything is done with it
 - `Shutter.qml`: Freeze-frame screenshots
@@ -735,6 +736,7 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `procmonitor.h`: The busiest processes, for the fuel channel panel: what `top` shows, read from /proc on a timer, only while `running`
 - `pythondocs.h`: What the Python that is installed says of a name of its own standard library ("math.pi", "builtins.len"), for the editor's hover card
 - `retouch.h`: The darkroom's retouching desk: a picture (a screenshot) with marks drawn over it
+- `retouchlens.h`: The darkroom's colour picker, looked at closer: a round patch of the retouching desk's picture, marks and all, with the pixel under the pointer in ...
 - `serversetup.h`: What a language server needs beyond its command to be of use in one project folder: the things an editor's plugin for that server would know
 - `sevensegment.h`: A row of slanted 7-segment LED digits, like the SDDM shift clock, with the unlit segments faintly visible and a blurred bloom around the lit ones
 - `snapshot.h`: Saves part of an item as a PNG: the screenshot tool grabs its frozen ScreencopyView with this

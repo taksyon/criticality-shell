@@ -2067,6 +2067,15 @@ Scope {
                             border.color: "white"
                         }
                     }
+                    // the colour picker's lens, about the pixel a click
+                    // would take
+                    PickLens {
+                        visible: root.editing && root.tool === "picker" && retouch.pointerIn
+                        desk: retouch
+                        x: Math.round(retouch.pointer.x - width / 2)
+                        y: Math.round(retouch.pointer.y - height / 2)
+                        z: 1
+                    }
                     // the zoom, while there is one: a reading at the
                     // shot's top right corner, like a scope's
                     Item {
