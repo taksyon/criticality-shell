@@ -520,3 +520,62 @@ def check_lock(rig):
     finally:
         rig.probe("Processes.windowOpen = false")
         rig.ipc("apps", "close")
+
+
+def check_the_lock_lights_no_key(rig):
+    """Brought out by the pointer, the rack has not the keyboard and no key
+    of it is lit; its lock key holds it out and leaves that so. (It took
+    the keyboard, which lit the first key as the one Enter starts.)"""
+    lit = "root.find(%s, 'objectName', 'rackKeys').showPick" % RACK
+    rig.probe(RACK + ".open(false)")
+    rig.wait_plate("apps")
+    rig.wait_probe(RACK + ".reveal", 1)
+    try:
+        assert rig.probe("[%s.pinned, %s]" % (RACK, lit)) == [False, False]
+        rig.click(*rig.spot("objectName", "rack-lock"))
+        rig.wait_probe(RACK + ".locked", True)
+        rig.settle(0.3)
+        assert rig.probe("[%s.pinned, %s]" % (RACK, lit)) == [False, False]
+        rig.move(900, 400)
+        rig.settle(0.8)
+        assert rig.probe(RACK + ".isOpen") is True, "the lock did not hold it"
+    finally:
+        rig.move(900, 400)
+        rig.ipc("apps", "close")
+        rig.wait_plate("apps", out=False)
+
+
+def check_turned_to_the_list_it_stays(rig):
+    """The grid's plate narrows to the list's from under the pointer that
+    pressed the list's key: it stays out, until the pointer has been on it
+    again and left."""
+    # (a bar across the top: the plate is in the left corner, and narrows
+    # away from the keys at its right end)
+    rig.write_config({"bar": {"side": "top"}})
+    rig.wait_probe(RACK + ".atRight", False, 15)
+    rig.settle(1)
+    rig.ipc("apps", "view", "grid")
+    rig.wait_probe("RackState.view", "grid")
+    rig.probe(RACK + ".open(false)")
+    rig.wait_plate("apps")
+    rig.wait_probe(RACK + ".reveal", 1)
+    try:
+        rig.settle(0.5)
+        at = rig.spot("objectName", "rack-view-list")
+        rig.click(*at)
+        rig.wait_probe("RackState.view", "list")
+        rig.settle(1.6)
+        x, y, w, h = rig.probe("(h => [h.mapToItem(null, 0, 0).x, h.mapToItem(null, 0, 0).y, h.width, h.height])(%s.hitbox)" % RACK)
+        assert not (x <= at[0] <= x + w), "the plate is still under the pointer: this shows nothing"
+        assert rig.probe("[%s.isOpen, %s.pinned]" % (RACK, RACK)) == [True, False]
+        rig.move(x + w / 2, y + h / 2)
+        rig.settle(0.3)
+        rig.move(900, 400)
+        rig.wait_probe(RACK + ".isOpen", False, 5)
+    finally:
+        rig.move(900, 400)
+        rig.ipc("apps", "view", "list")
+        rig.ipc("apps", "close")
+        rig.wait_plate("apps", out=False)
+        rig.write_config({"bar": {"side": "left"}})
+        rig.wait_probe(RACK + ".atRight", True, 15)

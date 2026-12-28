@@ -99,6 +99,10 @@ Item {
         closeTimer.restart()
     // held out by the lock key
     property bool locked: false
+    // The plate went from under the pointer: the grid's plate narrowed to
+    // the list's as its key was pressed. That is no leaving, so it stays
+    // until the pointer has been on it again and left.
+    property bool slipped: false
     readonly property alias hitbox: clipper
     // a stroke on the plate back toward the frame puts it away, unless its
     // keys would scroll that way instead (ContentWindow)
@@ -131,9 +135,17 @@ Item {
         target: RackState
 
         function onViewChanged(): void {
-            if (root.reveal > 0)
-                Sounds.move(Sounds.pick("rack-turn", "servo"));
+            if (root.reveal <= 0)
+                return;
+            turning.restart();
+            Sounds.move(Sounds.pick("rack-turn", "servo"));
         }
+    }
+    // the view is being turned, and the frame's window told of its new shape
+    Timer {
+        id: turning
+
+        interval: Tokens.anim.normal + 400
     }
 
     // the title line, the keys (or the line saying none were found) and
@@ -197,6 +209,7 @@ Item {
         }
         locked = false;
         pinned = false;
+        slipped = false;
         isOpen = false;
         query = "";
         search.text = "";
@@ -245,7 +258,7 @@ Item {
         id: closeTimer
 
         interval: 300
-        onTriggered: if (!root.pinned && !root.locked && !root.edgeHeld && !corner.hovered && !plateHover.hovered)
+        onTriggered: if (!root.pinned && !root.locked && !root.slipped && !root.edgeHeld && !corner.hovered && !plateHover.hovered)
             root.close()
     }
 
@@ -285,6 +298,7 @@ Item {
             id: plateHover
 
             onHoveredChanged: {
+                root.slipped = !hovered && turning.running;
                 if (hovered)
                     closeTimer.stop();
                 else if (!root.pinned)
@@ -586,11 +600,10 @@ Item {
                             icon: root.locked ? "lock" : "lock_open"
                             tip: root.locked ? "Let it go away again" : "Keep it out"
                             lit: root.locked
-                            onClicked: {
-                                root.locked = !root.locked;
-                                if (root.locked)
-                                    root.open(true);
-                            }
+                            // (only held out: it does not take the
+                            // keyboard, which would light the first key as
+                            // the one Enter starts)
+                            onClicked: root.locked = !root.locked
                         }
                     }
                 }
