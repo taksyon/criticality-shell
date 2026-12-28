@@ -62,6 +62,7 @@
   ddcutil,
   systemd,
   libinput,
+  alsa-lib,
   runtimeShell,
 }:
 stdenv.mkDerivation (finalAttrs: {
@@ -100,6 +101,9 @@ stdenv.mkDerivation (finalAttrs: {
     # the text editor's syntax colours (KSyntaxHighlighting's definitions,
     # coloured by the plugin from the shell's scheme)
     kdePackages.syntax-highlighting
+    # the port map: the headphone jack's events, and udev's
+    alsa-lib
+    systemd
   ];
 
   # the plugin is a library loaded by quickshell, not an app to wrap

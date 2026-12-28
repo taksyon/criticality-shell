@@ -76,6 +76,11 @@
 #   CellGrid      its cells in view, drawn as one picture
 #   MapView       a slippy map: its tiles drawn, and the projection's sums
 #                 (maptiles: the tiles, from the server and kept on disk)
+#   LaptopPorts   the machine's sockets: where each is on the case and what is
+#                 in it (portscan: what the kernel says; portlayout: the layout
+#                 files; portresolve: the two made into sockets; jackwatch: the
+#                 sound cards' jacks)
+#   PortCalibration  the steps of placing those sockets by plugging things in
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -172,6 +177,12 @@ qt_add_qml_module(criticality
         src/cellgrid.h src/cellgrid.cpp
         src/maptiles.h src/maptiles.cpp
         src/mapview.h src/mapview.cpp
+        src/portscan.h src/portscan.cpp
+        src/portlayout.h src/portlayout.cpp
+        src/portresolve.h src/portresolve.cpp
+        src/jackwatch.h src/jackwatch.cpp
+        src/laptopports.h src/laptopports.cpp
+        src/portcalibration.h src/portcalibration.cpp
 )
 
 find_package(PkgConfig REQUIRED)
@@ -181,6 +192,9 @@ pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(VTERM REQUIRED IMPORTED_TARGET vterm)
 # an Excel file is a zip of XML (the spreadsheet)
 pkg_check_modules(ZIP REQUIRED IMPORTED_TARGET libzip)
+# the port map: the sound cards' jacks, and what is plugged in and out
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+pkg_check_modules(UDEV REQUIRED IMPORTED_TARGET libudev)
 # the text editor's syntax definitions and highlighter
 find_package(KF6SyntaxHighlighting 6.0 REQUIRED)
 
@@ -203,7 +217,8 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # has none: one more source in a run moves the rest along, and procmonitor and
 # systemmonitor, both with a Row, came to be in the same one.)
 set_source_files_properties(
-    src/codeassist.cpp src/codedocument.cpp src/markdownhtml.cpp src/markdowntasks.cpp
+    src/codeassist.cpp src/codedocument.cpp src/laptopports.cpp
+    src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
     src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
@@ -213,6 +228,7 @@ target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
 target_compile_definitions(criticality PRIVATE CRITICALITY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(criticality PRIVATE Qt6::Quick Qt6::Network Qt6::DBus Qt6::WaylandClient
     PkgConfig::PIPEWIRE PkgConfig::XKBCOMMON PkgConfig::WAYLAND_CLIENT PkgConfig::VTERM PkgConfig::ZIP
+    PkgConfig::ALSA PkgConfig::UDEV
     KF6::SyntaxHighlighting)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(criticality PRIVATE -Wall -Wextra -Wpedantic)
