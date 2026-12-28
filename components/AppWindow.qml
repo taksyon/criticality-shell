@@ -115,6 +115,9 @@ FloatingWindow {
     readonly property real stageWidth: stage.width
     readonly property real stageHeight: stage.height
     readonly property PinchHandler pinch: pincher
+    // false: a pinch is never the window's, wherever on it, for a window
+    // whose content has a zoom of its own for it (the PDF reader's pages)
+    property bool pinchable: true
     // The next stop in (1) or out (-1), or back to 100% (0, which ends a
     // pinch too): Ctrl and plus, minus or 0, and what the window holds
     // that offers the same (the editor's menu).
@@ -259,6 +262,7 @@ FloatingWindow {
         PinchHandler {
             id: pincher
 
+            enabled: frame.pinchable
             target: null
             onActiveChanged: if (!active)
                 glass.settle()

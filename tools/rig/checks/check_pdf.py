@@ -321,3 +321,54 @@ def check_pdf_says_what_it_cannot_read(rig):
             os.remove(shim)
         rig.ipc("pdf", "close")
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_pdf_zoom_keeps_what_you_look_at(rig):
+    """A pinch zooms the pages about the pointer and never magnifies the
+    window (it did both, going in), and OTHER FILE asks the file picker
+    for another document, in the folder of the one that is open.
+    (sway's pointer has no pinch: its handler is given each step.)"""
+    mark = rig.mark()
+    path = _document(rig)
+    other = _document(rig, "other.pdf")
+    win = "Windows.keeper('pdf').window"
+    pane = "PdfReader.pane"
+    rig.ipc("pdf", "open", path)
+    try:
+        rig.wait_probe("PdfReader.phase", "ready", 20)
+        rig.wait_probe(win + "?.pinch?.enabled ?? null", False)
+        rig.probe(pane + ".fitTo('width')")
+        rig.probe(pane + ".go(12)")
+        rig.wait_probe(pane + ".current", 12)
+        rig.settle(0.5)
+        # a place on page 12, by its share of the page's picture
+        rig.probe("root.find(PdfReader.pane, 'objectName', 'pdfPages').contentY += 200")
+        rig.settle(0.3)
+
+        def under(at):
+            x, y, w, h = rig.probe(pane + ".paperRect(12)")
+            return (at[0] - x) / w, (at[1] - y) / h
+
+        # (paperRect's places are the window's own, and so are these)
+        x, y, w, h = rig.probe("(v => [v.mapToItem(null, 0, 0).x, v.mapToItem(null, 0, 0).y, v.width, v.height])(root.find(PdfReader.pane, 'objectName', 'pdfPages'))")
+        for spot in ((0.5, 0.5), (0.3, 0.3)):
+            at = (x + w * spot[0], y + h * spot[1])
+            for by in (1.3, 1.2, 1 / 1.3):
+                was, ppt = under(at), rig.probe(pane + ".ppt")
+                rig.probe("%s.zoom(%s, Qt.point(%s, %s))" % (pane, by, w * spot[0], h * spot[1]))
+                rig.settle(0.3)
+                now = under(at)
+                assert abs(rig.probe(pane + ".ppt") / ppt - by) < 0.01
+                assert abs(now[0] - was[0]) < 0.02 and abs(now[1] - was[1]) < 0.02, (spot, by, was, now)
+        ppt = rig.probe(pane + ".ppt")
+        rig.probe(pane + ".pinch.scaleChanged(1.25)")
+        assert abs(rig.probe(pane + ".ppt") / ppt - 1.25) < 0.01
+        assert rig.probe(win + ".lens.power") == 1
+        rig.probe("root.find(PdfReader.pane, 'objectName', 'pdfOther').clicked()")
+        rig.wait_probe("FilePicker.requests.length", 1)
+        assert rig.probe("FilePicker.requests[0].folder") == os.path.dirname(path)
+        rig.probe("FilePicker.requests[0].take([%s], false, [])" % repr(other))
+        rig.wait_probe("[PdfReader.title, PdfReader.phase]", ["other.pdf", "ready"], 20)
+    finally:
+        rig.ipc("pdf", "close")
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

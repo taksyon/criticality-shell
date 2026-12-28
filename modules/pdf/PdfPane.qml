@@ -18,10 +18,12 @@ import qs.modules.settings
 //     again. M steps through them.
 //   - PAGE takes a number (Enter goes there); PgUp, PgDn, Space, Home and
 //     End move; Ctrl+plus and Ctrl+minus (or Ctrl and the wheel) zoom,
-//     Ctrl+0 fits the width; FIT WIDTH and FIT PAGE.
+//     Ctrl+0 fits the width; FIT WIDTH and FIT PAGE. A pinch zooms the
+//     pages about the pointer.
 //   - SEARCH (Ctrl+F) finds words in the text pdftotext reads; Enter and F3
 //     go to the next page that has them, Shift for the one before.
-//   - Ctrl+O, or OPEN with nothing open, takes a path.
+//   - OTHER FILE asks the file picker for another document; Ctrl+O, or
+//     OPEN with nothing open, takes a path.
 //   crit-shell ipc call pdf toggle | open <path> | close
 Item {
     id: pane
@@ -67,11 +69,29 @@ Item {
         })
     readonly property real modeIndex: PdfReader.modes.indexOf(PdfReader.mode)
 
-    function zoom(by: real): void {
-        const at = current;
-        zoomed = Math.max(0.2, Math.min(6, ppt * by));
+    // `by` times larger, what is at `spot` (in the view; its middle) staying
+    // there
+    function zoom(by: real, spot = Qt.point(view.width / 2, view.height / 2)): void {
+        const was = ppt, now = Math.max(0.2, Math.min(6, was * by));
+        const y = view.contentY + spot.y, x = view.contentX + spot.x;
+        const i = view.indexAt(view.width / 2, y);
+        const it = i < 0 ? null : view.itemAtIndex(i);
+        const into = it ? (y - it.y - gap / 2) / was : 0;
+        const across = it ? (x - it.children[0].x) / was : 0;
+        wanted = null;
+        zoomed = now;
         fit = "free";
-        Qt.callLater(() => go(at));
+        if (!it)
+            return;
+        // (the pages laid out at the new size now, not at the next frame,
+        // which would move them from under it)
+        view.forceLayout();
+        const after = view.itemAtIndex(i);
+        if (!after)
+            return;
+        const top = after.y + gap / 2 + into * now - spot.y;
+        view.contentY = Math.max(view.originY, Math.min(top, view.originY + view.contentHeight - view.height));
+        view.contentX = Math.max(0, Math.min(after.children[0].x + across * now - spot.x, view.contentWidth - view.width));
     }
     function fitTo(how: string): void {
         const at = current;
@@ -198,6 +218,35 @@ Item {
     }
     function back(): void {
         keys.forceActiveFocus();
+    }
+    // another document, from the file picker (it opens where this one is)
+    function browse(): void {
+        FilePicker.ask({
+            caller: "pdf",
+            owner: pane,
+            title: "Open a document",
+            folder: PdfReader.phase === "ready" ? PdfReader.path.slice(0, PdfReader.path.lastIndexOf("/")) || "/" : "",
+            kinds: ["pdf"],
+            kindsName: "PDF documents"
+        }, answer => {
+            if (answer.ok)
+                PdfReader.load(answer.path);
+        });
+    }
+
+    // A pinch zooms the pages about the pointer, wherever on the window it
+    // is (never the window: AppWindow.pinchable). (On the pages alone it
+    // reached the window's own handler as well, which magnified it all.)
+    readonly property PinchHandler pinch: pincher
+    PinchHandler {
+        id: pincher
+
+        target: null
+        enabled: PdfReader.phase === "ready"
+        onScaleChanged: delta => {
+            const at = view.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
+            pane.zoom(delta, view.contains(at) ? at : undefined);
+        }
     }
 
     Connections {
@@ -357,6 +406,16 @@ Item {
             height: Tokens.t(32)
             spacing: Tokens.t(6)
 
+            Key {
+                objectName: "pdfOther"
+                anchors.verticalCenter: parent.verticalCenter
+                text: "OTHER FILE"
+                onClicked: pane.browse()
+            }
+            Item {
+                width: Tokens.t(10)
+                height: 1
+            }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "PAGE"
@@ -537,16 +596,10 @@ Item {
             Coast {
                 target: view
             }
-            // Ctrl and the wheel zoom
+            // Ctrl and the wheel zoom (and a pinch: `pincher`)
             WheelHandler {
                 acceptedModifiers: Qt.ControlModifier
                 onWheel: e => pane.zoom(e.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
-            }
-            // and so does a pinch, over the pages (not the window's own
-            // zoom, which Ctrl and plus leave to the pages here too)
-            PinchHandler {
-                target: null
-                onScaleChanged: delta => pane.zoom(delta)
             }
 
             delegate: Item {
@@ -709,16 +762,7 @@ Item {
                     objectName: "pdfBrowse"
                     anchors.verticalCenter: parent.verticalCenter
                     text: "BROWSE"
-                    onClicked: FilePicker.ask({
-                        caller: "pdf",
-                        owner: openLine,
-                        title: "Open a document",
-                        kinds: ["pdf"],
-                        kindsName: "PDF documents"
-                    }, answer => {
-                        if (answer.ok)
-                            PdfReader.load(answer.path);
-                    })
+                    onClicked: pane.browse()
                 }
             }
         }

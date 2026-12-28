@@ -1883,8 +1883,8 @@ crit-shell ipc call displays reset    # forget the kept layouts
   opens it on the full mount.
 - **Processes** (`crit-shell ipc call processes toggle`, or the key on the
   FUEL CHANNELS panel): every process, search, tree view, CPU and memory
-  history of the picked one, any signal to your own processes (KILL is
-  held).
+  history of the picked one (the last minute, read four times a second),
+  any signal to your own processes (KILL is held).
 - **VPN**: a padlock on the bar's network lamp (`bar.status.vpn`) and a
   lever for NetworkManager's WireGuard, OpenVPN and Proton profiles on the
   network panel and control panel, always there (red with the reason when
@@ -1922,8 +1922,9 @@ RECORDS ROOM (PDF VIEWER on the apparatus rack, `:pdf` in the launcher,
 Open with… in FUEL HANDLING for a `.pdf`, `crit-shell ipc call pdf
 toggle|open <path>|close`) shows a PDF on a light table, its pages one
 under another. Type a path in its open line, or pick one with BROWSE
-(the [file picker](#file-picker); Ctrl+O brings the line back over an
-open document), or hand it one from the file manager or over IPC.
+(the [file picker](#file-picker)), or hand it one from the file manager
+or over IPC. With a document open, OTHER FILE picks another, and Ctrl+O
+brings the line back over the pages.
 
 - **Pages** are drawn only when they come into view (and a screen either
   side), each at the width it is shown at, by poppler's `pdftocairo` in a
@@ -1934,9 +1935,10 @@ open document), or hand it one from the file manager or over IPC.
   the arrow keys beside it step. PgUp, PgDn, Space, Home, End and the
   arrow keys move through the document.
 - **Zoom**: the magnifier keys, Ctrl+plus and Ctrl+minus, Ctrl and the
-  wheel, or a two-finger pinch over the pages (which zooms the pages, not
-  the window as a pinch does elsewhere, [below](#windows-of-the-apps)); Ctrl+0 or FIT WIDTH fits the widest page to the window, FIT PAGE
-  the whole page in view. 100% is the printed size on a 96 dpi screen.
+  wheel, or a two-finger pinch anywhere on the window (which zooms the
+  pages about the pointer, and never the window as a pinch does elsewhere,
+  [below](#windows-of-the-apps)); Ctrl+0 or FIT WIDTH fits the widest page
+  to the window, FIT PAGE the whole page in view. 100% is the printed size on a 96 dpi screen.
 - **Reading modes**, the keys at the top right (M steps through them):
   NORMAL; DARK, which turns lightness over but keeps hue, so a red heading
   stays red on a dark page; SEPIA; and two high-contrast modes, BLACK ON
@@ -2048,7 +2050,7 @@ rate that needs a second reading.
 |---|---|
 | `1` to `8`, Left, Right | the tabs |
 | Space or P | PAUSE: nothing is read, and the charts stand still (a tab not seen yet is read twice, for its rates) |
-| R | RATE: 0.5, 1, 2 or 5 s between readings (`sysmon.interval`) |
+| R | RATE: 0.25, 0.5, 1, 2 or 5 s between readings (`sysmon.interval`) |
 | S | SPAN: 1, 2, 5, 15 or 30 min of history (`sysmon.span`) |
 | C | COPY: the whole tab as text, its columns set apart by tabs |
 | Up, Down, PageUp, PageDown | scroll |

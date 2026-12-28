@@ -11,6 +11,8 @@ AppWindow {
 
     app: "pdf"
     shows: pane
+    // (the pages' own zoom, over the whole window: PdfPane)
+    pinchable: false
     minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     PdfPane {
