@@ -166,6 +166,7 @@ NOT_PLATE_TYPES = {
     "ToastStack": "the toasts, over every plate, which nothing puts away",
     "Popups": "the notification cards, over every plate",
     "Shortcut": "the bar panels' Escape, a local job of theirs",
+    "HoverHandler": "whether the pointer is on the frame (Hypr.pressedAway)",
 }
 
 # The frame's top-level objects of any other type that are no plate, one
