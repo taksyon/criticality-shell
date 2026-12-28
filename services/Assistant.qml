@@ -1764,7 +1764,7 @@ Singleton {
                                 ch.shut(np);
                             }
                         } else if (said === "default" && !np.stale) {
-                            ShellState.assistantWanted(ch.key);
+                            ShellState.assistantNoticed(ch.key);
                             root.pointTo(ch.key, np.row);
                         }
                     }

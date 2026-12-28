@@ -262,12 +262,23 @@ Singleton {
     // The assistant wherever it is: its window when that is open (brought
     // to you, as its key brings it), else the plate. For what is about a
     // conversation and not about one of the two: a question put over IPC,
-    // a file attached, dictation, a notification clicked.
+    // a file attached, dictation.
     function assistantWanted(tab: string): void {
         if (Assistant.windowOpen)
             Assistant.summonWindow(false, tab);
         else
             assistantRequested(false, tab);
+    }
+    // One of its notifications clicked: shown where you are and nothing
+    // moved. The window does where it is in view; one open on another
+    // workspace stays there and the plate comes out. (It is brought only
+    // where no plate can come out, over a fullscreen window: a click is
+    // to show the reply.)
+    function assistantNoticed(tab: string): void {
+        if (!Assistant.windowOpen || !Assistant.windowInView)
+            assistantRequested(false, tab);
+        if (Assistant.windowOpen && (Assistant.windowInView || !Assistant.plateOut))
+            Assistant.summonWindow(false, tab);
     }
     // a question over IPC sent on a tab: "sent", or why not (the tab's
     // folder gone, said there too; else a file still being read)

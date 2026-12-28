@@ -3588,7 +3588,10 @@ replied" for the tab, the first 200 or so characters of the reply as
 plain text under it ("Claude: the reply failed" and the error, for one
 that failed; "Claude Code 2 replied" for the second code tab, and so
 on). Clicking it brings the plate out on that tab with the start
-of the reply at the top (or brings its window to you, when that is open).
+of the reply at the top. With its window open on the workspace in front of
+you, the window shows it instead; a window open on another workspace stays
+where it is, and the plate comes out (the window is brought to you only
+over a fullscreen window, where no plate can come out).
 Each tab has one notification at most: a newer
 reply takes the old one's place, and the reply looked at some other way
 (the slot, the key, a new message) takes it back, out of the event log

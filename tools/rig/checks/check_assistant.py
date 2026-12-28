@@ -1229,6 +1229,40 @@ def check_unseen_reply_on_another_workspace(rig):
         assert rig.probe("[Assistant.unseen, Assistant.wanted]") == [False, ""]
 
 
+def check_a_notification_leaves_the_window_where_it_is(rig):
+    """A click on "Claude replied" with the window on another workspace
+    brings the plate out on that tab and moves nothing; with the window in
+    front of you it is the window that turns to the tab, and no plate."""
+    def clicked(summary):
+        note = "Notifs.list.find(e => e.notification?.summary === '%s')?.notification" % summary
+        rig.wait_for(lambda: rig.probe("!!(%s)" % note) or None, 15, what="the notification " + summary)
+        n = len(rig.dispatches())
+        rig.probe("(%s).actions.find(a => a.identifier === 'default').invoke()" % note)
+        return n
+
+    with scene(rig):
+        open_window(rig, "code", 2)
+        rig.ctl("workspace", 3)
+        rig.wait_probe("Assistant.windowInView", False, 5)
+        assert rig.probe("Assistant.chat.send('a question')") is True
+        n = clicked("Claude replied")
+        wait_pane(rig, "plate", tab="chat")
+        rig.settle(0.5)
+        assert rig.dispatches(n) == [], "the window was moved: %r" % rig.dispatches(n)
+        assert rig.probe("[Assistant.windowOpen, Assistant.windowTab, Assistant.windowInView]") == [True, "code", False]
+        rig.wait_probe("Assistant.chat.unseen", False, 5)
+        rig.ipc("assistant", "close")
+        rig.wait_probe("Assistant.plateOut", None, 5)
+        # on the workspace in view
+        rig.ctl("workspace", 2)
+        rig.wait_probe("Assistant.windowInView", True, 5)
+        assert rig.probe("Assistant.chat.send('another question')") is True
+        clicked("Claude replied")
+        wait_pane(rig, "window", tab="chat")
+        rig.settle(0.3)
+        assert rig.probe("Assistant.plateOut") is None and pane(rig, "plate") is None
+
+
 # ---- a restart -------------------------------------------------------------
 
 
