@@ -1,11 +1,14 @@
 # tools/rig/checks/check_darkroom_tools.py
 """The darkroom's tools (modules/shutter/Preview.qml and its Retouch item in
-the plugin), those with no file of their own: what Delete takes off."""
+the plugin), those with no file of their own: what Delete takes off, and
+the signs on the line keys."""
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rig import on_rig  # noqa: E402
+
 import check_darkroom as dark  # noqa: E402
 import check_darkroom_textbox as box  # noqa: E402
 
@@ -61,5 +64,40 @@ def check_delete_takes_off_what_is_picked_up(rig):
                     dark._step(rig, "ctrl+y", lambda: rig.probe(DESK + ".selected") is False and whole().count_if(marks) < full - 60, "Ctrl+Y to take it off again")
             if i == 0:
                 dark._step(rig, "ctrl+z", lambda: abs(whole().count_if(marks) - full) <= 4, "Ctrl+Z to put it back at the end")
+    finally:
+        box._end(rig, mark, path)
+
+
+SIGN_JS = """(function (m) {
+    if (!m)
+        return null;
+    const k = m.parent, r = m.mapToItem(k, 0, 0, m.width, m.height), g = m.mapToItem(null, 0, 0, m.width, m.height);
+    return {box: [r.x, r.y, r.x + r.width, r.y + r.height], cap: [k.width, k.height], at: [g.x, g.y, g.width, g.height]};
+})(root.find(%s, 'objectName', '%s'))"""
+
+
+@on_rig(config={"appearance": {"fontScale": 1.1}})
+def check_the_dashed_and_dotted_keys_tell_apart(rig):
+    """The dashed line's key has one level line of three dashes, the
+    dotted line's one of more, smaller dots, as seen on the screen (runs
+    of lit pixels along the sign's middle), each inside its cap."""
+    mark = rig.mark()
+    path, _ = box._open(rig)
+    try:
+        win = dark._window(rig)
+        runs = {}
+        for name in ("dashedMark", "dottedMark"):
+            sign = rig.wait_for(lambda: rig.probe(SIGN_JS % (TOP, name)), 5, what="the sign %s" % name)
+            b, cap = sign["box"], sign["cap"]
+            assert b[0] >= 4 and b[1] >= 4 and b[2] <= cap[0] - 4 and b[3] <= cap[1] - 4, (name, sign)
+            x, y, w, h = sign["at"]
+            assert w > h * 5, "%s is not a level line: %r" % (name, sign)
+            strip = rig.image((round(win["rect"][0] + x) - 2, round(win["rect"][1] + y), round(w) + 4, max(1, round(h))))
+            lit = [max(max(strip.pixel(i, j)) for j in range(strip.height)) > 110 for i in range(strip.width)]
+            runs[name] = [len(r) for r in "".join("#" if i else " " for i in lit).split()]
+        rig.shot("line-keys")
+        dash, dot = runs["dashedMark"], runs["dottedMark"]
+        assert len(dash) == 3 and min(dash) >= 3, runs
+        assert len(dot) >= 5 and max(dot) < min(dash), runs
     finally:
         box._end(rig, mark, path)

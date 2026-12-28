@@ -147,13 +147,11 @@ Scope {
                 },
                 {
                     name: "dashed",
-                    icon: "line_style",
                     key: "K",
                     tip: "Dashed line"
                 },
                 {
                     name: "dotted",
-                    icon: "more_horiz",
                     key: "J",
                     tip: "Dotted line"
                 },
@@ -1131,6 +1129,15 @@ Scope {
                                             // (no icon there is says it)
                                             TextBoxMark {
                                                 visible: toolKey.modelData.name === "textbox"
+                                                anchors.centerIn: parent
+                                                anchors.verticalCenterOffset: toolKey.travel - 1
+                                                color: toolKey.lit ? toolKey.lamp : Colours.text
+                                            }
+                                            // (the icons' dashes stand in rows,
+                                            // and their dots are as large)
+                                            LineMark {
+                                                visible: toolKey.modelData.name === "dashed" || dotted
+                                                dotted: toolKey.modelData.name === "dotted"
                                                 anchors.centerIn: parent
                                                 anchors.verticalCenterOffset: toolKey.travel - 1
                                                 color: toolKey.lit ? toolKey.lamp : Colours.text
