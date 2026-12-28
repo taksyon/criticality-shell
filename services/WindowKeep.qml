@@ -40,6 +40,23 @@ Scope {
     // asked for `over` while it was shut: floated and put in front once
     // Hyprland lists it
     property bool lifts: false
+    // the workspace it is brought to (Hypr.targetWorkspace)
+    property var going: null
+    // Opened with a special workspace in front of you: { to, under }, the
+    // special one and the name of the one under it, until Hyprland lists
+    // the window. It maps a new window on the special one by itself while
+    // that is in view; come up on the one under it (a click on the panel
+    // it was opened from had put the special one away, or something else
+    // took the focus there first), the window is brought over it.
+    property var aimed: null
+
+    function aim(): void {
+        const to = Hypr.available && !was ? Hypr.targetWorkspace() : null;
+        aimed = to && to.name.startsWith("special:") ? {
+            to: to,
+            under: String(to.monitor?.activeWorkspace?.name ?? "")
+        } : null;
+    }
 
     // Open the window, or follow you with it: open on another workspace
     // (another monitor's too) it moves to the one in front of you
@@ -57,7 +74,7 @@ Scope {
     // ones. Off Hyprland it opens and closes as ever.
     function summon(toggle: bool, over = false): void {
         const t = up ? Hypr.shellToplevel(app.title) : null;
-        const plan = Hypr.summonPlan(up, toggle, app.follows ? t?.workspace ?? null : null, Hypr.hereWorkspace());
+        const plan = Hypr.summonPlan(up, toggle, app.follows ? t?.workspace ?? null : null, Hypr.targetWorkspace());
         if (plan === "open") {
             app.raise();
             lifts = over && up;
@@ -65,6 +82,7 @@ Scope {
             app.close();
         else if (t) {
             summoned = t;
+            going = Hypr.targetWorkspace();
             errand = plan;
             lifting = over;
             later.restart();
@@ -87,7 +105,7 @@ Scope {
             if (root.errand === "take" && (t.activated || root.toplevel !== t))
                 return;
             if (root.errand === "bring")
-                Hypr.bringWindow(t, Hypr.hereWorkspace(), root.lifting);
+                Hypr.bringWindow(t, root.going, root.lifting);
             else if (root.errand === "focus")
                 Hypr.frontWindow(t, root.lifting);
             else
@@ -237,9 +255,11 @@ Scope {
     onUpChanged: {
         fresh = up;
         if (up) {
+            aim();
             keep();
             return;
         }
+        aimed = null;
         const s = yours();
         if (s) {
             openW = s[0];
@@ -286,6 +306,17 @@ Scope {
         // plate (the grapher, from the calculator) the compositor leaves
         // the focus where it was.
         fresh = false;
+        const a = aimed;
+        aimed = null;
+        if (a && a.under !== "" && toplevel.workspace?.name === a.under) {
+            summoned = toplevel;
+            going = a.to;
+            errand = "bring";
+            lifting = lifts;
+            lifts = false;
+            later.restart();
+            return;
+        }
         // (opened to come over the floating windows: the same as for one
         // that was open, the keyboard with it)
         if (lifts) {

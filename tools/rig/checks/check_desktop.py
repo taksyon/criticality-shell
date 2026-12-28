@@ -689,6 +689,69 @@ def check_follow_me(rig):
     _follow_me(rig)
 
 
+def _opens_there(rig):
+    state = "ShellState.settingsOpen"
+    under_pointer = "Object.values(Hypr.framesUnder).some(on => on)"
+    bar = (6, 400)
+    away = (rig.size[0] // 2, rig.size[1] // 2)
+
+    def opened(under, want, what, press=False):
+        """The settings opened, its window listed by Hyprland on workspace
+        `under`: it ends up on `want`. `press`: the special workspace goes
+        as it is asked for, as a config's click beside its windows does."""
+        _go(rig, 1)
+        rig.ctl("special", "scratch")
+        rig.wait_probe(SPECIAL, "special:scratch")
+        if press:
+            rig.ctl("special", "off")
+        rig.ipc("settings", "open")
+        rig.wait_probe(state, True)
+        address = rig.ctl("client", under, "org.quickshell", SETTINGS, rig.probe("Quickshell.processId"))
+        try:
+            if want == "special:scratch":
+                rig.wait_for(lambda: rig.ctl("where", address) == want, 5, what="%s: on %s" % (what, want))
+                rig.wait_probe(SPECIAL, want)
+                rig.wait_probe("Hypr.activeToplevel?.address ?? null", address[2:])
+            else:
+                rig.settle(0.6)
+                assert rig.ctl("where", address) == want, "%s: on %s, not %s" % (what, rig.ctl("where", address), want)
+        finally:
+            rig.ipc("settings", "close")
+            rig.wait_probe(state, False)
+            rig.ctl("shut", address)
+            rig.ctl("special", "off")
+            rig.wait_probe(SPECIAL, None)
+
+    try:
+        rig.move(*away)
+        rig.settle(0.3)
+        # (a stand-in left by another check would be taken for the new one)
+        for c in json.loads(rig.hyprctl("clients", "-j")):
+            if c["title"] == SETTINGS:
+                rig.ctl("shut", c["address"])
+        opened(1, "special:scratch", "come up under the special workspace in view")
+        opened(5, "5", "a rule of the user's sent it elsewhere")
+        assert not rig.probe(under_pointer)
+        opened(1, "1", "the special workspace put away before", press=True)
+        rig.settle(0.8)
+        rig.move(*bar)
+        rig.wait_probe(under_pointer, True)
+        opened(1, "special:scratch", "the special workspace put away by the press on the panel", press=True)
+    finally:
+        rig.move(*away)
+        rig.ipc("settings", "close")
+        rig.probe("Windows.forget('')")
+        _go(rig, 1)
+
+
+def check_opens_on_the_special_workspace(rig):
+    """A window of the shell's opened with a special workspace in front goes
+    on it, where it came up on the one under it, and so does one opened
+    from a panel the press on which put the special one away; one sent
+    elsewhere by a rule, or asked for after the special one went, stays."""
+    _opens_there(rig)
+
+
 def _stand_in(rig, title, ws):
     """One of the shell's windows as the fake Hyprland would list it, on
     workspace `ws` (sway's windows are not the fake's): its address."""
@@ -923,6 +986,7 @@ def check_classic_syntax(old):
     _cells_clicked(old)
     _cells_scrolled(old)
     _follow_me(old)
+    _opens_there(old)
     check_focus_window(old)
     check_submap(old)
     # nothing in the Lua form got out

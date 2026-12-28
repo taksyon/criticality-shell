@@ -156,6 +156,22 @@ function M.close(window)
     end
 end
 
+-- Is one of the shell's panels out and listening for the keyboard (the
+-- rack, the launcher, the control panel)? For a config that puts the special
+-- workspace away on a click beside its windows: a click on a panel is one
+-- too, and would take the workspace from under the window the panel is
+-- about to open. Ask first, and leave it be:
+--   if require("criticality").panel_out() then return end
+-- (0 is a layer that takes no keys: the wallpaper, the frame at rest.)
+function M.panel_out()
+    for _, layer in ipairs(hl.get_layers() or {}) do
+        if layer.mapped ~= false and (layer.namespace or ""):match("^criticality%-") and (layer.keyboard_interactivity or 0) ~= 0 then
+            return true
+        end
+    end
+    return false
+end
+
 -- Give windows a shape (the hyprshapes plugin, whose README has it all):
 -- `match` as hl.window_rule takes it, `spec` in its shape language
 -- ("rect cut:14", "cross:60%,40% cut:12", "input nodraw", ...). Hyprland's

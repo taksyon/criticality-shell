@@ -429,6 +429,43 @@ def _config_reads(opts="{ autostart = false }", reads=4, there="", note='return 
     return [tuple(x.split("|")) for x in r.stdout.splitlines()]
 
 
+# which layers count as a panel of the shell's that is out
+PANEL_OUT = r"""
+local none = setmetatable({}, { __index = function() return function() end end })
+hl = none
+local crit = dofile(arg[1])
+local function out(...)
+    local layers = { ... }
+    hl = { get_layers = function() return layers end }
+    io.write(tostring(crit.panel_out()), " ")
+end
+local function layer(ns, keys, mapped) return { namespace = ns, keyboard_interactivity = keys, mapped = mapped } end
+out()
+out(layer("criticality-shell", 0, true), layer("criticality-wallpaper", 0, true))
+out(layer("wofi", 1, true))
+out(layer("criticality-shell", 2, false))
+out(layer("criticality-wallpaper", 0, true), layer("criticality-shell", 2, true))
+"""
+
+
+@static
+def check_panel_out_is_a_panel_with_the_keyboard():
+    """criticality.lua's panel_out(): true for a mapped layer of the
+    shell's that takes the keyboard; not for the frame at rest, another
+    program's layer, or one that is gone."""
+    try:
+        lua = tool("lua")
+    except Exception as e:
+        raise Skip(str(e))
+    with tempfile.TemporaryDirectory(prefix="crit-lua-") as d:
+        with open(os.path.join(d, "out.lua"), "w") as f:
+            f.write(PANEL_OUT)
+        r = subprocess.run([lua, os.path.join(d, "out.lua"), os.path.join(REPO, "hypr", "criticality.lua")],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["false", "false", "false", "false", "true"], r.stdout
+
+
 BOTH = "libcriticality-scram.so,libhyprshapes.so"
 SCRAM = "libcriticality-scram.so"
 

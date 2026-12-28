@@ -517,6 +517,50 @@ Singleton {
         return specialWorkspaceFor(mon) ?? mon?.activeWorkspace ?? null;
     }
 
+    // A Hyprland config may put the special workspace away on a click beside
+    // its windows, and to it a click on a panel of the shell's is one: the
+    // workspace is gone before the panel has so much as heard the press, and
+    // the window it opens would come up on the one under it. So one put
+    // away with the pointer on the shell's frame is still the one in front
+    // of you, for as long as a click takes: { name, monitor, at }.
+    property var pressedAway: null
+    // the monitors whose frame (modules/drawers) has the pointer on it
+    property var framesUnder: ({})
+
+    function overFrame(monitor: string, on: bool): void {
+        framesUnder[monitor] = on;
+    }
+    // (what Hyprland says, before the shell has asked it for the rest: the
+    // monitor still has the workspace that went)
+    function specialGone(monitor: string): void {
+        const mon = Hyprland.monitors.values.find(m => m.name === monitor);
+        const name = mon?.lastIpcObject?.specialWorkspace?.name;
+        if (name && framesUnder[monitor])
+            pressedAway = {
+                name: name,
+                monitor: mon,
+                at: Date.now()
+            };
+    }
+    // Where a window asked for now belongs: hereWorkspace(), or the special
+    // one such a click has just put away (Hyprland may have dropped it by
+    // now, so in its stead what bringWindow reads of a workspace).
+    function targetWorkspace(): var {
+        const p = pressedAway;
+        if (p && Date.now() - p.at < 700 && p.monitor === Hyprland.focusedMonitor)
+            return {
+                name: p.name,
+                id: -1,
+                monitor: p.monitor
+            };
+        const ws = hereWorkspace();
+        return ws ? {
+            name: ws.name,
+            id: ws.id,
+            monitor: ws.monitor
+        } : null;
+    }
+
     // the processes of the apps that have one of their own
     // (services/AppProcesses.qml says)
     property list<int> appPids: []
@@ -609,7 +653,7 @@ Singleton {
         return `function() hl.dispatch(hl.dsp.window.move({ window = ${w}, workspace = ${lua(sel)}, follow = false })); ${steps.join("; ")} end`;
     }
 
-    function bringWindow(t: HyprlandToplevel, ws: HyprlandWorkspace, lift: bool): void {
+    function bringWindow(t: HyprlandToplevel, ws: var, lift: bool): void {
         if (!t || !ws)
             return;
         const req = bringRequest(t.address, ws, (t.monitor?.name ?? "") !== (ws.monitor?.name ?? ""), Hyprland.usingLua, lift);
@@ -993,6 +1037,13 @@ Singleton {
                 return;
             // Quickshell tracks most state itself, but special workspaces and
             // some window moves only show up in a fresh query
+            if (n === "activespecial") {
+                // "NAME,MONITOR", no name for one put away
+                if (event.data.startsWith(","))
+                    root.specialGone(event.data.slice(1));
+                else
+                    root.pressedAway = null;
+            }
             if (["activespecial", "focusedmon", "moveworkspace"].includes(n)) {
                 Hyprland.refreshMonitors();
                 Hyprland.refreshWorkspaces();

@@ -1489,7 +1489,10 @@ network, Bluetooth and the plant room. They share one frame, so they behave alik
   panel (the alarm panel's HISTORY, the calculator's grapher key, the
   FUEL CHANNELS panel's processes key, a day on a month and the like) or
   an alarm's report. With a scratchpad (a special workspace) open, it comes into
-  the scratchpad. Off Hyprland there is nothing to follow with: `open`
+  the scratchpad, and one that was shut opens there. That holds too when
+  your Hyprland config puts the scratchpad away on a click beside its
+  windows and the click was on the bar or a panel
+  ([Empty special workspaces](#empty-special-workspaces)). Off Hyprland there is nothing to follow with: `open`
   on an open window does nothing and `toggle` closes it.
 - **It opens at the size you last gave it.** Resize a window and it opens
   at that size from then on, after a restart of the shell or of the
@@ -6729,6 +6732,21 @@ hangs in the middle of the screen, naming it and the workspace showing
 through, and a line in the same colour runs round the inside of the frame.
 Click the sign to put the special workspace away. Turn it off with
 `bar.workspaces.specialSign`.
+
+If your Hyprland config puts a special workspace away on a click beside
+its windows, a click on one of the shell's panels does it too: to Hyprland
+that is a click beside them. A window of the shell's opened by such a click
+still opens on the special workspace, which comes back with it, so you see
+it go and return. To have it stay, let the panel have the click: with
+`hypr/criticality.lua`, `panel_out()` says whether a panel that takes the
+keyboard is out.
+
+```lua
+hl.bind("mouse:272", function()
+    if require("criticality").panel_out() then return end
+    -- ... put the special workspace away
+end, { non_consuming = true })
+```
 
 ### Cycling special workspaces
 

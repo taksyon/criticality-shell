@@ -240,6 +240,11 @@ PanelWindow {
     readonly property bool wantsKeyboard: anyPlate("wantsKeys") || (barTouch.touching && barTouch.wasPinned)
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
+    // the pointer is on the bar or a plate (Hypr.pressedAway)
+    HoverHandler {
+        onHoveredChanged: Hypr.overFrame(win.monitor?.name ?? "", hovered)
+    }
+
     mask: Region {
         item: barArea
 
