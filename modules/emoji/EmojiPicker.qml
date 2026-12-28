@@ -43,7 +43,7 @@ Item {
     readonly property real endGap: PlateSizes.endGap(width - leftEdge - thickness - bodyWidth - gusset * 2, 2)
     readonly property real leastX: Math.min(homeX, leftEdge + bodyWidth / 2 + gusset + endGap)
     readonly property real mostX: Math.max(homeX, width - thickness - bodyWidth / 2 - gusset - endGap)
-    // where the operator dragged it along the frame, if he did (the
+    // where the operator dragged it along the frame, if they did (the
     // frame's mover, through its `placing`; kept in PlateSizes)
     readonly property real centreX: PlateSizes.place("emoji", "x", leastX, mostX, homeX)
     readonly property var placing: {
