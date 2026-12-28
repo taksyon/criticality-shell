@@ -2610,8 +2610,9 @@ ringing.
   the ID. Tab goes round the three fields. A card with a time shows it
   beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
-  by mistake: it is out of the log for good, its pictures and files gone
-  and its words in the [archive](#shift-log-archive). From a terminal:
+  by mistake: it is out of the log, its pictures and files gone and its
+  words in the [archive](#shift-log-archive), unless you
+  [take it back](#shift-log-undo) with Ctrl+Z. From a terminal:
   `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
   (`""` takes the description off), `shiftlog estimate <which> <time>`
   (`""` takes the time off), `shiftlog priority <which> low |
@@ -2697,7 +2698,7 @@ ringing.
   in its corner, held, takes it off. The pictures are copies, kept in
   `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
   `shots`; they go when the order is scrapped (its words are kept in the
-  archive).
+  archive), once [Ctrl+Z](#shift-log-undo) can't bring it back.
 
   Any other **file** goes on an order too, up to 100 MB: the **paper
   clip** in a hanging card's row of keys opens the
@@ -2710,8 +2711,32 @@ ringing.
   lists them) and named in the order's `files`, so an order keeps its
   file when the one you picked goes, and the one you picked is never
   touched. A copy taken off, or whose order is scrapped, goes to the
-  desktop's trash. Like the pictures they stay on the machine they were
+  desktop's trash (once [Ctrl+Z](#shift-log-undo) can't bring it back).
+  Like the pictures they stay on the machine they were
   put on: after a sync another one shows the name with MISSING.
+
+  <a id="shift-log-undo"></a>**Taking a change back:** **Ctrl+Z** in the
+  window takes back the last thing you did in the log, on whichever tab,
+  and **Ctrl+Shift+Z** does it again: a tag cleared or hung again, an
+  order hung, changed or scrapped, its summary and time to clear, a
+  picture or file put on or taken off, an entry of the log written,
+  changed or struck out, a box ticked, and the notes page's typing (from
+  EDIT to DONE is one step; while you type there, the page takes it back
+  bit by bit itself). A toast says what it was, and what it changed comes
+  into view, lit for a moment. In a box you type in, what you typed last
+  goes first; once that is gone, or if you did something else after it,
+  the log's own changes are next. What is open to be changed (a card, a
+  report, an entry) keeps Ctrl+Z to itself until you save or leave it.
+  The last 50 changes are kept, while the shell runs: a restart forgets
+  them. Only what you did by hand is among them (`:wo` and `:log` too),
+  never what a script or a Claude session did over IPC, or what a sync
+  brought. If one of those has changed the same thing since, it stays as
+  it is and the toast says so. An order hung and taken back goes the way
+  of a scrapped one: its words are in the [archive](#shift-log-archive).
+  A picture or a file taken off, or scrapped with its order, stays on the
+  disk for as long as Ctrl+Z could bring it back (their names are in
+  `$XDG_STATE_HOME/criticality/shiftlog-loose.json`), then goes: 50
+  changes later, or when the shell next starts.
 
   A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. In the
@@ -8017,6 +8042,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
+| `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's picture and file stay while it could come back, newer than its scrap for a sync, and go after 50 more changes or at the next start |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

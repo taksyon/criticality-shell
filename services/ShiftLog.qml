@@ -57,6 +57,11 @@ import qs.config
 // a copy in $XDG_STATE_HOME/criticality/shiftlog-files, off to the trash
 // when it is taken off or its order is scrapped.
 //
+// What is changed here by hand can be taken back (Ctrl+Z in the window:
+// `steps`, services/ShiftUndo.qml), a scrap too; a picture or a file taken
+// off goes only when it can't be any more. What comes in over IPC is not
+// among it.
+//
 // A day's entries are kept in the order of their stamps. A work order is
 // open while its tag hangs; clearing the tag closes it and stamps when.
 // An order has a title and, if it needs one, a description under it, and
@@ -192,6 +197,14 @@ Singleton {
     ]
     readonly property int openCount: orders.filter(o => o.open).length
 
+    // the changes made by hand, for Ctrl+Z
+    readonly property alias steps: steps
+    ShiftUndo {
+        id: steps
+
+        book: root
+    }
+
     function pad(n: int): string {
         return n < 10 ? "0" + n : String(n);
     }
@@ -289,7 +302,16 @@ Singleton {
             ];
             return true;
         }
+        const place = entries(d).length;
         put(d, [...entries(d), e]);
+        steps.record({
+            kind: "note",
+            id: e.id,
+            day: d,
+            was: null,
+            now: e,
+            place: place
+        });
         return true;
     }
     function edit(k: string, id: string, text: string, at: string): void {
@@ -298,16 +320,43 @@ Singleton {
         const t = (text ?? "").trim();
         if (t === "")
             return remove(k, id);
-        put(k, entries(k).map(e => e.id !== id ? e : {
-                id: e.id,
-                at: /^\d\d:\d\d$/.test(at ?? "") ? at : e.at,
-                text: t
-            }));
+        const place = entries(k).findIndex(e => e.id === id);
+        const was = entries(k)[place];
+        if (!was)
+            return;
+        const now = {
+            id: id,
+            at: /^\d\d:\d\d$/.test(at ?? "") ? at : was.at,
+            text: t
+        };
+        if (now.at === was.at && now.text === was.text)
+            return;
+        put(k, entries(k).map(e => e.id !== id ? e : now));
+        steps.record({
+            kind: "note",
+            id: id,
+            day: k,
+            was: was,
+            now: now,
+            place: place
+        });
     }
     function remove(k: string, id: string): void {
         if (!changeable())
             return;
+        const place = entries(k).findIndex(e => e.id === id);
+        if (place < 0)
+            return;
+        const was = entries(k)[place];
         put(k, entries(k).filter(e => e.id !== id));
+        steps.record({
+            kind: "note",
+            id: id,
+            day: k,
+            was: was,
+            now: null,
+            place: place
+        });
     }
     // (the callers look first, changeable(), before they build `list`
     // from the day's entries: an outside change is taken before, never
@@ -375,8 +424,9 @@ Singleton {
         };
     }
     // `priority` "" reads it from the title, as above, and a --desc there
-    // too when no description is given
-    function addOrder(title: string, priority: string, description = ""): bool {
+    // too when no description is given; `shots` are pictures already in
+    // shotDir
+    function addOrder(title: string, priority: string, description = "", shots = []): bool {
         let t = (title ?? "").trim();
         let p = priority;
         if (!p) {
@@ -400,7 +450,7 @@ Singleton {
             closed: 0,
             changed: Date.now(),
             summary: "",
-            shots: [],
+            shots: shots.filter(n => shotName(n)),
             files: []
         };
         if (!loaded) {
@@ -414,10 +464,20 @@ Singleton {
         }
         orders = [o, ...orders];
         save();
+        steps.record({
+            kind: "order",
+            id: o.id,
+            was: null,
+            now: o,
+            place: 0
+        });
         return true;
     }
     function changeOrder(id: string, changes: var): void {
         if (!changeable())
+            return;
+        const o = orders.find(x => x.id === id);
+        if (!o)
             return;
         // (later than the version it changes even if this machine's clock
         // is behind the one that made it: an edit wins over what it edited)
@@ -425,6 +485,20 @@ Singleton {
                 changed: Math.max(Date.now(), (o.changed || 0) + 1)
             }));
         save();
+        const was = {}, now = {};
+        for (const k of Object.keys(changes))
+            if (!steps.same(o[k], changes[k])) {
+                was[k] = o[k];
+                now[k] = changes[k];
+            }
+        if (Object.keys(now).length > 0)
+            steps.record({
+                kind: "fields",
+                id: id,
+                title: o.title,
+                was: was,
+                now: now
+            });
     }
     // the longest estimate kept ("2 h", "half a day"), and time to clear
     readonly property int estimateLength: 24
@@ -614,14 +688,15 @@ Singleton {
         return min < 1 ? "UNDER 1 MIN" : m + " MIN";
     }
     // Scrap an order: out of the log, its words into the archive, its
-    // pictures gone. False, and nothing done, when the archive can't be
-    // read (the words would be lost).
+    // pictures gone (once Ctrl+Z can't bring it back). False, and nothing
+    // done, when the archive can't be read (the words would be lost).
     function removeOrder(id: string): bool {
         if (!changeable())
             return false;
-        const gone = orders.find(o => o.id === id);
-        if (!gone)
+        const place = orders.findIndex(o => o.id === id);
+        if (place < 0)
             return true;
+        const gone = orders[place];
         const at = Math.max(Date.now(), (gone.changed || 0) + 1);
         if (!ShiftArchive.put([Object.assign({}, gone, {
                 gone: at
@@ -635,15 +710,33 @@ Singleton {
             }
         ];
         save();
+        steps.record({
+            kind: "order",
+            id: id,
+            was: gone,
+            now: null,
+            place: place
+        });
         dropAll(gone);
         return true;
     }
+    // A scrapped order in the log again, as it was (Ctrl+Z): newer than its
+    // scrap, so that a sync which has carried that brings the order back on
+    // the other machines too. (Its words stay in the archive's file, whose
+    // page leaves out what the log has.)
+    function bringBack(o: var, place: int): void {
+        const gone = scrapped.find(g => g.id === o.id)?.at ?? 0;
+        const next = orders.slice();
+        next.splice(place, 0, Object.assign({}, o, {
+            changed: Math.max(Date.now(), (o.changed || 0) + 1, gone + 1)
+        }));
+        orders = next;
+        scrapped = scrapped.filter(g => g.id !== o.id);
+        save();
+    }
     // what was put on an order that is gone
     function dropAll(o: var): void {
-        for (const name of o.shots ?? [])
-            dropFile(name);
-        for (const file of o.files ?? [])
-            papers.drop(file);
+        steps.letGo(steps.namesOn(o));
     }
 
     // ---- an order's pictures ---------------------------------------------
@@ -691,7 +784,7 @@ Singleton {
         changeOrder(id, {
             shots: o.shots.filter(n => n !== name)
         });
-        dropFile(name);
+        steps.letGo(["shots/" + name]);
     }
     // The darkroom hands a picture over (a file it has put in shotDir):
     // the window comes up on the orders with it in hand. One at a time: a
@@ -723,12 +816,9 @@ Singleton {
     }
     // a new order with the picture in hand on it
     function addOrderWithOffered(title: string, priority: string, description = ""): bool {
-        const before = orders.map(o => o.id);
-        if (!addOrder(title, priority, description))
+        if (!addOrder(title, priority, description, [offered]))
             return false;
-        const made = orders.find(o => !before.includes(o.id));
-        if (made)
-            takeOffered(made.id);
+        offered = "";
         return true;
     }
     // the clipboard's picture, or a picture file, onto an order: copied by
@@ -738,6 +828,7 @@ Singleton {
         shotJobs = [...shotJobs,
             {
                 id: id,
+                aside: steps.off,
                 command: ["sh", shotScript, "clip", shotDir]
             }
         ];
@@ -747,6 +838,7 @@ Singleton {
         shotJobs = [...shotJobs,
             {
                 id: id,
+                aside: steps.off,
                 command: ["sh", shotScript, "copy", file, shotDir]
             }
         ];
@@ -756,6 +848,7 @@ Singleton {
         if (copier.running || shotJobs.length === 0)
             return;
         copier.order = shotJobs[0].id;
+        copier.aside = shotJobs[0].aside;
         copier.command = shotJobs[0].command;
         shotJobs = shotJobs.slice(1);
         copier.running = true;
@@ -764,13 +857,18 @@ Singleton {
         id: copier
 
         property string order: ""
+        // (asked for over IPC: no step of Ctrl+Z's)
+        property bool aside: false
+        function put(name: string): bool {
+            return aside ? steps.aside(() => root.addShot(order, name)) : root.addShot(order, name);
+        }
 
         stdout: StdioCollector {
             id: copied
         }
         onExited: {
             const said = copied.text.trim();
-            if (said.startsWith("I ") && root.addShot(order, said.slice(2))) {
+            if (said.startsWith("I ") && put(said.slice(2))) {
                 root.shotError = "";
                 Sounds.play("lever-on");
             } else if (said.startsWith("I ")) {
@@ -802,12 +900,15 @@ Singleton {
 
         folder: "shiftlog-files"
         from: "app:shiftlog"
-        take: (id, file) => {
+        take: (id, file, aside) => {
             const o = root.changeable() ? root.orders.find(x => x.id === id) : null;
-            if (o)
-                root.changeOrder(id, {
+            const put = () => root.changeOrder(id, {
                     files: [...(o.files ?? []), file]
                 });
+            if (o && aside)
+                steps.aside(put);
+            else if (o)
+                put();
             return !!o;
         }
     }
@@ -816,7 +917,7 @@ Singleton {
     function attach(id: string, file: string): string {
         const f = papers.whole(file);
         if (!/\.(png|jpe?g|webp|gif)$/i.test(f) || FileFacts.plainSize(f) > shotMost)
-            return papers.put(id, f);
+            return papers.put(id, f, steps.off);
         const no = papers.fault(f);
         if (!no)
             attachFile(id, f);
@@ -847,7 +948,7 @@ Singleton {
         changeOrder(id, {
             files: o.files.filter(f => f !== file)
         });
-        papers.drop(file);
+        steps.letGo(["files/" + file]);
     }
 
     // open first, the most pressing first; then the closed, latest first
@@ -1023,6 +1124,8 @@ Singleton {
 
     function settle(): void {
         loaded = true;
+        // (what an earlier shell's Ctrl+Z still held)
+        steps.sweep();
         const waiting = pending;
         pending = [];
         if (waiting.length === 0)
@@ -1379,6 +1482,30 @@ Singleton {
     function flushNotes(): void {
         noteStore.flush();
     }
+    // The page as it was when the typing began (null: nobody types): the
+    // typing from there to its end is one step of Ctrl+Z's, which the page
+    // itself has key by key meanwhile.
+    property var notesWas: null
+    function typeNotes(on: bool): void {
+        const was = notesWas;
+        notesWas = on ? notes : null;
+        if (!on && was !== null)
+            padStep(was);
+    }
+    // a box of the page's ticked: a step of its own
+    function tickNotes(text: string): void {
+        const was = notes;
+        setNotes(text);
+        padStep(was);
+    }
+    function padStep(was: string): void {
+        if (was !== notes)
+            steps.record({
+                kind: "pad",
+                was: was,
+                now: notes
+            });
+    }
     StateFile {
         id: noteStore
 
@@ -1392,6 +1519,9 @@ Singleton {
                 noteStore.save(root.notes);
             else
                 root.notes = value ?? "";
+            // (Ctrl+Z takes back typing, not what another program wrote)
+            if (root.notesWas !== null)
+                root.notesWas = root.notes;
             root.notesLoaded = true;
         }
     }
@@ -1436,7 +1566,7 @@ Singleton {
             const no = root.refused() || root.overlong(text);
             if (no)
                 return no;
-            return root.add(text, "", "") ? "logged" : "nothing to log";
+            return steps.aside(() => root.add(text, "", "")) ? "logged" : "nothing to log";
         }
         // hang a work order: routine, or with --low, --routine, --priority or
         // --urgent as its last word (or a leading ! for priority, !! for
@@ -1446,7 +1576,7 @@ Singleton {
             const no = root.refused() || root.overlong(text);
             if (no)
                 return no;
-            return root.addOrder(text, "") ? "work order hung" : "no work order: give it a title";
+            return steps.aside(() => root.addOrder(text, "")) ? "work order hung" : "no work order: give it a title";
         }
         // the open work orders: id, priority, title
         function orders(): string {
@@ -1473,7 +1603,7 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            root.setOpen(found.order.id, false);
+            steps.aside(() => root.setOpen(found.order.id, false));
             return "tag cleared: " + found.order.title;
         }
         // clear an open order's tag (named as for clear) with a summary of
@@ -1485,7 +1615,7 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            root.finish(found.order.id, summary);
+            steps.aside(() => root.finish(found.order.id, summary));
             return "tag cleared: " + found.order.title;
         }
         // an order's summary of what was done, a cleared one's too (named
@@ -1498,7 +1628,7 @@ Singleton {
             const found = root.findAny(which);
             if (!found.order)
                 return found.error;
-            root.setSummary(found.order.id, text);
+            steps.aside(() => root.setSummary(found.order.id, text));
             return ((text ?? "").trim() === "" ? "summary taken off: " : "summary written: ") + found.order.title;
         }
         // an order's time to clear, how long the work itself took, as free
@@ -1511,7 +1641,7 @@ Singleton {
             const found = root.findAny(which);
             if (!found.order)
                 return found.error;
-            root.setSpent(found.order.id, time);
+            steps.aside(() => root.setSpent(found.order.id, time));
             const t = root.timeText(time);
             return (t === "" ? "time to clear taken off: " : "time to clear " + t + ": ") + found.order.title;
         }
@@ -1546,9 +1676,9 @@ Singleton {
                 return found.error;
             if ((title ?? "").trim() === "")
                 return "no title given";
-            root.amend(found.order.id, {
-                title: title
-            });
+            steps.aside(() => root.amend(found.order.id, {
+                    title: title
+                }));
             return "retitled: " + title.trim();
         }
         // an open order's description ("" takes it off)
@@ -1559,9 +1689,9 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            root.amend(found.order.id, {
-                description: text ?? ""
-            });
+            steps.aside(() => root.amend(found.order.id, {
+                    description: text ?? ""
+                }));
             return ((text ?? "").trim() === "" ? "description taken off: " : "described: ") + found.order.title;
         }
         // how long an open order should take, as free text ("2 h", "half a
@@ -1573,9 +1703,9 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            root.amend(found.order.id, {
-                estimate: time ?? ""
-            });
+            steps.aside(() => root.amend(found.order.id, {
+                    estimate: time ?? ""
+                }));
             const t = (time ?? "").trim();
             return (t === "" ? "estimate taken off: " : "estimate " + t.slice(0, root.estimateLength) + ": ") + found.order.title;
         }
@@ -1590,9 +1720,9 @@ Singleton {
             const p = root.priorityKey(level);
             if (!p)
                 return "no such priority (low, routine, priority, urgent): " + level;
-            root.amend(found.order.id, {
-                priority: p
-            });
+            steps.aside(() => root.amend(found.order.id, {
+                    priority: p
+                }));
             return `${root.priorities.find(x => x.key === p).name}: ${found.order.title}`;
         }
         // an open order out of the log for good: its words go to the archive
@@ -1603,7 +1733,7 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            return root.removeOrder(found.order.id) ? "scrapped: " + found.order.title : ShiftArchive.refusal;
+            return steps.aside(() => root.removeOrder(found.order.id)) ? "scrapped: " + found.order.title : ShiftArchive.refusal;
         }
         // the window with the archive over it: every scrapped order's words
         // as a page to read, newest first, by day
@@ -1625,7 +1755,7 @@ Singleton {
             const found = root.findOpen(which);
             if (!found.order)
                 return found.error;
-            return root.attach(found.order.id, file) || "attaching to: " + found.order.title;
+            return steps.aside(() => root.attach(found.order.id, file)) || "attaching to: " + found.order.title;
         }
         // merge the work orders with the ones in the file shiftlog.sync
         // names, in a git checkout (pulled when nothing else there has

@@ -1511,6 +1511,11 @@ def _groups_lie(rig, win, what):
     return cols, got
 
 
+# the changes Ctrl+Z could take back forgotten, as when they are too many
+# back, or the shell ends
+FORGET = "(s => { s.done = []; s.undone = []; s.sweep(); return true; })(ShiftLog.steps)"
+
+
 def _trashed(rig):
     """What is in the rig's own trash, by name."""
     try:
@@ -1524,7 +1529,8 @@ def check_files_on_an_order(rig):
     """Any file onto an order, over IPC and from the card's paper clip: a
     copy, named as it was, that stays when the file goes; a picture among
     the pictures. Its row says its name and size, a click opens it, the
-    mark at its end, held (not clicked), takes it off, into the trash. A
+    mark at its end, held (not clicked), takes it off, into the trash once
+    Ctrl+Z can't bring it back. A
     folder, nothing there and one over 100 MB are refused in words. What
     a file of orders names outside the folder is not taken."""
     mark = rig.mark()
@@ -1581,6 +1587,9 @@ def check_files_on_an_order(rig):
             rig.wait_for(lambda: [f.split("/", 1)[1] for f in files()] == ["run.log"], what="the file taken off")
         finally:
             rig.pointer.release()
+        rig.settle(0.5)
+        assert _trashed(rig) == [] and os.path.exists(kept), "gone while Ctrl+Z could bring it back"
+        rig.probe(FORGET)
         rig.wait_for(lambda: _trashed(rig) == [odd], what="its copy in the trash")
         rig.wait_for(lambda: not os.path.exists(os.path.dirname(kept)), what="its folder gone")
         assert os.path.exists(os.path.join(rig.home, "run.log"))

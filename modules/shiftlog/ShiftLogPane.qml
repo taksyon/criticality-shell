@@ -75,6 +75,11 @@ import qs.modules.settings
 // The header's ARCHIVE key brings a page up over all of it: the words of
 // the orders scrapped (ArchiveSheet).
 //
+// Ctrl+Z takes back the last change made here by hand, on whichever tab it
+// was, and shows what it changed; Ctrl+Shift+Z makes it again
+// (services/ShiftUndo). What is typed in a box is the box's own to take
+// back, while that is what was done last.
+//
 // It opens on WORK ORDERS, unless it was opened for a day (the LOG) or
 // the notes (ShiftLog.show).
 //
@@ -91,6 +96,52 @@ Item {
     // Escape with nothing of the pane's own left to back out of. No
     // window acts on it: Escape does not shut a window.
     signal dismissed
+
+    // when something was last typed in a box that waits for a new order, an
+    // entry or a search, ms
+    property real typedAt: 0
+    // Ctrl+Z and Ctrl+Shift+Z, pressed with the keys on `box` (null: on
+    // none). A box always has them, with nothing in it to take back too, so
+    // each asks here first: false leaves them to it.
+    function stepKey(e: var, box: var): bool {
+        if (e.key !== Qt.Key_Z || !(e.modifiers & Qt.ControlModifier) || e.modifiers & (Qt.AltModifier | Qt.MetaModifier) || ShiftArchive.up)
+            return false;
+        const back = !(e.modifiers & Qt.ShiftModifier);
+        if (box && (back ? box.canUndo && typedAt > ShiftLog.steps.last : box.canRedo))
+            return false;
+        e.accepted = true;
+        takeStep(back);
+        return true;
+    }
+    function takeStep(back: bool): void {
+        const step = ShiftLog.steps.go(back);
+        if (!step)
+            return;
+        if (step.why !== "") {
+            Toasts.show(back ? "Not undone" : "Not redone", step.what + " (" + step.why + ")", back ? "undo" : "redo", "warn", -1, "app:shiftlog");
+            return;
+        }
+        Toasts.show(back ? "Undone" : "Redone", step.what, back ? "undo" : "redo", "ok", 2500);
+        // what it changed, on show (an order that is not in the log now
+        // has nothing to show)
+        const leaf = ShiftLog.leaf;
+        if (step.kind === "pad")
+            ShiftLog.leaf = "notes";
+        else if (step.kind === "note") {
+            editing = "";
+            ShiftLog.page = step.day;
+            ShiftLog.leaf = "log";
+            Qt.callLater(win.showNote, step.id);
+        } else if (ShiftLog.orders.some(o => o.id === step.id)) {
+            gently = true;
+            ShiftLog.sought = "";
+            ShiftLog.sought = step.id;
+        }
+        // (the box that had the keys went with its tab)
+        if (ShiftLog.leaf !== leaf)
+            still.forceActiveFocus();
+    }
+    Keys.onPressed: e => win.stepKey(e, null)
 
     readonly property date pageDate: ShiftLog.day(ShiftLog.page)
     readonly property bool onToday: ShiftLog.page === ShiftLog.key(Time.now)
@@ -206,7 +257,10 @@ Item {
             reveal();
             return;
         }
-        const i = notes.findIndex(n => n.id === e.id);
+        showNote(e.id);
+    }
+    function showNote(id: string): void {
+        const i = notes.findIndex(n => n.id === id);
         if (i < 0)
             return;
         // (the page too, in a window too low to show all of it)
@@ -214,7 +268,7 @@ Item {
         if (page.contentY > top)
             page.contentY = Math.max(page.originY, top);
         list.positionViewAtIndex(i, ListView.Contain);
-        litNote = e.id;
+        litNote = id;
         noteOut.restart();
     }
     Timer {
@@ -226,6 +280,7 @@ Item {
     // the notes page taking typing (its EDIT key); otherwise it shows
     // them rendered as Markdown
     property bool notesEditing: false
+    onNotesEditingChanged: ShiftLog.typeNotes(notesEditing)
     function editNotes(on: bool): void {
         notesEditing = on;
         Sounds.play("tick");
@@ -467,7 +522,14 @@ Item {
         if (page.contentY > top)
             page.contentY = Math.max(page.originY, top);
     }
-    // the card the launcher's search asked for: in view, lit a while
+    // (one in view already is lit where it is, not moved to the top)
+    property bool gently: false
+    function inView(row: int): bool {
+        const it = page.itemAtIndex(row);
+        return !!it && it.y + it.lead >= page.contentY && it.y + it.height <= page.contentY + page.height;
+    }
+    // the card the launcher's search asked for, or that Ctrl+Z changed: in
+    // view, lit a while
     function reveal(): void {
         if (ShiftLog.sought === "")
             return;
@@ -493,8 +555,9 @@ Item {
             Qt.callLater(win.reveal);
             return;
         }
-        if (row >= 0)
+        if (row >= 0 && !(gently && inView(row)))
             toTop(row);
+        gently = false;
         soughtAway.restart();
     }
     Connections {
@@ -573,6 +636,7 @@ Item {
         Qt.callLater(reveal);
     }
     Component.onDestruction: {
+        ShiftLog.typeNotes(false);
         ShiftLog.flushNotes();
         // (shutting the window leaves the line too)
         if (timing !== "")
@@ -963,7 +1027,7 @@ Item {
                             px: Tokens.font.body
                             scroller: pad
                             keeps: true
-                            onTicked: (box, on) => ShiftLog.setNotes(MarkdownTasks.toggled(ShiftLog.notes, box, on))
+                            onTicked: (box, on) => ShiftLog.tickNotes(MarkdownTasks.toggled(ShiftLog.notes, box, on))
                         }
                         TextEdit {
                             id: padText
@@ -1209,6 +1273,8 @@ Item {
 
                     TimeMark {}
 
+                    onTextEdited: win.typedAt = Date.now()
+                    Keys.onPressed: e => win.stepKey(e, entry)
                     hint: win.onToday ? "Log an entry, Enter to write it (06:40 … to stamp it earlier)" : "An entry for this day: 06:40 … stamps it with a time"
                     onAccepted: {
                         win.write(text);
@@ -1322,7 +1388,10 @@ Item {
                             scratch: true
                             hint: "Search: words, or an ID"
                             onTextChanged: win.words = text
+                            onTextEdited: win.typedAt = Date.now()
                             Keys.onPressed: event => {
+                                if (win.stepKey(event, finder))
+                                    return;
                                 if (event.key === Qt.Key_Escape) {
                                     win.search(false);
                                     event.accepted = true;
@@ -1354,7 +1423,9 @@ Item {
                     scratch: true
                     hint: ShiftLog.offered !== "" ? "Hang a new order with the shot: its title, Enter" : "Hang a work order: its title, Enter"
                     onAccepted: win.hang()
+                    onTextEdited: win.typedAt = Date.now()
                     Keys.onTabPressed: orderDesc.forceActiveFocus()
+                    Keys.onPressed: e => win.stepKey(e, order)
                 }
                 // The key that hangs what is written, beside the title: dim
                 // until there is a title to hang it by, then lit in the colour
@@ -1451,8 +1522,12 @@ Item {
                         selectByMouse: true
                         font.family: Tokens.font.mono
                         font.pixelSize: Tokens.font.small
+                        onTextChanged: if (activeFocus)
+                            win.typedAt = Date.now()
                         Keys.onTabPressed: order.forceActiveFocus()
                         Keys.onPressed: event => {
+                            if (win.stepKey(event, orderDesc))
+                                return;
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
                                 win.hang();
                                 event.accepted = true;

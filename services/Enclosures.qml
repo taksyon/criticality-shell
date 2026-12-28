@@ -23,7 +23,8 @@ import qs.config
 // `take` is called once the copy is whole, and false from it (its owner
 // went meanwhile) takes the copy away again. One taken off goes to the
 // desktop's trash: what it was copied from is never touched, but may be
-// long gone. components/EnclosureRow.qml shows one.
+// long gone. components/EnclosureRow.qml shows one. A third word given to
+// put() comes back to `take` as it is: what the owner wants to know then.
 Scope {
     id: root
 
@@ -31,7 +32,7 @@ Scope {
     required property string folder
     // whose toasts these are
     property string from: ""
-    property var take: (owner, file) => false
+    property var take: (owner, file, word) => false
 
     readonly property string dir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/criticality/" + folder
     readonly property string script: Quickshell.shellDir + "/services/enclosures.sh"
@@ -74,7 +75,7 @@ Scope {
     }
 
     // Copy a file onto an owner: "" as it starts, else why not
-    function put(owner: string, given: string): string {
+    function put(owner: string, given: string, word): string {
         const p = whole(given);
         const no = fault(p);
         if (no)
@@ -85,6 +86,7 @@ Scope {
             {
                 owner: owner,
                 path: p,
+                word: word,
                 file: Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + "/" + name
             }
         ];
@@ -135,7 +137,7 @@ Scope {
         onExited: code => {
             if (code !== 0)
                 root.refuse(said.text.trim().split("\n").pop() || "it could not be copied: " + job.path);
-            else if (root.take(job.owner, job.file))
+            else if (root.take(job.owner, job.file, job.word))
                 Sounds.play("lever-on");
             else
                 root.drop(job.file);
