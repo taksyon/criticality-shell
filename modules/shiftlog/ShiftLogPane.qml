@@ -2312,10 +2312,8 @@ Item {
                     height: whole ? cardSays.height : Math.min(cardSays.height, most)
                     clip: !whole
 
-                    // (Line n of it is the description's line n: what is to
-                    // change one from here, a box ticked in a list of
-                    // tasks, writes the description back with
-                    // ShiftLog.amend(card.job.id, { description: ... }).)
+                    // (Line n of it is the description's line n, so a box of a
+                    // list of tasks pressed here is that box there.)
                     Markdown {
                         id: cardSays
 
@@ -2329,6 +2327,10 @@ Item {
                         ink: Colours.label
                         px: Tokens.font.small
                         scroller: page
+                        keeps: true
+                        onTicked: (box, on) => ShiftLog.amend(card.job.id, {
+                            description: MarkdownTasks.toggled(says.words, box, on)
+                        })
                     }
                     // (fading out where it is cut)
                     Rectangle {

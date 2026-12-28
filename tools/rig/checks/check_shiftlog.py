@@ -1651,6 +1651,33 @@ def check_description_laid_out_as_markdown(rig):
         _shut(rig)
 
 
+def check_a_box_in_a_description_is_ticked(rig):
+    """A box of a task list in a card's description, pressed, is written
+    into the description, that letter and no more: with one in a block of
+    code, which is none, and a heading before it, which a card lays out
+    smaller than it is written."""
+    said = "# Before the run\n- [x] rods in\n- [ ] feedwater\n\n```\n- [ ] not one\n```\n- [ ] turbine\n  tripped"
+    _fresh(rig, [{"title": "The list", "description": said}])
+    boxes = """(function(top) {
+        const out = [];
+        const walk = i => { if (i.objectName === 'taskBox' && i.visible) { const p = i.mapToItem(null, i.width / 2, i.height / 2); out.push([i.on, p.x, p.y]); } for (const k of i.children || []) walk(k); };
+        walk(top);
+        return out;
+    })(root.find(%s, 'objectName', 'cardSays'))""" % PANE
+    description = "ShiftLog.orders.find(o => o.id === 'o0').description"
+    try:
+        _open(rig, "open")
+        got = _still(rig, lambda: rig.probe(boxes), "the boxes")
+        assert [b[0] for b in got] == [True, False, False], got
+        rect = _rect(rig)
+        rig.click(round(rect[0] + got[2][1]), round(rect[1] + got[2][2]))
+        rig.wait_probe(description, said.replace("[ ] turbine", "[x] turbine"), 5)
+        rig.wait_for(lambda: [b[0] for b in rig.probe(boxes)] == [True, False, True], 5, what="the third box ticked")
+        assert rig.probe(PANE + ".changing") == "", "the press opened the card to change"
+    finally:
+        _shut(rig)
+
+
 @on_rig(**FLOAT)
 def check_a_tag_is_headed_by_its_signal_words(rig):
     """A hanging tag's words go by its priority: DANGER on an urgent one

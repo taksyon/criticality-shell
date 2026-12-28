@@ -2523,7 +2523,8 @@ ringing.
   the NOTES page is (a line break you typed is kept, and a heading is no
   larger than the card's title). A long one shows its first ten lines or
   so: **SHOW ALL** under it opens it to its end, **SHOW LESS** shuts it.
-  The pencil opens it as the plain text it is. Under them its keys are in one row: **CLEAR TAG**
+  The pencil opens it as the plain text it is, and a box of a task list in
+  it (`- [ ]`) is ticked by a press on it. Under them its keys are in one row: **CLEAR TAG**
   (**HANG TAG** on a cleared card), the picture key, the paper clip, the
   pencil and a small **SCRAP**; a cleared card has HANG TAG and its held SCRAP. Under
   the row is the card's foot: when it was hung (and cleared), its time to
