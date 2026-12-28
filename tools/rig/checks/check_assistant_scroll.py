@@ -57,7 +57,9 @@ SCROLL = """(function(v, n) {
         }
         b.seen = seen;
         b.top.push(i0); b.at.push(mark.y); b.tall.push(mark.height);
-        if (--b.togo <= 0) {
+        // (round again near an end too: the flick goes by the clock, so the
+        // slower the frames the further `n` of them take it)
+        if (--b.togo <= 0 || (b.dir < 0 ? i0 <= 3 : i1 >= v.count - 4)) {
             if (b.dir > 0) { b.on = false; c.stop(); v.contentYChanged.disconnect(go); return; }
             b.dir = 1; b.togo = Math.round(n * 0.7); b.turn = b.top.length;
         }
