@@ -638,6 +638,30 @@ def check_windows_presses(rig):
         rig.ipc("calendar", "close")
 
 
+def check_settings_panels_run(rig):
+    """The settings window's side panels run out and back on a servo: heard
+    once for the two of them, and not as the window opens or closes."""
+    _ready(rig)
+    win = "Windows.keeper('settings').window"
+    key = "root.find(%s.contentItem, 'objectName', 'settingsPanelsKey')" % win
+    trays = "['settingsTabTray', 'settingsInfoTray'].map(n => root.find(%s.contentItem, 'objectName', n).slid)" % win
+    try:
+        rig.ipc("settings", "open")
+        rig.wait_probe("!!(%s && %s)" % (win, key), True, 15)
+        rig.wait_probe(win + ".backingWindowVisible", True, 10)
+        rig.settle(0.7)
+        assert not [s for s in _said(rig) if s.startswith("side-")], "a panel heard as the window opened: %s" % _said(rig)
+        for want, out in (("side-out", 1), ("side-in", 0)):
+            _clear(rig)
+            rig.probe("(%s.clicked(), true)" % key)
+            rig.wait_probe(trays, [out, out], 5)
+            _expect(rig, [want], "both panels, %s" % want, 0.3)
+    finally:
+        rig.ipc("settings", "close")
+    rig.settle(0.5)
+    assert not [s for s in _said(rig) if s.startswith("side-")], "a panel heard as the window closed: %s" % _said(rig)
+
+
 def check_without_the_users_sounds(rig):
     """With no folder of the user's own, what has a name of its own there
     is heard as a bundled sound, and nothing is left looping."""

@@ -5861,6 +5861,7 @@ heard then. The others that look there first:
 | `map-out`, `map-in` | the fuel map out of the screen, and back into it | `panel-out`, `panel-in` |
 | `hold-drain` | a held key let go early | `key-up` |
 | `scram-guard-open`, `scram-guard-close` | the SCRAM guard | `lift`, `drop` |
+| `side-out`, `side-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show; a file handed to its application, or to whoever asked the picker | `tick` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |

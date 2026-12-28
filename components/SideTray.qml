@@ -44,6 +44,11 @@ Item {
     // how far it is out, 0 to 1
     property real slid: out ? 1 : 0
 
+    // the servo that runs it out and back, or the user's own pair. The other
+    // side's tray, moving in the same moment, stands down for it (leadMove).
+    onOutChanged: if (glides)
+        Sounds.leadMove(out ? Sounds.pick("side-out", "servo") : Sounds.pick("side-in", "servo"))
+
     default property alias content: hold.data
 
     Behavior on slid {

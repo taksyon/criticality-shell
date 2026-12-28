@@ -27,6 +27,7 @@ right: fix the line in the same change.
 
 ## 3. Sound for an element
 
+- Every new animation that travels, opens, closes, folds or swaps has one (the rule and what stays silent: `CLAUDE.md`). With no sound of its own yet, a placeholder that suits it: `Sounds.move(Sounds.pick("<name>-out", "servo"))`, and `<name>-out` in `Sounds.optional`. Two things that move in one action: `Sounds.leadMove`, one sound (`components/SideTray.qml`).
 - File: `assets/sounds/<name>.wav`, read by name on first play, and its name in `Sounds.played` (services/Sounds.qml), which the settings list (`check_static.check_the_sounds_listed_are_those_played`). A synthesised one is instead a `@sound("name", "use")` function in `tools/gen-sounds.py`.
 - Element: `Sounds.play("name")`; `Sounds.move("name")` for a stroke (silent with animations off). A `components/Drive.qml` takes `soundOut`/`soundIn`, or `sound: "x"` for an optional `x-out`/`x-in` pair.
 - `services/Sounds.qml`: add the name's prefix to `unremarkable` if it is a routine click or stroke (left out of `sounds recent`, dropped rather than played late). Then the manual's sounds section.

@@ -89,6 +89,16 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 - Durations come from `Tokens.anim.*` (they carry
   `appearance.animationSpeed`); an effect that loops or flashes also tests
   `Tokens.anim.speed > 0`.
+- A new animation gets a sound in the same change: anything that visibly
+  travels, opens, closes, folds or swaps. Until it has one made for it, a
+  placeholder: the bundled sound that suits what moves and how long it
+  takes (a panel on rods: `servo`), as
+  `Sounds.pick("<its own name>", "<that one>")`. Most have a file of the
+  user's by the same name (`~/.dotfiles/assets/sounds/criticality/`): that
+  is the one they hear, so choose by it. Never one at random: with none
+  that suits, say so. Silent: colour and lamp fades, hover, cursors,
+  scrolling, meters, what never stops, and what another sound of the same
+  action covers (`docs/dev/recipes.md`, 3).
 - QML draws, C++ computes. Nothing ticks while unseen. The frame is one
   window that redraws whole: gate a `Behavior` on `visible`, and put what
   never stops in `Lift` or `AmbientWindow`.
