@@ -28,7 +28,7 @@ import qs.modules.settings
 //                 list of them (`sheet` "tabs"), where one is opened,
 //                 gone to or closed (dropTab: at work, it asks first), and
 //                 given a folder of its own to work in (`sheet` "folder"),
-//                 with a warning on two tabs in one folder
+//                 named in the folder's own colour on every tab in it
 //
 // A reply (or what is selected in it) is passed on to another code tab as
 // its next message by the key beside its copy key (`sheet` "pass").

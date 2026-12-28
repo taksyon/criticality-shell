@@ -8,8 +8,8 @@ import qs.components
 import qs.modules.settings
 
 // One open tab in the left column of the assistant's desk (SideColumn): its
-// lamp, its name, what it is doing, and under them how its conversation
-// began. With the pointer on it, a code tab has the keys its row of the
+// lamp, its name, what it is doing, and under them its folder in the
+// folder's own colour and how its conversation began. With the pointer on it, a code tab has the keys its row of the
 // tabs list has: a name of your own, its folder, and the bin.
 Item {
     id: tab
@@ -107,7 +107,7 @@ Item {
 
         visible: !tab.warm && !tab.naming
         anchors.right: parent.right
-        anchors.rightMargin: Tokens.s(8)
+        anchors.rightMargin: Tokens.s(8) + (placeMark.visible ? placeMark.width + Tokens.s(6) : 0)
         anchors.verticalCenter: name.verticalCenter
         text: tab.its.ask !== null ? "ASKS LEAVE" : tab.its.busy ? "WORKING" : tab.its.lingering ? "AGENTS" : tab.its.unseen ? "NEW" : ""
         label: true
@@ -176,18 +176,49 @@ Item {
             }
         }
     }
-    // how it began, or where it works; in amber where another tab does too
+    // where it works, by the folder's last name and in the folder's own
+    // colour (two tabs in one folder are in one colour), then how it began,
+    // or, in amber, that a tab in another folder has the same repository
+    Txt {
+        id: place
+
+        objectName: "sideTabPlace"
+        readonly property real room: Math.max(0, parent.width - x - Tokens.s(8))
+
+        visible: !tab.short && tab.its.tools
+        x: name.x
+        y: name.y + name.height + Tokens.s(2)
+        width: Math.min(implicitWidth, note.text !== "" ? room * 0.6 : room)
+        elide: Text.ElideMiddle
+        text: Assistant.tilde(tab.its.directory).replace(/^.*\/(?=[^\/]+$)/, "")
+        color: Assistant.folderInk(tab.its)
+        font.family: tab.pane.summaryFace
+        font.pixelSize: tab.pane.summaryPx
+    }
+    // (one line: the colour alone, on a folder)
+    Icon {
+        id: placeMark
+
+        objectName: "sideTabMark"
+        visible: tab.short && tab.its.tools && !tab.warm && !tab.naming
+        anchors.right: parent.right
+        anchors.rightMargin: Tokens.s(8)
+        anchors.verticalCenter: name.verticalCenter
+        text: "folder"
+        size: 13
+        color: place.color
+    }
     Txt {
         id: note
 
         visible: !tab.short
-        x: name.x
-        y: name.y + name.height + Tokens.s(2)
-        width: Math.max(0, parent.width - x - Tokens.s(8))
+        x: place.visible ? place.x + place.width + Tokens.s(8) : name.x
+        y: place.y
+        width: Math.max(0, place.x + place.room - x)
         elide: Text.ElideRight
         maximumLineCount: 1
-        text: tab.its.sharing.length > 0 ? (tab.its.sharesFolder ? "SAME FOLDER AS " : "SAME REPOSITORY AS ") + (tab.its.sharing.length === 1 ? tab.its.sharing[0].title : tab.its.sharing.length + " OTHER TABS") : tab.began !== "" ? tab.began : tab.its.tools ? Assistant.tilde(tab.its.directory) : "only talk: no files, no commands"
-        color: tab.its.sharing.length > 0 ? Colours.hazard : Colours.engraving
+        text: tab.its.neighbours.length > 0 ? tab.pane.neighbourWords(tab.its) : tab.began !== "" ? tab.began : tab.its.tools ? "" : "only talk: no files, no commands"
+        color: tab.its.neighbours.length > 0 ? Colours.hazard : Colours.engraving
         font.family: tab.pane.summaryFace
         font.pixelSize: tab.pane.summaryPx
     }

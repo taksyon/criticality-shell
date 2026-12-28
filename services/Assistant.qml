@@ -383,6 +383,37 @@ Singleton {
         return path === "~" ? home : path.startsWith("~/") ? home + path.slice(1) : path;
     }
 
+    // Each folder the code tabs work in has a colour of its own, wherever a
+    // tab's folder is named: tabs in one folder are in one colour. (None of
+    // the reds and ambers, which say what a tab is doing; as many as there
+    // can be tabs.) Which one goes by the folder's path, or the next free
+    // one if another folder has that, and is kept while a tab is in it.
+    readonly property var folderInks: [Colours.coolant, Colours.ion, Colours.uranium, Colours.flamingo, Colours.blue]
+    property var folderSlots: ({})
+    readonly property string foldersOpen: JSON.stringify(channels.filter(c => c.tools && c.opened).map(c => c.realDirectory))
+    onFoldersOpenChanged: {
+        const open = JSON.parse(foldersOpen);
+        const next = {};
+        for (const dir of open)
+            if (dir in folderSlots)
+                next[dir] = folderSlots[dir];
+        for (const dir of open) {
+            if (dir in next)
+                continue;
+            const taken = Object.values(next);
+            let at = 0;
+            for (let i = 0; i < dir.length; i++)
+                at = (at * 31 + dir.charCodeAt(i)) % 65521;
+            while (taken.includes(at % folderInks.length))
+                at++;
+            next[dir] = at % folderInks.length;
+        }
+        folderSlots = next;
+    }
+    function folderInk(c: var): color {
+        return c.tools ? folderInks[folderSlots[c.realDirectory] ?? -1] ?? Colours.engraving : Colours.engraving;
+    }
+
     readonly property Channel chat: chatChannel
     readonly property Channel code: codeChannel
     // The Claude Code tabs there can be: the first, always open, and four
@@ -1486,6 +1517,9 @@ Singleton {
         readonly property var sharing: !tools || !opened ? [] : root.channels.filter(c => c !== ch && c.tools && c.opened && (c.realDirectory === realDirectory || (tree !== "" && c.tree === tree)))
         // (and all of them in this very folder, not only the same tree)
         readonly property bool sharesFolder: sharing.every(c => c.realDirectory === realDirectory)
+        // those in another folder of the tree, which the folder's colour
+        // does not tell
+        readonly property var neighbours: sharing.filter(c => c.realDirectory !== realDirectory)
         // picked on the plate; "" leaves it to the config, then to the CLI
         property string pickModel: ""
         property string effort: ""

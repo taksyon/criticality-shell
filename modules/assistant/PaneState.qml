@@ -280,9 +280,9 @@ PaneWords {
         engage();
     }
     // the Claude Code tabs open, and the tabs list's rows: one a tab, with
-    // what it is doing, its folder (then, in amber, a warning with another
-    // tab working there too, or in the same git repository) and its first
-    // message, a pencil to give it a name of your own (emptied, its number
+    // what it is doing, its folder in the folder's own colour (the same on
+    // every tab that works there; then, in amber, a warning with another in
+    // a different folder of the same git repository) and its first message, a pencil to give it a name of your own (emptied, its number
     // again) and a key to pick its folder; then NEW CLAUDE CODE TAB while
     // there is room
     readonly property var codeTabs: Assistant.channels.filter(c => c.tools && c.opened)
@@ -290,8 +290,10 @@ PaneWords {
                 key: c.key,
                 label: c.title,
                 detail: c.ask !== null ? "ASKS LEAVE" : c.busy ? "WORKING" : c.lingering ? "AGENTS AT WORK" : c.unseen ? "NEW MESSAGE" : "",
-                note: [Assistant.tilde(c.directory)].concat(c.sharing.length === 0 ? [] : [(c.sharesFolder ? "SAME FOLDER AS " : "SAME REPOSITORY AS ") + (c.sharing.length === 1 ? c.sharing[0].title : c.sharing.length + " OTHER TABS")], root.firstWords(c) !== "" ? [root.firstWords(c)] : []).join(" · "),
-                warn: c.sharing.length > 0,
+                place: Assistant.tilde(c.directory),
+                placeInk: Assistant.folderInk(c),
+                note: (c.neighbours.length === 0 ? [] : [root.neighbourWords(c)]).concat(root.firstWords(c) !== "" ? [root.firstWords(c)] : []).join(" · "),
+                warn: c.neighbours.length > 0,
                 icon: "terminal",
                 act: "folder_open",
                 actTip: "Pick the folder " + c.name + " works in",
@@ -308,6 +310,9 @@ PaneWords {
         }
     ] : [])
 
+    function neighbourWords(c: var): string {
+        return "SAME REPOSITORY AS " + (c.neighbours.length === 1 ? c.neighbours[0].title : c.neighbours.length + " OTHER TABS");
+    }
     // a conversation's first message, to tell its tab by
     function firstWords(c: var): string {
         for (let i = 0; i < c.log.count; i++)

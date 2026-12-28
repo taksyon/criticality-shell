@@ -9,8 +9,10 @@ import qs.modules.settings
 
 // A list shown in the conversation's place: a title, a key to put it
 // away, and rows to pick from. items: [{head, label, detail, note,
-// warn, since, icon, lit, kept, act, actTip}] (`head`: a heading, not a choice;
-// `note`: a second, smaller line under the label, amber with `warn`;
+// warn, place, placeInk, since, icon, lit, kept, act, actTip}] (`head`: a heading, not a choice;
+// `note`: a second, smaller line under the label, amber with `warn`, and
+// `place` a folder at the head of it, in `placeInk`,
+// which the icon takes too;
 // `since`: epoch ms, the time from then ticking after the detail;
 // `kept`: no bin on it in a `removable` list; `act`: the icon of a key
 // of its own on the row, `acted` when clicked, `actTip` its tooltip). Not `pickable`: rows
@@ -173,7 +175,8 @@ Item {
                     required property int index
                     readonly property bool head: !!modelData.head
                     readonly property string note: String(modelData.note ?? "")
-                    readonly property real noteH: line.note !== "" ? noteLine.implicitHeight + Tokens.s(2) : 0
+                    readonly property string place: String(modelData.place ?? "")
+                    readonly property real noteH: line.note !== "" || line.place !== "" ? noteLine.implicitHeight + Tokens.s(2) : 0
                     readonly property bool naming: sheetRoot.namingKey !== "" && modelData.rename !== undefined && modelData.key === sheetRoot.namingKey
 
                     width: sheetRows.width
@@ -203,7 +206,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: line.modelData.icon ?? ""
                         size: 14
-                        color: Colours.label
+                        color: line.modelData.placeInk ?? Colours.label
                     }
                     Txt {
                         id: name
@@ -268,15 +271,33 @@ Item {
                             of: noteLine
                         }
                     }
+                    // (a long one leaves the note some of the line, and
+                    // keeps its end, which tells it from the next)
+                    Txt {
+                        id: placeLine
+
+                        readonly property real room: Math.max(0, (line.modelData.rename !== undefined ? pencil.x : act.visible ? act.x : parent.width) - x - Tokens.s(8))
+
+                        objectName: "sheetPlace"
+                        visible: line.place !== "" && !line.head
+                        x: name.x
+                        y: name.y + name.height + Tokens.s(2)
+                        width: Math.min(implicitWidth, line.note !== "" ? room * 0.6 : room)
+                        text: line.place
+                        elide: Text.ElideLeft
+                        color: line.modelData.placeInk ?? Colours.engraving
+                        font.family: sheetRoot.pane.summaryFace
+                        font.pixelSize: sheetRoot.pane.summaryPx
+                    }
                     Txt {
                         id: noteLine
 
                         visible: line.note !== "" && !line.head
-                        x: name.x
-                        y: name.y + name.height + Tokens.s(2)
+                        x: placeLine.visible ? placeLine.x + placeLine.width + Tokens.s(10) : name.x
+                        y: placeLine.y
                         // (to the pencil, which keeps its place while
                         // it is out of sight for the field)
-                        width: Math.max(0, (line.modelData.rename !== undefined ? pencil.x : act.visible ? act.x : parent.width) - x - Tokens.s(8))
+                        width: Math.max(0, placeLine.x + placeLine.room - x)
                         text: line.note
                         elide: Text.ElideRight
                         color: line.modelData.warn ? Colours.hazard : Colours.engraving

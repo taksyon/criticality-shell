@@ -3527,12 +3527,15 @@ be changed while its tab is at work, and one that isn't there is
 refused; if a folder picked earlier has gone since, the message is not
 sent and a note asks for another. Picking the settings' folder itself is
 the same as THE SETTINGS' FOLDER: the tab goes on following
-`assistant.directory`. Two code tabs in one folder (however it is spelt,
-through a link too), or in folders of one git repository, share one
-tree and one git index, so each one's row of the list warns in amber
-after its folder, SAME FOLDER AS CLAUDE CODE 2 (SAME REPOSITORY AS, or
-AS 2 OTHER TABS), and so does an empty conversation there. The folder
-is kept with the tab's model and mode.
+`assistant.directory`. The folder is kept with the tab's model and mode.
+
+Each folder has a colour of its own, from the scheme, wherever a tab's
+folder is named: in the list of tabs, in the wide window's left column
+and at its top. Tabs in one colour work in one folder (however it is
+spelt, through a link too), and share its files and its git index; an
+empty conversation there says who else works in it. Two folders of one
+git repository are in two colours and still share an index, so those
+tabs say SAME REPOSITORY AS CLAUDE CODE 2 (or AS 2 OTHER TABS) in amber.
 
 A Claude Code session begun outside the panel (`claude` in a terminal,
 or one carried over from another machine in a synced `~/.claude`) can

@@ -73,7 +73,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideMiddle
                 text: Assistant.tilde(bar.talk.directory)
-                color: bar.talk.sharing.length > 0 ? Colours.hazard : folderArea.containsMouse ? Colours.bright : Colours.engraving
+                color: folderArea.containsMouse ? Colours.bright : Assistant.folderInk(bar.talk)
                 font.pixelSize: Tokens.font.tiny
             }
             MouseArea {

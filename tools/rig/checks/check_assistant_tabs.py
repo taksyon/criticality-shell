@@ -751,39 +751,50 @@ def check_missing_folder_is_refused(rig):
         assert len(rig.claude_calls()) == asked and not os.path.exists(a)
 
 
-def check_two_tabs_in_one_folder_warn(rig):
-    """Two code tabs open in one folder (the setting's, or one picked,
-    spelt with .. or through a link too), or in one git repository: each
-    one's row of the tabs list says so in amber after its folder, setting
-    the folder says who works there too, and the empty conversation says
-    it; a folder of its own, or the other tab closed, and the warning
-    goes."""
+def check_folders_have_their_colours(rig):
+    """Each folder the code tabs work in has a colour of its own: two tabs
+    in one folder (the setting's, or one picked, spelt with .. or through
+    a link too) are in one colour, and in another folder in another, which
+    a tab keeps as others come and go. Setting the folder says who works
+    there too, and the empty conversation says it. Two folders of one git
+    repository are in two colours, and warn in amber."""
     with scene(rig):
         a, b = folder(rig, "tab-a"), folder(rig, "tab-b")
         assert rig.probe("Assistant.openTab()") == "codeb"
         rig.ipc("assistant", "tab", "code")
         wait_pane(rig, "code")
-        warned = lambda: rig.probe(PANE + ".tabRows.filter(r => !r.add).map(r => [r.label, r.warn, r.note])")
+        rows_ = lambda: rig.probe(PANE + ".tabRows.filter(r => !r.add).map(r => [r.place, String(r.placeInk), r.warn, r.note])")
+        inks = rig.probe("Assistant.folderInks.map(c => String(c))")
+        assert len(set(inks)) == 5 >= rig.probe("Assistant.pool.length"), inks
         assert rig.probe("[%s.sharing.map(c => c.key), %s.sharing.map(c => c.key)]" % (ch("code"), ch("codeb"))) == [["codeb"], ["code"]]
-        rows_ = warned()
-        assert [r[1] for r in rows_] == [True, True], rows_
         here = rig.probe("Assistant.tilde(Assistant.code.directory)")
-        assert rows_[0][2].startswith(here + " · SAME FOLDER AS CLAUDE CODE 2") and rows_[1][2].startswith(here + " · SAME FOLDER AS CLAUDE CODE"), rows_
+        said = rows_()
+        assert [r[0] for r in said] == [here, here] and said[0][1] == said[1][1] and said[0][1] in inks, said
+        assert not any(r[2] or "SAME" in r[3] for r in said), said
         assert set_folder(rig, "codeb", a) == "set"
-        assert [r[1] for r in warned()] == [False, False], warned()
+        apart = rows_()
+        assert apart[0][1] == said[0][1] and apart[1][0] == "~/tab-a" and apart[1][1] in inks and apart[1][1] != apart[0][1], apart
         assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
-        rows_ = warned()
-        assert [r[1] for r in rows_] == [True, True] and rows_[0][2] == "~/tab-a · SAME FOLDER AS CLAUDE CODE 2", rows_
+        said = rows_()
+        assert [r[:2] for r in said] == [apart[1][:2]] * 2, "%r, not both as %r" % (said, apart[1])
         # (the conversation on show, with nothing said yet)
         rig.wait_for(lambda: rig.probe("(function(p) { const find = (i) => { if (!i) return false; if (i.text !== undefined && String(i.text).includes('CLAUDE CODE 2 works there too') && i.visible) return true; return (i.children || []).some(find); }; return find(p); })(" + PANE + ")"),
                      5, what="the empty conversation saying who else works there")
         assert set_folder(rig, "code", b) == "set"
-        assert [r[1] for r in warned()] == [False, False], warned()
-        # (three in one: counted)
+        # (three in one)
         assert rig.probe("Assistant.openTab()") == "codec"
         assert set_folder(rig, "codec", b) == "set: claude code works there too"
+        said = rows_()
+        assert said[0][1] == said[2][1] != said[1][1] == apart[1][1], said
+        rig.probe(PANE + ".toggleSheet('tabs')")
+        rig.settle(0.5)
+        rig.shot("tabs-folder-colours")
+        drawn = rig.probe("""(function(p) { const o = []; const go = i => { if (i.objectName === 'sheetPlace' && i.visible) o.push([i.text, String(i.color)]);
+            for (const c of i.children || []) go(c); }; go(p); return o; })(%s)""" % PANE)
+        assert drawn == [r[:2] for r in said], drawn
+        rig.probe("(%s.sheet = '', true)" % PANE)
         assert set_folder(rig, "codeb", b) == "set: claude code, claude code 3 work there too"
-        assert warned()[1][2] == "~/tab-b · SAME FOLDER AS 2 OTHER TABS", warned()
+        assert len({r[1] for r in rows_()}) == 1, rows_()
         # (spelt another way, through .. or a link: the same folder)
         assert set_folder(rig, "codec", os.path.join(a, "..", "tab-a")) == "set"
         assert rig.probe(ch("codec") + ".folder") == os.path.realpath(a)
@@ -791,19 +802,28 @@ def check_two_tabs_in_one_folder_warn(rig):
         os.symlink(a, link)
         assert set_folder(rig, "codeb", link) == "set: claude code 3 works there too"
         assert rig.probe(ch("codeb") + ".folder") == link
-        assert warned()[1][2] == "~/link-a · SAME FOLDER AS CLAUDE CODE 3", warned()
+        said = rows_()
+        assert said[1][0] == "~/link-a" and said[1][1] == said[2][1] != said[0][1], said
         # (two folders of one git repository: one index)
         repo = folder(rig, "repo")
         os.makedirs(os.path.join(repo, ".git"), exist_ok=True)
         os.makedirs(os.path.join(repo, "sub"), exist_ok=True)
         assert set_folder(rig, "codeb", repo) == "set"
         assert set_folder(rig, "codec", os.path.join(repo, "sub")) == "set: claude code 2 works in the same repository too"
-        assert warned()[1][2] == "~/repo · SAME REPOSITORY AS CLAUDE CODE 3", warned()
+        said = rows_()
+        assert said[1][2:] == [True, "SAME REPOSITORY AS CLAUDE CODE 3"] and len({r[1] for r in said}) == 3, said
         assert rig.ipc("assistant", "closeTab", "codec") == "closed"
         assert set_folder(rig, "codeb", a) == "set"
         assert set_folder(rig, "code", a) == "set: claude code 2 works there too"
         assert rig.ipc("assistant", "closeTab", "codeb") == "closed"
-        assert [r[1] for r in warned()] == [False], warned()
+        # five folders at once: five colours, none of them moved by the next
+        seen = []
+        for n in range(5):
+            key = "code" if n == 0 else rig.probe("Assistant.openTab()")
+            assert set_folder(rig, key, folder(rig, "five-%d" % n)) == "set"
+            now = [r[1] for r in rows_()]
+            assert now[:n] == seen and len(set(now)) == n + 1, "%r after %r" % (now, seen)
+            seen = now
 
 
 def check_folder_picked_in_the_tabs_list(rig):

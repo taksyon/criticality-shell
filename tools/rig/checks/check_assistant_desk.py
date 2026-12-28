@@ -311,6 +311,51 @@ Connections {
 }"""
 
 
+def check_the_columns_folders_are_coloured(rig):
+    """A tab in the left column has its folder's name under its own, in the
+    folder's colour, before how it began: the same on two tabs in one
+    folder, as at the top of the desk. In a column with a line a tab, a
+    folder in that colour stands at the end of it."""
+    mark = rig.mark()
+    drawn = lambda name: rig.probe("""(function(p) { const o = {}; const go = (i, tab) => { if (!i || !i.visible) return;
+        if (i.objectName === 'sideTab') tab = i;
+        if (i.objectName === %s) o[tab.its.key] = [i.text, String(i.color), i.x >= 0 && i.x + i.width <= tab.width];
+        for (const c of i.children || []) go(c, tab); }; go(p, null); return o; })(%s)""" % (json.dumps(name), WINDOW))
+    try:
+        rig.probe("Config.appearance.fontScale = 1.1")
+        for n, words in enumerate(("Why the coolant loop never drains on a cold start", "", "Rename the reader keys")):
+            key = "code" if n == 0 else rig.probe("Assistant.openTab()")
+            at = os.path.join(rig.home, ("a-folder-with-a-long-name-of-its-own", "shell", "shell")[n])
+            os.makedirs(at, exist_ok=True)
+            rig.probe("Assistant.setFolder(%s, %s)" % (json.dumps(key), json.dumps(at)))
+            if words:
+                rig.probe("Assistant.%s.add('you', %s)" % ({"code": "code"}.get(key, "channel('%s')" % key), json.dumps(words)))
+        _open(rig, 1300, 900)
+        rig.settle(0.4)
+        names = drawn("sideTabPlace")
+        assert sorted(names) == ["code", "codeb", "codec"], names
+        assert names["codeb"][:2] == names["codec"][:2] and names["codeb"][0] == "shell" and names["code"][1] != names["codeb"][1], names
+        assert all(v[2] for v in names.values()), "out of its row: %r" % names
+        for scheme, name in ((None, "desk-folders"), ("light", "desk-folders-light")):
+            if scheme:
+                rig.probe("Colours.setScheme(%s)" % json.dumps(scheme))
+                rig.wait_probe("Colours.isLight", True, 5)
+            rig.settle(0.6)
+            rig.shot(name)
+        rig.probe("Colours.setScheme(Colours.configured)")
+        rig.wait_probe("Colours.isLight", False, 5)
+        _open(rig, 1000, 360)
+        rig.settle(0.4)
+        rig.shot("desk-folders-low")
+        marks = drawn("sideTabMark")
+        assert marks["codeb"][1] == marks["codec"][1] == names["codeb"][1] and marks["code"][1] == names["code"][1], (marks, names)
+        assert all(v[2] for v in marks.values()), marks
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(Colours.setScheme(Colours.configured), Assistant.setFolder('code', ''), true)")
+        _tidy(rig)
+
+
 def check_the_past_ones_tip_waits(rig):
     """The tip of a past conversation comes up for a pointer resting on its
     row well over a second, and not while it goes from row to row."""
