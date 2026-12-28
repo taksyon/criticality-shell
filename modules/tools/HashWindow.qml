@@ -138,6 +138,9 @@ AppWindow {
                     width: parent.width
                     height: Tokens.s(120)
 
+                    TextReach {
+                        field: textBox
+                    }
                     Flickable {
                         id: textFlick
 
@@ -193,8 +196,12 @@ AppWindow {
                     width: parent.width
                     height: pathLine.implicitHeight + Tokens.s(16)
 
+                    TextReach {
+                        field: pathLine
+                    }
                     TextInput {
                         id: pathLine
+                        TextScroll {}
 
                         objectName: "hashPath"
 
@@ -323,8 +330,12 @@ AppWindow {
                         anchors.rightMargin: Tokens.s(8)
                         height: parent.height
 
+                        TextReach {
+                            field: expected
+                        }
                         TextInput {
                             id: expected
+                            TextScroll {}
 
                             objectName: "hashExpected"
 

@@ -373,6 +373,9 @@ Item {
                             borderColor: search.activeFocus ? Colours.alpha(Colours.hazard, 0.6) : Colours.edgeStrong
                         }
 
+                        TextReach {
+                            field: search
+                        }
                         Txt {
                             id: prompt
 

@@ -394,6 +394,7 @@ Panel {
                                 width: keyColumn.width - Tokens.s(6) - Tokens.s(34) - Tokens.s(6) - Tokens.s(34)
                                 height: Tokens.s(34)
                                 padY: 0
+                                field: keyInput
 
                                 Item {
                                     width: field.width - field.padX * 2

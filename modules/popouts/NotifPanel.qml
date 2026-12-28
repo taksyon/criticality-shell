@@ -139,6 +139,7 @@ Panel {
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.NoButton
+                    cursorShape: undefined
                     onWheel: w => {
                         if (Math.abs(w.angleDelta.x) <= Math.abs(w.angleDelta.y)) {
                             w.accepted = false;

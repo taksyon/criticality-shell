@@ -1450,6 +1450,9 @@ Item {
                         borderColor: search.activeFocus && !root.vimInList ? Colours.alpha(root.vimNormal ? Colours.coolant : root.commanding ? Colours.hazard : Colours.accent, 0.6) : Colours.edgeStrong
                     }
 
+                    TextReach {
+                        field: search
+                    }
                     Txt {
                         id: prompt
 

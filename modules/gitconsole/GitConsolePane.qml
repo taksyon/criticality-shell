@@ -553,6 +553,9 @@ Item {
                         border.width: 1
                         border.color: message.activeFocus ? Colours.coolant : Colours.displayEdge
 
+                        TextReach {
+                            field: message
+                        }
                         Flickable {
                             id: messageView
 

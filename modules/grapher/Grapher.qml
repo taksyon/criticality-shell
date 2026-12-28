@@ -379,6 +379,9 @@ AppWindow {
         border.width: 1
         border.color: box.activeFocus ? Colours.coolant : Colours.edge
 
+        TextReach {
+            field: box
+        }
         TextInput {
             id: box
             TextScroll {}

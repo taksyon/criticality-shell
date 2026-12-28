@@ -19,6 +19,8 @@ Item {
     property real padX: padding
     property real padY: padding
     property real cut: Tokens.s(4)
+    // a text field on the glass: all of the glass is its box (TextReach)
+    property Item field: null
     default property alias content: body.data
 
     implicitWidth: body.childrenRect.width + padX * 2
@@ -52,6 +54,14 @@ Item {
                     position: 1
                     color: "transparent"
                 }
+            }
+        }
+
+        Loader {
+            active: root.field !== null
+            anchors.fill: parent
+            sourceComponent: TextReach {
+                field: root.field
             }
         }
 

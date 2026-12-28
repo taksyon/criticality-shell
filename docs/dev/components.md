@@ -55,6 +55,7 @@ right: fix the line in the same change.
 - Views also set `boundsBehavior: Flickable.StopAtBounds`; scroll bars are `SetScrollBar`.
 - A control that steps (volume, tabs, months): `Scroll.notches(holder, wheelEvent, inWindow)`, where `holder` has a `property real owed`.
 - Single-line fields: put a `TextScroll` inside the TextInput.
+- The text cursor (an I-beam) goes with every box typed in: `TextScroll` gives it to a TextInput, which has none of its own, and `TextReach { field: x }`, first in the box (or `field: x` on a `Display`), to the rest of the box, where a press then types too. A MouseArea always sets a cursor, an arrow if nothing else is said, and `enabled: false` does not stop it: one laid over other things (for the wheel, `acceptedButtons: Qt.NoButton`) says `cursorShape: undefined`, or every hand and I-beam under it is gone. `check_text_cursor.py` holds both statically, and reads the cursors a rig's shell asks for.
 
 ## Text fields
 

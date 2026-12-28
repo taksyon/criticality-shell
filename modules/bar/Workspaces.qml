@@ -825,6 +825,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        cursorShape: undefined
         // A wheel notch is one workspace. A touchpad sends a stream of
         // small deltas (and its glide after you lift off), which used to
         // run through a dozen; there one swipe is one workspace: it steps

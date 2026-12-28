@@ -74,6 +74,9 @@ AppWindow {
                     width: parent.width
                     height: col.boxHeight
 
+                    TextReach {
+                        field: input
+                    }
                     Flickable {
                         id: inFlick
 

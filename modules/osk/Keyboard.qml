@@ -129,6 +129,7 @@ Scope {
             anchors.fill: parent
             z: 100
             acceptedButtons: Qt.NoButton
+            cursorShape: undefined
             onWheel: w => board.glide(w)
         }
 

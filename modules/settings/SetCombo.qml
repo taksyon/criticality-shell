@@ -115,6 +115,7 @@ T.ComboBox {
 
     contentItem: T.TextField {
         id: shown
+        TextScroll {}
 
         Keys.forwardTo: [shownVim]
 

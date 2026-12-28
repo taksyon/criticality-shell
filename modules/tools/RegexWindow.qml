@@ -132,8 +132,12 @@ AppWindow {
                         height: parent.height
                         border.color: win.result.error !== "" ? Colours.red : Colours.edge
 
+                        TextReach {
+                            field: pattern
+                        }
                         TextInput {
                             id: pattern
+                            TextScroll {}
 
                             objectName: "regexPattern"
 
@@ -203,6 +207,9 @@ AppWindow {
                     width: parent.width
                     height: col.boxHeight
 
+                    TextReach {
+                        field: sample
+                    }
                     Flickable {
                         id: sampleFlick
 

@@ -234,6 +234,9 @@ PanelWindow {
                     color: Colours.frame
                     borderColor: root.query !== "" ? Colours.alpha(Colours.accent, 0.6) : Colours.edgeStrong
                 }
+                TextReach {
+                    field: search
+                }
                 Txt {
                     id: prompt
 

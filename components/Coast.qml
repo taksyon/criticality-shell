@@ -57,6 +57,7 @@ MouseArea {
     property bool lastTaken: true
 
     acceptedButtons: Qt.NoButton
+    cursorShape: undefined
     // over the content (z 0), so the view itself never sees the fingers
     // (under it, at a negative z, it would be under the view too)
     z: 1

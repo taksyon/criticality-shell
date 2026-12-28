@@ -104,6 +104,7 @@ Flow {
                     }
                     TextInput {
                         id: nameEdit
+                        TextScroll {}
 
                         Keys.forwardTo: [nameEditVim]
 

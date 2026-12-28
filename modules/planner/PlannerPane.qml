@@ -1200,6 +1200,7 @@ Item {
         height: Tokens.s(40)
         padX: Tokens.s(12)
         padY: 0
+        field: input
 
         Txt {
             id: promptText

@@ -170,5 +170,10 @@ T.SpinBox {
         FocusRing {
             on: root.activeFocus
         }
+        // (short of the up and down keys)
+        TextReach {
+            anchors.rightMargin: Tokens.t(20)
+            field: input
+        }
     }
 }

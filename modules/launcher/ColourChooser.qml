@@ -100,6 +100,7 @@ Item {
 
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        cursorShape: undefined
         onWheel: w => {
             owed += w.angleDelta.y;
             const notches = owed > 0 ? Math.floor(owed / 120) : Math.ceil(owed / 120);

@@ -77,6 +77,7 @@ MouseArea {
     }
 
     acceptedButtons: Qt.NoButton
+    cursorShape: undefined
     visible: on
     onOnChanged: rest()
     onWheel: w => {

@@ -188,8 +188,12 @@ AppWindow {
                                 height: Tokens.s(36)
                                 border.color: amount.text !== "" && isNaN(win.value) ? Colours.red : Colours.edge
 
+                                TextReach {
+                                    field: amount
+                                }
                                 TextInput {
                                     id: amount
+                                    TextScroll {}
 
                                     objectName: "converterValue"
 
@@ -355,8 +359,12 @@ AppWindow {
                                 height: Tokens.s(36)
                                 border.color: win.whenBad ? Colours.red : Colours.edge
 
+                                TextReach {
+                                    field: when
+                                }
                                 TextInput {
                                     id: when
+                                    TextScroll {}
 
                                     objectName: "converterWhen"
 

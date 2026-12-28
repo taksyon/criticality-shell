@@ -96,6 +96,7 @@ MouseArea {
     }
 
     acceptedButtons: Qt.NoButton
+    cursorShape: undefined
     hoverEnabled: false
 
     onWheel: w => {

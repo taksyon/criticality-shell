@@ -246,6 +246,7 @@ Panel {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Tokens.s(30)
                                 padY: 0
+                                field: phrase
 
                                 Item {
                                     width: field.width - field.padX * 2

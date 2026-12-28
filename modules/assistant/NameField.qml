@@ -31,6 +31,7 @@ Rectangle {
     // the tab)
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.IBeamCursor
         onPressed: mouse => {
             field.forceActiveFocus();
             field.cursorPosition = mouse.x < field.x ? 0 : field.length;
@@ -38,6 +39,7 @@ Rectangle {
     }
     TextInput {
         id: field
+        TextScroll {}
 
         objectName: "sheetNameField"
 

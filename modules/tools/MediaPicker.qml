@@ -150,6 +150,9 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 5000`, "media-lis
             color: Colours.crust
             border.color: pathField.activeFocus ? Colours.alpha(root.accent, 0.6) : Colours.edgeStrong
 
+            TextReach {
+                field: pathField
+            }
             Icon {
                 id: glass
 

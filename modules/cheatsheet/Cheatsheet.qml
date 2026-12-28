@@ -260,6 +260,7 @@ PanelWindow {
                     height: Tokens.s(40)
                     padX: Tokens.s(12)
                     padY: 0
+                    field: search
 
                     Txt {
                         id: prompt
@@ -473,6 +474,7 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
+            cursorShape: undefined
             onWheel: wheel => {
                 if (!(wheel.modifiers & Qt.ControlModifier) || !wheel.angleDelta.y) {
                     wheel.accepted = false;

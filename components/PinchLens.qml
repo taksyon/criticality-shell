@@ -216,6 +216,7 @@ Item {
         z: 1
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
+        cursorShape: undefined
         enabled: lens.on
         onWheel: w => {
             // (a scroll's first and last word go to the content too, which
