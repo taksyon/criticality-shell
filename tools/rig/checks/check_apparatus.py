@@ -20,7 +20,7 @@ RACK = "root.panel('apps', '')"
 OFF_RACK = {}
 
 # the tool rack's tools that came after the rack's keys first stood
-NEW_KEYS = ["hash", "scratch", "regex", "converter", "sysmon"]
+NEW_KEYS = ["hash", "scratch", "regex", "converter", "sysmon", "spreadsheet"]
 
 
 def _registry():
@@ -175,11 +175,12 @@ PLAIN_NAMES = {
     "pdf": ("PDF VIEWER", "Records room", ["pdf viewer", "pdf", "records room"]),
     "gitconsole": ("GIT CONSOLE", "Configuration control", ["git console", "git", "configuration control"]),
     "reader": ("MARKDOWN READER", "Document control", ["markdown reader", "reader", "document control"]),
+    "spreadsheet": ("SPREADSHEET", "Heat balance", ["spreadsheet", "csv", "heat balance"]),
 }
 
 
 def check_keys_say_what_the_app_is(rig):
-    """The six apps with a plant name that says little have a key that
+    """The seven apps with a plant name that says little have a key that
     says what they are; their windows keep the plant name, and each is
     still found first by its key's old name and by its plant name."""
     _open(rig)
@@ -341,7 +342,7 @@ def check_not_on_the_rack(rig):
     """The dashboard, the launcher and the simulator have no key."""
     keys = rig.probe(RACK + ".rack.apps.map(a => a.key)")
     assert not {"dashboard", "launcher", "simulator"} & set(keys), keys
-    assert len(keys) == 49, len(keys)
+    assert len(keys) == 50, len(keys)
 
 
 def check_sound_trimmer_has_a_key(rig):

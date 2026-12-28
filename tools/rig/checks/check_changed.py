@@ -71,6 +71,8 @@ CASES = [
       "check_load.*"], ["check_terminal.*"], False),
     # the Markdown reader's pane
     (["modules/reader/ReaderPane.qml"], ["check_reader.*", "check_windows.check_window_reader"], ["check_bay_edge.*"], False),
+    # the spreadsheet's pane
+    (["modules/spreadsheet/SpreadsheetPane.qml"], ["check_spreadsheet.*", "check_windows.check_window_spreadsheet"], ["check_bay_edge.*"], False),
     # the shift log's pane
     (["modules/shiftlog/ShiftLogPane.qml"],
      ["check_shiftlog.*", "check_windows.check_window_shiftlog", "check_windows.check_escape_leaves_shiftlog"],

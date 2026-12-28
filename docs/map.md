@@ -117,6 +117,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `ShiftLog.qml`: The operator's logbook (modules/shiftlog): notes stamped with the time, a page for each day, and the work orders, to-dos hung as tag-out cards
 - `Simulator.qml`: The training simulator behind the dashboard's SIMULATOR page: a toy reactor to hold critical while the instructor throws faults at you
 - `Sounds.qml`: The panel sounds (assets/sounds, made by tools/gen-sounds.py): everything that makes a noise calls play() here with a sound's name
+- `Spreadsheet.qml`: HEAT BALANCE, the spreadsheet (modules/spreadsheet): the sheet it has open, the CSV file that is of, and whether its window is up
 - `Stacking.qml`: The order the panels came up in
 - `StateFile.qml`: One state file of the shell's, a JSON file (or a plain text one) in its state dir ($XDG_STATE_HOME/criticality), read and written by the rules below
 - `Storage.qml`: The spent fuel pool: what fills a filesystem
@@ -633,6 +634,12 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `SimWindow.qml`: One window of the simulator's own annunciator, styled after the shell's: dark when normal, lit in its colour when its condition holds, and flashing ...
 
+### modules/spreadsheet
+
+- `SheetMenu.qml`: The spreadsheet's menu, for the block picked in `pane` (SpreadsheetPane.qml): the clipboard, filling, and rows and columns put in and taken out
+- `SpreadsheetPane.qml`: HEAT BALANCE: a sheet of cells, drawn by CellGrid on the display glass, under a header with the file's name and its keys, the path line, and the line ...
+- `SpreadsheetWindow.qml`: HEAT BALANCE, the spreadsheet, in a window of its own (SpreadsheetPane.qml is what it shows)
+
 ### modules/storage
 
 - `StoragePane.qml`: THE SPENT FUEL POOL: what fills a filesystem (services/Storage)
@@ -714,6 +721,10 @@ The C++ QML module `Criticality`: what QML should not compute.
 - `appline.h`: What ties an app that runs as a process of its own to the core that started it, as far as QML can't see it (services/CoreLink.qml and ...
 - `arcgauge.h`: 270° analogue gauge, as on the SDDM core monitor: a track, an amber warn band, a glowing value arc, ticks and a needle
 - `audiometer.h`: What the speakers are playing, measured: a PipeWire capture of the default output's monitor, read only while `active` (the stream exists only then ...
+- `cellfile.h`: how a file is written
+- `cellformula.h`: a block of cells, both ends in it
+- `cellgrid.h`: The spreadsheet's grid: the cells of a CellSheet in view, the column letters over them, the row numbers beside them and what is picked, in one picture
+- `cellsheet.h`: A spreadsheet: its cells, their formulas worked out, undo, and the CSV file it is of (services/Spreadsheet.qml; CellGrid draws it)
 - `childprocess.h`: What the text editor's helper processes (language servers, formatters) share: the environment they get, a death tied to the shell's, and how their ...
 - `codeassist.h`: One editor buffer's link to its language server and formatter
 - `codedocument.h`: One buffer of the text editor: the file behind a QML TextEdit
@@ -1041,6 +1052,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_sound_own.py`: A file of the user's own for one sound (sounds.own): made into a WAV under the state directory by ffmpeg and played in place of the bundled sound; a ...
 - `check_sounds.py`: Which sound each thing makes, one check to a family of them: the bar's strokes, the frame folding away, the bar in the hand, a popout handed on, a ...
 - `check_soundtrim.py`: The sound trimmer (modules/tools/SoundTrimWindow.qml and its deck): the tool rack's key opens it, its list finds a sound file, the waveform is read ...
+- `check_spreadsheet.py`: HEAT BALANCE, the spreadsheet: formulas come to what they should and follow their cells, through rows put in, a copy, a fill and undo; cells that ...
 - `check_statefile.py`: The shell's state files ($XDG_STATE_HOME/criticality/*.json and the shift log's notes page): every service reads the file as it is on disk and leaves ...
 - `check_static.py`: Checks of the tree itself: no rig, no shell
 - `check_sysmon.py`: The parameter display, the system monitor (services/Sysmon.qml, modules/sysmon, the plugin's SystemMonitor)
@@ -1110,6 +1122,7 @@ function. Where each target is handled:
 - `services/ShellState.qml`: apps, assistant, assistant-window, bar, bay, brightness, calc, calendar, controls, dashboard, emoji, launcher, osd, panels, settings, switcher, terminal, tools
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds
+- `services/Spreadsheet.qml`: spreadsheet
 - `services/Storage.qml`: storage
 - `services/Sysmon.qml`: sysmon
 - `services/Tablet.qml`: tablet

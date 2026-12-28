@@ -280,6 +280,10 @@ flicker of bad signal before they lock on.
   (bold, links, centred headings, tables, details, local pictures) is
   laid out, never run, and it can be the default app for Markdown.
   ([manual](docs/manual.md#document-control-markdown-reader))
+- **Heat balance**: a basic spreadsheet kept as CSV: some fifty functions,
+  references that follow their cells, fill, undo, and the sums of what is
+  picked at the foot; a file keeps its separator and encoding.
+  ([manual](docs/manual.md#heat-balance-spreadsheet))
 - **Mimic panel** (Super+Tab): every workspace, live; drag windows between
   them.
 - **Window switcher** (Alt+Tab) with live pictures.

@@ -1431,7 +1431,7 @@ the left) with a key for each of the shell's own
 apps: files, the text editor, the assistant (in its window), the terminal, settings, the grapher, the
 calculator, the calendar, the timer and stopwatch, the shift log, the event
 log, the alarm history, the processes, units, storage, displays, network and
-Bluetooth windows, the plant room, the mimic panel, the tool
+Bluetooth windows, the plant room, the mimic panel, the spreadsheet, the tool
 rack and each of its tools, and the on-screen keyboard. Push the pointer
 into its corner, tap or stroke from there on a touchscreen, or use
 `crit-shell ipc call apps toggle` or the `criticality:apps` shortcut
@@ -1444,8 +1444,8 @@ How an app's window behaves once it is up is in
 A key says what its app is, where the app's window has a name from the
 plant: TEXT EDITOR opens PROCEDURES, MARKDOWN READER DOCUMENT CONTROL,
 DIFF VIEWER CHANNEL CHECK, PDF VIEWER the RECORDS ROOM, NETMON the
-EFFLUENT MONITOR and GIT CONSOLE CONFIGURATION CONTROL. Typing the
-plant's name finds the key too.
+EFFLUENT MONITOR, GIT CONSOLE CONFIGURATION CONTROL and SPREADSHEET HEAT
+BALANCE. Typing the plant's name finds the key too.
 
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
@@ -1687,6 +1687,7 @@ What each shows again:
 | Network settings | the profile and its tab, never what was typed in it |
 | Bluetooth settings | the adapter, and whether nameless devices show; no scan is started |
 | Parameter display | its tab, live |
+| Heat balance | the file, the columns' widths, what is picked and how far down, a cell being typed in, and what was changed and not saved (up to 256 KiB as text), but not what could be undone |
 
 All of this is as it was at the moment the shell was told to go. After a
 crash or a kill it is as it was a third of a second before, and an unsaved
@@ -2862,7 +2863,8 @@ either way. A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
 **Open with…** lists the shell's own first: its PDF reader for a PDF
 ([Records room](#records-room-the-pdf-reader)), its editor (when it is on)
 and, for a Markdown file, [Document
-control](#document-control-markdown-reader). Then come the applications that
+control](#document-control-markdown-reader), for a CSV or TSV file [Heat
+balance](#heat-balance-spreadsheet). Then come the applications that
 say they take the file's type (the default first, as `gio mime` has it), then
 the rest; type to narrow, Enter opens, Ctrl+Enter (ALWAYS) makes it the
 default for the type.
@@ -4474,6 +4476,85 @@ xdg.mimeApps = {
 
 Then `xdg-open notes.md` and a file manager's double click open it in
 DOCUMENT CONTROL. Without a running shell, nothing opens.
+
+## Heat balance (spreadsheet)
+
+HEAT BALANCE (SPREADSHEET on the apparatus rack, `:sheet` in the launcher)
+is a basic spreadsheet. A sheet is a CSV or TSV file and nothing else: what
+is in the file is what was typed in the cells, a formula as the formula.
+There is one sheet to a file, and no colours, number formats, charts or
+Excel files (save those as CSV first).
+
+Open one with the path line (Enter), the key beside it, or **Open with** in
+the file manager; NEW starts an empty one, and its first SAVE asks where.
+
+```bash
+crit-shell ipc call spreadsheet toggle | open | close
+crit-shell ipc call spreadsheet file ~/notes/pumps.csv
+```
+
+**Typing.** Type on a cell to replace it; F2, a double click or the line
+over the grid change what is there. Enter takes it and goes down, Tab goes
+right (and the next Enter comes back under where the Tabs began), Shift
+turns either round, Escape gives it up. Text stands left, numbers right.
+What you typed is shown as you typed it: `007` stays `007` and `1.50` stays
+`1.50`, in the cell and in the file. `12`, `-1.5e3`, `1,234.50`, `$12` and
+`8%` count as numbers. A `'` first keeps what looks like a number or a
+formula as text. There are no dates: they are text.
+
+**Picking.** Arrows, or the mouse; Shift with either picks a block. Ctrl
+and an arrow goes to the end of what is filled, Home and End along the row,
+Ctrl+Home and Ctrl+End to the corners, Ctrl+A picks all. Click a letter or
+a number for a whole column or row. The box at the left says what is
+picked: type `B12` or `A1:C9` there to go to it. The foot has the block's
+sum, average, least, most and count.
+
+| Keys | |
+| --- | --- |
+| Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste. In the sheet a formula is pasted as a formula, its references moved along (after a cut, as they were); other programs get what the cells show, tabs between. A block pasted on a larger one fills it |
+| Delete | clear the block |
+| Ctrl+D, Ctrl+R | fill the block down from its first row, or right from its first column (one row alone: from the row above) |
+| Ctrl+Z, Ctrl+Y | undo, and do it again (200 steps) |
+| Ctrl+S, Ctrl+Shift+S | save, and save under another name |
+
+A right click has these too, and puts rows and columns in or takes them
+out, as many as are picked; formulas follow their cells, and one whose
+cell is gone shows `#REF!`. Drag the edge between two letters for a
+column's width, double click it to fit the text. Widths are not in the
+file: they last as long as it is open.
+
+**Formulas** start with `=`: `=B2*1.2`, `=SUM(B2:B40)`, `=B:B` for a whole
+column inside a function. A click on a cell (or a drag over some) while you
+type one writes its name. `$` holds a reference where it is when it is
+copied. The signs are `+ - * / ^ & %` and `= <> < <= > >=`, arguments are
+parted by `,` or `;`, text is in `"`. As in other spreadsheets `-2^2` is 4.
+The functions:
+
+- `SUM` `AVERAGE` `MIN` `MAX` `COUNT` `COUNTA` `COUNTBLANK` `MEDIAN` `STDEV`
+  `PRODUCT`
+- `ROUND` `ROUNDUP` `ROUNDDOWN` `INT` `ABS` `SIGN` `SQRT` `POWER` `MOD` `EXP`
+  `LN` `LOG` `LOG10` `SIN` `COS` `TAN` `PI`
+- `IF` `AND` `OR` `NOT` `IFERROR` `ISBLANK` `ISNUMBER` `ISERROR`
+- `SUMIF` `COUNTIF` `AVERAGEIF` (`">5"`, `"<>rod"`, `"pump*"`), `VLOOKUP`
+  `INDEX` `MATCH`
+- `LEN` `UPPER` `LOWER` `TRIM` `LEFT` `RIGHT` `MID` `CONCAT` `VALUE`
+
+A cell that can't be worked out says why: `#DIV/0!`, `#VALUE!` (text where a
+number was wanted), `#NAME?` (no such function), `#REF!`, `#NUM!`, `#N/A`
+(not found), `#CYCLE!` (it reads itself), `#SYNTAX!`, `#LIMIT!` (more than a
+formula may do here). Long work is done a little at a time, with `…` in the
+cells not done yet, so a heavy sheet does not hold up the desktop.
+
+**The file** keeps its separator (comma, semicolon, tab or bar, found as it
+is read), its line ends and its encoding; quotes that are not needed go. It
+holds up to 8 MiB, two million cells (blank ones before a row's last count)
+and 200,000 formulas; more is refused, not cut short, and a file that could
+not be read is never written over. What you change stays until SAVE or
+REVERT: another file is not opened over it, and it is there after the
+window was shut or, with the window open, after a restart of the shell. A
+file changed by another program is read again; with changes of your own
+here the header says so, and SAVE asks for a second press before it writes
+over it.
 
 ## Procedures (text editor)
 
@@ -8245,6 +8326,8 @@ awkward at:
 | `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |
 | `AppCatalogue` | The launcher's search over the desktop entries: what each is searched by (name, generic name, keywords, id, comment), read once and again only when the entry changes, ranked word by word with the launches counted; a scan that brings many entries in is put in order once. |
 | `LauncherModel` | The launcher's rows: the sums and conversions QML works out, the apps from the catalogue, then windows, files and the web, changed in place a keystroke at a time (rows moved, put in, taken out) so the list keeps its delegates. |
+| `CellSheet` | A spreadsheet: its cells, their formulas worked out a slice at a time, undo, and the CSV file it is of, read on a worker thread. |
+| `CellGrid` | A `CellSheet`'s cells in view, with the column letters, the row numbers and what is picked, drawn as one picture. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 

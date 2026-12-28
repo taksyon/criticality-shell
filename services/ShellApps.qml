@@ -776,6 +776,24 @@ Singleton {
             command: "system"
             commandIcon: "monitoring"
             detail: "Parameter display: CPU, memory, GPU, disks, network, power, sensors"
+        },
+        ShellApp {
+            key: "spreadsheet"
+            name: "SPREADSHEET"
+            icon: "table_chart"
+            words: "heat balance sheet table cells csv tsv formula columns excel"
+            about: "Cells, columns and formulas, in a CSV file"
+            lamp: Colours.uranium
+            holder: Spreadsheet
+            flag: "windowOpen"
+            opens: () => Spreadsheet.show("")
+            carries: () => Spreadsheet.carried()
+            resumes: c => Spreadsheet.resume(c)
+            window: "qs.modules.spreadsheet.SpreadsheetWindow"
+            title: "Heat balance"
+            command: "sheet"
+            commandIcon: "table_chart"
+            detail: "Heat balance: a spreadsheet, kept as CSV"
         }
     ]
 

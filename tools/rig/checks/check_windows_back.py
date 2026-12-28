@@ -28,10 +28,10 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 # every app of services/ShellApps.qml whose window comes back
 BACK = ["files", "editor", "reader", "diff", "pdf", "assistant", "settings", "grapher", "calendar", "shiftlog", "alarms",
         "processes", "netmon", "units", "storage", "journal", "hardware", "gitconsole", "displays", "network", "bluetooth",
-        "plant", "sysmon"]
+        "plant", "sysmon", "spreadsheet"]
 TITLES = {"files": "Fuel handling", "editor": "Procedures", "reader": "Document control", "assistant": "Assistant",
           "settings": "Shell settings", "calendar": "Shift calendar", "shiftlog": "Shift Log", "processes": "Processes",
-          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room"}
+          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance"}
 FALLS = "criticality-windows-falls"
 ORDER = "criticality-windows-order"
 SESSION_FILE = "criticality-windows-session"
@@ -250,6 +250,7 @@ def _ground(rig):
         "md": _write(d + "/plant.md", "# Plant\n\n" + "\n\n".join("Paragraph %d of the plant's notes." % n for n in range(300))),
         "a": _write(d + "/a.txt", "".join("line %d\n" % n for n in range(400))),
         "b": _write(d + "/b.txt", "".join("line %d%s\n" % (n, " turned" if n % 7 == 0 else "") for n in range(400))),
+        "sheet": _write(d + "/plant.csv", "pump,flow\n" + "".join("P%d,%d\n" % (n, n * 10) for n in range(300))),
         "pool": d + "/pool",
         "repo": d + "/reactor",
     }
@@ -315,6 +316,12 @@ def _show(rig, g):
     rig.probe("(GitConsole.choose('core.txt', 'unstaged'), %s.takes({ page: 'changes', branch: '', message: 'Rods: out' }), 1)" % p["gitconsole"])
     want["gitconsole"] += [("[GitConsole.chosenPath, GitConsole.chosenArea]", ["core.txt", "unstaged"]), (p["gitconsole"] + ".leaves().message", "Rods: out")]
     set_("sysmon", ["Sysmon.go('memory')"], ("Sysmon.tab", "memory"))
+    # its file with a change not saved, a block picked far down, and a cell
+    # half typed
+    set_("spreadsheet", ["Spreadsheet.show(%s)" % js(g["sheet"])], ("Spreadsheet.path", g["sheet"]), ("Spreadsheet.sheet.loading", False))
+    rig.probe("(Spreadsheet.sheet.put(0, 2, '=SUM(B:B)'), Spreadsheet.sheet.setWidth(0, 21), %s.pickBlock(200, 0, 202, 1), %s.begin('half', null), 1)" % (p["spreadsheet"], p["spreadsheet"]))
+    want["spreadsheet"] += [("[Spreadsheet.sheet.raw(0, 2), Spreadsheet.sheet.shown(0, 2), Spreadsheet.sheet.dirty, Spreadsheet.sheet.widthOf(0)]", ["=SUM(B:B)", "448500", True, 21]),
+                            ("(x => [x.firstRow, x.firstColumn, x.lastRow, x.lastColumn, x.editing, x.draft])(%s)" % p["spreadsheet"], [200, 0, 202, 1, True, "half"])]
     set_("bluetooth", ["%s.showUnnamed = true" % p["bluetooth"]], (p["bluetooth"] + ".showUnnamed", True))
     # how far down each is, last: a window opened makes the rest narrower
     # here, and a page wrapped to another width stands elsewhere

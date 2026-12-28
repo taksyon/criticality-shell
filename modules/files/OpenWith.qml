@@ -12,7 +12,7 @@ import qs.modules.settings
 
 // OPEN WITH (Shift+Enter, o with vim keys): the shell's own PDF reader (for
 // a PDF), its own editor (when it is on) and, for a Markdown file, its
-// reader (Document control), the applications that say they open this
+// reader (Document control) or spreadsheet (Heat balance), the applications that say they open this
 // kind of file, the
 // default first, then every other application. The kind comes from FileOps.describe (off the GUI
 // thread) and the applications for it from `gio mime <type>`, which reads
@@ -132,6 +132,12 @@ Item {
                 name: "Document control (the shell's Markdown reader)",
                 reader: true
             });
+        if (!web && !dir && /\.(csv|tsv|tab)$/i.test(path))
+            mine.push({
+                id: "",
+                name: "Heat balance (the shell's spreadsheet)",
+                sheet: true
+            });
         for (const e of mine)
             if (q === "" || e.name.toLowerCase().includes(q))
                 out.push({
@@ -175,6 +181,11 @@ Item {
         }
         if (e.reader) {
             Reader.show(path);
+            close();
+            return;
+        }
+        if (e.sheet) {
+            Spreadsheet.show(path);
             close();
             return;
         }

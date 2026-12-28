@@ -70,6 +70,9 @@
 #                 (xdg-desktop-portal's backend) and answered by the picker
 #   AppLine       what ties an app process to the core that started it: the pipe
 #                 it ends by, and the core's wait for one left from a crash
+#   CellSheet     a spreadsheet: cells, formulas, undo and its CSV file
+#                 (cellformula: the formulas; cellfile: the files)
+#   CellGrid      its cells in view, drawn as one picture
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -157,6 +160,10 @@ qt_add_qml_module(criticality
         src/tracechart.h src/tracechart.cpp
         src/filechooserportal.h src/filechooserportal.cpp
         src/appline.h src/appline.cpp
+        src/cellformula.h src/cellformula.cpp
+        src/cellfile.h src/cellfile.cpp
+        src/cellsheet.h src/cellsheet.cpp
+        src/cellgrid.h src/cellgrid.cpp
 )
 
 find_package(PkgConfig REQUIRED)
