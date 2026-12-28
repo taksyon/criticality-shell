@@ -28,7 +28,10 @@ Item {
         expanded = !expanded;
     }
 
-    height: head + (expanded ? drop + well.childrenRect.height + look.inset : 0)
+    // its height open
+    readonly property real full: head + drop + well.childrenRect.height + look.inset
+
+    height: expanded ? full : head
     clip: true
     activeFocusOnTab: look.plain
     Keys.enabled: look.plain
@@ -125,14 +128,26 @@ Item {
         onClicked: root.flip()
     }
 
+    // What it holds comes down out of the row with the edge that opens: it
+    // slides, cut off at the row's foot, and is not uncovered.
     Item {
-        id: well
+        id: chute
 
-        // (shut, nothing in it is there for the keyboard)
-        visible: root.expanded || root.height > root.head
         x: root.look.inset
-        y: root.head + root.drop
+        y: root.head
         width: root.room
-        height: childrenRect.height
+        height: Math.max(0, root.height - root.head)
+        // (at rest nothing in it is cut: a key's rim may stand over an edge)
+        clip: root.height < root.full
+
+        Item {
+            id: well
+
+            // (shut, nothing in it is there for the keyboard)
+            visible: root.expanded || root.height > root.head
+            y: root.drop + Math.min(0, root.height - root.full)
+            width: root.room
+            height: childrenRect.height
+        }
     }
 }

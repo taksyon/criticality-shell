@@ -35,8 +35,8 @@ Item {
     readonly property bool crowded: menuOut && keyRow.implicitWidth > 0 && bar.x - slot.x - keyRow.implicitWidth - Tokens.t(140) < (menuBar?.implicitWidth ?? 0)
     readonly property real keysRoom: !crowded && keyRow.implicitWidth > 0 ? keyRow.implicitWidth + Tokens.t(10) : 0
     // the menu bar: the one item put in here
-    default property alias menus: slot.data
-    readonly property Item menuBar: slot.children[0] ?? null
+    default property alias menus: sled.data
+    readonly property Item menuBar: sled.children[0] ?? null
 
     implicitHeight: Math.max(Tokens.t(44), words.implicitHeight)
 
@@ -74,7 +74,13 @@ Item {
 
         x: menuKey.x + menuKey.width + Tokens.t(6)
         anchors.verticalCenter: parent.verticalCenter
-        width: root.menuOut ? Math.max(0, Math.min(root.menuBar?.implicitWidth ?? 0, bar.x - x - root.keysRoom - Tokens.t(130))) : 0
+        // how wide it is out, kept while it goes back in
+        readonly property real goal: root.menuOut ? Math.max(0, Math.min(root.menuBar?.implicitWidth ?? 0, bar.x - x - root.keysRoom - Tokens.t(130))) : 0
+        property real held: goal
+        onGoalChanged: if (goal > 0)
+            held = goal
+
+        width: goal
         height: root.menuBar?.implicitHeight ?? 0
         clip: true
         visible: width > 0
@@ -84,6 +90,17 @@ Item {
                 duration: Tokens.anim.normal
                 easing.type: Easing.OutCubic
             }
+        }
+
+        // (the words come out of the key with the edge that opens, last
+        // one first; they are not uncovered)
+        Item {
+            id: sled
+
+            objectName: "menuSled"
+            x: Math.min(0, slot.width - slot.held)
+            width: childrenRect.width
+            height: parent.height
         }
     }
     Row {
