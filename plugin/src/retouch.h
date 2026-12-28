@@ -26,6 +26,9 @@
 //              rectangle or an ellipse (a closed loop). A line's end
 //              then follows the pointer until it is let go
 //   line       a straight one (Shift: in 15 degree steps)
+//   measure    a line between two stops with its length on it, in the
+//              picture's own pixels; its ends go to whole ones. A mark like
+//              the line: the figure follows as an end is pulled
 //   arrow      a line with a head at the end you drag to
 //   rect       a rectangle (Shift: a square); filled with `fill`
 //   ellipse    an ellipse (Shift: a circle); filled with `fill`
@@ -238,6 +241,9 @@ public:
     Q_INVOKABLE QRectF typedBox() const { return typingBox() ? coreOf(m_live) : QRectF(); }
     // what of it is selected (in a text box)
     Q_INVOKABLE QString typedSelection() const;
+    // the figure on the measuring line being drawn, else the one picked up,
+    // else the last one put on; "" for none (for the rig to read)
+    Q_INVOKABLE QString measured() const;
     // the text being typed, kept (a mark) or dropped
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
@@ -320,6 +326,10 @@ private:
         int sides = 0;
         // a line's stroke: 0 solid, 1 dashed, 2 dotted
         int dash = 0;
+        // a line with stops at its ends and its length on it, and the part
+        // of the picture that figure keeps inside (the crop it was drawn in)
+        bool measure = false;
+        QRectF keep;
         QString text;
         int number = 0;
         QList<Rub> rubs;
@@ -346,6 +356,12 @@ private:
     qreal lineWidth() const;
     qreal textHeight() const;
     int nextNumber() const;
+    // a measuring line's figure, how tall it is, the box it stands in (in
+    // the line, or beside one too short for it) and half its stops' length
+    static QString lengthOf(const Mark &m);
+    qreal lengthHeight(const Mark &m) const;
+    QRectF lengthBox(const Mark &m) const;
+    qreal stopOf(const Mark &m) const { return m.width + 5 * m_density; }
     void draw(QPainter &p, const Mark &m, const QImage &under, bool live) const;
     void apply(const Mark &m);
     void rebuild();

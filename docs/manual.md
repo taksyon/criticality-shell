@@ -6899,8 +6899,8 @@ puts the picker away and leaves the preview up.
 **The retouching desk.** With **E** (or the EDIT key) two trays slide out of
 the preview's sides: tools, undo, redo and CLEAR on the left; colours, line
 weight (fine to start with) and FILL on the right. The tools stand in groups:
-PICK, DRAW, SHAPE, TEXT, COVER and ERASE, under a RULER key (**G**) that lays
-the screen ruler over everything to measure. Draw on the shot with the pointer; copy and save
+PICK, DRAW, SHAPE, TEXT, COVER and ERASE, under the keys of two rulers
+(**G** and **Shift+G**, below). Draw on the shot with the pointer; copy and save
 then take the shot with its marks, at full size. E or Esc puts the trays away
 (the marks stay), Esc again closes. Rest the pointer on a key and its name and
 shortcut come up beside the tray.
@@ -6922,6 +6922,8 @@ when the pointer leaves the chip.
 | --- | --- | --- |
 | `P` | pen | freehand; held still at the end, it becomes the shape it was drawn as (below) |
 | `L` | line | straight; Shift turns it in 15° steps |
+| `G` | measure | a line with its length on it, in the shot's pixels (below) |
+| `Shift+G` | stick ruler | a ruler laid over the shot, or taken off it, whatever tool is in hand (below) |
 | `K` | dashed line | a line in dashes |
 | `J` | dotted line | a line in round dots |
 | `A` | arrow | the head at the end you drag to |
@@ -6943,6 +6945,30 @@ when the pointer leaves the chip.
 | `V` | select | click a mark to pick it up (a line by the line itself, an outline by its edge): drag moves it, the handles round it resize it, Delete removes it (Ctrl+Z puts it back, still picked up), a colour, weight or FILL changes it (below); a double click on a text (or Enter with one picked up) edits it |
 | `Z` | zoom | click to zoom in there, right click to zoom out, drag to move the shot about (below) |
 | `I` | colour picker | click the shot (or drag over it) for the colour there; you are back on the tool you had. A lens round the pointer shows the shot's pixels there much larger, the one you would take boxed in the middle, its colour as the lens's rim and in figures |
+
+**The rulers.** Both work inside the shot only and count its own pixels, at
+any zoom. (The [tool rack](#tool-rack)'s ruler is the one for the whole
+screen.)
+
+- **Measure** (`G`): drag, and the line you draw has a stop at each end and
+  its length on it. It is a mark like the others: it is copied and saved with
+  the shot, takes the colour and weight in hand, and can be undone, erased,
+  moved or, with the select tool, pulled by an end, and the figure follows.
+  Shift turns it in 15° steps. The length stands in the line, or beside one
+  too short to hold it.
+- **Stick ruler** (`Shift+G`): a ruler lying on the shot, never part of what
+  is copied or saved. Lines of four lengths mark every 10, 25, 50 and 100
+  pixels (the short ones are left out where the shot is shown too small to
+  tell them apart), and its length stands in its middle. Rest the pointer on
+  it and a bright line runs across it there; the figure in the middle turns
+  the same colour and says how far that is from the ruler's start. Click to
+  leave the line there as a marker with its figure beside it; click the
+  ruler again to take the marker off. Drag the ruler to move it, or the point
+  at either end to move that end alone (Shift: 15° steps), which makes it
+  longer or shorter or turns it. The start is the end that was on the left
+  when it was laid. The other tools go on working round it. `Shift+G` again
+  takes it off; put back, it lies where it was, unless that is no longer on
+  show.
 
 **Editing placed text.** A text already on the shot opens again for typing:
 click it with the text tool, double-click it with the select tool, or pick

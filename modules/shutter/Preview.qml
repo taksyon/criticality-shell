@@ -35,8 +35,10 @@ import qs.modules.settings
 // way the terminal's does from under the dashboard, and the shot can be
 // drawn on (Retouch, in the plugin). The tools stand in groups: picking
 // (select, crop, the colour picker), drawing, shapes, text, covering up,
-// and erasing; the screen ruler's key is at the head of the tray, and at its
-// foot are the zoom, undo and redo. The zoom is a tool too: a click looks
+// and erasing; the two rulers are at the head of the tray (a line with its
+// length on it, a mark like the others; and a stick ruler laid over the shot,
+// which is no part of it: StickRuler.qml), and at its foot are the zoom,
+// undo and redo. The zoom is a tool too: a click looks
 // closer, a right click from further off, a drag moves the shot about.
 // Copy and save then take the shot with its marks. Shift+E hands it to screenshot.editor instead, if one is set
 // (none is by default).
@@ -91,6 +93,8 @@ Scope {
     // fine to start with
     property int weight: 1
     property bool fill: false
+    // the stick ruler lies on the shot, whatever tool is in hand
+    property bool stick: false
     // the colour in hand, and where the wheel stands (which a grey's hue
     // and black's saturation can't be read back from)
     property color ink: "#ff474c"
@@ -266,6 +270,24 @@ Scope {
             ]
         }
     ]
+    // the rulers, at the tray's head. The stick is no tool: its key lays it
+    // on the shot and takes it off
+    readonly property var rulers: [
+        {
+            name: "measure",
+            label: "measure",
+            icon: "arrow_range",
+            key: "G",
+            tip: "Measure: a line with its length"
+        },
+        {
+            name: "stick",
+            label: "stick ruler",
+            icon: "straighten",
+            key: "⇧G",
+            tip: "Stick ruler, laid over the shot"
+        }
+    ]
     // the zoom: a tool like them, its key with the zoom's others at the
     // tray's foot
     readonly property var zoomTool: ({
@@ -275,17 +297,13 @@ Scope {
             key: "Z",
             tip: "Zoom: click in, right click out, drag to pan"
         })
-    readonly property var tools: groups.reduce((all, g) => all.concat(g.tools), []).concat([zoomTool])
+    readonly property var tools: rulers.concat(groups.reduce((all, g) => all.concat(g.tools), []), [zoomTool])
     // every key the preview takes, for the KEYS chip's card: the desk's
     // while it is out (a tool each, then the rest), else the preview's own
     readonly property var keyList: editing ? tools.map(t => ({
                 key: t.key,
                 does: (t.label ?? t.name).toUpperCase()
             })).concat([
-        {
-            key: "G",
-            does: "RULER"
-        },
         {
             key: "F",
             does: "FILL"
@@ -432,7 +450,7 @@ Scope {
         markedRevision = -1;
         orderedRevision = -1;
         saveFault = "";
-        orderFailed = copied = handedOff = editing = touched = false;
+        orderFailed = copied = handedOff = editing = touched = stick = false;
         root.screen = screen ?? Quickshell.screens[0] ?? null;
         showing = true;
     }
@@ -587,6 +605,11 @@ Scope {
     }
 
     function pick(name: string): void {
+        if (name === "stick") {
+            stick = !stick;
+            Sounds.play("tab");
+            return;
+        }
         if (name === "picker" && tool !== "picker")
             lastTool = tool;
         tool = name;
@@ -705,11 +728,6 @@ Scope {
     function zoomActual(): void {
         if (desk)
             zoomBy(desk.actualZoom / desk.zoom, -1, -1);
-    }
-
-    // the screen ruler, over everything (this window included)
-    function ruler(): void {
-        ShellState.toolRunRequested("ruler", 0);
     }
 
     function tilde(p: string): string {
@@ -1068,7 +1086,7 @@ Scope {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                     }
 
-                    // the ruler, then the tools in their groups: a legend
+                    // the rulers, then the tools in their groups: a legend
                     // over each, its keys three to a row
                     Column {
                         id: toolColumn
@@ -1081,15 +1099,27 @@ Scope {
                         width: keyWidth * 3 + gap * 2
                         spacing: Tokens.s(8)
 
-                        Key {
-                            id: rulerKey
+                        Row {
+                            spacing: toolColumn.gap
 
-                            width: parent.width
-                            icon: "straighten"
-                            text: "RULER"
-                            iconSize: 16
-                            onClicked: root.ruler()
-                            onHoveredChanged: win.hint(rulerKey, "Measure the screen", "G", -1, hovered)
+                            Repeater {
+                                model: root.rulers
+
+                                Key {
+                                    id: rulerKey
+
+                                    required property var modelData
+
+                                    objectName: modelData.name + "Key"
+                                    width: (toolColumn.width - toolColumn.gap) / 2
+                                    icon: modelData.icon
+                                    latch: true
+                                    lit: modelData.name === "stick" ? root.stick : root.tool === modelData.name
+                                    lamp: Colours.accent
+                                    onClicked: root.pick(modelData.name)
+                                    onHoveredChanged: win.hint(rulerKey, modelData.tip, modelData.key, -1, hovered)
+                                }
+                            }
                         }
 
                         Repeater {
@@ -1781,8 +1811,6 @@ Scope {
                             root.zoomBy(1.5, -1, -1);
                         else if (k === Qt.Key_Minus || k === Qt.Key_Underscore)
                             root.zoomBy(1 / 1.5, -1, -1);
-                        else if (k === Qt.Key_G)
-                            root.ruler();
                         else if (k === Qt.Key_BracketLeft)
                             root.setWeight(root.weight - 1);
                         else if (k === Qt.Key_BracketRight)
@@ -2075,6 +2103,13 @@ Scope {
                         x: Math.round(retouch.pointer.x - width / 2)
                         y: Math.round(retouch.pointer.y - height / 2)
                         z: 1
+                    }
+                    // the stick ruler, while the desk is out
+                    StickRuler {
+                        objectName: "stick"
+                        anchors.fill: parent
+                        desk: retouch
+                        out: root.stick && root.editing
                     }
                     // the zoom, while there is one: a reading at the
                     // shot's top right corner, like a scope's

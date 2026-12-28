@@ -449,8 +449,8 @@ def check_keys_card(rig):
         win = _window(rig)
         keys = _card(rig, win, 3, "the desk")
         tools = rig.probe(PREVIEW + ".tools.length")
-        assert len(keys) == 2 * (tools + 19) and tools >= 15, (tools, len(keys))
-        for pair in (["P", "PEN"], ["F11", "FULL SCREEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
+        assert len(keys) == 2 * (tools + 18) and tools >= 15, (tools, len(keys))
+        for pair in (["P", "PEN"], ["G", "MEASURE"], ["⇧G", "STICK RULER"], ["F11", "FULL SCREEN"], ["CTRL+Z", "UNDO"], ["E", "DONE"], ["+ −", "ZOOM"], ["CTRL+0", "FIT"]):
             assert any(keys[i:i + 2] == pair for i in range(0, len(keys), 2)), (pair, keys)
         assert rig.probe(PRINTED_JS % json.dumps("SHIFT STRAIGHT")) is False
         rig.move(*rest)

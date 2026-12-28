@@ -354,7 +354,7 @@ flicker of bad signal before they lock on.
   kept while you set the handles, CUT spans marked in the middle and pull
   the two sides together, with undo, turn the sound down, and be what sound files open in) and more.
   ([manual](docs/manual.md#tool-rack))
-- **Freeze-frame screenshots**, with a darkroom to retouch them, fullscreen or in a window (a zoom tool to mark small things, text boxes that wrap and stay editable, an eraser for whole marks and one that rubs out only what it passes over, a colour picker with a lens round the pointer, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
+- **Freeze-frame screenshots**, with a darkroom to retouch them, fullscreen or in a window (a zoom tool to mark small things, a line that says its length and a stick ruler to lay on the shot, text boxes that wrap and stay editable, an eraser for whole marks and one that rubs out only what it passes over, a colour picker with a lens round the pointer, a right-click menu to duplicate, copy, paste and straighten marks, save to a folder and name of your choosing).
   ([manual](docs/manual.md#screenshots))
 - **Screen recorder**, with desktop audio and the mic: the screen, a region,
   or one window picked in the switcher (through the screen-share portal).

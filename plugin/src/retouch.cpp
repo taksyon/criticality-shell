@@ -443,6 +443,11 @@ int dashOf(const QString &tool)
     return tool == QLatin1String("dashed") ? 1 : tool == QLatin1String("dotted") ? 2 : 0;
 }
 
+bool measures(const QString &tool)
+{
+    return tool == QLatin1String("measure");
+}
+
 int sidesOf(const QString &tool)
 {
     return tool == QLatin1String("triangle") ? 3 : tool == QLatin1String("pentagon") ? 5 : tool == QLatin1String("hexagon") ? 6 : 0;
@@ -485,7 +490,7 @@ Retouch::Kind Retouch::kindOf(const QString &tool)
         if (tool == QLatin1String(names[i]))
             return Kind(i);
     // a line with another stroke, a rect with other corners
-    if (dashOf(tool) > 0)
+    if (dashOf(tool) > 0 || measures(tool))
         return Line;
     if (sidesOf(tool) > 0)
         return Rect;
@@ -795,6 +800,61 @@ int Retouch::nextNumber() const
     return n + 1;
 }
 
+QString Retouch::lengthOf(const Mark &m)
+{
+    return QString::number(qRound(QLineF(m.points.first(), m.points.last()).length())) + QStringLiteral(" px");
+}
+
+qreal Retouch::lengthHeight(const Mark &m) const
+{
+    // (about a text's, for each of the three weights)
+    return 9 * m_density + m.width * 2.7;
+}
+
+QRectF Retouch::lengthBox(const Mark &m) const
+{
+    QFont font(m_fontFamily);
+    font.setPixelSize(std::max(6, qRound(lengthHeight(m))));
+    font.setWeight(QFont::DemiBold);
+    const QFontMetricsF fm(font);
+    const qreal w = fm.horizontalAdvance(lengthOf(m)) + fm.height() * 0.6, h = fm.height() * 1.1;
+    const QPointF a = m.points.first(), b = m.points.last();
+    const QLineF line(a, b);
+    const qreal len = line.length();
+    QPointF mid = (a + b) / 2;
+    // the way along the line, and how much of it the figure would take
+    const QPointF way = len > 0 ? (b - a) / len : QPointF(1, 0);
+    const qreal along = std::min(std::abs(way.x()) > 1e-6 ? w / std::abs(way.x()) : 1e9, std::abs(way.y()) > 1e-6 ? h / std::abs(way.y()) : 1e9);
+    if (len < along + 4 * stopOf(m)) {
+        // too short to hold it: beside it, above or to the right
+        QPointF off(way.y(), -way.x());
+        if (off.y() > 1e-6 || (std::abs(off.y()) <= 1e-6 && off.x() < 0))
+            off = -off;
+        const qreal clear = stopOf(m) + 3 * m_density + (std::abs(off.x()) * w + std::abs(off.y()) * h) / 2;
+        // (the other side, where this one has no room)
+        const QRectF there(mid + off * clear - QPointF(w, h) / 2, QSizeF(w, h));
+        mid += m.keep.isEmpty() || m.keep.contains(there) ? off * clear : -off * clear;
+    }
+    QRectF box(mid - QPointF(w, h) / 2, QSizeF(w, h));
+    if (!m.keep.isEmpty()) {
+        box.moveLeft(std::max(m.keep.left(), std::min(box.left(), m.keep.right() - w)));
+        box.moveTop(std::max(m.keep.top(), std::min(box.top(), m.keep.bottom() - h)));
+    }
+    return box;
+}
+
+QString Retouch::measured() const
+{
+    if (m_live.measure && m_live.points.size() > 1)
+        return lengthOf(m_live);
+    if (m_selected >= 0 && m_selected < m_marks.size() && m_marks[m_selected].measure)
+        return lengthOf(m_marks[m_selected]);
+    for (auto m = m_marks.crbegin(); m != m_marks.crend(); ++m)
+        if (m->measure)
+            return lengthOf(*m);
+    return {};
+}
+
 // One mark, in picture pixels. `under` is the picture so far, for the blur
 // to work on; `live` marks one still being drawn (a text shows its caret).
 void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) const
@@ -829,6 +889,30 @@ void Retouch::draw(QPainter &p, const Mark &m, const QImage &under, bool live) c
         break;
     }
     case Line:
+        if (m.measure) {
+            // flat ends, so that it is as long as it says; a stop across
+            // each, and the figure on a plate of its colour
+            pen.setCapStyle(Qt::FlatCap);
+            p.setPen(pen);
+            const QLineF line(a, b);
+            p.drawLine(line);
+            if (line.length() > 0) {
+                const QPointF across = QPointF(-(b - a).y(), (b - a).x()) / line.length() * stopOf(m);
+                p.drawLine(a - across, a + across);
+                p.drawLine(b - across, b + across);
+            }
+            const QRectF box = lengthBox(m);
+            QFont font(m_fontFamily);
+            font.setPixelSize(std::max(6, qRound(lengthHeight(m))));
+            font.setWeight(QFont::DemiBold);
+            p.setPen(Qt::NoPen);
+            p.setBrush(m.colour);
+            p.drawRect(box);
+            p.setFont(font);
+            p.setPen(inkOn(m.colour));
+            p.drawText(box, Qt::AlignCenter, lengthOf(m));
+            break;
+        }
         if (m.dash == 1) {
             pen.setCapStyle(Qt::FlatCap);
             pen.setDashPattern({3, 2.2});
@@ -1041,6 +1125,10 @@ QRectF Retouch::boundsOf(const Mark &m) const
     }
     if (m.kind == Marker)
         return QRectF(a.x() - m.width, a.y() - m.width, m.width * 2, m.width * 2);
+    if (m.measure) {
+        const qreal stop = stopOf(m);
+        return coreOf(m).adjusted(-stop, -stop, stop, stop) | lengthBox(m);
+    }
     // a line's own thickness (and an arrow's head) round its points
     const bool flat = m.kind == Highlight || m.kind == Blur || m.kind == Pixelate || m.kind == Spotlight || m.kind == Box || ((m.kind == Rect || m.kind == Ellipse) && m.fill);
     const qreal half = flat ? 0 : m.kind == Arrow ? m.width * 2 + 3 : m.sharp ? m.width * 1.7 : m.width / 2;
@@ -1081,6 +1169,8 @@ bool Retouch::hits(const Mark &m, const QPointF &at, qreal room) const
     case Line:
     case Arrow: {
         const qreal near = reach + (m.kind == Arrow ? m.width : 0);
+        if (m.measure && lengthBox(m).contains(at))
+            return true;
         if (m.kind == Arrow && m.points.size() == 3) {
             const QPainterPath bow = bowOf(m.points[0], m.points[1], m.points[2]);
             QPointF last = m.points[0];
@@ -1222,7 +1312,7 @@ Retouch::Mark Retouch::resized(const Mark &from, const QRectF &box, int handle, 
         const QPointF other = first ? from.points.last() : from.points.first();
         QPointF &end = first ? m.points.first() : m.points.last();
         const QPointF was = end;
-        end = constrain ? snapped(other, at) : at;
+        end = constrain ? snapped(other, at) : from.measure ? QPointF(at.toPoint()) : at;
         // a bent arrow keeps its bend: the middle goes half as far
         if (m.points.size() == 3)
             m.points[1] += (end - was) / 2;
@@ -1474,6 +1564,7 @@ bool Retouch::paste(qreal x, qreal y)
     if (x >= 0 && y >= 0)
         by = toImage(x, y) - boundsOf(s_held).center();
     Mark m = shifted(s_held, by);
+    m.keep = QRectF(m_crop);
     // (held from a bigger shot, it could land off this one: kept on it)
     const QRectF b = boundsOf(m), keep(m_crop);
     QPointF in;
@@ -2091,7 +2182,10 @@ void Retouch::press(qreal x, qreal y, bool constrain)
     m_live.fill = m_fill;
     m_live.sides = sidesOf(m_tool);
     m_live.dash = dashOf(m_tool);
-    m_live.points = {at};
+    m_live.measure = measures(m_tool);
+    m_live.keep = QRectF(m_crop);
+    // (a length is told from one pixel's edge to another's)
+    m_live.points = {m_live.measure ? QPointF(at.toPoint()) : at};
     if (kind == Text) {
         m_live.width = textHeight();
         m_caret = 0;
@@ -2102,7 +2196,7 @@ void Retouch::press(qreal x, qreal y, bool constrain)
         m_drawing = true;
     } else {
         m_live.width = kind == Box ? textHeight() : lineWidth();
-        m_live.points.append(at);
+        m_live.points.append(m_live.points.first());
         m_drawing = true;
     }
     update();
@@ -2204,7 +2298,7 @@ void Retouch::drag(qreal x, qreal y, bool constrain)
         break;
     case Line:
     case Arrow:
-        m_live.points.last() = constrain ? snapped(from, at) : at;
+        m_live.points.last() = constrain ? snapped(from, at) : m_live.measure ? QPointF(at.toPoint()) : at;
         break;
     case Rect:
     case Box:
