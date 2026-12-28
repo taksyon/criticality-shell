@@ -63,6 +63,8 @@ Item {
     // the function bank: folded out by the f(x) key
     property bool extended: false
     property real bankOut: extended ? 1 : 0
+    onExtendedChanged: if (reveal > 0)
+        Sounds.move(extended ? Sounds.pick("bank-out", "tray-out") : Sounds.pick("bank-in", "tray-in"))
     readonly property real bodyWidth: keyWidth * 4 + keyGap * 3 + gap * 2 + bankWidth * bankOut
 
     Behavior on bankOut {

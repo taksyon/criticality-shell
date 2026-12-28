@@ -127,6 +127,15 @@ Item {
         Anim {}
     }
 
+    Connections {
+        target: RackState
+
+        function onViewChanged(): void {
+            if (root.reveal > 0)
+                Sounds.move(Sounds.pick("rack-turn", "servo"));
+        }
+    }
+
     // the title line, the keys (or the line saying none were found) and
     // the margins; no taller than the screen leaves above the frame
     readonly property real keysHeight: keys.keptHeight(root.rows)

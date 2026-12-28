@@ -25,6 +25,8 @@ Item {
     visible: height > 0
     clip: true
 
+    onShownChanged: Sounds.move(shown ? Sounds.pick("faults-out", "tray-out") : Sounds.pick("faults-in", "tray-in"), 0.6)
+
     Behavior on implicitHeight {
         NumberAnimation {
             duration: Tokens.anim.normal
@@ -69,10 +71,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: -Tokens.t(4)
                 hoverEnabled: true
-                onClicked: {
-                    Sounds.play("tick");
-                    list.shut();
-                }
+                onClicked: list.shut()
             }
         }
         Rectangle {

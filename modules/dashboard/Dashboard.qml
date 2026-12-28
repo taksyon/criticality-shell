@@ -57,8 +57,19 @@ Item {
     property bool termLoaded: false
     readonly property bool termAvailable: Config.terminal.enabled && available
     readonly property bool wantsKeyboard: (pinned && !locked) || (termOpen && termFocus)
+    // the tray goes once the plate is all the way down, and is heard then
+    // (on the plate's way up it goes with it, under the plate's own sound).
+    // Once out it stays: the plate dips a hair short of its stop again
+    // before the last step home.
+    property bool termOut: false
+    function seatTerm(): void {
+        termOut = termOpen && (termOut || reveal > 0.99);
+    }
+    onTermOpenChanged: seatTerm()
+    onTermOutChanged: if (isOpen)
+        Sounds.move(termOut ? "tray-out" : "tray-in")
     // how far the tray is out from under the plate
-    property real trayShown: termOpen && reveal > 0.99 ? trayPlate.height : 0
+    property real trayShown: termOut ? trayPlate.height : 0
 
     // the fuel channels' tray: out of the plate's right edge, off the
     // performance page's key, while that page is up
@@ -162,8 +173,6 @@ Item {
         tray.item?.grabKeys();
     }
 
-    onTermOpenChanged: if (isOpen)
-        Sounds.move(termOpen ? "tray-out" : "tray-in")
     onTermFocusChanged: if (!termFocus)
         keys.forceActiveFocus()
     onTermAvailableChanged: if (!termAvailable)
@@ -246,9 +255,12 @@ Item {
     }
 
     // the lock, as the last step puts it home
-    onRevealChanged: if (stroke.running && isOpen && !stroke.locked && reveal >= 0.998) {
-        stroke.locked = true;
-        lock.hit();
+    onRevealChanged: {
+        seatTerm();
+        if (stroke.running && isOpen && !stroke.locked && reveal >= 0.998) {
+            stroke.locked = true;
+            lock.hit();
+        }
     }
 
     NumberAnimation {

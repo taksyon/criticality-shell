@@ -5861,8 +5861,14 @@ heard then. The others that look there first:
 | `map-out`, `map-in` | the fuel map out of the screen, and back into it | `panel-out`, `panel-in` |
 | `hold-drain` | a held key let go early | `key-up` |
 | `scram-guard-open`, `scram-guard-close` | the SCRAM guard | `lift`, `drop` |
+| `tree-out`, `tree-in` | the editor's left column (the tree, the search, git) | `tray-out`, `tray-in` |
+| `faults-out`, `faults-in` | the editor's list of faults, up from its foot and back | `tray-out`, `tray-in` |
+| `dock-out`, `dock-in` | the terminal at the foot of the editor and the file manager | `tray-out`, `tray-in` |
+| `bank-out`, `bank-in` | the calculator's f(x) keys folding out | `tray-out`, `tray-in` |
+| `rack-turn` | the apparatus rack going from its grid to its list, or back | `servo` |
+| `archive-out` | the shift log's archive coming up over the log | `panel-out` |
 | `side-out`, `side-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
-| `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show; a file handed to its application, or to whoever asked the picker | `tick` |
+| `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
 | `wallpaper-set` | a new wallpaper fading in | `flap` |

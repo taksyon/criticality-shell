@@ -35,6 +35,12 @@ Singleton {
 
     // the page is up over the shift log
     property bool up: false
+    function show(): void {
+        if (up)
+            return;
+        Sounds.move(Sounds.pick("archive-out", "panel-out"));
+        up = true;
+    }
     // what is kept, as in the file: only while it is read
     property var kept: []
     // orders put in before the file was read, in after it is

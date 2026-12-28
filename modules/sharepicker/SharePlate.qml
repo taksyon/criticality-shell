@@ -54,6 +54,9 @@ PanelWindow {
     property int taken: 0
     property bool late: false
     readonly property bool ready: late || SharePicker.screens.length > 0 && taken >= SharePicker.screens.length
+    // (heard as it is seen: somebody wants to look in)
+    onReadyChanged: if (ready)
+        Sounds.play("advisory")
 
     function turn(to: string): void {
         if (kind === to)

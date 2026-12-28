@@ -108,6 +108,9 @@ Scope {
                 release.stop();
                 grant.stop();
                 unsealing = false;
+                Sounds.stop("door-open");
+                if (!sleeping)
+                    Sounds.move("door-close");
                 authenticator.reset();
                 authenticator.arm();
             }

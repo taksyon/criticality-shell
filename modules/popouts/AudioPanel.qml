@@ -331,12 +331,13 @@ Item {
                     MouseArea {
                         id: chevronMouse
 
+                        objectName: "audioInputs"
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            Sounds.play("tab");
                             root.inputsOpen = !root.inputsOpen;
+                            Sounds.move(root.inputsOpen ? "tray-out" : "tray-in");
                         }
                     }
                 }

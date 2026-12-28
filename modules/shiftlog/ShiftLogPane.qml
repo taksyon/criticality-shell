@@ -728,10 +728,7 @@ Item {
                         glyph: "inventory_2"
                         text: "ARCHIVE"
                         tip: "Read the work orders scrapped from the log"
-                        onClicked: {
-                            Sounds.play("tab");
-                            ShiftArchive.up = true;
-                        }
+                        onClicked: ShiftArchive.show()
                     }
                     // the orders carried to and from shiftlog.sync's file; the
                     // key's legend is how the last sync went

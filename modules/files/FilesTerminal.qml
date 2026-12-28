@@ -30,6 +30,8 @@ Item {
     property bool started: false
     // the folder changed while a kept shell was down: it follows on the way up
     property bool behind: false
+    // up as it was left, not by a hand: not heard
+    property bool quiet: false
 
     readonly property real minHeight: Tokens.t(120)
     readonly property real upHeight: Math.max(minHeight, Math.min(dockHeight, maxHeight))
@@ -56,7 +58,8 @@ Item {
     }
 
     onOpenChanged: {
-        Sounds.play(open ? "lift" : "dismiss");
+        if (!quiet)
+            Sounds.move(open ? Sounds.pick("dock-out", "tray-out") : Sounds.pick("dock-in", "tray-in"));
         if (open) {
             started = true;
             // reopened mid-slide: the old tray is reused, its shell may have

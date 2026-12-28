@@ -30,10 +30,16 @@ Item {
     // keeps its page while it slides back)
     property QtObject selected: null
     property QtObject reported: null
+    property bool reporting: false
     onSelectedChanged: {
         if (selected)
             reported = selected;
-        Sounds.move(selected ? "tray-out" : "tray-in");
+        // (one report for another: the tray stays where it is)
+        if (selected && reporting)
+            Sounds.play("tick");
+        else
+            Sounds.move(selected ? "tray-out" : "tray-in");
+        reporting = selected !== null;
     }
     // how far the tray is out past the panel's edge, for Popouts (as the
     // core monitor's)

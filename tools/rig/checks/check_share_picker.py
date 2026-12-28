@@ -12,6 +12,10 @@ import glob
 import os
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_sounds as sounds  # noqa: E402
 
 RIG = {"group": "share-picker", "renderer": "gles2", "config": {"recording": {"sharePicker": True}}}
 
@@ -84,6 +88,18 @@ def _none_left(rig):
 
 def _size(rig):
     return rig.probe("[Quickshell.screens[0].width, Quickshell.screens[0].height]")
+
+
+def check_a_request_is_heard(rig):
+    """The plate coming up is announced, once."""
+    sounds._ready(rig)
+    p = _ask(rig)
+    try:
+        sounds._expect(rig, ["advisory"], "a program asks to see the screen", 0.2)
+    finally:
+        rig.key_until("Escape", lambda: not rig.probe("SharePicker.up"), what="the request refused")
+        p.communicate(timeout=15)
+    _none_left(rig)
 
 
 def check_share_a_screen_a_window_and_a_workspace(rig):

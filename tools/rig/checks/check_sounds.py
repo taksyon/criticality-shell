@@ -584,9 +584,25 @@ def check_editor_presses(rig):
         rig.key("ctrl+shift+e")
         _expect(rig, [], "the tree's keys, the tree there", 0.4)
         rig.probe("(() => { %s.treeShown = false; return true; })()" % pane)
+        _expect(rig, ["tree-in"], "the tree put away", 0.4)
         rig.key("ctrl+shift+e")
         rig.wait_probe(pane + ".treeShown", True, 5)
-        _expect(rig, ["tick"], "the tree back by its keys", 0.4)
+        _expect(rig, ["tree-out"], "the tree back by its keys", 0.4)
+        for want in ("tree-in", "tree-out"):
+            rig.probe("(%s.toggleTree(), true)" % pane)
+            _expect(rig, [want], "the tree's column", 0.4)
+        for want in ("open-folder", "tick"):
+            rig.probe("(%s.toggleDir(%s), true)" % (tree, json.dumps(os.path.join(d, "within"))))
+            _expect(rig, [want], "a folder unfolded and folded", 0.3)
+        for want in ("faults-out", "faults-in"):
+            rig.probe("(p => { p.faultsShown = !p.faultsShown; return true; })(%s)" % pane)
+            _expect(rig, [want], "the list of faults", 0.4)
+        for want in ("dock-out", "dock-in"):
+            rig.probe("(%s.toggleVty(), true)" % pane)
+            _expect(rig, [want], "the terminal at the foot", 0.6)
+        # the last session coming back is nobody's doing
+        rig.probe("(p => { p.restored = false; p.toggleTree(); p.toggleVty(); p.toggleVty(); p.toggleTree(); p.restored = true; return true; })(%s)" % pane)
+        _expect(rig, [], "a session coming back", 0.5)
     finally:
         rig.ipc("editor", "close")
 
@@ -636,6 +652,91 @@ def check_windows_presses(rig):
         _expect(rig, ["tick"], "a month on by the wheel", 0.4)
     finally:
         rig.ipc("calendar", "close")
+
+
+def check_trays_and_sheets(rig):
+    """What folds out of a plate or comes up over a window is heard going
+    out and back, once: the calculator's f(x) keys, the audio panel's input
+    devices, an alarm's report (another one in its place is a tick), the
+    dashboard's terminal (as its tray goes, not as the plate does), the rack
+    turned from its grid to its list, the shift log's archive, and the
+    shutter put away with nothing taken."""
+    _ready(rig)
+    plate = WIN + ".panels."
+    try:
+        rig.ipc("calc", "open")
+        rig.wait_plate("calc")
+        rig.settle(0.5)
+        _clear(rig)
+        for want in ("bank-out", "bank-in"):
+            rig.probe("(c => { c.extended = !c.extended; return true; })(%scalc)" % plate)
+            _expect(rig, [want], "the f(x) keys", 0.4)
+    finally:
+        rig.ipc("calc", "close")
+        rig.wait_plate("calc", out=False)
+    try:
+        rig.ipc("apps", "open")
+        rig.wait_plate("apps")
+        rig.settle(0.5)
+        for _ in range(2):
+            _clear(rig)
+            rig.probe("RackState.setView(RackState.view === 'list' ? 'grid' : 'list')")
+            _expect(rig, ["rack-turn"], "the rack turned", 0.4)
+    finally:
+        rig.ipc("apps", "close")
+        rig.wait_plate("apps", out=False)
+    try:
+        rig.ipc("bar", "open", "audio")
+        rig.wait_plate("audio")
+        rig.settle(0.6)
+        for want in ("tray-out", "tray-in"):
+            at = rig.wait_for(lambda: rig.spot("objectName", "audioInputs", top=plate + "popouts"), 5, what="the inputs' key")
+            rig.move(*at)
+            rig.settle(0.3)
+            _clear(rig)
+            rig.click(*at)
+            _expect(rig, [want], "the input devices", 0.5)
+    finally:
+        rig.ipc("bar", "close")
+    try:
+        rig.ipc("bar", "open", "alarms")
+        rig.wait_plate("alarms")
+        rig.settle(0.6)
+        _clear(rig)
+        for to, want in (("Alarms.tiles[0]", "tray-out"), ("Alarms.tiles[1]", "tick"), ("null", "tray-in")):
+            rig.probe("(p => { p.selected = %s; return true; })(root.find(%spopouts, 'reporting', %s))" % (to, plate, "false" if want == "tray-out" else "true"))
+            _expect(rig, [want], "an alarm's report, %s" % to, 0.4)
+    finally:
+        rig.ipc("bar", "close")
+    rig.settle(0.8)
+    _clear(rig)
+    dash = plate + "dashboard"
+    try:
+        rig.probe("(%s.openTerm(), true)" % dash)
+        assert _said(rig) == ["drop"], "the terminal's tray is heard before it goes: %s" % _said(rig)
+        rig.wait_probe(dash + ".trayShown > 0", True, 5)
+        _expect(rig, ["drop", "tray-out"], "the terminal down with the plate", 0.5)
+        rig.probe("(%s.closeTerm(), true)" % dash)
+        _expect(rig, ["tray-in"], "the terminal's tray back", 0.5)
+    finally:
+        rig.ipc("dashboard", "close")
+    rig.settle(0.8)
+    _clear(rig)
+    try:
+        rig.ipc("shiftlog", "archive")
+        rig.wait_probe("ShiftArchive.up", True, 5)
+        _expect(rig, ["archive-out"], "the archive over the log")
+        rig.ipc("shiftlog", "archive")
+        _expect(rig, [], "the archive, up already", 0.3)
+    finally:
+        rig.probe("(() => { ShiftArchive.up = false; return true; })()")
+        rig.ipc("shiftlog", "close")
+    rig.settle(0.5)
+    _clear(rig)
+    for _ in range(2):
+        rig.probe("(root.shutter.toggle('preview', ''), true)")
+        rig.settle(0.4)
+    _expect(rig, ["freeze", "dismiss"], "the shutter put away by its own shortcut", 0.2)
 
 
 def check_settings_panels_run(rig):
@@ -698,3 +799,7 @@ def check_board_wakes(rig):
     _clear(rig)
     rig.probe("(() => { root.lock.item.sleeping = false; return true; })()")
     _expect(rig, ["board-wake"], "awake again", 0.5)
+    # locked again while the doors open: they are heard shutting
+    rig.probe("(l => { l.unsealing = true; l.seal(); return true; })(root.lock.item)")
+    rig.settle(0.3)
+    assert _said(rig, stops=True) == ["stop door-open", "door-close"], _said(rig, stops=True)

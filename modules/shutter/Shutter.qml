@@ -70,10 +70,16 @@ Scope {
         armed = false;
     }
 
+    // put away by hand, with nothing taken
+    function cancel(): void {
+        Sounds.play("dismiss");
+        disarm();
+    }
+
     // a second press of the same shortcut puts the shutter away
     function toggle(purpose: string, auto: string): void {
         if (armed)
-            disarm();
+            cancel();
         else
             arm(purpose, auto);
     }

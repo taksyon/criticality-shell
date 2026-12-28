@@ -389,10 +389,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Sounds.play("tick");
-                    strip.faultsClicked();
-                }
+                onClicked: strip.faultsClicked()
             }
         }
     }

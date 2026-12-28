@@ -410,7 +410,7 @@ FocusScope {
         else
             e[path] = true;
         expanded = e;
-        Sounds.play("tick");
+        Sounds.play(e[path] ? Sounds.pick("open-folder", "tick") : "tick");
     }
     // every folder shut, those inside others too: the keys go to the folder
     // at the top that their row was in, in view

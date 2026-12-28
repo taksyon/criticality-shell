@@ -253,7 +253,12 @@ FocusScope {
         closeHover();
         keep();
     }
-    onTreeShownChanged: keep()
+    onTreeShownChanged: {
+        keep();
+        // (not as the last session comes back)
+        if (restored && visible)
+            Sounds.move(treeShown ? Sounds.pick("tree-out", "tray-out") : Sounds.pick("tree-in", "tray-in"), 0.6);
+    }
     onTreeWidthChanged: keep()
     // (nothing is kept on the way, all of it once the edge is let go of)
     onEdgingChanged: {
@@ -1998,7 +2003,6 @@ FocusScope {
     // what goes up and down, out and away
     function toggleTree(): void {
         treeShown = !treeShown;
-        Sounds.play("tick");
         if (treeShown)
             focusSide();
         else if (buffer)
@@ -2103,29 +2107,17 @@ FocusScope {
     Shortcut {
         sequence: "Ctrl+Shift+E"
         enabled: pane.keysOn && pane.visible
-        onActivated: {
-            if (!pane.treeShown)
-                Sounds.play("tick");
-            pane.showTree();
-        }
+        onActivated: pane.showTree()
     }
     Shortcut {
         sequence: "Ctrl+Shift+F"
         enabled: pane.keysOn && pane.visible
-        onActivated: {
-            if (!pane.treeShown)
-                Sounds.play("tick");
-            pane.searchFolder();
-        }
+        onActivated: pane.searchFolder()
     }
     Shortcut {
         sequence: "Ctrl+Shift+G"
         enabled: pane.keysOn && pane.visible
-        onActivated: {
-            if (!pane.treeShown)
-                Sounds.play("tick");
-            pane.showGit();
-        }
+        onActivated: pane.showGit()
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -3119,6 +3111,7 @@ FocusScope {
         width: parent.width - pane.margin * 2
         height: implicitHeight
         keepAlive: true
+        quiet: !pane.restored
         directory: (Procedures.workspace !== "" ? Procedures.vtyRoot : Procedures.root) || Files.home
         // the text keeps a few lines at least, with the find bar and the
         // faults up (on a short bench too)

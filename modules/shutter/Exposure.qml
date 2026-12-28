@@ -151,7 +151,7 @@ PanelWindow {
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape)
-                win.shutter.disarm();
+                win.shutter.cancel();
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                 win.take(win.screenRect);
             else if (event.key === Qt.Key_Space)
@@ -419,8 +419,7 @@ PanelWindow {
             }
             onPressed: mouse => {
                 if (mouse.button === Qt.RightButton) {
-                    Sounds.play("dismiss");
-                    win.shutter.disarm();
+                    win.shutter.cancel();
                     return;
                 }
                 win.pointer = win.pressAt = Qt.point(mouse.x, mouse.y);

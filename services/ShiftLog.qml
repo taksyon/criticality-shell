@@ -828,7 +828,7 @@ Singleton {
     // the window with the archive's page over it
     function showArchive(): void {
         show("");
-        ShiftArchive.up = true;
+        ShiftArchive.show();
     }
 
     // back after a restart of the shell (ShellApp.resumes)
