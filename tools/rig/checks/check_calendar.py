@@ -4,12 +4,13 @@ rack, the launcher and its IPC target, on the day it is asked for from
 the dashboard's month, the bar clock's panel, the shift log and a
 reminder; it opens at calendar.size of the screen and then at the size
 you gave it; Escape backs out of its form and its subscribed calendars
-and never shuts it; an entry made in it is saved; turned off, it does
-not open. Its toggle and its Escape are in check_windows.py beside the
+and never shuts it; an entry made in it is saved, with its notes and
+its files; turned off, it does not open. Its toggle and its Escape are in check_windows.py beside the
 other windows', and how it follows you in check_desktop.py. The
 dashboard's month and the clock panel's are redone only by the day."""
 
 import json
+import os
 import re
 import time
 
@@ -350,6 +351,126 @@ def check_an_entry_added_is_saved(rig):
             rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
         except RigError:
             pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_notes_and_files_on_an_entry(rig):
+    """An entry's notes key turns the side to its notes, kept as they are
+    typed (lines and all, and as the window shuts), and its files: a copy
+    of one picked, taken off with the entry into the trash. The list marks
+    an entry that has either; the form's key saves a new entry and goes
+    on to its notes. An entry from before there were any loads as it was,
+    a repeating one has them each time, a subscribed one has no key."""
+    _empty(rig)
+    rig.wait_probe("Agenda.loaded", True)
+    rig.probe("Agenda.add({title: 'x', date: '2027-01-01'})")
+    rig.wait_for(lambda: rig.read_state("calendar.json") is not None, what="the calendar's file")
+    ics = os.path.join(rig.home, "feed.ics")
+    with open(ics, "w") as f:
+        f.write("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:f1\r\nSUMMARY:From a feed\r\nDTSTART;VALUE=DATE:20270609\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+    paper = os.path.join(rig.home, "forms.pdf")
+    with open(paper, "w") as f:
+        f.write("%PDF-1.4 forms")
+    old = [{"id": "e1", "title": "Dentist", "date": "2027-06-09", "time": "14:30", "repeat": "weekly", "remind": -1, "after": 0, "fired": 0},
+           {"id": "e2", "title": "Plain", "date": "2027-06-09", "time": "", "repeat": "none", "remind": -1, "after": 0, "fired": 0,
+            "files": ["../calendar.json"]}]
+
+    def taken():
+        rig.write_state("calendar.json", {"entries": old})
+        try:
+            rig.wait_probe("Agenda.entries.map(e => [e.id, e.notes, e.files])", [["e1", "", []], ["e2", "", []]], 1.5)
+        except RigError:
+            return False
+        return True
+
+    rig.wait_for(taken, 20, what="the shell to read the calendar's file")
+    rig.write_config({"calendar": {"subscriptions": [{"name": "Feed", "url": ics}]}})
+    mark = rig.mark()
+    item = "root.find(Agenda.pane, 'objectName', '%s')"
+    entry = lambda i: [e for e in rig.read_state("calendar.json")["entries"] if e["id"] == i][0]  # noqa: E731
+    # what the list has of each entry: [title, a notes key, its LED alight]
+    rows = r"""(function(top) {
+        const out = [];
+        const walk = i => { if (i.modelData?.title !== undefined && i.pointed !== undefined) {
+                const key = root.find(i, 'objectName', 'entryNotes');
+                out.push([i.modelData.title, !!key?.visible, !!key?.ledLit]);
+            } else for (const k of i.children || []) walk(k); };
+        walk(top);
+        return out;
+    })(Agenda.pane)"""
+
+    def at(name):
+        rig.wait_probe("%s?.visible ?? false" % (item % name), True, 5)
+        rig.settle(0.3)
+        x, y = rig.spot("objectName", name, top="Agenda.pane")
+        wx, wy = _titled(rig)[0]["rect"][:2]
+        return wx + x, wy + y
+
+    try:
+        rig.probe("Agenda.show('2027-06-09')")
+        _up(rig)
+        rig.wait_probe(rows, [["From a feed", False, False], ["Plain", True, False], ["Dentist", True, False]], 15)
+        _keys(rig)
+        rig.probe("Agenda.pane.openNotes('e1')")
+        rig.click(*at("entryNotesIn"))
+        rig.type("bring the forms")
+        rig.key("Return")
+        rig.type("ask about the crown")
+        # (nothing pressed to keep them)
+        rig.wait_for(lambda: entry("e1")["notes"] == "bring the forms\nask about the crown", 8, what="the notes in calendar.json")
+        rig.click(*at("entryAttach"))
+        rig.wait_probe("FilePicker.requests.map(r => [r.mode, r.title])", [["many", "Attach to: Dentist"]])
+        rig.probe("FilePicker.requests[0].take([%s], false, [])" % json.dumps(paper))
+        rig.wait_for(lambda: len(entry("e1")["files"]) == 1, what="the file on the entry")
+        kept = rig.state_path("calendar-files/" + entry("e1")["files"][0])
+        os.remove(paper)
+        with open(kept) as f:
+            assert f.read() == "%PDF-1.4 forms"
+        rig.wait_probe("%s.count" % (item % "entryFiles"), 1)
+        # (what brings it back with the window after a restart)
+        assert rig.probe("(function(p) { const c = p.leaves(); p.endNotes(); const shut = p.noting; p.takes(c); return [shut, p.noting]; })(Agenda.pane)") == ["", "e1"]
+        rig.click(*at("entryNotesDone"))
+        # a week on it is the same entry
+        for day in ("2027-06-09", "2027-06-16"):
+            rig.probe("Agenda.show(%r)" % day)
+            rig.wait_for(lambda: rig.probe(rows)[-1] == ["Dentist", True, True], what="the mark on " + day)
+        # changed in the form, it keeps them
+        rig.probe("(Agenda.pane.begin('e1'), Agenda.pane.commit(), 1)")
+        assert entry("e1")["notes"].startswith("bring") and len(entry("e1")["files"]) == 1
+        # a new entry, straight on to its notes, and the window shut on them
+        _keys(rig)
+        rig.key_until("n", lambda: rig.probe("Agenda.pane.editing") == "new", what="the form for a new entry")
+        rig.key("ctrl+a")
+        rig.type("Outage")
+        rig.click(*at("formNotes"))
+        rig.wait_probe("Agenda.pane.noted?.title ?? null", "Outage")
+        rig.type("valve list")
+        _shut(rig)
+        rig.wait_for(lambda: [e["notes"] for e in rig.read_state("calendar.json")["entries"] if e["title"] == "Outage"] == ["valve list"],
+                     what="the notes typed as the window shut")
+        # as small as it goes, a row of files leaves the notes their half
+        rig.probe("""(function(k) {
+            const id = Agenda.entries.find(e => e.title === 'Outage').id;
+            Agenda.update(id, {files: ['a/1.pdf', 'b/2.pdf', 'c/3.pdf', 'd/4.pdf', 'e/5.pdf']});
+            k.openW = 1;
+            k.openH = 1;
+            return true;
+        })(Windows.keeper('calendar'))""")
+        rig.probe("Agenda.show('2027-06-09')")
+        _up(rig)
+        rig.probe("(Agenda.pane.openNotes(Agenda.entries.find(e => e.title === 'Outage').id), 1)")
+        at("entryNotesIn")
+        half = "(n => [n.parent.parent.parent.height, %s.height, n.font.pixelSize])(%s)" % (item % "entryFiles", item % "entryNotesIn")
+        notes, files, px = rig.probe(half)
+        assert notes >= files > px and notes > 2 * px, (notes, files, px)
+        # deleted, its file goes to the trash
+        rig.probe("Agenda.remove('e1')")
+        trash = os.path.join(rig.dir, "data", "Trash", "files", "forms.pdf")
+        rig.wait_for(lambda: os.path.exists(trash) and not os.path.exists(kept), what="its file in the trash")
+    finally:
+        rig.write_config({"calendar": {"subscriptions": []}})
+        rig.probe("Agenda.entries.forEach(e => Agenda.remove(e.id))")
         _shut(rig)
     _errors(rig, mark)
 

@@ -15,10 +15,15 @@ import qs.config
 // or none. They are kept in $XDG_STATE_HOME/criticality/calendar.json:
 //
 //   { "entries": [ { "id": "…", "title": "Dentist", "date": "2026-12-18",
-//                    "time": "14:30", "repeat": "none", "remind": 10 } ] }
+//                    "time": "14:30", "repeat": "none", "remind": 10,
+//                    "notes": "bring the forms",
+//                    "files": [ "my7at0k3x/forms.pdf" ] } ] }
 //
 // `time` is "" for an all-day entry; `remind` is minutes ahead, -1 for no
 // reminder. An all-day entry's reminder counts from `allDayAt` (09:00).
+// `notes` is plain text of any length, `files` what was put on the entry
+// (services/Enclosures.qml, copies in calendar-files beside the file):
+// both are the entry's, the same on each day a repeating one comes.
 //
 // A reminder is a desktop notification (notify-send), so it comes up as a
 // popup and stays in the event log; clicked, it opens the calendar on the
@@ -266,6 +271,8 @@ Singleton {
             time: time ?? "",
             repeat: repeats.some(r => r.key === f.repeat) ? f.repeat : "none",
             remind: leads.some(l => l.minutes === remind) ? remind : -1,
+            notes: typeof f.notes === "string" ? f.notes : "",
+            files: papers.clean(f.files),
             // reminders count for what starts after this, and after the
             // last one sent (both ms since the epoch)
             after: Number(f.after) || 0,
@@ -314,8 +321,47 @@ Singleton {
     function remove(id: string): void {
         if (!store.canChange() || !loaded)
             return;
+        const gone = find(id);
         entries = entries.filter(e => e.id !== id);
         save();
+        for (const file of gone?.files ?? [])
+            papers.drop(file);
+    }
+
+    // ---- the files on an entry -------------------------------------------
+    readonly property alias papers: papers
+    Enclosures {
+        id: papers
+
+        folder: "calendar-files"
+        from: "app:calendar"
+        take: (id, file) => {
+            const e = store.canChange() ? root.find(id) : null;
+            return !!e && root.update(id, {
+                files: [...e.files, file]
+            });
+        }
+    }
+    // picked in the file picker
+    function pickFiles(e: var): void {
+        const id = e.id;
+        FilePicker.ask({
+            caller: "calendar-files",
+            owner: root,
+            mode: "many",
+            title: "Attach to: " + e.title,
+            accept: "ATTACH"
+        }, answer => {
+            if (answer.ok)
+                papers.putAll(id, answer.paths);
+        });
+    }
+    function removeFile(id: string, file: string): void {
+        const e = store.canChange() ? find(id) : null;
+        if (e?.files.includes(file) && update(id, {
+            files: e.files.filter(f => f !== file)
+        }))
+            papers.drop(file);
     }
 
     function save(): void {

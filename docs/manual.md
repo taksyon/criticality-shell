@@ -1163,6 +1163,18 @@ your close-window key, its shortcut or `calendar close`. I turns the right
 side to the subscribed calendars
 ([below](#other-calendars-a-url-or-an-ics-file)).
 
+An entry can have **notes and files**. The notes key, beside an entry's
+delete key, turns the right side to them, and is alight on an entry that
+has any; the form has one too, which saves the entry first. The notes are
+plain text, kept as you type. ATTACH opens the
+[file picker](#file-picker): each file, up to 100 MB, is copied to
+`$XDG_STATE_HOME/criticality/calendar-files` and shown in a row. A click on
+the row opens it, its cross, held, puts the copy in the trash, and so does
+deleting the entry; your own file is never touched. DONE or Escape goes back
+to the day.
+A repeating entry has the same notes and files each time it comes, and a
+subscribed calendar's entries have none.
+
 A reminder is a desktop notification, so it pops up and stays in the event
 log. A click on it opens the calendar on that day, with the entry lit for
 a few seconds. An all-day entry's reminder counts from 09:00. One that fell due while
@@ -1678,7 +1690,7 @@ What each shows again:
 | Records room | the document, the page and how far into it, the fit, the zoom and the colours |
 | Settings | the section, the page, the search and how far down |
 | Graphing calculator | its sheet and view (in `grapher.json` as ever) |
-| Shift calendar | the day, and an entry being written |
+| Shift calendar | the day, and the entry being written or the one whose notes are up |
 | Shift log | the page, its tab, the rack's tab and search, the archive if it was up, the order being changed or summed up or its time being written, the log's entry being changed, what was typed and not hung or logged, and how far down |
 | Alarm history | the book, its filters and the entry read |
 | Processes | the order, the tree, the search and the process picked, if it still runs |

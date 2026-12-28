@@ -23,6 +23,12 @@ import qs.components
 // day's entries are its notes in the shift log, to read: a click on one
 // opens the log on that day.
 //
+// An entry's notes key turns the right side to what is kept with it: notes,
+// plain text written to it as they are typed, and files (copies, a row
+// each). In the list that key's LED is alight on an entry that has either.
+// The form has the key too, and is saved by it first. A subscribed
+// calendar's entries have neither.
+//
 // IMPORT (or I) turns the right side to the subscribed calendars: the ones
 // there are, each with a key to drop it and what went wrong if it didn't
 // fetch, and a form for another: a name, a feed's URL or an .ics file's
@@ -55,6 +61,9 @@ Item {
 
     // the right side turned to the subscribed calendars
     property bool importing: false
+    // the entry whose notes and files the right side is turned to, by id
+    property string noting: ""
+    readonly property var noted: noting === "" ? null : Agenda.find(noting)
     readonly property var inks: ["#4fd8c4", "#5fa8ff", "#a98bff", "#ffb454", "#ff6b6b", "#7bd88f", "#c8ced6"]
     property int ink: 0
 
@@ -64,13 +73,29 @@ Item {
         pick(Agenda.validDay(Agenda.asked) ? Agenda.asked : Agenda.todayKey);
         keys.forceActiveFocus();
     }
-    Component.onDestruction: if (Agenda.pane === root)
-        Agenda.pane = null
+    Component.onDestruction: {
+        keepNotes();
+        if (Agenda.pane === root)
+            Agenda.pane = null;
+    }
 
-    // asked for on a day while it is open
     Connections {
         target: Agenda
 
+        // the entry whose notes are up deleted meanwhile, or its notes
+        // changed in the file and not here
+        function onEntriesChanged(): void {
+            if (root.noting === "")
+                return;
+            const e = Agenda.find(root.noting);
+            if (!e) {
+                noteWait.stop();
+                root.noting = "";
+                keys.forceActiveFocus();
+            } else if (!noteWait.running && notesIn.text !== e.notes)
+                notesIn.text = e.notes;
+        }
+        // asked for on a day while it is open
         function onDayAsked(day: string): void {
             root.pick(day);
         }
@@ -78,12 +103,13 @@ Item {
 
     // what comes back with the window after a restart (AppWindow.shows):
     // the day (none for today, which it then goes on following past
-    // midnight), the subscriptions' side, and an entry being written (not a
-    // feed's address, which can hold a key)
+    // midnight), the subscriptions' side, the entry whose notes are up, and
+    // an entry being written (not a feed's address, which can hold a key)
     function leaves(): var {
         const c = {
             day: selKey === Agenda.todayKey ? "" : selKey,
-            importing: importing
+            importing: importing,
+            noting: noting
         };
         if (editing !== "")
             c.form = {
@@ -103,6 +129,10 @@ Item {
             beginImport();
             return;
         }
+        if (c.noting && Agenda.find(String(c.noting))) {
+            openNotes(String(c.noting));
+            return;
+        }
         const f = c.form;
         // (an entry gone since is not made again)
         if (!f || !(f.id === "new" || Agenda.find(f.id)))
@@ -118,7 +148,46 @@ Item {
             remind = f.remind;
     }
 
+    // an entry's notes and files, in place of the day's entries
+    function openNotes(id: string): void {
+        if (!endNotes() || !Agenda.find(id))
+            return;
+        importing = false;
+        editing = "";
+        fault = "";
+        noting = id;
+        notesIn.text = noted.notes;
+        notesIn.cursorPosition = notesIn.length;
+        notesVim.reset();
+        notesIn.forceActiveFocus();
+    }
+    // What is typed, on the entry: false while calendar.json can't be read
+    // (a toast says so), and the notes then stay up.
+    function keepNotes(): bool {
+        noteWait.stop();
+        return !noted || notesIn.text === noted.notes || Agenda.update(noting, {
+            notes: notesIn.text
+        });
+    }
+    function endNotes(): bool {
+        if (!keepNotes())
+            return false;
+        if (noting !== "") {
+            noting = "";
+            keys.forceActiveFocus();
+        }
+        return true;
+    }
+    Timer {
+        id: noteWait
+
+        interval: 600
+        onTriggered: root.keepNotes()
+    }
+
     function beginImport(): void {
+        if (!endNotes())
+            return;
         editing = "";
         fault = "";
         importing = true;
@@ -147,6 +216,8 @@ Item {
     }
 
     function pick(k: string): void {
+        if (k !== selKey && !endNotes())
+            return;
         const d = Agenda.day(k);
         selKey = k;
         year = d.getFullYear();
@@ -166,6 +237,8 @@ Item {
     }
 
     function begin(id: string): void {
+        if (!endNotes())
+            return;
         importing = false;
         const e = id ? Agenda.find(id) : null;
         editing = e ? id : "new";
@@ -184,18 +257,19 @@ Item {
         keys.forceActiveFocus();
     }
 
-    function commit(): void {
+    // the entry in the form kept: its id, or "" when it was not
+    function commit(): string {
         const title = titleIn.text.trim();
         const time = Agenda.parseTime(timeIn.text);
         if (!title) {
             fault = "NEEDS A TITLE";
             titleIn.input.forceActiveFocus();
-            return;
+            return "";
         }
         if (time === null) {
             fault = "A TIME AS 14:30 OR 2:30 PM";
             timeIn.input.forceActiveFocus();
-            return;
+            return "";
         }
         const fields = {
             title: title,
@@ -204,12 +278,10 @@ Item {
             repeat: repeat,
             remind: remind
         };
-        if (editing === "new")
-            Agenda.add(fields);
-        else
-            Agenda.update(editing, fields);
+        const id = editing === "new" ? Agenda.add(fields) : Agenda.update(editing, fields) ? editing : "";
         lastRemind = remind;
         cancel();
+        return id;
     }
 
     function strike(id: string): void {
@@ -610,7 +682,7 @@ Item {
                 id: listTitle
 
                 y: dayGlass.height + Tokens.s(12)
-                text: root.importing ? (CalendarSync.subscriptions.length === 0 ? "NO SUBSCRIBED CALENDARS" : CalendarSync.subscriptions.length === 1 ? "1 SUBSCRIBED CALENDAR" : CalendarSync.subscriptions.length + " SUBSCRIBED CALENDARS") + (CalendarSync.busy ? "  ·  FETCHING" : "") : (root.dayEntries.length === 0 ? "NO ENTRIES" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES") + (root.dayNotes.length === 0 ? "" : "  ·  " + root.dayNotes.length + (root.dayNotes.length === 1 ? " LOG NOTE" : " LOG NOTES"))
+                text: root.noting !== "" ? "NOTES AND FILES" : root.importing ? (CalendarSync.subscriptions.length === 0 ? "NO SUBSCRIBED CALENDARS" : CalendarSync.subscriptions.length === 1 ? "1 SUBSCRIBED CALENDAR" : CalendarSync.subscriptions.length + " SUBSCRIBED CALENDARS") + (CalendarSync.busy ? "  ·  FETCHING" : "") : (root.dayEntries.length === 0 ? "NO ENTRIES" : root.dayEntries.length === 1 ? "1 ENTRY" : root.dayEntries.length + " ENTRIES") + (root.dayNotes.length === 0 ? "" : "  ·  " + root.dayNotes.length + (root.dayNotes.length === 1 ? " LOG NOTE" : " LOG NOTES"))
                 label: true
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
@@ -622,7 +694,7 @@ Item {
                 y: listTitle.y + listTitle.height + Tokens.s(8)
                 width: parent.width
                 height: form.y - y - Tokens.s(12)
-                visible: !root.importing
+                visible: !root.importing && root.noting === ""
                 contentHeight: rows.height
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -642,6 +714,8 @@ Item {
                             required property var modelData
                             readonly property bool current: root.editing === modelData.id
                             readonly property bool pointed: Agenda.pointed === modelData.id
+                            // the room its keys take of its words
+                            readonly property real keyed: modelData.readOnly ? Tokens.s(44) : Tokens.s(80)
 
                             width: rows.width
                             height: Tokens.s(44)
@@ -663,7 +737,7 @@ Item {
                             Txt {
                                 x: Tokens.s(14)
                                 y: Tokens.s(5)
-                                width: parent.width - Tokens.s(14) - Tokens.s(44)
+                                width: parent.width - Tokens.s(14) - row.keyed
                                 elide: Text.ElideRight
                                 text: row.modelData.title
                                 color: Colours.bright
@@ -672,7 +746,7 @@ Item {
                             Txt {
                                 x: Tokens.s(14)
                                 y: Tokens.s(25)
-                                width: parent.width - Tokens.s(14) - Tokens.s(44)
+                                width: parent.width - Tokens.s(14) - row.keyed
                                 elide: Text.ElideRight
                                 text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind >= 0 ? "  ·  REMIND " + Agenda.leadName(row.modelData.remind) : ""))
                                 label: true
@@ -691,6 +765,24 @@ Item {
                                     Sounds.play("tick");
                                     root.begin(row.modelData.id);
                                 }
+                            }
+                            Key {
+                                objectName: "entryNotes"
+                                visible: !row.modelData.readOnly
+                                anchors.right: parent.right
+                                anchors.rightMargin: Tokens.s(44)
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Tokens.s(30)
+                                height: Tokens.s(30)
+                                cut: Tokens.s(4)
+                                icon: "edit_note"
+                                tip: "Its notes and files"
+                                iconSize: 16
+                                lamp: Colours.coolant
+                                // (alight: there are notes or files)
+                                led: true
+                                ledLit: (row.modelData.notes ?? "").trim() !== "" || (row.modelData.files ?? []).length > 0
+                                onClicked: root.openNotes(row.modelData.id)
                             }
                             Key {
                                 visible: !row.modelData.readOnly
@@ -792,6 +884,168 @@ Item {
                 }
             }
 
+            // an entry's notes and files, in place of the day's entries
+            Item {
+                id: papers
+
+                objectName: "entryPapers"
+                y: list.y
+                width: parent.width
+                height: parent.height - y
+                visible: root.noting !== ""
+
+                Txt {
+                    id: papersOf
+
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: root.noted?.title ?? ""
+                    color: Colours.bright
+                    font.pixelSize: Tokens.font.body
+                }
+                Txt {
+                    id: papersEach
+
+                    y: papersOf.height + Tokens.s(2)
+                    width: parent.width
+                    visible: (root.noted?.repeat ?? "none") !== "none"
+                    elide: Text.ElideRight
+                    text: Agenda.repeatName(root.noted?.repeat ?? "none") + "  ·  the same each time"
+                    label: true
+                    color: Colours.label
+                    font.pixelSize: Tokens.font.tiny
+                    font.letterSpacing: 1
+                }
+                Rectangle {
+                    id: notesBox
+
+                    y: (papersEach.visible ? papersEach.y + papersEach.height : papersOf.height) + Tokens.s(8)
+                    width: parent.width
+                    height: files.y - y - Tokens.s(8)
+                    color: Colours.display
+                    border.width: 1
+                    border.color: Colours.displayEdge
+
+                    HoverFocus {
+                        onEntered: notesIn.forceActiveFocus()
+                    }
+                    Flickable {
+                        id: notesPage
+
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        clip: true
+                        contentHeight: notesIn.height
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        TextEdit {
+                            id: notesIn
+
+                            Keys.forwardTo: [notesVim]
+
+                            VimField {
+                                id: notesVim
+                            }
+
+                            objectName: "entryNotesIn"
+                            width: notesPage.width
+                            height: Math.max(notesPage.height, implicitHeight)
+                            padding: Tokens.s(10)
+                            wrapMode: TextEdit.Wrap
+                            textFormat: TextEdit.PlainText
+                            color: Zoom.ink(notesIn, Colours.displayText)
+                            renderType: Zoom.renderType(notesIn)
+                            selectionColor: Colours.alpha(Colours.displayUranium, 0.4)
+                            selectedTextColor: Colours.displayText
+                            selectByMouse: true
+                            font.family: Tokens.font.mono
+                            font.pixelSize: Tokens.font.small
+                            // (written to the entry a moment after the
+                            // typing rests, and as the page is left)
+                            onTextChanged: if (root.noted && text !== root.noted.notes)
+                                noteWait.restart()
+                            // the cursor kept in view
+                            onCursorRectangleChanged: {
+                                const r = cursorRectangle;
+                                if (r.y < notesPage.contentY)
+                                    notesPage.contentY = Math.max(0, r.y - padding);
+                                else if (r.y + r.height > notesPage.contentY + notesPage.height)
+                                    notesPage.contentY = r.y + r.height + padding - notesPage.height;
+                            }
+                            Keys.onEscapePressed: root.endNotes()
+                        }
+                        Coast {
+                            target: notesPage
+                        }
+                    }
+                    Txt {
+                        x: notesIn.padding
+                        y: notesIn.padding
+                        width: parent.width - x * 2
+                        visible: notesIn.text === "" && notesIn.preeditText === ""
+                        text: "Notes, kept as you type"
+                        elide: Text.ElideRight
+                        color: Colours.displayLabel
+                        font.pixelSize: Tokens.font.small
+                        font.italic: true
+                    }
+                    FocusEdge {
+                        on: notesIn.activeFocus
+                        tone: Colours.displayCoolant
+                    }
+                }
+                // (three and a bit on show at the most, and never more than
+                // half the room, which is the notes' too: the rest by the wheel)
+                ListView {
+                    id: files
+
+                    objectName: "entryFiles"
+                    y: papersKeys.y - height - (count > 0 ? Tokens.s(8) : 0)
+                    width: parent.width
+                    height: Math.min(contentHeight, Tokens.s(104), Math.max(0, papersKeys.y - notesBox.y - Tokens.s(16)) / 2)
+                    clip: true
+                    spacing: Tokens.s(4)
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.noted?.files ?? []
+                    delegate: EnclosureRow {
+                        required property string modelData
+
+                        width: files.width
+                        store: Agenda.papers
+                        file: modelData
+                        onTakenOff: Agenda.removeFile(root.noting, file)
+                    }
+
+                    Coast {
+                        target: files
+                    }
+                }
+                Row {
+                    id: papersKeys
+
+                    y: parent.height - height
+                    spacing: Tokens.s(8)
+
+                    Key {
+                        objectName: "entryAttach"
+                        width: (papers.width - Tokens.s(8)) / 2
+                        height: Tokens.s(40)
+                        text: "Attach"
+                        icon: "attach_file"
+                        onClicked: Agenda.pickFiles(root.noted)
+                    }
+                    Key {
+                        objectName: "entryNotesDone"
+                        width: (papers.width - Tokens.s(8)) / 2
+                        height: Tokens.s(40)
+                        text: "Done"
+                        lit: true
+                        lamp: Colours.uranium
+                        onClicked: root.endNotes()
+                    }
+                }
+            }
+
             // the subscribed calendars, in place of the day's entries
             Flickable {
                 id: subsList
@@ -887,6 +1141,7 @@ Item {
             Item {
                 id: form
 
+                visible: root.noting === ""
                 y: parent.height - height
                 width: parent.width
                 height: root.importing ? subFields.height : root.editing === "" ? newKey.height : fields.height
@@ -1095,10 +1350,15 @@ Item {
                         }
                     }
                     Row {
+                        id: formKeys
+
+                        readonly property int words: root.editing === "new" ? 2 : 3
+                        readonly property real share: (fields.width - notesKey.width - spacing * words) / words
+
                         spacing: Tokens.s(8)
 
                         Key {
-                            width: root.editing === "new" ? (fields.width - Tokens.s(8)) / 2 : (fields.width - Tokens.s(8) * 2) / 3
+                            width: formKeys.share
                             height: Tokens.s(40)
                             text: "Save"
                             lit: true
@@ -1106,18 +1366,34 @@ Item {
                             onClicked: root.commit()
                         }
                         Key {
-                            width: root.editing === "new" ? (fields.width - Tokens.s(8)) / 2 : (fields.width - Tokens.s(8) * 2) / 3
+                            width: formKeys.share
                             height: Tokens.s(40)
                             text: "Cancel"
                             onClicked: root.cancel()
                         }
                         Key {
                             visible: root.editing !== "new"
-                            width: (fields.width - Tokens.s(8) * 2) / 3
+                            width: formKeys.share
                             height: Tokens.s(40)
                             text: "Delete"
                             lamp: Colours.accent
                             onClicked: root.strike(root.editing)
+                        }
+                        // the entry saved, and on to its notes and files
+                        Key {
+                            id: notesKey
+
+                            objectName: "formNotes"
+                            width: Tokens.s(40)
+                            height: Tokens.s(40)
+                            icon: "edit_note"
+                            tip: "Save it, and on to its notes and files"
+                            lamp: Colours.coolant
+                            onClicked: {
+                                const id = root.commit();
+                                if (id !== "")
+                                    root.openNotes(id);
+                            }
                         }
                     }
                 }

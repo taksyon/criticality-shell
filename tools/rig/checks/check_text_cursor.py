@@ -31,6 +31,7 @@ OWN_BOX = {
     ("modules/assistant/NameField.qml", "field"): "its box has an area of its own, which keeps the row's click out too",
     ("modules/assistant/MessageBox.qml", "entry"): "its box has an area of its own",
     ("modules/editor/CodeBuffer.qml", "edit"): "the text editor's, with an area of its own over the text",
+    ("modules/planner/PlannerPane.qml", "notesIn"): "it fills its box, its padding in it",
     ("modules/shiftlog/ShiftLogPane.qml", "padText"): "it fills its box, its padding in it",
     ("modules/shiftlog/ShiftLogPane.qml", "orderDesc"): "it fills its box, its padding in it",
     ("modules/shiftlog/ShiftLogPane.qml", "descIn"): "it fills its box, its padding in it",

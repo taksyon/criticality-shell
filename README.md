@@ -230,7 +230,8 @@ flicker of bad signal before they lock on.
   derivatives and integrals. ([manual](docs/manual.md#graphing-calculator))
 - **Reactor training simulator**: hold k<sub>eff</sub> at 1 while faults
   come in.
-- **Shift calendar** in its own window, with ICS and webcal feeds.
+- **Shift calendar** in its own window, with notes and files on its
+  entries, and ICS and webcal feeds.
   ([manual](docs/manual.md#calendar))
 - **Shift log and work orders**: tag-out cards for what needs doing
   (the tab it opens on, a list that stays quick with hundreds), their
