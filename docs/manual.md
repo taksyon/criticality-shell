@@ -2055,17 +2055,18 @@ shows the whole for a last look, and only SAVE writes it: cancel at any step
 and the layout is as it was. Later RECALIBRATE starts from what you have, so
 it can add one port or do all of them again.
 
-- A mouse or keyboard dongle shows only the USB 2 half of a port. That is
-  enough to place it, but a USB 3 device may not show there until a USB 3
-  drive or hub has been tried in it too (in a second round: "this port is
-  placed already", and the half is added).
+- A mouse or keyboard dongle shows only the USB 2 half of a port, and a USB 3
+  drive in a USB-C port often only the other. Either is enough to place it,
+  but devices of the other sort may not show there until one has been tried
+  in it too (in a second round: "this port is placed already", and the half
+  is added). A USB 3 hub mostly shows both at once.
 - Two devices at once can't be told apart: unplug both.
 - A port nothing shows up on can be placed by hand. It has no live state.
 - What is still plugged in when you go on from the first step is taken as
   built into the laptop.
 
 Under the drawing, UNRESOLVED lists what the kernel has that can't be told to
-belong to a port: USB 3 halves the firmware pairs with nothing, and USB-C
+belong to a port: halves the firmware pairs with nothing, and USB-C
 connectors before a calibration. "Possible ports" are those the firmware
 says nothing of; a calibration leaves out the ones you never used. The eye
 key hides one that is not real. Ports of a Thunderbolt dock are not the

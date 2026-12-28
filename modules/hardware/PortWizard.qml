@@ -358,7 +358,7 @@ Item {
                     icon: Ports.typeOf(modelData.type).icon
                     title: modelData.label
                     doing: Ports.typeOf(modelData.type).l + ", " + Ports.spot(modelData.side, modelData.position).toLowerCase()
-                    note: !modelData.mapped ? "Placed by hand: no live state." : modelData.halfUnknown ? "USB 3 devices may not show as connected here until you also try a USB 3 drive or hub in this port." : ""
+                    note: !modelData.mapped ? "Placed by hand: no live state." : Ports.lacks(modelData)
 
                     SetButton {
                         text: "Redo"

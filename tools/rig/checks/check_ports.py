@@ -214,7 +214,7 @@ def check_machine_a_before_calibration(rig):
         assert usb3 == ["pci-%s/usb3/%d" % (B, n) for n in (1, 2, 3)], got.loose
         assert len([u for u in got.loose if u["kind"] == "typec"]) == 3, got.loose
         # the pair the firmware names is one port, whole
-        assert got.one("usb2/2")["halfUnknown"] is False and got.one("usb2/1")["halfUnknown"] is True
+        assert got.one("usb2/2")["missingHalf"] == "" and got.one("usb2/1")["missingHalf"] == "usb3"
         text = rig.ipc("ports", "dump")
         assert "usb3-port2 = pci-%s/usb2/2; usb4-port1 = pci-%s/usb3/1" % (A, A) in text, text
         assert "Integrated Camera" in text.split("every kernel USB port")[1], text
@@ -402,7 +402,7 @@ def check_which_source_wins(rig):
         assert said == {"1": ("user", "right", True), "2": ("shipped", "front", False), "3": ("firmware", "right", False),
                         "4": ("firmware", "right", False), "5": ("firmware", "back", False)}, said
         # the half the firmware pairs with a calibrated one is that port's
-        assert got.one("usb2/1")["halfUnknown"] is False
+        assert got.one("usb2/1")["missingHalf"] == ""
         again = Machine(rig, "renumbered")
         again.bus(7, 2)
         again.bus(5, 3)
@@ -527,7 +527,7 @@ def check_a_whole_calibration(rig):
         _do(rig, "finish()")
         _step(rig, "review")
         assert _files(m) == [], "written before Save"
-        assert [p["halfUnknown"] for p in rig.probe(WIZ + ".placed")] == [False, True, False, True, False]
+        assert [p["missingHalf"] for p in rig.probe(WIZ + ".placed")] == ["", "usb3", "", "usb3", ""]
         _do(rig, "save()")
         _step(rig, "idle")
         # on the map at once, with nothing read again
@@ -548,6 +548,62 @@ def check_a_whole_calibration(rig):
             text = f.read()
         assert "My own words" not in text and "Rig Disk" not in text and json.loads(text)["schemaVersion"] == 1, text
         assert not rig.log_errors(since=mark)
+    finally:
+        _back(rig)
+
+
+def check_a_round_with_a_usb_3_drive(rig):
+    """Machine A as it was seen to answer, a USB 3 drive going round: in
+    USB-A its USB 3 half, paired by the firmware; in a USB-C port the
+    connector and the USB 3 half alone; the charger a connector and nothing
+    more. Each is one port, and the USB 2 halves left over are unresolved
+    and no ports. A dongle in a second round finds its port by the
+    connector and adds the half."""
+    try:
+        m = _test_machine_a(rig, "drive")
+        _begin(rig, m)
+        _do(rig, "next()")
+        _step(rig, "plug")
+        for device, c, partner, side, at in (("4-1", None, None, "left", 0.7), ("2-2", 0, "source", "left", 0.2),
+                                             (None, 1, "sink", "left", 0.4), ("2-3", 2, "source", "right", 0.3)):
+            if c is not None:
+                m.typec(c, partner)
+            if device:
+                m.plug(device, "USB DISK 3.0", 5000)
+            m.read()
+            _step(rig, "place")
+            kind = "usb-a" if c is None else "usb-c"
+            assert rig.probe(WIZ + ".found.type") == kind
+            _do(rig, "place('%s', '', '%s', %s)" % (kind, side, at))
+            if c is not None:
+                m.typec(c)
+            if device:
+                m.pull(device)
+            m.read()
+            _step(rig, "plug")
+        _do(rig, "finish()")
+        assert [p["missingHalf"] for p in rig.probe(WIZ + ".placed")] == ["", "usb2", "both", "usb2"]
+        _do(rig, "save()")
+        got = m.read()
+        assert [(p["label"], p["calibrated"]) for p in got.all] == [
+            ("Left USB-C", True), ("Left USB-C 2", True), ("Left USB-A", True), ("Right USB-C", True), ("Headphone", False)], got.all
+        assert {u["id"] for u in got.loose} == {"pci-%s/usb2/%d" % (A, n) for n in (1, 3, 5)} | {"pci-%s/usb3/1" % B}, got.loose
+        _begin(rig, m)
+        _do(rig, "next()")
+        m.typec(0, "source")
+        m.plug("3-1", "Dongle", 12)
+        m.read()
+        _step(rig, "known")
+        assert rig.probe(WIZ + ".found.label") == "Left USB-C" and rig.probe(WIZ + ".found.added") is True
+        _do(rig, "skip()")
+        m.typec(0)
+        m.pull("3-1")
+        m.read()
+        _step(rig, "plug")
+        _do(rig, "finish()")
+        _do(rig, "save()")
+        m.plug("3-1", "Dongle", 12)
+        assert [(p["label"], p["deviceName"]) for p in m.read().all if p["connected"]] == [("Left USB-C", "Dongle")]
     finally:
         _back(rig)
 
@@ -654,7 +710,7 @@ def check_the_wizards_odd_cases(rig):
         m.pull("1-1", "2-3")
         m.read()
         _step(rig, "plug")
-        assert [(p["label"], p["position"], p["halfUnknown"]) for p in rig.probe(WIZ + ".placed")] == [("First", 0.3, False)]
+        assert [(p["label"], p["position"], p["missingHalf"]) for p in rig.probe(WIZ + ".placed")] == [("First", 0.3, "")]
         # a USB 2 half, then the USB 3 one put on the same spot
         m.plug("1-2", "Dongle", 12)
         m.read()
@@ -673,7 +729,7 @@ def check_the_wizards_odd_cases(rig):
         m.pull("2-1")
         m.read()
         _step(rig, "plug")
-        assert [(p["label"], p["halfUnknown"]) for p in rig.probe(WIZ + ".placed")] == [("First", False), ("Second", False)]
+        assert [(p["label"], p["missingHalf"]) for p in rig.probe(WIZ + ".placed")] == [("First", ""), ("Second", "")]
         # a port of the hub on the board
         m.plug("1-4.1", "Stick")
         m.read()

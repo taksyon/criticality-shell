@@ -50,6 +50,13 @@ QString speedWords(double mbps)
     return QStringLiteral("USB 3, %1 Gb/s").arg(mbps / 1000);
 }
 
+QString missingHalf(const SavedPort &p)
+{
+    if (p.usb2.isEmpty() && p.usb3.isEmpty())
+        return p.typec.isEmpty() ? QString() : QStringLiteral("both");
+    return p.usb2.isEmpty() ? QStringLiteral("usb2") : p.usb3.isEmpty() ? QStringLiteral("usb3") : QString();
+}
+
 QList<Spot> spotsFromFirmware(const QList<Told> &ports)
 {
     QList<Spot> out(ports.size());
@@ -281,6 +288,12 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped)
             // (built in by the kernel's word, on a port nothing is said of)
             && !(maybe(h) && h.occupied && h.fixed);
     };
+    const bool lacking = std::any_of(out.rows.begin(), out.rows.end(), [](const Row &r) {
+        const QString half = missingHalf(r.port);
+        return half == QLatin1String("usb2") || half == QLatin1String("both");
+    });
+    int loose2 = 0;
+    int loose3 = 0;
     QList<Socket> sockets;
     for (const Half &h : s.halves) {
         if (h.side != 2 || !counts(h))
@@ -290,6 +303,14 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped)
         const bool paired = peer && peer->side == 3 && peer->peer == h.id;
         if (paired && passed(peer->id))
             continue;
+        // Every port was gone round, and some showed only their USB 3 half (a
+        // USB 3 drive in a USB-C port does): this is most likely the other
+        // half of one of those, and no port more.
+        if (user.complete && !paired && lacking) {
+            if (external(h))
+                out.loose << Loose{h.id, QStringLiteral("usb2"), QStringLiteral("USB 2 connection %1").arg(++loose2), h.occupied, deviceOn(h)};
+            continue;
+        }
         sockets << Socket{&h, paired ? peer : nullptr};
     }
     for (const Half &h : s.halves) {
@@ -303,7 +324,7 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped)
             continue;
         if (user.complete && maybe(h))
             continue;
-        out.loose << Loose{h.id, QStringLiteral("usb3"), QStringLiteral("USB 3 connection %1").arg(out.loose.size() + 1), h.occupied, deviceOn(h)};
+        out.loose << Loose{h.id, QStringLiteral("usb3"), QStringLiteral("USB 3 connection %1").arg(++loose3), h.occupied, deviceOn(h)};
     }
 
     const qsizetype known = out.rows.size();

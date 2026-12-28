@@ -68,12 +68,11 @@ QHash<int, QByteArray> LaptopPorts::roleNames() const
             {PossibleRole, "possible"},
             {OrderKnownRole, "orderKnown"},
             {HintRole, "hint"},
-            {HalfUnknownRole, "halfUnknown"}};
+            {MissingHalfRole, "missingHalf"}};
 }
 
 QVariantMap LaptopPorts::asMap(const Row &r)
 {
-    const bool usb = !r.port.usb2.isEmpty() || !r.port.usb3.isEmpty();
     return {{QStringLiteral("id"), r.id},
             {QStringLiteral("label"), r.port.label},
             {QStringLiteral("type"), r.port.type},
@@ -89,7 +88,7 @@ QVariantMap LaptopPorts::asMap(const Row &r)
             {QStringLiteral("orderKnown"), r.orderKnown},
             {QStringLiteral("hint"), r.hint},
             // (what is on the half that isn't known won't show here)
-            {QStringLiteral("halfUnknown"), usb && (r.port.usb2.isEmpty() || r.port.usb3.isEmpty())}};
+            {QStringLiteral("missingHalf"), missingHalf(r.port)}};
 }
 
 QVariant LaptopPorts::data(const QModelIndex &index, int role) const
@@ -364,13 +363,15 @@ void LaptopPorts::setUserDir(const QString &d)
 
 void LaptopPorts::deafen()
 {
-    m_udevHeard.reset();
     m_routeHeard.reset();
-    if (m_monitor)
-        udev_monitor_unref(m_monitor);
+    for (int i = 0; i < 2; ++i) {
+        m_udevHeard[i].reset();
+        if (m_monitors[i])
+            udev_monitor_unref(m_monitors[i]);
+        m_monitors[i] = nullptr;
+    }
     if (m_udev)
         udev_unref(m_udev);
-    m_monitor = nullptr;
     m_udev = nullptr;
     if (m_route >= 0)
         ::close(m_route);
@@ -386,13 +387,15 @@ void LaptopPorts::listen()
     m_jacks->open();
 
     m_udev = udev_new();
-    m_monitor = m_udev ? udev_monitor_new_from_netlink(m_udev, "udev") : nullptr;
-    if (m_monitor) {
+    for (int i = 0; m_udev && i < 2; ++i) {
+        udev_monitor *monitor = m_monitors[i] = udev_monitor_new_from_netlink(m_udev, i == 0 ? "kernel" : "udev");
+        if (!monitor)
+            continue;
         for (const char *subsystem : {"usb", "typec", "drm", "power_supply", "mmc", "net", "sound", "thunderbolt"})
-            udev_monitor_filter_add_match_subsystem_devtype(m_monitor, subsystem, nullptr);
-        if (udev_monitor_enable_receiving(m_monitor) >= 0) {
-            m_udevHeard = std::make_unique<QSocketNotifier>(udev_monitor_get_fd(m_monitor), QSocketNotifier::Read);
-            connect(m_udevHeard.get(), &QSocketNotifier::activated, this, &LaptopPorts::udevSaid);
+            udev_monitor_filter_add_match_subsystem_devtype(monitor, subsystem, nullptr);
+        if (udev_monitor_enable_receiving(monitor) >= 0) {
+            m_udevHeard[i] = std::make_unique<QSocketNotifier>(udev_monitor_get_fd(monitor), QSocketNotifier::Read);
+            connect(m_udevHeard[i].get(), &QSocketNotifier::activated, this, [this, i] { udevSaid(i); });
         }
     }
 
@@ -412,15 +415,15 @@ void LaptopPorts::listen()
     }
 }
 
-void LaptopPorts::udevSaid()
+void LaptopPorts::udevSaid(int which)
 {
     bool any = false;
-    while (udev_device *d = udev_monitor_receive_device(m_monitor)) {
+    while (udev_device *d = udev_monitor_receive_device(m_monitors[which])) {
         any = true;
         const char *subsystem = udev_device_get_subsystem(d);
         const char *action = udev_device_get_action(d);
         // a sound card came or went (not a stream on one that is there)
-        if (subsystem && action && std::strcmp(subsystem, "sound") == 0 && std::strcmp(action, "change") != 0) {
+        if (which == 1 && subsystem && action && std::strcmp(subsystem, "sound") == 0 && std::strcmp(action, "change") != 0) {
             const char *name = udev_device_get_sysname(d);
             if (name && std::strncmp(name, "controlC", 8) == 0)
                 m_jacks->open();

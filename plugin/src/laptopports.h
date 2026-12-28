@@ -71,7 +71,7 @@ public:
         PossibleRole,
         OrderKnownRole,
         HintRole,
-        HalfUnknownRole,
+        MissingHalfRole,
     };
     Q_ENUM(Roles)
 
@@ -142,7 +142,7 @@ private:
     void show();
     void listen();
     void deafen();
-    void udevSaid();
+    void udevSaid(int which);
 
     bool m_running = false;
     QString m_root;
@@ -160,8 +160,11 @@ private:
     QTimer m_soon;
     std::unique_ptr<JackWatch> m_jacks;
     udev *m_udev = nullptr;
-    udev_monitor *m_monitor = nullptr;
-    std::unique_ptr<QSocketNotifier> m_udevHeard;
+    // the kernel's own events, which come at once, and udev's of the same,
+    // which come when its rules are done (up to a second later) and are what
+    // a sound card's permissions wait for
+    udev_monitor *m_monitors[2] = {nullptr, nullptr};
+    std::unique_ptr<QSocketNotifier> m_udevHeard[2];
     int m_route = -1;
     std::unique_ptr<QSocketNotifier> m_routeHeard;
 };

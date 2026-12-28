@@ -134,6 +134,10 @@ Singleton {
     function sure(p: var): string {
         return p.positionSource === "user" ? "Position confirmed by you" : p.positionSource === "shipped" ? "Position from the shell's layout for this model, not confirmed" : p.positionSource === "firmware" ? "Approximate, reported by firmware" + (p.orderKnown ? "" : "; the order of the ports beside it isn't known") : "Position unknown" + (p.hint ? `; the sound card's setup says ${p.hint}` : "");
     }
+    // what may not show in it yet, and what to try ("": all of it shows)
+    function lacks(p: var): string {
+        return p.missingHalf === "usb3" ? "USB 3 devices may not show as connected here until you also try a USB 3 drive or hub in this port." : p.missingHalf === "usb2" ? "A mouse, a dongle or another USB 2 device may not show by name here until you also try one in this port." : p.missingHalf === "both" ? "Only power or a screen has been seen here: USB devices may not show by name until you also try one in this port." : "";
+    }
     // what is in it
     function state(p: var): string {
         return p.connected ? [p.deviceName, p.speed].filter(s => s).join("  ·  ") : p.mapped ? "Empty" : "Placed by hand: no live state";

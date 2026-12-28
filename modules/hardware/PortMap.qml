@@ -265,7 +265,7 @@ Item {
             Txt {
                 width: parent.width
                 visible: root.map.unresolved.length > 0
-                text: "Unresolved: these belong to ports of this machine, but which ones can't be told" + (!root.map.laptop ? "" : root.map.calibrated ? " until a USB 3 drive or hub has been tried in each port" : " until you calibrate")
+                text: "Unresolved: these belong to ports of this machine, but which ones can't be told" + (!root.map.laptop ? "" : root.map.calibrated ? " until other devices have been tried in them: a round with a USB 2 dongle and one with a USB 3 drive finds them all" : " until you calibrate")
                 label: true
                 wrapMode: Text.Wrap
                 color: Colours.label

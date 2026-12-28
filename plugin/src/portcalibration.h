@@ -34,7 +34,7 @@ class PortCalibration : public QObject
     // at "start": what is still plugged in, by name
     Q_PROPERTY(QStringList stillPlugged READ stillPlugged NOTIFY changed)
     // at "place", "known" and "unplug": { name, speed, type, label, side,
-    // position, source, manual, halfUnknown, added, hint }; side "" where
+    // position, source, manual, missingHalf, added, hint }; side "" where
     // nothing suggests one
     Q_PROPERTY(QVariantMap found READ found NOTIFY changed)
     // the ports placed, as LaptopPorts' rows are, each with `fresh` (done

@@ -36,7 +36,7 @@ struct Row {
 // something the kernel has that can't be told to be, or be part of, a socket
 struct Loose {
     QString id;
-    QString kind; // "usb3" or "typec"
+    QString kind; // "usb2", "usb3" or "typec"
     QString what;
     bool connected = false;
     QString device;
@@ -70,6 +70,10 @@ bool onMachine(const Scan &s, const Half &h, const QStringList &internal);
 bool onDock(const Scan &s, const Half &h, const Layout &user);
 
 Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped);
+
+// which half of a USB port isn't known, so that what is on it won't show
+// here: "usb2", "usb3", "both", or "" (all known, or no USB port)
+QString missingHalf(const SavedPort &p);
 
 // what is on a port now: its state, by whichever of its ids are there
 void bringToLife(Row &r, const Scan &s);

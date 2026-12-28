@@ -661,7 +661,6 @@ void PortCalibration::cancel()
 
 QVariantMap PortCalibration::found() const
 {
-    const bool usb = !m_found.usb2.isEmpty() || !m_found.usb3.isEmpty();
     QVariantMap out{{QStringLiteral("name"), m_name},
                     {QStringLiteral("speed"), m_speed},
                     {QStringLiteral("type"), m_found.type},
@@ -671,7 +670,7 @@ QVariantMap PortCalibration::found() const
                     {QStringLiteral("source"), m_source},
                     {QStringLiteral("manual"), m_manual},
                     {QStringLiteral("added"), m_added},
-                    {QStringLiteral("halfUnknown"), usb && (m_found.usb2.isEmpty() || m_found.usb3.isEmpty())},
+                    {QStringLiteral("missingHalf"), missingHalf(m_found)},
                     {QStringLiteral("hint"), QString()}};
     if (m_step == QLatin1String("known") && m_known >= 0 && m_known < m_draft.size()) {
         const SavedPort &p = m_draft.at(m_known).port;
