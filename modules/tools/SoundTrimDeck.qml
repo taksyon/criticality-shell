@@ -159,6 +159,18 @@ Item {
     readonly property bool playing: canPlay && (player.item?.playing ?? false)
     // where it plays, in milliseconds of the sound closed up
     readonly property real at: canPlay ? shown(player.item?.position ?? 0) : 0
+    // The playhead, in milliseconds of the file. The player says where it
+    // is some ten times a second; between two of its reports the line goes
+    // on by the clock (`run`), at every frame of the screen.
+    property real head: 0
+    // its last report, and the milliseconds since
+    property real reported: 0
+    property real since: 0
+    // somebody can see it: the window is on a workspace on show, the
+    // screens are on and unlocked
+    readonly property bool seen: visible && Idle.watched && (QsWindow.window?.backingWindowVisible ?? false) && Journal.onView(Hypr.shellToplevel(QsWindow.window?.title ?? ""))
+    // (for the rig)
+    readonly property bool gliding: glide.running
     // why it can't play this file ("" while it can)
     readonly property string fault: canPlay ? player.item?.fault ?? "" : ""
     // the fade, in milliseconds, as the cut makes it
@@ -379,12 +391,40 @@ Item {
         // (faded in, it begins silent)
         player.item.volume = fade && fadeLength > 0 ? 0 : gain;
         player.item.play(from);
+        put(from);
     }
 
     // over a span, to where the sound goes on
     function skip(): void {
-        if (playing)
-            player.item.play(passed);
+        if (!playing)
+            return;
+        player.item.play(passed);
+        put(passed);
+    }
+
+    // the playhead at a place, at once: play started there, or jumped there
+    function put(ms: real): void {
+        head = ms;
+        reported = ms;
+        since = 0;
+    }
+
+    // The playhead `ms` milliseconds on. It runs at the sound's own pace
+    // and makes up a tenth of what it is off by at each frame, faster or
+    // slower but never backwards, so a report that comes early or late
+    // does not show as a jerk; only a seek moves it at once.
+    function run(ms: real): void {
+        // (a player that has gone quiet is waiting for the file: so does
+        // the line)
+        since = Math.min(400, since + ms);
+        const off = reported + since - head - ms;
+        let to = head + ms + (Math.abs(off) > 250 ? off : Math.max(-ms / 2, Math.min(ms / 2, off / 10)));
+        // the end, and a gap the player has yet to go over, hold it: the
+        // player is told a little after it has come to one
+        const wall = gaps.find(c => c[1] > passed && head <= c[0] && to > c[0]);
+        if (wall)
+            to = wall[0];
+        head = Math.min(to, playEnd);
     }
 
     // how far into the copy `ms` of the sound closed up is
@@ -588,6 +628,8 @@ Item {
                 return;
             // (in the file, as the gaps are)
             const pos = player.item.position;
+            root.reported = pos;
+            root.since = 0;
             // (only the end handle sends a loop round, once each time it
             // gets there: where a seek lands is never a reason to seek)
             if (pos >= root.playEnd) {
@@ -617,6 +659,17 @@ Item {
             if (root.loop && root.ready)
                 root.begin();
         }
+    }
+
+    // (it ticks only while there is a line to move and somebody sees it)
+    FrameAnimation {
+        id: glide
+
+        running: root.playing && root.seen
+        // (nothing moved it while it was not seen)
+        onRunningChanged: if (running)
+            root.put(player.item.position)
+        onTriggered: root.run(frameTime * 1000)
     }
 
     Loader {
@@ -842,10 +895,13 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     }
                 }
             }
-            // the playhead
+            // the playhead (between two pixels too: in a long sound it is
+            // a while on each)
             Rectangle {
+                objectName: "soundTrimHead"
                 visible: root.ready && root.playing
-                x: Math.round(strip.at(root.at)) - 1
+                antialiasing: true
+                x: strip.at(root.shown(root.head)) - 1
                 y: -Tokens.s(5)
                 width: 2
                 height: parent.height + Tokens.s(10)

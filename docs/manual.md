@@ -5250,7 +5250,9 @@ it, or outside the handles), or click and the nearer one comes there. The
 handle that is lit is the one the arrow keys move; Tab, or a click on
 START or END, lights the other. The readings give both ends, what is
 kept and the whole length. PLAY plays what is kept, from the start
-handle, with a playhead, and stops at the end handle.
+handle, and stops at the end handle. The playhead, the upright line that
+crosses the waveform with the sound, moves at every frame of the screen,
+so you can see what you hear.
 
 The upright slide to the right of the waveform is the volume: at the top
 the sound is at its own level, further down it is quieter, and at the

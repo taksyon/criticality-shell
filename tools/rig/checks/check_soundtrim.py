@@ -1016,6 +1016,69 @@ def check_play_goes_over_a_cut(rig):
     _errors(rig, mark)
 
 
+# The playhead's every place, [time, place] in ms, and the player's
+# reports, kept in an object of the check's own (made anew by each WATCH).
+WATCH = """(d => { const w = root.make("import QtQuick; QtObject { property var deck: null; property var places: []; property int reports: 0; readonly property Connections c: Connections { target: deck; function onHeadChanged(): void { places.push([Date.now(), deck.head]); } function onReportedChanged(): void { reports++; } } }"); w.deck = d; return true; })(%s)""" % DECK
+WATCHED = "root.made[root.made.length - 1]"
+
+
+def check_playhead_moves_at_every_frame(rig):
+    """While it plays the line across the waveform moves at every frame of
+    the screen, not at the player's reports alone: many small steps, never
+    back, as fast as the sound, and it stays with the player. Stopped, on
+    a deck nobody sees, or with nothing to play, nothing ticks."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        if not _deck(rig, "d.canPlay"):
+            raise Skip("no Qt Multimedia in the package: PLAY is not there")
+        assert _deck(rig, "d.gliding") is False, "it ticks before anything plays"
+        _click_in(rig, win)
+        assert rig.probe(WATCH) is True
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing")
+        assert _deck(rig, "d.gliding") is True, "it plays and the line does not run"
+        time.sleep(2.5)
+        steps, reports, head, at = rig.probe("(d => [%s.places, %s.reports, d.head, d.at])(%s)" % (WATCHED, WATCHED, DECK))
+        assert abs(head - at) < 200, "the line is at %d, the sound at %d" % (head, at)
+        # (the first half second, as the player gets going, left out)
+        steps = [s for s in steps if s[0] > steps[0][0] + 500]
+        took = steps[-1][0] - steps[0][0]
+        rate = len(steps) * 1000 / took
+        assert rate > 30 and len(steps) > reports * 2, "%d places in %d ms (%.0f a second), %d reports" % (len(steps), took, rate, reports)
+        moves = [b[1] - a[1] for a, b in zip(steps, steps[1:])]
+        assert min(moves) >= 0, "the line went back: %r" % min(moves)
+        assert abs(sum(moves) / took - 1) < 0.12, "the line went %.0f ms in %d ms" % (sum(moves), took)
+        # the line itself is where `head` says
+        off = _deck(rig, "(s => root.find(s, 'objectName', 'soundTrimHead').x + 1 - s.at(d.head))(root.find(d, 'objectName', 'soundTrimStrip'))")
+        assert abs(off) < 1, off
+        # nobody sees it: no tick, and it plays on
+        _deck(rig, "d.visible = false")
+        assert _deck(rig, "[d.playing, d.gliding]") == [True, False], "it ticks unseen"
+        _deck(rig, "d.visible = true")
+        assert _deck(rig, "[d.gliding, Math.abs(d.head - d.at) < 250]") == [True, True], "seen again, the line is not with the sound"
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is False, what="Space to stop it")
+        n = rig.probe(WATCHED + ".places.length")
+        time.sleep(0.5)
+        assert _deck(rig, "d.gliding") is False and rig.probe(WATCHED + ".places.length") == n, "it ticks after it stopped"
+        # over a marked span it does not run into it: held at its start,
+        # then on from its end
+        _deck(rig, "[d.cuts = [[1000, 2000]], d.setOut(3000)]")
+        rig.probe(WATCH)
+        _deck(rig, "d.toggle()")
+        time.sleep(1.8)
+        seen = [h for _, h in rig.probe(WATCHED + ".places")]
+        inside = [h for h in seen if 1040 < h < 1960]
+        assert not inside, "the line ran into the span: %r" % inside
+        assert max(seen) > 2100, "the line did not go on after the span: %r" % max(seen)
+        _deck(rig, "d.stop()")
+        return "%.0f places a second, %d reports in 2.5 s" % (rate, reports)
+    finally:
+        _shut(rig)
+    _errors(rig, mark)
+
+
 def _slide_point(rig, db):
     """Where on the screen the volume slide's cap is at `db`."""
     at = rig.probe("(s => { const p = s.mapToItem(null, s.width / 4, s.yOf(%g)); return [p.x, p.y]; })(root.find(%s, 'objectName', 'soundTrimLevel'))" % (db, PANE))
