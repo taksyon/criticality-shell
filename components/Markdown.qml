@@ -133,7 +133,8 @@ Column {
     // the parts are being told what is selected in them
     property bool telling: false
 
-    function wordsOf(i: int): TextEdit {
+    // (a part's TextEdit, or null)
+    function wordsOf(i: int): Item {
         return parts.itemAt(i)?.item?.lines ?? null;
     }
     function partOf(words: TextEdit): int {
