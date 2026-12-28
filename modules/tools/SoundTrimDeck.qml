@@ -12,8 +12,12 @@ import qs.components
 // with a handle at each end. What lies between the handles is kept; the
 // rest is dimmed and goes. Drag a handle, click to bring the nearer one
 // there, or move the one that is lit with the arrows. A drag between the
-// handles marks a span to cut out of what is kept (with Shift, one more);
-// the pieces either side are joined on save. PLAY plays what is kept,
+// handles marks a span to cut out of what is kept (with Shift, one more).
+// CUT takes the marked spans out and closes the sound up over them, a
+// seam where the sides meet, and what is marked after that is marked on
+// the shorter sound; UNDO and REDO go a cut at a time. The file is as it
+// was until it is saved, and spans still marked then are cut as well.
+// PLAY plays what is kept,
 // from the start handle, over the spans; with LOOP lit it goes round and
 // round, and follows the handles as they move, until stopped or unlit.
 // SAVE writes <name>-trim beside the file and asks before it replaces one
@@ -23,19 +27,35 @@ import qs.components
 // sound down, from its own level to silence; the waveform sinks with it.
 //
 // The waveform is read once, by ffprobe and ffmpeg in a process of their
-// own, as the peaks of some hundreds of slices of the sound, so a long
+// own, as the peaks of some thousands of slices of the sound, so a long
 // file never holds the shell up. The player is loaded by name
 // (SoundTrimPlayer.qml): without Qt Multimedia only PLAY is missing.
 //   Space play, stop · Tab the other handle · ←/→ move it a tenth of a
-//   second (Shift: a second) · C clear the spans · R reset · F fade ·
+//   second (Shift: a second) · Delete cut the marked spans out · C unmark
+//   them · Ctrl+Z, Ctrl+Shift+Z undo, redo a cut · R reset · F fade ·
 //   L loop · ↑/↓ the level · 0 its own level · Ctrl+S save · Escape stops playing, or the question
 Item {
     id: root
 
     property string file
-    // milliseconds
-    property real total: 0
-    // the loudest point of each slice, 0 to 1 of the loudest of all
+    // the file's own length, in milliseconds
+    property real fileLength: 0
+    // What CUT has taken out: [from, to] in milliseconds of the file, in
+    // order, none touching. The handles, the marks and the readings are all
+    // in the time of the sound closed up over these; only the player and
+    // the save go by the file's (inFile and shown go between the two).
+    property var taken: []
+    // the length of the sound closed up
+    readonly property real total: fileLength - taken.reduce((n, c) => n + c[1] - c[0], 0)
+    // where two sides meet, in the sound closed up
+    readonly property var seams: taken.map(c => shown(c[0])).filter(t => t > 0 && t < total)
+    // `taken` as it was before each cut, and after each one undone
+    property var undos: []
+    property var redos: []
+    // the handles and marks are being carried over to another `taken`
+    property bool retiming: false
+    // the loudest point of each slice of the file, 0 to 1 of the loudest
+    // of all
     property var peaks: []
     // why there is no waveform ("" while there is, or while it is read)
     property string note: ""
@@ -62,27 +82,62 @@ Item {
     // were drawn (in any order, over each other, past the handles)
     property var cuts: []
     // what of them is cut: inside the handles, in order, none touching
-    readonly property var spans: {
-        const s = cuts.map(c => [Math.max(inAt, Math.min(c[0], c[1])), Math.min(outAt, Math.max(c[0], c[1]))]).filter(c => c[1] - c[0] >= 1).sort((a, b) => a[0] - b[0]);
-        const out = [];
-        for (const c of s) {
-            const last = out[out.length - 1];
-            if (last && c[0] <= last[1])
-                last[1] = Math.max(last[1], c[1]);
-            else
-                out.push(c);
-        }
-        return out;
-    }
+    readonly property var spans: joined(cuts.map(c => [Math.max(inAt, Math.min(c[0], c[1])), Math.min(outAt, Math.max(c[0], c[1]))]))
     readonly property real cutLength: spans.reduce((n, c) => n + c[1] - c[0], 0)
     // what the copy will be, in milliseconds
     readonly property real keptLength: outAt - inAt - cutLength
-    // where playing ends: the end handle, or the start of a span up to it
-    readonly property real playEnd: spans.length && spans[spans.length - 1][1] >= outAt ? spans[spans.length - 1][0] : outAt
+    // the handles in the file
+    readonly property real fileIn: inFile(inAt, false)
+    readonly property real fileOut: inFile(outAt, true)
+    // the stretches of the file that stay: between the handles, less the
+    // spans marked and those taken out
+    readonly property var runs: {
+        const out = [];
+        const add = (a, b) => {
+            let from = inFile(a, false);
+            const to = inFile(b, true);
+            for (const c of taken)
+                if (c[0] > from && c[0] < to) {
+                    out.push([from, c[0]]);
+                    from = c[1];
+                }
+            if (to > from)
+                out.push([from, to]);
+        };
+        let at = inAt;
+        for (const c of spans) {
+            if (c[0] > at)
+                add(at, c[0]);
+            at = c[1];
+        }
+        if (outAt > at)
+            add(at, outAt);
+        return out;
+    }
+    // and what playing goes over: from the start handle to the first of
+    // them, and between them
+    readonly property var gaps: {
+        const out = [];
+        let from = fileIn;
+        for (const r of runs) {
+            if (r[0] > from)
+                out.push([from, r[0]]);
+            from = r[1];
+        }
+        return out;
+    }
+    // where playing ends, in the file: the end of the last of them
+    readonly property real playEnd: runs.length ? runs[runs.length - 1][1] : fileIn
+    // CUT can be pressed: something is marked, and enough is left
+    readonly property bool canCut: ready && spans.length > 0 && keptLength >= least && still
+    readonly property bool canUndo: ready && undos.length > 0 && still
+    readonly property bool canRedo: ready && redos.length > 0 && still
+    // (no cut under a mark being drawn, or a save being made)
+    readonly property bool still: !hand.pressed && !Instruments.soundTrimBusy
     // something to save: the ends cut, a span cut out, a fade, or the
     // level turned down, and enough left
-    readonly property bool changed: (trimmed || fade || level < 0 || spans.length > 0) && keptLength >= least
-    // the end of the last span skipped in this round of play: a seek that
+    readonly property bool changed: (trimmed || fade || level < 0 || spans.length > 0 || taken.length > 0) && keptLength >= least
+    // the end (in the file) of the last gap skipped in this round of play: a seek that
     // lands short of it, as one in a compressed file may, plays on rather
     // than seeking again
     property real passed: -1
@@ -102,8 +157,8 @@ Item {
     // (the player's item goes before its status says so, as it is let go)
     readonly property bool canPlay: player.status === Loader.Ready && player.item !== null
     readonly property bool playing: canPlay && (player.item?.playing ?? false)
-    // where it plays, in milliseconds
-    readonly property real at: canPlay ? player.item?.position ?? 0 : 0
+    // where it plays, in milliseconds of the sound closed up
+    readonly property real at: canPlay ? shown(player.item?.position ?? 0) : 0
     // why it can't play this file ("" while it can)
     readonly property string fault: canPlay ? player.item?.fault ?? "" : ""
     // the fade, in milliseconds, as the cut makes it
@@ -126,8 +181,117 @@ Item {
     // a start handle moved past the playhead takes a loop along. Only a
     // move does: a seek that lands a little short of the handle, as one
     // in a compressed file may, plays on from there
-    onInAtChanged: if (loop && playing && at < inAt)
+    onInAtChanged: if (loop && playing && !retiming && at < inAt)
         begin()
+
+    // spans in order, those that touch as one, and none under 1 ms
+    function joined(list: var): var {
+        const out = [];
+        for (const c of list.filter(c => c[1] - c[0] >= 1).sort((a, b) => a[0] - b[0])) {
+            const last = out[out.length - 1];
+            if (last && c[0] <= last[1])
+                last[1] = Math.max(last[1], c[1]);
+            else
+                out.push([c[0], c[1]]);
+        }
+        return out;
+    }
+
+    // `ms` of the file in the sound closed up: what was taken out has no
+    // length there
+    function shown(ms: real): real {
+        return taken.reduce((t, c) => t - Math.max(0, Math.min(ms, c[1]) - c[0]), ms);
+    }
+
+    // and the other way. A seam is two places in the file: the one after
+    // what was taken out there, or with `before` the one before it
+    function inFile(ms: real, before: bool): real {
+        let t = ms;
+        for (const c of taken) {
+            if (before ? t <= c[0] : t < c[0])
+                break;
+            t += c[1] - c[0];
+        }
+        return t;
+    }
+
+    // Another `taken`, the handles and marks staying where they are in the
+    // file. A handle at a seam goes to the outer side of what comes back
+    // there, so that one that was at an end is at that end again; what
+    // comes back is marked, as it was before it was cut.
+    function retime(next: var): void {
+        const a = inFile(inAt, true), b = inFile(outAt, false);
+        const marks = cuts.map(c => [inFile(Math.min(c[0], c[1]), false), inFile(Math.max(c[0], c[1]), true)]);
+        for (const c of taken) {
+            let from = c[0];
+            for (const n of next)
+                if (n[1] > from && n[0] < c[1]) {
+                    marks.push([from, n[0]]);
+                    from = n[1];
+                }
+            marks.push([from, c[1]]);
+        }
+        retiming = true;
+        taken = next;
+        inAt = shown(a);
+        outAt = shown(b);
+        // (a cut done again over the handles moved since)
+        if (outAt - inAt < least) {
+            inAt = 0;
+            outAt = total;
+        }
+        cuts = joined(marks.map(c => [shown(c[0]), shown(c[1])]));
+        retiming = false;
+    }
+
+    // CUT: the marked spans out of the sound, and its sides together
+    function cut(): void {
+        if (!canCut)
+            return;
+        const next = joined(taken.concat(spans.map(c => [inFile(c[0], false), inFile(c[1], true)])));
+        undos = undos.concat([taken]);
+        redos = [];
+        retime(next);
+    }
+
+    function undo(): void {
+        if (!canUndo)
+            return;
+        const next = undos[undos.length - 1];
+        redos = redos.concat([taken]);
+        undos = undos.slice(0, -1);
+        retime(next);
+    }
+
+    function redo(): void {
+        if (!canRedo)
+            return;
+        const next = redos[redos.length - 1];
+        undos = undos.concat([taken]);
+        redos = redos.slice(0, -1);
+        retime(next);
+    }
+
+    // the loudest point between two places of the sound closed up, of the
+    // slices either side of a seam and none taken out there
+    function loudest(a: real, b: real): real {
+        const slice = fileLength / peaks.length;
+        const to = inFile(b, true);
+        let from = inFile(a, false), v = 0;
+        const upTo = end => {
+            const first = Math.round(from / slice);
+            const last = Math.max(first + 1, Math.round(end / slice));
+            for (let j = first; j < last && j < peaks.length; j++)
+                v = Math.max(v, peaks[j]);
+        };
+        for (const c of taken)
+            if (c[0] > from && c[0] < to) {
+                upTo(c[0]);
+                from = c[1];
+            }
+        upTo(to);
+        return v;
+    }
 
     function setIn(ms: real): void {
         inAt = Math.max(0, Math.min(outAt - least, Math.round(ms)));
@@ -172,7 +336,13 @@ Item {
         player.item.volume = gain * (fade && f > 0 ? Math.max(0, Math.min(1, t / f, (keptLength - t) / f)) : 1);
     }
 
+    // (the cuts undone at once are one step back)
     function reset(): void {
+        if (taken.length) {
+            undos = undos.concat([taken]);
+            redos = [];
+            taken = [];
+        }
         inAt = 0;
         outAt = total;
         cuts = [];
@@ -200,11 +370,11 @@ Item {
     // from the end of a span cut from there. With everything kept cut
     // out there is nothing to play: it stops (a loop with it)
     function begin(): void {
-        const from = spans.length && spans[0][0] <= inAt ? spans[0][1] : inAt;
-        if (from >= playEnd) {
+        if (!runs.length) {
             stop();
             return;
         }
+        const from = runs[0][0];
         passed = from;
         // (faded in, it begins silent)
         player.item.volume = fade && fadeLength > 0 ? 0 : gain;
@@ -217,26 +387,17 @@ Item {
             player.item.play(passed);
     }
 
-    // how far into the copy `ms` of the file is
+    // how far into the copy `ms` of the sound closed up is
     function heard(ms: real): real {
         return spans.reduce((t, c) => t - Math.max(0, Math.min(ms, c[1]) - c[0]), ms - inAt);
     }
 
     // the stretches that stay, in seconds from the start handle, for the
-    // cut ([] with no span cut out)
+    // cut ([] with nothing cut out between the handles)
     function pieces(): var {
-        if (!spans.length)
+        if (runs.length === 1 && runs[0][0] === fileIn && runs[0][1] === fileOut)
             return [];
-        const out = [];
-        let from = inAt;
-        for (const c of spans) {
-            if (c[0] > from)
-                out.push([(from - inAt) / 1000, (c[0] - inAt) / 1000]);
-            from = c[1];
-        }
-        if (outAt > from)
-            out.push([(from - inAt) / 1000, (outAt - inAt) / 1000]);
-        return out;
+        return runs.map(r => [(r[0] - fileIn) / 1000, (r[1] - fileIn) / 1000]);
     }
 
     // a span drawn by a drag, added to the others (`more`) or in place of
@@ -265,7 +426,7 @@ Item {
         clash = "";
         asking = false;
         saved = "";
-        Instruments.cutSound(file, inAt / 1000, (outAt - inAt) / 1000, fade, mode, pieces(), gain);
+        Instruments.cutSound(file, fileIn / 1000, (fileOut - fileIn) / 1000, fade, mode, pieces(), gain);
     }
 
     // the file itself was cut: what is left of it is read and played, the
@@ -274,10 +435,11 @@ Item {
         fade = false;
         level = 0;
         held = "in";
-        total = 0;
+        fileLength = 0;
         peaks = [];
         note = "";
         cuts = [];
+        forget();
         inAt = 0;
         outAt = 0;
         if (canPlay)
@@ -285,11 +447,25 @@ Item {
         look();
     }
 
+    // no cuts, and none to undo: they were the last file's
+    function forget(): void {
+        taken = [];
+        undos = [];
+        redos = [];
+    }
+
     // the window's keys
     function key(event: var): void {
         const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
         if (k === Qt.Key_S && (event.modifiers & Qt.ControlModifier))
             save("ask");
+        else if (k === Qt.Key_Z && (event.modifiers & Qt.ControlModifier)) {
+            if (shift)
+                redo();
+            else
+                undo();
+        } else if (k === Qt.Key_Delete)
+            cut();
         else if (k === Qt.Key_Space)
             toggle();
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab)
@@ -345,7 +521,7 @@ Item {
         const p = lines.filter(l => l.startsWith(key)).map(l => l.slice(key.length)).map(v => v === "-inf" ? 0 : Math.pow(10, Number(v) / 20)).map(v => isFinite(v) ? v : 0);
         const most = p.reduce((a, b) => Math.max(a, b), 0);
         peaks = most > 0 ? p.map(v => v / most) : p;
-        total = Math.round(length * 1000);
+        fileLength = Math.round(length * 1000);
         inAt = 0;
         outAt = total;
     }
@@ -362,13 +538,15 @@ Item {
         if (!file)
             return;
         reader.left = 2;
-        reader.command = ["sh", "-c", reader.script, "sound-peaks", file, "800"];
+        // (more slices than the strip has bars: what is left after a few
+        // cuts is drawn as finely)
+        reader.command = ["sh", "-c", reader.script, "sound-peaks", file, "4000"];
         reader.running = true;
     }
 
     onFileChanged: {
         stop();
-        total = 0;
+        fileLength = 0;
         peaks = [];
         note = "";
         clash = "";
@@ -376,6 +554,7 @@ Item {
         saved = "";
         held = "in";
         cuts = [];
+        forget();
         level = 0;
         inAt = 0;
         outAt = 0;
@@ -407,9 +586,11 @@ Item {
         function onPositionChanged(): void {
             if (!root.playing)
                 return;
+            // (in the file, as the gaps are)
+            const pos = player.item.position;
             // (only the end handle sends a loop round, once each time it
             // gets there: where a seek lands is never a reason to seek)
-            if (root.at >= root.playEnd) {
+            if (pos >= root.playEnd) {
                 if (!root.loop)
                     root.stop();
                 else if (!root.rounding) {
@@ -421,9 +602,9 @@ Item {
                 return;
             }
             root.rounding = false;
-            // (each span once a round, so that a seek landing short of
+            // (each gap once a round, so that a seek landing short of
             // its end is not a reason to seek again)
-            const over = root.spans.find(c => root.at >= c[0] && root.at < c[1] && c[1] > root.passed);
+            const over = root.gaps.find(c => pos >= c[0] && pos < c[1] && c[1] > root.passed);
             if (over) {
                 root.passed = over[1];
                 Qt.callLater(root.skip);
@@ -531,17 +712,13 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 onPaint: {
                     const ctx = getContext("2d");
                     ctx.reset();
-                    const p = root.peaks;
-                    if (!p.length)
+                    if (!root.peaks.length || !(root.total > 0))
                         return;
                     const step = Tokens.s(3), bar = Math.max(1, step - 1);
                     const n = Math.max(1, Math.floor(width / step));
                     const mid = height / 2;
                     for (let i = 0; i < n; i++) {
-                        const a = Math.floor(i * p.length / n), b = Math.max(a + 1, Math.floor((i + 1) * p.length / n));
-                        let v = 0;
-                        for (let j = a; j < b && j < p.length; j++)
-                            v = Math.max(v, p[j]);
+                        const v = root.loudest(i * root.total / n, (i + 1) * root.total / n);
                         if (gain < 1) {
                             const own = Math.max(1, v * height);
                             ctx.fillStyle = under;
@@ -557,6 +734,12 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     target: root
 
                     function onPeaksChanged(): void {
+                        wave.requestPaint();
+                    }
+                    function onTotalChanged(): void {
+                        wave.requestPaint();
+                    }
+                    function onTakenChanged(): void {
                         wave.requestPaint();
                     }
                 }
@@ -595,7 +778,22 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 border.color: Colours.coolant
                 border.width: 2
             }
-            // the spans cut out: dimmed as what goes, and struck through
+            // the seams, where a cut has closed the sound up
+            Repeater {
+                model: root.ready ? root.seams : []
+
+                Rectangle {
+                    required property real modelData
+
+                    objectName: "soundTrimSeam"
+                    x: Math.round(strip.at(modelData))
+                    y: Tokens.s(1)
+                    width: 1
+                    height: parent.height - y * 2
+                    color: Colours.hazard
+                }
+            }
+            // the spans to cut out: dimmed as what goes, and struck through
             Repeater {
                 model: root.ready ? root.spans : []
 
@@ -655,6 +853,8 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
             }
 
             MouseArea {
+                id: hand
+
                 anchors.fill: parent
                 anchors.margins: -Tokens.s(6)
                 enabled: root.ready && !Instruments.soundTrimBusy
@@ -759,7 +959,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 spacing: Tokens.s(18)
 
                 Repeater {
-                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["CUT OUT", root.cutLength, "spans"], ["KEPT", root.keptLength, ""], ["OF", root.total, ""], ["LEVEL", root.levelText(), "level"], ["AT", root.at, "playing"]]
+                    model: [["START", root.inAt, "in"], ["END", root.outAt, "out"], ["MARKED", root.cutLength, "spans"], ["CUT OUT", root.fileLength - root.total, "taken"], ["KEPT", root.keptLength, ""], ["OF", root.total, ""], ["LEVEL", root.levelText(), "level"], ["AT", root.at, "playing"]]
 
                     Row {
                         id: reading
@@ -767,7 +967,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                         required property var modelData
                         readonly property string handle: modelData[2]
 
-                        visible: (handle !== "playing" || root.playing) && (handle !== "spans" || root.spans.length > 0)
+                        visible: (handle !== "playing" || root.playing) && (handle !== "spans" || root.spans.length > 0) && (handle !== "taken" || root.taken.length > 0)
                         spacing: Tokens.s(6)
 
                         Txt {
@@ -825,14 +1025,29 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                     onClicked: root.fade = !root.fade
                 }
                 Key {
-                    enabled: root.trimmed || root.cuts.length > 0 || root.level < 0
+                    enabled: root.trimmed || root.cuts.length > 0 || root.taken.length > 0 || root.level < 0
                     text: "RESET"
                     onClicked: root.reset()
                 }
                 Key {
-                    visible: root.spans.length > 0
-                    text: "CLEAR SPANS"
+                    enabled: root.canCut
+                    text: "CUT"
+                    onClicked: root.cut()
+                }
+                Key {
+                    enabled: root.spans.length > 0
+                    text: "UNMARK"
                     onClicked: root.cuts = []
+                }
+                Key {
+                    enabled: root.canUndo
+                    text: "UNDO"
+                    onClicked: root.undo()
+                }
+                Key {
+                    enabled: root.canRedo
+                    text: "REDO"
+                    onClicked: root.redo()
                 }
                 Key {
                     enabled: root.ready && root.changed && !Instruments.soundTrimBusy && !root.clash && !root.asking
@@ -888,7 +1103,7 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 wrapMode: Text.WordWrap
                 label: true
                 color: root.clash || root.asking ? Colours.hazard : root.saved ? Colours.coolant : Colours.engraving
-                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? " + (root.trimmed || root.cuts.length > 0 ? "WHAT IS CUT OFF" : "THE LEVEL IT HAS NOW") + " CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · DRAG BETWEEN THE HANDLES CUTS A SPAN OUT (SHIFT: ONE MORE) · C CLEARS · ↑ ↓ THE LEVEL · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
+                text: root.asking ? "SAVE OVER " + root.file.slice(root.file.lastIndexOf("/") + 1).toUpperCase() + " ITSELF? " + (root.trimmed || root.cuts.length > 0 || root.taken.length > 0 ? "WHAT IS CUT OFF" : "THE LEVEL IT HAS NOW") + " CAN'T BE GOT BACK" : root.clash ? root.clash.slice(root.clash.lastIndexOf("/") + 1).toUpperCase() + " IS THERE ALREADY · REPLACE IT, OR KEEP BOTH" : Instruments.soundTrimBusy && Instruments.soundCutSource !== root.file ? "STILL SAVING A CUT OF " + Instruments.soundCutSource.slice(Instruments.soundCutSource.lastIndexOf("/") + 1).toUpperCase() : root.saved ? "SAVED: " + root.saved.slice(root.saved.lastIndexOf("/") + 1).toUpperCase() : root.fault ? "CAN'T PLAY: " + root.fault.toUpperCase() : !root.canPlay && player.status === Loader.Error ? "PLAY NEEDS QT MULTIMEDIA (QT6-MULTIMEDIA, WITH ITS FFMPEG BACKEND)" : "TAB PICKS A HANDLE · ← → MOVE IT A TENTH (SHIFT: A SECOND) · DRAG BETWEEN THE HANDLES MARKS A SPAN (SHIFT: ONE MORE) · DELETE CUTS IT OUT · C UNMARKS · CTRL+Z UNDOES A CUT · ↑ ↓ THE LEVEL · SPACE PLAYS · L LOOPS · CTRL+S SAVES"
             }
         }
     }

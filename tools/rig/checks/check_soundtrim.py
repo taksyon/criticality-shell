@@ -744,7 +744,7 @@ def _near(spans, want, by=60):
 def check_spans_are_cut_out_on_save(rig):
     """A drag between the handles marks a span to cut out (struck through
     on the waveform), another drag puts one in its place, a Shift-drag
-    adds one, C clears them and a click on one takes it back. SAVE joins
+    adds one, C unmarks them and a click on one takes it back. SAVE joins
     what is left: the copy is as long as what is kept less the spans, and
     the quiet second, cut out, is not in it."""
     path = _tone(rig)
@@ -760,7 +760,7 @@ def check_spans_are_cut_out_on_save(rig):
         spans = "d.spans"
         _drag_strip(rig, 4000, 4500)
         rig.wait_for(lambda: _near(_deck(rig, spans), [[4000, 4500]]), 5, what="a span from 4 s to 4.5 s")
-        assert rig.spot("text", "CUT OUT", top=PANE), "no CUT OUT reading"
+        assert rig.spot("text", "MARKED", top=PANE), "no MARKED reading"
         # a plain drag puts its span in place of the others
         _drag_strip(rig, 1900, 3100)
         rig.wait_for(lambda: _near(_deck(rig, spans), [[1900, 3100]]), 5, what="the span in place of the first")
@@ -777,7 +777,7 @@ def check_spans_are_cut_out_on_save(rig):
         assert _deck(rig, "[d.inAt, d.outAt]") == [1000, 5500], "a drag or click on a span moved a handle"
         # C clears them all
         _click_in(rig, win)
-        rig.key_until("c", lambda: _deck(rig, spans) == [], what="C to clear the spans")
+        rig.key_until("c", lambda: _deck(rig, spans) == [], what="C to unmark the spans")
         _drag_strip(rig, 1900, 3100)
         rig.wait_for(lambda: len(_deck(rig, spans)) == 1, 5, what="a span again")
         _drag_strip(rig, 4000, 4500, shift=True)
@@ -861,6 +861,155 @@ def check_play_skips_the_spans(rig):
     finally:
         try:
             rig.probe("(d => { if (d) { d.loop = false; d.cuts = []; } })(%s)" % DECK)
+        except RigError:
+            pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def _stairs(rig):
+    """Six seconds of tone, each 6 dB under the one before, so that a
+    second says by its level which one of the file it is. Its path."""
+    path = os.path.join(_home(rig), "Music", "rig-stairs", "stairs.wav")
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        subprocess.run([_media_tool(rig, "ffmpeg"), "-v", "error", "-nostdin", "-y", "-f", "lavfi",
+                        "-i", "aevalsrc=0.8*pow(0.5\\,floor(t))*sin(2*PI*440*t):s=44100:d=%g" % LENGTH, path], check=True, timeout=30)
+    return path
+
+
+def _seconds(rig, path, top, step=0.5):
+    """Which second of the stairs each half second of `path` is."""
+    n = round(_length(rig, path) / step)
+    return [round((top - _peak(rig, path, i * step + 0.1, step - 0.2)) / 6.02) for i in range(n)]
+
+
+def check_cut_closes_the_sound_up(rig):
+    """CUT (the key, or Delete) takes the marked span out and closes the
+    sound up, with a seam there and the clock and the waveform shorter;
+    the file is not touched. Marks made after it, one over the seam too,
+    are cut out of the right places of the file, which the copy shows.
+    Ctrl+Z and Ctrl+Shift+Z go a cut at a time, the marks back with it,
+    and RESET is one step that can be undone. CUT is dark with nothing
+    marked, and with too little left."""
+    path = _stairs(rig)
+    _clear(path)
+    out = os.path.splitext(path)[0] + "-trim.wav"
+    before = _sum(path)
+    top = _peak(rig, path, 0, 0.9)
+    _shut(rig)
+    mark = rig.mark()
+    enabled = "root.find(%s, 'text', '%%s')?.enabled" % PANE
+    try:
+        win = _open_on(rig, path)
+        _click_in(rig, win)
+        whole = _deck(rig, "d.total")
+        assert abs(whole - 6000) < 50, whole
+        assert [rig.probe(enabled % k) for k in ("CUT", "UNMARK", "UNDO", "REDO")] == [False] * 4
+        _drag_strip(rig, 1000, 2000)
+        rig.wait_for(lambda: _near(_deck(rig, "d.spans"), [[1000, 2000]]), 5, what="a span over the second second")
+        # (to the millisecond from here on)
+        _deck(rig, "d.cuts = [[1000, 2000]]")
+        _press(rig, "CUT", lambda: _deck(rig, "d.taken") == [[1000, 2000]], "the span cut out")
+        assert _deck(rig, "[d.total, d.inAt, d.outAt, d.spans.length, d.keptLength]") == [whole - 1000, 0, whole - 1000, 0, whole - 1000]
+        assert _deck(rig, "d.seams") == [1000]
+        assert rig.probe("root.find(%s, 'objectName', 'soundTrimSeam')?.visible" % PANE) is True, "no seam drawn"
+        assert rig.spot("text", "00:01.0", top=PANE), "CUT OUT does not read 00:01.0"
+        assert _deck(rig, "[d.shown(1500), d.shown(3000), d.inFile(1000, false), d.inFile(1000, true), d.inFile(2500, false)]") == [1000, 2000, 2000, 1000, 3500]
+        # what is drawn either side of the seam: the first second and the
+        # third, a quarter as loud
+        assert _deck(rig, "[d.loudest(600, 990) > 0.9, Math.abs(d.loudest(1010, 1900) - 0.25) < 0.03]") == [True, True]
+        # drawn on the shorter sound, 2 s to 3 s is the file's fourth second
+        _drag_strip(rig, 2000, 3000)
+        rig.wait_for(lambda: _near(_deck(rig, "d.spans"), [[2000, 3000]]), 5, what="a span on the shorter sound")
+        _deck(rig, "d.cuts = [[2000, 3000]]")
+        _click_in(rig, win)
+        rig.key_until("Delete", lambda: _deck(rig, "d.taken") == [[1000, 2000], [3000, 4000]], what="Delete to cut it out")
+        # and one over the first seam, which is half a second either side
+        _deck(rig, "d.cuts = [[500, 1500]]")
+        rig.shot("soundtrim-cut-marked")
+        rig.key_until("Delete", lambda: _deck(rig, "d.taken") == [[500, 2500], [3000, 4000]], what="the third cut, over the seam")
+        assert _deck(rig, "[d.total, d.seams]") == [whole - 3000, [500, 1000]]
+        rig.shot("soundtrim-cut")
+        assert _sum(path) == before, "a cut changed the file"
+        assert not os.path.exists(out), "a cut wrote a file"
+        # SAVE, with one more span only marked: that is cut as well
+        _deck(rig, "d.cuts = [[2500, 3000]]")
+        rig.key_until("ctrl+s", lambda: os.path.exists(out), timeout=10, what="the copy written")
+        rig.wait_for(lambda: _deck(rig, "d.saved") == out, 10, what="the deck to say it is saved")
+        assert abs(_length(rig, out) - 2.5) < 0.05, _length(rig, out)
+        assert _seconds(rig, out, top) == [0, 2, 4, 4, 5], "the copy is made of the seconds %r" % _seconds(rig, out, top)
+        assert _sum(path) == before, "SAVE changed the file"
+        # a cut at a time back, what it took marked again, and forward
+        _deck(rig, "d.cuts = []")
+        rig.key_until("ctrl+z", lambda: _deck(rig, "d.taken") == [[1000, 2000], [3000, 4000]], what="Ctrl+Z to undo a cut")
+        assert _deck(rig, "[d.spans, d.outAt === d.total]") == [[[500, 1500]], True], _deck(rig, "d.spans")
+        rig.key_until("ctrl+shift+z", lambda: _deck(rig, "d.taken") == [[500, 2500], [3000, 4000]], what="Ctrl+Shift+Z to do it again")
+        assert _deck(rig, "d.spans") == []
+        for want in ([[1000, 2000], [3000, 4000]], [[1000, 2000]], []):
+            n = len(_deck(rig, "d.undos"))
+            _press(rig, "UNDO", lambda: len(_deck(rig, "d.undos")) == n - 1, "UNDO to go a step back")
+            assert _deck(rig, "d.taken") == want, _deck(rig, "d.taken")
+        assert rig.probe(enabled % "UNDO") is False, "UNDO lit with nothing to undo"
+        assert _deck(rig, "[d.total, d.outAt]") == [whole, whole]
+        _press(rig, "REDO", lambda: _deck(rig, "d.taken") == [[1000, 2000]], "REDO")
+        # RESET brings everything back, and is a step itself
+        _press(rig, "RESET", lambda: _deck(rig, "d.taken") == [], "RESET")
+        assert _deck(rig, "[d.total, d.inAt, d.outAt, d.spans.length]") == [whole, 0, whole, 0]
+        _press(rig, "UNDO", lambda: _deck(rig, "d.taken") == [[1000, 2000]], "UNDO of RESET")
+        # an end cut off with the handle on it is at the end again after
+        # it is undone; and nearly everything can't be cut out
+        _deck(rig, "d.cuts = [[4000, 5000]]")
+        rig.key_until("Delete", lambda: _deck(rig, "[d.total, d.outAt, d.seams]") == [whole - 2000, whole - 2000, [1000]], what="the end cut off")
+        rig.key_until("ctrl+z", lambda: _deck(rig, "[d.total, d.outAt]") == [whole - 1000, whole - 1000], what="the end back")
+        _deck(rig, "d.cuts = [[0, d.total - 50]]")
+        assert rig.probe(enabled % "CUT") is False, "CUT lit with 50 ms left"
+    finally:
+        _shut(rig)
+        _clear(path)
+    _errors(rig, mark)
+
+
+def check_play_goes_over_a_cut(rig):
+    """PLAY on a sound with a stretch cut out goes over it, and its clock
+    is the shorter sound's: no jump in it, and it stops at its end. LOOP
+    goes round the shorter sound, and a cut made while it plays does not
+    stop it or send it back."""
+    path = _tone(rig)
+    _shut(rig)
+    mark = rig.mark()
+    try:
+        win = _open_on(rig, path)
+        if not _deck(rig, "d.canPlay"):
+            raise Skip("no Qt Multimedia in the package: PLAY is not there")
+        _deck(rig, "[d.cuts = [[1000, 4000]], d.cut(), d.setIn(500), d.setOut(1800)]")
+        assert _deck(rig, "[d.inAt, d.outAt, d.fileIn, d.fileOut]") == [500, 1800, 500, 4800]
+        media = MEDIA + "?.position"
+        _click_in(rig, win)
+        rig.key_until("space", lambda: _deck(rig, "d.playing") is True, what="it playing")
+        seen, where = [], []
+        end = time.monotonic() + 2.2
+        while time.monotonic() < end:
+            on, at, pos = rig.probe("(d => [d.playing, d.at, %s])(%s)" % (media, DECK))
+            seen.append([on, at])
+            if on:
+                where.append(pos)
+        assert not [p for p in where if 1200 <= p <= 3900], "it played what was cut out: %r" % where
+        assert min(where) < 1000 and max(where) > 4000, "it did not play both sides: %r" % where
+        assert not _wraps(seen) and max(at for _, at in seen) <= 2300, "its clock is not the shorter sound's: %r" % seen
+        assert seen[-1][0] is False, "it did not stop at the end handle: %r" % seen
+        # round and round, and a cut under it
+        _deck(rig, "[d.loop = true, d.toggle()]")
+        seen = _positions(rig, 3.5)
+        assert all(p for p, _ in seen) and _wraps(seen) >= 1, "it did not go round: %r" % seen
+        _deck(rig, "[d.cuts = [[600, 700]], d.cut()]")
+        assert _deck(rig, "[d.taken.length, d.outAt]") == [2, 1700]
+        seen = _positions(rig, 2.5)
+        assert all(p for p, _ in seen) and _wraps(seen) >= 1, "a cut stopped the loop: %r" % seen
+        assert all(400 <= at <= 2200 for _, at in seen), "it strayed after the cut: %r" % seen
+    finally:
+        try:
+            rig.probe("(d => { if (d) { d.loop = false; d.stop(); } })(%s)" % DECK)
         except RigError:
             pass
         _shut(rig)

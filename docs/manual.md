@@ -5263,17 +5263,31 @@ write the sound at that level, as finely as the file can hold. It only
 turns a sound down: left at the top, the sound is written as it is.
 
 To take something out of the middle as well, drag across it between the
-handles: the span is dimmed and struck through in amber, and is cut out
-when you save. A plain drag marks a span in place of the ones there
-were; hold Shift as you drag to add one more. A click on a span takes it
-back, C or CLEAR SPANS takes them all back, and R (RESET) takes them back
-with the handles. CUT OUT reads how much the spans take, and KEPT what
-is left. PLAY goes over the spans, as the copy will, and LOOP skips them
-every round. On save the pieces either side of each span are joined end
+handles: the span is marked, dimmed and struck through in amber. A plain
+drag marks a span in place of the ones there
+were; hold Shift as you drag to add one more. A click on a span takes its
+mark off, C or UNMARK takes them all off, and MARKED reads how much they
+come to. PLAY goes over the marked spans, and LOOP skips them every round.
+
+CUT (or Delete) takes the marked spans out of the waveform and pulls the
+two sides together, with a thin amber seam where they meet. Everything
+then goes by the shorter sound: the clock, the handles, PLAY and LOOP, and
+the next span you mark, so you can cut again and again. CUT OUT reads how
+much has gone, KEPT what is left. UNDO (Ctrl+Z) puts the last cut back, its
+span marked as it was, and REDO (Ctrl+Shift+Z) cuts it again, one step
+for each cut. R (RESET) puts everything back at once, and that can be
+undone too. None of this touches the file: only SAVE writes a copy, and
+only SAVE OVER writes the file. Spans still marked when you save are cut
+out as well, so CUT is there to see and hear the result first, not a step
+you must take. CUT is dark while nothing is marked, or when less than a
+tenth of a second would be left. Opening another file forgets the cuts.
+
+On save the pieces either side of each cut are joined end
 to end, with no crossfade, so the copy is exactly as long as KEPT says;
 each side of a join fades over 5 ms, too short to hear as a gap, so that
-the join does not click. There is no undo for the spans: a click on one
-takes back just that one. With LOOP lit it goes round instead: back to the start handle
+the join does not click.
+
+With LOOP lit PLAY goes round instead of stopping: back to the start handle
 each time it reaches the end one, until you stop it. Move a handle while
 it loops (drag it, or the arrows) and the loop follows; drag the start
 handle past the playhead and it starts again from there. Put LOOP out
@@ -5288,8 +5302,11 @@ while it plays and it plays on to the end handle and stops.
 | F | FADE on or off |
 | ↑ ↓ | the volume up, down by a decibel (three where it is faint; with Shift, six) |
 | 0 | the volume back at the sound's own level |
-| C | take back every span marked to cut out |
-| R | both handles back to the ends, no spans, and the sound's own level |
+| Delete | CUT: take the marked spans out and close the sound up |
+| C | UNMARK: take the mark off every span |
+| Ctrl+Z | UNDO the last cut |
+| Ctrl+Shift+Z | REDO it |
+| R | everything cut out back, both handles to the ends, no marks, and the sound's own level |
 | Ctrl+S | SAVE |
 | Escape | stop playing, or put the question away |
 
