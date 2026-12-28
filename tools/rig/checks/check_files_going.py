@@ -1,7 +1,8 @@
 # tools/rig/checks/check_files_going.py
 """Going back and forward in the file manager: the two arrow keys at the
 head of a directory (none for up: the crumbs and Backspace do that), and
-two fingers across the touchpad, one step a swipe."""
+two fingers across the touchpad, one step a swipe; and Tab in the path typed
+there."""
 
 import json
 import os
@@ -80,6 +81,23 @@ def check_arrows_go_back_and_forward(rig):
         rig.settle(0.3)
         rig.key("BackSpace")
         rig.wait_probe(HERE + ".path", d + "/deep", 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("files", "close")
+
+
+def check_tab_completes_the_path_typed(rig):
+    """Ctrl+L and a path: Tab puts in the folders that begin with what is
+    typed, one after another, and Enter goes to the one that is there."""
+    mark = rig.mark()
+    d = _open(rig)
+    try:
+        for name in ("tab-one", "tab-two"):
+            os.makedirs(os.path.join(d, name), exist_ok=True)
+        # (in one run: between two the window has no keyboard, and the field
+        # goes as it loses the focus)
+        rig._wtype(["-M", "ctrl", "-s", "25", "-k", "l", "-s", "25", "-m", "ctrl", "-s", "300", "-d", "30", "~/going/ta", "-k", "Tab", "-s", "800", "-k", "Tab", "-s", "300", "-k", "Return"])
+        rig.wait_probe(HERE + ".path", d + "/tab-two", 5)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("files", "close")

@@ -1,7 +1,7 @@
 # tools/rig/checks/check_editor_tree.py
 """The editor's file tree (modules/editor/FileTree.qml): the key at its head
 that collapses every open folder at once, its menu, its scrolling
-sideways, and the size of its names."""
+sideways, the size of its names, and the path typed at its head."""
 
 import json
 import os
@@ -344,4 +344,60 @@ def check_the_names_have_a_size_of_their_own(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.write_config({"editor": {"treeFontSize": 12}})
+        rig.ipc("editor", "close")
+
+
+FIELD = "root.find(%s, 'objectName', 'treePath')" % TREE
+
+
+def _typing(rig, *args):
+    """Keys in one run, under way: between two runs the window has no
+    keyboard, and the field goes as it loses the focus."""
+    run = threading.Thread(target=rig._wtype, args=(["-d", "30"] + list(args),))
+    run.start()
+    return run
+
+
+def check_the_folders_name_is_typed_over(rig):
+    """A click on the folder's name at the head makes it a field with the
+    whole path picked: Tab completes a folder, Enter goes there, Escape leaves
+    it as it was, and a folder that isn't there stays in the field, said."""
+    mark = rig.mark()
+    try:
+        proj, _ = _open_long(rig)
+
+        def click_name():
+            _click(rig, rig.spot("objectName", "treeRoot", top=TREE))
+            rig.wait_probe(FIELD + "?.selectedText ?? ''", rig.probe("Procedures.tilde(Procedures.root)"), 3)
+
+        click_name()
+        assert rig.probe(FIELD + ".text") == "~/side"
+        run = _typing(rig, "~/side/al", "-s", "100", "-k", "Tab", "-s", "2000", "-k", "Return")
+        try:
+            rig.wait_probe(FIELD + "?.text ?? ''", proj + "/alpha", 5)
+        finally:
+            run.join()
+        rig.wait_probe("Procedures.root", proj + "/alpha", 5)
+        rig.wait_for(lambda: _names(rig) == ["inner"], 5, what="alpha's rows")
+        assert rig.probe(FIELD) is None, "the field stayed"
+
+        # up and beside, from the folder it is on
+        click_name()
+        _typing(rig, "../box", "-k", "Return").join()
+        rig.wait_probe("Procedures.root", proj + "/box", 5)
+
+        click_name()
+        run = _typing(rig, "/nowhere/at/all", "-k", "Return", "-s", "1500", "-k", "Escape", "-s", "1200")
+        try:
+            rig.wait_probe("root.find(%s, 'objectName', 'treePathFault') !== null" % TREE, True, 5)
+            assert rig.probe(FIELD + ".text") == "/nowhere/at/all"
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("tree-path")
+            rig.wait_probe(FIELD + " === null", True, 5)
+            assert rig.probe(TREE + ".listFocus") is True, "Escape did not give the tree the keys"
+        finally:
+            run.join()
+        assert rig.probe("Procedures.root") == proj + "/box", "a folder that isn't there became the root"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
         rig.ipc("editor", "close")

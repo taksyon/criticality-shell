@@ -86,48 +86,10 @@ Item {
     }
     // Tab in the typed path: the folders that begin with what is typed,
     // one after another
-    property var tabList: []
-    property int tabAt: -1
-    property string tabDir: ""
-    property bool tabWaiting: false
-    function complete(): void {
-        const t = pathField.text.replace(/^~(?=\/|$)/, Files.home);
-        if (tabAt >= 0 && tabList.length > 0 && t === (tabDir === "/" ? "" : tabDir) + "/" + tabList[tabAt]) {
-            tabAt = (tabAt + 1) % tabList.length;
-            pathField.text = (tabDir === "/" ? "" : tabDir) + "/" + tabList[tabAt];
-            return;
-        }
-        const cut = t.lastIndexOf("/");
-        if (cut < 0)
-            return;
-        tabDir = t.slice(0, cut) || "/";
-        tabAt = -1;
-        tabWaiting = true;
-        completer.prefix = t.slice(cut + 1);
-        if (completer.path === tabDir) {
-            if (completer.status === "ready" && !completer.working)
-                completer.offer();
-        } else
-            completer.path = tabDir;
-    }
-    DirModel {
+    PathCompleter {
         id: completer
 
-        property string prefix: ""
-
-        showHidden: true
-        function offer(): void {
-            if (!root.tabWaiting)
-                return;
-            root.tabWaiting = false;
-            root.tabList = completions(prefix, true);
-            if (root.tabList.length === 0)
-                return;
-            root.tabAt = 0;
-            pathField.text = (root.tabDir === "/" ? "" : root.tabDir) + "/" + root.tabList[0];
-        }
-        onRevisionChanged: if (status === "ready")
-            offer()
+        field: pathField
     }
 
     // ---- the keys -----------------------------------------------------------
@@ -313,11 +275,11 @@ Item {
         }
         onTextEdited: {
             root.pathFault = "";
-            root.tabAt = -1;
+            completer.reset();
         }
         Keys.onReturnPressed: root.submit(text)
         Keys.onEnterPressed: root.submit(text)
-        Keys.onTabPressed: root.complete()
+        Keys.onTabPressed: completer.next()
         Keys.onDownPressed: {
             root.typing = false;
             root.pane.focusView();

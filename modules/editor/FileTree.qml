@@ -5,9 +5,11 @@ import QtQuick
 import QtQuick.Templates as T
 import Quickshell
 import Qt.labs.folderlistmodel
+import Criticality
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.files
 import qs.modules.settings
 import "VimKeys.js" as VimKeys
 
@@ -26,7 +28,8 @@ import "VimKeys.js" as VimKeys
 // A click puts the keys' row (the cyan frame) on a row; a double click, or
 // a click with editor.treeSingleClick, opens a file or opens and shuts a
 // folder, and a click on a folder's chevron does that either way. The keys
-// at the head's right shut every folder at once and go up a folder. A right
+// at the head's right shut every folder at once and go up a folder, and a
+// click on the folder's name there types another (Ctrl+L). A right
 // click, the Menu key or Shift+F10 opens the menu (TreeMenu.qml). Names
 // longer than the tree is wide are cut off at its edge, and it scrolls
 // sideways to them: two fingers, a wheel with Shift, or the bar under it.
@@ -734,10 +737,7 @@ FocusScope {
             showHidden = !showHidden;
             Sounds.play("tick");
         } else if (ctrl && !shift && k === Qt.Key_L) {
-            pathField.text = root;
-            pathField.visible = true;
-            pathField.forceActiveFocus();
-            pathField.selectAll();
+            typePath();
         } else if (k === Qt.Key_Escape && Object.keys(chosen).length > 0)
             chosen = {};
         else
@@ -746,9 +746,35 @@ FocusScope {
     }
 
     // ---- the head: the folder's name, up a level ---------------------------
+    // the name a field, with the whole path in it to type over
+    function typePath(): void {
+        pathField.fault = "";
+        completer.reset();
+        pathField.text = Procedures.tilde(root);
+        pathField.visible = true;
+        pathField.forceActiveFocus();
+        pathField.selectAll();
+    }
+    // a path as typed: ~, from the project folder without a / before it, and
+    // its . and .. gone through
+    function typed(text: string): string {
+        let p = Procedures.expand(text);
+        if (!p.startsWith("/"))
+            p = (root === "/" ? "" : root) + "/" + p;
+        const out = [];
+        for (const part of p.split("/")) {
+            if (part === "..")
+                out.pop();
+            else if (part !== "" && part !== ".")
+                out.push(part);
+        }
+        return "/" + out.join("/");
+    }
     Item {
         id: head
 
+        // (what is under the path typed lies over the rows)
+        z: 1
         width: parent.width
         height: Math.max(Tokens.t(30), rootName.implicitHeight + Tokens.t(8))
 
@@ -778,42 +804,111 @@ FocusScope {
             color: Colours.bright
         }
         MouseArea {
-            anchors.fill: rootName
+            id: rootHit
+
+            objectName: "treeRoot"
+            anchors.left: parent.left
+            anchors.right: foldKey.left
+            height: parent.height
             visible: rootName.visible
-            onDoubleClicked: {
-                pathField.text = tree.root;
-                pathField.visible = true;
-                pathField.forceActiveFocus();
-                pathField.selectAll();
+            hoverEnabled: true
+            cursorShape: Qt.IBeamCursor
+            onClicked: {
+                Sounds.play("tick");
+                tree.typePath();
+            }
+
+            SetTip {
+                // (outside the zoom, as the menus: EditorPane)
+                scale: Zoom.factor("editor")
+                transformOrigin: Item.TopLeft
+                want: rootHit.containsMouse
+                text: Procedures.tilde(tree.root) + "\nClick to type another folder (Ctrl+L)"
             }
         }
+        // (over the keys beside it: a path is long, and the tree narrow)
         SetField {
             id: pathField
 
+            // why the path typed will not do
+            property string fault: ""
+
             objectName: "treePath"
             visible: false
+            z: 1
             anchors.left: rootGlyph.right
             anchors.leftMargin: Tokens.t(6)
-            anchors.right: foldKey.left
-            anchors.rightMargin: Tokens.t(6)
+            anchors.right: parent.right
+            anchors.rightMargin: Tokens.t(4)
             anchors.verticalCenter: parent.verticalCenter
             scratch: true
-            hint: "A folder"
+            hint: "A folder · Tab completes"
             function go(): void {
-                const p = Procedures.expand(text);
-                visible = false;
-                if (p)
+                if (text.trim() === "") {
+                    leave();
+                    return;
+                }
+                const p = tree.typed(text);
+                // one that isn't there stays in the field, to be put right
+                if (!CodeFiles.probe(p).exists) {
+                    fault = "No such folder";
+                    return;
+                }
+                leave();
+                if (p !== tree.root)
                     Procedures.open(p, -1, 0);
+            }
+            function leave(): void {
+                visible = false;
                 tree.focusView();
             }
 
             onActiveFocusChanged: if (!activeFocus)
                 visible = false
+            onTextEdited: {
+                fault = "";
+                completer.reset();
+            }
             Keys.onReturnPressed: go()
             Keys.onEnterPressed: go()
-            Keys.onEscapePressed: {
-                visible = false;
-                tree.focusView();
+            Keys.onTabPressed: {
+                fault = "";
+                completer.next();
+            }
+            Keys.onEscapePressed: leave()
+
+            PathCompleter {
+                id: completer
+
+                field: pathField
+            }
+            Rectangle {
+                visible: pathField.fault !== ""
+                anchors.fill: parent
+                color: "transparent"
+                border.width: 1
+                border.color: Colours.accent
+            }
+        }
+        // (over the rows)
+        Rectangle {
+            objectName: "treePathFault"
+            visible: pathField.visible && pathField.fault !== ""
+            x: pathField.x
+            y: head.height
+            width: faultText.implicitWidth + Tokens.t(16)
+            height: faultText.implicitHeight + Tokens.t(8)
+            color: Colours.crust
+            border.width: 1
+            border.color: Colours.accent
+
+            Txt {
+                id: faultText
+
+                anchors.centerIn: parent
+                text: pathField.fault
+                color: Colours.accent
+                font.pixelSize: Tokens.font.tiny
             }
         }
         // the vim keys' /: a name to find, found as it is typed

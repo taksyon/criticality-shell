@@ -4641,7 +4641,11 @@ arrows, Home, End and the page keys move; Right and Left
 open and close folders; Enter opens; F2 renames; Ctrl+N a new file and
 Ctrl+Shift+N a new folder; Delete trashes and Shift+Delete deletes for good
 (held); Ctrl+C/X/V copy and move as in Fuel handling and Ctrl+Shift+C
-copies the path; Ctrl+H shows dot files; Ctrl+L types a path to go to. Drag
+copies the path; Ctrl+H shows dot files. Click the folder's name at the head
+(or Ctrl+L) and it is a field with its path, to type another over: Tab puts in
+the folders that begin with what is typed, one after another, Enter goes there
+and Escape leaves it. `~` works, and a path with no `/` before it starts from
+the folder shown; one that isn't there stays in the field, marked. Drag
 files onto a folder to copy them (Shift to move), as in Fuel handling. A tab follows its file when the tree (or Fuel handling) renames
 or moves it, and is marked gone when it is trashed or deleted.
 
