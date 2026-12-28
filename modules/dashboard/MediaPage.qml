@@ -15,8 +15,8 @@ import qs.components
 // supply reel to the take-up reel past the head as it plays, so how much
 // tape is on each reel is how far through it you are. VU meters and a
 // spectrum on the head read what's actually coming out of the speakers
-// (AudioMeter, only while this page is up). Hardware transport keys
-// underneath; SOURCE brings up the source selector over the reels: every
+// (AudioMeter, only while this page is up). The output's volume and
+// hardware transport keys underneath; SOURCE brings up the source selector over the reels: every
 // player, and the music apps that aren't running (picked, one starts and
 // takes the deck once it is up). The chevrons beside it step through the
 // players.
@@ -679,6 +679,30 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Players.lengthText
                         label: true
+                    }
+                }
+
+                // how loud: the output's own level, as the volume keys and
+                // the control panel move it, with mute on its icon
+                LevelRow {
+                    objectName: "deckVolume"
+                    room: right.width
+                    enabled: Audio.ready
+                    opacity: enabled ? 1 : 0.4
+                    icon: Audio.volumeIcon(Audio.volume, Audio.muted)
+                    iconColour: Audio.muted ? Colours.accent : Colours.label
+                    keyed: true
+                    reading: Audio.ready ? Math.round(Audio.volume * 100) + "%" : "—"
+                    widest: "100%"
+                    // it runs to 150%, the last third in amber
+                    value: Audio.volume / 1.5
+                    overFrom: 1 / 1.5
+                    dormant: Audio.muted
+                    colour: Audio.muted ? Colours.overlay0 : Colours.coolant
+                    onMoved: v => Audio.setVolume(v * 1.5)
+                    onStruck: {
+                        Sounds.play(!Audio.muted ? "lever-off" : "lever-on");
+                        Audio.toggleMute();
                     }
                 }
 
