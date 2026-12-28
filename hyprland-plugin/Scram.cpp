@@ -290,6 +290,7 @@ void CScram::later() {
 
 void CScram::afterFrame() {
     m_later->updateTimeout(std::nullopt);
+    reblur();
     feedback();
     for (const auto& R : std::exchange(m_refullscreen, {})) {
         if (const auto W = R.window.lock(); W && Desktop::View::validMapped(W))
@@ -626,8 +627,30 @@ void CScram::onWindowClose(const PHLWINDOW& w) {
         ours = ours || PW == w;
         return true;
     });
-    if (!ours)
-        begin(w, false);
+    if (!ours && !begin(w, false) && Shaped::isDrawn(w))
+        unblur(w);
+}
+
+// A window with a shape closes with Hyprland's own animation, and that
+// draws a blur under the fading copy over the window's whole box
+// (WindowFadeout.cpp, preBlur), whatever its visible region says: the clear
+// parts round the shape, sharp until then, would go blurred for as long as
+// it fades. So that copy has none. The fadeout reads the window's no_blur
+// as it is made, later in this same unmap; the rule is given back after it
+// (reblur()), for a window that maps again.
+void CScram::unblur(const PHLWINDOW& w) {
+    if (!w->m_ruleApplicator || w->m_ruleApplicator->noBlur().valueOrDefault())
+        return;
+    w->m_ruleApplicator->noBlur().set(true, Desktop::Types::PRIORITY_SET_PROP);
+    m_unblurred.emplace_back(w);
+    later();
+}
+
+void CScram::reblur() {
+    for (const auto& R : std::exchange(m_unblurred, {})) {
+        if (const auto W = R.lock(); W && W->m_ruleApplicator)
+            W->m_ruleApplicator->noBlur().unset(Desktop::Types::PRIORITY_SET_PROP);
+    }
 }
 
 void CScram::onRenderStage(const Event::SRenderStageEvent& ev) {
@@ -770,6 +793,7 @@ void CScram::reset() {
         g_pEventLoopManager->removeTimer(m_later);
         m_later.reset();
     }
+    reblur();
     for (const auto& R : std::exchange(m_refullscreen, {})) {
         if (const auto W = R.window.lock(); W && Desktop::View::validMapped(W))
             Fullscreen::controller()->setFullscreenMode(W, static_cast<Fullscreen::eFullscreenMode>(R.internal), static_cast<Fullscreen::eFullscreenMode>(R.client));

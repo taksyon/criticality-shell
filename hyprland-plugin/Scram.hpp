@@ -147,6 +147,10 @@ class CScram {
     // ours: close() is starting it (the window then leaves fullscreen)
     bool        begin(const PHLWINDOW& w, bool ours);
     static void animations(const PHLWINDOWREF& w, bool off);
+    // a window with a shape fades out with no blur under it, and has its
+    // blur back once that copy is made
+    void        unblur(const PHLWINDOW& w);
+    void        reblur();
     static void hide(SEffect& e, const PHLWINDOW& w);
     void        show(SEffect& e);
     void        end(SEffect& e); // the effect over: the window back if it lives, its fadeout gone
@@ -179,8 +183,10 @@ class CScram {
 
     std::vector<SEffect>      m_effects;
     std::vector<SPending>     m_pending;
-    // what is done once a frame is over, outside it: the hidden windows'
-    // frame callbacks and FIFO, the fullscreen given back to a window
+    std::vector<PHLWINDOWREF> m_unblurred;
+    // what is done once a frame is over, outside it (or a window's unmap):
+    // the hidden windows' frame callbacks and FIFO, the fullscreen and the
+    // blur given back to a window
     SP<CEventLoopTimer>       m_later;
     struct SRefullscreen {
         PHLWINDOWREF window;

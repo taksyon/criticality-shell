@@ -168,7 +168,8 @@ Known limits:
   the copy for the burst. The caption plate is over every window.
 - The blur put back is the surface's box folded as a whole: the bands
   slipping sideways in the burst move over it rather than with it. It is
-  untested: Hyprland draws no blur in the test VM.
+  untested: in the test VM Hyprland has drawn no blur behind an open
+  window, only behind one that fades out.
 - While hidden the window still takes the pointer and the keyboard until
   it closes. Popups reaching past the box disappear at once.
 - On an HDR monitor (or `render:fp16_sdr_tf` linear) the framebuffer is in
@@ -311,16 +312,19 @@ Other shapes than a rectangle are the work of another plugin,
 [hyprshapes](https://github.com/taksyon/hyprshapes) (they were
 `plugin:crit_shape` here once). The shell loads both; neither needs the
 other. When hyprshapes has given a window a shape, this plugin takes note
-in two places:
+in three places:
 
 - The window closes without the SCRAM: the effect folds a rectangle, and
   would run over the empty parts.
+- Nothing is blurred behind it while it fades out. Hyprland draws that
+  blur over the window's whole box, whatever its visible region says, so
+  the empty parts would go blurred as it closes.
 - With [focus leaving](#focus-leaving-a-floating-window) on, the pointer
   in an empty part of the focused window's own shape has not left it: the
   window keeps the keyboard until the pointer leaves its box for the bare
   desktop.
 
-Both only while the window is drawn in its shape. One that is a rectangle
+All only while the window is drawn in its shape. One that is a rectangle
 for now (tiled without hyprshapes' `on_tiled`, maximised without its
 `on_maximized`, fullscreen, grouped) closes with the SCRAM like any other.
 `Shaped.cpp` finds out from the decorations hyprshapes puts on the window

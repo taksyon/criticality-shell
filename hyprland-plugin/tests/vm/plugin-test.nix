@@ -209,6 +209,42 @@ let
     }
   '';
 
+  # A plate with clear room at either side, as the settings window's tablet
+  # has for its panels: the window's visible region is the plate alone, so
+  # that no blur is drawn behind the room (components/AppWindow.qml).
+  roomQml = pkgs.writeText "shell.qml" ''
+    import QtQuick
+    import Quickshell
+    import Quickshell.Hyprland
+    ShellRoot {
+        FloatingWindow {
+            title: "Room"
+            color: "transparent"
+            implicitWidth: 500
+            implicitHeight: 300
+            Rectangle { id: tablet; x: 150; width: 200; height: 300; color: "#c08000" }
+            HyprlandWindow.visibleMask: Region { item: tablet }
+        }
+    }
+  '';
+  # and what is seen through the room: nothing blurs without showing on it
+  stripesQml = pkgs.writeText "shell.qml" ''
+    import QtQuick
+    import Quickshell
+    ShellRoot {
+        FloatingWindow {
+            title: "Stripes"
+            color: "black"
+            implicitWidth: 800
+            implicitHeight: 500
+            Repeater {
+                model: 50
+                Rectangle { required property int index; x: index * 20; width: 10; height: 1000; color: "white" }
+            }
+        }
+    }
+  '';
+
   # the test script's parts: the helpers, then a file a section, then the
   # order they run in and the end
   scriptParts = [
@@ -269,6 +305,8 @@ pkgs.testers.runNixOSTest {
       environment.etc."hypr-crit/shapetest.lua".source = shapeTestLua;
       environment.etc."darkroom/shell.qml".source = darkroomQml;
       environment.etc."plate/shell.qml".source = plateQml;
+      environment.etc."room/shell.qml".source = roomQml;
+      environment.etc."stripes/shell.qml".source = stripesQml;
       environment.etc."crit-old/criticality.lua" = lib.mkIf (swapFrom != "") {
         source = "${oldSrc}/hypr/criticality.lua";
       };

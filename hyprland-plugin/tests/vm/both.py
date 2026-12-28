@@ -223,6 +223,51 @@ def shapes_scram():
         machine.execute("pkill -f 'quickshell -p' || true")
 
 
+def room_closing(tag):
+    # a shaped window with clear room beside its plate, over stripes, with
+    # blur on and a fade slow enough to be seen in: what the room shows open,
+    # and half way through the close, against the stripes alone
+    # (live, fading: pix.same_as of the room; faded: px of the plate still up)
+    cfg(SC_BLUR_ON)
+    cfg("{ animations = { enabled = true } }")
+    lua('hl.animation({ leaf = "windowsOut", enabled = true, speed = 40, bezier = "linear", style = "popin 99%" }); '
+        'hl.animation({ leaf = "fadeOut", enabled = true, speed = 40, bezier = "linear" })')
+    try:
+        under = spawn("quickshell -p /etc/stripes/shell.qml > /tmp/stripes.log 2>&1", "org.quickshell", title="Stripes")
+        place(under, 100, 100, 800, 500)
+        r = spawn("quickshell -p /etc/room/shell.qml > /tmp/room.log 2>&1", "org.quickshell", title="Room")
+        place(r, 250, 200, 500, 300)
+        focus(r)
+        said = setshape(f"address:{r}", "poly:150 0,350 0,350 300,150 300 nodraw")
+        park()
+        time.sleep(1)
+        scale = monitor()["scale"]
+        px = lambda x0, y0, x1, y1: tuple(int(v * scale) for v in (x0, y0, x1, y1))
+        room, plate = px(270, 220, 380, 480), px(420, 220, 580, 480)
+        live = shot(f"{tag}-open")
+        dsp(f'hl.dsp.window.close({{ window = "address:{r}" }})')
+        fading = shot(f"{tag}-fading", settle=1.0)
+        after = shot(f"{tag}-after", settle=5.0)
+        return said, pix.same_as(live, after, room), pix.same_as(fading, after, room), pix.same_as(fading, after, plate)["n"]
+    finally:
+        # (nothing of it left over the windows the cases after it look at)
+        for c in clients():
+            if c["title"] in ("Room", "Stripes"):
+                machine.execute(f"kill -9 {c['pid']}")
+        lua('hl.animation({ leaf = "windowsOut", enabled = false }); hl.animation({ leaf = "fadeOut", enabled = false })')
+        cfg("{ animations = { enabled = false } }")
+        cfg(SC_BLUR_OFF)
+        time.sleep(1)
+
+
+def shapes_blur():
+    # Hyprland blurs the whole box of a window that fades out; with the
+    # shell's plugin the empty part of a shape stays as it was
+    said, live, fading, up = room_closing("25-room")
+    rec("2.blur.open-is-clear", said[0] and live["n"] == 0, f"{said}; {live}")
+    rec("2.blur.closing-is-clear", up > 1000 and fading["n"] == 0, f"{fading}; the plate still up on {up} px")
+
+
 def shapes_unload():
     # hyprshapes out from under a shaped window, the pass-through in: the
     # shell's plugin and every eval of the shell's go on, and the config
@@ -257,6 +302,11 @@ def shapes_unload():
     place(f, 600, 400, 300, 200)
     gone, _, det = close_and_see("noscram", f)
     rec("2.load.closes-without-the-shells", gone, det)
+    # what shapes_blur's check is there to find: without the shell's plugin
+    # the room goes blurred. Where it does not, this Hyprland draws no blur
+    # and that check has said nothing
+    said, live, fading, up = room_closing("26-room-alone")
+    rec("2.blur.control", True if up > 1000 and fading["n"] > 1000 else "NOT TESTED", f"open {live['n']} px differ; closing {fading}; the plate still up on {up} px")
     alice(f"hyprctl plugin load {PLUGIN}", check=False)
     rest, errs = settled(), config_errors()
     names, _ = plugins()
@@ -269,7 +319,7 @@ def shapes_unload():
 def sec_shapes():
     m0 = hlog_lines()
     for name, fn in (("rule", shapes_rule), ("shell", shapes_shell_options), ("plate", shapes_plate), ("darkroom", shapes_darkroom),
-                     ("leave", shapes_focus_leave), ("scram", shapes_scram), ("unload", shapes_unload)):
+                     ("leave", shapes_focus_leave), ("scram", shapes_scram), ("blur", shapes_blur), ("unload", shapes_unload)):
         case(f"2.{name}", fn)
     rec("2.no-ERR-in-log", not plugin_errs(m0), f"{plugin_errs(m0)[:4]}")
     # the next section's screen is its own, and the pointer nobody's

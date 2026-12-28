@@ -6451,7 +6451,8 @@ mistake leaves the window a rectangle; `status()` and Hyprland's log say
 what was wrong. A shape larger than 8192 screen pixels a side (about 5100
 px wide at scale 1.6) is drawn without its outline, with a warning in
 Hyprland's log. A window drawn with its shape closes without the SCRAM
-(one that is a rectangle for now, a tiled one say, closes with it). With
+(one that is a rectangle for now, a tiled one say, closes with it), and
+nothing is blurred behind it while it fades out. With
 "Floating windows let go" on, the pointer in an empty part of the focused
 window's shape hasn't left it: the window keeps the keyboard until the
 pointer leaves its box for the desktop. If anything in
