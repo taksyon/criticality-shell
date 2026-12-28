@@ -962,6 +962,8 @@ Item {
                             ink: Colours.displayText
                             px: Tokens.font.body
                             scroller: pad
+                            keeps: true
+                            onTicked: (box, on) => ShiftLog.setNotes(MarkdownTasks.toggled(ShiftLog.notes, box, on))
                         }
                         TextEdit {
                             id: padText

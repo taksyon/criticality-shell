@@ -9,6 +9,8 @@
 #include <QPointer>
 #include <QQuickTextDocument>
 #include <QSet>
+#include <QTextCursor>
+#include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -52,6 +54,12 @@ class QTextDocument;
 // `folder`, relative ones, with a :line or without. In inline code only a
 // path that is the whole of it; a link whose target is a path is made one
 // to the same, so it opens too.
+//
+// `boxes` (components/Markdown.qml) leaves the boxes of a task list to be
+// drawn by QML, to be pressed: `tasks` says where each is, {at, on}, the
+// place of its item's first letter in the document (-1: laid out nowhere)
+// and whether it is ticked, in the order MarkdownTasks counts them. The
+// parser's own mark there is not drawn.
 class MarkdownInk : public QObject
 {
     Q_OBJECT
@@ -64,6 +72,8 @@ class MarkdownInk : public QObject
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(bool paths READ paths WRITE setPaths NOTIFY pathsChanged)
     Q_PROPERTY(PictureBudget *budget READ budget WRITE setBudget NOTIFY budgetChanged)
+    Q_PROPERTY(bool boxes READ boxes WRITE setBoxes NOTIFY boxesChanged)
+    Q_PROPERTY(QVariantList tasks READ tasks NOTIFY tasksChanged)
 
 public:
     explicit MarkdownInk(QObject *parent = nullptr) : QObject(parent) {}
@@ -85,6 +95,9 @@ public:
     void setPaths(bool on);
     PictureBudget *budget() const { return m_budget; }
     void setBudget(PictureBudget *b);
+    bool boxes() const { return m_boxes; }
+    void setBoxes(bool on);
+    QVariantList tasks() const { return m_tasks; }
     // how many pictures the document holds (none, ever, without `html`:
     // what the rig asks)
     Q_INVOKABLE int pictures() const;
@@ -110,9 +123,12 @@ signals:
     void folderChanged();
     void pathsChanged();
     void budgetChanged();
+    void boxesChanged();
+    void tasksChanged();
 
 private:
     void render();
+    QList<QTextCursor> fill(const QList<int> &items);
     void schedule();
     void apply();
     void giveBack();
@@ -130,6 +146,8 @@ private:
     PictureBudget::Allowance m_spent;
     bool m_html = false;
     bool m_paths = false;
+    bool m_boxes = false;
+    QVariantList m_tasks;
     // the paths found in the words whose answer is not in yet
     QSet<QString> m_waiting;
     QMetaObject::Connection m_known;

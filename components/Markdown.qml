@@ -30,6 +30,9 @@ import "Highlight.js" as Highlight
 // part is a TextEdit of its own: the mouse is read here (Picker) and each
 // part told what of it is selected. Ctrl+C copies it as plain text, Ctrl+A
 // takes the whole.
+// The boxes of a task list ("- [ ] ") are pressed to tick them. The host is
+// told which, and writes it into the text where that is the user's to change
+// (`keeps`, MarkdownTasks); else the tick is for the eye alone.
 Column {
     id: root
 
@@ -71,6 +74,36 @@ Column {
     signal asked(string link, TextEdit words, point at)
     // the copy key on a block of code was clicked
     signal copied
+
+    // A box of a task list was pressed: which, counted from 0 down the whole
+    // text, and what it is now.
+    signal ticked(int box, bool on)
+    // The host keeps what is pressed: it gives the text with that box ticked
+    //   onTicked: (box, on) => note = MarkdownTasks.toggled(note, box, on)
+    // (with `html` a fourth argument, true), or gives `ticks` back with it.
+    // Without, `ticks` are for the eye: here until the text is another.
+    property bool keeps: false
+    // boxes shown otherwise than the text says: {box: on}
+    property var ticks: ({})
+
+    onTextChanged: if (!keeps && Object.keys(ticks).length > 0)
+        ticks = ({})
+
+    // the number of box `k` of some words down the whole text
+    function boxNumber(words: TextEdit, k: int): int {
+        let n = k;
+        for (let i = 0; i < parts.count && wordsOf(i) !== words; i++)
+            n += wordsOf(i)?.tasks?.length ?? 0;
+        return n;
+    }
+    function tick(box: int, on: bool): void {
+        Sounds.play("tick");
+        if (!keeps)
+            ticks = Object.assign({}, ticks, {
+                [box]: on
+            });
+        ticked(box, on);
+    }
 
     function u(n: real): real {
         return form ? Tokens.t(n) : Tokens.s(n);
@@ -561,9 +594,59 @@ Column {
 
                 cursorShape: prose.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
             }
+            readonly property var tasks: ink.tasks
+
+            // the boxes of a task list, over the room of the list's mark
+            Repeater {
+                model: ink.tasks.length
+
+                Rectangle {
+                    id: box
+
+                    required property int index
+                    readonly property var task: ink.tasks[index] ?? null
+                    readonly property bool on: (Object.keys(root.ticks).length > 0 ? root.ticks[root.boxNumber(prose, index)] : undefined) ?? task?.on ?? false
+                    // the item's first letter (looked for again when the
+                    // words are laid out anew)
+                    readonly property rect head: {
+                        const laid = [prose.width, prose.contentHeight, root.px];
+                        return laid && prose.positionToRectangle(task?.at ?? 0);
+                    }
+
+                    objectName: "taskBox"
+                    visible: (task?.at ?? -1) >= 0
+                    width: Math.round(root.px * 0.95)
+                    height: width
+                    x: Math.round(head.x - width - root.px * 0.55)
+                    y: Math.round(head.y + (head.height - height) / 2)
+                    color: on ? Colours.uranium : Colours.alpha(root.elementInk.bullet, boxArea.containsMouse ? 0.3 : 0)
+                    border.width: Math.max(1, Math.round(root.px / 14))
+                    border.color: on ? Colours.uranium : root.elementInk.bullet
+
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: box.on
+                        text: "check"
+                        font.pixelSize: box.width
+                        color: Colours.inkOn(Colours.uranium)
+                    }
+                    MouseArea {
+                        id: boxArea
+
+                        anchors.fill: parent
+                        anchors.margins: -root.u(4)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.tick(root.boxNumber(prose, box.index), !box.on)
+                    }
+                }
+            }
             MarkdownInk {
+                id: ink
+
                 objectName: "markdownInk"
                 document: prose.textDocument
+                boxes: true
                 colours: root.elementInk
                 markdown: prose.part?.text ?? ""
                 budget: pictureBudget

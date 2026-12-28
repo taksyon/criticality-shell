@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "markdownink.h"
 #include "markdownhtml.h"
+#include "markdowntasks.h"
 #include "pathlinks.h"
 
 #include <QImage>
@@ -11,6 +12,8 @@
 #include <QTextDocument>
 #include <QTextList>
 #include <QTextTable>
+
+#include <algorithm>
 
 namespace {
 
@@ -130,6 +133,16 @@ void MarkdownInk::setPaths(bool on)
     schedule();
 }
 
+void MarkdownInk::setBoxes(bool on)
+{
+    if (on == m_boxes)
+        return;
+    m_boxes = on;
+    emit boxesChanged();
+    if (m_fills)
+        render();
+}
+
 // (with `html`, the pictures in the text: those it drew from files are
 // the only ones there can be, and a picture taken out leaves its format
 // behind in the document's list)
@@ -147,6 +160,25 @@ int MarkdownInk::pictures() const
     return n;
 }
 
+// The document filled, and where in it the boxes of its task lists are.
+void MarkdownInk::render()
+{
+    const QList<MarkdownTasks::Box> boxes = m_boxes && m_doc ? MarkdownTasks::inPart(m_markdown, m_html) : QList<MarkdownTasks::Box>();
+    QList<int> items;
+    for (const MarkdownTasks::Box &b : boxes)
+        items << b.block;
+    const QList<QTextCursor> at = fill(items);
+    QVariantList tasks;
+    for (qsizetype i = 0; i < boxes.size(); i++) {
+        const QTextBlock b = at.value(i).block();
+        tasks << QVariantMap{{QStringLiteral("at"), b.isValid() && b.textList() ? b.position() : -1}, {QStringLiteral("on"), boxes[i].on}};
+    }
+    if (tasks == m_tasks)
+        return;
+    m_tasks = tasks;
+    emit tasksChanged();
+}
+
 // The Markdown into the document, with no HTML taken and no picture left.
 // A picture is written `![`: a text without one has none (the common
 // case, one parse). With one, the parser says whether it is a picture or
@@ -157,11 +189,16 @@ int MarkdownInk::pictures() const
 // out as plain text. With `html`, every `![` is made a link at once,
 // with a sign that says it was a picture (MarkdownHtml), and code keeps
 // its `!`.
-void MarkdownInk::render()
+// `items`, in order: the blocks with a box. A cursor back for each, which
+// goes with its item where HTML before it is taken out. The parser gives the
+// mark of a box to a line broken by hand in the item too, which is no box:
+// a bullet, as in any list.
+QList<QTextCursor> MarkdownInk::fill(const QList<int> &items)
 {
+    QList<QTextCursor> at;
     giveBack();
     if (!m_doc)
-        return;
+        return at;
     QString md = m_html ? MarkdownHtml::unpicture(MarkdownHtml::mark(m_markdown)) : m_markdown;
     if (md.contains(QLatin1String("!["))) {
         QTextDocument scratch;
@@ -172,14 +209,25 @@ void MarkdownInk::render()
             scratch.setMarkdown(md, kFeatures);
             if (md.contains(QLatin1String("![")) || picturesIn(&scratch) > 0) {
                 m_doc->setPlainText(m_markdown);
-                return;
+                return at;
             }
         }
     }
     m_doc->setMarkdown(md, kFeatures);
-    if (picturesIn(m_doc) > 0)
+    if (picturesIn(m_doc) > 0) {
         m_doc->setPlainText(m_markdown);
-    else if (m_html) {
+        return at;
+    }
+    if (m_boxes) {
+        QTextBlockFormat bare;
+        bare.setMarker(QTextBlockFormat::MarkerType::NoMarker);
+        for (QTextBlock b = m_doc->begin(); b.isValid(); b = b.next())
+            if (b.blockFormat().marker() != QTextBlockFormat::MarkerType::NoMarker && !std::binary_search(items.begin(), items.end(), b.blockNumber()))
+                QTextCursor(b).mergeBlockFormat(bare);
+        for (const int i : items)
+            at << QTextCursor(m_doc->findBlockByNumber(i));
+    }
+    if (m_html) {
         // (the budget's room is taken whole, and what was not spent given
         // back: each paragraph is laid out in turn, never two at once)
         const PictureBudget::Allowance room = m_budget ? m_budget->left() : PictureBudget::Allowance{};
@@ -191,6 +239,7 @@ void MarkdownInk::render()
         else
             m_spent = {};
     }
+    return at;
 }
 
 QVariantList MarkdownInk::pictureSizes() const
@@ -326,7 +375,8 @@ void MarkdownInk::apply()
             own = table;
         // the list's marker is drawn in the block's character colour
         if (QTextList *list = block.textList()) {
-            const QColor marker = list->format().style() <= QTextListFormat::ListDisc && list->format().style() >= QTextListFormat::ListSquare
+            const QColor marker = m_boxes && bf.marker() != QTextBlockFormat::MarkerType::NoMarker ? QColor(Qt::transparent)
+                                  : list->format().style() <= QTextListFormat::ListDisc && list->format().style() >= QTextListFormat::ListSquare
                                       ? bullet
                                       : number;
             if (marker.isValid()) {

@@ -65,7 +65,7 @@ bool unbroken(QStringView t, int most)
 // a fence at the start of a line, to its end or the text's so far
 const QRegularExpression &fence()
 {
-    static const QRegularExpression re(QStringLiteral("(^|\\n)[ \\t]*```([^\\n`]*)\\n([\\s\\S]*?)(?:\\n[ \\t]*```[ \\t]*(?=\\n|\\z)|\\z)"));
+    static const QRegularExpression re(QStringLiteral("(^|\\n)[ \\t]*(`{3,}|~{3,})([^\\n`]*)\\n([\\s\\S]*?)(?:\\n[ \\t]*\\2[`~]*[ \\t]*(?=\\n|\\z)|\\z)"));
     return re;
 }
 
@@ -154,7 +154,7 @@ std::vector<MarkdownBlocks::Part> MarkdownBlocks::cut(const QString &md, qsizety
     for (auto it = fence().globalMatchView(all); it.hasNext();) {
         const auto m = it.next();
         prose(at, m.capturedStart());
-        out.push_back({true, m.captured(3), jsTrim(m.capturedView(2)), false, from + m.capturedEnd(1)});
+        out.push_back({true, m.captured(4), jsTrim(m.capturedView(3)), false, from + m.capturedEnd(1)});
         at = m.capturedEnd();
     }
     prose(at, all.size());
@@ -189,8 +189,16 @@ QHash<int, QByteArray> MarkdownBlocks::roleNames() const
     return {{CodeRole, "code"}, {TextRole, "text"}, {LangRole, "lang"}, {LongRole, "long"}};
 }
 
-void MarkdownBlocks::setText(const QString &t)
+QString MarkdownBlocks::plain(QString md)
 {
+    if (md.contains(QLatin1Char('\r')))
+        md.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    return md;
+}
+
+void MarkdownBlocks::setText(const QString &given)
+{
+    const QString t = plain(given);
     if (t == m_text)
         return;
     const QString was = m_text;

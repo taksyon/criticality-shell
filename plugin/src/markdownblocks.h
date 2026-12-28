@@ -13,7 +13,8 @@
 
 // Markdown cut into the parts components/Markdown.qml lays out one by one,
 // a row each {code, text, lang, long}: each paragraph (prose), and each
-// fenced block of code with the language its fence names (a fence not yet
+// block of code fenced with ``` or ~~~ (or more of them, closed by as many)
+// with the language its fence names (a fence not yet
 // closed runs to the end, as a reply being written has it). `long`: the
 // paragraph holds a run of 1,000 letters with no space, to be wrapped
 // anywhere (Qt's word wrap looks for a word's edge across the whole run).
@@ -81,6 +82,9 @@ public:
     };
     // the parts of `md` from `from` on (a place a part begins), in order
     static std::vector<Part> cut(const QString &md, qsizetype from, bool html);
+    // `md` with a line's end one letter, as it is cut (a file written on
+    // Windows has two, and no paragraph or fence of it would be found)
+    static QString plain(QString md);
 
 signals:
     void textChanged();

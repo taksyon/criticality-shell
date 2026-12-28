@@ -2492,7 +2492,8 @@ ringing.
   Markdown (headings, lists, bold, links, and fenced code on glass with
   a key to copy it, laid out and coloured as the assistant lays out
   Claude's replies, `assistant.markdown`). The **EDIT** key in its title bar makes it the text to type
-  in, written as you go, until you press it again (DONE) or Escape. It
+  in, written as you go, until you press it again (DONE) or Escape. A box
+  of a task list (`- [ ]`) is ticked by a press on it, and written too. It
   is plain text in
   `$XDG_STATE_HOME/criticality/shiftlog-notes.txt`, and a change made to
   that file elsewhere shows on the page. `shiftlog notes` opens the
@@ -3594,6 +3595,11 @@ used by Document control and by the shift log's NOTES page and work
 orders, which lay Markdown out with the same renderer
 (`components/Markdown.qml`).
 
+The boxes of a task list in a reply (`- [ ]`) are pressed to tick them, to
+go down a list as you work through it. The ticks are for your eye alone:
+the reply stays as Claude wrote it, Claude is told nothing, and they last
+as long as the panel or window they were made in.
+
 The conversation is set as a column of text, not from edge to edge: room
 is left either side of it (`assistant.margin`, 24 px), and it grows no
 wider than `assistant.measure` (760 px) however wide the plate or the
@@ -4479,6 +4485,12 @@ as what it means, since the file is your own:
 - **SAVE** (Ctrl+S) writes it to the file, whole. A file that is not
   there yet (NEW FILE on the header) is made by the first save.
   **REVERT** drops what you typed for the file's own text.
+- The boxes of a task list (`- [ ] rods in`) are pressed on the page to
+  tick and clear them. It is typing as any other: the `x` goes between the
+  brackets in the text, the header says UNSAVED, and SAVE writes it.
+- When the file was changed elsewhere since you began, the header says so,
+  and SAVE stops once: pressed again it writes over that change, and
+  REVERT takes it.
 - What you typed is kept until one of those two: through READ and EDIT,
   through the window shut and opened again (not through a restart of the
   shell), and when the file is changed elsewhere, which is read again

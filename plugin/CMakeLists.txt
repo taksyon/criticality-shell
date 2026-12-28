@@ -46,6 +46,7 @@
 #   PictureBudget the pictures one page of the document reader may draw
 #   MarkdownBlocks  Markdown cut into paragraphs and blocks of code, changed
 #                 only where the text changed (components/Markdown.qml)
+#   MarkdownTasks the boxes of a text's task lists, and the text with one ticked
 #   LeadInk       the slash command at the head of a message being typed, in its
 #                 colour (modules/assistant/MessageBox.qml)
 #   PathLinks     paths in a reply's words made links once they are there,
@@ -147,6 +148,7 @@ qt_add_qml_module(criticality
         src/markdownhtml.h src/markdownhtml.cpp
         src/picturebudget.h src/picturebudget.cpp
         src/markdownblocks.h src/markdownblocks.cpp
+        src/markdowntasks.h src/markdowntasks.cpp
         src/leadink.h src/leadink.cpp
         src/pathlinks.h src/pathlinks.cpp
         src/transcript.h src/transcript.cpp
@@ -197,9 +199,11 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # which goes on reading Qt's headers. These have helpers of their own by a name
 # another source uses too, and are compiled by themselves. A new source whose
 # helper's name is taken fails the package's build ("redefinition of", or
-# "ambiguous"): give it another name, or add the source here.
+# "ambiguous"): give it another name, or add the source here. (markdowntasks
+# has none: one more source in a run moves the rest along, and procmonitor and
+# systemmonitor, both with a Row, came to be in the same one.)
 set_source_files_properties(
-    src/codeassist.cpp src/codedocument.cpp src/markdownhtml.cpp
+    src/codeassist.cpp src/codedocument.cpp src/markdownhtml.cpp src/markdowntasks.cpp
     src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)

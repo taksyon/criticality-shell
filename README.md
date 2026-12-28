@@ -280,9 +280,11 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#procedures-text-editor))
 - **Document control**: a Markdown file laid out as the assistant lays
   out replies, with an EDIT toggle to a plain text box, SAVE and REVERT;
-  what you typed is kept until one of the two. A README's inline HTML
-  (bold, links, centred headings, tables, details, local pictures) is
-  laid out, never run, and it can be the default app for Markdown.
+  what you typed is kept until one of the two. A box of a task list is
+  ticked by a press on it, here, in the shift log's notes and in replies.
+  A README's inline HTML (bold, links, centred headings, tables, details,
+  local pictures) is laid out, never run, and it can be the default app
+  for Markdown.
   ([manual](docs/manual.md#document-control-markdown-reader))
 - **Heat balance**: a basic spreadsheet kept as CSV: some fifty functions,
   references that follow their cells, fill, undo, and the sums of what is

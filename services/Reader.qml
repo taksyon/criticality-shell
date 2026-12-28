@@ -12,7 +12,9 @@ import Quickshell.Io
 // laid out (components/Markdown.qml) or, with EDIT, its plain text to
 // type in; SAVE writes it to the file. What was typed and not saved is
 // kept through READ and EDIT, the window shut and open again, and a
-// change to the file from elsewhere: only SAVE and REVERT end it.
+// change to the file from elsewhere: only SAVE and REVERT end it, and SAVE
+// writes over such a change only when it is pressed again. A box of a task
+// list pressed on the page is typing too.
 //   crit-shell ipc call reader toggle | open | close | file <path>
 Singleton {
     id: root
@@ -34,6 +36,10 @@ Singleton {
     // a file asked for and not opened, the draft here being unsaved
     // ("" once that is saved or reverted)
     property string refused: ""
+    // the file was changed elsewhere since what is unsaved here was begun:
+    // SAVE says so once (`warned`) before it writes over that
+    property bool overtaken: false
+    property bool warned: false
     // what the FileView reads: the path, or nothing for a file that is
     // not one to read (`unfit`)
     property string source: ""
@@ -42,8 +48,11 @@ Singleton {
     // the pane on show (ReaderPane.qml says so), for the rig's probe
     property Item pane: null
 
-    onDirtyChanged: if (!dirty)
-        refused = ""
+    onDirtyChanged: if (!dirty) {
+        refused = "";
+        overtaken = false;
+        warned = false;
+    }
 
     // Open the window, on a file when one is given (~ is the home
     // folder, and a path that starts nowhere starts there). With unsaved
@@ -150,6 +159,10 @@ Singleton {
         // (nor is a pipe or a device written to)
         if (!dirty || source === "")
             return;
+        if (overtaken && !warned) {
+            warned = true;
+            return;
+        }
         fault = "";
         file.setText(draft);
     }
@@ -161,6 +174,9 @@ Singleton {
     // the file was read (or is not there): a draft nobody typed in follows it
     function took(t: string): void {
         const typed = dirty;
+        if (typed && read && !returned && t !== text)
+            overtaken = true;
+        warned = false;
         returned = false;
         read = true;
         text = t;

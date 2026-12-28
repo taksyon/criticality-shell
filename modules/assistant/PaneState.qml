@@ -184,6 +184,18 @@ PaneWords {
             o[key] = true;
         root.wholeRows = o;
     }
+    // The boxes of task lists ticked in Claude's replies, {box: on} by the
+    // reply as above. For the eye alone: the reply is as it was said, and
+    // Claude is told nothing.
+    property var ticks: ({})
+
+    function tick(key: string, box: int, on: bool): void {
+        root.ticks = Object.assign({}, root.ticks, {
+            [key]: Object.assign({}, root.ticks[key], {
+                [box]: on
+            })
+        });
+    }
     // the Claude Code tab last on show here: the second key of the tab
     // row names it, and goes to it from the chat tab
     property string codeTab: "code"

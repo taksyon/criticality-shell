@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Templates as T
+import Criticality
 import qs.config
 import qs.services
 import qs.components
@@ -114,7 +115,7 @@ Item {
                 objectName: "readerStatus"
                 width: parent.width
                 elide: Text.ElideRight
-                text: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.refused !== "" ? "UNSAVED: SAVE OR REVERT BEFORE ANOTHER FILE" : Reader.dirty ? "UNSAVED" : Reader.missing ? "NEW FILE" : "ON FILE"].join("  ·  ")
+                text: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.refused !== "" ? "UNSAVED: SAVE OR REVERT BEFORE ANOTHER FILE" : Reader.warned ? "CHANGED ELSEWHERE: SAVE AGAIN WRITES OVER IT, REVERT TAKES IT" : Reader.overtaken ? "UNSAVED, AND THE FILE WAS CHANGED ELSEWHERE" : Reader.dirty ? "UNSAVED" : Reader.missing ? "NEW FILE" : "ON FILE"].join("  ·  ")
                 label: true
                 color: root.lamp
                 font.pixelSize: Tokens.font.tiny
@@ -268,6 +269,12 @@ Item {
                 face: Tokens.font.mono
                 px: Tokens.font.body
                 scroller: reading
+                // (into the draft, as typing would be: SAVE writes it)
+                keeps: true
+                onTicked: (box, on) => {
+                    Reader.draft = MarkdownTasks.toggled(Reader.draft, box, on, true);
+                    root.forceActiveFocus();
+                }
                 onTapped: words => {
                     if (words.selectedText === "")
                         root.forceActiveFocus();

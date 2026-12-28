@@ -434,6 +434,12 @@ Item {
             onChosen: words => row.pane.chose(words, row.index)
             onAsked: (link, words, at) => row.pane.linkAsked(link, words, at)
             onCopied: row.pane.engage()
+            keeps: true
+            ticks: row.pane.ticks[row.callKey] ?? ({})
+            onTicked: (box, on) => {
+                row.pane.tick(row.callKey, box, on);
+                row.pane.engage();
+            }
         }
 
         // ---- a stretch of tool calls, in focus mode ----
