@@ -4378,7 +4378,8 @@ shell's Hyprland module `keys = { editorBench = "..." }`), or
 `crit-shell ipc call editor bench <path>` on the focused screen, which
 brings the assistant plate out too if it was away. With a path, that file
 or folder opens on it; with `""` it comes out, or goes back in if it was
-out. It takes its time about it, nearly twice what a smaller plate does
+out. It slides out whole, the editor on it, like a monitor on a rail. It
+takes its time about it, nearly twice what a smaller plate does
 (`appearance.animationSpeed` still scales it). On a bar on the right it
 comes from the left frame, mirrored like the plate. It needs the assistant
 (`assistant.enabled`): with that off, the shortcut and `editor bench` use
@@ -4439,7 +4440,8 @@ away the editor's own lists and questions, never the bench.
 On a narrow bench (a small screen or a big text size), the menu bar
 takes what room the title leaves it and the title's folder is shortened
 in the middle, the tree gives way to keep the text wide enough,
-find's switches move under the field, and the status strip drops the
+find's switches move under the field, the keys of the notice about an
+untrusted folder go under its words, and the status strip drops the
 encoding, the line endings, the indentation, the language and the
 server's lamp, in that order, as it needs the room.
 
@@ -4483,7 +4485,7 @@ you go to it), so the edge stays with the pointer in a long file too.
 default Hack Nerd Font Propo's are, and the system's `monospace` (as
 fontconfig names it) when they are not: the same choice the terminal
 makes, so a sans panel font doesn't pull code that lines up in columns
-out of line. The line numbers, the completions, the find and replace
+out of line. The line numbers (a fifth smaller than the code), the completions, the find and replace
 fields, the Vim command line and an nvim or Vim tab are in the same face,
 and so is the code in the hover card: a fenced block, inline code, and
 what a server sends as plain text (a signature, mostly); the card's
@@ -7164,6 +7166,7 @@ What is checked of the apps' windows, and where:
 | `check_windows_back.check_not_a_third_time_after_two_falls` | killed twice just after its windows came back, the shell starts with none and says so; stopped, or up a while, it counts anew |
 | `check_assistant.check_window_size_is_its_keepers` | the assistant's size is its keeper's, taken once from where it was |
 | `check_assistant.check_window_editor_beside_the_conversation` | the window's editor key lays the one editor beside (under, when narrow) the conversation; `editor bench` goes to the window when it has the keyboard or no plate is out, and to the plate's bench otherwise; the last host opened holds the editor and the other says where it is; the window shutting puts it away |
+| `check_editor_gutter.check_numbers_are_smaller_than_the_code` | the editor's line numbers are lower than the code beside them, and the gutter narrower for it |
 | `check_assistant.check_window_first_floats_at_a_phone_size` | in a new login session the assistant's window first floats at 440 x 956, whatever windows.json had, at ui 1 and at ui 1.1; then at the size you gave it, through a tile, a float again where it is (the shell sends no resize) and a restart; the storage window keeps its size across sessions |
 | `check_assistant.check_window_left_open_in_a_session_before_stays_shut` | left open under another Hyprland, the window stays shut, and opened it is 440 x 956 and keeps nothing of the old size |
 | `check_assistant.check_window_size_holds_onto_the_first_build_with_a_session_file` | no session file but a window's kept file: the same session, and the size you gave holds |
@@ -7545,6 +7548,8 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
+| `check_plates.check_bench_keeps_the_text_under_a_notice` | on the bench the notice about an untrusted folder has its keys under its words and leaves most of the bench to the text |
+| `check_plates.check_bench_slides_out_whole` | the editor's bench goes out and in as one piece with the editor on it, in whole px, never far enough past home to open the joint; put away, the editor keeps its size, so nothing is laid out anew |
 | `check_plates.check_fullscreen_puts_plates_away` | fullscreen puts each plate away, each locked one too, and the gauges stay |
 | `check_close_key.*` | a locked plate stays through `panels dismiss`, which then says none |
 

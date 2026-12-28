@@ -31,6 +31,8 @@ class CodeGutter : public LazyPaintedItem
     Q_PROPERTY(qreal contentY READ contentY WRITE setContentY NOTIFY contentYChanged)
     Q_PROPERTY(qreal topPadding READ topPadding WRITE setTopPadding NOTIFY styleChanged)
     Q_PROPERTY(QFont font READ font WRITE setFont NOTIFY styleChanged)
+    // the numbers' size as a share of the font's, on the code's baseline
+    Q_PROPERTY(qreal numberScale READ numberScale WRITE setNumberScale NOTIFY styleChanged)
     // 0-based; -1 for none
     Q_PROPERTY(int currentLine READ currentLine WRITE setCurrentLine NOTIFY currentLineChanged)
     // the current line's number, the others', the current line's tint
@@ -59,6 +61,8 @@ public:
     void setTopPadding(qreal v);
     QFont font() const { return m_font; }
     void setFont(const QFont &f);
+    qreal numberScale() const { return m_numberScale; }
+    void setNumberScale(qreal v);
     int currentLine() const { return m_currentLine; }
     void setCurrentLine(int v);
     QColor textColour() const { return m_text; }
@@ -95,6 +99,7 @@ protected:
 private:
     void attach();
     void updateWidth();
+    QFont numberFont() const;
     // index of the first block whose bottom is below document y
     int firstBlockBelow(qreal y) const;
     QTextDocument *textDocument() const;
@@ -105,6 +110,7 @@ private:
     qreal m_contentY = 0;
     qreal m_topPadding = 0;
     QFont m_font;
+    qreal m_numberScale = 1;
     int m_currentLine = -1;
     QColor m_text{0xe0, 0xe0, 0xe0};
     QColor m_dim{0x80, 0x80, 0x80};

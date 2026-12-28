@@ -91,23 +91,35 @@ Item {
         border.width: 1
     }
 
-    Row {
+    Item {
         id: row
+
+        readonly property real spacing: Tokens.t(12)
+        // the room the words have with the keys beside them: too little on
+        // a narrow bench, where the keys go under them
+        readonly property real beside: width - words.x - keys.width - spacing
+        readonly property bool stacked: beside < Tokens.t(320)
 
         x: Tokens.t(12)
         y: Tokens.t(6)
         width: parent.width - Tokens.t(24)
-        spacing: Tokens.t(12)
+        implicitHeight: stacked ? words.height + Tokens.t(8) + keys.height : Math.max(words.height, keys.height)
+        height: implicitHeight
 
         Icon {
-            anchors.verticalCenter: parent.verticalCenter
+            id: mark
+
+            y: Math.round((words.height - height) / 2) + words.y
             text: "gpp_maybe"
             size: Tokens.ti(24)
             color: Colours.hazard
         }
         Column {
-            anchors.verticalCenter: parent.verticalCenter
-            width: row.width - x - keys.width - row.spacing
+            id: words
+
+            x: mark.width + row.spacing
+            y: row.stacked ? 0 : Math.round((row.height - height) / 2)
+            width: row.stacked ? row.width - x : row.beside
             spacing: Tokens.t(2)
 
             Txt {
@@ -138,7 +150,8 @@ Item {
         Row {
             id: keys
 
-            anchors.verticalCenter: parent.verticalCenter
+            x: row.width - width
+            y: row.stacked ? words.height + Tokens.t(8) : Math.round((row.height - height) / 2)
             spacing: Tokens.t(10)
 
             Key {

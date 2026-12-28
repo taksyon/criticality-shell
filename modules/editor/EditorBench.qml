@@ -1,5 +1,6 @@
 // modules/editor/EditorBench.qml
 import QtQuick
+import Quickshell
 import qs.config
 import qs.services
 import qs.components
@@ -55,6 +56,15 @@ Item {
     // how far out it is drawn. The plate goes back in sooner than the bench
     // would by itself: going in under it, the bench is in no later
     readonly property real shown: assistant.isOpen ? reveal : Math.min(reveal, assistant.reveal)
+    // All of it moves, the editor with it, as one piece driven out from
+    // under the plate: nothing is laid out or drawn anew for a move. It
+    // goes in whole px of the screen from where it rests, so the text (set
+    // for the screen's px) keeps its spacing on the way. Past home the
+    // curve's rebound is a few px whatever the bench's width: less than
+    // the rim, or the joint would open.
+    readonly property real stroke: benchW + rim
+    readonly property real dpr: QsWindow.window?.devicePixelRatio ?? 1
+    readonly property real travel: stroke - Math.round((1 - shown) * (shown > 1 ? Tokens.s(100) : stroke) * dpr) / dpr
     // The servo curve is home at three fifths of the stroke and only settles
     // after, and tray-out's click is 200 ms into the sound (at its own
     // speed): how long the sound waits, to click as the bench is home
@@ -137,7 +147,7 @@ Item {
 
         x: Math.min(bench.freeEdge + bench.rim, bench.assistant.frameEdge) - width
         y: bench.assistant.plateY + Math.round((bench.roomH - bench.benchH) / 2)
-        width: (bench.benchW + bench.rim) * bench.shown
+        width: bench.travel
         height: bench.benchH + bench.assistant.gusset * 2
         clip: true
         visible: bench.shown > 0
@@ -145,10 +155,11 @@ Item {
         MachinedPlate {
             id: plate
 
-            x: hitbox.width - width
+            // (its outer edge is the hitbox's: it slides, and what is
+            // still under the plate is clipped)
             edge: "right"
             along: bench.benchH
-            out: bench.benchW + bench.rim
+            out: bench.stroke
             gusset: bench.assistant.gusset
             cutStart: Tokens.s(14)
             cutEnd: Tokens.s(8)

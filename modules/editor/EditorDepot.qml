@@ -29,13 +29,39 @@ Scope {
 
         parent: Procedures.seat
         visible: !!Procedures.seat
-        // (zoomed by itself where it is a guest: EditorSeat)
-        width: parent ? parent.width / scale : 0
-        height: parent ? parent.height / scale : 0
-        scale: Procedures.seat?.paneZoom ?? 1
         transformOrigin: Item.TopLeft
         keysOn: Procedures.seat?.keys ?? false
-        margin: Procedures.seat?.margin ?? Tokens.t(14)
+    }
+
+    // The pane takes its seat's size (zoomed by itself where it is a guest:
+    // EditorSeat). Put away, it keeps the one it had, which is why these
+    // are no bindings: at no size every open file would be laid out anew,
+    // going and coming back, a tenth of a second for a long one, taken out
+    // of the bench's way out and in.
+    function fit(): void {
+        const seat = Procedures.seat;
+        if (!seat)
+            return;
+        pane.scale = seat.paneZoom;
+        pane.margin = seat.margin;
+        pane.width = seat.width / seat.paneZoom;
+        pane.height = seat.height / seat.paneZoom;
+    }
+    Connections {
+        target: Procedures.seat
+
+        function onWidthChanged(): void {
+            depot.fit();
+        }
+        function onHeightChanged(): void {
+            depot.fit();
+        }
+        function onPaneZoomChanged(): void {
+            depot.fit();
+        }
+        function onMarginChanged(): void {
+            depot.fit();
+        }
     }
 
     Connections {
@@ -46,12 +72,14 @@ Scope {
         }
         // a host took it: the keyboard follows
         function onSeatChanged(): void {
+            depot.fit();
             if (Procedures.seat)
                 Qt.callLater(pane.focusEditor);
         }
     }
 
     Component.onCompleted: {
+        fit();
         Procedures.pane = pane;
         pane.restore(resumes || Config.editor.restore ? Procedures.session() : null);
         if (cameBack)

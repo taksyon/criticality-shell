@@ -1173,6 +1173,105 @@ def check_bench_takes_its_time(rig):
         rig.probe("(root.made = [], true)")
 
 
+def check_bench_keeps_the_text_under_a_notice(rig):
+    """The editor's notice that a folder is not trusted keeps its words
+    wide enough to read on the bench, its keys under them, and leaves most
+    of the bench to the text."""
+    path = os.path.join(rig.home, "held.py")
+    with open(path, "w") as f:
+        f.write("print('the rods go in')\n")
+    line = "Procedures.pane.trustLine"
+    title = "root.find(%s, 'objectName', 'editorTrustTitle')" % line
+    key = "root.find(%s, 'objectName', 'editorTrustNotNow')" % line
+    try:
+        rig.ipc("editor", "bench", path)
+        rig.wait_probe("Procedures.seat !== null && root.panel('bench', '').reveal === 1 && (Procedures.pane?.trustLine?.shown ?? false)", True, 20)
+        rig.settle(0.8)
+        rig.shot("bench-held")
+        room, tall, all_, words, head, under = rig.probe(
+            "[%s.width, %s.height, Procedures.pane.height, %s.parent.width, %s.parent.mapToItem(%s, 0, %s.parent.height).y, %s.mapToItem(%s, 0, 0).y]"
+            % (line, line, title, title, line, title, key, line))
+        assert words > room * 0.8, "the words have %s px of %s" % (words, room)
+        assert under >= head, "the keys are over the words: %s, %s" % (under, head)
+        assert tall < all_ * 0.4, "the notice takes %s px of %s" % (tall, all_)
+    finally:
+        rig.ipc("assistant", "close")
+        rig.probe("Procedures.pane?.closeBuffer(Procedures.pane.buffers.indexOf(Procedures.pane.buffer), true)")
+
+
+# where the bench and the editor on it are, a frame at a time: [how far out,
+# the hitbox's x and width, the editor's x and width, the pane's width]
+BENCH_FRAMES = """import QtQuick
+Item {
+    id: watch
+    property var bench
+    property var pane
+    property var seen: []
+    property bool on: false
+    FrameAnimation {
+        running: watch.on
+        onTriggered: {
+            const b = watch.bench;
+            watch.seen.push([b.shown, b.hitbox.x, b.hitbox.width, b.seat.mapToItem(b, 0, 0).x, b.seat.width, watch.pane.width]);
+        }
+    }
+}"""
+
+
+def check_bench_slides_out_whole(rig):
+    """The editor's bench is driven out from under the assistant plate with
+    the editor on it, and back in, as one piece: what is on it moves with
+    its outer edge, is not laid out anew, goes in whole px of the screen,
+    and past home never by as much as the rim it has under the plate. Put
+    away, the editor keeps its size, so its files are not laid out anew for
+    the next time."""
+    bench = "root.panel('bench', '')"
+    watch = "root.made[root.made.length - 1]"
+    try:
+        rig.ipc("editor", "bench", "")
+        rig.wait_probe("Procedures.seat !== null && %s.reveal === 1" % bench, True, 20)
+        rig.settle(0.8)
+        rest, width, rim, dpr = rig.probe("(b => [b.seat.mapToItem(b, 0, 0).x, b.seat.width, b.rim, b.dpr])(%s)" % bench)
+        gap = rest - rig.probe(bench + ".hitbox.x")
+        pane = rig.probe("Procedures.pane.width")
+        assert pane > 0
+        rig.probe("(w => { w.bench = %s; w.pane = Procedures.pane; return true; })(root.make(%s))" % (bench, json.dumps(BENCH_FRAMES)))
+        for out in (0, 1):
+            # (as many strokes as it takes to see one under way: a busy
+            # machine may drop most of its frames)
+            for _ in range(5):
+                rig.probe("(w => { w.seen = []; w.on = true; return true; })(%s)" % watch)
+                rig.ipc("editor", "bench", "")
+                rig.wait_probe("%s.shown === %d && Procedures.seat %s null" % (bench, out, "!==" if out else "==="), True, 10)
+                rig.settle(0.2)
+                seen = rig.probe("(w => { w.on = false; return w.seen; })(%s)" % watch)
+                under = [f for f in seen if 0.02 < f[0] < 0.98]
+                if len(under) >= 3:
+                    break
+                rig.ipc("editor", "bench", "")
+                rig.wait_probe("%s.shown === %d" % (bench, 1 - out), True, 10)
+                rig.settle(0.2)
+            assert len(under) >= 3, "no stroke seen: %s" % seen
+            if out:
+                assert rig.probe("Procedures.pane.width") == pane
+            else:
+                assert rig.probe("[Procedures.pane.width, Procedures.pane.visible]") == [pane, False], "put away, the editor lost its size"
+            for shown, x, w, at, wide, laid in seen:
+                if shown <= 0:
+                    continue
+                frame = "at %.3f of the way %s: %s" % (shown, "out" if out else "in", [x, w, at, wide, laid])
+                assert abs(at - x - gap) < 0.01, "the editor is not carried by the bench " + frame
+                assert wide == width and laid == pane, "the editor is laid out anew " + frame
+                steps = (at - rest) * dpr
+                assert abs(steps - round(steps)) < 0.01, "not in whole px " + frame
+                assert at > rest - rim, "the joint opens " + frame
+            far = max(f[3] for f in under) - rest
+            assert far > width * 0.1, "the editor hardly moved: %s px" % far
+    finally:
+        rig.ipc("assistant", "close")
+        rig.probe("(root.made = [], true)")
+
+
 def check_bench_leaves_room(rig):
     """The editor's bench is a part of the room beside the assistant plate:
     about two thirds of its width and three quarters of the plate's height,

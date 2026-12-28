@@ -683,6 +683,8 @@ Item {
             CodeGutter {
                 id: gutter
 
+                objectName: "gutter"
+
                 x: Tokens.t(4)
                 width: implicitWidth
                 height: parent.height
@@ -691,6 +693,7 @@ Item {
                 contentY: flick.contentY
                 topPadding: edit.topPadding
                 font: edit.font
+                numberScale: 0.8
                 currentLine: buffer.line
                 numbers: buffer.pane.options.number ?? Config.editor.lineNumbers
                 // the cursor's line number, the others, the cursor line's tint

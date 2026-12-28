@@ -92,6 +92,26 @@ void CodeGutter::setFont(const QFont &f)
     refresh();
 }
 
+void CodeGutter::setNumberScale(qreal v)
+{
+    if (qFuzzyCompare(v, m_numberScale))
+        return;
+    m_numberScale = v;
+    Q_EMIT styleChanged();
+    updateWidth();
+    refresh();
+}
+
+QFont CodeGutter::numberFont() const
+{
+    QFont f = m_font;
+    if (f.pixelSize() > 0)
+        f.setPixelSize(std::max(1, int(std::lround(f.pixelSize() * m_numberScale))));
+    else
+        f.setPointSizeF(std::max(1.0, f.pointSizeF() * m_numberScale));
+    return f;
+}
+
 void CodeGutter::setCurrentLine(int v)
 {
     if (v == m_currentLine)
@@ -147,7 +167,7 @@ void CodeGutter::updateWidth()
     if (m_numbers) {
         const int lines = m_document ? std::max(1, m_document->lineCount()) : 1;
         const int digits = std::max(2, int(std::floor(std::log10(lines))) + 1);
-        w += digits * digit + pad;
+        w += digits * QFontMetricsF(numberFont()).horizontalAdvance(QLatin1Char('0')) + pad;
     }
     setImplicitWidth(std::ceil(w));
 }
@@ -188,7 +208,9 @@ void CodeGutter::paint(QPainter *p)
     const qreal digit = fm.horizontalAdvance(QLatin1Char('0'));
     const qreal pad = std::round(digit * 0.6);
     const qreal mark = std::round(fm.height() * 0.6);
-    p->setFont(m_font);
+    const QFont small = numberFont();
+    const QFontMetricsF numbers(small);
+    p->setFont(small);
 
     for (QTextBlock b = doc->findBlockByNumber(firstBlockBelow(top)); b.isValid(); b = b.next()) {
         const QRectF r = m_layout->blockBoundingRect(b);
@@ -244,7 +266,7 @@ void CodeGutter::paint(QPainter *p)
         if (m_numbers) {
             p->setPen(line == m_currentLine ? m_text : m_dim);
             const QString number = QString::number(line + 1);
-            const qreal x = width() - pad - fm.horizontalAdvance(number);
+            const qreal x = width() - pad - numbers.horizontalAdvance(number);
             p->drawText(QPointF(x, y + ascent), number);
         }
     }
