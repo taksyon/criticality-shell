@@ -17,6 +17,10 @@ row clicked shows the conversation rebuilt from the transcript, and the
 next message resumes that session in its folder; nothing is written
 under projects. The bin leaves one out from then on.
 
+And the name you give a conversation, in a file of its own beside the
+transcript (Channel.nameFile): written there and nothing in the transcript,
+listed and shown on a tab on another machine, changed there and followed.
+
 And one carried on elsewhere: a tab, or one put away and taken back, gets
 the rows its transcript has and it has not (Channel.catchUp), as the file
 changes with the tab on show and never while a turn runs, and loses none of
@@ -307,6 +311,9 @@ def carried(rig):
     os.makedirs(work, exist_ok=True)
     path = os.path.join(rig.home, ".claude", "projects", project(work), S_WORK + ".jsonl")
     write(path, [user(work, 0, "ok"), claude(work, 1, {"type": "text", "text": "The first reply."})], 1797000000)
+    # (no name from the check before)
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(path[:-5] + "name.json")
     return path, work
 
 
@@ -603,6 +610,138 @@ def check_one_put_away_and_carried_on(rig):
         rig.probe("Assistant.code.resume(0)")
         rig.wait_probe(SAID, ["ok", "The first reply.", "over there", "Said over there."], 10)
         assert [a["title"] for a in rig.probe("Assistant.code.archive")] == ["left as it was"]
+
+
+def name_file(rig, session=S_WORK):
+    """What the file beside that session's transcript says its name is, or
+    None for no file."""
+    path = os.path.join(rig.home, ".claude", "projects", project(os.path.join(rig.home, "proj")), session + ".name.json")
+    try:
+        with open(path) as f:
+            return json.load(f)["name"]
+    except FileNotFoundError:
+        return None
+
+
+def check_a_name_goes_with_the_conversation(rig):
+    """A tab named: the name is in a file beside the transcript, which
+    stays as it was, and which another machine's shell (here this one with
+    nothing kept of it) lists the conversation by and names the tab after.
+    A new conversation on that tab has the tab's own name again, and one
+    that another tab is called is not taken twice."""
+    called = "[Assistant.code.title, Assistant.code.name, Assistant.code.label]"
+    with scene(rig):
+        path, work = carried(rig)
+        there_on(rig, work, path)
+        with open(path, "rb") as f:
+            before = f.read()
+        assert rig.probe("Assistant.renameTab('code', 'Handoff')") == "named"
+        assert name_file(rig) == "Handoff", name_file(rig)
+        assert rig.probe("Assistant.code.nameKept") is True, "written, and taken for not"
+        # put away: the name first in the history, then what it was about
+        rig.probe("Assistant.code.reset()")
+        assert rig.probe(called) == ["HANDOFF", "Handoff", "Handoff"], "the tab's own name is gone"
+        assert rig.probe("Assistant.code.history.map(a => Assistant.rowTitle(a))")[0] == "Handoff \u00b7 ok"
+        # the other machine: nothing kept of it but what is synced
+        rig.probe("(Assistant.renameTab('code', ''), Assistant.code.archive = [], Assistant.saveArchive(), true)")
+        assert name_file(rig) == "Handoff", "an empty tab's name taken back reached the conversation"
+        show_history(rig, "code")
+        at = rig.wait_for(lambda: rig.spot("text", "Handoff \u00b7 ok", top=PANE), 5, what="the row by its name")
+        rig.shot("assistant-outside-name")
+        rig.click(*at)
+        rig.wait_probe("Assistant.code.session", S_WORK, 10)
+        assert rig.probe(called) == ["HANDOFF", "Handoff", ""], rig.probe(called)
+        # given another there: the tab that has it goes along, on show again
+        with open(path[:-5] + "name.json", "w") as f:
+            json.dump({"name": "Night shift"}, f)
+        rig.probe("Assistant.code.catchUp()")
+        rig.wait_probe(called, ["NIGHT SHIFT", "Night shift", ""], 5)
+        # kept over a restart with the conversation
+        assert rig.wait_for(lambda: rig.read_state("assistant.json", {}).get("code", {}).get("name") == "Night shift", 5, what="kept with the conversation")
+        # put away, and named elsewhere since: listed by the new one
+        rig.probe("Assistant.code.reset()")
+        assert rig.probe(called)[2] == "" and rig.probe("Assistant.code.title") == "CLAUDE CODE", rig.probe(called)
+        with open(path[:-5] + "name.json", "w") as f:
+            json.dump({"name": "Day shift"}, f)
+        rig.probe("%s.sheet = ''" % PANE)
+        show_history(rig, "code")
+        rig.wait_for(lambda: rig.probe("Assistant.rowTitle(Assistant.code.history[0])") == "Day shift \u00b7 ok", 5, what="the archive's row by the new name")
+        # another tab is called that: the tab keeps its number, and the
+        # conversation its name
+        key = rig.probe("Assistant.openTab()")
+        try:
+            assert rig.probe("Assistant.renameTab(%s, 'day shift')" % json.dumps(key)) == "named"
+            rig.probe("Assistant.code.resume(0)")
+            rig.wait_probe("[Assistant.code.session, Assistant.code.title]", [S_WORK, "CLAUDE CODE"], 5)
+        finally:
+            rig.probe("Assistant.closeTab(%s)" % json.dumps(key))
+        assert name_file(rig) == "Day shift", name_file(rig)
+        # taken back
+        assert rig.probe("Assistant.renameTab('code', '')") == "unnamed"
+        assert name_file(rig) == "", name_file(rig)
+        with open(path, "rb") as f:
+            assert f.read() == before, "the transcript was written to"
+
+
+def check_a_named_tabs_conversation_is_named(rig):
+    """A tab named before anything was said: its conversation has the name
+    at the end of the first turn, with claude's transcript there; one that
+    has a name of its own keeps it, whatever the tab was called."""
+    with scene(rig):
+        path, work = carried(rig)
+        rig.probe("(Assistant.code.folder = %s, true)" % json.dumps(work))
+        try:
+            def turn():
+                assert rig.probe("Assistant.code.send('sess %s')" % S_WORK) is True
+                rig.wait_for(lambda: not rig.probe("Assistant.code.busy || Assistant.code.proc.running"), 20, what="the reply")
+                assert rig.probe("Assistant.code.session") == S_WORK
+            assert rig.probe("Assistant.renameTab('code', 'Reactor')") == "named"
+            assert name_file(rig) is None
+            turn()
+            assert name_file(rig) == "Reactor", name_file(rig)
+            # had elsewhere under a name: a tab of another name that takes it
+            # up before it has looked does not write its own over it
+            rig.probe("Assistant.code.reset()")
+            with open(path[:-5] + "name.json", "w") as f:
+                json.dump({"name": "Turbine"}, f)
+            turn()
+            assert name_file(rig) == "Turbine", "the tab's name went over the conversation's"
+            assert rig.probe("[Assistant.code.title, Assistant.code.label]") == ["TURBINE", "Reactor"]
+        finally:
+            rig.probe("(Assistant.code.clear(), Assistant.renameTab('code', ''))")
+
+
+@static
+def check_a_title_given_late_is_found():
+    """A name given far into a long transcript (/rename) is its title, the
+    last given of two; and the name file beside it is its name."""
+    with tempfile.TemporaryDirectory() as d:
+        helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../services/assistant-sessions.py")
+        path = os.path.join(d, "-home-x", S_WORK + ".jsonl")
+        x = "/home/x"
+
+        def title(records, *more):
+            write(path, records, 1797000000)
+            return json.loads(subprocess.run([sys.executable, helper, "list", d, "--cap", "5", *more], capture_output=True, text=True, timeout=60, check=True).stdout)[0]
+
+        def named(name):
+            return {"type": "custom-title", "customTitle": name, "sessionId": S_WORK}
+        fill = [user(x, 1, "z" * 9000) for _ in range(60)]
+        said = [user(x, 0, "first words")]
+        assert title(said + fill)["title"] == "first words"
+        assert title(said + fill + [named("Late")])["title"] == "Late"
+        assert title(said + [named("Early")] + fill + [named("Late"), user(x, 2, "more")])["title"] == "Late"
+        assert title(said + [named("Early")] + fill)["title"] == "Early"
+        assert title(said + [named("Short")])["title"] == "Short"
+        assert "name" not in title(said)
+        with open(path[:-5] + "name.json", "w") as f:
+            json.dump({"name": "Handoff"}, f)
+        got = title(said)
+        assert (got["title"], got["name"]) == ("first words", "Handoff"), got
+        assert title(said, "--time", S_WORK)["name"] == "Handoff"
+        with open(path[:-5] + "name.json", "w") as f:
+            f.write("{half")
+        assert "name" not in title(said)
 
 
 @static

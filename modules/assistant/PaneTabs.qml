@@ -67,7 +67,7 @@ Row {
         id: tabShort
 
         visible: false
-        text: tabs.pane.codeTabs.map(c => c.label === "" ? c.title.replace("CLAUDE ", "") : c.title).reduce((a, t) => t.length > a.length ? t : a, "CLAUDE")
+        text: tabs.pane.codeTabs.map(c => c.called === "" ? c.title.replace("CLAUDE ", "") : c.title).reduce((a, t) => t.length > a.length ? t : a, "CLAUDE")
         label: true
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
@@ -144,7 +144,7 @@ Row {
         strong: true
         // (only a tab's own name is shortened: one of yours is as
         // you wrote it)
-        text: tabs.tight > 1 && its.label === "" ? its.title.replace("CLAUDE ", "") : its.title
+        text: tabs.tight > 1 && its.called === "" ? its.title.replace("CLAUDE ", "") : its.title
         rightRoom: tabs.caretRoom
         icon: tabs.tight > 0 ? "" : "terminal"
         iconSize: 16

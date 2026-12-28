@@ -4,8 +4,9 @@
 assistant's history (services/Assistant.qml, lookOutside and openOutside):
 the transcripts the CLI keeps in <config dir>/projects/<project>/<session>.jsonl,
 one file a conversation, wherever it was had (the panel, a terminal, the
-other laptop through a synced ~/.claude). Read only: nothing is ever
-written there.
+other laptop through a synced ~/.claude). Read only: nothing is written
+by it. (The shell writes one thing there: the name you give a conversation,
+in <session>.name.json beside its transcript.)
 
     assistant-sessions.py list PROJECTS --cap N [--only NAME]...
                           [--except NAME]... [--keep PREFIX] [--not ID]...
@@ -13,11 +14,13 @@ written there.
     assistant-sessions.py read PROJECTS FILE [--since MS [--last MS]]
 
 `list` prints one JSON array, newest first, of at most N conversations:
-[{"session", "title", "at", "dir", "file", "where"}]. It goes by file names
-and times (the file's mtime is `at`, epoch ms), and reads only the head of
-the newest files for a title (the conversation's own name, else Claude
-Code's few words on it, else your first message) and the folder it was had
-in (its `cwd`, else the project's name read back as a path). Left out:
+[{"session", "title", "at", "dir", "file", "where"}], and "name" where the
+conversation was given one in the shell. It goes by file names and times
+(the file's mtime is `at`, epoch ms), and reads only the head and the end of
+the newest files for a title (the name it has in Claude Code, else Claude
+Code's few words on it, the last given of either, else your first message)
+and the folder it was had in (its `cwd`, else the project's name read back
+as a path). Left out:
 Syncthing's conflict copies (*.sync-conflict-*) and anything else not named
 by a session id, transcripts of a subagent (a folder of the session's, or
 a file whose records are a sidechain), one with no message of yours in
@@ -27,7 +30,8 @@ project name: a home under /tmp is not scratch). --only lists those
 projects alone, wherever they are; --except leaves those out. A session
 given with --time (one the panel has put away) is no conversation of the
 list, nor counted in it: it comes after them as {"session", "at", "kept":
-true}, for when its file last changed.
+true}, for when its file last changed, with its "name" if it has a name file
+("" for a name taken back).
 
 `read` prints one JSON object, the conversation in the shell's own shape
 for a tab's log: {"session", "dir", "first", "log": [{role, body, tag,
@@ -53,8 +57,10 @@ import re
 import sys
 
 SESSION = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$")
-# how much of a file is read for its title and folder
+# how much of a file is read for its title and folder, and how much of its
+# end for a title given late (/rename)
 HEAD = 128 * 1024
+END = 128 * 1024
 # the rows a conversation is read back with (Channel.dump keeps as many)
 ROWS = 300
 # how much of a transcript's end is read for them: each only when the one
@@ -108,11 +114,14 @@ def yours(o):
 
 
 def head(path):
-    """What the head of a transcript says: its title, cwd, where it was had,
-    and whether it is a sidechain; None for one to leave out."""
+    """What the head of a transcript says (its end too, for the title): its
+    title, cwd, where it was had, and whether it is a sidechain; None for one
+    to leave out."""
     try:
         with open(path, "rb") as f:
             data = f.read(HEAD)
+            f.seek(max(len(data), f.seek(0, os.SEEK_END) - END))
+            end = f.read(END)
     except OSError:
         return None
     lines = data.split(b"\n")
@@ -149,8 +158,33 @@ def head(path):
                 first = words
     if not first:
         return None
+    # (its first line may be the rest of one: that does not parse)
+    for line in end.split(b"\n"):
+        if b'-title"' not in line:
+            continue
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(o, dict):
+            continue
+        if o.get("type") == "custom-title" and o.get("customTitle"):
+            custom = str(o["customTitle"])
+        elif o.get("type") == "ai-title" and o.get("aiTitle"):
+            ai = str(o["aiTitle"])
     title = custom or ai or first.split("\n")[0]
     return {"title": title.strip()[:120], "cwd": cwd, "where": where}
+
+
+def given(path):
+    """The name a conversation was given in the shell, from the file beside
+    its transcript: "" for one taken back, None for none."""
+    try:
+        with open(path[: -len("jsonl")] + "name.json", "rb") as f:
+            name = json.loads(f.read(4096)).get("name")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return name.strip()[:120] if isinstance(name, str) else None
 
 
 def folder(project, cwd):
@@ -168,6 +202,7 @@ def folder(project, cwd):
 def listing(projects, cap, only, leave, keep, skip, timed):
     files = []
     times = {}
+    names = {}
     try:
         dirs = list(os.scandir(projects))
     except OSError:
@@ -194,6 +229,9 @@ def listing(projects, cap, only, leave, keep, skip, timed):
                 mtime = e.stat(follow_symlinks=False).st_mtime_ns
                 if e.name[:-6] in timed:
                     times[e.name[:-6]] = max(mtime, times.get(e.name[:-6], 0))
+                    name = given(e.path)
+                    if name is not None:
+                        names[e.name[:-6]] = {"name": name}
                 else:
                     files.append((mtime, d.name, e.path, e.name[:-6]))
             except OSError:
@@ -207,8 +245,12 @@ def listing(projects, cap, only, leave, keep, skip, timed):
         h = head(path)
         if h is None:
             continue
-        out.append({"session": session, "title": h["title"], "at": mtime // 1000000, "dir": folder(project, h["cwd"]), "file": path, "where": h["where"]})
-    return out + [{"session": s, "at": t // 1000000, "kept": True} for s, t in times.items()]
+        o = {"session": session, "title": h["title"], "at": mtime // 1000000, "dir": folder(project, h["cwd"]), "file": path, "where": h["where"]}
+        name = given(path)
+        if name:
+            o["name"] = name
+        out.append(o)
+    return out + [{"session": s, "at": t // 1000000, "kept": True, **names.get(s, {})} for s, t in times.items()]
 
 
 def summary(tool, i):

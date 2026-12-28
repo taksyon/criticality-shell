@@ -176,7 +176,8 @@ flicker of bad signal before they lock on.
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI. One tab talks; up to five Claude Code tabs work on your files at
   once, each in its own session and folder, under a name of your own if
-  you give it one, and ask first; a reply can be passed on from one tab
+  you give it one (the conversation keeps it on your other machines), and
+  ask first; a reply can be passed on from one tab
   to another, and the words you select in one answered on their own, as
   a quote. `/btw` asks something on the side, in the middle of a turn or
   not: the answer comes on a card and the conversation never hears of it.

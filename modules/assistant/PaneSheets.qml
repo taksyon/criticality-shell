@@ -24,7 +24,7 @@ Item {
         // (one Claude Code keeps, not put away here, says where it was
         // had; its bin only leaves it out of the list from then on)
         items: sheets.pane.talk.history.map(a => ({
-                    label: a.title,
+                    label: Assistant.rowTitle(a),
                     detail: Qt.formatDateTime(new Date(a.at), "d MMM hh:mm"),
                     note: a.outside ? sheets.pane.whereHad(a.where) + (sheets.pane.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "") : sheets.pane.talk.tools ? Assistant.channel(a.tab || "code").title + (a.dir ? " · " + Assistant.tilde(a.dir) : "") : "",
                     icon: a.outside ? "terminal" : "chat_bubble"

@@ -529,14 +529,28 @@ Singleton {
         return "closed";
     }
 
+    // A conversation's name as the tab `c` can go by it: "" for one that is
+    // another open tab's, or that the tabs have of themselves.
+    function fitName(name: string, c: var): string {
+        const label = cleanLabel(name);
+        const low = label.toLowerCase();
+        return /^claude( code( \d+)?)?$/.test(low) || channels.some(o => o !== c && o.opened && o.name.toLowerCase() === low) ? "" : label;
+    }
+    // A conversation as the history lists it: by the name you gave it, and
+    // what it was about after that.
+    function rowTitle(a: var): string {
+        return a.name && a.name !== a.title ? a.name + " · " + a.title : String(a.title ?? "");
+    }
+
     // A name of your own for a Claude Code tab, in place of CLAUDE CODE n:
     // on its key and in the tabs list, in its notifications, and what its
     // claude and the other tabs' are told it is called. Spaces run
     // together, `labelLength` characters at the most; "" (or its own
     // name) takes it back to its number. No two tabs open go by one name,
     // and none by a name the tabs have of themselves (Claude, Claude Code
-    // 3). Kept with the tab; gone when the tab is closed. Says "named",
-    // "unnamed", or why not.
+    // 3). Kept with the tab; gone when the tab is closed. The conversation
+    // on it has the name from then on (Channel.talkName), on other machines
+    // too. Says "named", "unnamed", or why not.
     readonly property int labelLength: 20
     function cleanLabel(name: string): string {
         return String(name ?? "").replace(/\s+/g, " ").trim().slice(0, labelLength).trim();
@@ -557,6 +571,11 @@ Singleton {
         if (other)
             return "taken: " + other.key + " is called that";
         c.label = label;
+        // (nothing said on it yet: the conversation takes it at the end of
+        // its first turn, Channel.finish)
+        c.talkName = c.session !== "" ? label : "";
+        c.nameKept = false;
+        c.keepName(true);
         save();
         return label === "" ? "unnamed" : "named";
     }
@@ -1323,11 +1342,21 @@ Singleton {
         // a name of your own for a Claude Code tab ("" for none: its
         // number), kept with the tab until it is closed (root.renameTab)
         property string label: ""
+        // The name of the conversation on it, "" for none: the tab's own as
+        // it was given or at the end of a turn there, or the one it came
+        // with from the history or another machine. It goes with the
+        // conversation, and the tab has its own again after it.
+        property string talkName: ""
+        // the name file beside the transcript (nameFile) has it
+        property bool nameKept: false
+        onSessionChanged: nameKept = false
+        // the name the tab goes by ("": its number)
+        readonly property string called: talkName !== "" ? talkName : label
         // as the plate names it: CLAUDE, CLAUDE CODE, CLAUDE CODE 2 ... or
         // the name you gave it
-        readonly property string title: !tools ? "CLAUDE" : label !== "" ? label.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
+        readonly property string title: !tools ? "CLAUDE" : called !== "" ? called.toUpperCase() : key === "code" ? "CLAUDE CODE" : "CLAUDE CODE " + (root.pool.indexOf(key) + 1)
         // and a notification: Claude, Claude Code, Claude Code 2 ...
-        readonly property string name: !tools ? "Claude" : label !== "" ? label : ownName
+        readonly property string name: !tools ? "Claude" : called !== "" ? called : ownName
         // (what it is called with no name given)
         readonly property string ownName: !tools ? "Claude" : key === "code" ? "Claude Code" : "Claude Code " + (root.pool.indexOf(key) + 1)
         // the tab is on the plate (chat and the first code tab always are;
@@ -1543,10 +1572,12 @@ Singleton {
         // {name, path, kind: image | pdf | text | path, media, data, temp}
         property var attachments: []
         property var reading: []
-        // conversations put away: {title, at, session, dir, log, named, tab}
+        // conversations put away: {title, at, session, dir, log, named, tab,
+        // name}
         //   named  the title is Claude's few words on the whole of it, not
         //          its first message (assistant.nameModel)
         //   tab    the key of the tab it was on
+        //   name   the name you gave it, or "" (talkName)
         // The code tabs share one: the first code tab's, where the others
         // put theirs (shelf), and which `history` is on each.
         property var archive: []
@@ -2264,7 +2295,9 @@ Singleton {
                     log: dump().log,
                     known: known,
                     named: false,
-                    tab: key
+                    tab: key,
+                    name: talkName,
+                    nameKept: nameKept
                 }
             ].concat(shelf.archive).slice(0, 40);
             root.saveArchive();
@@ -2372,7 +2405,101 @@ Singleton {
             });
             add("note", "from Claude Code's own record of it (" + root.tilde(String(entry.file)) + "): the next message goes on with its session");
             goBack(sessionDir);
+            takeName();
             root.save();
+        }
+
+        // ---- its name, on every machine ----
+
+        // The name you gave the conversation is kept beside its transcript,
+        // in <session>.name.json ({"name": ""} for one taken back), so it is
+        // wherever the transcript is synced. Not in the transcript, though
+        // Claude Code has a record for that (custom-title): a claude no
+        // shell knows of, in a terminal or on the other laptop, may be
+        // writing there, and a line put in beside its own makes Syncthing
+        // keep one of the two files and lose the other's turns. In a file of
+        // its own the most there is to lose is a name.
+        readonly property FileView nameFile: FileView {
+            property int error: FileViewError.Success
+
+            path: ch.tools && ch.transcriptFile !== "" ? ch.transcriptFile.replace(/jsonl$/, "name.json") : ""
+            // (a few bytes, read and written there and then)
+            preload: false
+            blockAllReads: true
+            blockWrites: true
+            atomicWrites: true
+            printErrors: false
+            watchChanges: path !== ""
+            onLoaded: error = FileViewError.Success
+            onLoadFailed: err => error = err
+            onSaveFailed: err => error = err
+            onFileChanged: ch.nameSoon.restart()
+        }
+        readonly property Timer nameSoon: Timer {
+            interval: 200
+            onTriggered: ch.takeName()
+        }
+
+        // what the file holds: whether it is there, and the name (null: none
+        // that can be read)
+        function readName(): var {
+            nameFile.error = FileViewError.Success;
+            nameFile.reload();
+            const text = nameFile.text();
+            if (nameFile.error !== FileViewError.Success)
+                return {
+                    there: nameFile.error !== FileViewError.FileNotFound,
+                    name: null
+                };
+            let name = null;
+            try {
+                name = JSON.parse(text)?.name;
+            } catch (e) {}
+            return {
+                there: true,
+                name: typeof name === "string" ? name : null
+            };
+        }
+
+        // The name as the file has it, which may be from another machine. A
+        // tab that was named with the conversation goes along with it.
+        function takeName(): void {
+            if (nameFile.path === "")
+                return;
+            const said = readName().name;
+            if (said === null)
+                return;
+            const name = root.fitName(said, ch);
+            const along = nameKept && label === talkName;
+            nameKept = true;
+            if (name === talkName)
+                return;
+            talkName = name;
+            if (along && (name !== "" || said === ""))
+                label = name;
+            root.save();
+        }
+
+        // Put the conversation's name in the file: over the one there only
+        // as you give it (`over`), else that one is taken. Not before there
+        // is a transcript to go beside: at the end of a turn, then.
+        function keepName(over = false): void {
+            if (nameFile.path === "" || (!over && (nameKept || talkName === "")))
+                return;
+            const there = readName().there;
+            if (there && !over) {
+                takeName();
+                return;
+            }
+            if ((!there && talkName === "") || CodeFiles.probe(transcriptFile).exists !== true)
+                return;
+            nameFile.error = FileViewError.Success;
+            nameFile.setText(JSON.stringify({
+                name: talkName
+            }) + "\n");
+            nameKept = nameFile.error === FileViewError.Success;
+            if (!nameKept)
+                Logger.warn("assistant", `couldn't write ${nameFile.path}: ${FileViewError.toString(nameFile.error)}; the conversation keeps its name on this machine only`);
         }
 
         // ---- carried on elsewhere ----
@@ -2414,6 +2541,8 @@ Singleton {
         // tab has not is read (root.readNewer) and added (takeNewer). Only
         // with the tab idle, and only a transcript that changed since.
         function catchUp(): void {
+            if (root.loaded)
+                takeName();
             if (!root.loaded || !idle || replaying || transcriptFile === "")
                 return;
             const is = CodeFiles.probe(transcriptFile);
@@ -3665,6 +3794,13 @@ Singleton {
             }
             busy = false;
             status = "";
+            // (a conversation had on a tab with a name has that name, but
+            // for one that has its own)
+            if (tools && !nameKept) {
+                if (talkName === "")
+                    talkName = label;
+                keepName();
+            }
             // stdin shut: the CLI takes that as the end and leaves. Kept
             // open while it has work in the background: leave may yet be
             // asked for it, and the CLI hands its reports to Claude in a
@@ -3721,6 +3857,10 @@ Singleton {
             origin = 0;
             session = "";
             sessionDir = "";
+            talkName = "";
+            // (its own again: another tab may have been given it meanwhile)
+            if (label !== "" && root.fitName(label, ch) === "")
+                label = "";
             known = 0;
             lookedAt = "";
             missed = null;
@@ -3762,6 +3902,8 @@ Singleton {
             return {
                 session: session,
                 dir: sessionDir,
+                name: talkName,
+                nameKept: nameKept,
                 known: known,
                 first: origin + log.count - rows.length,
                 log: rows
@@ -3825,6 +3967,8 @@ Singleton {
                 return;
             session = String(j.session ?? "");
             sessionDir = String(j.dir ?? "");
+            talkName = tools ? root.fitName(String(j.name ?? ""), ch) : "";
+            nameKept = j.nameKept === true;
             known = Math.max(0, Number(j.known) || 0);
             origin = Math.max(0, Number(j.first) || 0);
             for (const r of Array.isArray(j.log) ? j.log : [])
@@ -4207,13 +4351,15 @@ Singleton {
     // it, at the time it was last carried on). Looked for only while a
     // pane shows the history (lookOutside), read only when one is picked
     // (readOutside) or is a tab's own that changed (Channel.catchUp), never
-    // written to. services/assistant-sessions.py does the reading, off the
-    // shell's thread: the list goes by file names and times and reads
-    // only the head of a file, for its title and folder.
+    // written to (the name you give a conversation goes in a small file
+    // beside it: Channel.nameFile). services/assistant-sessions.py does the
+    // reading, off the shell's thread: the list goes by file names and times
+    // and reads only the head and the end of a file, for its title and
+    // folder.
     readonly property string projectsDir: (Quickshell.env("CLAUDE_CONFIG_DIR") || home + "/.claude") + "/projects"
     readonly property var sessionsHelper: [Quickshell.env("CRITICALITY_PYTHON") || "python3", Quickshell.shellDir + "/services/assistant-sessions.py"]
     // what was found, by the history it is in ("chat", "code"): newest
-    // first, {session, title, at, dir, file, where}
+    // first, {session, title, at, dir, file, where, name}
     property var outside: ({
             chat: [],
             code: []
@@ -4275,14 +4421,23 @@ Singleton {
     // when the transcripts of the sessions put away last changed, by the
     // history and the session
     property var archiveTimes: ({})
+    // and the names their name files have, by the same: given or changed on
+    // another machine since, maybe
+    property var archiveNames: ({})
     // The archive with each conversation that was carried on elsewhere
     // since it was put away at the time it was (`put`: when it was put
-    // away, which is how the archive knows it), and in that order.
+    // away, which is how the archive knows it), and in that order; each by
+    // the name its name file has.
     function archiveInTime(archive: var, scope: string): var {
         const times = archiveTimes[scope] ?? {};
+        const names = archiveNames[scope] ?? {};
         const seen = {};
         let any = false;
-        const out = archive.map(a => {
+        const out = archive.map(was => {
+            const name = names[was.session];
+            const a = name === undefined || name === (was.name ?? "") ? was : Object.assign({}, was, {
+                name: name
+            });
             const at = Number(times[a.session]) || 0;
             // (put away twice: the newest is the one that goes on)
             if (!a.session || seen[a.session] || at <= (Number(a.at) || 0))
@@ -4293,7 +4448,7 @@ Singleton {
                 put: a.at
             });
         });
-        return any ? out.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : archive;
+        return any ? out.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : out;
     }
 
     // The history: the archive with what was found beside it, each once:
@@ -4353,9 +4508,16 @@ Singleton {
                 } catch (e) {}
                 if (Array.isArray(got)) {
                     const times = {};
+                    const names = {};
                     for (const o of got)
-                        if (o.kept)
+                        if (o.kept) {
                             times[o.session] = o.at;
+                            if (o.name !== undefined)
+                                names[o.session] = o.name;
+                        }
+                    root.archiveNames = Object.assign({}, root.archiveNames, {
+                        [lister.scope]: names
+                    });
                     root.archiveTimes = Object.assign({}, root.archiveTimes, {
                         [lister.scope]: times
                     });

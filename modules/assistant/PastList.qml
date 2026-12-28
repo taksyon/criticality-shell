@@ -38,7 +38,7 @@ Item {
             return "YESTERDAY";
         return Qt.formatDateTime(d, days < 7 ? "dddd" : d.getFullYear() === now.getFullYear() ? "d MMMM" : "d MMMM yyyy");
     }
-    // those with every word looked for in their title or folder
+    // those with every word looked for in their name, title or folder
     function sorted(list: var, looked: string): var {
         // (read again as the window comes back into view: a day may have
         // gone by)
@@ -48,7 +48,7 @@ Item {
         let day = "";
         for (let i = 0; i < list.length; i++) {
             const a = list[i];
-            const hay = (a.title + " " + (a.dir ?? "")).toLowerCase();
+            const hay = (Assistant.rowTitle(a) + " " + (a.dir ?? "")).toLowerCase();
             if (!words.every(w => hay.includes(w)))
                 continue;
             const d = dayOf(a.at);
@@ -58,7 +58,7 @@ Item {
                 });
             out.push({
                 i: i,
-                title: a.title,
+                title: Assistant.rowTitle(a),
                 at: a.at,
                 outside: !!a.outside,
                 where: (a.outside ? past.pane.whereHad(a.where) : past.talk.tools ? Assistant.channel(a.tab || "code").title : "") + (past.talk.tools && a.dir ? " · " + Assistant.tilde(a.dir) : "")

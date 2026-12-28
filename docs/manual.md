@@ -3626,6 +3626,18 @@ The name is kept with the tab through a restart, and goes when the tab
 is closed. `crit-shell ipc call assistant rename codeb "Shell work"`
 does the same (`""` for its number again).
 
+The conversation on a tab with a name has the name too, from when you
+give it or from the end of its first turn there, and keeps it wherever
+its transcript goes: the shell writes it in a small file beside the
+transcript (`~/.claude/projects/<the folder>/<id>.name.json`; nothing is
+put in the transcript itself, which a `claude` elsewhere may be writing).
+With `~/.claude/projects` synced, the history on your other laptop lists
+the conversation by that name, and a tab that takes it back goes by it
+(cut to 20 characters, and not if another open tab is called that). The
+name goes with the conversation: a new one on that tab has the tab's own
+name again. Changed on one machine, it is changed on a tab that has the
+conversation on the other as that tab next comes on show.
+
 Each code tab works in `assistant.directory` unless you give it a folder
 of its own: the folder key on its row of the list of tabs opens a list
 of folders (hidden ones too), starting from the one it works in. Go
@@ -3901,7 +3913,8 @@ away there, picking one brings it back to carry on, and the bin on a row
 forgets it. The code tabs share one history: each row says which tab it
 was on, and any code tab can take any of them back. The last 40 are kept
 for CLAUDE, and 40 for the code tabs. A conversation put away is
-listed by its first message at first, then by a few words from Claude on
+listed by its first message at first, after the name you gave it if it
+has one, then by a few words from Claude on
 what it was about: one short turn of `assistant.nameModel` (Haiku by
 default) on your account, with no tools. `""` keeps the first message.
 
@@ -3911,7 +3924,8 @@ one had in a terminal, in VS Code or on your other laptop (with
 too: a transcript each under `~/.claude/projects` (`$CLAUDE_CONFIG_DIR`
 if set), newest first by when the file last changed, titled by the name
 it was given (`/rename`) or Claude Code's own few words on it when those
-are near the start of the file, else by your first message, with where
+are near the start or the end of the file, else by your first message,
+after the name you gave its tab if it has one, with where
 it was had and its folder under it. The CLAUDE tab lists those of its own
 folder (on any machine), the code tabs every other; one the panel put
 away is listed once, by the panel's name for it, at the time it was put
@@ -3920,13 +3934,14 @@ open on a tab is not listed. Left out: Syncthing's conflict copies (`*.sync-conf
 the transcripts of subagents, a session that was only a slash command
 (`/config`), and scratch folders under `/tmp`. They are looked for only
 while the list is on show (each time it is), reading no more than the
-first part of each file, and at most `assistant.outsideSessions` (40;
+first and last parts of each file, and at most `assistant.outsideSessions` (40;
 `0` lists only the panel's own). Picking one reads its transcript then:
 what is on the plate is put away, the conversation is shown as the
 transcript has it (the last 300 rows: what was said, each tool and how it
 went, a note where it was compacted; no pictures), a code tab goes to the
 folder it was had in, and the next message goes on with its session
-(`claude --resume`). Nothing is ever written under `~/.claude/projects`:
+(`claude --resume`). Under `~/.claude/projects` the shell only ever
+writes the names you give (above), never in a transcript:
 the bin on such a row only leaves it out of the list from then on (the
 sessions binned are kept in `assistant-archive.json`, and a conversation
 the panel put away that is binned stays out too). As with `assistant

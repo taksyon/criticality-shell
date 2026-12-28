@@ -63,8 +63,8 @@ What it answers depends on how the prompt starts:
     exit N ... it leaves with status N, and no result
     anything else: a short Markdown reply at once
 A word "sess NAME" anywhere in the prompt makes its session "s-NAME"
-(what system/init says, and so what the next turn resumes); without it
-the session is "s-1".
+(what system/init says, and so what the next turn resumes), or NAME itself
+if it is an id as the real CLI's are; without it the session is "s-1".
 `claude auth status` says a subscription is logged in.
 A side question (a control_request side_question on its stdin, as /btw
 sends it) is answered at any time but while it is deaf or its stdin is
@@ -356,7 +356,8 @@ def main():
         MODEL = asked if asked.startswith("claude-") else "claude-%s-5-5" % asked
     words = text.split()
     if "sess" in words[:-1]:
-        SESSION = "s-" + words[words.index("sess") + 1]
+        name = words[words.index("sess") + 1]
+        SESSION = name if len(name) == 36 and name.count("-") == 4 else "s-" + name
     if text.startswith("deaf"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with open(os.path.join(HERE, "claude.log"), "a") as log:
