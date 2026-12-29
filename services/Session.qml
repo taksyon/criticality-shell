@@ -130,6 +130,10 @@ Singleton {
         sleepWith(Config.session.suspend);
     }
 
+    // (a machine that is never to hibernate has no command for it, and the
+    // power panel then no key)
+    readonly property bool canHibernate: (Config.session.hibernate?.length ?? 0) > 0
+
     function hibernate(): void {
         sleepWith(Config.session.hibernate);
     }

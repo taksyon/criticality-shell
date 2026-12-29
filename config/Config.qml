@@ -1180,7 +1180,8 @@ Singleton {
                 property list<string> logout: ["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"]
                 // Suspends.
                 property list<string> suspend: ["systemctl", "suspend"]
-                // Hibernates.
+                // Hibernates. Empty (`[]`): this machine never does, and the power
+                // panel has no COLD STANDBY key.
                 property list<string> hibernate: ["systemctl", "hibernate"]
                 // Reboots.
                 property list<string> reboot: ["systemctl", "reboot"]

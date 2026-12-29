@@ -143,8 +143,10 @@ Panel {
                 Session.suspend();
             }
         }
+        // (not on a machine that never hibernates: session.hibernate empty)
         HoldButton {
             Layout.fillWidth: true
+            visible: Session.canHibernate
             label: "COLD STANDBY"
             detail: "HIBERNATE · HOLD"
             icon: "ac_unit"

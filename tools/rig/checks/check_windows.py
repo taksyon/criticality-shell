@@ -1127,6 +1127,27 @@ for _panel in ("core", "channels", "alarms", "audio", "network", "bluetooth", "b
     _plate(_panel, "popouts", ("bar", "open", _panel), ("bar", "close"), ("bar", "open", _panel), again=False)
 
 
+def check_no_cold_standby_without_hibernate(rig):
+    """The power panel's COLD STANDBY key is there while there is a command
+    to hibernate with, and gone, with its room, on a machine without one."""
+    key = "root.find(null, 'label', 'COLD STANDBY') !== null"
+    panel = "root.find(null, 'label', 'SCRAM').parent.height"
+    _rest(rig)
+    try:
+        rig.ipc("bar", "open", "session")
+        rig.wait_plate("session", True, 5)
+        rig.wait_probe(key, True, 5)
+        tall = rig.probe(panel)
+        rig.write_config({"session": {"hibernate": []}})
+        rig.wait_probe(key, False, 15)
+        rig.wait_for(lambda: rig.probe(panel) < tall - 40, 5, what="the panel closing up over the key")
+    finally:
+        rig.write_config({"session": {"hibernate": ["systemctl", "hibernate"]}})
+        rig.wait_probe("Session.canHibernate", True, 15)
+        rig.ipc("bar", "close")
+        rig.wait_plate("session", False, 5)
+
+
 def check_panel_clipboard(rig):
     """`tools clipboard` is a toggle of the tool rack on its clipboard page."""
     base = _rest(rig)

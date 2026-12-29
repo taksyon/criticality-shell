@@ -1392,7 +1392,7 @@ QtObject {
                                 ls("session.suspend", "Suspend", "The command behind SUSPEND.", {
                                     hint: "argument"
                                 }),
-                                ls("session.hibernate", "Hibernate", "The command behind HIBERNATE.", {
+                                ls("session.hibernate", "Hibernate", "The command behind COLD STANDBY. Empty: the power panel has no such key.", {
                                     hint: "argument"
                                 }),
                                 ls("session.reboot", "Restart", "The command behind RESTART.", {
