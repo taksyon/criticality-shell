@@ -689,7 +689,9 @@ Item {
                             readonly property real keyed: modelData.readOnly ? Tokens.s(44) : Tokens.s(80)
 
                             width: rows.width
-                            height: Tokens.s(44)
+                            // (taller where its second line wraps: all of its
+                            // reminders are said)
+                            height: Math.max(Tokens.s(44), rowSaid.y + rowSaid.height + Tokens.s(6))
 
                             CutBox {
                                 anchors.fill: parent
@@ -715,11 +717,14 @@ Item {
                                 font.pixelSize: Tokens.font.body
                             }
                             Txt {
+                                id: rowSaid
+
+                                objectName: "entrySaid"
                                 x: Tokens.s(14)
                                 y: Tokens.s(25)
                                 width: parent.width - Tokens.s(14) - row.keyed
-                                elide: Text.ElideRight
-                                text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind.length > 0 ? "  ·  REMIND " + Agenda.leadsName(row.modelData.remind) : ""))
+                                wrapMode: Text.WordWrap
+                                text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind.length > 0 ? "  ·  " + Agenda.leadsSaid(row.modelData.remind) : ""))
                                 label: true
                                 color: Colours.label
                                 font.pixelSize: Tokens.font.tiny
@@ -1311,8 +1316,9 @@ Item {
                     Txt {
                         objectName: "remindSaid"
                         width: parent.width
-                        elide: Text.ElideRight
-                        text: "REMIND  ·  " + Agenda.leadsName(root.remind)
+                        // (every key lit is two lines at a large text size)
+                        wrapMode: Text.WordWrap
+                        text: Agenda.leadsSaid(root.remind)
                         label: true
                         color: root.remind.length > 0 ? Colours.hazard : Colours.engraving
                         font.pixelSize: Tokens.font.tiny

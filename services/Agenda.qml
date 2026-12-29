@@ -103,23 +103,28 @@ Singleton {
             name: "Yearly"
         }
     ]
-    // how long ahead an entry can remind: any of them, together
+    // how long ahead an entry can remind: any of them, together (`name` on
+    // its key, `said` in a sentence, which breaks only between two of them)
     readonly property var leads: [
         {
             minutes: 0,
-            name: "On time"
+            name: "On time",
+            said: "on\u00a0time"
         },
         {
             minutes: 10,
-            name: "10 min"
+            name: "10 min",
+            said: "10\u00a0min\u00a0ahead"
         },
         {
             minutes: 60,
-            name: "1 hour"
+            name: "1 hour",
+            said: "1h\u00a0ahead"
         },
         {
             minutes: 1440,
-            name: "1 day"
+            name: "1 day",
+            said: "1d\u00a0ahead"
         }
     ]
     // when an all-day entry is taken to start, for its reminder
@@ -189,11 +194,14 @@ Singleton {
         const want = (Array.isArray(kept) ? kept : [kept]).filter(m => typeof m === "number");
         return leads.map(l => l.minutes).filter(m => want.includes(m)).sort((a, b) => b - a);
     }
-    // and in words: "none", "on time", "1 day and 10 min ahead"
-    function leadsName(list: var): string {
-        const ahead = list.filter(m => m > 0).map(m => leads.find(l => l.minutes === m).name);
-        const said = ahead.length > 1 ? ahead.slice(0, -1).join(", ") + " and " + ahead[ahead.length - 1] : ahead.join("");
-        return [said ? said + " ahead" : "", list.includes(0) ? "on time" : ""].filter(w => w !== "").join(", ") || "none";
+    // and in words, each with its own "ahead", or two of them read as one
+    // reminder a day and an hour ahead: "Remind 1d ahead, 1h ahead and on
+    // time", "No reminder"
+    function leadsSaid(list: var): string {
+        const said = list.map(m => leads.find(l => l.minutes === m).said);
+        if (said.length === 0)
+            return "No reminder";
+        return "Remind " + (said.length > 1 ? said.slice(0, -1).join(", ") + " and " : "") + said[said.length - 1];
     }
 
     function repeatName(k: string): string {

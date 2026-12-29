@@ -382,7 +382,7 @@ def check_several_reminders_on_an_entry(rig):
             at = rig.wait_for(lambda: rig.spot("objectName", "remind-%d" % minutes, top="Agenda.pane"), 5, what="the key for %d" % minutes)
             rig.click(round(win[0] + at[0]), round(win[1] + at[1]))
             rig.wait_for(lambda: lit() == then or None, 5, what="%r lit, not %r" % (then, lit()))
-        assert rig.probe("root.find(Agenda.pane, 'objectName', 'remindSaid').text") == "REMIND  ·  1 day and 1 hour ahead"
+        assert rig.probe("root.find(Agenda.pane, 'objectName', 'remindSaid').text").replace("\u00a0", " ") == "Remind 1d ahead and 1h ahead"
         rig.shot("calendar-reminders")
         rig.probe("Agenda.pane.commit()")
         rig.wait_for(lambda: [e["remind"] for e in (rig.read_state("calendar.json") or {}).get("entries", []) if e["title"] == title] == [[1440, 60]] or None, 10,
@@ -429,6 +429,47 @@ def check_several_reminders_on_an_entry(rig):
         rig.probe("Agenda.update('%s', {date: Agenda.key(new Date(Date.now() + 1500000)), time: Qt.formatTime(new Date(Date.now() + 1500000), 'HH:mm')})" % entry)
         rig.wait_for(lambda: told() == 2, 5, what="the reminder of the time it was moved to")
     finally:
+        rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_reminders_are_said_one_by_one(rig):
+    """The line over the reminder keys says each one lit with its own
+    "ahead", and so does the entry's row; none of it is cut off with every
+    key lit, at text size 1 and at 1.35."""
+    _empty(rig)
+    rig.wait_probe("Agenda.loaded", True)
+    mark = rig.mark()
+    title = "Rig refuelling"
+    every = "Remind 1d ahead, 1h ahead, 10 min ahead and on time"
+    got = rig.probe("[[], [0], [10], [1440, 60], [1440, 60, 0], [1440, 60, 10, 0]].map(l => Agenda.leadsSaid(l).replace(/\\u00a0/g, ' '))")
+    assert got == ["No reminder", "Remind on time", "Remind 10 min ahead", "Remind 1d ahead and 1h ahead",
+                   "Remind 1d ahead, 1h ahead and on time", every], got
+    # [its words, cut off, wider than its room, where its foot is in the
+    # window, and where what comes under it begins]
+    whole = """(function(t, under) { const at = i => i.mapToItem(null, 0, 0).y;
+        return [t.text.replace(/\\u00a0/g, ' '), t.truncated, t.contentWidth > t.width + 0.5, t.contentHeight > t.height + 0.5, at(t) + t.height, under(t, at)]; })(%s, %s)"""
+    try:
+        rig.probe("Agenda.add({title: %r, date: '2027-06-09', time: '14:30', end: '15:45', repeat: 'monthly', remind: [0, 10, 60, 1440]})" % title)
+        rig.probe("Agenda.show('2027-06-09')")
+        _up(rig)
+        rig.wait_probe(SEL, "2027-06-09")
+        for scale in (1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale)
+            rig.settle(0.5)
+            entry = rig.probe(whole % ("root.find(Agenda.pane, 'objectName', 'entrySaid')", "(t, at) => at(t.parent) + t.parent.height"))
+            assert entry[0].endswith(every) and entry[1:4] == [False, False, False] and entry[4] <= entry[5], (scale, entry)
+            rig.probe("Agenda.pane.begin(Agenda.entries.find(e => e.title === %r).id)" % title)
+            rig.wait_probe("Agenda.pane.remind.length", 4)
+            rig.settle(0.3)
+            said = rig.probe(whole % ("root.find(Agenda.pane, 'objectName', 'remindSaid')", "(t, at) => at(root.find(Agenda.pane, 'objectName', 'remind-0'))"))
+            assert said[0] == every and said[1:4] == [False, False, False] and said[4] <= said[5], (scale, said)
+            rig.shot("calendar-reminders-%s" % scale)
+            rig.probe("Agenda.pane.cancel()")
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
         rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
         _shut(rig)
     _errors(rig, mark)
