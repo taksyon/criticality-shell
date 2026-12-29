@@ -15,7 +15,9 @@ import qs.modules.settings
 // key goes to the call that set it going; a press on a file opens it, a
 // right click has the menu a link in a reply has. Its fold key puts the
 // column away, and a key at the end of the strip over the conversation
-// (DeskBar) brings it back; the AGENTS key in the box does both.
+// (DeskBar) brings it back. The AGENTS key in the box brings it out too,
+// and with it out goes to the agents in it, whose heading lights a moment
+// (and says so where there are none).
 // It is read again at most once a second, however fast a workflow says how
 // it goes, and only while the window is where it can be seen.
 Item {
@@ -49,11 +51,21 @@ Item {
                 kind: "flow",
                 its: f
             });
+        // (asked for, or with files under it that are no answer to where
+        // the agents are)
+        if (rest.length === 0 && flows.length === 0 && (files.length > 0 || pointed))
+            out.push({
+                kind: "head",
+                text: "AGENTS",
+                more: "NONE YET",
+                agents: true
+            });
         for (const r of rest)
             out.push(r.head ? {
                 kind: "head",
                 text: "AGENTS · " + r.label,
-                more: ""
+                more: "",
+                agents: true
             } : {
                 kind: "agent",
                 its: r
@@ -94,6 +106,28 @@ Item {
         if (live && !wait.running)
             wait.start();
     }
+    // the AGENTS key: to the agents, their headings (or the workflows', which
+    // are agents too) lit a moment
+    property bool pointed: false
+    function point(): void {
+        pointed = true;
+        unpoint.restart();
+        take();
+        const at = rows.findIndex(r => r.agents === true);
+        if (at >= 0 && rows[0].text !== "WORKFLOWS")
+            view.positionViewAtIndex(at, ListView.Beginning);
+        else
+            view.positionViewAtBeginning();
+    }
+    Timer {
+        id: unpoint
+
+        interval: 1600
+        onTriggered: {
+            work.pointed = false;
+            work.take();
+        }
+    }
 
     objectName: "workColumn"
     onLiveChanged: take()
@@ -110,6 +144,9 @@ Item {
     Connections {
         target: work.live ? work.pane : null
 
+        function onAgentsAsked(): void {
+            work.point();
+        }
         function onNowChanged(): void {
             work.take();
         }
@@ -178,7 +215,7 @@ Item {
         strong: true
         icon: "right_panel_close"
         iconSize: 16
-        onClicked: work.pane.toggleAgents()
+        onClicked: work.pane.foldWork()
 
         SetTip {
             want: foldKey.hovered && !foldKey.pressed
@@ -205,6 +242,7 @@ Item {
             pane: work.pane
             width: view.width
             row: work.rows[index] ?? ({})
+            pointed: work.pointed && (row.agents === true || row.text === "WORKFLOWS")
         }
 
         Coast {

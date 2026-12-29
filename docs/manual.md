@@ -4591,7 +4591,9 @@ window with the room is laid out for it instead:
   the last changed first, with how many times (a press opens one, a right
   click has a link's menu). Its fold key puts it away, and a key by the
   edge it went to, UNDER WAY after PLATE with how many agents are at work,
-  brings it back. The AGENTS key does both; in a window with no room for
+  brings it back. The AGENTS key brings it out too, and with it out goes
+  to the agents in it and lights their heading a moment (AGENTS NONE YET
+  where Claude has sent none); in a window with no room for
   the column, that key raises the agents' plate as ever.
 
 What you fold stays folded, through a restart too. Dragged from one

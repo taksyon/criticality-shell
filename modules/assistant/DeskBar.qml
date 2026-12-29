@@ -186,7 +186,7 @@ Item {
             led: busy > 0
             ledLit: busy > 0
             lamp: Colours.hazard
-            onClicked: bar.pane.toggleAgents()
+            onClicked: bar.pane.foldWork()
 
             SetTip {
                 want: workKey.hovered && !workKey.pressed

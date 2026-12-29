@@ -18,6 +18,8 @@ Item {
     required property PaneState pane
     // {kind, its, text, more}
     property var row: ({})
+    // lit a moment: what the AGENTS key was pressed for
+    property bool pointed: false
 
     readonly property string kind: row.kind ?? ""
     readonly property var its: row.its ?? ({})
@@ -37,6 +39,19 @@ Item {
         anchors.bottomMargin: Tokens.s(2)
         text: line.row.text ?? ""
         more: line.row.more ?? ""
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.topMargin: Tokens.s(6)
+        color: Colours.alpha(Colours.peach, 0.28)
+        opacity: line.pointed ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            enabled: line.visible
+
+            Anim {}
+        }
     }
     Rectangle {
         visible: line.lit || (line.file && area.containsMouse)

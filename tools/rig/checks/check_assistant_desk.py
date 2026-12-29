@@ -531,8 +531,8 @@ def check_the_agents_plate_follows_its_key(rig):
 
 def check_what_is_under_way(rig):
     """The right column: the workflow with its stage, the files changed,
-    each once with the last first; the AGENTS key puts it away and out
-    again; folded by its own key, a key at the end of the strip over the
+    each once with the last first; the AGENTS key shows where in it the
+    agents are, and brings it out folded; folded by its own key, a key at the end of the strip over the
     conversation brings it back, in a narrow middle too, and is there only
     then."""
     mark = rig.mark()
@@ -562,13 +562,9 @@ def check_what_is_under_way(rig):
         rig.wait_for(lambda: len(rig.stub_calls("xdg-open")) > n or None, 5, what="the file opened")
         assert rig.stub_calls("xdg-open")[-1]["args"][0].endswith("/a.py"), rig.stub_calls("xdg-open")[-1]
         rig.shot("desk-work")
-        _click(rig, "agentKey")
-        rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column away")
-        assert box(rig, "workflowBar", WINDOW) and rig.probe("Assistant.deskWork") is False
-        _click(rig, "agentKey")
-        rig.wait_for(lambda: box(rig, "workColumn", WINDOW), 5, what="the column out again")
         _click(rig, "workFold")
         rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column folded by its own key")
+        assert box(rig, "workflowBar", WINDOW) and rig.probe("Assistant.deskWork") is False
         for scale in (1.0, 1.2):
             rig.probe("Config.appearance.fontScale = %s" % scale)
             for w in (1500, 1260 if scale == 1.0 else 1480):
@@ -590,6 +586,39 @@ def check_what_is_under_way(rig):
         _click(rig, "workFold")
         sized(rig, 1000, 900)
         assert not box(rig, "workUnfold", WINDOW)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _tidy(rig)
+
+
+def check_agents_key_shows_the_agents(rig):
+    """AGENTS in a window wide enough for the right column: with the column
+    out the conversation stays where it is and the column marks where the
+    agents are, or says that there are none yet; with it folded the column
+    comes out, marked at once; no press of it puts the column away."""
+    mark = rig.mark()
+    said = lambda: rig.probe("(function(p) { const o = []; (function w(i) { if (!i || !i.visible) return; if (typeof i.text === 'string' && i.text) o.push(i.text); for (const k of (i.children || [])) w(k); if (i.contentItem) w(i.contentItem); })(p); return o; })(root.find(%s, 'objectName', 'workColumn'))" % WINDOW)
+    lit = lambda: rig.probe("root.find(%s, 'objectName', 'workColumn')?.pointed" % WINDOW)
+    try:
+        rig.probe("(function(c) { c.clear(); c.add('you', 'Do it'); })(Assistant.code)")
+        _open(rig, 1500, 900)
+        assert not any("AGENTS" in s for s in said()), said()
+        where = box(rig, "talkView", WINDOW)
+        for n in range(2):
+            _click(rig, "agentKey")
+            rig.wait_for(lambda: lit() or None, 3, what="the column to mark the agents' place (press %d)" % (n + 1))
+            assert any("NONE YET" in s for s in said()), said()
+            rig.shot("desk-agents-none")
+            assert box(rig, "talkView", WINDOW) == where, "the conversation moved"
+            rig.wait_for(lambda: lit() is False or None, 5, what="the mark to go")
+        _click(rig, "workFold")
+        rig.wait_for(lambda: not box(rig, "workColumn", WINDOW) or None, 5, what="the column folded")
+        flow(rig, "survey")
+        _click(rig, "agentKey")
+        rig.wait_for(lambda: box(rig, "workColumn", WINDOW), 5, what="the column out")
+        rig.wait_for(lambda: lit() or None, 1.4, what="the agents marked in a column just out")
+        rig.shot("desk-agents-some")
+        assert "survey" in seen(rig, "workName", WINDOW) and not any("NONE YET" in s for s in said()), said()
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _tidy(rig)

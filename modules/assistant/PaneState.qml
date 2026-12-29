@@ -745,11 +745,15 @@ PaneWords {
     // The AGENTS key: the agents' plate up over the conversation, or
     // down again. The conversation is what it stands over: a list in its
     // place goes. On a desk wide enough for the column that has them, the
-    // key folds that away, or out again.
+    // key brings that out, or shows where in it they are: it never puts it
+    // away (foldWork, the column's own key, does), for pressed to see the
+    // agents it took them off the screen.
     function toggleAgents(): void {
         if (desk && workFits.over) {
-            Assistant.foldDesk("work", Assistant.deskWork);
+            if (!Assistant.deskWork)
+                Assistant.foldDesk("work", false);
             menu = "";
+            agentsAsked();
             engage();
             return;
         }
@@ -759,6 +763,14 @@ PaneWords {
         if (agentsOut)
             sheet = "";
         now = Date.now();
+        engage();
+    }
+    // the AGENTS key was pressed with the column out: it goes to them
+    signal agentsAsked
+    // the column's own fold key, and the key that stands for it folded
+    function foldWork(): void {
+        Assistant.foldDesk("work", Assistant.deskWork);
+        menu = "";
         engage();
     }
     // an agent's key on that plate: the conversation goes to the call
