@@ -626,9 +626,9 @@ def check_a_path_typed_answers_no_clash(rig):
 
 def check_a_clash_gives_the_keys_back(rig):
     """The keys go back to what had them: the text, after a name taken was
-    asked about and after the tree's job line was clicked, so a Delete then
-    is the text's and not the tree's, which would trash the file; and the
-    tree, when it was the tree."""
+    asked about and after the tree's job line was clicked, the keys in the
+    text, so a Delete then is the text's and not the tree's, which would
+    trash the file; and the tree, when it was the tree."""
     tree = "root.find(Procedures.pane, 'objectName', 'editorTree')"
     strip = "root.find(Procedures.pane, 'objectName', 'editorJobs')"
     app = None
@@ -662,6 +662,14 @@ def check_a_clash_gives_the_keys_back(rig):
         rig.settle(0.5)
         x, y = app.spot("objectName", "editorJobKey", top=strip)
         wx, wy = _windows(rig)[0]["rect"][:2]
+        # (the pointer coming into the column gives it the keys; sent back to
+        # the text, they are the text's while it stays in there)
+        rig.move(wx + x - 3, wy + y)
+        rig.settle(0.1)
+        rig.move(wx + x, wy + y)
+        app.wait_probe("Procedures.pane.keysIn", "side", 5)
+        app.probe("(Procedures.pane.focusEditor(), 1)")
+        app.wait_probe("Procedures.pane.keysIn", "text", 5)
         rig.click(wx + x, wy + y)
         rig.wait_for(lambda: os.path.exists(side) and not os.path.exists(moved), 10, what="the rename undone")
         deleted("zB\n", "the job line")
