@@ -72,6 +72,16 @@ void PowerMeter::setInterval(int ms)
     Q_EMIT intervalChanged();
 }
 
+void PowerMeter::setSys(const QString &sys)
+{
+    if (sys == m_sys)
+        return;
+    m_sys = sys;
+    m_zonesFound = false;
+    Q_EMIT sysChanged();
+    refresh();
+}
+
 // The RAPL zones that can be read. "intel-rapl:0" is a package (or psys),
 // "intel-rapl:0:1" a part of it (core, uncore, dram). The same counters
 // come again under intel-rapl-mmio, which is left out. AMD processors use
@@ -80,7 +90,7 @@ void PowerMeter::findZones()
 {
     m_zonesFound = true;
     m_zones.clear();
-    const QDir dir(QStringLiteral("/sys/class/powercap"));
+    const QDir dir(m_sys + QStringLiteral("/class/powercap"));
     const QStringList names = dir.entryList({QStringLiteral("intel-rapl:*")}, QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &n : names) {
         Zone z;
@@ -105,8 +115,8 @@ void PowerMeter::refresh()
 
     // ---- batteries (not a mouse's or a headset's: those have scope Device)
     bool hasBattery = false, charging = false;
-    double discharge = 0, charge = 0;
-    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
+    double discharge = 0, charge = 0, energy = -1, energyFull = -1;
+    const QDir supplies(m_sys + QStringLiteral("/class/power_supply"));
     for (const QString &n : supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         const QString p = supplies.filePath(n);
         if (slurp(p + QStringLiteral("/type")) != "Battery" || slurp(p + QStringLiteral("/scope")) == "Device")
@@ -118,6 +128,19 @@ void PowerMeter::refresh()
             const double volts = number(p + QStringLiteral("/voltage_now")) / 1e6;
             w = amps >= 0 && volts >= 0 ? amps * volts : 0;
         }
+        // (some batteries count charge, in ampere-hours: at the voltage of
+        // the moment, as the watts above are)
+        double held = number(p + QStringLiteral("/energy_now")) / 1e6;
+        double full = number(p + QStringLiteral("/energy_full")) / 1e6;
+        if (held < 0) {
+            const double volts = number(p + QStringLiteral("/voltage_now")) / 1e6;
+            held = number(p + QStringLiteral("/charge_now")) / 1e6 * volts;
+            full = number(p + QStringLiteral("/charge_full")) / 1e6 * volts;
+        }
+        if (held >= 0)
+            energy = std::max(0.0, energy) + held;
+        if (full > 0)
+            energyFull = std::max(0.0, energyFull) + full;
         const QByteArray status = slurp(p + QStringLiteral("/status"));
         if (status == "Discharging") {
             discharge += std::abs(w);
@@ -155,7 +178,7 @@ void PowerMeter::refresh()
     // ---- a GPU's own sensor (amdgpu, xe, i915 on discrete cards). A card
     // that is runtime-suspended is left asleep.
     double gpu = -1;
-    const QDir hwmon(QStringLiteral("/sys/class/hwmon"));
+    const QDir hwmon(m_sys + QStringLiteral("/class/hwmon"));
     for (const QString &n : hwmon.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         const QString p = hwmon.filePath(n);
         const QByteArray chip = slurp(p + QStringLiteral("/name"));
@@ -191,6 +214,8 @@ void PowerMeter::refresh()
     m_hasBattery = hasBattery;
     m_charging = charging;
     m_chargeWatts = charge;
+    m_energy = energy;
+    m_energyFull = energyFull;
     m_watts = watts;
     m_source = source;
     m_parts = parts;

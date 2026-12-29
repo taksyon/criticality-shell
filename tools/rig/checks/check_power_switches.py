@@ -315,3 +315,55 @@ def check_auto_saver_keeps_a_hand_pick(rig):
         rig.wait_probe("PowerMode.autoSaver", False, 5)
         rig.probe("PowerMode.charger(false, true)")
         _calm(rig)
+
+
+def check_the_time_left_is_worked_out_again(rig):
+    """The key beside the battery's time works the time out at once, from
+    what the battery holds and the power drawn now (a battery that counts
+    amps too), and keeps the figure on show when the battery has no
+    answer; UPower's next word takes its place. (The rig has no battery:
+    the meter reads a stand-in sysfs, and the battery's row is made to
+    show.)"""
+    bat = "class/power_supply/BAT7/"
+    watts = {"type": "Battery\n", "status": "Discharging\n", "energy_now": "40000000\n", "energy_full": "70000000\n", "power_now": "10000000\n"}
+    amps = {"type": "Battery\n", "status": "Discharging\n", "charge_now": "3000000\n", "charge_full": "6000000\n", "current_now": "2000000\n", "voltage_now": "8000000\n"}
+    key = "root.find(null, 'objectName', 'batteryAgain')"
+
+    def tree(name, files):
+        top = os.path.join(rig.dir, name)
+        for f, text in files.items():
+            os.makedirs(os.path.join(top, bat), exist_ok=True)
+            with open(os.path.join(top, bat, f), "w") as out:
+                out.write(text)
+        return top
+
+    def press(says):
+        at = rig.wait_for(lambda: rig.spot("objectName", "batteryAgain"), 5, what="the key")
+        rig.click(*at)
+        rig.wait_probe("root.find(null, 'objectName', 'batteryTime').text", says, 5)
+
+    mark = rig.mark()
+    try:
+        rig.probe("Generator.meter.sys = %r" % tree("bat-w", watts))
+        assert rig.probe("[Generator.meter.energy, Generator.meter.energyFull, Generator.meter.watts]") == [40, 70, 10]
+        _open(rig)
+        assert rig.probe("!!%s" % key) is False, "a time to work out again with no battery"
+        rig.probe("(function w(i) { if (i.objectName === 'batteryAgain') { i.parent.visible = true; return true; } return Array.from(i.children ?? []).some(w); })(%s.parent.parent)" % (TILE % "switchTurbo"))
+        rig.settle(0.5)
+        press("4 h 00 min LEFT")
+        tree("bat-w", {"power_now": "20040000\n"})
+        press("2 h 00 min LEFT")
+        rig.shot("power-time-again")
+        # nothing drawn that it knows of: the figure stays
+        tree("bat-w", {"power_now": "0\n"})
+        press("2 h 00 min LEFT")
+        assert rig.probe("Generator.reckon()") is False
+        rig.probe("Generator.meter.sys = %r" % tree("bat-a", amps))
+        press("1 h 30 min LEFT")
+        # UPower's next word
+        rig.probe("Generator.battery.energyChanged()")
+        rig.wait_probe("root.find(null, 'objectName', 'batteryTime').text", "— LEFT", 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(Generator.meter.sys = '/sys', Generator.reckoned = -1, 1)")
+        _close(rig)

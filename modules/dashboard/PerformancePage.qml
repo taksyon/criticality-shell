@@ -77,8 +77,9 @@ Item {
     function hm(seconds: real): string {
         if (!seconds || seconds <= 0)
             return "—";
-        const h = Math.floor(seconds / 3600);
-        const m = Math.round((seconds % 3600) / 60);
+        const all = Math.round(seconds / 60);
+        const h = Math.floor(all / 60);
+        const m = all % 60;
         return h > 0 ? `${h} h ${Time.pad(m)} min` : `${m} min`;
     }
 
@@ -768,7 +769,7 @@ Item {
 
                             Txt {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: battery.full ? "FULLY CHARGED" : battery.charging ? "FULL IN " + root.hm(battery.dev?.timeToFull) : root.hm(battery.dev?.timeToEmpty) + " LEFT"
+                                text: battery.full ? "FULLY CHARGED" : battery.charging ? "FULL IN " + root.hm(Generator.timeLeft) : root.hm(Generator.timeLeft) + " LEFT"
                                 label: true
                                 font.pixelSize: Tokens.font.tiny
                                 font.letterSpacing: 0.5

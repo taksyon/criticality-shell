@@ -931,7 +931,10 @@ while the performance page or the panel is open.
 
 The battery rod's panel is the battery and the generator together. At the
 top, the charge on a seven-segment readout, a fuel track, the time left (or
-to full), the energy held and the battery's health. While a USB-C charger
+to full), the energy held and the battery's health. UPower works the time
+out about twice a minute, from what was drawn then; the key beside it, on a
+laptop, works it out again at once from the power drawn at that moment
+(after closing a game, say), and that stands until UPower's next figure. While a USB-C charger
 feeds the machine, GRID INPUT says what kind it is (USB-C PD, PD PPS, or
 plain USB-C without Power Delivery) and the contract it agreed with the
 port: the watts it is rated to give, at how many volts and amps. That is

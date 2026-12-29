@@ -12,7 +12,7 @@ import qs.modules.settings
 
 // POWER SUPPLY: the battery and the generator on one panel.
 //   the charge on a 7-segment readout, a fuel track, time to empty or
-//   full, the energy held and the battery's health (where there is one);
+//   full (and a key to work it out again now), the energy held and the battery's health (where there is one);
 //   GRID INPUT while a USB-C charger feeds it: whether it speaks Power
 //   Delivery, and the watts, volts and amps of its contract;
 //   GROSS OUTPUT: the power the machine draws, read as the plant's
@@ -53,8 +53,9 @@ Panel {
     function hm(seconds: real): string {
         if (!seconds || seconds <= 0)
             return "—";
-        const h = Math.floor(seconds / 3600);
-        const m = Math.round((seconds % 3600) / 60);
+        const all = Math.round(seconds / 60);
+        const h = Math.floor(all / 60);
+        const m = all % 60;
         return h > 0 ? `${h} h ${Time.pad(m)} min` : `${m} min`;
     }
 
@@ -109,10 +110,35 @@ Panel {
                     font.letterSpacing: Tokens.font.tracking
                 }
                 Txt {
+                    objectName: "batteryTime"
                     anchors.right: parent.right
-                    text: root.charging ? "FULL IN " + root.hm(root.dev?.timeToFull) : root.full ? "" : root.hm(root.dev?.timeToEmpty) + " LEFT"
+                    text: root.charging ? "FULL IN " + root.hm(Generator.timeLeft) : root.full ? "" : root.hm(Generator.timeLeft) + " LEFT"
                     label: true
                     font.pixelSize: Tokens.font.tiny
+                }
+            }
+            // the time worked out again now, at the draw of this moment
+            Key {
+                objectName: "batteryAgain"
+                visible: !root.full
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: Tokens.s(34)
+                Layout.preferredHeight: Tokens.s(34)
+                icon: "refresh"
+                iconSize: Tokens.s(18)
+                tip: root.charging ? "Work out the time to full again, at the rate it charges now" : "Work out the time left again, at the power drawn now"
+                lit: said.running
+                lamp: root.tone
+                onClicked: {
+                    if (Generator.reckon())
+                        said.restart();
+                }
+
+                // alight for a moment: the figure may come out the same
+                Timer {
+                    id: said
+
+                    interval: 700
                 }
             }
         }

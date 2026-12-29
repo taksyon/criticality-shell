@@ -3,6 +3,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import Criticality
 
 // The turbine generator: what the machine draws, in watts, read as the
@@ -33,6 +34,44 @@ Singleton {
             package: "REACTOR ONLY · CPU PACKAGE",
             gpu: "AUX ONLY · GPU"
         })[pm.source] ?? "NO WATTMETER ON THIS BUS"
+
+    // How long the battery lasts, or takes to be full, in seconds (0 when
+    // nothing says): UPower's figure, which it works out about twice a
+    // minute and can't be asked for sooner. reckon() works it out from the
+    // battery itself, at the draw of this moment, and that stands until
+    // UPower's next one.
+    readonly property UPowerDevice battery: UPower.displayDevice
+    readonly property bool filling: battery?.state === UPowerDeviceState.Charging
+    readonly property real timeLeft: reckoned > 0 ? reckoned : (filling ? battery?.timeToFull : battery?.timeToEmpty) ?? 0
+    property real reckoned: -1
+
+    // Whether the battery had an answer: there is none for a moment after
+    // the charger goes in or out, and then the figure on show is kept.
+    function reckon(): bool {
+        pm.refresh();
+        const rate = filling ? pm.chargeWatts : pm.source === "battery" ? pm.watts : 0;
+        const wh = filling ? pm.energyFull - pm.energy : pm.energy;
+        if (pm.charging !== filling || !(rate > 0) || !(wh > 0))
+            return false;
+        reckoned = wh * 3600 / rate;
+        return true;
+    }
+    Connections {
+        target: root.battery
+
+        function onStateChanged(): void {
+            root.reckoned = -1;
+        }
+        function onEnergyChanged(): void {
+            root.reckoned = -1;
+        }
+        function onTimeToEmptyChanged(): void {
+            root.reckoned = -1;
+        }
+        function onTimeToFullChanged(): void {
+            root.reckoned = -1;
+        }
+    }
 
     property list<real> trace: []
     readonly property int traceCapacity: 90

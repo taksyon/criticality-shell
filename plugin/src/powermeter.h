@@ -28,6 +28,10 @@
 // goes into it, not what the machine draws, and is given as `chargeWatts`.
 //
 //   parts  [{ name, watts }]: each RAPL zone and GPU sensor that reads
+//
+// `energy` and `energyFull` are what the machine's batteries hold and can
+// hold, in watt-hours, read with the watts: the two together say how long
+// is left at the draw of this moment. -1 where no battery says.
 class PowerMeter : public QObject
 {
     Q_OBJECT
@@ -41,7 +45,11 @@ class PowerMeter : public QObject
     Q_PROPERTY(bool hasBattery READ hasBattery NOTIFY updated)
     Q_PROPERTY(bool charging READ charging NOTIFY updated)
     Q_PROPERTY(double chargeWatts READ chargeWatts NOTIFY updated)
+    Q_PROPERTY(double energy READ energy NOTIFY updated)
+    Q_PROPERTY(double energyFull READ energyFull NOTIFY updated)
     Q_PROPERTY(QVariantList parts READ parts NOTIFY updated)
+    // where sysfs is (a rig points it at files of its own)
+    Q_PROPERTY(QString sys READ sys WRITE setSys NOTIFY sysChanged)
 
 public:
     explicit PowerMeter(QObject *parent = nullptr);
@@ -57,13 +65,18 @@ public:
     bool hasBattery() const { return m_hasBattery; }
     bool charging() const { return m_charging; }
     double chargeWatts() const { return m_chargeWatts; }
+    double energy() const { return m_energy; }
+    double energyFull() const { return m_energyFull; }
     QVariantList parts() const { return m_parts; }
+    QString sys() const { return m_sys; }
+    void setSys(const QString &sys);
 
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:
     void runningChanged();
     void intervalChanged();
+    void sysChanged();
     void updated();
 
 private:
@@ -83,6 +96,7 @@ private:
     qint64 m_lastMs = -1;
     QList<Zone> m_zones;
     bool m_zonesFound = false;
+    QString m_sys = QStringLiteral("/sys");
 
     bool m_available = false;
     double m_watts = -1;
@@ -90,5 +104,7 @@ private:
     bool m_hasBattery = false;
     bool m_charging = false;
     double m_chargeWatts = 0;
+    double m_energy = -1;
+    double m_energyFull = -1;
     QVariantList m_parts;
 };
