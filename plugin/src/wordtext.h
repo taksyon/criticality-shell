@@ -14,7 +14,7 @@
 // (worddocs.h): names, numbers, strings, comments and marks, with
 // JavaScript's templates and regular expressions, Python's and Nix's
 // strings, Lua's and CMake's long brackets and the shell's words.
-// (in the header: worddocs.cpp alone includes it)
+// (in the header: worddocs.cpp and codewithin.cpp include it)
 namespace criticality::words {
 
 enum Kind { Name, Number, String, Regex, Comment, Mark };

@@ -115,7 +115,7 @@ right: fix the line in the same change.
 
 - A property named `on<Capital>` is read as a signal handler: hence `Colours.m3onSurface`, `m3onPrimary` (services/Colours.qml).
 - A function call in a binding does not rebind: read the property (`Logger.level`, not `Logger.wants()`, in services/Logging.qml; the font read before `advanceWidth()` in config/Tokens.qml).
-- A templates control's own toggle unbinds `checked` (modules/settings/FieldRow.qml, SettingsWindow.qml); QML's JS has no `flatMap` (SettingsWindow.qml).
+- A templates control's own toggle unbinds `checked` (modules/settings/FieldRow.qml, SettingsWindow.qml); QML's JS has no `flatMap` (SettingsWindow.qml), and a pattern with `\p{L}` matches nothing and says nothing: write `[\w$\u00c0-\uffff]` (modules/editor/HoverDoc.qml).
 - Coast must sit at z 1 over the content; a scroll at a list's end is swallowed on purpose (passed on, the view threw the list back to the top); wheel markers arrive twice (components/Coast.qml).
 - An interrupted flash leaves its values: clear before restarting (components/RailLock.qml `clear()`).
 - A long-lived child process is started under `setpriv --pdeathsig TERM` so it dies with the shell (Sounds.qml notes the shell wrapper must take its child with it).

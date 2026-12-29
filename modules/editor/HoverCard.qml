@@ -18,7 +18,8 @@ import "DocLinks.js" as DocLinks
 // say more). Long words wrap, and a long card scrolls: by the wheel, or a
 // page at a time by the key that brought it (page()). It never takes the
 // keys. It goes when the pointer moves off, on a key, when the text
-// scrolls, or on Escape.
+// scrolls, or on Escape. A word of its code that the pointer rests on may
+// have a card of its own over it (HoverStack).
 Item {
     id: card
 
@@ -35,8 +36,13 @@ Item {
     property var ink: ({})
     // [{severity (1 error .. 4 hint), message, source, code}]
     property var faults: []
-    // the pointer is over the card itself
+    // what the words are about, for a word of theirs (codewithin.h)
+    property var about: ({})
+    // the pointer is over the card itself (not one that lies over it), and where
     readonly property bool hovered: over.hovered
+    readonly property point pointer: over.point.position
+    // how far down it is scrolled
+    readonly property real scrolled: flick.contentY
     // the most it may take (the pane gives the room there is)
     property real maxWidth: Tokens.t(600)
     property real maxHeight: Tokens.t(360)
@@ -45,6 +51,8 @@ Item {
     readonly property bool longer: flick.contentHeight > flick.height + 1
 
     signal followed(string link)
+    // the pointer rests on a word of its code (HoverDoc)
+    signal rested(var word, Item item, rect at)
 
     // on by a page, and from the end back to the top
     function page(): void {
@@ -226,6 +234,7 @@ Item {
                 folder: card.folder
                 ink: card.ink
                 onFollowed: link => card.followed(link)
+                onRested: (word, item, at) => card.rested(word, item, at)
             }
             // the small print
             Column {

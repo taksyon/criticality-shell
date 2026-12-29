@@ -157,6 +157,9 @@ FocusScope {
     readonly property alias trustLine: trustLine
     readonly property alias vty: dock
     readonly property alias hoverCard: card
+    // the cards over it, for words of its own
+    readonly property alias hoverStack: deeper
+    readonly property bool cardPointed: card.visible && (card.hovered || deeper.hovered)
     readonly property alias completions: completion
     readonly property alias questions: prompt
 
@@ -497,7 +500,7 @@ FocusScope {
     // over the text is for the word there; a selection was dragged out of a
     // part (strayed); or the seat's other half has the keys (Claude's box),
     // which only a press takes from it.
-    readonly property bool keysHeld: !keysOn || asking !== "" || clash.item?.open === true || strayed !== null || (card.visible && card.hovered) || (keysIn === "side" && (tree.typing || gitPanel.writing)) || (keysIn === "text" && (!!completing || !!placing || !!buffer?.vimState.line || (buffer?.vimState.pending ?? "") !== "")) || (keysLast !== null && (within(findBar, keysLast) || !(within(pane, keysLast) || within(keysLast, pane))))
+    readonly property bool keysHeld: !keysOn || asking !== "" || clash.item?.open === true || strayed !== null || cardPointed || (keysIn === "side" && (tree.typing || gitPanel.writing)) || (keysIn === "text" && (!!completing || !!placing || !!buffer?.vimState.line || (buffer?.vimState.pending ?? "") !== "")) || (keysLast !== null && (within(findBar, keysLast) || !(within(pane, keysLast) || within(keysLast, pane))))
     // The part a selection is dragged out of, or was: the keys stay with it,
     // to copy it, till the pointer is back or in a third part.
     property Item strayed: null
@@ -1349,6 +1352,7 @@ FocusScope {
         const note = hoverNote(b, answer);
         if (answer.text === "" && note === "" && hoverFaults.length === 0 && !(hoverKeyed && answer.waits !== "")) {
             card.visible = false;
+            deeper.clear();
             return;
         }
         present(b, pos, answer, note);
@@ -1383,6 +1387,10 @@ FocusScope {
         card.source = answer?.source ?? "";
         card.waits = answer?.waits ?? "";
         card.note = note;
+        // (other words: the cards over it stand at none of them)
+        if (card.text !== (answer?.text ?? ""))
+            deeper.clear();
+        card.about = answer?.about ?? ({});
         card.text = answer?.text ?? "";
         Qt.callLater(placeHover);
         card.visible = true;
@@ -1491,6 +1499,7 @@ FocusScope {
     function closeHover(): void {
         hoverBuffer?.assist.cancelHover();
         card.visible = false;
+        deeper.clear();
         hoverAway.stop();
         if (hoverBuffer)
             hoverBuffer.cardFault = -1;
@@ -2075,6 +2084,8 @@ FocusScope {
             closeCompletion();
         else if (placing)
             closePlaces();
+        else if (deeper.depth > 0)
+            deeper.back();
         else if (card.visible)
             closeHover();
         else if (findBar.mode !== "")
@@ -3144,11 +3155,25 @@ FocusScope {
                     onHoveredChanged: if (!hovered && !pane.hoverKeyed)
                         hoverAway.restart()
                 }
+                HoverStack {
+                    id: deeper
+
+                    objectName: "hoverStack"
+                    anchors.fill: parent
+                    z: 4
+                    base: card
+                    assist: pane.hoverBuffer?.assist ?? null
+                    ink: pane.ink
+                    maxWidth: card.maxWidth
+                    onFollowed: link => pane.followDoc(link)
+                    onHoveredChanged: if (!hovered && !pane.hoverKeyed)
+                        hoverAway.restart()
+                }
                 Timer {
                     id: hoverAway
 
                     interval: 500
-                    onTriggered: if (!card.hovered && !pane.hoverKeyed)
+                    onTriggered: if (!pane.cardPointed && !pane.hoverKeyed)
                         pane.closeHover()
                 }
             }

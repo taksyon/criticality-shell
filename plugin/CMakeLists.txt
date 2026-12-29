@@ -36,6 +36,8 @@
 #                 answer, and to the shell's own docs (internal to CodeAssist;
 #                 worddocs: the tables of assets/docs, pythondocs: python's
 #                 own, hovertidy: the answers made one)
+#   CodeWithin    the same question of a word on the card that answered it
+#                 (internal to CodeAssist)
 #   Formatter     runs an external formatter over a buffer's text
 #   DirModel      one directory for the file manager: read, sorted and watched
 #                 off the GUI thread
@@ -141,6 +143,7 @@ qt_add_qml_module(criticality
         src/formatter.h src/formatter.cpp
         src/codeassist.h src/codeassist.cpp
         src/codehover.h src/codehover.cpp
+        src/codewithin.h src/codewithin.cpp src/codeplaces.h
         src/worddocs.h src/worddocs.cpp src/wordtable.h src/wordtext.h
         src/hovertidy.h src/hovertidy.cpp
         src/pythondocs.h src/pythondocs.cpp
@@ -217,7 +220,7 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # has none: one more source in a run moves the rest along, and procmonitor and
 # systemmonitor, both with a Row, came to be in the same one.)
 set_source_files_properties(
-    src/codeassist.cpp src/codedocument.cpp src/laptopports.cpp
+    src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp src/laptopports.cpp
     src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
     src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp

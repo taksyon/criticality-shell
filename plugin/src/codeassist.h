@@ -4,6 +4,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -17,6 +18,7 @@
 #include "languageclient.h"
 
 class CodeHover;
+class CodeWithin;
 
 // One editor buffer's link to its language server and formatter.
 //
@@ -39,7 +41,8 @@ class CodeHover;
 // down the whole file). `hidden` counts those and hiddenWhy names the first
 // missing header. complete(), hover() and definition() answer
 // with signals, hover() also from the shell's own docs and once the server is
-// ready for it (codehover.h); a newer request of the same kind cancels the older one, and a
+// ready for it (codehover.h), and hoverWithin() for a word on its card
+// (codewithin.h); a newer request of the same kind cancels the older one, and a
 // completion or hover answer that arrives after the text has changed is
 // dropped (stale(kind) says so). format() uses the server when it can format
 // and falls back to the formatter command when it can't or answers with an
@@ -130,8 +133,14 @@ public:
     Q_INVOKABLE int accept(const QVariantMap &item, int pos);
     // forget a completion or hover asked for (the popup closed)
     Q_INVOKABLE void cancel();
-    // the hover alone
+    // the hover alone, and what was asked of the words on its card
     Q_INVOKABLE void cancelHover();
+    // what a word on a hover card is (codewithin.h, which says what `word`
+    // holds): hoveredWithin(ticket, answer), as hovered(). A newer one takes
+    // the older one's place
+    Q_INVOKABLE void hoverWithin(int ticket, const QVariantMap &word);
+    // the one asked for last, no longer wanted
+    Q_INVOKABLE void cancelWithin();
     // a character typed here opens completion (the server's trigger
     // characters)
     Q_INVOKABLE bool triggers(const QString &typed) const;
@@ -150,8 +159,10 @@ Q_SIGNALS:
     void docsChanged();
     // {text, markdown, source (where the words are from, for small print),
     // waits, word (the place is a name in the code, not in a comment, a
-    // string or between words)}
+    // string or between words), about (what hoverWithin() is told of the
+    // card)}
     void hovered(int pos, const QVariantMap &answer);
+    void hoveredWithin(int ticket, const QVariantMap &answer);
     void located(const QString &path, int line, int column);
     // [{path, line, column, text (the line, trimmed)}], in the server's order
     void places(const QVariantList &list);
@@ -164,6 +175,11 @@ Q_SIGNALS:
 
 private:
     friend class CodeHover;
+    friend class CodeWithin;
+
+    // the buffers there are, and the one that has a file open on a server
+    static QList<CodeAssist *> &everyAssist();
+    static CodeAssist *openOn(const LanguageClient *client, const QString &path);
 
     bool ready() const;
     // the formatter may run in the file's folder (FolderTrust)
@@ -211,6 +227,7 @@ private:
     int m_completeId = -1;
     int m_completeSeq = 0;
     CodeHover *m_hover;
+    CodeWithin *m_within;
     QString m_docsFolder;
     QString m_pythonHelper;
     int m_definitionId = -1;

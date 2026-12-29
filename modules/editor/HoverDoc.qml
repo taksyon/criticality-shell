@@ -18,6 +18,9 @@ import "DocLinks.js" as DocLinks
 // of the Markdown, the web addresses in its words and its code, and the paths
 // in its words that are there, relative ones from `folder`. It is as wide as
 // its widest line would be (`wide`), for the card to size itself by.
+//
+// The pointer resting on a word of its code asks what that is (`rested`):
+// HoverStack brings a card for it.
 Column {
     id: doc
 
@@ -39,6 +42,69 @@ Column {
     }
 
     signal followed(string link)
+    // `word`: {code, pos, lang, kind, plain} as CodeWithin takes it, and
+    // where it stands: `item`, a rectangle in that
+    signal rested(var word, Item item, rect at)
+
+    // The pointer resting on a piece of text (as CodeBuffer's: only a move
+    // counts, and a scroll under a pointer that lies still is none)
+    component Rest: HoverHandler {
+        id: rest
+
+        property point last: Qt.point(-1, -1)
+        readonly property Timer dwell: Timer {
+            interval: 600
+            onTriggered: rest.settled(rest.point.position)
+        }
+
+        signal settled(point at)
+
+        onPointChanged: {
+            const at = point.scenePosition;
+            if (!hovered || at.x === last.x && at.y === last.y)
+                return;
+            last = at;
+            dwell.restart();
+        }
+        onHoveredChanged: if (!hovered) {
+            dwell.stop();
+            last = Qt.point(-1, -1);
+        }
+    }
+    // the character of `edit` that is under a point, -1 for none
+    function under(edit: TextEdit, at: point): int {
+        const pos = edit.positionAt(at.x, at.y);
+        // (positionAt gives the nearest gap between characters)
+        for (const p of [pos, pos - 1]) {
+            if (p < 0 || p >= edit.length)
+                continue;
+            const r = edit.positionToRectangle(p), next = edit.positionToRectangle(p + 1);
+            if (at.y >= r.y && at.y <= r.y + r.height && at.x >= r.x && (next.y !== r.y || at.x < next.x))
+                return next.y === r.y ? p : -1;
+        }
+        return -1;
+    }
+    // it rests on `at` of `edit`: the word there, `code` being the text from
+    // `start` on that is code
+    function restOn(edit: TextEdit, at: int, code: string, start: int, lang: string, kind: string): void {
+        // (as VimKeys' words: Qt's engine matches nothing by \p{L})
+        const word = /[\w$\u00c0-\uffff]/;
+        let from = at - start, to = from;
+        if (from < 0 || !word.test(code[from] ?? ""))
+            return;
+        while (from > 0 && word.test(code[from - 1]))
+            from--;
+        while (to < code.length && word.test(code[to]))
+            to++;
+        const a = edit.positionToRectangle(start + from), z = edit.positionToRectangle(start + to);
+        doc.rested({
+            code: code,
+            pos: at - start,
+            lang: lang,
+            kind: kind,
+            plain: !doc.markdown
+        }, edit, Qt.rect(a.x, a.y, z.y === a.y ? z.x - a.x : edit.width - a.x, a.height));
+    }
 
     // whether a link leads anywhere (EditorPane.followDoc): one a server
     // made for an editor of its own (command:, vscode:) does not
@@ -77,6 +143,7 @@ Column {
             required property string text
             required property string lang
             required property bool long
+            required property int index
             readonly property real wide: item?.wide ?? 0
 
             width: doc.width
@@ -107,10 +174,18 @@ Column {
             renderType: Zoom.renderType(prose)
             onLinkActivated: link => doc.followed(link)
 
-            HoverHandler {
+            Rest {
                 cursorShape: doc.leads(prose.hoveredLink) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onSettled: at => {
+                    const pos = doc.under(prose, at);
+                    const code = pos < 0 ? null : ink.codeAt(pos);
+                    if (code?.text)
+                        doc.restOn(prose, pos, code.text, code.start, doc.lang, "inline");
+                }
             }
             MarkdownInk {
+                id: ink
+
                 objectName: "markdownInk"
                 document: prose.textDocument
                 colours: doc.elements
@@ -139,7 +214,8 @@ Column {
             padY: Tokens.t(5)
             cut: Tokens.t(4)
 
-            Text {
+            // (a TextEdit, which knows the letter under the pointer)
+            TextEdit {
                 id: words
 
                 readonly property real wide: natural.implicitWidth
@@ -148,17 +224,31 @@ Column {
 
                 objectName: "wordCode"
                 width: parent.width
-                textFormat: Text.RichText
+                textFormat: TextEdit.RichText
                 text: DocLinks.join(Highlight.html(cut.text, glass.part?.lang || doc.lang, doc.ink), cut.links, String(Colours.displayCoolant))
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.Wrap
+                readOnly: true
+                activeFocusOnPress: false
+                selectByMouse: false
                 font.family: Procedures.face
                 font.pixelSize: Tokens.font.small
-                color: Colours.displayText
+                color: Zoom.ink(words, Colours.displayText)
                 renderType: Zoom.renderType(words)
                 onLinkActivated: link => doc.followed(link)
 
-                HoverHandler {
+                Rest {
                     cursorShape: doc.leads(words.hoveredLink) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onSettled: at => {
+                        const pos = doc.under(words, at), first = glass.part?.index === 0;
+                        // (further down, a block that names no language may
+                        // be a program's output)
+                        const lang = glass.part?.lang || (first ? doc.lang : "");
+                        // (its line breaks are the document's own, at which
+                        // no comment would end)
+                        const code = words.getText(0, words.length).replace(/[\u2028\u2029]/g, "\n").replace(/\u00a0/g, " ");
+                        if (pos >= 0 && lang !== "")
+                            doc.restOn(words, pos, code, 0, lang, first ? "head" : "block");
+                    }
                 }
             }
             Txt {

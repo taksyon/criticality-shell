@@ -5321,6 +5321,21 @@ server's own commands (`command:`, `vscode:`) and mail addresses do nothing.
 The card goes when the pointer leaves, when you type, when the text scrolls,
 or on Escape.
 
+A word in the card's own code may need a card too. Rest the pointer on it and
+one comes up over the first (a parameter's type in a signature, a field's in
+a struct, a keyword), and on a word in that one another, up to four over the
+first. Code between the words counts (`nullptr`), the words themselves do not.
+The cards stay while the pointer is on the topmost. Back on a lower one, those
+over it go; off them all, they all go. Escape puts away the topmost only, and
+the rest stay until the pointer moves.
+
+A word there is looked up where the card's own name is declared, so what comes
+up is that word and not another of the same name. Where that can't be told
+there is no card: a name declared in several places, one the declaration
+doesn't have, the name the card is about, or a parameter's name. Names in an
+example further down a card are only looked for among the keywords and docs
+above, as they all are on a card that came from those docs.
+
 **The line numbers.** A click on one selects its line, and a drag over more
 of them, down or up, all of those: whole lines, with the line break after the
 last, so a cut takes them out and leaves no gap. Past the top or the foot the
@@ -5353,7 +5368,7 @@ few below that work from anywhere.
 | Tab / Shift+Tab | Indent / outdent (with a completion up: take it) |
 | Enter | A new line, indented like the last (with a completion up: take it) |
 | Ctrl+Space | Completion; it also comes up as you type after a `.` and the like |
-| Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the name is, with its docs (also when the pointer rests on one). Again: the next page of a long card |
+| Ctrl+I | A card over the cursor: the faults there (severity, what is wrong, who says so and its code), then what the name is, with its docs (also when the pointer rests on one; on a word of a card's code, a card over that). Again: the next page of a long card |
 | F12, Ctrl+click | Go to the definition (below) |
 | Alt+Left / Alt+Right | Back to where the last jump was made / there again |
 | Ctrl+Shift+I | Format |
@@ -8801,7 +8816,7 @@ awkward at:
 | `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
 | `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |
 | `LanguagePool` | The editor's built-in server and formatter tables with the user's overrides, the project folder a file belongs to, one running server per command and folder shared by its buffers, and idle shutdown. A server that isn't installed is skipped without a word; one that fails isn't retried until asked. |
-| `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover (the server's words joined with the shell's own docs in `assets/docs` and Python's), go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
+| `CodeAssist` | One buffer's link to its server: the text kept in sync, diagnostics handed to the document, completion, hover (the server's words joined with the shell's own docs in `assets/docs` and Python's; `hoverWithin` for a word of a hover card's own code), go to definition, and formatting through the server or, failing that, the formatter command, as one undo step with the cursor kept on its token. |
 | `Formatter` | Runs a formatter command over a buffer's text, through stdin or a temporary file (`{file}` `{ext}` `{dir}` `{temp}`), with a time limit. |
 | `FolderTrust` | The folders the editor's servers and formatters may run in, by real path, set from `services/EditorTrust`; the language pool, the language client and the formatter start nothing outside them. |
 | `WorkOrderRows` | The shift log's work orders as the rows of its window's list: searched, sorted, grouped by urgency (or, on the OVERVIEW, by what their titles start with, folded or not) and cut into rows of as many cards as fit, each change set against the rows before so that only the rows it touches change. |

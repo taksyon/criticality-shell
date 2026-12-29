@@ -110,6 +110,9 @@ public:
     // italic, underline, strike, code, sup, sub, href, align, heading,
     // quote, table, rule}, for the rig
     Q_INVOKABLE QVariantMap look(const QString &text) const;
+    // the inline code over a place in the document, {text, start}; empty
+    // where there is none, and on a link (which has a use of its own)
+    Q_INVOKABLE QVariantMap codeAt(int position) const;
     // how many paths were asked of the file system so far, in the whole
     // shell (a path asked again from what is kept is not counted): for the rig
     Q_INVOKABLE int pathsAsked() const;

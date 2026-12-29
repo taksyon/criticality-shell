@@ -469,6 +469,9 @@ Hover tidyHover(const QString &given, bool markdown, const QString &languageId)
     const bool cFamily = languageId == u"c" || languageId == u"cpp";
     const bool script = languageId.startsWith(QLatin1String("javascript")) || languageId.startsWith(QLatin1String("typescript"));
     for (Part &p : parts) {
+        // (clangd takes a header no build names for this)
+        if (cFamily && p.code && p.lang == u"objective-cpp")
+            p.lang = QStringLiteral("cpp");
         if (p.code)
             continue;
         if (cFamily)

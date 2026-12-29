@@ -3,6 +3,8 @@
 #include "codeassist.h"
 #include "childprocess.h"
 #include "codehover.h"
+#include "codeplaces.h"
+#include "codewithin.h"
 #include "foldertrust.h"
 
 #include <QCoreApplication>
@@ -20,29 +22,16 @@
 
 #include <algorithm>
 
+using criticality::MaxPlaceBytes;
+using criticality::Place;
+using criticality::placesOf;
+using criticality::samePath;
+using criticality::uriOf;
+
 namespace {
 
 constexpr int ChangeDelayMs = 150;
 constexpr int MaxItems = 1000;
-// definitions listed when there are several, and how much of each file is
-// read for the line to show
-constexpr int MaxPlaces = 50;
-constexpr qint64 MaxPlaceBytes = 4 << 20;
-
-QString uriOf(const QString &path)
-{
-    return QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded);
-}
-
-bool samePath(const QString &a, const QString &b)
-{
-    if (a.isEmpty() || b.isEmpty())
-        return false;
-    if (QDir::cleanPath(a) == QDir::cleanPath(b))
-        return true;
-    const QString ca = QFileInfo(a).canonicalFilePath();
-    return !ca.isEmpty() && ca == QFileInfo(b).canonicalFilePath();
-}
 
 // snippetSupport is off, but some servers send them anyway: ${1:x} -> x,
 // $1 / ${1} / $0 -> nothing, \$ -> $
@@ -55,46 +44,6 @@ QString plainSnippet(const QString &s)
     out.replace(stop, QString());
     out.replace(QStringLiteral("\\$"), QStringLiteral("$"));
     out.replace(QStringLiteral("\\}"), QStringLiteral("}"));
-    return out;
-}
-
-// a place a definition is at
-struct Place {
-    QString path;
-    int line = 0;
-    int column = 0;
-    QString text;
-};
-
-// The places of an answer to textDocument/definition: a Location, a list of
-// them, or of LocationLinks (their selection range). One line of a file
-// counts once, and what is no file on this machine not at all.
-QList<Place> placesOf(const QJsonValue &result)
-{
-    const QJsonArray all = result.isObject() ? QJsonArray{result} : result.toArray();
-    QList<Place> out;
-    for (const QJsonValue &v : all) {
-        const QJsonObject o = v.toObject();
-        const bool link = o.contains(QStringLiteral("targetUri"));
-        const QUrl url(o.value(link ? QStringLiteral("targetUri") : QStringLiteral("uri")).toString());
-        const QString local = url.toLocalFile();
-        if (local.isEmpty())
-            continue;
-        const QString key = !link ? QStringLiteral("range")
-            : o.contains(QStringLiteral("targetSelectionRange")) ? QStringLiteral("targetSelectionRange")
-                                                                 : QStringLiteral("targetRange");
-        const QJsonObject start = o.value(key).toObject().value(QStringLiteral("start")).toObject();
-        // cleaned: qmlls answers through the qmldir's ../ path
-        const Place p{QDir::cleanPath(local), start.value(QStringLiteral("line")).toInt(),
-                      start.value(QStringLiteral("character")).toInt(), QString()};
-        const bool known = std::any_of(out.cbegin(), out.cend(), [&p](const Place &q) {
-            return q.path == p.path && q.line == p.line;
-        });
-        if (!known)
-            out.append(p);
-        if (out.size() >= MaxPlaces)
-            break;
-    }
     return out;
 }
 
@@ -132,8 +81,9 @@ QVariantMap rangeEdit(const QJsonObject &range, const QString &text)
 
 } // namespace
 
-CodeAssist::CodeAssist(QObject *parent) : QObject(parent), m_hover(new CodeHover(this))
+CodeAssist::CodeAssist(QObject *parent) : QObject(parent), m_hover(new CodeHover(this)), m_within(new CodeWithin(this))
 {
+    everyAssist().append(this);
     connect(m_hover, &CodeHover::answered, this, &CodeAssist::hovered);
     connect(m_hover, &CodeHover::stale, this, [this] { Q_EMIT stale(QStringLiteral("hover")); });
     m_changeTimer.setSingleShot(true);
@@ -188,6 +138,8 @@ CodeAssist::CodeAssist(QObject *parent) : QObject(parent), m_hover(new CodeHover
 
 CodeAssist::~CodeAssist()
 {
+    everyAssist().removeOne(this);
+    m_within->done();
     if (m_client) {
         closeNow();
         m_client->unhold();
@@ -238,6 +190,7 @@ void CodeAssist::setClient(LanguageClient *c)
     if (c == m_client)
         return;
     if (m_client) {
+        m_within->done();
         closeNow();
         m_client->disconnect(this);
         m_client->unhold();
@@ -370,6 +323,8 @@ void CodeAssist::openNow()
 {
     m_openPath = m_document->path();
     m_uri = uriOf(m_openPath);
+    // (opened for a card in the meantime: a file is open once)
+    CodeWithin::letGo(m_client, m_openPath);
     m_version = 1;
     m_changePending = false;
     m_changeTimer.stop();
@@ -539,6 +494,7 @@ void CodeAssist::cancel()
     m_completeId = -1;
     ++m_completeSeq;
     m_hover->cancel();
+    m_within->done();
 }
 
 void CodeAssist::complete(int pos)
@@ -719,12 +675,39 @@ QString CodeAssist::hoverText(const QJsonValue &contents, bool *markdown)
 
 void CodeAssist::hover(int pos, bool keyed)
 {
+    m_within->done();
     m_hover->ask(pos, keyed);
 }
 
 void CodeAssist::cancelHover()
 {
     m_hover->cancel();
+    m_within->done();
+}
+
+void CodeAssist::hoverWithin(int ticket, const QVariantMap &word)
+{
+    m_within->ask(ticket, word);
+}
+
+void CodeAssist::cancelWithin()
+{
+    m_within->cancel();
+}
+
+QList<CodeAssist *> &CodeAssist::everyAssist()
+{
+    static QList<CodeAssist *> all;
+    return all;
+}
+
+CodeAssist *CodeAssist::openOn(const LanguageClient *client, const QString &path)
+{
+    for (CodeAssist *a : std::as_const(everyAssist())) {
+        if (a->m_open && a->m_client == client && a->m_document && samePath(a->m_openPath, path))
+            return a;
+    }
+    return nullptr;
 }
 
 void CodeAssist::definition(int pos)

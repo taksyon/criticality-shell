@@ -6,7 +6,8 @@ server it is, and from the shell's own docs (assets/docs, python's own)
 where the server says nothing or there is none: keywords, None and nullptr,
 JavaScript and Qt's types in QML. The server is asked when it can answer;
 the pointer can go onto the card, which scrolls; Ctrl+I and Vim's K bring it
-at the cursor; the server that is missing is named once."""
+at the cursor; the server that is missing is named once. A word in a card's
+code has a card of its own over it, and so on (hover/nested.py)."""
 
 import json
 import os
@@ -17,6 +18,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "hover"))
+import nested  # noqa: E402
 from record import PROJECT, SAMPLES, place  # noqa: E402
 
 from rig import REPO, static  # noqa: E402
@@ -599,6 +601,259 @@ def check_hover_by_pointer_and_keys(rig):
         assert rig.probe(EDIT + ".text") == text, "K was typed"
     finally:
         rig.write_config({"editor": {"vim": False}})
+        _close(rig, "rust")
+
+
+STACK = PANE + ".hoverStack"
+
+
+def _card(n):
+    """The hover card `n` up (0: the first) as an expression."""
+    return "%s.cardAt(%d)" % (STACK, n)
+
+
+def _said(rig, n):
+    """What card `n` says, or None: {code, prose, source}."""
+    return rig.probe("""(function() {
+        const c = %s, out = {code: [], prose: [], source: c?.source ?? '', waits: c?.waits ?? ''};
+        if (!c || !c.visible) return null;
+        const walk = it => {
+            if (it.objectName === 'word') out.prose.push(it.getText(0, it.length));
+            if (it.objectName === 'wordCode') out.code.push(it.written);
+            for (const k of it.children ?? []) walk(k);
+        };
+        walk(c);
+        return out;
+    })()""" % _card(n))
+
+
+def _on_card(rig, n, word, nth=0, part="wordCode"):
+    """The middle of the `nth` place a word has in card `n`'s code (or its
+    prose), on the screen."""
+    at = rig.probe("""(function() {
+        const hits = [];
+        const walk = it => {
+            if (it.objectName === '%s') {
+                const t = it.getText(0, it.length), re = new RegExp('\\\\b%s\\\\b', 'g');
+                for (let m; (m = re.exec(t));) {
+                    const a = it.positionToRectangle(m.index), z = it.positionToRectangle(m.index + m[0].length);
+                    hits.push(it.mapToItem(null, (a.x + (z.y === a.y ? z.x : a.x + 8)) / 2, a.y + a.height / 2));
+                }
+            }
+            for (const k of it.children ?? []) walk(k);
+        };
+        walk(%s);
+        const p = hits[%d];
+        return p ? [p.x, p.y] : null;
+    })()""" % (part, word, _card(n), nth))
+    assert at, "no %s on card %d: %r" % (word, n, _said(rig, n))
+    rect = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+    return rect[0] + at[0], rect[1] + at[1]
+
+
+def _rest(rig, at):
+    """The pointer brought to a place and left there."""
+    rig.move(at[0] - 3, at[1] + 1)
+    rig.settle(0.05)
+    rig.move(*at)
+
+
+def _depth(rig, n, what, timeout=4):
+    return rig.wait_for(lambda: rig.probe(STACK + ".depth") == n and (n == 0 or rig.probe(_card(n) + " !== null")), timeout, what=what)
+
+
+def _nested(rig):
+    """The two files of hover/nested.py open on its server; its log."""
+    folder = os.path.join(rig.home, "nested")
+    os.makedirs(os.path.join(folder, ".git"), exist_ok=True)
+    for name, text in nested.FILES.items():
+        with open(os.path.join(folder, name), "w") as f:
+            f.write(text)
+    log = os.path.join(rig.dir, "nested.log")
+    if os.path.exists(log):
+        os.remove(log)
+    rig.write_config({"editor": {"lsp": True, "servers": {"cpp": "%s %s %s" % (sys.executable, os.path.join(HERE, "hover", "nested.py"), log)}, "formatters": {"cpp": ""}}})
+    rig.wait_probe("(Config.editor.servers.cpp ?? '').includes('nested.py')", True, 10)
+    assert rig.probe("EditorTrust.trust(%s)" % _js(folder)) is True
+    rig.ipc("editor", "open", os.path.join(folder, "main.cpp"))
+    rig.wait_probe("(%s?.doc.path ?? '') === %s && Procedures.windowOpen" % (BUF, _js(os.path.join(folder, "main.cpp"))), True, 15)
+    _connected(rig)
+    rig.settle(0.5)
+
+    def told():
+        with open(log) as f:
+            return f.read().split("\n")[:-1]
+    return folder, told
+
+
+def check_a_word_on_the_card_has_a_card(rig):
+    """The pointer resting on a type in a card's signature brings a card
+    that says what that is, over the first, and a word on that one another;
+    the word is asked about where the name the card is of is declared, in
+    the declaration and nowhere else, in a file opened on the server for it.
+    The cards stay while the pointer is on the topmost, those over the one it
+    goes back to go, Escape takes the topmost first; with the pointer off
+    them all go, and the file is closed on the server."""
+    folder, told = _nested(rig)
+    mark = rig.mark()
+    try:
+        off = _screen(rig, len(nested.MAIN) - 2)
+        nowhere = (off[0] + 900, off[1] + 500)
+        make = _screen(rig, nested.MAIN.index("make(") + 1)
+        declared = nested.HEADER.count("\n", 0, nested.HEADER.index("Pump make"))
+        rig.click(*off)
+
+        def first():
+            _rest(rig, make)
+            return rig.wait_for(lambda: _said(rig, 0), 5, what="the first card")
+
+        _tells(first(), "Pump make(const Core &core, int many)", "Takes the pump out")
+        _rest(rig, _on_card(rig, 0, "Core"))
+        _depth(rig, 1, "a card for Core")
+        _tells(_said(rig, 1), "struct Core {", "What the rods go in.")
+        assert told()[-3:] == ["where main.cpp:5 make", "open core.h", "what core.h:%d Core" % declared], told()
+        rig.shot("hover-nested-1")
+        # a word in that one's code: a field's type, from the struct's body
+        _rest(rig, _on_card(rig, 1, "Pump"))
+        _depth(rig, 2, "a card for Pump")
+        _tells(_said(rig, 2), "struct Pump {", "Moves the water.")
+        body = nested.HEADER.count("\n", 0, nested.HEADER.index("Pump pump;"))
+        assert told()[-2:] == ["where core.h:%d Core" % declared, "what core.h:%d Pump" % body], told()
+        # a keyword, from the shell's own docs
+        _rest(rig, _on_card(rig, 2, "int"))
+        _depth(rig, 3, "a card for int")
+        _tells(_said(rig, 3), "int", "signed integer")
+        rig.settle(0.3)
+        rig.shot("hover-nested-3")
+        # longer than a card waits to go: they are all there
+        rig.settle(1.2)
+        assert rig.probe(STACK + ".depth") == 3 and _said(rig, 0), "the cards under it went"
+        for n in range(1, 4):
+            x, y, w, h, pw, ph = rig.probe("(c => { const p = c.mapToItem(%s, 0, 0); return [p.x, p.y, c.width, c.height, %s.width, %s.height]; })(%s)" % (STACK, STACK, STACK, _card(n)))
+            assert x >= 0 and y >= 0 and x + w <= pw + 1 and y + h <= ph + 1, "card %d is off the page: %r" % (n, (x, y, w, h, pw, ph))
+        # Escape: one at a time, the rest there to be read till the pointer
+        # moves, and what then lies under it not asked about
+        for n in (2, 1, 0):
+            rig.key("Escape")
+            _depth(rig, n, "Escape putting away card %d" % (n + 1), 2)
+        rig.settle(1)
+        assert _said(rig, 0) and rig.probe(STACK + ".depth") == 0, "after Escape: %r" % rig.probe(STACK + ".depth")
+        rig.move(*nowhere)
+        rig.wait_for(lambda: _said(rig, 0) is None, 4, what="the first gone, the pointer off it")
+
+        # back on the first card, clear of the word: the one over it goes
+        first()
+        _rest(rig, _on_card(rig, 0, "Core"))
+        _depth(rig, 1, "the card for Core again")
+        _rest(rig, _on_card(rig, 1, "Pump"))
+        _depth(rig, 2, "the card for Pump again")
+        rig.move(*_on_card(rig, 0, "Takes", part="word"))
+        if rig.probe(STACK + ".level()") != 0:
+            # (a card lies there: the far corner of the first)
+            x, y = rig.probe("(c => { const p = c.mapToItem(null, c.width - 6, 6); return [p.x, p.y]; })(%s)" % _card(0))
+            rect = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+            rig.move(rect[0] + x, rect[1] + y)
+        rig.wait_probe(STACK + ".level()", 0, 2)
+        _depth(rig, 0, "the cards over the first going", 3)
+        assert _said(rig, 0), "the first went with them"
+        # off them all, and the file is not kept open
+        rig.move(*off)
+        rig.wait_for(lambda: _said(rig, 0) is None, 4, what="the cards gone")
+        rig.wait_for(lambda: told().count("close core.h") == told().count("open core.h") > 0, 3, what="core.h closed on the server (%r)" % told())
+
+        # opened in a tab while a card has it open: once at a time
+        first()
+        _rest(rig, _on_card(rig, 0, "Core"))
+        _depth(rig, 1, "the card for Core")
+        rig.ipc("editor", "open", os.path.join(folder, "core.h"))
+        rig.wait_probe(BUF + ".doc.path", os.path.join(folder, "core.h"), 5)
+        rig.wait_for(lambda: told()[-1] == "open core.h", 5, what="core.h open for its tab (%r)" % told()[-3:])
+        assert _said(rig, 0) is None and not [t for t in told() if t.startswith("again")], told()
+        # and with its tab open, its own text is what is asked about
+        rig.probe("%s.select(0)" % PANE)
+        rig.wait_probe(BUF + ".name", "main.cpp", 5)
+        rig.move(*off)
+        opened = told().count("open core.h")
+        first()
+        _rest(rig, _on_card(rig, 0, "Core"))
+        _depth(rig, 1, "the card for Core, from the tab's text")
+        assert told().count("open core.h") == opened and not [t for t in told() if t.startswith("again")], told()
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(p => { p.closeHover(); while (p.buffers.length) p.closeBuffer(0, true); return true; })(%s)" % PANE)
+        rig.probe("Procedures.servers.restart('cpp')")
+
+
+def check_a_word_not_known_for_sure_has_none(rig):
+    """A word the declaration has twice, of two kinds the card does not tell
+    apart, one that is not in it, and the name the card is of bring no card
+    and are not asked about; inline code in the words is held to the same,
+    and has the shell's own docs."""
+    _, told = _nested(rig)
+    try:
+        off = _screen(rig, len(nested.MAIN) - 2)
+        rig.click(*off)
+        # by the key: the first card stays, whatever the pointer does
+        end = nested.MAIN.index("mix(")
+        rig.probe("%s.cursorPosition = %d" % (EDIT, end))
+        rig.key("ctrl+i")
+        _tells(rig.wait_for(lambda: _said(rig, 0), 5, what="Ctrl+I's card"), "void mix(Kind, Kind)")
+        for word in ("Kind", "mix"):
+            _rest(rig, _on_card(rig, 0, word))
+            rig.settle(1.4)
+            assert rig.probe(STACK + ".depth") == 0, "%s has a card: %r" % (word, _said(rig, 1))
+        assert not [t for t in told() if t.startswith("what") and t.endswith("Kind")], told()
+        assert "where main.cpp:6 mix" in told(), "it was not looked for: %r" % told()
+        rig.key("Escape")
+        rig.wait_for(lambda: _said(rig, 0) is None, 3, what="Escape")
+
+        rig.probe("%s.cursorPosition = %d" % (EDIT, nested.MAIN.index("make(")))
+        rig.key("ctrl+i")
+        rig.wait_for(lambda: _said(rig, 0), 5, what="make's card")
+        _rest(rig, _on_card(rig, 0, "Rod", part="word"))
+        rig.settle(1.4)
+        assert rig.probe(STACK + ".depth") == 0, "a word that is not in the declaration has a card: %r" % _said(rig, 1)
+        # (the words themselves are no code)
+        _rest(rig, _on_card(rig, 0, "or", part="word"))
+        rig.settle(1.2)
+        assert rig.probe(STACK + ".depth") == 0, "a word of the prose has a card: %r" % _said(rig, 1)
+        _rest(rig, _on_card(rig, 0, "nullptr", part="word"))
+        _depth(rig, 1, "a card for nullptr")
+        _tells(_said(rig, 1), "nullptr", "null pointer constant")
+        _rest(rig, _on_card(rig, 0, "Core", part="word"))
+        rig.wait_for(lambda: "struct Core" in "".join((_said(rig, 1) or {}).get("code", [])), 4, what="a card for the parameter's type")
+        # off both, over no text: the one over it goes, the key's stays
+        rig.move(off[0] + 900, off[1] + 500)
+        _depth(rig, 0, "the card over it gone", 3)
+        rig.settle(0.8)
+        assert _said(rig, 0), "the key's card went with the pointer"
+    finally:
+        rig.probe("(p => { p.closeHover(); while (p.buffers.length) p.closeBuffer(0, true); return true; })(%s)" % PANE)
+        rig.probe("Procedures.servers.restart('cpp')")
+
+
+def check_a_word_on_the_shells_own_card(rig):
+    """With no server: a type on a card of Qt's docs, a primitive on one of
+    Rust's words (the stand-in, which can't say where a name is declared)."""
+    _open(rig, "qml", "")
+    try:
+        _word(rig, "qml", "Rectangle")
+        _rest(rig, _on_card(rig, 0, "Item"))
+        _depth(rig, 1, "a card for Item")
+        _tells(_said(rig, 1), "Item : QtObject", "visual")
+    finally:
+        _close(rig, "qml")
+    _open(rig, "rust")
+    try:
+        _connected(rig)
+        _word(rig, "rust", "with_capacity")
+        _rest(rig, _on_card(rig, 0, "usize"))
+        _depth(rig, 1, "a card for usize")
+        _tells(_said(rig, 1), "usize", "pointer-sized")
+        # its own words name another: scrolled under it, that one goes
+        rig.probe("root.find(%s, 'objectName', 'hoverText').contentY = 4" % CARD)
+        _depth(rig, 0, "the card over a scrolled one gone", 2)
+    finally:
         _close(rig, "rust")
 
 

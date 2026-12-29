@@ -467,6 +467,33 @@ QVariantMap MarkdownInk::look(const QString &text) const
     return out;
 }
 
+QVariantMap MarkdownInk::codeAt(int position) const
+{
+    const QTextBlock block = m_doc ? m_doc->findBlock(position) : QTextBlock();
+    if (!block.isValid())
+        return {};
+    // (the ink may cut one run of code in several)
+    QString text;
+    int start = -1;
+    for (auto it = block.begin(); !it.atEnd(); ++it) {
+        const QTextFragment frag = it.fragment();
+        const QTextCharFormat cf = frag.charFormat();
+        if (!cf.fontFixedPitch() || cf.isAnchor()) {
+            if (start >= 0 && position < start + text.size())
+                break;
+            text.clear();
+            start = -1;
+            continue;
+        }
+        if (start < 0)
+            start = frag.position();
+        text += frag.text();
+    }
+    if (start < 0 || position < start || position >= start + text.size())
+        return {};
+    return {{QStringLiteral("text"), text}, {QStringLiteral("start"), start}};
+}
+
 int MarkdownInk::pathsAsked() const
 {
     return PathProbe::instance()->asked();

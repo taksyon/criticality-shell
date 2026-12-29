@@ -9,6 +9,7 @@
 #include <QJSEngine>
 #include <QJSValue>
 #include <QQmlEngine>
+#include <QTextBlock>
 #include <QTextDocument>
 #include <QThreadPool>
 
@@ -265,10 +266,26 @@ void CodeHover::say(bool whole)
     if (!whole && said == m_said)
         return;
     m_said = said;
+    // for a word on the card (codewithin.h). A card of the shell's own words
+    // has none of the declaration's, unless they are this file's line
+    const bool ours = !m_words.text.isEmpty() && all.text.startsWith(m_words.text);
+    const QTextDocument *doc = m_assist->document()->document();
+    int from = m_at, to = m_at;
+    while (from > 0 && wordChar(doc->characterAt(from - 1)))
+        --from;
+    while (wordChar(doc->characterAt(to)))
+        ++to;
+    const QTextBlock line = doc->findBlock(m_at);
+    const QVariantMap about{{QStringLiteral("path"), ours && m_words.source != u"this file" ? QString() : m_assist->document()->path()},
+                            {QStringLiteral("line"), line.blockNumber()},
+                            {QStringLiteral("column"), m_at - line.position()},
+                            {QStringLiteral("word"), line.text().mid(from - line.position(), to - from)},
+                            {QStringLiteral("ours"), ours && m_words.source != u"this file"}};
     Q_EMIT answered(m_pos, {{QStringLiteral("text"), all.text},
                             {QStringLiteral("markdown"), all.markdown},
                             {QStringLiteral("source"), all.source},
                             {QStringLiteral("waits"), waits},
+                            {QStringLiteral("about"), about},
                             {QStringLiteral("word"), !m_words.prose && wordChar(m_assist->document()->document()->characterAt(m_at))}});
 }
 
@@ -278,5 +295,6 @@ void CodeHover::sayNothing(int pos)
                           {QStringLiteral("markdown"), false},
                           {QStringLiteral("source"), QString()},
                           {QStringLiteral("waits"), QString()},
+                          {QStringLiteral("about"), QVariantMap()},
                           {QStringLiteral("word"), false}});
 }
