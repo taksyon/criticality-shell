@@ -14,8 +14,10 @@ counted in the pixels of the screen; the text being typed is read through
 the probe (typed(), typedBox())."""
 
 import os
+import struct
 import subprocess
 import sys
+import zlib
 
 from rig import RigError, on_rig, tool
 
@@ -570,5 +572,75 @@ def check_its_key_is_drawn_small_and_at_large_text(rig):
             return [r.x, r.y, r.x + r.width, r.y + r.height, k.width, k.height]; })(root.find(%s, 'objectName', 'textBoxMark'))""" % TOP), 5, what="the dotted square")
         assert sign[0] >= 0 and sign[1] >= 0 and sign[2] <= sign[4] and sign[3] <= sign[5], sign
         rig.shot("textbox-key")
+    finally:
+        _end(rig, mark, path)
+
+
+def _reds(path):
+    """How many pixels of a PNG (8 bits a channel, not interlaced, as Qt
+    writes it) are red: the first of the desk's inks, on a ground of none."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        return 0
+    at, body = 8, b""
+    while at < len(raw):
+        n, kind = struct.unpack(">I4s", raw[at:at + 8])
+        if kind == b"IHDR":
+            w, h, bits, colour, _, _, laced = struct.unpack(">IIBBBBB", raw[at + 8:at + 21])
+        elif kind == b"IDAT":
+            body += raw[at + 8:at + 8 + n]
+        at += 12 + n
+    assert bits == 8 and colour in (2, 6) and not laced, (bits, colour, laced)
+    step = 3 if colour == 2 else 4
+    data, over, reds = zlib.decompress(body), bytes(w * step), 0
+    for y in range(h):
+        kind, line = data[y * (w * step + 1)], bytearray(data[y * (w * step + 1) + 1:(y + 1) * (w * step + 1)])
+        for i in range(len(line)):
+            a, b, c = line[i - step] if i >= step else 0, over[i], over[i - step] if i >= step else 0
+            if kind == 1:
+                line[i] = (line[i] + a) & 255
+            elif kind == 2:
+                line[i] = (line[i] + b) & 255
+            elif kind == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif kind == 4:
+                p = a + b - c
+                line[i] = (line[i] + min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]) & 255
+        reds += sum(1 for x in range(0, len(line), step) if line[x] > line[x + 1] + 80 and line[x] > line[x + 2] + 80)
+        over = line
+    return reds
+
+
+def check_copy_takes_the_text_being_typed(rig):
+    """COPY pressed, or Ctrl+C with nothing selected, while a text is still
+    being typed (with either text tool, and with no other mark on the shot):
+    the picture on the clipboard has the text on it, and the text is a mark."""
+    mark = rig.mark()
+    path, desk = _open(rig)
+    shot = os.path.join(rig.dir, "copied.png")
+
+    def copied():
+        with open(shot, "wb") as out:
+            r = subprocess.run([tool("wl-paste"), "--type", "image/png"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, timeout=5)
+        if r.returncode != 0:
+            return 0
+        return _reds(shot)
+
+    try:
+        for name, key, how in (("text", "t", "the COPY key"), ("textbox", "shift+t", "Ctrl+C")):
+            _clip(rig, "nothing yet")
+            _take(rig, key, name)
+            rig.click(*desk.at((80, 80)))
+            rig.wait_probe(DESK + ".typing", True)
+            _type(rig, "pump rods", "pump rods")
+            assert rig.probe(DESK + ".edited") is False, "there is a mark on the shot before the text is one"
+            if how == "Ctrl+C":
+                rig.key("ctrl+c")
+            else:
+                rig.probe("(%s.copy(), 1)" % PREVIEW)
+            rig.wait_for(lambda: copied() > 60 or None, 8, what="the text on the picture copied by %s (%s tool)" % (how, name))
+            assert rig.probe("[%s.typing, %s.edited]" % (DESK, DESK)) == [False, True], "the text was not kept as a mark"
+            rig.key_until("ctrl+z", lambda: rig.probe(DESK + ".edited") is False, what="Ctrl+Z")
     finally:
         _end(rig, mark, path)

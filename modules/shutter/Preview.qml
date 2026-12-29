@@ -476,6 +476,10 @@ Scope {
     }
 
     function copy(): void {
+        // (a text still being typed is on the shot too, and is kept as SAVE
+        // keeps it: with no other mark, the plain shot was copied)
+        if (desk)
+            desk.commit();
         const file = marked();
         if (file === "")
             return;
@@ -679,6 +683,8 @@ Scope {
     function handOff(): void {
         if (!canHandOff)
             return;
+        if (desk)
+            desk.commit();
         const file = edited ? marked() : (plainPath || path);
         if (file === "")
             return;
