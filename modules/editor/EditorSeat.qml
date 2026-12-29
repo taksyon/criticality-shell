@@ -20,6 +20,9 @@ Item {
     // the room the editor leaves round its edges here (the bench's plate
     // has its own)
     property real margin: Tokens.t(14)
+    // and at the right of what is under its header: in a window of its own
+    // none, so that the text's scrollbar is on the window's edge
+    readonly property real edge: ownWindow ? 0 : margin
     // the window the seat is in, whose resize holds the editor's text
     // till it rests (AppWindow.resizing; the bench has none)
     property AppWindow host: null

@@ -17,6 +17,9 @@ import "VimEdit.js" as VimEdit
 // password, which must not go into the register the fields share): nothing
 // taken, nothing shown.
 //
+// It brings the field its menu too (FieldMenu: cut, copy and paste on a
+// right click), with the setting off as well.
+//
 // Every field a person types in has one: check_vim_fields.py fails on a
 // field with neither this nor a line in its list of exceptions.
 Item {
@@ -49,6 +52,11 @@ Item {
     property var quietly: edit => edit()
     // a key Vim took, which the field's own handlers never see
     signal took
+    // the field's menu, and how it pastes (FieldMenu); `opening` when it
+    // comes up
+    readonly property FieldMenu fieldMenu: menu
+    property alias paster: menu.paster
+    signal opening
 
     anchors.fill: field
 
@@ -122,7 +130,22 @@ Item {
         }
     }
 
+    FieldMenu {
+        id: menu
+
+        field: root.field
+        px: root.px
+        onOpening: root.opening()
+        // (the selection it was opened on is dealt with)
+        onActed: if (root.mode === "visual" || root.mode === "vline")
+            root.feed("<Esc>")
+    }
+
     Keys.onPressed: event => {
+        if (menu.keyed(event)) {
+            event.accepted = true;
+            return;
+        }
         if (!root.on) {
             event.accepted = false;
             return;

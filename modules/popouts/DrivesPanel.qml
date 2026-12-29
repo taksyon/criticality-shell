@@ -346,7 +346,13 @@ Panel {
 
                                     TextInput {
                                         id: phrase
+
+                                        Keys.forwardTo: [phraseMenu]
+
                                         TextScroll {}
+                                        FieldMenu {
+                                            id: phraseMenu
+                                        }
 
                                         anchors.left: parent.left
                                         anchors.right: parent.right

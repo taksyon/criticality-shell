@@ -149,8 +149,9 @@ def _without_vim(text):
 @static
 def check_every_field_has_vim_keys():
     """Every text item of the tree that can be typed in has a VimField with
-    the keys forwarded to it, or a line in NO_VIM that says why not; and no
-    line there is for a field that has gone or has one."""
+    the keys forwarded to it, or a line in NO_VIM that says why not and the
+    right click's menu of its own (FieldMenu, which a VimField brings); and
+    no line there is for a field that has gone or has one."""
     # the reading of a file, on made-up ones
     vim = "Keys.forwardTo: [v]\n VimField {\n id: v\n }\n"
     for text, bad in [("TextInput {\n id: a\n}", True), ("TextInput {\n id: a\n %s}" % vim, False),
@@ -178,6 +179,16 @@ def check_every_field_has_vim_keys():
                         wrong.append("%s:%d %s: %s" % (name, line, fid or "(no id)", what))
     assert some > 40, "only %d text items found" % some
     assert not wrong, "fields with no Vim keys (components/VimField.qml), and not in NO_VIM:\n  " + "\n  ".join(wrong)
+    # the menu comes with the VimField: a field without has its own
+    for name, fid in sorted(NO_VIM):
+        if name == "modules/editor/CodeBuffer.qml":
+            continue
+        with open(os.path.join(REPO, name), encoding="utf-8") as fh:
+            code = _code(fh.read())
+        for m in ITEM.finditer(code):
+            own, inner = _body(code, m.end() - 1)
+            if re.search(r"^\s*id:\s*%s\s*$" % fid, own, re.M):
+                assert any(t == "FieldMenu" for t, _ in inner), "%s: %s has neither a VimField nor a FieldMenu" % (name, fid)
     assert excused == set(NO_VIM), "NO_VIM names fields that need no line there: %s" % sorted(set(NO_VIM) - excused)
     return "%d text items, %d excused" % (some, len(excused))
 

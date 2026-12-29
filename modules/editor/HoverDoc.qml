@@ -53,7 +53,7 @@ Column {
 
         property point last: Qt.point(-1, -1)
         readonly property Timer dwell: Timer {
-            interval: 600
+            interval: 480
             onTriggered: rest.settled(rest.point.position)
         }
 

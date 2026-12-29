@@ -16,7 +16,7 @@ AppWindow {
     // parked as it is when the window goes
     property bool parked: false
 
-    minimumSize: Qt.size(Tokens.t(1100), Tokens.t(380))
+    minimumSize: Qt.size(Tokens.t(480), Tokens.t(380))
 
     EditorSeat {
         anchors.fill: parent

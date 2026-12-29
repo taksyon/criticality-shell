@@ -108,7 +108,8 @@ stands.
 With the bar tucked into the frame (`bar.persistent` `false`, or hidden by
 its key) the pointer on its edge brings it out. Along the top or bottom it
 shares that edge with the dashboard or the launcher, and they take turns.
-The middle of the edge, where that drawer comes out, brings the drawer
+The stretch of the edge where that drawer comes out, the place of the
+bar's pocket whether the bar is out or in, brings the drawer
 alone, out of the bare frame (the launcher for the pointer with
 `launcher.showOnHover`; its slot there is clicked or dragged as ever). The
 rest of the edge brings the bar. Once the bar is out, the drawer comes
@@ -4595,6 +4596,9 @@ where it leads, whole. Whether a path is there is asked off the GUI thread
 kept a while: the same path again asks nothing. `assistant.fileLinks`
 turns this off.
 
+A web address in a message of your own is a link too, underlined where it
+stands; the text stays as you typed it.
+
 A right click on a link brings up its menu: **Open** (what a click does),
 for a web page **Open in the link window** (or **in the default browser**,
 where a click goes to the link window),
@@ -5603,7 +5607,9 @@ to colour), the line and column, the language, the indentation, line
 endings, the encoding, the language server's lamp and the fault counts.
 A click on the lamp starts a failed or stopped server again, and for a
 running one says where it runs and what it found there; a right click
-starts a running one afresh. Drag the tree's edge or the vty's
+starts a running one afresh. The window, floating, goes down to about a
+quarter of a screen: the tree gives way first, and the tab of the file
+shown stays in sight. Drag the tree's edge or the vty's
 top to size them. While you drag the tree's edge the text keeps the lines
 it is wrapped into, cut off at the far edge as the tree grows, and is
 wrapped to its new width once you let go (a file behind another tab when
@@ -7043,6 +7049,23 @@ the window shows the settings and says so.
 crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
 crit-shell ipc call settings section bar   # open on a tab: common, appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
+
+## The menu on a text field
+
+A right click in any text field of the shell's windows and panels, or
+beside the text in the box round it, brings up its menu: **Cut**, **Copy**,
+**Paste** and **Select all**. The menu key and Shift+F10 bring it up at the
+cursor. A right click on what is selected keeps the selection; anywhere
+else it puts the cursor there first. The field keeps the keyboard: Up, Down
+and Enter work the menu, Escape puts it away, and any other key does too
+and is typed as usual. In the assistant's box **Paste** takes pictures and
+files, as Ctrl+V there does.
+
+In a password's field (a network's key, a drive's passphrase) nothing can
+be cut or copied while it is hidden. The lock screen, authorisation, the
+calculator, the grapher's line of mathematics and the terminals have no
+such menu; the editor's text has [a larger one](#procedures-text-editor) of its
+own.
 
 ## Vim keys in text fields
 
@@ -9054,7 +9077,9 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_editor_definition.*` | F12, Ctrl+click and the menu's row go to where a stand-in server says the name is defined, Alt+Left back; several places give a list; a file outside the trusted folder opens and starts no server; the message says why there is nothing to go to |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |
 | `check_markdown_tasks.*` | a press on a task's box ticks it in Document control, the notes and a reply: the file's own `[ ]` and no other, the page staying where it is |
-| `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled |
+| `check_editor_tabs.*` | the editor's tabs are one width, and the next tab's × comes under a still pointer after every close, in the middle, at the end and scrolled; the window goes down to its least size with the tab shown in sight and the scrollbar on its right edge |
+| `check_field_menu.*` | a right click in a text field, or beside its text in the box round it, brings up cut, copy, paste and select all, in a window, on a plate of the frame and in the assistant's box; each does what it says, the keys drive it, Escape puts away the menu alone, a password is pasted and never copied |
+| `check_assistant_links.check_links_in_a_sent_message` | a web address in your own message is a link like one in a reply, over a line's end too, and the text stays as it was typed |
 | `check_darkroom.check_opens_fullscreen` | the preview fills the screen, solid to its corners, F11 and its header's key make it a shaped window and back, SAVE AS and WORK ORDER get a window to stand in front of |
 | `check_darkroom.check_shutter_covers_the_fullscreen_preview` | the shutter lies over a fullscreen preview: a click on one of its keys is the shutter's while the crosshair is up, and the preview's after |
 | `check_darkroom_tools.check_delete_takes_off_what_is_picked_up` | Delete takes off a mark of each kind, also after a swatch, a weight key or the mark menu; Ctrl+Z puts it back picked up |
@@ -9068,7 +9093,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_plates_move_along_their_edge` | the six plates that can be moved, the calculator and the chronometer out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |
 | `check_plates.check_a_moved_plate_is_still_sized` | a moved launcher and assistant sized by their edges, the edge across standing still, up to the end of the frame |
 | `check_plates.check_a_moved_plate_takes_its_parts_along` | the bench stays level with a moved assistant and is not laid out anew; the dashboard at the right end makes way for its fuel channels' tray, its terminal under its middle; the launcher's slot goes with it, and one the pointer brought up stays while the pointer is on what moves it or holds it |
-| `check_bar_tucked` | with the bar tucked into the top or bottom frame, the middle of that edge brings the dashboard or the launcher alone and the rest the bar, each once and neither moving the other, also swept along the edge and out of the bar's pocket; a drawer that stays lets the bar out under it; up a side the edge brings the bar alone |
+| `check_bar_tucked` | with the bar tucked into the top or bottom frame, the drawer's stretch of that edge brings the dashboard or the launcher alone and the rest the bar, each once and neither moving the other, also swept along the edge and out of the bar's pocket; the drawer comes out at the pocket's place with the bar in too; a drawer that stays lets the bar out under it; up a side the edge brings the bar alone |
 | `check_window_panel` | the window panel's held key: another program's process is killed; a window of the shell's own is shut alone, its app knows, and the shell is the same one |
 | `check_plates.check_plates_move_beside_other_bars` | the side's plates moved in the left frame, mirrored; the launcher and the dashboard moved along a bar, their strip left in its pocket |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |

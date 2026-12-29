@@ -60,6 +60,8 @@ FocusScope {
     property bool keysOn: true
     // room round the edges
     property real margin: Tokens.t(14)
+    // the same at the right of all under the header (EditorSeat)
+    property real edge: margin
     // Zoomed by itself (EditorSeat, paneZoom), what is on it draws its text
     // from outlines, as on a plate a pinch magnifies (Zoom.framedLens)
     readonly property QtObject framedLens: QtObject {
@@ -2845,7 +2847,7 @@ FocusScope {
         clip: !narrow && treeColumn.width > 0
         x: pane.margin
         y: header.y + header.height + Tokens.t(10)
-        width: parent.width - pane.margin * 2
+        width: parent.width - pane.margin - pane.edge
         height: Math.max(0, parent.height - y - dock.height - prompt.height - pane.margin)
 
         Item {
@@ -3285,7 +3287,7 @@ FocusScope {
 
         x: pane.margin
         y: body.y + body.height
-        width: parent.width - pane.margin * 2
+        width: parent.width - pane.margin - pane.edge
         height: implicitHeight
         keepAlive: true
         quiet: !pane.restored
@@ -3353,7 +3355,7 @@ FocusScope {
         x: pane.margin
         anchors.bottom: parent.bottom
         anchors.bottomMargin: pane.margin
-        width: parent.width - pane.margin * 2
+        width: parent.width - pane.margin - pane.edge
         height: implicitHeight
         what: pane.asking !== "" ? pane.asking : pane.buffer?.doc.recovered ? "recovered" : pane.buffer?.doc.changedOnDisk ? "disk" : ""
         paths: pane.asking !== "" ? pane.askPaths : []

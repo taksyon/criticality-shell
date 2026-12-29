@@ -87,8 +87,13 @@ Item {
     }
     onPointedChanged: if (!pointed)
         letGo()
-    onWidthChanged: if (held > 0)
-        forget()
+    // (a narrower window keeps the tab shown in sight)
+    onWidthChanged: {
+        if (held > 0)
+            forget();
+        else
+            Qt.callLater(() => strip.show(strip.current));
+    }
     onBuffersChanged: {
         const was = were;
         were = buffers;

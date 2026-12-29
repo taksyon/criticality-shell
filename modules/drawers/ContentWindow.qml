@@ -115,8 +115,8 @@ PanelWindow {
     // A tucked bar and the drawer on its edge (the dashboard at the top, the
     // launcher at the bottom) are both brought out by the pointer on that
     // edge, so they take turns. The drawer's own stretch of the bare frame
-    // brings the drawer alone, out of the frame where it would come with no
-    // bar there (`drawerFree`); the rest brings the bar. While the bar moves
+    // brings the drawer alone, out of the frame (`drawerFree`) at the place
+    // it has out of the bar (`drawerAt`); the rest brings the bar. While the bar moves
     // the strip in its pocket is off, and a drawer that came out of the bar
     // keeps the bar out with it (`barKept`), as the pointer going onto the
     // plate leaves the bar. A drawer out of the bare frame keeps its place
@@ -224,6 +224,16 @@ PanelWindow {
     readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * (pocketReach * pocketRun + pocketStep)
     readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
+    // Where the drawer on the bar's edge comes out, along it: the middle of
+    // the pocket, with the bar tucked away too, or it would come out in one
+    // place through the bar and in another through the bare frame. -1 (its
+    // own place, the middle of the screen) where the bar, out, has none.
+    readonly property real drawerAt: {
+        if (!barHorizontal || !barEnabled || !Config.bar.entries.includes("spacer"))
+            return -1;
+        const cut = 2 * ((Tokens.bar.width - Tokens.border.thickness) * pocketRun + pocketStep);
+        return bar.gapTo - bar.gapFrom - cut >= Tokens.s(160) ? (bar.gapFrom + bar.gapTo) / 2 : -1;
+    }
     // A panel of the bar hangs from the bar's edge at its full width.
     // Where that is across the pocket's mouth (the window's panel under
     // its legend, the bar's menu; up a side, a lamp's panel beside a
@@ -307,8 +317,23 @@ PanelWindow {
         onHoveredChanged: Hypr.overFrame(win.monitor?.name ?? "", hovered)
     }
 
+    // where a text field's menu is while one is up (FieldMenu sets it)
+    property rect menuBox: Qt.rect(0, 0, 0, 0)
+    Item {
+        id: menuHitbox
+
+        x: win.menuBox.x
+        y: win.menuBox.y
+        width: win.menuBox.width
+        height: win.menuBox.height
+    }
+
     mask: Region {
         item: barArea
+
+        Region {
+            item: menuHitbox
+        }
 
         Region {
             item: popouts.hitbox
@@ -1488,7 +1513,7 @@ PanelWindow {
         // out of a top bar's pocket, or the bare frame of one tucked away
         // (see drawerBare)
         readonly property bool underBar: win.barSide === "top" && !win.drawerBare
-        centreAt: underBar && win.pocketed ? win.pocketCentre : -1
+        centreAt: win.barSide === "top" ? win.drawerAt : -1
         triggerLift: underBar ? win.topInset : 0
         triggerRoom: underBar && win.pocketed ? win.pocketFloor : -1
         stripless: underBar && !win.pocketed
@@ -1535,7 +1560,7 @@ PanelWindow {
         // out of a bottom bar's pocket, or the bare frame of one tucked
         // away (see drawerBare)
         readonly property bool overBar: win.barSide === "bottom" && !win.drawerBare
-        centreAt: overBar && win.pocketed ? win.pocketCentre : -1
+        centreAt: win.barSide === "bottom" ? win.drawerAt : -1
         slotDrop: overBar ? win.bottomInset : 0
         slotRoom: overBar && win.pocketed ? win.pocketFloor : -1
         slotless: overBar && !win.pocketed

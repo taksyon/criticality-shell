@@ -461,6 +461,8 @@ Item {
                                 out: root.isOpen
                                 // (Escape puts the order's menu away, the first time)
                                 passEscape: root.sortOpen
+                                // (its menu can lie past the plate's edge)
+                                onOpening: root.pinned = true
                             }
 
                             anchors.left: prompt.right

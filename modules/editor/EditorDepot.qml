@@ -44,6 +44,7 @@ Scope {
             return;
         pane.scale = seat.paneZoom;
         pane.margin = seat.margin;
+        pane.edge = seat.edge;
         pane.width = seat.width / seat.paneZoom;
         pane.height = seat.height / seat.paneZoom;
     }

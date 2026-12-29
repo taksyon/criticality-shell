@@ -52,6 +52,10 @@ Display {
                 id: entryVim
 
                 out: messageBox.pane.shown
+                // (a picture or files on the clipboard become attachments,
+                // as with Ctrl+V)
+                paster: () => messageBox.pane.talk.pasteClip()
+                onOpening: messageBox.pane.engage()
                 // a question, a sheet or a permission asked:
                 // Escape answers it, the first time
                 passEscape: messageBox.pane.menu !== "" || messageBox.pane.keysUp || messageBox.pane.headOpen || messageBox.pane.agentsOut || messageBox.pane.confirming !== "" || messageBox.pane.sheet !== "" || messageBox.pane.asideOut || messageBox.pane.talk.ask !== null
@@ -178,9 +182,14 @@ Display {
         height: entry.cursorRectangle.height
     }
 
+    // (the room under the last line has the box's menu too)
     MouseArea {
         anchors.fill: entryView
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.RightButton
         cursorShape: Qt.IBeamCursor
+        onClicked: mouse => {
+            const at = mapToItem(entry, mouse.x, mouse.y);
+            entryVim.fieldMenu.open(at.x, at.y);
+        }
     }
 }

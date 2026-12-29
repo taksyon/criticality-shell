@@ -412,8 +412,24 @@ Item {
             selectionColor: Colours.alpha(Colours.coolant, 0.35)
             selectedTextColor: Colours.bright
 
+            PlainLinks {
+                id: saidLinks
+            }
             TapHandler {
-                onTapped: row.pane.tapped(parent)
+                onTapped: point => {
+                    row.pane.tapped(said);
+                    const link = saidLinks.at(point.position.x, point.position.y);
+                    if (link !== "")
+                        Files.follow(link);
+                }
+            }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: point => {
+                    const link = saidLinks.at(point.position.x, point.position.y);
+                    if (link !== "")
+                        row.pane.linkAsked(link, said, point.position);
+                }
             }
         }
         // Claude's, a paragraph or a block of code at a time

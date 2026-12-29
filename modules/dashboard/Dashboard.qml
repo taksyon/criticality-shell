@@ -30,7 +30,8 @@ Item {
     required property real leftEdge
     required property real thickness
     // Under a top bar it comes down out of the bar's pocket (the window's,
-    // see Frame): centred on it (`centreAt`), its hover strip up in the top
+    // see Frame): centred on it (`centreAt`, which holds with the bar
+    // tucked away too), its hover strip up in the top
     // frame there, `triggerLift` above the bar's inner edge the plate
     // drops from, and no wider than the pocket's floor (`triggerRoom`).
     // With no pocket there (`stripless`) only the shortcut and a finger
@@ -103,7 +104,7 @@ Item {
     readonly property real centreX: PlateSizes.placed("dashboard", "x") ? Math.round(Math.max(leastX, Math.min(restX, trayMostX))) : restX
     // its hover strip goes with it along the frame; in a bar's pocket it
     // stays there
-    readonly property real slotCentre: centreAt >= 0 ? homeX : restX
+    readonly property real slotCentre: triggerRoom >= 0 ? homeX : restX
     // dragged clear of that pocket: the pointer has further to go to it
     readonly property bool apart: Math.abs(restX - slotCentre) > bodyWidth / 2
     readonly property var placing: {

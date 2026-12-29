@@ -235,3 +235,56 @@ def check_a_folder_opens_in_the_file_manager(rig):
         rig.probe("ShellApps.find('files').close()")
         rig.probe("Config.files.folders = 'auto'")
         _shut(rig)
+
+
+SAID = """(function(n) {
+    let t = null;
+    (function walk(i) {
+        if (!i || i.visible === false) return;
+        if (i.objectName === 'plainLinks' && i.field.text.includes(n)) t = i;
+        for (const c of (i.children || [])) walk(c);
+        if (i.contentItem && i.contentItem !== i) walk(i.contentItem);
+    })(%s);
+    if (!t) return null;
+    const p = t.pieces.map(q => { const a = t.mapToItem(null, q.x + q.width / 2, q.y + q.height / 2); return [q.link, a.x, a.y]; });
+    return {links: t.found.map(f => f.link), pieces: p, plain: t.field.text};
+})(%%s)""" % PANE
+
+
+def check_links_in_a_sent_message(rig):
+    """A web address in your own message is a link: a click opens it as one
+    in a reply does, a right click brings up the menu on it, on the second
+    line of one that is broken over two as well; the full stop after it is
+    not part of it, and the text is as it was typed."""
+    long = "https://example.com/" + "a-long-way/" * 14 + "end"
+    text = "see https://example.com/one. and (http://example.org/x_(y)), not http:// or example.com\n" + long
+    mark = rig.mark()
+    rig.probe("Assistant.code.clear()")
+    rig.probe("Assistant.code.add('you', %s)" % json.dumps(text))
+    _open(rig)
+    try:
+        read = lambda: rig.probe(SAID % json.dumps("see https"))
+        got = rig.wait_for(lambda: (lambda g: g if g and len(g["pieces"]) > 3 else None)(read()), 5, what="the links in what was sent")
+        rig.settle(0.8)
+        got = read()
+        assert got["links"] == ["https://example.com/one", "http://example.org/x_(y)", long], got["links"]
+        assert got["plain"] == text, got["plain"]
+        ends = [p for p in got["pieces"] if p[0] == long]
+        assert len(ends) > 1 and ends[-1][2] > ends[0][2], "the long one is on one line: %s" % ends
+        before = len(rig.stub_calls("xdg-open"))
+        for link, x, y in (got["pieces"][0], got["pieces"][1], ends[-1]):
+            rig.click(round(x), round(y))
+            before += 1
+            rig.wait_for(lambda: [c["args"] for c in rig.stub_calls("xdg-open")][before - 1:] == [[link]], 5, what="xdg-open on %s" % link)
+        # beside one: nothing
+        rig.click(round(got["pieces"][0][1]) - 200, round(got["pieces"][0][2]))
+        rig.settle(0.4)
+        assert len(rig.stub_calls("xdg-open")) == before, rig.stub_calls("xdg-open")[before:]
+        menu = "(Array.from(%s?.resources ?? []).find(r => r.objectName === 'linkMenu')?.visible ?? false)" % PANE
+        rig.click(round(ends[-1][1]), round(ends[-1][2]), button="right")
+        rig.wait_probe(menu, True, 3)
+        rig.key("Escape")
+        rig.wait_probe(menu, False, 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)

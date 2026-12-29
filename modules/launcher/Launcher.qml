@@ -127,7 +127,7 @@ Item {
     // its slot and hover strip go with it along the frame, so it still
     // comes up over the pointer that asked for it; in a bar's pocket they
     // stay there
-    readonly property real slotCentre: centreAt >= 0 ? homeX : centreX
+    readonly property real slotCentre: slotRoom >= 0 ? homeX : centreX
     // dragged clear of that pocket: the pointer has further to go to it
     readonly property bool apart: Math.abs(centreX - slotCentre) > bodyWidth / 2
     readonly property var placing: {
@@ -1510,6 +1510,10 @@ Item {
                             passEscape: root.commanding && deck.picking
                             // (as any other key in the line: it stays up)
                             onTook: root.pinned = true
+                            onOpening: {
+                                root.pinned = true;
+                                root.engage();
+                            }
                         }
 
                         anchors.left: prompt.right

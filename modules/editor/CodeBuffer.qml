@@ -871,7 +871,10 @@ Item {
                 onContentXChanged: buffer.pane.scrolled(buffer)
 
                 T.ScrollBar.vertical: T.ScrollBar {
+                    objectName: "codeBar"
                     width: Tokens.t(7)
+                    // (a long file in a low window: still enough to see)
+                    minimumSize: Math.min(1, Tokens.t(24) / Math.max(1, height))
                     visible: size < 1
                     contentItem: Rectangle {
                         implicitWidth: Tokens.t(7)
@@ -880,6 +883,7 @@ Item {
                 }
                 T.ScrollBar.horizontal: T.ScrollBar {
                     height: Tokens.t(7)
+                    minimumSize: Math.min(1, Tokens.t(24) / Math.max(1, width))
                     visible: !buffer.wrap && size < 1
                     contentItem: Rectangle {
                         implicitHeight: Tokens.t(7)
@@ -979,7 +983,7 @@ Item {
                             const under = buffer.faultsUnder(buffer.charAt(point.position));
                             const hot = under.length > 0 ? under[0] : -1;
                             buffer.pointFault = hot;
-                            dwell.interval = hot >= 0 ? 300 : 600;
+                            dwell.interval = hot >= 0 ? 240 : 480;
                             dwell.restart();
                             buffer.pane.pointerAt(buffer, point.position, true, hot);
                         }
@@ -993,7 +997,7 @@ Item {
                     Timer {
                         id: dwell
 
-                        interval: 600
+                        interval: 480
                         onTriggered: {
                             // over the text itself, not the space after a line
                             const pos = buffer.charAt(hover.point.position);

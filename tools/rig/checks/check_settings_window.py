@@ -995,3 +995,27 @@ def check_your_sounds_fits_a_narrow_window(rig):
         _shut(rig) if rig.probe(TOP + " !== null") else None
         rig.write_config({"appearance": {"fontScale": 1}})
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
+def check_a_right_click_in_a_field_is_the_fields(rig):
+    """A right click in a setting's text field brings up the field's menu
+    and is not the row's: the details are not held on it, nor its value
+    put back."""
+    rect = _open(rig, "editor", (1500, 900))
+    try:
+        field = """(rows => { for (const k of Object.keys(rows)) {
+            const v = root.find(rows[k], 'objectName', 'vimField');
+            if (v && v.visible && v.width > 80 && v.mapToItem(null, 0, 0).y < 700 && v.mapToItem(null, 0, 0).y > 100) return v;
+        } return null; })(%s.shows.rows)""" % WIN
+        at = rig.wait_for(lambda: rig.probe("root.spot(%s)" % field), 5, what="a text field among the settings")
+        before = rig.read_config()
+        rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]), button="right")
+        rig.wait_probe("(%s).fieldMenu.up" % field, True, 4)
+        rig.settle(0.3)
+        assert rig.probe(WIN + ".shows.heldKey") == "", "the row was held by a click in its field"
+        _keep(rig, "settings-field-menu")
+        rig.key("Escape")
+        rig.wait_probe("(%s).fieldMenu.up" % field, False, 4)
+        assert rig.probe(TOP + " !== null") and rig.read_config() == before
+    finally:
+        _shut(rig)

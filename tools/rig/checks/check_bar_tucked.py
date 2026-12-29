@@ -71,6 +71,11 @@ class _Edge:
     def on(self, x):
         self.rig.move(x, self.y)
 
+    @property
+    def at(self):
+        """Where the drawer comes out along the edge, bar out or in."""
+        return round(self.rig.probe(F + ".drawerAt"))
+
 
 def _each(rig, one):
     try:
@@ -90,7 +95,7 @@ def check_the_drawers_stretch_brings_the_drawer_alone(rig):
     the plate the drawer goes, and only then does the bar come."""
     def one(e):
         e.clear()
-        e.on(e.w // 2)
+        e.on(e.at)
         e.out()
         rig.settle(1.2)
         said, most, _, feet = e.said()
@@ -104,6 +109,39 @@ def check_the_drawers_stretch_brings_the_drawer_alone(rig):
         assert said == ["drawer in", "bar"], "%s: along the edge off the plate gave %s" % (e.side, said)
         assert rig.probe(e.plate + ".reveal") == 0, "%s: the bar was out before the drawer had gone" % e.side
         e.rest()
+    _each(rig, one)
+
+
+def check_the_drawer_has_one_place(rig):
+    """The drawer comes out at one place along its edge: out of the bare
+    frame where it does out of the bar's pocket, from a start with the bar
+    in (it has not been out yet on the first edge) and after it was out."""
+    def one(e):
+        shown = "[%s.x + %s.hitbox.x + %s.hitbox.width / 2, %s.slotCentre, %s.drawerAt]" % (e.plate, e.plate, e.plate, e.plate, F)
+
+        def bare():
+            rig.ipc(e.key, "open", *([""] if e.key == "dashboard" else []))
+            e.out()
+            assert rig.probe(F + ".barReveal") == 0
+            got = rig.probe(shown)
+            rig.ipc(e.key, "close")
+            e.rest()
+            return got
+        first = bare()
+        e.on(60)
+        rig.wait_probe(F + ".barReveal === 1", True, 5)
+        rig.settle(0.4)
+        pocket = rig.probe(F + ".pocketCentre")
+        e.on(round(pocket))
+        e.out()
+        rig.settle(0.3)
+        through = rig.probe(shown)
+        e.rest()
+        again = bare()
+        for what, got in (("first", first), ("through the bar", through), ("again", again)):
+            assert all(abs(x - pocket) < 2 for x in got), "%s: %s it was at %s, the pocket is at %s" % (e.side, what, got, pocket)
+        # and the pocket is not simply the middle of the screen here
+        assert abs(pocket - e.w / 2) > 4, "the pocket is in the middle: this shows nothing"
     _each(rig, one)
 
 
@@ -141,7 +179,7 @@ def check_swept_along_the_edge(rig):
     out of it, each once."""
     def one(e):
         e.clear()
-        for x in range(60, e.w // 2 + 1, 60):
+        for x in range(60, e.at + 1, 60):
             e.on(x)
         e.out()
         rig.settle(1)

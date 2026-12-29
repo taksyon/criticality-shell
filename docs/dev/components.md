@@ -70,6 +70,7 @@ right: fix the line in the same change.
 ## Text fields
 
 - Use `SetField` (modules/settings). A TextInput or TextEdit of a file's own takes a `VimField { id: xVim }` inside it and `Keys.forwardTo: [xVim]` (windows.vimFields), or a line in `NO_VIM` in tools/rig/checks/check_vim_fields.py that says why not: its static check fails otherwise. `readOnly: true` needs neither.
+- The right click's menu (cut, copy, paste) comes with the VimField, and a right click beside the text reaches it through `TextReach`. A field with neither takes a `FieldMenu { id: xMenu }` and `Keys.forwardTo: [xMenu]`. Where Ctrl+V is more than words, `paster`; on a plate that goes once the pointer has left it, `onOpening` pins it.
 - The first Escape is then Vim's. Where the field's own is wanted at once (it answers a question), `passEscape`; on a plate, `out: root.isOpen`, so that one brought out again at once starts in insert mode.
 - A T.ComboBox that is typed in fills in the rest of a word it knows at each change of its text, from any hand: SetCombo's `quiet`.
 - A view's own mouse-wheel behaviour goes in Coast's `mouseWheel` function; a handler behind the view never hears the wheel.

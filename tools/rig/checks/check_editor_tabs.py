@@ -2,7 +2,9 @@
 """The editor's tabs (modules/editor/TabStrip.qml): all one width whatever
 their names, and with the pointer on the strip the × of the next tab comes
 under it after each close, in the middle and at the end, with few tabs and
-with more than fit; the widths go back as the pointer leaves."""
+with more than fit; the widths go back as the pointer leaves. And the
+window floating at its least size: the tab shown stays in sight, and the
+text's scrollbar is on the window's right edge."""
 
 import json
 import os
@@ -173,4 +175,40 @@ def check_tabs_past_the_edge(rig):
         assert rig.probe("root.find(%s, 'objectName', 'tabRow').x" % PANE) == 0 and abs(after[0][1] - left) < 0.5, (after, left)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        _shut(rig)
+
+
+def check_a_small_window(rig):
+    """The editor's window goes down to its least size, at the user's
+    larger text too: the tab of the file shown is in sight in the strip,
+    the text has room beside the tree, and its scrollbar, long enough to
+    see in a long file, is on the window's right edge."""
+    rig.write_config({"appearance": {"fontScale": 1.35}})
+    rig.wait_probe("Config.appearance.fontScale", 1.35, 15)
+    try:
+        long = os.path.join(rig.home, "tabs", "long.txt")
+        _open(rig, NAMES[:5])
+        with open(long, "w") as f:
+            f.write("a line\n" * 4000)
+        rig.ipc("editor", "open", long)
+        rig.wait_probe(PANE + ".buffers.length", 6, 10)
+        for width in (1300, 480):
+            w, h = rig.probe("[Tokens.t(480), Tokens.t(380)]") if width == 480 else (width, 800)
+            # (asked for less than its least, it stops there)
+            rig.swaymsg('[title="Procedures"] floating enable, resize set %d %d, move position 80 60' % (round(w), round(h) + 40))
+            rig.wait_for(lambda: abs(_rect(rig)[2] - w) < 4, 5, what="the window %d wide (%s)" % (w, _rect(rig)))
+            rig.settle(0.8)
+            got = rig.probe("""(p => {
+                const row = root.find(p, 'objectName', 'tabRow'), tab = root.find(row, 'objectName', 'editorTab-5');
+                const at = i => { const a = i.mapToItem(null, 0, 0); return [a.x, a.x + i.width]; };
+                const bar = root.find(p.buffer, 'objectName', 'codeBar');
+                return {tab: at(tab), strip: at(row.parent.parent), bar: at(bar), thumb: bar.contentItem.height, text: p.buffer.width, win: p.width};
+            })(%s)""" % PANE)
+            assert got["tab"][0] >= got["strip"][0] - 1 and got["tab"][1] <= got["strip"][1] + 1, "the tab shown is out of sight: %s" % got
+            assert 0 <= got["win"] - got["bar"][1] <= 3, "the scrollbar is off the window's edge: %s" % got
+            assert got["thumb"] > 20, "the scrollbar cannot be seen: %s" % got
+            assert got["text"] > got["win"] / 2, "the text is squeezed: %s" % got
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
         _shut(rig)

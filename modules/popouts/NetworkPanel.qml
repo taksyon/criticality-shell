@@ -412,7 +412,12 @@ Panel {
                                     TextInput {
                                         id: keyInput
 
+                                        Keys.forwardTo: [keyMenu]
+
                                         TextScroll {}
+                                        FieldMenu {
+                                            id: keyMenu
+                                        }
 
                                         anchors.left: keyIcon.right
                                         anchors.leftMargin: Tokens.s(8)

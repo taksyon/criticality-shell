@@ -95,8 +95,13 @@ Item {
     // after (the tray), in the bar's own coordinates; the window cuts the
     // bar's pocket there (Frame). Both 0 with no spacer.
     property Item spacerItem: null
-    readonly property real pocketFrom: !spacerItem?.visible ? 0 : horizontal ? spacerItem.parent.x + grid.x : spacerItem.parent.y + grid.y
-    readonly property real pocketTo: !spacerItem?.visible ? 0 : pocketFrom + (horizontal ? spacerItem.width : spacerItem.height)
+    readonly property real pocketFrom: spacerItem?.visible ? gapFrom : 0
+    readonly property real pocketTo: spacerItem?.visible ? gapTo : 0
+    // the same with the bar tucked away too, where a drawer out of the bare
+    // frame comes out (ContentWindow's drawerAt): the row is laid out
+    // whether it is drawn or not
+    readonly property real gapFrom: !spacerItem?.parent ? 0 : horizontal ? spacerItem.parent.x + grid.x : spacerItem.parent.y + grid.y
+    readonly property real gapTo: !spacerItem?.parent ? 0 : gapFrom + (horizontal ? spacerItem.parent.width : spacerItem.parent.height)
 
     // what the active window's legend leaves the spacer, so a short screen
     // keeps its pocket: ContentWindow cuts one into a spacer with a floor
