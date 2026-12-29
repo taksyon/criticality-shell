@@ -297,6 +297,28 @@ Item {
                             form: true
                             text: ShiftArchive.lines(entry.order.description)
                         }
+                        Flow {
+                            objectName: "archiveShots"
+                            visible: shots.count > 0
+                            width: parent.width
+                            spacing: Tokens.t(6)
+
+                            Repeater {
+                                id: shots
+
+                                // (as one text, so that only a picture come
+                                // or gone makes the row again)
+                                readonly property string names: root.picturesOf(entry.order).join("/")
+
+                                model: names === "" ? [] : names.split("/")
+
+                                OrderShot {
+                                    required property string modelData
+
+                                    name: modelData
+                                }
+                            }
+                        }
                         // what was done, set in from the edge
                         Item {
                             visible: done.text !== ""
@@ -335,6 +357,10 @@ Item {
         }
     }
 
+    // the pictures of an order that are here
+    function picturesOf(o: var): var {
+        return o.shots.filter(n => ShiftLog.pictures.path(n) !== "");
+    }
     // the line under a title: when, how long, which one
     function facts(o: var): string {
         const at = ms => Qt.formatDateTime(new Date(ms), "d MMM hh:mm").toUpperCase();
@@ -349,8 +375,11 @@ Item {
             said.push("TOOK " + o.spent.toUpperCase());
         if (o.priority !== "normal")
             said.push(ShiftLog.priorities.find(p => p.key === o.priority)?.name ?? "");
-        if (o.shots.length > 0)
-            said.push(o.shots.length + (o.shots.length === 1 ? " PICTURE, NOT KEPT" : " PICTURES, NOT KEPT"));
+        // (from before they were kept, or put on elsewhere and not carried
+        // here, or not yet)
+        const none = o.shots.length - picturesOf(o).length;
+        if (none > 0 && ShiftLog.pictures.listed)
+            said.push(none + (none === 1 ? " PICTURE, NOT HERE" : " PICTURES, NOT HERE"));
         if (o.files?.length > 0)
             said.push(o.files.length + (o.files.length === 1 ? " FILE, NOT KEPT" : " FILES, NOT KEPT"));
         said.push("ID " + o.id);

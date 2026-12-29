@@ -1831,8 +1831,8 @@ Singleton {
                 // merges in the others' (the newer version of each order
                 // wins, a scrapped one stays scrapped), by itself whenever
                 // one changes, and on the SYNC key or `shiftlog sync`. The
-                // folder is not made here. Pictures stay on the machine they
-                // were taken on. Empty: off.
+                // folder is not made here. The orders' pictures go along, as
+                // WebP files in `shots/` there. Empty: off.
                 property string syncFolder: ""
                 // Used when `syncFolder` is empty: a file in a git checkout to
                 // carry the work orders between machines through

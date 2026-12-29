@@ -4,8 +4,9 @@ order changed, hung or scrapped, an entry of the log and the notes page
 are taken back a step at a time, the last first, each shown as it is, and
 Ctrl+Shift+Z makes them again; what a script did over IPC is no step, and
 what has changed since is left as it is; typing in a box goes before an
-older change; a scrapped order's pictures and files wait on the disk while
-it could come back, and are gone after, a restart too."""
+older change; a scrapped order's files wait on the disk while it could come
+back, and are gone after, a restart too; its pictures stay, and one taken
+off is let go of only when it can't come back."""
 
 import json
 import os
@@ -232,7 +233,9 @@ def check_a_scrap_taken_back_has_its_pictures(rig):
     """An order with a picture and a file, scrapped: both stay on the disk
     and Ctrl+Z has the order back with them, newer than its scrap, so that
     a sync keeps it. Scrapped by a script, or no longer to be taken back,
-    they go; a restart clears away what was waiting."""
+    the file goes and the picture stays with the archive's words; a restart
+    clears away what was waiting. A picture taken off is let go of once it
+    can't be taken back."""
     shot = rig.state_path("shiftlog-shots/shot-a.png")
     paper = rig.state_path("shiftlog-files/a1/report.pdf")
     loose = "shiftlog-loose.json"
@@ -245,11 +248,13 @@ def check_a_scrap_taken_back_has_its_pictures(rig):
             f.write("%PDF-1.4")
         _start(rig, [{"title": "Replace the fan", "shots": ["shot-a.png"], "files": ["a1/report.pdf"]}, {"title": "Stays"}])
 
-    there = lambda: [os.path.exists(p) for p in (shot, paper)]  # noqa: E731
+    # (a WebP a moment after)
+    there = lambda: [os.path.exists(shot) or os.path.exists(shot[:-4] + ".webp"), os.path.exists(paper)]  # noqa: E731
+    going = lambda: list(rig.probe("ShiftLog.pictures.going"))  # noqa: E731
     put()
     mark = rig.mark()
     assert rig.probe("ShiftLog.removeOrder('o0')") is True
-    rig.wait_for(lambda: (rig.read_state(loose) or {}).get("loose") == ["shots/shot-a.png", "files/a1/report.pdf"], what="their names kept")
+    rig.wait_for(lambda: (rig.read_state(loose) or {}).get("loose") == ["files/a1/report.pdf"], what="the file's name kept")
     rig.settle(0.5)
     assert there() == [True, True], "gone with the scrap: %s" % there()
     gone = rig.probe("ShiftLog.scrapped.find(g => g.id === 'o0').at")
@@ -267,26 +272,36 @@ def check_a_scrap_taken_back_has_its_pictures(rig):
     assert there()[0]
     assert _back(rig) == ["picture taken off: Replace the fan", ""]
     assert _order(rig, "o0")["shots"] == ["shot-a.png"]
+    # (and once it can't be taken back)
+    rig.probe("ShiftLog.removeShot('o0', 'shot-a.png')")
+    rig.settle(0.3)
+    assert going() == []
+    rig.probe(log.FORGET)
+    rig.wait_for(lambda: going() == ["shot-a.png"], what="the picture let go of")
+    rig.probe("ShiftLog.addShot('o0', 'shot-a.png')")
+    rig.wait_for(lambda: going() == [], what="a picture on an order again kept")
+    assert there()[0]
 
-    # too many changes since: it can't come back, and they go
+    # too many changes since: it can't come back, and its file goes
     rig.probe("ShiftLog.removeOrder('o0')")
     rig.probe("(() => { for (let i = 0; i < 49; i++) ShiftLog.setSpent('o1', i + ' min'); return 1; })()")
     rig.settle(0.3)
     assert there() == [True, True]
     rig.probe("ShiftLog.setSpent('o1', '1 h')")
-    rig.wait_for(lambda: there() == [False, False], what="the picture and the file gone")
+    rig.wait_for(lambda: there() == [True, False], what="the file gone")
     assert rig.probe("ShiftLog.steps.done.length") == 50
 
     # a script's scrap: at once
     put()
     rig.ipc("shiftlog", "scrap", "o0")
-    rig.wait_for(lambda: there() == [False, False], what="a script's scrap to take them")
+    rig.wait_for(lambda: there() == [True, False], what="a script's scrap to take the file")
+    assert going() == []
 
     # the shell ends with them waiting: gone at its next start, and not
     # what an order has
     put()
     rig.probe("ShiftLog.removeOrder('o0')")
-    rig.wait_for(lambda: len((rig.read_state(loose) or {}).get("loose", [])) == 2, what="their names kept")
+    rig.wait_for(lambda: len((rig.read_state(loose) or {}).get("loose", [])) == 1, what="the file's name kept")
     rig.wait_for(lambda: len(rig.read_state("shiftlog.json")["orders"]) == 1, what="the log's file")
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     rig.stop_shell()

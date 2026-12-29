@@ -251,10 +251,12 @@ flicker of bad signal before they lock on.
   as Markdown. Ctrl+Z takes back what you did there, a scrap too
   ([manual](docs/manual.md#shift-log-undo)). Scrapped orders are kept as
   an archive to read and search
-  ([manual](docs/manual.md#shift-log-archive)). The orders stay the same
-  on all your machines, by themselves through a folder Syncthing shares,
-  or on a SYNC key through a file in a git repo you keep
-  ([manual](docs/manual.md#shift-log-sync)).
+  ([manual](docs/manual.md#shift-log-archive)). Pictures are
+  kept as WebP, most screenshots in less than half the room and nothing lost
+  ([manual](docs/manual.md#shift-log-pictures)). The orders stay the same
+  on all your machines, by themselves and with their pictures through a
+  folder Syncthing shares, or on a SYNC key through a file in a git repo
+  you keep ([manual](docs/manual.md#shift-log-sync)).
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
   trash, a menu bar, a terminal docked below (Open VTY here, in the menu,
   puts it in that folder), a preview of the picture,

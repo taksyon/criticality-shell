@@ -14,6 +14,7 @@ pkgbase = criticality-shell
 	depends = qt6-base
 	depends = qt6-declarative
 	depends = qt6-wayland
+	depends = qt6-imageformats
 	depends = pipewire
 	depends = libxkbcommon
 	depends = wayland

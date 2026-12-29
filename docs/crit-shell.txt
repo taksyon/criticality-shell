@@ -508,7 +508,9 @@ COMMANDS
                                 result comes after, from shiftlog synced
     shiftlog synced             how the last sync went: SYNCED, UP TO
                                 DATE, SYNCING, or NOT SYNCED and why not
-    shiftlog shots <which>      an order's pictures, a path to a line
+    shiftlog shots <which>      an order's pictures, a path to a line;
+                                one put on it at another machine and not
+                                here yet is said to be so
     shiftlog files <which>      an order's other files, a path to a line
                                 (a cleared one is named as for summary)
     files toggle|close          the Fuel handling file manager

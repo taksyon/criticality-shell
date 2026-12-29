@@ -21,6 +21,8 @@ license=('GPL-3.0-only')
 depends=(
   'quickshell>=0.3'
   'qt6-base' 'qt6-declarative' 'qt6-wayland'
+  # WebP: the shift log's pictures
+  'qt6-imageformats'
   'pipewire' 'libxkbcommon' 'wayland' 'libvterm' 'libzip' 'syntax-highlighting'
   'alsa-lib' 'systemd-libs'
   # the shell's faces: Hack Nerd Font Propo, DejaVu Sans, Material Symbols Sharp

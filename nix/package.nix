@@ -117,6 +117,8 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeBool "CMAKE_UNITY_BUILD" true)
   ];
 
+  # (qtimageformats: WebP, which the shift log's pictures are kept as,
+  # read and written)
   postInstall = ''
     # Qt 6 puts QML2_IMPORT_PATH ahead of QML_IMPORT_PATH, and NixOS sessions
     # set it to the profiles' qml dirs: prefix both, or an installed copy of
@@ -127,6 +129,7 @@ stdenv.mkDerivation (finalAttrs: {
       --suffix QML_IMPORT_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtQmlPrefix} \
       --suffix QML2_IMPORT_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtQmlPrefix} \
       --suffix QT_PLUGIN_PATH : ${qt6.qtmultimedia}/${qt6.qtbase.qtPluginPrefix} \
+      --suffix QT_PLUGIN_PATH : ${qt6.qtimageformats}/${qt6.qtbase.qtPluginPrefix} \
       --suffix PATH : ${
         lib.makeBinPath [
           brightnessctl

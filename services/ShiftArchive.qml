@@ -22,7 +22,9 @@ import qs.config
 // up, and for the moment it takes to put an order in; what it holds is
 // let go of again after. An order is in it once, by its id: put in again
 // (scrapped on two machines, a file taken in twice) the newer version
-// stays. Its pictures and files are not kept, only their names.
+// stays. Its pictures are kept too, as files where they were
+// (services/ShiftShots.qml goes by the names here); of its files only the
+// names are.
 //
 // Each machine has its own. SYNC does not carry it: the file it goes
 // through is committed whole at each sync, and an archive only grows. But
@@ -86,6 +88,7 @@ Singleton {
             });
             // (now: the log lets go of them in the same moment)
             store.flush();
+            ShiftLog.pictures.stir();
         }
         rest();
     }

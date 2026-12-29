@@ -1632,7 +1632,7 @@ Item {
                             cache: false
                             sourceSize.width: 288
                             sourceSize.height: 192
-                            source: ShiftLog.offered !== "" ? "file://" + encodeURI(ShiftLog.shotPath(ShiftLog.offered)) : ""
+                            source: ShiftLog.offered !== "" ? ShiftLog.pictures.url(ShiftLog.pictures.path(ShiftLog.offered)) : ""
                         }
                         Txt {
                             id: handSays
@@ -2473,80 +2473,14 @@ Item {
                     Repeater {
                         model: card.job.shots ?? []
 
-                        Item {
-                            id: shot
-
+                        OrderShot {
                             required property string modelData
 
-                            width: Tokens.t(84)
-                            height: Tokens.t(56)
-
-                            Rectangle {
-                                anchors.fill: parent
-                                color: Colours.crust
-                                border.width: 1
-                                border.color: opener.containsMouse ? Colours.edgeStrong : Colours.edge
-                            }
-                            Image {
-                                id: thumb
-
-                                anchors.fill: parent
-                                anchors.margins: 1
-                                clip: true
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: false
-                                sourceSize.width: 336
-                                sourceSize.height: 224
-                                source: "file://" + encodeURI(ShiftLog.shotPath(shot.modelData))
-                            }
-                            // (a picture taken on another machine: only its
-                            // name was synced here)
-                            Txt {
-                                visible: thumb.status === Image.Error
-                                anchors.centerIn: parent
-                                text: "MISSING"
-                                label: true
-                                color: Colours.engraving
-                                font.pixelSize: Tokens.font.tiny
-                            }
-                            MouseArea {
-                                id: opener
-
-                                anchors.fill: parent
-                                enabled: thumb.status !== Image.Error
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("key-down", 0.7);
-                                    Quickshell.execDetached(["xdg-open", ShiftLog.shotPath(shot.modelData)]);
-                                }
-                            }
-                            Rectangle {
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                width: Tokens.t(20)
-                                height: Tokens.t(20)
-                                color: Colours.crust
-                                border.width: 1
-                                border.color: remover.pressed ? Colours.accent : Colours.edge
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    text: "close"
-                                    size: 13
-                                    color: remover.pressed ? Colours.accent : Colours.label
-                                }
-                                MouseArea {
-                                    id: remover
-
-                                    anchors.fill: parent
-                                    pressAndHoldInterval: 600
-                                    onPressAndHold: {
-                                        ShiftLog.removeShot(card.job.id, shot.modelData);
-                                        Sounds.play("lever-off");
-                                    }
-                                }
+                            name: modelData
+                            removable: true
+                            onRemoved: {
+                                ShiftLog.removeShot(card.job.id, modelData);
+                                Sounds.play("lever-off");
                             }
                         }
                     }

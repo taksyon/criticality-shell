@@ -1,8 +1,9 @@
 #!/bin/sh
 # services/shiftlog-shots.sh
 # Pictures for the shift log's work orders (services/ShiftLog.qml). They
-# are kept in DIR under names of their own, so an order's picture stays
-# when the file it was taken from goes.
+# are put in DIR under names of their own, so an order's picture stays
+# when the file it was taken from goes; services/ShiftShots.qml takes them
+# from there.
 #
 #   copy FILE DIR   a picture file, copied into DIR
 #   clip DIR        the picture on the clipboard, or the first picture
@@ -10,13 +11,9 @@
 # Either prints "I <name>" (the new file's name in DIR) or "E <why not>".
 
 name() {
-    # shot-20261221-183000-<pid>.<ext>, and a letter more if it is taken
-    n=shot-$(date +%Y%m%d-%H%M%S)-$$
-    s=
-    for x in '' b c d e f g h; do
-        [ -e "$1/$n$x.$2" ] || { s=$x; break; }
-    done
-    printf '%s%s.%s' "$n" "$s" "$2"
+    # shot-20261221-183000-<48 random bits>.<ext>: no other machine's is
+    # called the same, where they share a folder
+    printf 'shot-%s-%s.%s' "$(date +%Y%m%d-%H%M%S)" "$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')" "$1"
 }
 
 ext() {
@@ -35,7 +32,7 @@ copy() {
     [ -n "$e" ] || { echo "E not a picture (png, jpg, webp, gif): $f"; return; }
     [ "$(stat -Lc %s "$f")" -le 20000000 ] || { echo "E over 20 MB: $f"; return; }
     mkdir -p "$dir" || { echo "E can't make $dir"; return; }
-    n=$(name "$dir" "$e")
+    n=$(name "$e")
     if cp -- "$f" "$dir/$n"; then echo "I $n"; else echo "E can't copy $f"; fi
 }
 
@@ -51,7 +48,7 @@ clip)
             mkdir -p "$dir" || { echo "E can't make $dir"; exit 0; }
             x=$e
             [ "$e" = jpeg ] && x=jpg
-            n=$(name "$dir" "$x")
+            n=$(name "$x")
             if wl-paste -t "image/$e" > "$dir/$n" && [ -s "$dir/$n" ]; then
                 echo "I $n"
             else

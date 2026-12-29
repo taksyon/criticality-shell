@@ -60,6 +60,8 @@
 #                 with the unread and popup counts
 #   ZoneClock     time zones for the converter, from Qt's zone data
 #   FileFacts     what a path is, asked without opening it
+#   ShotStore     the pictures of the shift log's orders: stored as WebP, moved
+#                 into the machines' shared folder, thrown away, off the GUI thread
 #   DiffModel     two files, or a file and a git revision, compared as
 #                 side-by-side rows with word marks, off the GUI thread
 #   WorkOrderRows the shift log's work orders as its list's rows: searched,
@@ -166,6 +168,7 @@ qt_add_qml_module(criticality
         src/notifhistory.h src/notifhistory.cpp
         src/zoneclock.h src/zoneclock.cpp
         src/filefacts.h src/filefacts.cpp
+        src/shotstore.h src/shotstore.cpp
         src/diffmodel.h src/diffmodel.cpp
         src/workorderrows.h src/workorderrows.cpp
         src/appcatalogue.h src/appcatalogue.cpp
@@ -219,12 +222,12 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # another source uses too, and are compiled by themselves. A new source whose
 # helper's name is taken fails the package's build ("redefinition of", or
 # "ambiguous"): give it another name, or add the source here. (markdowntasks
-# and weblink have none: one more source in a run moves the rest along, and
+# and shotstore and weblink have none: one more source in a run moves the rest along, and
 # procmonitor and systemmonitor, both with a Row, came to be in the same one.)
 set_source_files_properties(
     src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp src/laptopports.cpp
     src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
-    src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
+    src/powermeter.cpp src/shotstore.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp src/weblink.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 

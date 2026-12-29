@@ -13,7 +13,7 @@
 
 pkgname=criticality-shell-git
 pkgver=0.10.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Reactor-control-room desktop shell for Hyprland, built on Quickshell"
 arch=('x86_64' 'aarch64')
 url="https://github.com/taksyon/criticality-shell"
@@ -21,6 +21,8 @@ license=('GPL-3.0-only')
 depends=(
   'quickshell>=0.3'
   'qt6-base' 'qt6-declarative' 'qt6-wayland'
+  # WebP: the shift log's pictures
+  'qt6-imageformats'
   'pipewire' 'libxkbcommon' 'wayland' 'libvterm' 'libzip' 'syntax-highlighting'
   'alsa-lib' 'systemd-libs'
   # the shell's faces: Hack Nerd Font Propo, DejaVu Sans, Material Symbols Sharp

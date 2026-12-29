@@ -104,7 +104,7 @@ def check_folder_carries_orders_by_itself(rig):
     _theirs(d, newer)
     rig.wait_probe("ShiftLog.orders.find(o => o.id === 'b1').title", "oil all the hinges", 15)
     _settled(rig, d)
-    assert sorted(os.listdir(d)) == sorted([MINE, "shiftlog-other.json"]), os.listdir(d)
+    assert sorted(os.listdir(d)) == sorted([MINE, "shiftlog-other.json", "shots"]), os.listdir(d)
     assert not rig.log_errors(since=mark)
     _off(rig)
 
@@ -258,8 +258,9 @@ def check_folder_does_not_lose_words_to_an_open_card(rig):
 
 
 def check_folder_holds_the_pictures_of_a_scrap(rig):
-    """An order scrapped on another machine, its picture only here: it stays
-    on the disk, since Ctrl+Z over there brings the order back."""
+    """An order scrapped on another machine, its picture put on here: it
+    stays, with the order's words in the archive and for Ctrl+Z over there,
+    which brings the order back."""
     name = "shot-20261229-010203-77.png"
     d = _folder(rig, "shots", {"orders": [_order("p1", "the fan", AT, shots=[name])]})
     shot = rig.state_path("shiftlog-shots/" + name)
@@ -267,15 +268,17 @@ def check_folder_holds_the_pictures_of_a_scrap(rig):
     with open(shot, "wb") as f:
         f.write(b"a picture")
     was = _mine(d)["orders"][0]
+    # (not a picture at all: carried as it is)
+    rig.probe("(p => { p.run(); return 1; })(ShiftLog.pictures)")
+    there = os.path.join(d, "shots", name)
+    rig.wait_for(lambda: os.path.exists(there) and not os.path.exists(shot), 15, what="the picture in the folder")
     _theirs(d, {"scrapped": [{"id": "p1", "at": AT + 5000}]})
     rig.wait_probe("ShiftLog.orders.length", 0, 15)
-    # (named, for the next start to clear away)
-    rig.wait_for(lambda: "shots/" + name in ((rig.read_state("shiftlog-loose.json") or {}).get("loose") or []),
-                 what="the picture among the loose ones")
-    assert os.path.exists(shot)
+    rig.wait_for(lambda: _mine(d).get("pictures") == [name], 15, what="the archive's picture in this machine's file")
+    assert os.path.exists(there)
     _theirs(d, {"orders": [dict(was, changed=AT + 6000)]})
     rig.wait_probe("ShiftLog.orders.map(o => o.shots)", [[name]], 15)
-    assert os.path.exists(shot)
+    assert os.path.exists(there)
     _off(rig)
 
 

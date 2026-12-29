@@ -21,7 +21,7 @@ import qs.config
 //                   "created": 1797600000000, "closed": 0,
 //                   "changed": 1797600000000,
 //                   "summary": "",
-//                   "shots": [ "shot-20261221-183000-4242.png" ],
+//                   "shots": [ "shot-20261221-183000-9f3a61c07b2e.png" ],
 //                   "files": [ "my7at0k3x/report.pdf" ] } ],
 //     "scrapped": [ { "id": "…", "at": 1797700000000 } ] }
 //
@@ -43,15 +43,16 @@ import qs.config
 // where the newer was written by a build that knows none; a scrap newer
 // than the order wins over it), and the set is
 // written here and there, that file alone committed and pushed (only
-// when every commit not pushed is a sync's own). Pictures and files stay
-// on the machine they were put on: their names travel, a missing one
-// shows as missing.
+// when every commit not pushed is a sync's own). Files stay on the machine
+// they were put on, and pictures too but for the folder's: their names
+// travel, a missing one shows as missing.
 //
-// An order's pictures (screenshots, mostly) are files of their own in
-// $XDG_STATE_HOME/criticality/shiftlog-shots, named in its "shots": copies,
-// so they stay when what they were taken from goes, and they go with the
-// order when it is scrapped (its words go to the archive then, a file of
-// its own that is read only when asked for: services/ShiftArchive). One comes from the darkroom's WORK ORDER key
+// An order's pictures (screenshots, mostly) are files of their own, named
+// in its "shots": copies, so they stay when what they were taken from goes.
+// services/ShiftShots.qml says where they are, and carries them through
+// the shared folder; a scrapped order's stay, with its words, which go to
+// the archive (a file of its own that is read only when asked for:
+// services/ShiftArchive). One comes from the darkroom's WORK ORDER key
 // (it is then in hand, `offered`, until a card or a new order takes it),
 // from the clipboard (the picture key in a card's row of keys) or from a
 // file (the card's paper clip, IPC).
@@ -210,6 +211,13 @@ Singleton {
     // the orders carried through a shared folder
     ShiftFolder {
         id: folder
+
+        book: root
+    }
+    // the files of the orders' pictures
+    readonly property alias pictures: pictures
+    ShiftShots {
+        id: pictures
 
         book: root
     }
@@ -696,9 +704,10 @@ Singleton {
             return h + " H" + (m > 0 ? " " + m + " MIN" : "");
         return min < 1 ? "UNDER 1 MIN" : m + " MIN";
     }
-    // Scrap an order: out of the log, its words into the archive, its
-    // pictures gone (once Ctrl+Z can't bring it back). False, and nothing
-    // done, when the archive can't be read (the words would be lost).
+    // Scrap an order: out of the log, its words and its pictures' names into
+    // the archive, its files gone (once Ctrl+Z can't bring it back). False,
+    // and nothing done, when the archive can't be read (the words would be
+    // lost).
     function removeOrder(id: string): bool {
         if (!changeable())
             return false;
@@ -743,13 +752,15 @@ Singleton {
         scrapped = scrapped.filter(g => g.id !== o.id);
         save();
     }
-    // what was put on an order that is gone
+    // the files put on an order that is gone (its pictures stay: the archive
+    // has them)
     function dropAll(o: var): void {
-        steps.letGo(steps.namesOn(o));
+        steps.letGo(steps.filesOn(o));
     }
 
     // ---- an order's pictures ---------------------------------------------
-    readonly property string shotDir: stateDir + "/shiftlog-shots"
+    // where a new one is put (services/ShiftShots.qml takes it from there)
+    readonly property string shotDir: pictures.dir
     readonly property string shotScript: Quickshell.shellDir + "/services/shiftlog-shots.sh"
     // a picture in hand, by its name in shotDir: the darkroom's, waiting
     // for the card (or the new order) it goes on
@@ -761,15 +772,10 @@ Singleton {
     function shotName(name: var): bool {
         return typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
     }
-    function shotPath(name: string): string {
-        return shotDir + "/" + name;
-    }
-    function shotsOf(id: string): var {
-        return orders.find(o => o.id === id)?.shots ?? [];
-    }
+    // one that got onto no order, away at once: it is nowhere but here
     function dropFile(name: string): void {
         if (shotName(name))
-            Quickshell.execDetached(["rm", "-f", "--", shotPath(name)]);
+            Quickshell.execDetached(["rm", "-f", "--", shotDir + "/" + name]);
     }
     // a file already in shotDir, onto an order
     function addShot(id: string, name: string): bool {
@@ -1367,10 +1373,10 @@ Singleton {
         orders = merged.orders;
         scrapped = merged.scrapped;
         save();
-        // (a scrap carried here takes what was on the order with it, once
-        // it can't be taken back any more)
+        // (a scrap carried here takes the order's files with it, once it
+        // can't be taken back any more)
         for (const o of dropped)
-            steps.keep(steps.namesOn(o));
+            steps.keep(steps.filesOn(o));
         return {
             why: "",
             moved: true
@@ -1856,7 +1862,8 @@ Singleton {
         function synced(): string {
             return root.syncLine();
         }
-        // an order's pictures, a path to a line
+        // an order's pictures, a path to a line; one put on it at another
+        // machine and not here yet is said to be so
         function shots(which: string): string {
             if (root.unread())
                 return root.unread();
@@ -1864,7 +1871,7 @@ Singleton {
             if (!found.order)
                 return found.error;
             const names = found.order.shots ?? [];
-            return names.length === 0 ? "no pictures" : names.map(n => root.shotPath(n)).join("\n");
+            return names.length === 0 ? "no pictures" : names.map(n => pictures.find(n) || "not here yet: " + n).join("\n");
         }
         // an order's other files, a path to a line (a cleared one is named
         // as for summary)

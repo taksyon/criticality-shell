@@ -88,7 +88,7 @@ def check_archive_page_reads_and_searches(rig):
         assert rig.probe(PANE + ".leaves().archive") is True
         # a title is only words, whatever is in it
         assert rig.probe("root.find(%s, 'text', 'Oil the <b>door</b> hinge') !== null" % PANE), "the title is not on the page as written"
-        assert "PICTURE, NOT KEPT" in rig.probe("root.find(root.find(%s, 'objectName', 'archivePage').itemAtIndex(2), 'objectName', 'archiveFacts').text" % PANE).replace("\u00a0", " ")
+        assert "1 PICTURE, NOT HERE" in rig.probe("root.find(root.find(%s, 'objectName', 'archivePage').itemAtIndex(2), 'objectName', 'archiveFacts').text" % PANE).replace("\u00a0", " ")
         assert "2 FILES, NOT KEPT" in rig.probe("root.find(root.find(%s, 'objectName', 'archivePage').itemAtIndex(2), 'objectName', 'archiveFacts').text" % PANE).replace("\u00a0", " ")
         # the search takes the keys at once
         rig.type("bearing quiet")

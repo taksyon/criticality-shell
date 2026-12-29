@@ -20,11 +20,12 @@ import Quickshell
 // What a script does over IPC, and what a sync brings, is no step: Ctrl+Z
 // never takes back what the hand at the keyboard did not do (`aside`).
 //
-// A picture or a file taken off an order, or gone with a scrapped one,
-// stays on the disk while a step could bring it back, and goes when none
-// can. Those are `loose`, kept by name in $XDG_STATE_HOME/criticality/
-// shiftlog-loose.json, so that a shell that ended meanwhile (its steps
-// went with it) clears them away at its next start.
+// A picture or a file taken off an order, or a file gone with a scrapped
+// one, stays where it is while a step could bring it back, and is let go of
+// when none can: a file goes to the trash, a picture has a while yet
+// (services/ShiftShots.qml). Those are `loose`, kept by name in
+// $XDG_STATE_HOME/criticality/shiftlog-loose.json, so that a shell that
+// ended meanwhile (its steps went with it) sees to them at its next start.
 Scope {
     id: root
 
@@ -176,8 +177,11 @@ Scope {
     // the shell runs, since Ctrl+Z over there brings the order back here, and
     // they may be nowhere else
     property var carried: []
+    function filesOn(o: var): var {
+        return (o?.files ?? []).map(f => "files/" + f);
+    }
     function namesOn(o: var): var {
-        return [...(o?.shots ?? []).map(n => "shots/" + n), ...(o?.files ?? []).map(f => "files/" + f)];
+        return [...(o?.shots ?? []).map(n => "shots/" + n), ...filesOn(o)];
     }
     function names(step: var): var {
         return step.kind === "order" || step.kind === "fields" ? [...namesOn(step.was), ...namesOn(step.now)] : [];
@@ -209,7 +213,7 @@ Scope {
             if (held.has(n))
                 left.push(n);
             else if (n.startsWith("shots/"))
-                book.dropFile(n.slice(6));
+                book.pictures.letGo(n.slice(6));
             else
                 book.papers.drop(n.slice(6));
         }

@@ -1,7 +1,7 @@
 pkgbase = criticality-shell-git
 	pkgdesc = Reactor-control-room desktop shell for Hyprland, built on Quickshell
 	pkgver = 0.10.0.r181.g6c792fb
-	pkgrel = 2
+	pkgrel = 3
 	url = https://github.com/taksyon/criticality-shell
 	install = criticality-shell.install
 	arch = x86_64
@@ -15,6 +15,7 @@ pkgbase = criticality-shell-git
 	depends = qt6-base
 	depends = qt6-declarative
 	depends = qt6-wayland
+	depends = qt6-imageformats
 	depends = pipewire
 	depends = libxkbcommon
 	depends = wayland

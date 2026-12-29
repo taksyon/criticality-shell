@@ -801,7 +801,7 @@ QtObject {
                                     ordered: true,
                                     hint: "title prefix"
                                 }),
-                                tx("shiftlog.syncFolder", "Sync folder", "A folder Syncthing (or the like) keeps the same on your machines: each writes its work orders to a file of its own there and merges in the others', by itself and on the SYNC key. Empty: off.", "~/Sync/shiftlog", root.aFolder),
+                                tx("shiftlog.syncFolder", "Sync folder", "A folder Syncthing (or the like) keeps the same on your machines: each writes its work orders to a file of its own there and merges in the others', by itself and on the SYNC key; the orders' pictures go along. Empty: off.", "~/Sync/shiftlog", root.aFolder),
                                 tx("shiftlog.sync", "Sync file", "Without a sync folder: a file in a git checkout the work orders are carried between machines through. The SYNC key merges them both ways, then commits and pushes that file alone. Empty: off.", "~/notes/shiftlog.json", root.aFile)
                             ]
                         }

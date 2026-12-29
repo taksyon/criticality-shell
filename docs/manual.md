@@ -2770,8 +2770,8 @@ ringing.
   the ID. Tab goes round the three fields. A card with a time shows it
   beside when it was hung (TO COMPLETE 2 H), in its priority's colour. A hanging card also has a small
   **SCRAP** key, held like the one on a cleared card, for an order hung
-  by mistake: it is out of the log, its pictures and files gone and its
-  words in the [archive](#shift-log-archive), unless you
+  by mistake: it is out of the log, its files gone and its words and
+  pictures in the [archive](#shift-log-archive), unless you
   [take it back](#shift-log-undo) with Ctrl+Z. From a terminal:
   `shiftlog retitle <which> <title>`, `shiftlog describe <which> <text>`
   (`""` takes the description off), `shiftlog estimate <which> <time>`
@@ -2796,8 +2796,10 @@ ringing.
   scroll while you type there; Escape empties it, and Escape again (or
   **BACK**, or a click beside the page) puts the page away. An order's
   copy key takes it as Markdown.
-  Its pictures and files are not kept; the page says how many there were
-  (the files are in the desktop's trash).
+  Its pictures are kept, and shown under its description (a click opens
+  one); the page says how many are not here: from before they were kept, or
+  put on at another machine and not carried over. Its files are not kept,
+  and it says how many there were (they are in the desktop's trash).
   The archive is a file of its own,
   `$XDG_STATE_HOME/criticality/shiftlog-archive.json`, read only while
   the page is up and for the moment an order goes in. While it can't be
@@ -2855,10 +2857,28 @@ ringing.
   log, so a marked-up shot can still be saved or copied. `shiftlog attach <which> <file>`
   attaches a file from a terminal and `shiftlog shots <which>`
   lists an order's pictures. On a card a click opens a picture; the mark
-  in its corner, held, takes it off. The pictures are copies, kept in
-  `$XDG_STATE_HOME/criticality/shiftlog-shots` and named in the order's
-  `shots`; they go when the order is scrapped (its words are kept in the
-  archive), once [Ctrl+Z](#shift-log-undo) can't bring it back.
+  in its corner, held, takes it off.
+
+  <a id="shift-log-pictures"></a>The pictures are copies, named in the
+  order's `shots` and kept as WebP in
+  `$XDG_STATE_HOME/criticality/shiftlog-shots`, or in the
+  [shared folder](#shift-log-sync-folder) if there is one. A picture goes
+  on as it is and is made a WebP a moment later, so its file ends in
+  `.webp` whatever the order calls it; `shiftlog shots` prints the file
+  there is now. Nothing is lost of a screenshot: it comes to about 40 % of
+  the PNG, and smaller than with loss, which also smears small coloured
+  text. Only where quality 80 comes to less than half of that (a
+  photograph, a wallpaper) is it used. The PNG goes once the WebP has been
+  read back and is the same picture. A GIF stays one, and so does a JPEG
+  that WebP would not bring to half its size. The pictures of orders from
+  before this are made over the first time the shell starts with it, in the
+  background, those of cleared and archived orders too. (On Arch this needs
+  `qt6-imageformats`; without it they stay PNGs.)
+
+  A picture taken off an order is kept for another 30 days after
+  [Ctrl+Z](#shift-log-undo) can't bring it back, then goes to the desktop's
+  trash, if no order and nothing in the archive names it. Those of a
+  scrapped order stay, with its words in the archive.
 
   Any other **file** goes on an order too, up to 100 MB: the **paper
   clip** in a hanging card's row of keys opens the
@@ -2872,8 +2892,8 @@ ringing.
   file when the one you picked goes, and the one you picked is never
   touched. A copy taken off, or whose order is scrapped, goes to the
   desktop's trash (once [Ctrl+Z](#shift-log-undo) can't bring it back).
-  Like the pictures they stay on the machine they were
-  put on: after a sync another one shows the name with MISSING.
+  They stay on the machine they were put on: after a sync another one
+  shows the name with MISSING.
 
   <a id="shift-log-undo"></a>**Taking a change back:** **Ctrl+Z** in the
   window takes back the last thing you did in the log, on whichever tab,
@@ -2893,10 +2913,11 @@ ringing.
   brought. If one of those has changed the same thing since, it stays as
   it is and the toast says so. An order hung and taken back goes the way
   of a scrapped one: its words are in the [archive](#shift-log-archive).
-  A picture or a file taken off, or scrapped with its order, stays on the
-  disk for as long as Ctrl+Z could bring it back (their names are in
-  `$XDG_STATE_HOME/criticality/shiftlog-loose.json`), then goes: 50
-  changes later, or when the shell next starts.
+  A picture or a file taken off, or a file scrapped with its order, stays
+  on the disk for as long as Ctrl+Z could bring it back (their names are in
+  `$XDG_STATE_HOME/criticality/shiftlog-loose.json`): until 50 changes
+  later, or the shell's next start. Then the file goes to the trash, and
+  the picture [30 days after](#shift-log-pictures).
 
   A dot on the clock panel's month
   marks a day with notes; a right click there opens its page. In the
@@ -2935,15 +2956,33 @@ ringing.
     title; the rest is merged all the same.
   - A card you have open to be changed stays as you have it; saving it
     writes only what you changed, over what came in meanwhile.
-  - The pictures and files of an order scrapped on another machine stay
-    here until the shell next starts, so Ctrl+Z over there brings them
-    back too.
+  - <a id="shift-log-sync-pictures"></a>The orders' **pictures** go along,
+    as WebP files in `shots/` there (made for you), which is then where
+    they are kept: one goes in a moment after it is put on an order. Orders
+    travel faster than pictures, so a card may say **NOT HERE YET** in a
+    picture's place; it is drawn as soon as it comes. An older version of
+    the shell on another machine shows MISSING, and leaves the picture as
+    it is. While the folder is not there a new picture waits in
+    `shiftlog-shots`; with the setting emptied, or another folder in it,
+    the pictures are copied there, and the old folder's stay.
+  - A picture is only ever thrown away by the machine that put it in the
+    folder, since that takes it from every machine: when you took it off
+    its order there, 30 days after it was last named, and only when every
+    machine's file in the folder can be read and none names it, in an
+    order or in its archive. With any doubt (a file that can't be read or
+    has gone, a machine on an older version) it stays. A picture you take
+    off on another machine than the one it came from is therefore never
+    deleted: remove it from `shots/` by hand if it must go.
+  - Syncthing should be told to leave the shell's half-written files
+    alone: `(?d)/.shiftlog-sync.*` in its ignore patterns.
+  - The files of an order scrapped on another machine stay here until the
+    shell next starts, so Ctrl+Z over there brings them back too.
   - An order changed in `shiftlog.json` itself, by an editor or a script,
     is carried as a change made then. One deleted from that file comes
     back from the other machines: scrap it instead (`shiftlog scrap`).
-  - The files are plain text: anyone who can read the folder can read the
-    orders. The dated log, the notes page, the archive, pictures and
-    files are not carried, as below.
+  - The files are plain text and pictures: anyone who can read the folder
+    can read the orders. The dated log, the notes page, the archive's words
+    (each machine has its own) and the orders' files are not carried.
   - With both settings filled in, the folder is used and the git checkout
     is left alone.
 
@@ -2969,8 +3008,9 @@ ringing.
     scrap wins over it). The newer version replaces the older whole, its
     pictures too: a picture attached to an order on one machine is lost
     from it when the order is then changed on another machine that had
-    not synced the picture yet (the picture's file stays where it was
-    taken; attach it again), and the same goes for its files. Its time
+    not synced the picture yet (the picture's file stays where it is,
+    in `shiftlog-shots` or the shared folder's `shots/`: attach it again),
+    and the same goes for its files. Its time
     to clear and its files are kept from the
     older version where the newer one was written by a version of the
     shell that knows none. Sync before working on the same order
@@ -3000,7 +3040,7 @@ ringing.
   password or passphrase (`GIT_TERMINAL_PROMPT=0`, ssh in batch mode),
   so the remote must be reachable by a key or a credential helper; after
   two minutes it is given up, and the git it started is stopped with
-  it. Pictures stay on the machine they were
+  it. This way pictures stay on the machine they were
   taken on: their names travel, and a card elsewhere shows **MISSING**
   in their place. A git-crypt checkout works as any other once
   unlocked: git encrypts the file as it is committed.
@@ -8466,7 +8506,8 @@ What is checked of the apps' windows, and where:
 | `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
 | `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched; an edit of the log's own file is not undone; a card open for changes saves only what was changed; the pictures of an order scrapped elsewhere stay; a half-sent file is never put in place |
-| `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's picture and file stay while it could come back, newer than its scrap for a sync, and go after 50 more changes or at the next start |
+| `check_shiftlog_shots.*` | a picture put on an order is a WebP a moment later (without loss for a screenshot, with it for a photograph) and the order not changed by it; without an encoder it stays a PNG; one the folder has not brought yet keeps its place and is drawn when it comes; the PNGs of open, cleared and archived orders go into the folder once, and a shell killed on the way loses none; one taken off stays while any machine's log or archive might name it, then goes to the trash; two shells over one folder, an order scrapped at one and changed at the other |
+| `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's file stays while it could come back, newer than its scrap for a sync, and goes after 50 more changes or at the next start, its picture staying; one taken off is let go of only then |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

@@ -12,7 +12,9 @@ import Criticality
 // shiftlog-<host>.json, and merges in every other's (ShiftLog.takeSets, the
 // merge SYNC through git uses). A file has one writer, so two machines that
 // changed the log while apart leave no conflict copies: both read both, and
-// the merge comes out the same on each.
+// the merge comes out the same on each. Beside the orders it says which
+// pictures its archive holds ("pictures"), and the pictures themselves are
+// in shots/ there (services/ShiftShots.qml).
 //
 // It goes by itself: at the start, a moment after an order changes here,
 // and when a file in the folder changes (watched, not polled). Those runs
@@ -118,9 +120,11 @@ Scope {
     function theirs(list: var): string {
         return JSON.stringify(list.filter(f => f[0] !== mine));
     }
+    // (the archive's pictures are known a moment after the log)
+    readonly property bool ready: book.loaded && book.pictures.surveyed
     // something to carry, either way
     function due(): bool {
-        return book.loaded && (text() !== sent || theirs(files()) !== theirs(seen));
+        return ready && (text() !== sent || theirs(files()) !== theirs(seen));
     }
     // the folder, or this machine's file in it, taken away since
     function lost(): bool {
@@ -134,7 +138,10 @@ Scope {
     function text(): string {
         return JSON.stringify({
             orders: book.sortForFile(book.orders),
-            scrapped: book.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1)
+            scrapped: book.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1),
+            // (left out while the archive can't be read: the others then
+            // know that they don't know)
+            pictures: book.pictures.archived ?? undefined
         }, null, 1) + "\n";
     }
 
@@ -205,6 +212,8 @@ Scope {
             seen = seenNow;
         }
         tried = "";
+        // (the folder is there, and may say what it did not)
+        book.pictures.stir();
         // (changed here while it was being written)
         if (due())
             again = true;
@@ -238,12 +247,22 @@ Scope {
             root.stir();
         }
     }
+    Connections {
+        target: root.book.pictures
+
+        function onSurveyedChanged(): void {
+            root.stir();
+        }
+        function onArchivedChanged(): void {
+            root.stir();
+        }
+    }
     Timer {
         id: soon
 
         interval: 1000
         onTriggered: {
-            if (root.path !== "" && (root.due() || root.book.loaded && root.lost()) && root.state() !== root.tried)
+            if (root.path !== "" && (root.due() || root.ready && root.lost()) && root.state() !== root.tried)
                 root.run(false);
         }
     }

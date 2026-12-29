@@ -579,12 +579,8 @@ Scope {
     function toOrder(): void {
         if (desk)
             desk.commit();
-        let file = "";
-        if (edited) {
-            const to = files.newPath(ShiftLog.shotDir);
-            file = desk.save(to) ? to : "";
-        } else
-            file = files.keep(plainPath || path, ShiftLog.shotDir);
+        const to = ShiftLog.pictures.fresh();
+        const file = edited ? (desk.save(to) ? to : "") : files.keepAs(plainPath || path, to);
         orderFailed = file === "";
         if (orderFailed)
             return;
