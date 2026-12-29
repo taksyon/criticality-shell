@@ -325,10 +325,9 @@ Singleton {
         return p.slice(0, p.lastIndexOf("/")) || "/";
     }
 
-    // a size in bytes, for a readout (give Format.disk, or diskShort, for it
-    // to be written as the rest of the shell writes a file's)
+    // a size in bytes, for a readout
     function size(n: real): string {
-        return Format.size(n, Format.fuel);
+        return Format.size(n);
     }
 
     function copy(paths: var, cut: bool): void {

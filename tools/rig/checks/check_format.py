@@ -39,11 +39,8 @@ OLD = {
     "Drives.size": DISK % '""',
     "NixStore.size": DISK % '"0 B"',
     "Storage.size": "k => (%s)(k * 1024)" % (DISK % '"0 B"'),
-    "Files.size": """n => {
-    const base = 1024, u = ["B", "K", "M", "G", "T"];
-""" + LOOP + """
-    return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + " " + u[i];
-}""",
+    # (the file manager's counted in 1024s until 2026-12-29)
+    "Files.size": DISK % '"0 B"',
     "root.made[root.made.length - 1].bytes": """n => {
     const base = 1024, u = ["B", "KiB", "MiB", "GiB", "TiB"];
 """ + LOOP + """
@@ -84,8 +81,8 @@ SIZES = """(whole => {
 
 def check_sizes_are_written_as_before(rig):
     """Every part of the shell with a function for sizes writes each as it
-    did with its own: the disks' in 1000s, memory's, the network's and the
-    file manager's in 1024s."""
+    did with its own: the disks' and the file manager's in 1000s, memory's
+    and the network's in 1024s."""
     rig.probe("root.make('import qs.modules.dashboard; PerformancePage { visible: false }') && 0")
     for now, old in OLD.items():
         n, apart = rig.probe("(function(old, all) { return [all.length, all.map(n => [n, old(n), %s(n)]).filter(r => r[1] !== r[2]).slice(0, 5)]; })(%s, %s(%s))"
@@ -96,7 +93,7 @@ def check_sizes_are_written_as_before(rig):
 
 def check_ways_to_write_a_size(rig):
     """The ways there are, a line each: the long and the short form of a
-    file's size and of memory's, the network's, and the file manager's."""
+    file's size and of memory's, and the network's."""
     sizes = [0, 999, 1000, 1024, 1500, 12345, 3400000, 734003200, 1288490189, 2500000000000]
     want = {
         "disk": ["0 B", "999 B", "1.0 KB", "1.0 KB", "1.5 KB", "12.3 KB", "3.4 MB", "734 MB", "1.3 GB", "2.5 TB"],
@@ -104,7 +101,6 @@ def check_ways_to_write_a_size(rig):
         "memory": ["0 B", "999 B", "1000 B", "1.0 KiB", "1.5 KiB", "12.1 KiB", "3.2 MiB", "700 MiB", "1.2 GiB", "2.3 TiB"],
         "memoryShort": ["0B", "999B", "1000B", "1K", "1K", "12K", "3M", "700M", "1.2G", "2328G"],
         "traffic": ["0B", "999B", "1000B", "1K", "1K", "12K", "3.2M", "700.0M", "1.2G", "2328.3G"],
-        "fuel": ["0 B", "999 B", "1000 B", "1.0 K", "1.5 K", "12 K", "3.2 M", "700 M", "1.2 G", "2.3 T"],
     }
     for way, lines in want.items():
         got = rig.probe("%s.map(n => Format.size(n, Format.%s))" % (json.dumps(sizes), way))
@@ -139,19 +135,19 @@ def check_apps_of_their_own_have_both(rig):
     """The editor and the grapher, each a process of its own, write a path
     and a size as the core does."""
     paths = _paths(rig.home)
-    ask = "[%s.map(p => [p, Format.tilde(p)]), Format.size(1500), Format.size(1500, Format.fuel)]" % json.dumps([p for p, _ in paths])
+    ask = "[%s.map(p => [p, Format.tilde(p)]), Format.size(1500), Format.size(1536, Format.memory)]" % json.dumps([p for p, _ in paths])
     app = ground._move(rig)
     try:
         ground._open(rig)
         assert app.probe("Role.app && Role.name") == "grapher"
-        assert app.probe(ask) == [paths, "1.5 KB", "1.5 K"], app.probe(ask)
+        assert app.probe(ask) == [paths, "1.5 KB", "1.5 KiB"], app.probe(ask)
     finally:
         ground._shut(rig)
     try:
         _, app = editor._open(rig, editor._file(rig, "sized/note.txt"))
         assert app.probe("Role.app && Role.name") == "editor"
-        assert app.probe(ask) == [paths, "1.5 KB", "1.5 K"], app.probe(ask)
-        assert app.probe("[Procedures.tilde('%s/sized'), Files.size(1500)]" % rig.home) == ["~/sized", "1.5 K"]
+        assert app.probe(ask) == [paths, "1.5 KB", "1.5 KiB"], app.probe(ask)
+        assert app.probe("[Procedures.tilde('%s/sized'), Files.size(1500)]" % rig.home) == ["~/sized", "1.5 KB"]
     finally:
         editor._end(rig)
 

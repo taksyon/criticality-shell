@@ -235,6 +235,26 @@ def check_disks_beside_the_docked_terminal(rig):
         rig.ipc("files", "close")
 
 
+def check_a_size_fits_its_column(rig):
+    """The longest a file's size gets (99.9 MB, 1000 KB) is no wider than
+    the column it stands in, at any text size."""
+    _open(rig)
+    try:
+        left = PANE + ".panes[0]"
+        for scale in (1, 1.35, 1.6):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 15)
+            for text in ("99.9 MB", "1000 KB"):
+                wide, room = rig.probe(
+                    "(() => { const m = Qt.createQmlObject('import qs.components; import qs.config; Txt { visible: false; font.pixelSize: Tokens.font.small }', %s);"
+                    " m.text = '%s'; const w = m.implicitWidth; m.destroy(); return [w, %s.sizeW - Tokens.t(8)]; })()" % (left, text, left))
+                assert 0 < wide <= room, "%s at %s: %d px in %d" % (text, scale, wide, room)
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+        rig.ipc("files", "close")
+
+
 def check_column_heads_sort_the_list(rig):
     """The list's column heads sort it: a click on Size sorts by size,
     largest first, and its label carries the arrow; a second click turns

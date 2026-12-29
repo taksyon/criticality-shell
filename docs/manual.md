@@ -3104,7 +3104,7 @@ went: Enter (`u`) restores to where it was, Shift+Delete deletes for good,
 and EMPTY THE TRASH empties every one. A volume that cannot hold a trash
 offers to delete for good instead. Delete permanently, emptying the trash
 and that offer are a held key (hold the button, or Enter or Space on it):
-the prompt counts what goes and how much ("12 items · 3.4 G") and says it
+the prompt counts what goes and how much ("12 items · 3.4 GB") and says it
 cannot be undone; Escape or `n` backs out.
 
 **Properties** (Alt+Enter, `i`): kind and type, where a link points, the

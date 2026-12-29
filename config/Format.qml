@@ -49,13 +49,6 @@ Singleton {
             gap: "",
             tenths: [0, 0, Infinity, Infinity]
         })
-    // the file manager's own: 1024s, as `ls -h` has them
-    readonly property var fuel: ({
-            base: 1024,
-            units: ["B", "K", "M", "G", "T"],
-            gap: " ",
-            tenths: [0, 10, 10, 10, 10]
-        })
 
     // `n` bytes, written one of the ways above (`disk` with none given), in
     // no unit smaller than `least`
