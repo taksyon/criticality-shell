@@ -3662,7 +3662,8 @@ reply has one of its own in its corner. A tool with a
 long name, as a connector's are, has what it was called with under the
 name and not squeezed in beside it. A short word on how the work is
 going, which Claude sends between one tool and the next in a long turn,
-is a message where it was said, headed CLAUDE · UPDATE; the rest of
+is a message where it was said, headed CLAUDE · UPDATE, with UPDATE in
+cyan; the rest of
 what Claude says, the reply that ends the turn among it, is headed
 CLAUDE.
 

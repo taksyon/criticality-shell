@@ -83,7 +83,7 @@ right: fix the line in the same change.
 
 ## Colours (services/Colours.qml)
 
-- Use the control-room aliases: `frame`, `plate`, `plateRaised`, `edge`, `edgeStrong`, `engraving`, `label`, `text`, `bright`, `accent` (alarm red), `hazard` (amber, warning), `coolant` (teal, nominal), `uranium` (green, good), `ion` (violet). Helpers: `alpha`, `mix`, `lampFill`, `lampLit`, `lampInk`, `inkOn`, `contrast`.
+- Use the control-room aliases: `frame`, `plate`, `plateRaised`, `edge`, `edgeStrong`, `engraving`, `label`, `text`, `bright`, `accent` (alarm red), `hazard` (amber, warning), `coolant` (teal, nominal), `uranium` (green, good), `ion` (violet), `cyan` (told apart from `coolant`, which most cyan things are). Helpers: `alpha`, `mix`, `lampFill`, `lampLit`, `lampInk`, `inkOn`, `contrast`.
 - No hex literals for UI; a scheme file overrides any name. `Colours.isLight` exists; light schemes are real, check both.
 - A new bundled scheme touches: tools/gen-schemes.py (`THEMES`), assets/scheme/<name>.txt, `Colours.builtins` (tools/rig/checks/check_schemes.py holds these three together), and by hand with no check: config/Config.qml's comment, `schemeNotes` in modules/launcher/CommandDeck.qml, and the docs.
 - User state: picked scheme in `$XDG_STATE_HOME/criticality/scheme.json`, editor-saved ones in `$XDG_CONFIG_HOME/criticality/schemes`.

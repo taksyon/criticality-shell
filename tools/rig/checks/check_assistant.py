@@ -672,13 +672,14 @@ def check_tool_row_says_what_it_is_for(rig):
         rig.move(600, 400)
 
 
-# who each of the conversation's rows of words says it is from
+# who each of the conversation's rows of words says it is from (as it is
+# read, and the colour of a word in it that has one of its own)
 WHO = """(function(p) {
     const out = [];
     for (const d of Array.from(root.find(p, 'objectName', 'talkColumn').children).filter(d => d.visible && d.role !== undefined).sort((a, b) => a.index - b.index)) {
         const who = d.role === 'you' || d.role === 'claude' ? root.find(d, 'objectName', 'who') : null;
         if (who)
-            out.push(who.text);
+            out.push([who.text.replace(/<[^>]*>/g, ''), (/color="([^"]*)"/.exec(who.text) ?? ['', ''])[1], String(who.color)]);
     }
     return out;
 })(%s)""" % (PANE % "plate")
@@ -695,7 +696,10 @@ def check_word_along_the_way_is_shown(rig):
         said = rig.probe("(function(l) { const out = []; for (let i = 0; i < l.count; i++) out.push([l.get(i).role, l.get(i).role === 'tool' ? '' : l.get(i).tag, l.get(i).role === 'tool' ? '' : l.get(i).body]); return out; })(Assistant.code.log)")
         assert said == [["you", "", "meanwhile go"], ["tool", "", ""], ["claude", "update", half], ["tool", "", ""], ["claude", "update", half],
                         ["claude", "", "Both done: meanwhile go"]], said
-        assert rig.probe(WHO) == ["YOU", "CLAUDE · UPDATE", "CLAUDE · UPDATE", "CLAUDE"], rig.probe(WHO)
+        # UPDATE in a colour of its own: not the name's, nor that of YOU
+        you, claude, update = rig.probe("[Colours.coolant, Colours.peach, Colours.cyan].map(String)")
+        assert len({you, claude, update}) == 3, (you, claude, update)
+        assert rig.probe(WHO) == [["YOU", "", you], ["CLAUDE · UPDATE", update, claude], ["CLAUDE · UPDATE", update, claude], ["CLAUDE", "", claude]], rig.probe(WHO)
         # kept with the conversation, marked as it was
         kept = [[r["role"], r.get("tag", "")] for r in rig.probe("Assistant.code.dump().log") if r["role"] == "claude"]
         assert kept == [["claude", "update"], ["claude", "update"], ["claude", ""]], kept

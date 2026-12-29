@@ -181,8 +181,12 @@ Item {
             visible: row.role === "you" || row.role === "claude"
             x: Tokens.s(10)
             // (an update: the word on how a turn is
-            // going that the CLI marks as one)
-            text: row.role === "you" ? "YOU" : row.pane.talk.speaker + (row.tag === "update" ? " · UPDATE" : "")
+            // going that the CLI marks as one, in a
+            // colour of its own. No foreign text is in
+            // it: the speaker is one of the shell's names)
+            readonly property bool isUpdate: row.role === "claude" && row.tag === "update"
+            textFormat: isUpdate ? Text.StyledText : Text.PlainText
+            text: row.role === "you" ? "YOU" : row.pane.talk.speaker + (isUpdate ? ` · <font color="${Colours.cyan}">UPDATE</font>` : "")
             label: true
             color: row.role === "you" ? Colours.coolant : Colours.peach
             font.pixelSize: Tokens.font.tiny

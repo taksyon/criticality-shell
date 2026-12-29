@@ -354,6 +354,9 @@ Singleton {
     readonly property color hazard: tertiary             // amber
     readonly property color uranium: success             // uranium glass green
     readonly property color ion: mauve                   // violet
+    // cyan, for what must be told apart from coolant: a scheme's sky is next
+    // to its teal, so it is taken some of the way to its blue
+    readonly property color cyan: mix(sky, blue, 0.4)
 
     // a light scheme: pale plates, printed (dark) legends
     readonly property bool isLight: background.hslLightness > 0.5
