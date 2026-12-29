@@ -68,46 +68,16 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "SEQUENCE OF EVENTS"
+            line: Journal.error || [pane.lines.count + " SHOWN", pane.lines.total + " HELD" + (pane.lines.dropped > 0 ? " (OLDEST DROPPED)" : ""), pane.lines.paused ? "ON HOLD, " + pane.lines.held + " WAITING" : Journal.following ? "FOLLOWING" : "STOPPED"].join("  ·  ")
+            tone: Journal.error ? Colours.accent : pane.lines.paused ? Colours.hazard : Journal.following ? Colours.coolant : Colours.engraving
+            ink: Journal.error ? Colours.accent : pane.lines.paused ? Colours.hazard : Colours.coolant
+            gap: Tokens.t(16)
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Journal.error ? Colours.accent : pane.lines.paused ? Colours.hazard : Journal.following ? Colours.coolant : Colours.engraving
-            }
-            Column {
-                x: Tokens.t(14)
-                width: parent.width - x - holdKey.width - Tokens.t(16)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "SEQUENCE OF EVENTS"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: Journal.error || [pane.lines.count + " SHOWN", pane.lines.total + " HELD" + (pane.lines.dropped > 0 ? " (OLDEST DROPPED)" : ""), pane.lines.paused ? "ON HOLD, " + pane.lines.held + " WAITING" : Journal.following ? "FOLLOWING" : "STOPPED"].join("  ·  ")
-                    label: true
-                    color: Journal.error ? Colours.accent : pane.lines.paused ? Colours.hazard : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
             Key {
-                id: holdKey
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 width: Tokens.t(110)
                 height: Tokens.t(36)
                 text: pane.lines.paused ? "FOLLOW" : "HOLD"

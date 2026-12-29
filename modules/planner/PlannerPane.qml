@@ -321,41 +321,12 @@ Item {
     }
 
     // ---- header --------------------------------------------------------
-    Item {
+    WindowHeader {
         id: header
 
-        x: Tokens.t(20)
-        y: Tokens.t(16)
-        width: parent.width - Tokens.t(40)
-        height: Tokens.t(44)
-
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: Colours.hazard
-        }
-        Column {
-            x: Tokens.t(14)
-            width: parent.width - x
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
-
-            Txt {
-                text: "SHIFT CALENDAR"
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.trackingWide
-            }
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: "WEEK " + root.isoWeek(root.sel) + "  //  " + Agenda.entries.length + (Agenda.entries.length === 1 ? " ENTRY" : " ENTRIES")
-                label: true
-                color: Colours.hazard
-                font.pixelSize: Tokens.font.tiny
-            }
-        }
+        title: "SHIFT CALENDAR"
+        line: "WEEK " + root.isoWeek(root.sel) + "  //  " + Agenda.entries.length + (Agenda.entries.length === 1 ? " ENTRY" : " ENTRIES")
+        tone: Colours.hazard
     }
 
     // ---- the month and the day --------------------------------------

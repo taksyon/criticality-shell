@@ -116,82 +116,46 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "PARAMETER DISPLAY"
+            line: pane.said ? "COPIED: " + pane.said : Sysmon.paused ? "PAUSED, NOTHING IS READ" : ["READ EVERY " + pane.time(Sysmon.monitor.interval / 1000), "IN " + Sysmon.monitor.cost.toFixed(1) + " MS", "THE OTHER TABS EVERY 10 S"].join("  ·  ")
+            tone: Sysmon.paused ? Colours.hazard : Sysmon.sampling ? Colours.coolant : Colours.engraving
+            ink: pane.said ? Colours.uranium : Sysmon.paused ? Colours.hazard : Colours.coolant
+            status.objectName: "sysmonState"
+            gap: Tokens.t(16)
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Sysmon.paused ? Colours.hazard : Sysmon.sampling ? Colours.coolant : Colours.engraving
+            Key {
+                objectName: "sysmonRate"
+                height: Tokens.t(36)
+                text: "RATE " + pane.time(Config.sysmon.interval / 1000)
+                fontSize: Tokens.font.tiny
+                onClicked: Sysmon.nextRate()
             }
-            Column {
-                x: Tokens.t(14)
-                width: parent.width - x - keys.width - Tokens.t(16)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: "PARAMETER DISPLAY"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    objectName: "sysmonState"
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: pane.said ? "COPIED: " + pane.said : Sysmon.paused ? "PAUSED, NOTHING IS READ" : ["READ EVERY " + pane.time(Sysmon.monitor.interval / 1000), "IN " + Sysmon.monitor.cost.toFixed(1) + " MS", "THE OTHER TABS EVERY 10 S"].join("  ·  ")
-                    label: true
-                    color: pane.said ? Colours.uranium : Sysmon.paused ? Colours.hazard : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
-                }
+            Key {
+                objectName: "sysmonSpan"
+                height: Tokens.t(36)
+                text: "SPAN " + pane.time(Config.sysmon.span)
+                fontSize: Tokens.font.tiny
+                onClicked: Sysmon.nextSpan()
             }
-            Row {
-                id: keys
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                Key {
-                    objectName: "sysmonRate"
-                    height: Tokens.t(36)
-                    text: "RATE " + pane.time(Config.sysmon.interval / 1000)
-                    fontSize: Tokens.font.tiny
-                    onClicked: Sysmon.nextRate()
-                }
-                Key {
-                    objectName: "sysmonSpan"
-                    height: Tokens.t(36)
-                    text: "SPAN " + pane.time(Config.sysmon.span)
-                    fontSize: Tokens.font.tiny
-                    onClicked: Sysmon.nextSpan()
-                }
-                Key {
-                    objectName: "sysmonCopy"
-                    height: Tokens.t(36)
-                    text: "COPY"
-                    fontSize: Tokens.font.tiny
-                    onClicked: pane.copyTab()
-                }
-                Key {
-                    objectName: "sysmonPause"
-                    width: Tokens.t(96)
-                    height: Tokens.t(36)
-                    text: Sysmon.paused ? "RESUME" : "PAUSE"
-                    led: true
-                    lit: Sysmon.paused
-                    lamp: Colours.hazard
-                    onClicked: Sysmon.paused = !Sysmon.paused
-                }
+            Key {
+                objectName: "sysmonCopy"
+                height: Tokens.t(36)
+                text: "COPY"
+                fontSize: Tokens.font.tiny
+                onClicked: pane.copyTab()
+            }
+            Key {
+                objectName: "sysmonPause"
+                width: Tokens.t(96)
+                height: Tokens.t(36)
+                text: Sysmon.paused ? "RESUME" : "PAUSE"
+                led: true
+                lit: Sysmon.paused
+                lamp: Colours.hazard
+                onClicked: Sysmon.paused = !Sysmon.paused
             }
         }
 

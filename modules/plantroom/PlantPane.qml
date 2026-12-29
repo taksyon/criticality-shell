@@ -115,70 +115,33 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "PLANT ROOM"
+            line: [Updates.generation ? "GENERATION " + Updates.generation : "", Updates.version ? "NIXOS " + Updates.version : "", !Updates.checked ? "CHECKING…" : Updates.pending ? "REBUILD PENDING" : Updates.reboot ? "RESTART PENDING" : "UP TO DATE", NixStore.generations.length + " GENERATIONS ON FILE"].filter(s => !!s).join("  ·  ")
+            tone: Updates.reboot ? Colours.accent : Updates.pending ? Colours.hazard : Colours.coolant
+            ink: Updates.pending || Updates.reboot ? Colours.hazard : Colours.coolant
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Updates.reboot ? Colours.accent : Updates.pending ? Colours.hazard : Colours.coolant
+            SetButton {
+                text: "REBUILD"
+                glyph: "construction"
+                tone: Colours.hazard
+                onClicked: Updates.run("rebuild")
             }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                // (short of the keys: at the least width the line ran
-                // under them)
-                width: parent.width - x - headerKeys.width - Tokens.t(12)
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "PLANT ROOM"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: [Updates.generation ? "GENERATION " + Updates.generation : "", Updates.version ? "NIXOS " + Updates.version : "", !Updates.checked ? "CHECKING…" : Updates.pending ? "REBUILD PENDING" : Updates.reboot ? "RESTART PENDING" : "UP TO DATE", NixStore.generations.length + " GENERATIONS ON FILE"].filter(s => !!s).join("  ·  ")
-                    width: parent.width
-                    elide: Text.ElideRight
-                    label: true
-                    color: Updates.pending || Updates.reboot ? Colours.hazard : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
-                }
+            SetButton {
+                text: "UPDATE INPUTS"
+                glyph: "system_update_alt"
+                onClicked: Updates.run("update")
             }
-            Row {
-                id: headerKeys
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                SetButton {
-                    text: "REBUILD"
-                    glyph: "construction"
-                    tone: Colours.hazard
-                    onClicked: Updates.run("rebuild")
-                }
-                SetButton {
-                    text: "UPDATE INPUTS"
-                    glyph: "system_update_alt"
-                    onClicked: Updates.run("update")
-                }
-                SetButton {
-                    glyph: "refresh"
-                    text: "READ AGAIN"
-                    enabled: !NixStore.loading
-                    onClicked: {
-                        Updates.check();
-                        NixStore.load();
-                        NixStore.measure();
-                    }
+            SetButton {
+                glyph: "refresh"
+                text: "READ AGAIN"
+                enabled: !NixStore.loading
+                onClicked: {
+                    Updates.check();
+                    NixStore.load();
+                    NixStore.measure();
                 }
             }
         }

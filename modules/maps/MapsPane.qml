@@ -159,86 +159,49 @@ Item {
     // ---- header --------------------------------------------------------
     readonly property color lamp: map.trouble !== "" ? Colours.hazard : Colours.coolant
 
-    Item {
+    WindowHeader {
         id: header
 
-        x: Tokens.t(20)
-        y: Tokens.t(16)
-        width: parent.width - Tokens.t(40)
-        height: Tokens.t(44)
+        // (their icons say it where there is no room for the words)
+        readonly property bool narrow: width < Tokens.t(720)
 
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: root.lamp
-        }
-        Column {
-            x: Tokens.t(14)
-            width: Math.max(0, keys.x - x - Tokens.t(12))
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
+        title: "SITE SURVEY"
+        line: ["Zoom " + (Math.round(root.map.zoom * 10) / 10), root.map.trouble === "offline" ? "Offline" : root.map.trouble !== "" ? "No tiles" : root.map.missing > 0 ? "Fetching" : "On station"].join("  ·  ")
+        tone: root.lamp
+        status.objectName: "mapsStatus"
+        spacing: Tokens.t(6)
 
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: "SITE SURVEY"
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.trackingWide
-            }
-            Txt {
-                objectName: "mapsStatus"
-                width: parent.width
-                elide: Text.ElideRight
-                text: ["Zoom " + (Math.round(root.map.zoom * 10) / 10), root.map.trouble === "offline" ? "Offline" : root.map.trouble !== "" ? "No tiles" : root.map.missing > 0 ? "Fetching" : "On station"].join("  ·  ")
-                label: true
-                color: root.lamp
-                font.pixelSize: Tokens.font.tiny
+        SetToolButton {
+            objectName: "mapsPlain"
+            glyph: "palette"
+            checkable: true
+            checked: Maps.plain
+            tone: Colours.hazard
+            tip: Maps.plain ? "In the scheme's colours  C" : "In the map's own colours  C"
+            // (a control's own toggle unbinds `checked`)
+            onClicked: {
+                Maps.setPlain(!Maps.plain);
+                checked = Qt.binding(() => Maps.plain);
             }
         }
-        Row {
-            id: keys
-
-            // (their icons say it where there is no room for the words)
-            readonly property bool narrow: header.width < Tokens.t(720)
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(6)
-
-            SetToolButton {
-                objectName: "mapsPlain"
-                glyph: "palette"
-                checkable: true
-                checked: Maps.plain
-                tone: Colours.hazard
-                tip: Maps.plain ? "In the scheme's colours  C" : "In the map's own colours  C"
-                // (a control's own toggle unbinds `checked`)
-                onClicked: {
-                    Maps.setPlain(!Maps.plain);
-                    checked = Qt.binding(() => Maps.plain);
-                }
-            }
-            SetToolButton {
-                objectName: "mapsCopy"
-                glyph: "content_copy"
-                tip: "Copy the coordinates of " + root.which + "  Y"
-                onClicked: Maps.copy(root.spot.lat, root.spot.lon)
-            }
-            SetToolButton {
-                objectName: "mapsBrowse"
-                glyph: "open_in_new"
-                tip: "Open " + root.which + " on openstreetmap.org  O"
-                onClicked: Maps.browse(root.spot.lat, root.spot.lon, root.map.zoom)
-            }
-            SetButton {
-                objectName: "mapsSave"
-                glyph: "bookmark_add"
-                text: keys.narrow ? "" : "SAVE PLACE"
-                tip: "Keep " + root.which + " among the saved places  S"
-                onClicked: root.save(root.spot.lat, root.spot.lon, root.spot.name)
-            }
+        SetToolButton {
+            objectName: "mapsCopy"
+            glyph: "content_copy"
+            tip: "Copy the coordinates of " + root.which + "  Y"
+            onClicked: Maps.copy(root.spot.lat, root.spot.lon)
+        }
+        SetToolButton {
+            objectName: "mapsBrowse"
+            glyph: "open_in_new"
+            tip: "Open " + root.which + " on openstreetmap.org  O"
+            onClicked: Maps.browse(root.spot.lat, root.spot.lon, root.map.zoom)
+        }
+        SetButton {
+            objectName: "mapsSave"
+            glyph: "bookmark_add"
+            text: header.narrow ? "" : "SAVE PLACE"
+            tip: "Keep " + root.which + " among the saved places  S"
+            onClicked: root.save(root.spot.lat, root.spot.lon, root.spot.name)
         }
     }
 

@@ -457,133 +457,96 @@ Item {
     }
 
     // ---- header ------------------------------------------------------
-    Item {
+    WindowHeader {
         id: header
 
-        x: Tokens.t(20)
-        y: Tokens.t(16)
-        width: parent.width - Tokens.t(40)
-        height: Tokens.t(44)
+        // (their icons say it where there is no room for the words)
+        readonly property bool narrow: width < Tokens.t(860)
 
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: root.lamp
+        title: Spreadsheet.name || Spreadsheet.copyName || "HEAT BALANCE"
+        line: {
+            const s = root.sheet;
+            return ["HEAT BALANCE", s.loading ? "READING" : root.bad ? s.fault.toUpperCase() : s.excel ? "EXCEL FILE: READ ONLY" : s.warned ? "CHANGED ON DISK: SAVE AGAIN TO WRITE OVER IT" : Spreadsheet.refused !== "" ? "UNSAVED: SAVE OR REVERT FIRST" : s.outside ? "UNSAVED, AND CHANGED ON DISK" : s.dirty ? "UNSAVED" : Spreadsheet.path === "" ? "NEW SHEET" : s.missing ? "NEW FILE" : "ON FILE"].join("  ·  ");
         }
-        Column {
-            x: Tokens.t(14)
-            width: Math.max(0, keys.x - x - Tokens.t(12))
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
+        tone: root.lamp
+        status.objectName: "spreadsheetStatus"
+        spacing: Tokens.t(6)
 
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: Spreadsheet.name || Spreadsheet.copyName || "HEAT BALANCE"
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.trackingWide
-            }
-            Txt {
-                objectName: "spreadsheetStatus"
-                width: parent.width
-                elide: Text.ElideRight
-                text: {
-                    const s = root.sheet;
-                    return ["HEAT BALANCE", s.loading ? "READING" : root.bad ? s.fault.toUpperCase() : s.excel ? "EXCEL FILE: READ ONLY" : s.warned ? "CHANGED ON DISK: SAVE AGAIN TO WRITE OVER IT" : Spreadsheet.refused !== "" ? "UNSAVED: SAVE OR REVERT FIRST" : s.outside ? "UNSAVED, AND CHANGED ON DISK" : s.dirty ? "UNSAVED" : Spreadsheet.path === "" ? "NEW SHEET" : s.missing ? "NEW FILE" : "ON FILE"].join("  ·  ");
-                }
-                label: true
-                color: root.lamp
-                font.pixelSize: Tokens.font.tiny
+        SetToolButton {
+            objectName: "spreadsheetExport"
+            visible: !root.sheet.excel
+            enabled: root.able && !root.sheet.exporting && root.sheet.usedRows > 0
+            glyph: "output"
+            tip: "Export to a new Excel file"
+            onClicked: if (root.take(0, 0))
+                Spreadsheet.exportExcel()
+        }
+        SetToolButton {
+            objectName: "spreadsheetUndo"
+            visible: !root.sheet.excel
+            enabled: root.sheet.canUndo
+            glyph: "undo"
+            tip: "Undo  Ctrl+Z"
+            onClicked: root.step(true)
+        }
+        SetToolButton {
+            objectName: "spreadsheetRedo"
+            visible: !root.sheet.excel
+            enabled: root.sheet.canRedo
+            glyph: "redo"
+            tip: "Do it again  Ctrl+Y"
+            onClicked: root.step(false)
+        }
+        SetButton {
+            objectName: "spreadsheetCopy"
+            visible: root.sheet.excel && !root.bad
+            enabled: !root.sheet.loading
+            glyph: "edit_document"
+            text: header.narrow ? "" : "EDIT A COPY"
+            tip: "A new sheet of what is here, to change and save as CSV"
+            onClicked: Spreadsheet.editCopy()
+        }
+        SetButton {
+            objectName: "spreadsheetOffice"
+            visible: root.sheet.excel && Spreadsheet.office !== null
+            glyph: "open_in_new"
+            text: header.narrow ? "" : Spreadsheet.officeName.toUpperCase()
+            tip: "Change the Excel file itself, in " + Spreadsheet.officeName
+            onClicked: Spreadsheet.openOffice()
+        }
+        SetButton {
+            objectName: "spreadsheetNew"
+            enabled: !root.sheet.loading && (Spreadsheet.path !== "" || root.sheet.dirty)
+            glyph: "note_add"
+            text: "NEW"
+            tip: "An empty sheet"
+            onClicked: {
+                root.giveUp();
+                Spreadsheet.fresh();
             }
         }
-        Row {
-            id: keys
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(6)
-
-            // (their icons say it where there is no room for the words)
-            readonly property bool narrow: header.width < Tokens.t(860)
-
-            SetToolButton {
-                objectName: "spreadsheetExport"
-                visible: !root.sheet.excel
-                enabled: root.able && !root.sheet.exporting && root.sheet.usedRows > 0
-                glyph: "output"
-                tip: "Export to a new Excel file"
-                onClicked: if (root.take(0, 0))
-                    Spreadsheet.exportExcel()
+        SetButton {
+            objectName: "spreadsheetRevert"
+            visible: !root.sheet.excel
+            enabled: root.sheet.dirty || root.sheet.outside
+            glyph: "settings_backup_restore"
+            text: "REVERT"
+            tone: Colours.hazard
+            tip: Spreadsheet.path === "" ? "Drop all that was typed" : "Drop what was changed: the file's own sheet again"
+            onClicked: {
+                root.giveUp();
+                root.sheet.revert();
             }
-            SetToolButton {
-                objectName: "spreadsheetUndo"
-                visible: !root.sheet.excel
-                enabled: root.sheet.canUndo
-                glyph: "undo"
-                tip: "Undo  Ctrl+Z"
-                onClicked: root.step(true)
-            }
-            SetToolButton {
-                objectName: "spreadsheetRedo"
-                visible: !root.sheet.excel
-                enabled: root.sheet.canRedo
-                glyph: "redo"
-                tip: "Do it again  Ctrl+Y"
-                onClicked: root.step(false)
-            }
-            SetButton {
-                objectName: "spreadsheetCopy"
-                visible: root.sheet.excel && !root.bad
-                enabled: !root.sheet.loading
-                glyph: "edit_document"
-                text: keys.narrow ? "" : "EDIT A COPY"
-                tip: "A new sheet of what is here, to change and save as CSV"
-                onClicked: Spreadsheet.editCopy()
-            }
-            SetButton {
-                objectName: "spreadsheetOffice"
-                visible: root.sheet.excel && Spreadsheet.office !== null
-                glyph: "open_in_new"
-                text: keys.narrow ? "" : Spreadsheet.officeName.toUpperCase()
-                tip: "Change the Excel file itself, in " + Spreadsheet.officeName
-                onClicked: Spreadsheet.openOffice()
-            }
-            SetButton {
-                objectName: "spreadsheetNew"
-                enabled: !root.sheet.loading && (Spreadsheet.path !== "" || root.sheet.dirty)
-                glyph: "note_add"
-                text: "NEW"
-                tip: "An empty sheet"
-                onClicked: {
-                    root.giveUp();
-                    Spreadsheet.fresh();
-                }
-            }
-            SetButton {
-                objectName: "spreadsheetRevert"
-                visible: !root.sheet.excel
-                enabled: root.sheet.dirty || root.sheet.outside
-                glyph: "settings_backup_restore"
-                text: "REVERT"
-                tone: Colours.hazard
-                tip: Spreadsheet.path === "" ? "Drop all that was typed" : "Drop what was changed: the file's own sheet again"
-                onClicked: {
-                    root.giveUp();
-                    root.sheet.revert();
-                }
-            }
-            SetButton {
-                objectName: "spreadsheetSave"
-                visible: !root.sheet.excel
-                enabled: root.able && (root.sheet.dirty || root.editing)
-                glyph: "save"
-                text: "SAVE"
-                tone: Colours.hazard
-                tip: "Ctrl+S  (Ctrl+Shift+S: under another name)"
-                onClicked: root.save(false)
-            }
+        }
+        SetButton {
+            objectName: "spreadsheetSave"
+            visible: !root.sheet.excel
+            enabled: root.able && (root.sheet.dirty || root.editing)
+            glyph: "save"
+            text: "SAVE"
+            tone: Colours.hazard
+            tip: "Ctrl+S  (Ctrl+Shift+S: under another name)"
+            onClicked: root.save(false)
         }
     }
 

@@ -85,52 +85,21 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
             x: Tokens.t(18)
             y: Tokens.t(14)
             width: parent.width - Tokens.t(36)
-            height: Math.max(titles.implicitHeight, back.height)
+            height: implicitHeight
+            title: "TAG ARCHIVE"
+            line: finder.text.trim() !== "" ? root.found + " FOUND" : root.found + (root.found === 1 ? " WORK ORDER SCRAPPED" : " WORK ORDERS SCRAPPED")
+            tone: Colours.coolant
+            ink: Colours.engraving
+            status.objectName: "archiveTally"
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Colours.coolant
-            }
-            Column {
-                id: titles
-
-                x: Tokens.t(14)
-                width: back.x - x - Tokens.t(12)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: "TAG ARCHIVE"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    objectName: "archiveTally"
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: finder.text.trim() !== "" ? root.found + " FOUND" : root.found + (root.found === 1 ? " WORK ORDER SCRAPPED" : " WORK ORDERS SCRAPPED")
-                    label: true
-                    color: Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
             SetButton {
-                id: back
-
                 objectName: "archiveBack"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 glyph: "arrow_back"
                 text: "BACK"
                 tip: "Back to the shift log (Escape)"

@@ -315,67 +315,35 @@ Item {
     }
 
     // ---- header ----------------------------------------------------------
-    Item {
+    WindowHeader {
         id: header
 
-        x: Tokens.t(20)
-        y: Tokens.t(16)
-        width: parent.width - Tokens.t(40)
-        height: Tokens.t(44)
+        title: PdfReader.phase === "ready" ? PdfReader.title : "RECORDS ROOM"
+        line: PdfReader.phase === "error" ? PdfReader.error : PdfReader.phase === "reading" ? "READING…" : PdfReader.phase === "ready" ? ["RECORDS ROOM", PdfReader.pages + (PdfReader.allPages > PdfReader.pages ? " OF " + PdfReader.allPages : "") + " PAGES", pane.modeNames[PdfReader.mode]].join("  ·  ") : "NO DOCUMENT OPEN"
+        tone: PdfReader.phase === "error" || PdfReader.toolsMissing ? Colours.hazard : PdfReader.phase === "reading" || PdfReader.queue.length > 0 ? Colours.ion : Colours.coolant
+        ink: PdfReader.phase === "error" ? Colours.hazard : Colours.coolant
+        // (a document's own name, cut short in its middle)
+        heading.elide: Text.ElideMiddle
+        heading.font.letterSpacing: PdfReader.phase === "ready" ? 0 : Tokens.font.trackingWide
+        gap: Tokens.t(16)
+        spacing: Tokens.t(6)
 
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: PdfReader.phase === "error" || PdfReader.toolsMissing ? Colours.hazard : PdfReader.phase === "reading" || PdfReader.queue.length > 0 ? Colours.ion : Colours.coolant
-        }
-        Column {
-            x: Tokens.t(14)
-            width: modes.x - x - Tokens.t(16)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
-
-            Txt {
-                width: parent.width
-                text: PdfReader.phase === "ready" ? PdfReader.title : "RECORDS ROOM"
-                elide: Text.ElideMiddle
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: PdfReader.phase === "ready" ? 0 : Tokens.font.trackingWide
-            }
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: PdfReader.phase === "error" ? PdfReader.error : PdfReader.phase === "reading" ? "READING…" : PdfReader.phase === "ready" ? ["RECORDS ROOM", PdfReader.pages + (PdfReader.allPages > PdfReader.pages ? " OF " + PdfReader.allPages : "") + " PAGES", pane.modeNames[PdfReader.mode]].join("  ·  ") : "NO DOCUMENT OPEN"
-                label: true
-                color: PdfReader.phase === "error" ? Colours.hazard : Colours.coolant
-                font.pixelSize: Tokens.font.tiny
-            }
-        }
         // the reading modes, latched as a selector is
-        Row {
-            id: modes
+        Repeater {
+            model: PdfReader.modes
 
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(6)
+            Key {
+                required property string modelData
 
-            Repeater {
-                model: PdfReader.modes
-
-                Key {
-                    required property string modelData
-
-                    text: pane.modeNames[modelData]
-                    latch: true
-                    led: true
-                    lit: PdfReader.mode === modelData
-                    lamp: Colours.coolant
-                    onClicked: {
-                        Sounds.play("tab");
-                        PdfReader.mode = modelData;
-                        pane.back();
-                    }
+                text: pane.modeNames[modelData]
+                latch: true
+                led: true
+                lit: PdfReader.mode === modelData
+                lamp: Colours.coolant
+                onClicked: {
+                    Sounds.play("tab");
+                    PdfReader.mode = modelData;
+                    pane.back();
                 }
             }
         }

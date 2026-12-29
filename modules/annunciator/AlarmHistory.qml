@@ -425,73 +425,54 @@ AppWindow {
         }
 
         // ---- header ----------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
-
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Alarms.unacked > 0 ? (Alarms.severe ? Colours.accent : Colours.hazard) : Alarms.standing > 0 ? Colours.hazard : Colours.uranium
+            title: "ALARM HISTORY"
+            line: {
+                const h = Alarms.history;
+                const trips = h.filter(e => e.ev === "trip").length;
+                return (h.length > 0 ? trips + " TRIPS ON RECORD SINCE " + Qt.formatDate(new Date(h[0].at), "d MMM yyyy").toUpperCase() : "NOTHING ON RECORD YET") + "  ·  " + (Alarms.unacked > 0 ? Alarms.unacked + " UNACKNOWLEDGED" : Alarms.standing > 0 ? Alarms.standing + " STANDING" : "BOARD CLEAR");
             }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
+            tone: Alarms.unacked > 0 ? (Alarms.severe ? Colours.accent : Colours.hazard) : Alarms.standing > 0 ? Colours.hazard : Colours.uranium
+            ink: Colours.label
 
-                Txt {
-                    text: "ALARM HISTORY"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: {
-                        const h = Alarms.history;
-                        const trips = h.filter(e => e.ev === "trip").length;
-                        return (h.length > 0 ? trips + " TRIPS ON RECORD SINCE " + Qt.formatDate(new Date(h[0].at), "d MMM yyyy").toUpperCase() : "NOTHING ON RECORD YET") + "  ·  " + (Alarms.unacked > 0 ? Alarms.unacked + " UNACKNOWLEDGED" : Alarms.standing > 0 ? Alarms.standing + " STANDING" : "BOARD CLEAR");
+            // (the tabs stand on the header's foot)
+            Item {
+                width: tabs.width
+                height: header.height
+
+                SetTabBar {
+                    id: tabs
+
+                    anchors.bottom: parent.bottom
+                    width: tabAlarms.implicitWidth + tabJournal.implicitWidth + tabShell.implicitWidth
+                    onCurrentIndexChanged: win.book = currentIndex
+
+                    SetTabButton {
+                        id: tabAlarms
+
+                        width: implicitWidth
+                        text: "Alarms"
+                        glyph: "warning"
+                        tone: Colours.hazard
                     }
-                    label: true
-                    color: Colours.label
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-            SetTabBar {
-                id: tabs
+                    SetTabButton {
+                        id: tabJournal
 
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: tabAlarms.implicitWidth + tabJournal.implicitWidth + tabShell.implicitWidth
-                onCurrentIndexChanged: win.book = currentIndex
+                        width: implicitWidth
+                        text: "Journal"
+                        glyph: "receipt_long"
+                        tone: Colours.peach
+                    }
+                    SetTabButton {
+                        id: tabShell
 
-                SetTabButton {
-                    id: tabAlarms
-
-                    width: implicitWidth
-                    text: "Alarms"
-                    glyph: "warning"
-                    tone: Colours.hazard
-                }
-                SetTabButton {
-                    id: tabJournal
-
-                    width: implicitWidth
-                    text: "Journal"
-                    glyph: "receipt_long"
-                    tone: Colours.peach
-                }
-                SetTabButton {
-                    id: tabShell
-
-                    width: implicitWidth
-                    text: "Shell log"
-                    glyph: "terminal"
-                    tone: Colours.coolant
+                        width: implicitWidth
+                        text: "Shell log"
+                        glyph: "terminal"
+                        tone: Colours.coolant
+                    }
                 }
             }
         }
