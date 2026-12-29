@@ -1596,7 +1596,7 @@ def check_files_on_an_order(rig):
         # scrapped, the order's names go to the archive, its files to the trash
         assert rig.ipc("shiftlog", "scrap", "o0") == "scrapped: The pump"
         rig.wait_for(lambda: "run.log" in _trashed(rig), what="the order's file in the trash")
-        old = [o for o in rig.read_state("shiftlog-archive.json")["orders"] if o["id"] == "o0"][0]
+        old = rig.wait_for(lambda: [o for o in rig.read_state("shiftlog-archive.json")["orders"] if o["id"] == "o0"][0], what="the order in the archive")
         assert [f.split("/", 1)[1] for f in old["files"]] == ["run.log"], old
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:

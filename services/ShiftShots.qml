@@ -24,8 +24,8 @@ import Criticality
 // where it is for another `grace` days. Then it goes to the trash, if this
 // machine put it there and no order names it, in any machine's log or
 // archive, each of them written since: a file taken out of the folder is
-// gone from them all, so with any doubt it stays. A scrapped order's pictures stay with its words in the
-// archive.
+// gone from them all, so with any doubt it stays. A scrapped order's
+// pictures stay with its words in the archive.
 //
 // What a run has to know of earlier ones is in shiftlog-shots.json:
 //   { "folders": [ the shared folders used, the last one last ],
@@ -71,7 +71,8 @@ Scope {
     function path(name: string): string {
         root.turn;
         const own = keeper.find(name, [dir]);
-        if (own !== "" || sharedDir === "")
+        // (just moved to another folder: what is `there` is still the old one's)
+        if (own !== "" || sharedDir === "" || list.path !== sharedDir)
             return own;
         const f = keeper.fileNames(name).find(n => there.has(n));
         return f ? sharedDir + "/" + f : "";
