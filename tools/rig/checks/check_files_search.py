@@ -10,6 +10,7 @@ directory is enough to type in it."""
 import json
 import os
 import shutil
+import signal
 import sys
 import time
 
@@ -248,7 +249,8 @@ def check_search_grep_bounded_and_hostile_names(rig):
     shell keeps answering and the hit shows, cut. A name holding a
     newline and "..", or a colon and a tab, is its own file: no hit for a
     file outside the folder. A search under way when the window shuts
-    leaves no process behind."""
+    leaves no process behind, nor one whose shell is killed outright (what
+    the window's closing comes to on a busy machine)."""
     mark = rig.mark()
     home = rig.probe('Quickshell.env("HOME")')
     top = os.path.join(home, "Documents", "hostile-top")
@@ -293,8 +295,18 @@ def check_search_grep_bounded_and_hostile_names(rig):
         assert sorted(rels) == sorted(["a\n../x", "big.txt", "c:3:\tz.txt"] + ["big%d.txt" % i for i in range(4)]), rels
         assert all(p.startswith(d + "/") for p in paths), paths
 
-        # a long search (the five big files), then the window shut
+        # a long search (the five big files), its shell killed
+        def reading():
+            return [pid for pid, name in _searchers(rig, d) if os.path.basename(name) == "grep"]
         rig.probe("%s.search = 'nowhere-to-be-found'" % HERE)
+        rig.wait_for(reading, 5, interval=0.05, what="the search under way")
+        for pid, name in _searchers(rig, d):
+            if os.path.basename(name) == "bash":
+                os.kill(pid, signal.SIGKILL)
+        rig.wait_for(lambda: not reading(), 0.6, interval=0.05, what="grep gone with its shell")
+
+        # another, then the window shut
+        rig.probe("%s.search = 'nor-here'" % HERE)
         rig.wait_for(lambda: _searchers(rig, d), 5, interval=0.05, what="the search under way")
         rig.ipc("files", "close")
         rig.wait_probe("Files.windowOpen", False, 5)

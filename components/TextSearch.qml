@@ -110,9 +110,11 @@ Item {
     // tool runs behind the shell, which waits for the last head: stopped
     // (TERM), or once head has its lines, the shell ends the tool, which
     // would otherwise read the rest of the tree with nobody listening.
+    // (setpriv: where the shell is killed before it can, as when the window
+    // closes and takes this with it, the tool goes as well.)
     // The query is always after -e and the folder is ".", so neither is
     // ever read as an option.
-    readonly property string script: 'q=$1 c=$2 r=$3 w=$4 n=$5 g=$6\n' + 'b=$((' + wide + ' * 4 + 4200))\n' + 'trap \'kill $(jobs -pr) 2>/dev/null\' TERM\n' + 'if [ "$g" = 1 ] && command -v rg >/dev/null 2>&1; then\n' + '  a=(--line-number --no-heading --color=never --null --max-columns=' + wide + ' --max-columns-preview)\n' + '  [ "$c" = 1 ] && a+=(-s) || a+=(-i); [ "$r" = 1 ] || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  rg "${a[@]}" -e "$q" . | cut -b "-$b" | head -n "$n" | head -c 4194304 &\n' + 'else\n' + '  a=(-rnHI --null --color=never --exclude-dir=.git --exclude-dir=node_modules)\n' + '  [ "$c" = 1 ] || a+=(-i); [ "$r" = 1 ] && a+=(-P) || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  grep "${a[@]}" -e "$q" . | cut -b "-$b" | head -n "$n" | head -c 4194304 &\n' + 'fi\n' + 'wait $!\n' + 'kill $(jobs -pr) 2>/dev/null\n' + 'exit 0\n'
+    readonly property string script: 'q=$1 c=$2 r=$3 w=$4 n=$5 g=$6\n' + 'b=$((' + wide + ' * 4 + 4200))\n' + 'trap \'kill $(jobs -pr) 2>/dev/null\' TERM\n' + 'if [ "$g" = 1 ] && command -v rg >/dev/null 2>&1; then\n' + '  a=(--line-number --no-heading --color=never --null --max-columns=' + wide + ' --max-columns-preview)\n' + '  [ "$c" = 1 ] && a+=(-s) || a+=(-i); [ "$r" = 1 ] || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  setpriv --pdeathsig TERM rg "${a[@]}" -e "$q" . | cut -b "-$b" | head -n "$n" | head -c 4194304 &\n' + 'else\n' + '  a=(-rnHI --null --color=never --exclude-dir=.git --exclude-dir=node_modules)\n' + '  [ "$c" = 1 ] || a+=(-i); [ "$r" = 1 ] && a+=(-P) || a+=(-F); [ "$w" = 1 ] && a+=(-w)\n' + '  setpriv --pdeathsig TERM grep "${a[@]}" -e "$q" . | cut -b "-$b" | head -n "$n" | head -c 4194304 &\n' + 'fi\n' + 'wait $!\n' + 'kill $(jobs -pr) 2>/dev/null\n' + 'exit 0\n'
 
     // Read by NUL, not by line: a file's name may hold newlines, tabs and
     // colons, never a NUL, and a line of text holds no newline and (the
