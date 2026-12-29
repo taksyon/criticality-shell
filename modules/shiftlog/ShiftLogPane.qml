@@ -320,8 +320,20 @@ Item {
     property string draftText: ""
     property string draftPriority: "normal"
     property string draftEstimate: ""
+    // the order as it was then. Only what was changed here is saved: a sync
+    // may have brought another machine's words to the rest meanwhile
+    property var draftFrom: ({})
+    function fieldsOf(o: var): var {
+        return {
+            title: o?.title ?? "",
+            description: o?.description ?? "",
+            priority: o?.priority ?? "normal",
+            estimate: o?.estimate ?? ""
+        };
+    }
 
     function beginOrder(o: var): void {
+        draftFrom = fieldsOf(o);
         draftTitle = o.title;
         draftText = o.description ?? "";
         draftPriority = o.priority;
@@ -332,12 +344,16 @@ Item {
     function endOrder(save: bool): void {
         const id = changing;
         changing = "";
-        if (save && id !== "" && ShiftLog.amend(id, {
+        const next = {
             title: draftTitle,
             description: draftText,
             priority: draftPriority,
             estimate: draftEstimate
-        }))
+        };
+        for (const k of Object.keys(next))
+            if (next[k] === draftFrom[k])
+                delete next[k];
+        if (save && id !== "" && ShiftLog.amend(id, next))
             Sounds.play("key-up");
         // the keys back to the new order's title, if it is in view: with
         // the page scrolled past it, what was typed next would go into a
@@ -392,6 +408,9 @@ Item {
     property string draftSummary: ""
     property string timing: ""
     property string draftSpent: ""
+    // what they said when they were opened (as draftFrom)
+    property string summaryFrom: ""
+    property string spentFrom: ""
     function readReport(id: string): void {
         if (summing !== "")
             endSummary(false);
@@ -402,19 +421,19 @@ Item {
     }
     function beginSummary(o: var): void {
         reading = o.id;
-        draftSummary = o.summary ?? "";
+        draftSummary = summaryFrom = o.summary ?? "";
         summing = o.id;
         Sounds.play("tick");
     }
     function endSummary(save: bool): void {
         const id = summing;
         summing = "";
-        if (save && id !== "" && ShiftLog.setSummary(id, draftSummary))
+        if (save && id !== "" && draftSummary !== summaryFrom && ShiftLog.setSummary(id, draftSummary))
             Sounds.play("key-up");
         still.forceActiveFocus();
     }
     function beginSpent(o: var): void {
-        draftSpent = o.spent ?? "";
+        draftSpent = spentFrom = o.spent ?? "";
         timing = o.id;
         Sounds.play("tick");
     }
@@ -422,7 +441,7 @@ Item {
     function endSpent(save: bool, left: bool): void {
         const id = timing;
         timing = "";
-        if (save && id !== "" && ShiftLog.setSpent(id, draftSpent))
+        if (save && id !== "" && draftSpent !== spentFrom && ShiftLog.setSpent(id, draftSpent))
             Sounds.play("key-up");
         if (!left)
             still.forceActiveFocus();
@@ -451,17 +470,20 @@ Item {
                 title: draftTitle,
                 text: draftText,
                 priority: draftPriority,
-                estimate: draftEstimate
+                estimate: draftEstimate,
+                from: draftFrom
             };
         if (summing !== "")
             c.sum = {
                 id: summing,
-                text: draftSummary
+                text: draftSummary,
+                from: summaryFrom
             };
         if (timing !== "")
             c.spent = {
                 id: timing,
-                text: draftSpent
+                text: draftSpent,
+                from: spentFrom
             };
         if (editing !== "")
             c.note = {
@@ -491,16 +513,19 @@ Item {
             draftText = String(o.text ?? "");
             draftPriority = String(o.priority ?? "normal");
             draftEstimate = String(o.estimate ?? "");
+            draftFrom = o.from ?? fieldsOf(ShiftLog.orders.find(x => x.id === o.id));
             changing = o.id;
         }
         const s = c.sum;
         if (s && ShiftLog.orders.some(x => x.id === s.id && !x.open)) {
             draftSummary = String(s.text ?? "");
+            summaryFrom = String(s.from ?? ShiftLog.orders.find(x => x.id === s.id).summary ?? "");
             summing = reading = s.id;
         }
         const t = c.spent;
         if (t && ShiftLog.orders.some(x => x.id === t.id && !x.open)) {
             draftSpent = String(t.text ?? "");
+            spentFrom = String(t.from ?? ShiftLog.orders.find(x => x.id === t.id).spent ?? "");
             timing = reading = t.id;
         }
         // (the page is back before the window is: ShiftLog.resume)
@@ -640,7 +665,7 @@ Item {
         ShiftLog.typeNotes(false);
         ShiftLog.flushNotes();
         // (shutting the window leaves the line too)
-        if (timing !== "")
+        if (timing !== "" && draftSpent !== spentFrom)
             ShiftLog.setSpent(timing, draftSpent);
         if (ShiftLog.pane === win) {
             ShiftLog.pane = null;

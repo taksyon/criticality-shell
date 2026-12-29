@@ -1135,6 +1135,29 @@ Singleton {
                 })) : [];
     }
 
+    // An order changed in the file from outside, its time left as it was:
+    // timed now, where the orders are synced, or the copies elsewhere, as
+    // new, could win over it. (One with an older time is an older copy put
+    // back, and stays that; one left out of the file is not a scrap.)
+    function stampOutside(had: var): void {
+        if (syncWith === "")
+            return;
+        const was = new Map(had.map(o => [o.id, o]));
+        let any = false;
+        const next = orders.map(o => {
+            const old = was.get(o.id);
+            if (!old || old.changed !== o.changed || JSON.stringify(old) === JSON.stringify(o))
+                return o;
+            any = true;
+            return Object.assign({}, o, {
+                changed: Math.max(Date.now(), o.changed + 1)
+            });
+        });
+        if (!any)
+            return;
+        orders = next;
+        save();
+    }
     function settle(): void {
         loaded = true;
         // (what an earlier shell's Ctrl+Z still held)
@@ -1166,9 +1189,12 @@ Singleton {
         onTaken: (value, outside) => {
             if (!outside && store.broken !== "")
                 return;
+            const had = root.orders;
             root.clean(value ?? {});
             if (!root.loaded)
                 root.settle();
+            else if (outside)
+                root.stampOutside(had);
         }
     }
     // ---- carried between machines ----------------------------------------
@@ -1341,9 +1367,10 @@ Singleton {
         orders = merged.orders;
         scrapped = merged.scrapped;
         save();
-        // (a scrap carried here takes what was on the order with it)
+        // (a scrap carried here takes what was on the order with it, once
+        // it can't be taken back any more)
         for (const o of dropped)
-            dropAll(o);
+            steps.keep(steps.namesOn(o));
         return {
             why: "",
             moved: true

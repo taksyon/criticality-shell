@@ -26,6 +26,7 @@ die() {
 dir=$2
 [ -n "$dir" ] || die "no folder given"
 [ -d "$dir" ] || die "no such folder: $dir"
+[ -r "$dir" ] && [ -x "$dir" ] || die "can't read the folder: $dir"
 
 read_folder() {
     echo "P shiftlog-$(uname -n | tr -c 'A-Za-z0-9._\n-' '_').json"
@@ -50,7 +51,9 @@ write_file() {
     trap 'exit 1' HUP INT TERM
     new=$(mktemp -- "$dir/.shiftlog-sync.XXXXXX") || die "can't write in $dir"
     cat >"$new" || die "can't write in $dir"
-    [ -s "$new" ] || die "nothing to write"
+    # (a shell that died half way through closes the pipe as one that is
+    # done does; a line that is only "}" is the text's last and no other)
+    [ "$(tail -n 1 -- "$new")" = "}" ] || die "the text was cut short: not written"
     mv -f -- "$new" "$dir/$1" || die "can't write $dir/$1"
     new=
     echo "S written"

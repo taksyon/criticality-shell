@@ -2765,14 +2765,22 @@ ringing.
     they are apart leaves no conflict copies: both sets are merged when
     they meet.
   - The folder is not made for you: until it is there the key says **NOT
-    SYNCED: no such folder**. Set the syncing up first, or press SYNC
-    once it has made the folder.
+    SYNCED: no such folder**. It is looked for again every five minutes,
+    or at once when you press SYNC.
   - The key can say what is in the folder, not whether Syncthing is
     connected. Its tip, and `shiftlog synced`, name each other machine
     with the time of its last change to reach this one (`SYNCED: laptop
     as of 29 Dec 02:14`).
   - A file there that is not a shift log is left out and named under the
     title; the rest is merged all the same.
+  - A card you have open to be changed stays as you have it; saving it
+    writes only what you changed, over what came in meanwhile.
+  - The pictures and files of an order scrapped on another machine stay
+    here until the shell next starts, so Ctrl+Z over there brings them
+    back too.
+  - An order changed in `shiftlog.json` itself, by an editor or a script,
+    is carried as a change made then. One deleted from that file comes
+    back from the other machines: scrap it instead (`shiftlog scrap`).
   - The files are plain text: anyone who can read the folder can read the
     orders. The dated log, the notes page, the archive, pictures and
     files are not carried, as below.
@@ -8178,7 +8186,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
-| `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched |
+| `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched; an edit of the log's own file is not undone; a card open for changes saves only what was changed; the pictures of an order scrapped elsewhere stay; a half-sent file is never put in place |
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's picture and file stay while it could come back, newer than its scrap for a sync, and go after 50 more changes or at the next start |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |

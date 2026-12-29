@@ -3,11 +3,16 @@
 services/shiftlog-folder.sh, shiftlog.syncFolder): each machine's orders in
 a file of its own there, merged by themselves both ways, a scrap and a newer
 edit carried, nothing written when nothing changed, a missing folder said
-and picked up once it is there, a garbled file left out, and the git
-checkout of shiftlog.sync left alone beside it."""
+and picked up once it is there and not asked after meanwhile, a garbled file
+left out, the git checkout of shiftlog.sync left alone beside it, an edit of
+the log's own file kept, a card being changed keeping what came in, the
+pictures of an order scrapped elsewhere held, and no half-sent file put in
+place."""
 
 import json
 import os
+import shutil
+import subprocess
 import time
 
 from check_shiftlog_sync import PANE, SEEN, _ids, _load, _order, _saved, _sync
@@ -16,6 +21,7 @@ RIG = {"group": "shiftlog-sync", "timeout": 300}
 
 HOST = os.uname().nodename
 MINE = "shiftlog-%s.json" % HOST
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "services", "shiftlog-folder.sh")
 AT = 1797900000000
 
 
@@ -156,6 +162,11 @@ def check_folder_missing_is_said_and_picked_up(rig):
     rig.wait_probe("root.find(%s, 'objectName', 'shiftSyncWhy').visible" % PANE, True)
     rig.wait_probe("root.find(%s, 'objectName', 'shiftSync').visible" % PANE, True)
     assert not os.path.exists(d)
+    # (and then let be: it does not ask again every second)
+    time.sleep(2.5)
+    at = rig.probe("ShiftLog.syncAt")
+    time.sleep(3)
+    assert rig.probe("ShiftLog.syncAt") == at, "it goes on asking for a folder that is not there"
 
     os.makedirs(d)
     said = _sync(rig)
@@ -164,6 +175,13 @@ def check_folder_missing_is_said_and_picked_up(rig):
     # and it is watched from then on
     _theirs(d, {"orders": [_order("m2", "came later", AT)]})
     rig.wait_probe("ShiftLog.orders.map(o => o.id).sort()", ["m1", "m2"], 15)
+    _settled(rig, d)
+    # this machine's file taken away: written again
+    os.remove(os.path.join(d, MINE))
+    _settled(rig, d)
+    # the folder taken away: said, by itself
+    shutil.rmtree(d)
+    rig.wait_probe("ShiftLog.syncLine()", "NOT SYNCED: no such folder: " + d, 15)
     rig.ipc("shiftlog", "close")
 
     rig.write_config({"shiftlog": {"syncFolder": "folder-late"}})
@@ -200,3 +218,80 @@ def check_folder_goes_before_the_git_file(rig):
     assert rig.ipc("shiftlog", "synced").startswith("UP TO DATE")
     assert os.listdir(notes) == []
     _off(rig)
+
+
+def check_folder_keeps_an_edit_of_the_logs_file(rig):
+    """An order cleared or retitled in shiftlog.json by a script that leaves
+    its time alone: the copies in the folder, as new, do not undo it."""
+    d = _folder(rig, "script", {"orders": [_order("e1", "zed", AT), _order("e2", "the pump", AT)]})
+    _theirs(d, _mine(d))
+    _sync(rig)
+    state = _saved(rig)
+    for o in state["orders"]:
+        if o["id"] == "e1":
+            o["title"] = "alpha"
+        else:
+            o["open"] = False
+    rig.write_state("shiftlog.json", state)
+    says = lambda s: {o["id"]: (o["title"], o["open"]) for o in s["orders"]}  # noqa: E731
+    want = {"e1": ("alpha", True), "e2": ("the pump", False)}
+    rig.wait_for(lambda: says(_mine(d)) == want, 15, what="the edit in the folder")
+    time.sleep(1.5)
+    assert says(rig.read_state("shiftlog.json")) == want, rig.read_state("shiftlog.json")
+    _off(rig)
+
+
+def check_folder_does_not_lose_words_to_an_open_card(rig):
+    """A card being changed here while another machine's words for the same
+    order come in: only what was changed here is saved over them."""
+    d = _folder(rig, "card", {"orders": [_order("c1", "the fan", AT, description="old words")]})
+    rig.ipc("shiftlog", "open")
+    rig.wait_probe("%s !== null" % PANE, True)
+    rig.probe(PANE + ".beginOrder(ShiftLog.orders[0])")
+    _theirs(d, {"orders": [_order("c1", "the fan", AT, description="new words", changed=AT + 5000)]})
+    rig.wait_probe("ShiftLog.orders[0].description", "new words", 15)
+    rig.probe(PANE + ".draftTitle = 'both fans'")
+    rig.probe(PANE + ".endOrder(true)")
+    rig.wait_probe("[ShiftLog.orders[0].title, ShiftLog.orders[0].description]", ["both fans", "new words"])
+    rig.ipc("shiftlog", "close")
+    _off(rig)
+
+
+def check_folder_holds_the_pictures_of_a_scrap(rig):
+    """An order scrapped on another machine, its picture only here: it stays
+    on the disk, since Ctrl+Z over there brings the order back."""
+    name = "shot-20261229-010203-77.png"
+    d = _folder(rig, "shots", {"orders": [_order("p1", "the fan", AT, shots=[name])]})
+    shot = rig.state_path("shiftlog-shots/" + name)
+    os.makedirs(os.path.dirname(shot), exist_ok=True)
+    with open(shot, "wb") as f:
+        f.write(b"a picture")
+    was = _mine(d)["orders"][0]
+    _theirs(d, {"scrapped": [{"id": "p1", "at": AT + 5000}]})
+    rig.wait_probe("ShiftLog.orders.length", 0, 15)
+    # (named, for the next start to clear away)
+    rig.wait_for(lambda: "shots/" + name in ((rig.read_state("shiftlog-loose.json") or {}).get("loose") or []),
+                 what="the picture among the loose ones")
+    assert os.path.exists(shot)
+    _theirs(d, {"orders": [dict(was, changed=AT + 6000)]})
+    rig.wait_probe("ShiftLog.orders.map(o => o.shots)", [[name]], 15)
+    assert os.path.exists(shot)
+    _off(rig)
+
+
+def check_folder_script_puts_no_half_in_place(rig):
+    d = os.path.join(rig.home, "folder-half")
+    os.makedirs(d)
+
+    def write(text):
+        return subprocess.run(["sh", SCRIPT, "write", d, "shiftlog-x.json"], input=text, text=True,
+                              capture_output=True, timeout=10).stdout.strip()
+
+    whole = json.dumps({"orders": [_order("h1", "}", AT)], "scrapped": []}, indent=1) + "\n"
+    assert write(whole) == "S written"
+    for cut in (0, 1, len(whole) // 2, len(whole) - 3):
+        said = write(whole[:cut])
+        assert said == "E the text was cut short: not written", (cut, said)
+    with open(os.path.join(d, "shiftlog-x.json")) as f:
+        assert f.read() == whole
+    assert os.listdir(d) == ["shiftlog-x.json"], os.listdir(d)

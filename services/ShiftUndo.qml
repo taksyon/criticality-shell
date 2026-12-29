@@ -172,6 +172,10 @@ Scope {
     // ---- pictures and files no order has ----------------------------------
     // "shots/<name>" and "files/<id>/<name>"
     property var loose: []
+    // of those, the ones on an order another machine scrapped: kept while
+    // the shell runs, since Ctrl+Z over there brings the order back here, and
+    // they may be nowhere else
+    property var carried: []
     function namesOn(o: var): var {
         return [...(o?.shots ?? []).map(n => "shots/" + n), ...(o?.files ?? []).map(f => "files/" + f)];
     }
@@ -184,11 +188,15 @@ Scope {
             loose = [...new Set([...loose, ...list])];
         sweep();
     }
+    function keep(list: var): void {
+        carried = [...carried, ...list];
+        letGo(list);
+    }
     function sweep(): void {
         // (the log not read yet: nothing is known to be on no order)
         if (loose.length === 0 || !book.loaded)
             return;
-        const on = new Set(), held = new Set(), left = [];
+        const on = new Set(), held = new Set(carried), left = [];
         for (const o of book.orders)
             for (const n of namesOn(o))
                 on.add(n);

@@ -15,9 +15,11 @@ import Criticality
 // the merge comes out the same on each.
 //
 // It goes by itself: at the start, a moment after an order changes here,
-// and when a file in the folder changes (watched, never polled). Those runs
+// and when a file in the folder changes (watched, not polled). Those runs
 // are `quiet`: the SYNC key shows how the last one went, not that one is
-// under way. The key, and `shiftlog sync`, run it at once.
+// under way. The key, and `shiftlog sync`, run it at once. A run that did
+// not go is not tried again by itself until something is different, but for
+// a look every few minutes: the folder may be there by then.
 //
 // services/shiftlog-folder.sh reads and writes the files.
 Scope {
@@ -42,6 +44,8 @@ Scope {
     property string sent: ""
     property var seen: []
     property var seenNow: []
+    // what the last run that did not go was tried on: "" after one that did
+    property string tried: ""
     // of this run: orders came in; what the others' files say of themselves;
     // the ones that could not be read
     property bool moved: false
@@ -61,6 +65,7 @@ Scope {
             return "";
         }
         quiet = !byHand;
+        tried = state();
         if (!path.startsWith("/"))
             return end("refused", "shiftlog.syncFolder is not a full path: " + path);
         const no = book.unread() || (byHand ? book.refused() : book.unwritable());
@@ -110,10 +115,20 @@ Scope {
         }
         return out;
     }
-    // something to carry, either way: this machine's own file is left out
+    function theirs(list: var): string {
+        return JSON.stringify(list.filter(f => f[0] !== mine));
+    }
+    // something to carry, either way
     function due(): bool {
-        const theirs = list => JSON.stringify(list.filter(f => f[0] !== mine));
         return book.loaded && (text() !== sent || theirs(files()) !== theirs(seen));
+    }
+    // the folder, or this machine's file in it, taken away since
+    function lost(): bool {
+        return dir.status === "ready" ? mine !== "" && !files().some(f => f[0] === mine) : dir.status !== "reading";
+    }
+    // all a run goes by: the same again would go the same way
+    function state(): string {
+        return JSON.stringify([text(), dir.status, files()]);
     }
     // this machine's set as its file holds it
     function text(): string {
@@ -139,7 +154,7 @@ Scope {
         if (parts.pop() !== "end\n")
             return void end("failed", "the sync script's answer was cut short");
         mine = head.slice(2);
-        const sets = [], theirs = [], bad = [];
+        const sets = [], said = [], bad = [];
         let own = "";
         for (const p of parts.slice(1)) {
             const nl = p.indexOf("\n");
@@ -153,7 +168,7 @@ Scope {
             if (m[2] === mine)
                 own = body;
             else if (set)
-                theirs.push(m[2].slice(9, -5) + " as of " + Qt.formatDateTime(new Date(Number(m[1]) * 1000), "d MMM hh:mm"));
+                said.push(m[2].slice(9, -5) + " as of " + Qt.formatDateTime(new Date(Number(m[1]) * 1000), "d MMM hh:mm"));
             else
                 bad.push(m[2]);
             // (its own garbled is written again: the log here is the truth)
@@ -164,7 +179,7 @@ Scope {
         if (took.why !== "")
             return void end("refused", took.why);
         moved = took.moved;
-        others = theirs;
+        others = said;
         garbled = bad;
         const now = text();
         writer.text = now;
@@ -184,8 +199,12 @@ Scope {
         end("failed", line.startsWith("E ") ? line.slice(2) : "the sync script said nothing it should: " + (line || "no answer"));
     }
     function finish(written: bool): void {
-        sent = writer.text;
-        seen = seenNow;
+        // (of the folder the setting named then: another one has had nothing)
+        if (at === path) {
+            sent = writer.text;
+            seen = seenNow;
+        }
+        tried = "";
         // (changed here while it was being written)
         if (due())
             again = true;
@@ -202,6 +221,7 @@ Scope {
     onPathChanged: {
         sent = "";
         seen = [];
+        tried = "";
         stir();
     }
     Component.onCompleted: stir()
@@ -223,8 +243,18 @@ Scope {
 
         interval: 1000
         onTriggered: {
-            if (root.path !== "" && root.due())
+            if (root.path !== "" && (root.due() || root.book.loaded && root.lost()) && root.state() !== root.tried)
                 root.run(false);
+        }
+    }
+    // (only while the last run did not go)
+    Timer {
+        interval: 300000
+        repeat: true
+        running: root.path !== "" && root.tried !== "" && !root.busy
+        onTriggered: {
+            root.tried = "";
+            root.stir();
         }
     }
 
