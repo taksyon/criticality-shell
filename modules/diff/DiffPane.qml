@@ -161,99 +161,64 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
-
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: pane.model.status === "error" ? Colours.accent : pane.model.status === "working" ? Colours.hazard : Colours.ion
+            title: "CHANNEL CHECK"
+            line: {
+                const m = pane.model;
+                if (ChannelCheck.held !== "")
+                    return "REPOSITORY HELD: " + ChannelCheck.held;
+                if (m.status === "error")
+                    return m.error;
+                if (m.status === "working")
+                    return "READING THE CHANNELS…";
+                if (m.status === "same")
+                    return "CHANNELS AGREE  ·  " + m.rows + " LINES";
+                if (m.status === "ready")
+                    return ["+" + m.added + "  −" + m.removed, m.changeCount + (m.changeCount === 1 ? " CHANGE" : " CHANGES"), m.changeCount > 0 && pane.here >= 0 ? "AT " + (pane.here + 1) + " OF " + m.changeCount : ""].filter(s => s).join("  ·  ");
+                return "NO CHANNELS SET";
             }
-            Column {
-                x: Tokens.t(14)
-                width: buttons.x - x - Tokens.t(12)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
+            tone: pane.model.status === "error" ? Colours.accent : pane.model.status === "working" ? Colours.hazard : Colours.ion
+            ink: pane.model.status === "error" ? Colours.accent : pane.model.status === "same" ? Colours.uranium : Colours.ion
 
-                Txt {
-                    text: "CHANNEL CHECK"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    label: true
-                    font.pixelSize: Tokens.font.tiny
-                    color: pane.model.status === "error" ? Colours.accent : pane.model.status === "same" ? Colours.uranium : Colours.ion
-                    text: {
-                        const m = pane.model;
-                        if (ChannelCheck.held !== "")
-                            return "REPOSITORY HELD: " + ChannelCheck.held;
-                        if (m.status === "error")
-                            return m.error;
-                        if (m.status === "working")
-                            return "READING THE CHANNELS…";
-                        if (m.status === "same")
-                            return "CHANNELS AGREE  ·  " + m.rows + " LINES";
-                        if (m.status === "ready")
-                            return ["+" + m.added + "  −" + m.removed, m.changeCount + (m.changeCount === 1 ? " CHANGE" : " CHANGES"), m.changeCount > 0 && pane.here >= 0 ? "AT " + (pane.here + 1) + " OF " + m.changeCount : ""].filter(s => s).join("  ·  ");
-                        return "NO CHANNELS SET";
-                    }
+            Key {
+                width: Tokens.t(76)
+                height: Tokens.t(36)
+                text: "PREV"
+                enabled: pane.model.changeCount > 0
+                onClicked: pane.go(-1)
+            }
+            Key {
+                width: Tokens.t(76)
+                height: Tokens.t(36)
+                text: "NEXT"
+                enabled: pane.model.changeCount > 0
+                onClicked: pane.go(1)
+            }
+            Key {
+                width: Tokens.t(96)
+                height: Tokens.t(36)
+                text: "UNIFIED"
+                latch: true
+                led: true
+                lit: ChannelCheck.unified
+                lamp: Colours.ion
+                onClicked: {
+                    Sounds.play("tab");
+                    ChannelCheck.unified = !ChannelCheck.unified;
                 }
             }
-            Row {
-                id: buttons
-
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                Key {
-                    width: Tokens.t(76)
-                    height: Tokens.t(36)
-                    text: "PREV"
-                    enabled: pane.model.changeCount > 0
-                    onClicked: pane.go(-1)
-                }
-                Key {
-                    width: Tokens.t(76)
-                    height: Tokens.t(36)
-                    text: "NEXT"
-                    enabled: pane.model.changeCount > 0
-                    onClicked: pane.go(1)
-                }
-                Key {
-                    width: Tokens.t(96)
-                    height: Tokens.t(36)
-                    text: "UNIFIED"
-                    latch: true
-                    led: true
-                    lit: ChannelCheck.unified
-                    lamp: Colours.ion
-                    onClicked: {
-                        Sounds.play("tab");
-                        ChannelCheck.unified = !ChannelCheck.unified;
-                    }
-                }
-                Key {
-                    width: Tokens.t(96)
-                    height: Tokens.t(36)
-                    text: "RELOAD"
-                    led: true
-                    lit: pane.model.status === "working"
-                    lamp: Colours.hazard
-                    onClicked: {
-                        Sounds.play("tab");
-                        ChannelCheck.reload();
-                    }
+            Key {
+                width: Tokens.t(96)
+                height: Tokens.t(36)
+                text: "RELOAD"
+                led: true
+                lit: pane.model.status === "working"
+                lamp: Colours.hazard
+                onClicked: {
+                    Sounds.play("tab");
+                    ChannelCheck.reload();
                 }
             }
         }

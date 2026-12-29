@@ -73,41 +73,15 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "PENETRATIONS"
+            line: Hardware.error || (Hardware.groups.length === 0 ? "SURVEYING…" : [Hardware.groups.reduce((n, g) => n + g.cards.length, 0) + " PORTS AND DEVICES", Hardware.groups.reduce((n, g) => n + g.cards.filter(c => c.state === "live").length, 0) + " LIVE", "READ " + Hardware.readAt].join("  ·  "))
+            tone: Hardware.surveying ? Colours.hazard : Colours.ion
+            ink: Hardware.error ? Colours.hazard : Colours.ion
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Hardware.surveying ? Colours.hazard : Colours.ion
-            }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "PENETRATIONS"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: Hardware.error || (Hardware.groups.length === 0 ? "SURVEYING…" : [Hardware.groups.reduce((n, g) => n + g.cards.length, 0) + " PORTS AND DEVICES", Hardware.groups.reduce((n, g) => n + g.cards.filter(c => c.state === "live").length, 0) + " LIVE", "READ " + Hardware.readAt].join("  ·  "))
-                    label: true
-                    color: Hardware.error ? Colours.hazard : Colours.ion
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
             Key {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 width: Tokens.t(96)
                 height: Tokens.t(36)
                 text: "REFRESH"

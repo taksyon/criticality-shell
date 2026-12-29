@@ -64,50 +64,19 @@ Item {
         Keys.onEscapePressed: win.dismissed()
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "UNITS"
+            line: [Units.units.length + " UNITS", Units.failedCount > 0 ? Units.failedCount + " FAILED" : "NONE FAILED"].join("  ·  ")
+            tone: Units.failedCount > 0 ? Colours.accent : Colours.coolant
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Units.failedCount > 0 ? Colours.accent : Colours.coolant
-            }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "UNITS"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: [Units.units.length + " UNITS", Units.failedCount > 0 ? Units.failedCount + " FAILED" : "NONE FAILED"].join("  ·  ")
-                    label: true
-                    color: Units.failedCount > 0 ? Colours.accent : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                SetButton {
-                    glyph: "refresh"
-                    text: "READ AGAIN"
-                    onClicked: {
-                        Units.refresh();
-                        Units.readStatus();
-                    }
+            SetButton {
+                glyph: "refresh"
+                text: "READ AGAIN"
+                onClicked: {
+                    Units.refresh();
+                    Units.readStatus();
                 }
             }
         }

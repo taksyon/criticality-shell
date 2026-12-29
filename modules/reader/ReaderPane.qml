@@ -83,77 +83,39 @@ Item {
         Reader.pane = null
 
     // ---- header ------------------------------------------------------
-    Item {
+    WindowHeader {
         id: header
 
-        x: Tokens.t(20)
-        y: Tokens.t(16)
-        width: parent.width - Tokens.t(40)
-        height: Tokens.t(44)
+        title: root.name !== "" ? root.name : "DOCUMENT CONTROL"
+        line: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.refused !== "" ? "UNSAVED: SAVE OR REVERT BEFORE ANOTHER FILE" : Reader.warned ? "CHANGED ELSEWHERE: SAVE AGAIN WRITES OVER IT, REVERT TAKES IT" : Reader.overtaken ? "UNSAVED, AND THE FILE WAS CHANGED ELSEWHERE" : Reader.dirty ? "UNSAVED" : Reader.missing ? "NEW FILE" : "ON FILE"].join("  ·  ")
+        tone: root.lamp
+        status.objectName: "readerStatus"
 
-        Rectangle {
-            width: Tokens.t(4)
-            height: parent.height
-            color: root.lamp
+        SetButton {
+            objectName: "readerEdit"
+            enabled: Reader.path !== ""
+            glyph: Reader.editing ? "visibility" : "edit_note"
+            text: Reader.editing ? "READ" : "EDIT"
+            tip: "Ctrl+E"
+            onClicked: root.toggleEdit()
         }
-        Column {
-            x: Tokens.t(14)
-            width: keys.x - x - Tokens.t(12)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(3)
-
-            Txt {
-                width: parent.width
-                elide: Text.ElideRight
-                text: root.name !== "" ? root.name : "DOCUMENT CONTROL"
-                color: Colours.bright
-                font.pixelSize: Tokens.font.large
-                font.weight: Font.Bold
-                font.letterSpacing: Tokens.font.trackingWide
-            }
-            Txt {
-                objectName: "readerStatus"
-                width: parent.width
-                elide: Text.ElideRight
-                text: Reader.path === "" ? "NO FILE" : ["DOCUMENT CONTROL", Reader.editing ? "EDIT" : "READ", Reader.fault !== "" ? Reader.fault.toUpperCase() : Reader.refused !== "" ? "UNSAVED: SAVE OR REVERT BEFORE ANOTHER FILE" : Reader.warned ? "CHANGED ELSEWHERE: SAVE AGAIN WRITES OVER IT, REVERT TAKES IT" : Reader.overtaken ? "UNSAVED, AND THE FILE WAS CHANGED ELSEWHERE" : Reader.dirty ? "UNSAVED" : Reader.missing ? "NEW FILE" : "ON FILE"].join("  ·  ")
-                label: true
-                color: root.lamp
-                font.pixelSize: Tokens.font.tiny
-            }
+        SetButton {
+            objectName: "readerRevert"
+            enabled: Reader.dirty
+            glyph: "undo"
+            text: "REVERT"
+            tone: Colours.hazard
+            tip: "Drop what was typed: the file's own text again"
+            onClicked: root.revert()
         }
-        Row {
-            id: keys
-
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Tokens.t(8)
-
-            SetButton {
-                objectName: "readerEdit"
-                enabled: Reader.path !== ""
-                glyph: Reader.editing ? "visibility" : "edit_note"
-                text: Reader.editing ? "READ" : "EDIT"
-                tip: "Ctrl+E"
-                onClicked: root.toggleEdit()
-            }
-            SetButton {
-                objectName: "readerRevert"
-                enabled: Reader.dirty
-                glyph: "undo"
-                text: "REVERT"
-                tone: Colours.hazard
-                tip: "Drop what was typed: the file's own text again"
-                onClicked: root.revert()
-            }
-            SetButton {
-                objectName: "readerSave"
-                enabled: Reader.dirty
-                glyph: "save"
-                text: "SAVE"
-                tone: Colours.hazard
-                tip: "Ctrl+S"
-                onClicked: Reader.save()
-            }
+        SetButton {
+            objectName: "readerSave"
+            enabled: Reader.dirty
+            glyph: "save"
+            text: "SAVE"
+            tone: Colours.hazard
+            tip: "Ctrl+S"
+            onClicked: Reader.save()
         }
     }
 

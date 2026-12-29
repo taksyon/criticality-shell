@@ -152,78 +152,47 @@ Item {
         }
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "SPENT FUEL POOL"
+            line: Storage.scanning ? "SURVEYING " + Storage.scanningPath + "…" : pane.here ? [Storage.size(pane.here.total) + " IN " + Storage.path, pane.here.children.length + (pane.here.children.length === 1 ? " DIRECTORY" : " DIRECTORIES"), Storage.error].filter(s => !!s).join("  ·  ") : "PICK A POOL"
+            tone: Storage.scanning ? Colours.hazard : Colours.coolant
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Storage.scanning ? Colours.hazard : Colours.coolant
-            }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "SPENT FUEL POOL"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: Storage.scanning ? "SURVEYING " + Storage.scanningPath + "…" : pane.here ? [Storage.size(pane.here.total) + " IN " + Storage.path, pane.here.children.length + (pane.here.children.length === 1 ? " DIRECTORY" : " DIRECTORIES"), Storage.error].filter(s => !!s).join("  ·  ") : "PICK A POOL"
-                    label: true
-                    color: Storage.scanning ? Colours.hazard : Colours.coolant
-                    font.pixelSize: Tokens.font.tiny
+            Key {
+                width: Tokens.t(64)
+                height: Tokens.t(36)
+                text: "UP"
+                enabled: !!Storage.path && Storage.path !== Storage.mount
+                onClicked: {
+                    Sounds.play("tab");
+                    Storage.up();
                 }
             }
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                Key {
-                    width: Tokens.t(64)
-                    height: Tokens.t(36)
-                    text: "UP"
-                    enabled: !!Storage.path && Storage.path !== Storage.mount
-                    onClicked: {
-                        Sounds.play("tab");
-                        Storage.up();
-                    }
+            Key {
+                width: Tokens.t(84)
+                height: Tokens.t(36)
+                text: Storage.scanning ? "STOP" : "RESCAN"
+                lit: Storage.scanning
+                led: true
+                lamp: Colours.hazard
+                enabled: !!Storage.path
+                onClicked: {
+                    Sounds.play("tab");
+                    if (Storage.scanning)
+                        Storage.cancel();
+                    else
+                        Storage.rescan();
                 }
-                Key {
-                    width: Tokens.t(84)
-                    height: Tokens.t(36)
-                    text: Storage.scanning ? "STOP" : "RESCAN"
-                    lit: Storage.scanning
-                    led: true
-                    lamp: Colours.hazard
-                    enabled: !!Storage.path
-                    onClicked: {
-                        Sounds.play("tab");
-                        if (Storage.scanning)
-                            Storage.cancel();
-                        else
-                            Storage.rescan();
-                    }
-                }
-                Key {
-                    width: Tokens.t(72)
-                    height: Tokens.t(36)
-                    text: "OPEN"
-                    enabled: !!Storage.path
-                    onClicked: {
-                        Sounds.play("tab");
-                        Storage.openInFiles(pane.hovered?.path ?? Storage.path);
-                    }
+            }
+            Key {
+                width: Tokens.t(72)
+                height: Tokens.t(36)
+                text: "OPEN"
+                enabled: !!Storage.path
+                onClicked: {
+                    Sounds.play("tab");
+                    Storage.openInFiles(pane.hovered?.path ?? Storage.path);
                 }
             }
         }

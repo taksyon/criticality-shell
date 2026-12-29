@@ -102,68 +102,39 @@ Item {
         Keys.onEscapePressed: win.dismissed()
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            title: "BLUETOOTH SETTINGS"
+            line: !win.adapter ? "NO ADAPTER" : !win.adapter.enabled ? "POWERED DOWN" : win.devices.filter(d => d.connected).length + " CONNECTED  ·  " + win.devices.filter(d => d.paired).length + " PAIRED" + (win.adapter.discovering ? "  ·  SCANNING…" : "")
+            tone: win.adapter?.enabled ? Colours.blue : Colours.surface2
+            ink: win.adapter?.enabled ? Colours.blue : Colours.engraving
+            spacing: Tokens.t(14)
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: win.adapter?.enabled ? Colours.blue : Colours.surface2
-            }
-            Column {
-                x: Tokens.t(14)
+            SetSwitch {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "BLUETOOTH SETTINGS"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    text: !win.adapter ? "NO ADAPTER" : !win.adapter.enabled ? "POWERED DOWN" : win.devices.filter(d => d.connected).length + " CONNECTED  ·  " + win.devices.filter(d => d.paired).length + " PAIRED" + (win.adapter.discovering ? "  ·  SCANNING…" : "")
-                    label: true
-                    color: win.adapter?.enabled ? Colours.blue : Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
+                visible: !!win.adapter?.enabled
+                text: "SCAN"
+                tone: Colours.blue
+                checked: !!win.adapter?.discovering
+                onToggled: {
+                    win.scanned = true;
+                    win.adapter.discovering = checked;
                 }
             }
-            Row {
-                anchors.right: parent.right
+            SetCheck {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(14)
-
-                SetSwitch {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !!win.adapter?.enabled
-                    text: "SCAN"
-                    tone: Colours.blue
-                    checked: !!win.adapter?.discovering
-                    onToggled: {
-                        win.scanned = true;
-                        win.adapter.discovering = checked;
-                    }
-                }
-                SetCheck {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Unnamed devices"
-                    checked: win.showUnnamed
-                    onToggled: win.showUnnamed = checked
-                }
-                SetButton {
-                    visible: Radios.blueman
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "SEND FILES"
-                    glyph: "send"
-                    enabled: !!win.adapter?.enabled
-                    onClicked: Radios.open("sendto")
-                }
+                text: "Unnamed devices"
+                checked: win.showUnnamed
+                onToggled: win.showUnnamed = checked
+            }
+            SetButton {
+                visible: Radios.blueman
+                anchors.verticalCenter: parent.verticalCenter
+                text: "SEND FILES"
+                glyph: "send"
+                enabled: !!win.adapter?.enabled
+                onClicked: Radios.open("sendto")
             }
         }
 

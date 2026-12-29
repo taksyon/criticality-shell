@@ -204,59 +204,30 @@ Item {
         Keys.onReturnPressed: Displays.keep()
 
         // ---- header ------------------------------------------------------
-        Item {
+        WindowHeader {
             id: header
 
-            x: Tokens.t(20)
-            y: Tokens.t(16)
-            width: parent.width - Tokens.t(40)
-            height: Tokens.t(44)
+            readonly property int kept: Displays.monitors.filter(m => !!Displays.saved[Displays.keyOf(m)]).length
 
-            Rectangle {
-                width: Tokens.t(4)
-                height: parent.height
-                color: Displays.confirming ? Colours.hazard : Colours.coolant
+            title: "DISPLAYS"
+            line: !Displays.available ? "NEEDS HYPRLAND WITH A LUA CONFIG" : [Displays.monitors.length + (Displays.monitors.length === 1 ? " SCREEN" : " SCREENS"), win.onCount + " ON", kept > 0 ? kept + " KEPT HERE" : "AS THE CONFIG HAS THEM"].join("  ·  ")
+            tone: Displays.confirming ? Colours.hazard : Colours.coolant
+            ink: Displays.available ? Colours.coolant : Colours.accent
+
+            SetButton {
+                text: "FORGET KEPT"
+                glyph: "restart_alt"
+                tone: Colours.hazard
+                tip: "Forget the layouts kept here and reload Hyprland's config, which has its own monitor rules"
+                enabled: Object.keys(Displays.saved).length > 0 && !Displays.confirming
+                onClicked: Displays.reset()
             }
-            Column {
-                x: Tokens.t(14)
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(3)
-
-                Txt {
-                    text: "DISPLAYS"
-                    color: Colours.bright
-                    font.pixelSize: Tokens.font.large
-                    font.weight: Font.Bold
-                    font.letterSpacing: Tokens.font.trackingWide
-                }
-                Txt {
-                    readonly property int kept: Displays.monitors.filter(m => !!Displays.saved[Displays.keyOf(m)]).length
-                    text: !Displays.available ? "NEEDS HYPRLAND WITH A LUA CONFIG" : [Displays.monitors.length + (Displays.monitors.length === 1 ? " SCREEN" : " SCREENS"), win.onCount + " ON", kept > 0 ? kept + " KEPT HERE" : "AS THE CONFIG HAS THEM"].join("  ·  ")
-                    label: true
-                    color: Displays.available ? Colours.coolant : Colours.accent
-                    font.pixelSize: Tokens.font.tiny
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Tokens.t(8)
-
-                SetButton {
-                    text: "FORGET KEPT"
-                    glyph: "restart_alt"
-                    tone: Colours.hazard
-                    tip: "Forget the layouts kept here and reload Hyprland's config, which has its own monitor rules"
-                    enabled: Object.keys(Displays.saved).length > 0 && !Displays.confirming
-                    onClicked: Displays.reset()
-                }
-                SetButton {
-                    glyph: "refresh"
-                    text: "READ AGAIN"
-                    onClicked: {
-                        Displays.refresh();
-                        Displays.probeDdc();
-                    }
+            SetButton {
+                glyph: "refresh"
+                text: "READ AGAIN"
+                onClicked: {
+                    Displays.refresh();
+                    Displays.probeDdc();
                 }
             }
         }
