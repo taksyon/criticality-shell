@@ -497,7 +497,15 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool 
                 which << known + i;
             }
         }
-        const QList<FaceSpot> onFaces = desk ? faceSpotsFromFirmware(usb) : QList<FaceSpot>();
+        // (one word for every port of the machine is a form left as it came,
+        // and is no truer once the others are drawn or off the map)
+        QList<Place> all;
+        for (const Half &h : s.halves) {
+            if (h.place.there)
+                all << h.place;
+        }
+        const bool unfilled = all.size() >= 3 && std::all_of(all.cbegin(), all.cend(), [&](const Place &p) { return p == all.first(); });
+        const QList<FaceSpot> onFaces = desk && !unfilled ? faceSpotsFromFirmware(usb) : QList<FaceSpot>();
         for (qsizetype i = 0; i < onFaces.size(); ++i) {
             if (!onFaces.at(i).good)
                 continue;

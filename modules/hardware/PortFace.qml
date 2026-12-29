@@ -50,13 +50,17 @@ Item {
     readonly property int groups: new Set(shown.map(p => p.module)).size
 
     // ---- the lengths -----------------------------------------------------
-    readonly property real labelWide: labels ? Math.max(Tokens.t(112), Math.min(Tokens.t(210), width * 0.28)) : 0
+    // (a face with no port keeps no room for names, and is drawn as big)
+    readonly property real labelWide: labels && shown.length > 0 ? Math.max(Tokens.t(112), Math.min(Tokens.t(210), width * 0.3)) : 0
     readonly property real labelHigh: Tokens.t(38)
     readonly property real gap: Tokens.t(4)
     readonly property real reach: labels ? Tokens.t(20) : Tokens.t(6)
     readonly property real heading: groups > 1 ? Tokens.t(16) : 0
-    // the least height at which every label can be read
-    readonly property real leastHeight: top.height + Tokens.t(10) + Math.max(Tokens.t(240), labels ? Ports.map.leaderHeight(shown.length, groups, Tokens.t(21), gap, heading) : 0)
+    // the least height at which every label can be read, with what is in the
+    // port under its name. In the round it is the numbers that count, and
+    // the drawing has to be seen whole from behind the machine: there the
+    // name alone will do.
+    readonly property real leastHeight: top.height + Tokens.t(10) + Math.max(Tokens.t(240), labels ? Ports.map.leaderHeight(shown.length, groups, Tokens.t(numbers ? 21 : 34), gap, heading) : 0)
 
     // the piece of the face that is drawn: all of it, or a part and a rim
     readonly property size mm: Ports.map.faceSize(face, view)
@@ -236,13 +240,20 @@ Item {
                 }
                 Txt {
                     readonly property bool upright: slab.height > slab.width * 1.6
+                    readonly property real deep: Math.min(slab.width, slab.height)
+                    readonly property bool two: deep >= Tokens.font.tiny * 2.6
 
                     anchors.centerIn: parent
                     width: (upright ? slab.height : slab.width) - Tokens.t(6)
                     rotation: upright ? 90 : 0
-                    visible: slab.part.kind !== "chassis" && (slab.bare || root.edits === "parts") && implicitHeight <= Math.min(slab.width, slab.height) + 2
+                    visible: slab.part.kind !== "chassis" && (slab.bare || root.edits === "parts") && implicitHeight <= deep + 2
                     text: (slab.part.name ?? "") + (slab.part.state === "gone" ? " (gone)" : slab.part.state === "swapped" ? " (another is here)" : slab.part.state === "new" ? " (new)" : "")
                     horizontalAlignment: Text.AlignHCenter
+                    // (over two lines where they fit, else a little smaller)
+                    wrapMode: two ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: two ? 2 : 1
+                    fontSizeMode: two ? Text.FixedSize : Text.HorizontalFit
+                    minimumPixelSize: Math.round(Tokens.font.tiny * 0.8)
                     elide: Text.ElideRight
                     color: slab.wants ? Colours.hazard : slab.picked ? Colours.bright : Colours.label
                     font.pixelSize: Tokens.font.tiny
@@ -326,7 +337,7 @@ Item {
                     id: tag
 
                     readonly property bool tall: height >= Tokens.t(33)
-                    readonly property string doing: port.row.connected ? port.row.deviceName : port.row.linked === false ? "Not linked yet" : port.row.heard || (port.row.mapped ? "Empty" : "No live state")
+                    readonly property string doing: port.row.connected ? port.row.deviceName : port.row.linked === false && !Ports.mute(port.row.type) ? "Not linked yet" : port.row.heard || (port.row.mapped ? "Empty" : "No live state")
 
                     objectName: "deskLabel"
                     visible: port.lead !== null
@@ -369,7 +380,7 @@ Item {
 
                         Txt {
                             width: parent.width
-                            text: (port.sure ? "" : "≈ ") + (port.row.label ?? "") + (tag.tall || !port.row.connected ? "" : "  ·  " + tag.doing)
+                            text: (port.sure ? "" : "≈ ") + (port.row.label ?? "")
                             elide: Text.ElideRight
                             color: port.lit ? Colours.bright : port.row.connected && !tag.tall ? Colours.coolant : Colours.text
                             font.pixelSize: tag.tall ? Tokens.font.small : Tokens.font.tiny

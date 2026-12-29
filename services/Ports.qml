@@ -247,6 +247,10 @@ Singleton {
             "sd": "Any SD card",
             "power": "The charger"
         })
+    // what no program is told of: it has no live state, plugged in or not
+    function mute(type: string): bool {
+        return ["power", "optical", "ps2", "serial"].includes(type);
+    }
     function typeOf(v: string): var {
         return (map.laptop ? types : deskTypes).find(t => t.v === v) ?? types[types.length - 1];
     }

@@ -437,7 +437,7 @@ Item {
                             }
                         }
                         Named {
-                            name: !root.portNow ? "Press a port of the drawing" : root.portNow.linked ? "Linked" + (root.portNow.connected ? ": " + root.portNow.deviceName : "") : "Not linked yet"
+                            name: !root.portNow ? "Press a port of the drawing" : root.portNow.linked ? "Linked" + (root.portNow.connected ? ": " + root.portNow.deviceName : "") : Ports.mute(root.portNow.type) ? "It has no live state" : "Not linked yet"
 
                             Row {
                                 spacing: Tokens.t(6)
@@ -489,7 +489,9 @@ Item {
                             onClicked: root.wizard.trace()
                         }
                         SetButton {
-                            visible: root.wizard.tracing === ""
+                            // (a screen, a cable or a jack is never on a
+                            // socket of the board)
+                            visible: root.wizard.tracing === "" && !root.thing?.screen && !/^(net|jack)-/.test(root.thing?.key ?? "")
                             glyph: "visibility_off"
                             text: "It is inside the machine"
                             tip: root.thing?.hub ? "A hub on the board: what is plugged into it still counts" : "On a socket of the board, as lights and pumps are: it is left off the map"

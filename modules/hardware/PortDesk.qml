@@ -39,6 +39,14 @@ Item {
     readonly property bool paired: wide && zoom === "" && (face === "back" || face === "front")
     readonly property var zoomed: modules.find(m => m.id === zoom) ?? null
     readonly property var faces: zoomed ? [zoomed.face] : paired ? ["back", "front"] : [face]
+    // side by side, the one without a port leaves its labels' room to the
+    // other: the names of what is plugged in are long
+    readonly property real backs: {
+        if (!paired || !labels)
+            return 0.5;
+        const back = ports.some(p => p.side === "back"), front = ports.some(p => p.side === "front");
+        return back === front ? 0.5 : back ? 0.7 : 0.3;
+    }
     readonly property var used: Ports.faces.filter(f => f.v === "back" || f.v === "front" || ports.some(p => p.side === f.v) || modules.some(m => m.face === f.v))
     function words(face: string, name: string): string {
         const live = ports.filter(p => p.side === face && p.connected).length;
@@ -130,9 +138,11 @@ Item {
             required property int index
 
             objectName: "portFace"
-            x: index * (width + Tokens.t(14))
+            readonly property real share: root.faces.length === 1 ? 1 : index === 0 ? root.backs : 1 - root.backs
+
+            x: index * (root.width - width)
             y: bar.height + Tokens.t(8)
-            width: (root.width - (root.faces.length - 1) * Tokens.t(14)) / root.faces.length
+            width: (root.width - (root.faces.length - 1) * Tokens.t(14)) * share
             height: root.height - y
             view: root.view
             face: root.faces[index] ?? "back"

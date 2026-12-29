@@ -720,6 +720,13 @@ def check_the_wizard_on_a_tower_from_a_shop(rig):
         assert {t["connector"] for t in things.values() if t["screen"]} == {"DP-2", "DP-3"} and {"Rig Screen on DP-2", "Rig Screen on DP-3"} < set(things), things
         _w(rig, "notInside('%s')" % inside["Rig Lights"])
         assert "Rig Lights" in {t["name"] for t in _at(rig, "things")}
+        # (a screen or a cable is on no socket of the board)
+        rig.ipc("hardware", "open")
+        rig.wait_for(lambda: rig.spot("text", "What is plugged in", top=PANE) or rig.spot("text", "3  What is plugged in", top=PANE), 10, what="the wizard on show")
+        for name, offered in (("Rig Screen on DP-2", False), ("Cable (eno1)", False), ("Pump One", True)):
+            _w(rig, "ask('%s')" % things[name]["key"])
+            rig.settle(0.2)
+            assert bool(rig.spot("text", "It is inside the machine", top=PANE)) is offered, name
         for name, port in (("Rig Screen on DP-2", "DisplayPort"), ("Rig Screen on DP-3", "DisplayPort 3"), ("Receiver One", "USB-A"), ("Receiver Two", "USB-A 2")):
             _w(rig, "ask('%s')" % things[name]["key"])
             _w(rig, "answer(%d)" % keys[port])
@@ -743,6 +750,21 @@ def check_the_wizard_on_a_tower_from_a_shop(rig):
             assert not {"Rig Lights", "Pump One", "Pump Two"} & {p["deviceName"] for p in got.all}, got.all
         ids = [i for p in got.all if p["placed"] for i in [p["id"]]]
         assert len(ids) == len(set(ids)) == 14, ids
+        # with all but one drawn or off the map, the board's one word for
+        # every port is no truer of the last
+        _w(rig, "begin()")
+        _w(rig, "go('draw')")
+        _draw(rig, "board", ["usb-a"])
+        keys = {p["label"]: p["key"] for p in _at(rig, "placed") if p["type"] == "usb-a" and not p["linked"]}
+        assert len(keys) == 3, keys
+        _w(rig, "go('occupied')")
+        for name, key in zip(("Wireless Headset", "Sound Box", "USB3.1 Hub"), keys.values()):
+            _w(rig, "ask('%s')" % {t["name"]: t["key"] for t in _at(rig, "things")}[name])
+            _w(rig, "answer(%d)" % key)
+            assert _at(rig, "error") == "", (name, _at(rig, "error"))
+        assert _w(rig, "save()") is True, _at(rig, "error")
+        left = [p for p in m.read().all if not p["calibrated"]]
+        assert len(left) == 1 and left[0]["side"] == "", left
     finally:
         _back(rig)
 
@@ -1097,14 +1119,18 @@ def check_what_a_full_desktop_looks_like(rig):
         sheet = "root.find(%s, 'objectName', 'portFace')" % shown
         assert rig.probe(shown + ".faces") == ["back", "front"]
         assert rig.probe(sheet + ".lines.every(l => l.high >= Tokens.t(20))") is True
+        # (nothing of a label is cut, and what has no live state says so)
+        cut = "(top => { const out = []; (function walk(i) { if (i.visible === false) return; if (i.truncated === true) out.push(i.text); for (const c of i.children) walk(c); })(top); return out; })(%s)" % shown
+        assert rig.probe(cut) == [], rig.probe(cut)
         rig.shot("desk-full-wide")
         rig.swaymsg('[title="^Penetrations$"] floating enable, resize set 1180 900, move position 80 60')
         rig.wait_probe(shown + ".wide", False, 10)
+        tall = sheet + ".lines.every(l => l.high >= Tokens.t(33))"
         for face, n in (("back", 20), ("front", 6)):
             rig.probe("(() => { %s.face = '%s'; return true; })()" % (shown, face))
             rig.settle(0.3)
             assert rig.probe(shown + ".faces") == [face] and rig.probe(sheet + ".shown.length") == n
-            assert rig.probe(sheet + ".lines.every(l => l.high >= Tokens.t(20))") is True
+            assert rig.probe(tall) is True and rig.probe(cut) == [], (face, rig.probe(cut))
             rig.shot("desk-full-" + face)
         assert rig.spot("text", "Front  ·  1 in use", top=PANE), "the front's tab doesn't say what is in use"
         rig.probe("(() => { %s.zoom = 'board'; return true; })()" % shown)

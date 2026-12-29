@@ -2258,31 +2258,48 @@ follows the kind of case the firmware names until you pick one
 CASE, over the drawing, shows one part alone, bigger.
 
 The layout is kept by part: the motherboard, each card, the panels of the
-case, the supply. A card that is taken out is flagged and its ports leave the
-map, with their places kept for when it is back; a new one is flagged until
-its ports are drawn; the rest stays as it was. INTERNAL (HIDE) on a port
-takes a socket inside the case off the map.
+case, the supply. What is plugged into a port is named under the port's own
+name (a small window scrolls rather than cut them off), and a kind that no
+program is told of (PS/2, serial, optical, the mains) says NO LIVE STATE. A
+card that is taken out is flagged and its ports leave the map, with their
+places kept for when it is back; a new one is flagged until its ports are
+drawn; the rest stays as it was. INTERNAL (HIDE) on a port takes a socket
+inside the case off the map.
 
 **CALIBRATE** never asks for everything to be unplugged. Its steps are tabs,
 so any can be gone back to:
 
-1. *The case.* Drag the parts to where they are, add a front or top panel,
-   put the supply at the other end. A phone photo of the back helps. What is
-   a card and what is on the board is a guess, and a key puts it right.
+1. *The case.* Drag the parts to where they are, add a front or top panel, put
+   the supply at the other end. Sockets at the front or on top need a panel of
+   their own, and the sound chip's front jacks go to it. A phone photo of the
+   back helps. What is a card and what is on the board is a guess, and a key
+   puts it right.
 2. *Its ports.* Pick a kind and press where each is on the part. DRAW THE
    NAMED ONES puts in the network, sound and screen sockets the kernel lists.
 3. *What is plugged in.* For each thing, press the port it is in. UNPLUG IT
-   AND SEE is offered only where that is safe: never for the only keyboard or
-   mouse, a screen, or a drive that is mounted or holds swap, and it says why.
+   AND SEE is offered only where that is safe, and where it is not it says
+   why: never for a screen, a drive that is mounted, holds swap or is part of
+   a mounted volume, the network the machine is on, a USB-C port that may
+   power it, or what may be the only keyboard or mouse (a receiver counts as
+   one, and so does the adapter a Bluetooth one is on). Two screens of one
+   model are told apart by their connector, and the one asked about has the
+   connector's name at its top. The last port of a kind on a card is worked
+   out. IT IS INSIDE THE MACHINE is for lights and pumps on the board's own
+   sockets; what is soldered on is taken for that unasked, and IT HAS A PORT
+   in the list takes it back.
 4. *The empty ports.* START, go behind the machine, and put a stick into each
    port by its number. One sound says it was found and the next is due,
    another that it was wrong or done before, a third (every 20 seconds) that
    it is still waiting; the keys play them first. The screen shows the last
-   thing heard in large letters, and stays on. In and out of one port twice
-   within five seconds leaves out the next. Back at the screen, what was heard
-   is beside the numbers: drag it to the right port if one was passed over.
-5. *Save.* Only this writes the layout. Cancelled or cut off before, what you
-   did is kept as a draft and offered the next time.
+   thing heard in large letters, and stays on. Two things at once are not
+   guessed at: it asks for what you just put in to be taken out. In and out of
+   one port twice within five seconds leaves out the next. Back at the screen,
+   what was heard is beside the numbers: drag it to the right port if one was
+   passed over.
+5. *Save.* Ports the kernel has and nobody drew are most often sockets inside
+   the case: LEAVE THEM OFF THE MAP hides those with nothing in them. Only
+   SAVE writes the layout. Cancelled or cut off before, what you did is kept
+   as a draft and offered the next time.
 
 The file is `$XDG_CONFIG_HOME/criticality/ports/desktop/<machine>.json` (the
 draft is under `drafts/` there); a layout an older shell made for the machine
