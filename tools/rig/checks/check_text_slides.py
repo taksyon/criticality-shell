@@ -6,7 +6,8 @@ that opens over text standing still (the house rule in CLAUDE.md)."""
 import json
 import os
 
-RIG = {"group": "text_slides"}
+RIG = {"group": "text_slides",
+       "sway_config": ['for_window [title="^Shell settings$"] floating enable, border none', "floating_maximum_size -1 x -1"]}
 
 SLOW = 4
 
@@ -87,6 +88,8 @@ def check_the_header_menus_slide_out_of_their_key(rig):
         rig.wait_probe("%s.x" % sled, 0, 6)
         rig.wait_probe("%s.width > 40 && %s.width === %s.held" % (slot, slot, slot), True, 6)
         _slid(rig, "the menus out")
+        # (this header's run has no rebound)
+        assert max(w for w, _ in rig.probe("root.made")) <= rig.probe("%s.held" % slot) + 0.01, "the menus shot past their place"
         rig.probe("(root.made.length = 0, true)")
         rig.probe(key + ".clicked()")
         rig.wait_probe("%s.width" % slot, 0, 6)
@@ -95,6 +98,66 @@ def check_the_header_menus_slide_out_of_their_key(rig):
         rig.write_config({"appearance": {"animationSpeed": 1}})
         rig.probe("(root.made = [], true)")
         rig.ipc("files", "close")
+
+
+def check_the_settings_header_slides_from_both_sides(rig):
+    """The settings window's menus come out of the key at the left and its
+    search out of the one at the right, each with the edge that opens. In a
+    window too narrow for both, the menus go back into their key as the
+    search comes, though the room they had is no longer theirs."""
+    top = "(Object.values(Zoom.open).find(w => w.title === 'Shell settings')?.zoomStage ?? null)"
+    desk = "Zoom.open['settings'].shows"
+
+    def watch(slot, key, value):
+        """Each step of a slide: its width, and where a word in it is."""
+        rig.probe("""(() => { const s = root.find(%s, 'objectName', '%s'), w = root.find(s, '%s', '%s'), seen = root.made = [];
+ s.widthChanged.connect(() => seen.push([s.width, w.mapToItem(s, 0, 0).x])); root.made.slot = s; return true; })()""" % (top, slot, key, value))
+        return rig.probe("root.made.slot.width")
+
+    def slid(what, full, stands):
+        # (aside: the servo's rebound, past its place and past the key, and
+        # the first px, where a row just come into sight is not laid out)
+        steps = [s for s in rig.probe("root.made") if 8 < s[0] <= full]
+        assert len(steps) > 6 and max(w for w, _ in steps) - min(w for w, _ in steps) > 100, (what, steps)
+        gaps = [x if stands else w - x for w, x in steps]
+        assert max(gaps) - min(gaps) < 3, "%s: the words do not go with the edge: %r" % (what, steps)
+
+    rig.write_config({"appearance": {"animationSpeed": SLOW}})
+    rig.wait_probe("Config.appearance.animationSpeed", SLOW)
+    try:
+        for width in (1300, 620):
+            rig.probe("(k => { k.openW = %d; k.openH = 700; return true; })(Windows.keeper('settings'))" % width)
+            rig.ipc("settings", "section", "appearance")
+            rig.wait_probe(top + " !== null", True, 15)
+            rig.settle(0.8)
+            for flag, slot, key, value, stands in (("menuOut", "settingsMenus", "text", "File", False),
+                                                   ("findOut", "settingsFinder", "objectName", "settingsSearch", True)):
+                rig.probe("(%s.%s = true)" % (desk, flag))
+                rig.wait_probe("(s => !!s && s.goal > 100 && s.width === s.goal)(root.find(%s, 'objectName', '%s'))" % (top, slot), True, 8)
+                full = watch(slot, key, value)
+                rig.probe("(%s.%s = false, true)" % (desk, flag))
+                rig.wait_probe("root.made.slot.width", 0, 8)
+                slid(slot + " in", full, stands)
+                rig.probe("(root.made.length = 0, %s.%s = true)" % (desk, flag))
+                rig.wait_probe("root.made.slot.width", full, 8)
+                slid(slot + " out", full, stands)
+                rig.probe("(%s.%s = false, true)" % (desk, flag))
+                rig.wait_probe("root.made.slot.width", 0, 8)
+            if width == 620:
+                rig.probe("(%s.menuOut = true)" % desk)
+                rig.wait_probe("(s => !!s && s.goal > 100 && s.width === s.goal)(root.find(%s, 'objectName', 'settingsMenus'))" % top, True, 8)
+                full = watch("settingsMenus", "text", "File")
+                rig.probe("(%s.find(), true)" % desk)
+                rig.wait_probe("root.made.slot.width", 0, 8)
+                assert rig.probe(desk + ".menuOut") is False, "there is room for both"
+                slid("the menus giving way to the search", full, False)
+            rig.probe("(root.made = [], true)")
+            rig.ipc("settings", "close")
+            rig.wait_probe(top + " === null", True, 10)
+    finally:
+        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.probe("(root.made = [], true)")
+        rig.ipc("settings", "close")
 
 
 def check_a_fold_row_slides_open(rig):

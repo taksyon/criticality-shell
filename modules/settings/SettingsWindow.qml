@@ -616,28 +616,21 @@ AppWindow {
                             text: "Menus and tools"
                         }
                     }
-                    Item {
+                    SlideOut {
                         id: slot
 
                         objectName: "settingsMenus"
                         readonly property real room: header.between - (finder.goal > 0 ? finder.goal + header.gap : 0)
-                        readonly property real goal: desk.menuOut ? Math.max(0, Math.min(options.implicitWidth, room)) : 0
 
                         x: menuKey.width + header.gap
-                        width: goal
                         height: header.height
-                        clip: true
-                        visible: goal > 0 || width > 0
-
-                        Behavior on width {
-                            enabled: win.backingWindowVisible
-                            Anim {}
-                        }
+                        out: desk.menuOut
+                        full: Math.min(options.implicitWidth, room)
+                        slides: win.backingWindowVisible
 
                         Row {
                             id: options
 
-                            x: Math.min(0, slot.width - Math.min(options.implicitWidth, slot.room))
                             anchors.verticalCenter: parent.verticalCenter
 
                             SetMenuBar {
@@ -832,29 +825,19 @@ AppWindow {
                         }
                     }
 
-                    Item {
+                    SlideOut {
                         id: finder
 
                         objectName: "settingsFinder"
-                        // (menus out and no room for both: it waits behind its
-                        // key, with what was typed)
-                        readonly property real goal: !desk.findOut || (desk.menuOut && !header.roomy) ? 0 : Math.max(0, Math.min(Tokens.t(280), header.between - (desk.menuOut ? menuBar.implicitWidth + header.gap : 0)))
-                        // (as wide going in as it was out)
-                        property real held: goal
-                        onGoalChanged: if (goal > 0)
-                            held = goal
-
                         anchors.right: findKey.left
                         anchors.rightMargin: header.gap
-                        width: goal
                         height: header.height
-                        clip: true
-                        visible: goal > 0 || width > 0
-
-                        Behavior on width {
-                            enabled: win.backingWindowVisible
-                            Anim {}
-                        }
+                        leftward: true
+                        // (menus out and no room for both: it waits behind its
+                        // key, with what was typed)
+                        out: desk.findOut && (!desk.menuOut || header.roomy)
+                        full: Math.min(Tokens.t(280), header.between - (desk.menuOut ? menuBar.implicitWidth + header.gap : 0))
+                        slides: win.backingWindowVisible
 
                         SetField {
                             id: search
