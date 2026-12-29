@@ -20,10 +20,12 @@
 #include <QRandomGenerator>
 #include <QThreadPool>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <fcntl.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -36,10 +38,9 @@ QThreadPool *shotPool()
 {
     static QThreadPool *p = [] {
         auto *made = new QThreadPool(qApp);
-        // one at a time, and behind everything else the machine does: a
-        // first run may have a few years of pictures before it
+        // one at a time: a first run may have a few years of pictures
+        // before it (and it steps back for the rest: stepBack())
         made->setMaxThreadCount(1);
-        made->setThreadPriority(QThread::LowPriority);
         made->setExpiryTimeout(10000);
         QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, [made] {
             made->clear();
@@ -48,6 +49,13 @@ QThreadPool *shotPool()
         return made;
     }();
     return p;
+}
+
+// The thread it is called on behind everything else the machine does. (Of a
+// QThread's own priorities Linux takes no notice.)
+void stepBack()
+{
+    ::setpriority(PRIO_PROCESS, id_t(::gettid()), 15);
 }
 
 // (never through a link, and never a pipe: whatever opens one hangs)
@@ -101,14 +109,12 @@ bool syncPath(const QString &path, int flags)
 
 // ---- WebP -------------------------------------------------------------------
 
-QImage decoded(const QByteArray &bytes, QByteArray *format = nullptr)
+QImage decoded(const QByteArray &bytes)
 {
     QBuffer b;
     b.setData(bytes);
     b.open(QIODevice::ReadOnly);
     QImageReader reader(&b);
-    if (format)
-        *format = reader.format();
     // (a photograph taken on its side)
     reader.setAutoTransform(true);
     return reader.read();
@@ -149,13 +155,35 @@ bool samePicture(const QImage &a, const QImage &b, bool near)
     return off <= quint64(x.width()) * quint64(x.height()) * 4 * 12;
 }
 
+// what the picture is, by its first bytes
+QByteArray formatOf(const QByteArray &bytes)
+{
+    QBuffer b;
+    b.setData(bytes);
+    b.open(QIODevice::ReadOnly);
+    return QImageReader(&b).format();
+}
+
+// more than the 8 bits a colour that a WebP has room for
+bool isDeep(const QImage &image)
+{
+    return image.format() == QImage::Format_Grayscale16 || image.pixelFormat().redSize() > 8;
+}
+
 // a picture's bytes as WebP, proven to hold it; empty when they are better
 // left as they are
 QByteArray asWebp(const QByteArray &bytes)
 {
-    QByteArray format;
-    QImage image = decoded(bytes, &format);
-    if (image.isNull() || format == "gif" || format == "webp")
+    // (asked before it is decoded: with no shared folder every start comes
+    // by all the WebPs there are)
+    const QByteArray format = formatOf(bytes);
+    if (format.isEmpty() || format == "gif" || format == "webp")
+        return {};
+    // (an animated PNG, of which only the first picture would be left)
+    if (format == "png" && bytes.first(std::max<qsizetype>(bytes.indexOf("IDAT"), 0)).contains("acTL"))
+        return {};
+    QImage image = decoded(bytes);
+    if (image.isNull() || isDeep(image))
         return {};
     // (a profile that says nothing is a few hundred bytes in each file)
     if (image.colorSpace() == QColorSpace(QColorSpace::SRgb))
@@ -235,6 +263,8 @@ struct Names
     bool missing = false;
     // it says what its archive holds as well
     bool whole = false;
+    // when it was written, ms
+    qint64 at = 0;
     QSet<QString> names;
 };
 
@@ -251,6 +281,7 @@ Names namesIn(const QString &path)
     if (!doc.isObject() || !doc.object().value(u"orders").isArray())
         return out;
     out.ok = true;
+    out.at = qint64(st.st_mtim.tv_sec) * 1000 + st.st_mtim.tv_nsec / 1000000;
     const auto take = [&](const QJsonValue &list) {
         for (const QJsonValue &n : list.toArray())
             if (n.isString())
@@ -290,6 +321,12 @@ struct Run
     {
         if (!why.isEmpty() && !faults.contains(why))
             faults << why;
+    }
+
+    // no archive here, and nothing that would be in one
+    bool archiveNeverWas() const
+    {
+        return archive.missing && !job.value(QStringLiteral("scrapped")).toBool();
     }
 
     // one named picture, from the file it is in to where it belongs
@@ -374,11 +411,13 @@ struct Run
         const qint64 now = job.value(QStringLiteral("now")).toLongLong();
         const qint64 grace = job.value(QStringLiteral("grace")).toLongLong();
         // the logs of every machine, and whether all could be read
-        bool sure = archive.ok || (archive.missing && !job.value(QStringLiteral("scrapped")).toBool());
+        bool sure = archive.ok || archiveNeverWas();
         const Names own = namesIn(job.value(QStringLiteral("log")).toString());
         sure = sure && own.ok;
         QStringList logs;
         QSet<QString> theirs;
+        // when the one that has been silent longest last said something
+        qint64 heard = now;
         if (!folder.isEmpty()) {
             const QDir top(folder);
             logs = top.entryList({QStringLiteral("shiftlog-*.json")}, QDir::Files | QDir::System, QDir::Name);
@@ -387,6 +426,7 @@ struct Run
                 const Names n = namesIn(folder + u'/' + l);
                 sure = sure && n.ok && n.whole;
                 theirs += n.names;
+                heard = std::min(heard, n.at);
             }
         }
         for (auto it = going.begin(); it != going.end();) {
@@ -412,7 +452,10 @@ struct Run
                 ++it;
                 continue;
             }
-            if (now - at < grace) {
+            // (days this machine was off count too, and what the others
+            // did meanwhile may not have come yet: a log from before the
+            // picture was let go of knows nothing of it either way)
+            if (now - at < grace || (!logs.isEmpty() && heard <= at)) {
                 ++it;
                 continue;
             }
@@ -500,6 +543,7 @@ bool ShotStore::tidy(const QVariantMap &job)
     run->settled = m_settled;
     run->stop = m_stop;
     shotPool()->start([self, run] {
+        stepBack();
         run->dir = run->job.value(QStringLiteral("dir")).toString();
         run->folder = run->job.value(QStringLiteral("folder")).toString();
         run->going = run->job.value(QStringLiteral("going")).toMap();
@@ -509,7 +553,9 @@ bool ShotStore::tidy(const QVariantMap &job)
         run->named += run->archive.names;
 
         QVariant kept;
-        if (run->archive.ok || run->archive.missing) {
+        // (orders were scrapped and there is no archive: it is lost, or away
+        // to be mended, and saying that it holds nothing would be a lie)
+        if (run->archive.ok || run->archiveNeverWas()) {
             QStringList names(run->archive.names.cbegin(), run->archive.names.cend());
             names.removeIf([](const QString &n) { return !isShotName(n); });
             names.sort();

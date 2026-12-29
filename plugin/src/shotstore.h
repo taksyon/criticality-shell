@@ -40,14 +40,15 @@
 // comes to less than half of that, on a photograph, is it used. A picture
 // that has already lost something (JPEG) must come to half its size to be
 // worth another loss; a GIF or a WebP may move, and is left as it is, as is
+// what a WebP can't hold whole (a PNG of 16 bits a colour, or animated), and
 // any picture where Qt has no WebP plugin.
 //
 // What is in the shared folder is on every machine, and so is a deletion
 // there. So one is made only of a file this machine put there itself
 // (`mine`), only when every machine's log in the folder could be read, says
 // what its archive holds too ("pictures", which an older shell does not
-// write), and names it nowhere, and none of the logs seen when it was let
-// go has gone since. Anything in doubt leaves the file where it is. And it
+// write), names it nowhere and was written after it was let go, and none of
+// the logs seen then has gone since. Anything in doubt leaves the file where it is. And it
 // goes to the desktop's trash, not away.
 class ShotStore : public QObject
 {
@@ -85,7 +86,7 @@ public:
     //   now, grace      ms
     //   plain    no WebP, as on a machine without it
     // surveyed() comes first, with the names the archive holds (null: it
-    // can't be read), then done() with { stored, mine (added), going (as it
+    // can't be read, or is lost), then done() with { stored, mine (added), going (as it
     // stands now, for those given), gone, faults }.
     Q_INVOKABLE bool tidy(const QVariantMap &job);
 

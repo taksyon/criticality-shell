@@ -42,19 +42,38 @@ def _png(path, w=96, h=64, seed=1, noise=False):
             for x in range(w):
                 raw += cells[y // 8][x // 8]
 
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(bytes(raw), 1)) + chunk(b"IEND", b""))
+        f.write(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + _chunk(b"IDAT", zlib.compress(bytes(raw), 1)) + _chunk(b"IEND", b""))
     return path
 
 
 def _bytes(path):
     with open(path, "rb") as f:
         return f.read()
+
+
+def _chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+
+
+def _deep(path, w=200, h=100):
+    """A PNG of 16 bits a colour."""
+    raw = b"".join(b"\0" + b"".join(struct.pack(">HHH", x * 300 + y, y * 600 + x, x * y) for x in range(w)) for y in range(h))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 16, 2, 0, 0, 0))
+                + _chunk(b"IDAT", zlib.compress(raw, 1)) + _chunk(b"IEND", b""))
+
+
+def _animated(path, w=200, h=100):
+    """A PNG of two pictures, one after the other."""
+    b = _bytes(_png(path, w, h))
+    turn = lambda n: _chunk(b"fcTL", struct.pack(">IIIIIHHBB", n, w, h, 0, 0, 1, 10, 0, 0))  # noqa: E731
+    second = zlib.compress((b"\0" + bytes(range(200)) * (w * 3 // 200)) * h)
+    with open(path, "wb") as f:
+        f.write(b[:33] + _chunk(b"acTL", struct.pack(">II", 2, 0)) + turn(0) + b[33:-12]
+                + turn(1) + _chunk(b"fdAT", struct.pack(">I", 2) + second) + b[-12:])
 
 
 def _kind(path):
@@ -162,6 +181,18 @@ def check_a_new_picture_becomes_webp(rig):
         _run(rig)
         assert [os.stat(os.path.join(shots, w)).st_mtime_ns for w in want] == was
 
+        # a click opens the file it is in by then, though the card was not
+        # told (as in a long run, which says so only at its end)
+        rect = log._rect(rig)
+        moved = [os.path.join(shots, x) for x in (want[0], names[0])]
+        os.rename(*moved)
+        at = log._still(rig, lambda: rig.spot("name", names[0], top=PANE), "the picture on its card")
+        n = len(rig.stub_calls("xdg-open"))
+        rig.click(rect[0] + at[0], rect[1] + at[1])
+        rig.wait_for(lambda: len(rig.stub_calls("xdg-open")) > n, 5, what="the picture opened")
+        assert rig.stub_calls("xdg-open")[-1]["args"] == [moved[1]], rig.stub_calls("xdg-open")[-1]
+        os.rename(*reversed(moved))
+
         # PASTE SHOT, and the darkroom's shot in hand
         with open(plain, "rb") as f:
             subprocess.run([tool("wl-copy"), "--type", "image/png"], stdin=f, env=rig.env(), timeout=5, check=True,
@@ -190,6 +221,59 @@ def check_a_new_picture_becomes_webp(rig):
     finally:
         rig.probe(PICTURES + ".plain = false")
         log._shut(rig)
+
+
+def check_what_a_webp_cannot_hold_stays(rig):
+    """A PNG of 16 bits a colour and an animated one stay as they are, to
+    the byte, and go into the folder so."""
+    d = os.path.join(rig.home, "whole")
+    os.makedirs(d)
+    shots = rig.state_path("shiftlog-shots")
+    names = ["shot-20261229-040404-animated.png", "shot-20261229-040404-deep.png", "shot-20261229-040404-plain.png"]
+    _fresh(rig, [])
+    for n, make in zip(names, (_animated, _deep, _png)):
+        make(os.path.join(shots, n))
+    was = [_bytes(os.path.join(shots, n)) for n in names]
+    rig.write_state("shiftlog.json", {"log": {}, "scrapped": [], "orders": [_order("w1", "the odd ones", AT, shots=names)]})
+    rig.wait_probe("ShiftLog.orders.map(o => o.id)", ["w1"])
+    _run(rig)
+    webp = names[2][:-4] + ".webp"
+    assert _ls(shots) == [*names[:2], webp], _ls(shots)
+    _on(rig, d)
+    try:
+        rig.wait_for(lambda: _ls(d + "/shots") == [*names[:2], webp] and _ls(shots) == [], 15, what="all three in the folder")
+        assert [_bytes(os.path.join(d, "shots", n)) for n in names[:2]] == was[:2]
+    finally:
+        _off(rig)
+
+
+def check_a_lost_archive_is_not_said_to_be_empty(rig):
+    """Orders were scrapped and the archive's file has gone (lost, or away to
+    be mended): this machine's file in the folder says nothing of the
+    archive's pictures, so that no other throws one away for want of a name."""
+    d = os.path.join(rig.home, "lost")
+    os.makedirs(d)
+    name = "shot-20261229-050505-dddddddddddd.png"
+    _fresh(rig, [])
+    rig.stop_shell()
+    rig.write_state("shiftlog.json", {"log": {}, "orders": [], "scrapped": [{"id": "s1", "at": AT}]})
+    rig.write_state("shiftlog-archive.json", {"orders": [dict(_order("s1", "scrapped", AT - 5, shots=[name]), gone=AT)]})
+    rig.write_config({"shiftlog": {"syncFolder": d}})
+    rig.start_shell()
+    mine = os.path.join(d, "shiftlog-%s.json" % os.uname().nodename)
+    says = lambda: json.loads(_bytes(mine)).get("pictures", "nothing")  # noqa: E731
+    try:
+        rig.wait_for(lambda: says() == [name], 20, what="the archive's picture said")
+        os.remove(rig.state_path("shiftlog-archive.json"))
+        _run(rig)
+        rig.wait_for(lambda: says() == "nothing", 15, what="nothing said of an archive that has gone")
+        # (and where nothing was ever scrapped, none is no loss)
+        rig.write_state("shiftlog.json", {"log": {}, "orders": [], "scrapped": []})
+        rig.wait_probe("ShiftLog.scrapped.length", 0)
+        _run(rig)
+        rig.wait_for(lambda: says() == [], 15, what="an archive that never was said to be empty")
+    finally:
+        _off(rig)
 
 
 def check_one_not_here_yet_is_drawn_when_it_comes(rig):
@@ -283,6 +367,18 @@ def check_pictures_from_before_are_moved_once(rig):
     _off(rig)
 
 
+def _nices(pid):
+    """How far back each of the shell's threads stands."""
+    out = set()
+    for t in _ls("/proc/%d/task" % pid):
+        try:
+            with open("/proc/%d/task/%s/stat" % (pid, t)) as f:
+                out.add(f.read().rsplit(")", 1)[1].split()[16])
+        except OSError:
+            pass
+    return out
+
+
 def check_a_shell_killed_on_the_way_loses_none(rig):
     """Killed again and again while it goes through a pile of pictures: each
     is whole in one place or the other every time, and the next starts bring
@@ -309,14 +405,17 @@ def check_a_shell_killed_on_the_way_loses_none(rig):
             assert here or there, "%s is in no whole file" % n
             assert there or not os.path.exists(webp), "half a WebP under its name: %s" % n
 
-    cut = 0
+    cut, nice = 0, set()
     for go in range(3):
         had = len(_ls(d + "/shots"))
         rig.start_shell(wait=False)
         rig.wait_for(lambda: len(_ls(d + "/shots")) >= had + 2 + go, 30, interval=0.01, what="some of them through")
+        nice.update(_nices(rig.shell_pid()))
         rig.stop_shell("KILL")
         whole()
         cut += len(_ls(d + "/shots")) < len(names)
+    # (behind everything else the machine does)
+    assert "15" in nice, "no worker of the shell's steps back: %s" % nice
     assert cut, "it was through before it was killed: the check proves nothing"
     rig.start_shell()
     rig.wait_for(lambda: len(_ls(d + "/shots")) == len(names) and _ls(shots) == [], 60, what="all of them through")
@@ -328,7 +427,7 @@ def check_a_shell_killed_on_the_way_loses_none(rig):
 def check_none_goes_while_in_doubt(rig):
     """A picture taken off its order here, with no days to wait: it stays
     while another machine's log or archive names it, does not say what its
-    archive holds, can't be read or has gone, while this machine's own
+    archive holds, can't be read, has gone or is from before that, while this machine's own
     archive can't be read, and when another machine put it there. With all
     of them sure it goes, to the trash."""
     d = os.path.join(rig.home, "doubt")
@@ -379,7 +478,6 @@ def check_none_goes_while_in_doubt(rig):
     rig.probe(PICTURES + ".grace = 30")
     other(plain)
     rig.wait_for(lambda: going()[name]["at"] > 0, 15, what="counted from now again")
-    rig.probe("ShiftLog.syncFolder")
     os.rename(os.path.join(d, "shiftlog-other.json"), os.path.join(rig.home, "aside.json"))
     rig.probe(PICTURES + ".grace = 0")
     _run(rig)
@@ -392,8 +490,14 @@ def check_none_goes_while_in_doubt(rig):
     assert os.path.exists(there), "gone though the archive here can't be read"
     assert _trash(rig) == [], _trash(rig)
 
+    # (the other's file is the one from before: nothing heard of it since)
     os.remove(archive)
     rig.write_state("shiftlog-archive.json", {"orders": []})
+    rig.ipc("shiftlog", "retitle", "d1", "the valve, again")
+    rig.settle(2.5)
+    _run(rig)
+    assert os.path.exists(there), "gone though the other machine has not been heard from since"
+    other(plain)
     _run(rig)
     rig.wait_for(lambda: not os.path.exists(there), 15, what="the picture gone at last: %s" % going())
     assert _trash(rig) == [os.path.basename(there)], _trash(rig)
@@ -401,6 +505,51 @@ def check_none_goes_while_in_doubt(rig):
     rig.wait_probe(PICTURES + ".going", {})
     assert rig.read_state("shiftlog-shots.json")["mine"] == []
     _off(rig)
+
+
+def check_a_machine_off_for_weeks_throws_none_away(rig):
+    """A picture let go of here, then this machine off for longer than one
+    is kept. Another put a change of its own on the order meanwhile, with the
+    picture on it, which has not come yet as the shell starts: the picture
+    is there when it does."""
+    d = os.path.join(rig.home, "weeks")
+    os.makedirs(d + "/shots")
+    name = "shot-20261229-060606-eeeeeeeeeeee.png"
+    theirs = os.path.join(d, "shiftlog-other.json")
+    _fresh(rig, [_order("m1", "the valve", AT)])
+    with open(theirs, "w") as f:
+        json.dump({"orders": [_order("m1", "the valve", AT)], "scrapped": [], "pictures": []}, f)
+    _png(rig.state_path("shiftlog-shots/" + name))
+    _on(rig, d)
+    rig.probe("ShiftLog.steps.aside(() => { ShiftLog.addShot('m1', %s); return 1; })" % json.dumps(name))
+    there = os.path.join(d, "shots", name[:-4] + ".webp")
+    rig.wait_for(lambda: os.path.exists(there), 15, what="the picture in the folder")
+    rig.probe("ShiftLog.steps.aside(() => { ShiftLog.removeShot('m1', %s); return 1; })" % json.dumps(name))
+    rig.wait_for(lambda: rig.probe(PICTURES + ".going").get(name, {}).get("at", 0) > 0, 15, what="the picture let go of")
+    rig.wait_for(lambda: (rig.read_state("shiftlog-shots.json") or {}).get("going", {}).get(name, {}).get("at", 0) > 0, what="written down")
+    rig.stop_shell()
+    # all of it forty days ago
+    ledger, ago = rig.read_state("shiftlog-shots.json"), 40 * 86400
+    ledger["going"][name]["at"] -= ago * 1000
+    rig.write_state("shiftlog-shots.json", ledger)
+    for f in _ls(d):
+        if f.endswith(".json"):
+            os.utime(os.path.join(d, f), (time.time() - ago - 60,) * 2)
+    rig.start_shell()
+    try:
+        rig.wait_probe("ShiftLog.loaded && %s.surveyed" % PICTURES, True, 20)
+        _run(rig)
+        assert os.path.exists(there), "gone before the other machine was heard from"
+        temp = os.path.join(d, ".syncthing.tmp")
+        with open(temp, "w") as f:
+            json.dump({"orders": [_order("m1", "their valve", AT * 2, shots=[name])], "scrapped": [], "pictures": []}, f)
+        os.rename(temp, theirs)
+        rig.wait_probe("ShiftLog.orders.map(o => o.shots)", [[name]], 15)
+        _run(rig)
+        assert _kind(there) == "lossless"
+        rig.wait_probe(PICTURES + ".going", {})
+    finally:
+        _off(rig)
 
 
 def check_a_folder_not_there_or_turned_off(rig):

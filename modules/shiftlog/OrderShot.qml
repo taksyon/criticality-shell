@@ -66,7 +66,10 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             Sounds.play("key-down", 0.7);
-            Quickshell.execDetached(["xdg-open", root.file]);
+            // (asked again: it may have moved since it was drawn, and in a
+            // long run over many pictures `file` is told only at its end)
+            const pictures = ShiftLog.pictures;
+            Quickshell.execDetached(["xdg-open", pictures.path(root.name) || pictures.find(root.name) || root.file]);
         }
     }
     Rectangle {

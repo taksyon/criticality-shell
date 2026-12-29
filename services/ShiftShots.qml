@@ -23,8 +23,8 @@ import Criticality
 // One taken off its order by hand, and past Ctrl+Z's reach (letGo), stays
 // where it is for another `grace` days. Then it goes to the trash, if this
 // machine put it there and no order names it, in any machine's log or
-// archive: a file taken out of the folder is gone from them all, so with
-// any doubt it stays. A scrapped order's pictures stay with its words in the
+// archive, each of them written since: a file taken out of the folder is
+// gone from them all, so with any doubt it stays. A scrapped order's pictures stay with its words in the
 // archive.
 //
 // What a run has to know of earlier ones is in shiftlog-shots.json:
@@ -48,8 +48,8 @@ Scope {
 
     // The pictures the archive names, which this machine's file in the
     // shared folder tells the others (services/ShiftFolder.qml), so that
-    // none of them throws one away. null: it can't be read. Asked for as the
-    // log is read, `surveyed` once it is known.
+    // none of them throws one away. null: it can't be read, or has gone.
+    // Asked for as the log is read, `surveyed` once it is known.
     property var archived: null
     property bool surveyed: false
 

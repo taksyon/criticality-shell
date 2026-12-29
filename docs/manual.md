@@ -2870,7 +2870,8 @@ ringing.
   text. Only where quality 80 comes to less than half of that (a
   photograph, a wallpaper) is it used. The PNG goes once the WebP has been
   read back and is the same picture. A GIF stays one, and so does a JPEG
-  that WebP would not bring to half its size. The pictures of orders from
+  that WebP would not bring to half its size, and a PNG that a WebP can't
+  hold whole (16 bits a colour, or animated). The pictures of orders from
   before this are made over the first time the shell starts with it, in the
   background, those of cleared and archived orders too. (On Arch this needs
   `qt6-imageformats`; without it they stay PNGs.)
@@ -2968,9 +2969,10 @@ ringing.
   - A picture is only ever thrown away by the machine that put it in the
     folder, since that takes it from every machine: when you took it off
     its order there, 30 days after it was last named, and only when every
-    machine's file in the folder can be read and none names it, in an
-    order or in its archive. With any doubt (a file that can't be read or
-    has gone, a machine on an older version) it stays. A picture you take
+    machine's file in the folder can be read, has been written since, and
+    names it in no order and not in its archive. With any doubt (a file that
+    can't be read or has gone, a machine not heard from in that time or on
+    an older version, an archive that is lost) it stays. A picture you take
     off on another machine than the one it came from is therefore never
     deleted: remove it from `shots/` by hand if it must go.
   - Syncthing should be told to leave the shell's half-written files
@@ -8506,7 +8508,7 @@ What is checked of the apps' windows, and where:
 | `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
 | `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched; an edit of the log's own file is not undone; a card open for changes saves only what was changed; the pictures of an order scrapped elsewhere stay; a half-sent file is never put in place |
-| `check_shiftlog_shots.*` | a picture put on an order is a WebP a moment later (without loss for a screenshot, with it for a photograph) and the order not changed by it; without an encoder it stays a PNG; one the folder has not brought yet keeps its place and is drawn when it comes; the PNGs of open, cleared and archived orders go into the folder once, and a shell killed on the way loses none; one taken off stays while any machine's log or archive might name it, then goes to the trash; two shells over one folder, an order scrapped at one and changed at the other |
+| `check_shiftlog_shots.*` | a picture put on an order is a WebP a moment later (without loss for a screenshot, with it for a photograph) and the order not changed by it; without an encoder it stays a PNG, as does one a WebP can't hold whole (16 bits a colour, animated); a click opens the file it is in by then; one the folder has not brought yet keeps its place and is drawn when it comes; the PNGs of open, cleared and archived orders go into the folder once, and a shell killed on the way loses none; an archive that has gone is not told to the other machines as an empty one; one taken off stays while any machine's log or archive might name it, or a machine has not been heard from since, then goes to the trash; two shells over one folder, an order scrapped at one and changed at the other |
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's file stays while it could come back, newer than its scrap for a sync, and goes after 50 more changes or at the next start, its picture staying; one taken off is let go of only then |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
