@@ -59,6 +59,7 @@ Item {
         if (piece < 0)
             return;
         turn.stop();
+        silent.stop();
         piece = -1;
         front.halt();
     }
@@ -109,6 +110,7 @@ Item {
             return;
         }
         turn.stop();
+        silent.stop();
         const was = front;
         ready();
         piece = (piece + 1) % all.length;
@@ -128,6 +130,7 @@ Item {
         const p = edit?.pieces[piece];
         if (!p || front.wanted >= 0 || front.clipId !== edit.clips[p.clip]?.id)
             return;
+        silent.stop();
         const left = (p.to - front.position) / p.speed - 40;
         if (left <= 2) {
             advance();
@@ -146,6 +149,22 @@ Item {
         id: turn
 
         property double due: 0
+
+        onTriggered: root.advance()
+    }
+    // A player says where it is only with a picture, and a recording of a
+    // screen that stood still has none for a minute at a time: one that has
+    // begun and says nothing is over when its stretch is, by the clock. The
+    // first report ends this.
+    function begun(): void {
+        const p = edit?.pieces[piece];
+        if (!p || turn.running)
+            return;
+        silent.interval = Math.max(1, (p.to - front.position) / p.speed);
+        silent.restart();
+    }
+    Timer {
+        id: silent
 
         onTriggered: root.advance()
     }
@@ -236,9 +255,11 @@ Item {
                 if (player.position !== ms)
                     player.position = ms;
             }
-            if (going)
+            if (going) {
                 player.play();
-            else
+                if (leads && root.playing)
+                    root.begun();
+            } else
                 player.pause();
         }
 

@@ -6409,7 +6409,9 @@ PLAY shows what comes out: it goes over the cuts and from clip to clip at
 the speed, the level and the crop of each. Two things it can't show, and
 the line beside the save keys says so when they count: what a lower quality
 costs the picture, and HDR as SDR. At a cut it may leave the last frame or
-two of a stretch out, which the saved file does not.
+two of a stretch out, which the saved file does not. In a recording of a
+screen on which nothing moved for a while there are no frames for that long,
+and the playhead waits as well until something does.
 
 **Saving.** SAVE COPY writes `<name>_trim` beside the video when only its
 ends are off, and EXPORT writes `<name>_edit` for all else (`_edit2` if
@@ -6433,7 +6435,9 @@ VP9 and Opus for a .webm.
   video is never made larger.
 - **QUALITY**: HIGH, MEDIUM or LOW, each a smaller file than the one before;
   or FIT IN a number of MB (a million bytes each), which encodes in two
-  passes and is kept under that. Too few for its length is said at once.
+  passes and is kept under that. It uses most of the room you give it, so a
+  video that was well under it can come out larger than it was. Too few for
+  its length is said at once.
 
 A video that a phone turned by a label comes out upright. One whose frames come
 unevenly, as screen recordings often do, comes out at a steady rate. HDR

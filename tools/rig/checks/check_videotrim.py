@@ -412,16 +412,22 @@ def check_turned_uneven_and_hdr_videos(rig):
         assert (v["color_transfer"], v["pix_fmt"], v["nb_read_frames"]) == ("bt709", "yuv420p", "60"), v
 
 
+def _still(rig):
+    """A recording that is red from 0, has no frame between 1 and 41 s, and
+    then is blue for 3."""
+    path = os.path.join(_dir(rig), "still.mp4")
+    _ffmpeg(rig, "-f", "lavfi", "-i", "color=red:s=160x120:r=30:d=1", "-f", "lavfi", "-i", "color=blue:s=160x120:r=30:d=3",
+            "-filter_complex", "[0][1]concat=n=2,settb=1/1000,setpts='if(lt(N,30),PTS,PTS+40/TB)'[v]", "-map", "[v]", "-fps_mode", "vfr",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", path)
+    return path
+
+
 def check_a_picture_that_stood_still_is_what_is_saved(rig):
     """A recording of a screen on which nothing moved has no frames for all
     that while (wf-recorder writes one only when something changes): cut in
     the middle of it, what stood there is saved, not what came after."""
     with _Scene(rig):
-        # red from 0, no frame between 1 and 41 s, and then blue
-        path = os.path.join(_dir(rig), "still.mp4")
-        _ffmpeg(rig, "-f", "lavfi", "-i", "color=red:s=160x120:r=30:d=1", "-f", "lavfi", "-i", "color=blue:s=160x120:r=30:d=3",
-                "-filter_complex", "[0][1]concat=n=2,settb=1/1000,setpts='if(lt(N,30),PTS,PTS+40/TB)'[v]", "-map", "[v]", "-fps_mode", "vfr",
-                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", path)
+        path = _still(rig)
         _open_on(rig, path)
         _do(rig, "x.setOut({exact: true}); x.setIn(0, 30000); x.setEnd(0, 43000)")
         out = _saved(rig)
@@ -544,6 +550,36 @@ def check_cancel_and_failure_leave_nothing(rig):
         assert _own(rig) == ["slow.mp4"], _own(rig)
 
 
+def check_a_save_outlives_the_window_and_not_the_shell(rig):
+    """A save goes on with the window shut and ends with its file; one under
+    way as the shell stops is stopped with it, SAVE OVER too: the video is
+    as it was, and neither what was half made nor ffmpeg is left."""
+    with _Scene(rig):
+        path = os.path.join(_dir(rig), "slow.mp4")
+        _ffmpeg(rig, "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=60:d=12", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", path)
+        before = _sum(path)
+        _open_on(rig, path)
+        _do(rig, "x.change(0, {speed: 0.5})")
+        _do(rig, "x.save(false)", DECK)
+        rig.wait_probe("VideoTrim.busy && VideoTrim.progress > 0", True, 20)
+        rig.ipc("instruments", "close")
+        rig.wait_for(lambda: not [w for w in rig.windows() if w["title"] == TITLE], 10, what="the window to go")
+        assert rig.probe("VideoTrim.busy"), "the save stopped with the window, or was over before it"
+        rig.wait_probe("VideoTrim.busy", False, 60)
+        assert _own(rig) == ["slow.mp4", "slow_edit.mp4"], _own(rig)
+        assert _about(_facts(rig, os.path.join(_dir(rig), "slow_edit.mp4"))["length"], 24, 0.1)
+
+        _open_on(rig, path)
+        _do(rig, "x.change(0, {speed: 0.25}); x.setOut({fit: true, megabytes: 40})")
+        _do(rig, "x.save(true); x.save(true)", DECK)
+        rig.wait_probe("VideoTrim.busy && VideoTrim.progress > 0", True, 20)
+        assert len(_own(rig)) == 3, _own(rig)
+        rig.restart_shell()
+        assert _own(rig) == ["slow.mp4", "slow_edit.mp4"] and _sum(path) == before, _own(rig)
+        # (the strip's pictures are ffmpeg's too, one frame each)
+        assert not [p for p in _users(path) if "-filter_complex" in p[1]], _users(path)
+
+
 # ---- the edit and its preview --------------------------------------------
 
 
@@ -628,6 +664,30 @@ def check_the_preview_plays_what_comes_out(rig):
         _do(rig, "x.change(0, {speed: 1.5})")
         time.sleep(0.8)
         assert _about(_deck(rig, "x.at"), 2500, 40) and _deck(rig, "x.screen.shown"), _deck(rig, "[x.at, x.screen.shown]")
+
+
+def check_the_preview_cuts_a_picture_that_stands_still(rig):
+    """Where a recording has no frames the player reports no place, and the
+    preview still leaves each stretch when it is over, instead of playing
+    on through what is cut to the next frame there is."""
+    with _Scene(rig):
+        path = _still(rig)
+        _open_on(rig, path)
+        # a second and a half three times, all with no frame of its own
+        _do(rig, "x.setIn(0, 5000); x.setEnd(0, 21500); x.change(0, {cuts: [[6500, 10000], [11500, 20000]]})")
+        assert _edit(rig, "x.pieces.map(p => [p.from, p.to])") == [[5000, 6500], [10000, 11500], [20000, 21500]]
+        _do(rig, "x.go(0)", DECK)
+        rig.wait_for(lambda: _deck(rig, "x.screen.shown && x.at === 5000"), 15, what="the first frame")
+        _do(rig, "x.toggle()", DECK)
+        turns, began = [(0, time.monotonic())], time.monotonic()
+        while time.monotonic() - began < 12 and len(turns) < 6:
+            now = _deck(rig, "x.screen.piece")
+            if now != turns[-1][0]:
+                turns.append((now, time.monotonic()))
+        assert [t[0] for t in turns] == [0, 1, 2, 0, 1, 2], "it played on through what is cut: %r" % [(p, round(t - began, 1)) for p, t in turns]
+        # (the first has the start of the player in it)
+        lasted = [b[1] - a[1] for a, b in zip(turns[1:], turns[2:])]
+        assert all(1.2 < n < 2.1 for n in lasted), "a stretch of 1.5 s lasted %r" % lasted
 
 
 # ---- by hand -------------------------------------------------------------
