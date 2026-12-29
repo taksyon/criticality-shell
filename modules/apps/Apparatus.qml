@@ -154,9 +154,10 @@ Item {
     readonly property real bodyHeight: Math.min(head.height + Tokens.s(10) + keysHeight + gap * 2, height - thickness * 2 - brace - Tokens.s(24))
 
     // the grid's keys to a row, and the rows of them the plate is tall
-    // enough for (a list has the same height, and both scroll)
+    // enough for (a list has the same height, and both scroll): about half
+    // of what all the keys would need
     readonly property int columns: 4
-    readonly property int rows: 10
+    readonly property int rows: 5
 
     // the key picked by the keyboard, in `shown`
     property alias current: keys.current

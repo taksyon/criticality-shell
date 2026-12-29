@@ -234,10 +234,12 @@ def check_legends_whole(rig):
 
 
 def check_height_kept(rig):
-    """The plate is as tall with two keys found, or none, as with all."""
+    """The plate is as tall with two keys found, or none, as with all, and
+    takes no more than half of the screen; the rest of the keys scroll."""
     _open(rig)
     try:
         full = rig.probe(RACK + ".bodyHeight")
+        assert full < rig.probe(RACK + ".height") * 0.5, (full, rig.probe(RACK + ".height"))
         for q in ("net", "zzzz"):
             _found(rig, q)
             rig.wait_probe(RACK + ".shown.length", lambda n: n < 5)
