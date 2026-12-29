@@ -147,6 +147,16 @@ def check_swept_along_the_edge(rig):
         rig.settle(1)
         said = e.said()[0]
         assert said == ["bar", "drawer"], "%s: the sweep gave %s" % (e.side, said)
+        at = round(rig.probe(F + ".pocketCentre"))
+        e.rest()
+        # one flick, right onto the drawer's own slot: it doesn't jump in
+        e.clear()
+        e.on(60)
+        e.on(at)
+        e.out()
+        rig.settle(1)
+        said = e.said()[0]
+        assert said == ["bar", "drawer"], "%s: the flick gave %s" % (e.side, said)
         e.rest()
     _each(rig, one)
 

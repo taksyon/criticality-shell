@@ -198,8 +198,12 @@ Singleton {
             root.lockNow()
     }
 
+    // only a backlight is dimmed: a monitor is slow to take a level, and
+    // each write wears its memory
+    readonly property bool dims: enabled && dimAt > 0 && Brightness.available && Brightness.backlit
+
     IdleMonitor {
-        enabled: root.enabled && root.dimAt > 0 && Brightness.available && Brightness.backlit
+        enabled: root.dims
         timeout: Math.max(1, root.dimAt)
         respectInhibitors: true
         onIsIdleChanged: {

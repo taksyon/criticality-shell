@@ -36,6 +36,7 @@ Singleton {
 
     // set as a share of the maximum (0..1); never quite off
     function set(v: real): void {
+        look();
         if (!available)
             return;
         ask();
@@ -50,12 +51,23 @@ Singleton {
         coalesce.restart();
     }
 
-    // each monitor a step from where it is
+    // a step of any size from where it is (`brightness set +5`)
+    function stepBy(v: real): void {
+        if (backlit) {
+            set(value + v);
+            return;
+        }
+        look();
+        ask();
+        stepMonitors(v);
+    }
+
+    // each monitor a step from where it is, one of its own units at least
     function stepMonitors(by: real): void {
         for (const n of Displays.ddcNames) {
             const d = Displays.ddc[n];
             if (d)
-                Displays.setDdc(n, Math.max(0.01, d.value / d.max + by));
+                Displays.setDdc(n, Math.max(1 / d.max, d.value / d.max + Math.sign(by) * Math.max(Math.abs(by), 1 / d.max)));
         }
     }
 
@@ -67,6 +79,7 @@ Singleton {
     }
 
     function increment(): void {
+        look();
         ask();
         if (!backlit) {
             stepMonitors(step);
@@ -76,6 +89,7 @@ Singleton {
     }
 
     function decrement(): void {
+        look();
         ask();
         if (!backlit) {
             stepMonitors(-step);
@@ -89,12 +103,18 @@ Singleton {
             Quickshell.execDetached(cmd);
     }
 
-    // no backlight: ask the monitors, once, if a gauge is to show them
-    // (Displays asks again as screens come and go)
+    // no backlight: ask the monitors, once, if a gauge is to show them, or
+    // else at the first change asked for (Displays asks again as screens
+    // come and go)
     property bool looked: false
     readonly property bool wantsMonitors: looked && !backlit && Config.osd.brightness
-    onWantsMonitorsChanged: if (wantsMonitors && Displays.ddcState === "")
-        Displays.probeDdc()
+    onWantsMonitorsChanged: if (wantsMonitors)
+        look()
+
+    function look(): void {
+        if (looked && !backlit && Displays.ddcState === "")
+            Displays.probeDdc();
+    }
 
     property int pending: -1
 

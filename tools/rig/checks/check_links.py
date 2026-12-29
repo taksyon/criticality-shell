@@ -135,6 +135,45 @@ def check_links_both_settings_and_the_other_way(rig):
         _set(rig, "browser")
 
 
+def check_links_forget_what_an_ended_firefox_left(rig):
+    """A Firefox ended with its window open (a logout) owes its clearing:
+    the cookies are gone before the next link goes to it, but not from
+    under one that runs, nor where nothing is owed."""
+    top = _profile(rig)
+    cookies = os.path.join(top, "cookies.sqlite")
+    site = os.path.join(top, "storage", "default", "https+++example.com")
+    addon = os.path.join(top, "storage", "default", "moz-extension+++1")
+    owed = 'user_pref("privacy.sanitize.pending", "[{\\"id\\":\\"shutdown\\",\\"itemsToClear\\":[\\"cookiesAndStorage\\"]}]");\n'
+    # (its lock, "address:+pid", is a link to nothing)
+    lock = os.path.join(top, "lock")
+    running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)", "--profile", top])
+    other = subprocess.Popen(["sleep", "300"])
+    try:
+        _set(rig, "window")
+        for what, prefs, pid, kept in (("one that runs", owed, running.pid, True), ("nothing owed", 'user_pref("privacy.sanitize.pending", "[]");\n', None, True),
+                                       ("ended", owed, None, False), ("ended, its number another program's now", owed, other.pid, False)):
+            for d in (site, addon):
+                os.makedirs(d, exist_ok=True)
+            with open(cookies, "w") as f:
+                f.write("k=v")
+            with open(os.path.join(top, "prefs.js"), "w") as f:
+                f.write(prefs)
+            if os.path.islink(lock):
+                os.remove(lock)
+            if pid:
+                os.symlink("127.0.0.2:+%d" % pid, lock)
+            n = len(rig.stub_calls())
+            rig.ipc("links", "open", URL)
+            _goes(rig, n, _firefox(rig, URL), what)
+            assert os.path.exists(cookies) is kept and os.path.exists(site) is kept, what
+            assert os.path.exists(addon), "an extension's data went: " + what
+    finally:
+        for p in (running, other):
+            p.kill()
+            p.wait()
+        _set(rig, "browser")
+
+
 def check_links_with_no_firefox(rig):
     """The default browser has them, and that is said once."""
     toasts = "Toasts.toasts.filter(t => t.title === 'No Firefox').length"

@@ -65,6 +65,8 @@ Panel {
     }
 
     onWChanged: choosing = false
+    // a hold is for the window it began on, never the next one in focus
+    onTargetChanged: held.release()
 
     Timer {
         id: refresh
@@ -260,6 +262,8 @@ Panel {
             // for a window that won't close: SIGKILL to its process, but
             // never to the shell's own (`end`)
             HoldButton {
+                id: held
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: Tokens.s(40)
                 label: root.inCore ? "HOLD TO SHUT" : "HOLD TO KILL"

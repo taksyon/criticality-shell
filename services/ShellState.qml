@@ -1014,7 +1014,7 @@ Singleton {
             if (isNaN(v))
                 return;
             if (t.startsWith("+") || t.startsWith("-"))
-                Brightness.set(Brightness.value + v / 100);
+                Brightness.stepBy(v / 100);
             else
                 Brightness.set(v / 100);
         }

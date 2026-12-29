@@ -133,8 +133,9 @@ NETWORK = ("curl", "wget")
 def ddcutil(args):
     """The monitors a check has left beside the stand-in, in the file
     `ddcutil-monitors` ({"DP-1": {"bus": 8, "value": 50}}): found by
-    `detect`, read by `getvcp`, set by `setvcp`, which takes the file's
-    "takes" seconds. With no such file, none."""
+    `detect`, read by `getvcp` (after its "reads" seconds, if it has them),
+    set by `setvcp`, which takes the file's "takes" seconds and fails only
+    then for one "asleep". With no such file, none."""
     path = os.path.join(HERE, "ddcutil-monitors")
     try:
         with open(path) as f:
@@ -148,12 +149,14 @@ def ddcutil(args):
         return 0
     bus = args[args.index("--bus") + 1] if "--bus" in args else ""
     mine = next((m for m in screens.values() if str(m["bus"]) == bus), None)
+    if "setvcp" in args:
+        time.sleep(told.get("takes", 0))
     if mine is None or mine.get("asleep"):
         return 1
     if "getvcp" in args:
+        time.sleep(mine.get("reads", 0))
         print(f"VCP 10 C {mine['value']} 100")
     elif "setvcp" in args:
-        time.sleep(told.get("takes", 0))
         with open(os.path.join(HERE, f"ddcutil-set-{bus}"), "a") as f:
             f.write(args[-1] + "\n")
     return 0

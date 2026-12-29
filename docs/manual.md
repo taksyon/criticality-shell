@@ -3587,6 +3587,9 @@ It has a **profile of its own**, in
   costs is the cookie banners, which ask anew. For a site to be remembered,
   give it an exception there (Settings, Privacy and security, the
   exceptions of "Delete cookies and site data when Firefox is closed").
+  If you log out or shut down with the window open, the cookies are cleared
+  before the next link opens instead, and that once a site with an exception
+  is forgotten too.
 - Tracking protection is on Strict and https is tried first. Nothing that
   keeps Firefox safe is turned off, its updates are your Firefox's own, and
   policies of your system (an ad blocker it installs, say) hold there too.

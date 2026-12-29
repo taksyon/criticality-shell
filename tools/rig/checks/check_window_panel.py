@@ -11,9 +11,10 @@ RIG = {"group": "window_panel"}
 SETTINGS = "Shell settings"
 
 
-def hold(rig, address, label, detail):
+def hold(rig, address, label, detail, meanwhile=None):
     """The window panel out for the window `address`, saying `label` and
-    `detail` on its held key; that key pressed until it goes off."""
+    `detail` on its held key; that key pressed until it goes off, with
+    `meanwhile` done a moment after it went down."""
     rig.ctl("focus", address)
     rig.wait_probe("Hypr.activeToplevel?.address ?? null", address[2:])
     rig.probe("(Hyprland.refreshToplevels(), true)")
@@ -27,6 +28,9 @@ def hold(rig, address, label, detail):
     rig.settle(0.3)
     rig.move(*at)
     rig.pointer.press()
+    if meanwhile:
+        rig.settle(0.2)
+        meanwhile()
     rig.settle(rig.probe("Config.session.holdMs") / 1000 + 0.5)
     rig.pointer.release()
 
@@ -72,6 +76,29 @@ def check_its_own_window_shuts_alone(rig):
         rig.ipc("settings", "close")
         rig.probe("(root.made = [], true)")
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_a_hold_ends_with_its_window(rig):
+    """Another window taking the focus under a held key drops the hold:
+    what was to shut one of the shell's own windows never kills the next."""
+    pid = _mark(rig)
+    victim = subprocess.Popen(["sleep", "600"])
+    mine = rig.ctl("client", 1, "org.quickshell", "File picker", pid)
+    other = rig.ctl("client", 1, "plots", "Someone else", victim.pid)
+    try:
+        hold(rig, mine, "HOLD TO SHUT", "THIS WINDOW ONLY", lambda: rig.ctl("focus", other))
+        rig.wait_probe("Hypr.activeToplevel?.address ?? null", other[2:])
+        rig.settle(0.5)
+        assert victim.poll() is None, "the hold went over to the next window's process"
+        assert not [e for e in json.loads(rig.ctl("evals")) if "window.close" in e and (mine in e or other in e)], "a window was asked to go"
+        _same_shell(rig, pid)
+    finally:
+        victim.kill()
+        victim.wait()
+        rig.ctl("shut", mine)
+        rig.ctl("shut", other)
+        rig.ipc("bar", "close")
+        rig.probe("(root.made = [], true)")
 
 
 def check_another_programs_is_killed(rig):

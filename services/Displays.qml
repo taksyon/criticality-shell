@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Criticality
 import qs.config
 
 // The screens as Hyprland has them, and changes to them (the displays
@@ -219,10 +220,13 @@ Singleton {
         ddcTries = 0;
         lookDdc();
     }
+    // a level was refused while the monitors were being looked at: again
+    property bool ddcDue: false
     function lookDdc(): void {
         if (ddcProbe.running)
             return;
         ddcAgain.stop();
+        ddcTold = Object.keys(ddc).filter(n => ddcBusy(n));
         ddcState = "probing";
         ddcProbe.running = true;
     }
@@ -253,12 +257,17 @@ Singleton {
             value: value
         });
         ddc = n;
+        if (!ddcTold.includes(name))
+            ddcTold.push(name);
         ddcPending[name] = value;
         if (!ddcWrite.running)
             ddcWrite.start();
     }
     // what the monitors have still to be told: output name -> value
     property var ddcPending: ({})
+    // the monitors told something since the look at them began, which reads
+    // them in turn and takes seconds: what it read of one may be older
+    property var ddcTold: []
 
     // a moment for a key held or a rod dragged to say more
     Timer {
@@ -296,6 +305,12 @@ Singleton {
             onExited: code => {
                 if (code !== 0)
                     Logger.warn("displays", `${modelData} did not take its brightness (ddcutil: ${code})`);
+                // refused, and nothing newer to say: what it really stands
+                // at. (Later: until then this one still counts as busy.)
+                if (code !== 0 && !(modelData in root.ddcPending)) {
+                    root.ddcDue = ddcProbe.running;
+                    Qt.callLater(root.probeDdc);
+                }
                 Qt.callLater(writer.next);
             }
         }
@@ -308,6 +323,10 @@ Singleton {
     Process {
         id: ddcProbe
 
+        onRunningChanged: if (!running && root.ddcDue) {
+            root.ddcDue = false;
+            Qt.callLater(root.probeDdc);
+        }
         command: ["sh", "-c", `
             command -v ddcutil >/dev/null 2>&1 || { echo missing; exit 0; }
             ok=
@@ -326,6 +345,7 @@ Singleton {
                 const lines = text.split("\n").filter(l => !!l);
                 root.ddcState = lines.shift() ?? "missing";
                 const found = {};
+                const silent = [];
                 for (const l of lines) {
                     const [name, bus, reply] = l.split("\t");
                     // "VCP 10 C 50 100": continuous, now, most
@@ -334,15 +354,17 @@ Singleton {
                     if (w[0] === "VCP" && w[2] === "C")
                         found[name] = {
                             bus: Number(bus),
-                            // (one being changed: what it was just asked for)
-                            value: had && root.ddcBusy(name) ? had.value : Number(w[3]),
+                            // (one changed meanwhile: what it was asked for)
+                            value: had && root.ddcTold.includes(name) ? had.value : Number(w[3]),
                             max: Number(w[4]) || 100
                         };
-                    else if (had)
+                    else if (had) {
                         // still plugged in, and only not answering now
+                        silent.push(name);
                         found[name] = Object.assign({}, had, {
                             bus: Number(bus)
                         });
+                    }
                 }
                 root.ddc = found;
                 for (const n of Object.keys(root.ddcPending))
@@ -351,7 +373,7 @@ Singleton {
                 const names = Object.keys(found).sort();
                 if (names.join("\n") !== root.ddcNames.join("\n"))
                     root.ddcNames = names;
-                if (root.ddcState === "ok" && root.ddcTries < 3 && root.monitors.some(m => !m.disabled && !root.isInternal(m.name) && !found[m.name]))
+                if (root.ddcState === "ok" && root.ddcTries < 3 && root.monitors.some(m => !m.disabled && !root.isInternal(m.name) && (!found[m.name] || silent.includes(m.name))))
                     ddcAgain.restart();
             }
         }

@@ -92,7 +92,106 @@ def _told(rig, bus):
         return []
 
 
+def _looked_at(rig, screens):
+    """The rig with no backlight and these monitors, found."""
+    _monitors(rig, screens)
+    rig.probe("Brightness.devices = []")
+    rig.wait_probe("Brightness.looked && !Brightness.backlit", True, 5)
+    rig.wait_probe("Displays.ddcState !== 'probing'", True, 15)
+    rig.probe("Displays.probeDdc()")
+    rig.wait_probe("Displays.ddcState !== 'probing'", True, 15)
+    if rig.probe("Displays.ddcState") == "denied":
+        raise Skip("no access to the I2C buses here")
+    want = {n: m["value"] for n, m in screens.items()}
+    rig.wait_for(lambda: _shown(rig) == want, 5, what="the monitors at %s, not %s" % (want, _shown(rig)))
+
+
+def _shown(rig):
+    return dict(rig.probe("Object.keys(Displays.ddc).map(n => [n, Displays.ddc[n].value])"))
+
+
 @on_rig(group="brightness-monitors")
+def check_a_monitor_that_fails(rig):
+    """A level the monitor does not take: the newer one waiting is still
+    sent, and with none waiting the gauge goes back to where the monitor
+    really stands. One known already that is silent as it is looked at is
+    asked again."""
+    awake = {"DP-1": {"bus": 11, "value": 60}}
+    asleep = {"DP-1": {"bus": 11, "value": 60, "asleep": True}}
+    _looked_at(rig, awake)
+    told = len(_told(rig, 11))
+    _monitors(rig, asleep, takes=1)
+    rig.ipc("brightness", "set", "20")
+    rig.wait_probe("Displays.ddcBusy('DP-1') && !('DP-1' in Displays.ddcPending)", True, 3)
+    rig.ipc("brightness", "set", "40")
+    time.sleep(0.3)
+    # (the stand-in has read of its sleep only at the start of a call)
+    _monitors(rig, awake, takes=0.1)
+    rig.wait_for(lambda: _told(rig, 11)[told:] == [40], 6, what="the newer level sent after one that failed")
+    rig.wait_probe("Displays.ddcBusy('DP-1')", False, 5)
+
+    _monitors(rig, asleep, takes=0.5)
+    rig.ipc("brightness", "set", "20")
+    rig.wait_probe("Displays.ddc['DP-1'].value", 20, 3)
+    rig.wait_probe("Displays.ddcBusy('DP-1') && !('DP-1' in Displays.ddcPending)", True, 3)
+    time.sleep(0.2)
+    _monitors(rig, awake)
+    rig.wait_for(lambda: _shown(rig) == {"DP-1": 60}, 10, what="the level it really stands at")
+
+    # known, silent, then back at another level
+    rig.wait_probe("Displays.ddcState", "ok", 10)
+    try:
+        rig.probe("(Displays.monitors = [{ name: 'DP-1', description: 'made up', disabled: false }], true)")
+        _monitors(rig, asleep)
+        rig.probe("Displays.probeDdc()")
+        rig.wait_probe("Displays.ddcState", "ok", 10)
+        _monitors(rig, {"DP-1": {"bus": 11, "value": 25}})
+        rig.wait_for(lambda: _shown(rig) == {"DP-1": 25}, 10, what="the level after it was asked again")
+    finally:
+        rig.probe("(Displays.monitors = [], true)")
+        _monitors(rig, {})
+
+
+@on_rig(group="brightness-monitors")
+def check_a_level_set_while_the_monitors_are_read(rig):
+    """The look at them takes seconds, one after another: a step made and
+    done in that time is not put back by what was read before it."""
+    _looked_at(rig, {"DP-1": {"bus": 12, "value": 60}, "DP-2": {"bus": 13, "value": 80}})
+    _monitors(rig, {"DP-1": {"bus": 12, "value": 60}, "DP-2": {"bus": 13, "value": 80, "reads": 3}}, takes=0.1)
+    rig.probe("Displays.probeDdc()")
+    time.sleep(0.8)
+    rig.ipc("brightness", "up")
+    rig.wait_for(lambda: _told(rig, 12)[-1:] == [65] and _told(rig, 13)[-1:] == [85], 2, what="the step on both")
+    assert rig.probe("Displays.ddcState") == "probing", "the step came after the look, so this shows nothing"
+    rig.wait_probe("Displays.ddcState", "ok", 10)
+    rig.settle(0.3)
+    assert _shown(rig) == {"DP-1": 65, "DP-2": 85}, _shown(rig)
+
+
+@on_rig(group="brightness-monitors")
+def check_steps_of_monitors(rig):
+    """`brightness set +5` moves each from where it is, as the key does; a
+    monitor with few levels moves one of them at least; and with no gauge
+    (osd.brightness off) the first key looks for the monitors."""
+    try:
+        _looked_at(rig, {"DP-1": {"bus": 14, "value": 30}, "DP-2": {"bus": 15, "value": 80}})
+        rig.ipc("brightness", "set", "+5")
+        rig.wait_for(lambda: _told(rig, 14) == [35] and _told(rig, 15) == [85], 5, what="+5 on each: %s %s" % (_told(rig, 14), _told(rig, 15)))
+        rig.wait_probe("Displays.ddcNames.some(n => Displays.ddcBusy(n))", False, 5)
+        rig.probe("(Displays.ddc = { 'DP-1': { bus: 14, value: 6, max: 10 } }, Displays.ddcNames = ['DP-1'], true)")
+        for want in (5, 4, 3, 2, 1, 1):
+            rig.ipc("brightness", "down")
+            rig.wait_probe("Displays.ddc['DP-1'].value", want, 3)
+        rig.wait_probe("Displays.ddcBusy('DP-1')", False, 5)
+        rig.probe("(Config.osd.brightness = false, Displays.ddc = {}, Displays.ddcNames = [], Displays.ddcState = '', true)")
+        rig.ipc("brightness", "up")
+        rig.wait_probe("Brightness.available", True, 10)
+    finally:
+        _monitors(rig, {})
+
+
+# (a rig of its own: they are found by themselves only once)
+@on_rig(group="brightness-found")
 def check_monitors_stand_in_for_a_backlight(rig):
     """Two monitors and no backlight: found by themselves with no tick or
     panel, then the rod's `set`, a step each from where it is, the panel
@@ -130,7 +229,20 @@ def check_monitors_stand_in_for_a_backlight(rig):
     rig.wait_for(lambda: _told(rig, 8)[-1] == 1, what="the lowest level")
 
     # the idle dimmer is for backlights
-    assert rig.probe("Brightness.backlit") is False
+    dims = "Idle.enabled && Idle.dimAt > 0 ? Idle.dims : 'not armed'"
+    try:
+        # (by the probe: a rig's config never arms the timeouts)
+        rig.probe("(Config.idle.lock = Config.idle.screenOff = Config.idle.sleep = 0, Config.idle.dim = 3000, true)")
+        rig.probe("(Config.idle.holdOnAudio = Config.idle.holdOnVideo = false, Config.idle.enabled = true)")
+        rig.wait_probe("Idle.enabled && Idle.dimAt === 3000", True, 10)
+        assert rig.probe(dims) is False, "the monitors would be dimmed"
+        rig.probe("Brightness.devices = ['made-up']")
+        rig.probe("(Brightness.max = 100, true)")
+        assert rig.probe(dims) is True, "a backlight would not be"
+    finally:
+        rig.probe("Brightness.devices = []")
+        rig.probe("Config.idle.enabled = false")
+        rig.probe("(Brightness.max = Brightness.monitors.length > 0 ? 100 : 0, true)")
 
     # one asleep keeps its place; one unplugged goes
     _monitors(rig, {"DP-1": {"bus": 8, "value": 40}, "DP-2": {"bus": 9, "value": 1, "asleep": True}})

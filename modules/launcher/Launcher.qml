@@ -88,8 +88,9 @@ Item {
     // the list is scrolled to its top: a touch dragged down from there puts
     // the plate away rather than scrolling (the window's TouchSwipe)
     readonly property bool listAtTop: root.commanding || list.atYBeginning
-    // the pointer on the bottom edge under it (launcher.showOnHover)
-    readonly property bool edgeHovered: Config.launcher.showOnHover && (triggerHover.hovered || grip.containsMouse)
+    // the pointer on the bottom edge under it (launcher.showOnHover); its
+    // slot doesn't count either while the bar is on its way (`quiet`)
+    readonly property bool edgeHovered: Config.launcher.showOnHover && !quiet && (triggerHover.hovered || grip.containsMouse)
     // the pointer is on its slot or hover strip (they take the hover from
     // the window's own strip under them: see EdgeWake there)
     readonly property bool slotHovered: triggerHover.hovered || grip.containsMouse
