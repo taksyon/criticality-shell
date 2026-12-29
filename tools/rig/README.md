@@ -739,6 +739,9 @@ Input and pictures:
   the screen as an `Image` with `pixel(x, y)`, `count(colour)`,
   `has(colour)`, `colours()`, `mean()`, `diff(other)`, `bbox(colour)`,
   `count_if(test)`, `crop(...)`. `rig.pixel(x, y)`: one pixel.
+- `rig.at_rest(where)`: what `where()` gives (a spot, a window's rect)
+  once it has stopped moving, for a click on something that slides into its
+  place.
 - `rig.wait_still(region)`: wait until the picture has stopped changing,
   and return it. `rig.view()`: the screen without the bar's strip, as a
   region (the bar's clock and gauges change every second, so compare

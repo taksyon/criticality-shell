@@ -1374,6 +1374,19 @@ class Rig:
         at = self.probe("root.spot(root.find(%s, %s, %s))" % (top, json.dumps(key), json.dumps(value)))
         return None if at is None else (at[0], at[1])
 
+    def at_rest(self, where, timeout=5, what="it at rest"):
+        """What `where()` gives (a spot, a window's rect) once it has given
+        the same three times over a quarter of a second. For a click on what
+        may still be sliding into its place: a fixed pause is too short on a
+        busy machine."""
+        def same():
+            seen = [where()]
+            for _ in range(2):
+                time.sleep(0.13)
+                seen.append(where())
+            return seen[0] if seen[0] and seen[0] == seen[1] == seen[2] else None
+        return self.wait_for(same, timeout, what=what)
+
     def settle(self, seconds=0.3):
         """A plain pause, for an animation to finish before a screenshot."""
         time.sleep(seconds)

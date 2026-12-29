@@ -212,7 +212,7 @@ def _throw(rig, rect, top, tip, prop):
     key = "root.find(%s, 'tip', %r)" % (top, tip)
     states = "[%s].concat(%s.on)" % (", ".join("%s.%s" % (top, p) for p in ("caseSensitive", "regex", "word")), key)
     was = rig.probe(states)
-    at = rig.probe("root.spot(%s)" % key)
+    at = rig.at_rest(lambda: rig.probe("root.spot(%s)" % key), what=tip)
     rig.click(rect[0] + round(at[0]), rect[1] + round(at[1]))
     rig.wait_probe("%s.%s" % (top, prop), not was[-1], 3)
     now = rig.probe(states)
@@ -231,8 +231,8 @@ def check_the_keys_of_both_searches(rig):
     try:
         rig.ipc("editor", "open", path)
         rig.wait_probe("(%s?.path ?? '').endsWith('k.txt') && Procedures.windowOpen" % BUF, True, 8)
-        rect = _rect(rig)
         rig.settle(1.0)
+        rect = rig.at_rest(lambda: _rect(rig), 10, what="the editor's window")
         rig.click(rect[0] + rect[2] * 2 // 3, rect[1] + rect[3] // 2)
         rig.settle(0.3)
         for keys, top, up in (("ctrl+f", PANE + ".finder", PANE + ".finder.mode === 'find'"), ("ctrl+shift+f", SEARCH, PANE + ".side === 'search'")):

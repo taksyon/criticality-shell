@@ -333,7 +333,7 @@ def check_small_presses(rig):
     for key in ("rigged", "spare"):
         rig.ipc("lamps", "set", key, "bolt", "ok", "a lamp of a script's")
     try:
-        _at(rig, *rig.wait_for(lambda: rig.spot("icon", "bolt"), 5, what="the script's lamp"))
+        _at(rig, *rig.at_rest(lambda: rig.spot("icon", "bolt"), what="the script's lamp"))
         rig.click(button="right")
         rig.wait_probe("Lamps.lamps.length", 1, 5)
         _expect(rig, ["dismiss"], "a script's lamp put out", 0.4)
