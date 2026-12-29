@@ -5380,6 +5380,35 @@ message, Vim's command line or half a Vim command, a list of completions, a
 menu, or a selection dragged out of the part it is in (it can still be
 copied from there). Finish it, press Escape, or click where you want them.
 
+### Pictures
+
+An image file (PNG, JPEG, GIF, WebP, BMP, TIFF, ICO, PBM, PGM, PPM) opens in
+a tab of its own, to be looked at and never changed, also with
+`editor.engine` set. It fits the page, and is never shown larger than its
+own pixels until you zoom. The strip under it says its size in pixels, the
+zoom and the size of the file, and has keys for the same as these:
+
+| Key | What it does |
+|---|---|
+| a pinch, Ctrl and the wheel, `+` and `-` | zoom |
+| `0` | all of it |
+| `1` | pixel for pixel |
+| a double click | between those two |
+| a drag, two fingers, the arrows | move it |
+| `B` | a light ground under one that is see-through |
+
+It is read again when the file changes, so a plot a script writes stays
+current. An animated picture shows its first frame. HEIC, AVIF and JPEG XL
+are not read, nor is a picture that would take more than 256 MB of memory.
+
+An SVG opens as its text. Ctrl+Shift+V, or the key at the end of the tabs,
+shows it drawn, as it was last saved, and the same goes back to the text.
+
+A picture takes the whole page: a split is put away while one is shown and
+is there again when you go back to the text. The last session's pictures
+come back with its files. Opening a picture from Fuel handling or the
+launcher still goes to the desktop's app for it; Ctrl+E there brings it here.
+
 ### Split view
 
 Two files side by side: **Ctrl+\\** puts the next tab (or the one

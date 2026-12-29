@@ -11,7 +11,7 @@ import qs.components
 // gone from the disk. A click shows one, a middle click or its × closes it
 // (asking first when it is unsaved). Two files of one name show their
 // folder too. A tab of editor.engine's (nvim, Vim or a command in a
-// terminal: TermBuffer) has a terminal glyph.
+// terminal: TermBuffer) has a terminal glyph, a picture's an image.
 //
 // The tabs are all one width: narrower the more there are, down to a least,
 // past which they scroll sideways. A tab closed with the pointer on the
@@ -22,7 +22,7 @@ import qs.components
 Item {
     id: strip
 
-    // the CodeBuffers (and TermBuffers), in order, and the one shown
+    // the CodeBuffers (and TermBuffers and PictureBuffers), in order, and the one shown
     property var buffers: []
     property int current: -1
     // the tab shown in the split's other pane (EditorPane.twin), -1 for none
@@ -214,7 +214,7 @@ Item {
 
                         x: Tokens.t(10)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: tab.modelData.external ? "terminal" : tab.modelData.doc.readOnly ? "lock" : Files.glyph(tab.modelData.name.includes(".") ? tab.modelData.name.split(".").pop().toLowerCase() : "", false, false)
+                        text: tab.modelData.external ? tab.modelData.glyph ?? "terminal" : tab.modelData.doc.readOnly ? "lock" : Files.glyph(tab.modelData.name.includes(".") ? tab.modelData.name.split(".").pop().toLowerCase() : "", false, false)
                         size: Tokens.ti(14)
                         color: tab.lit ? Colours.coolant : Colours.label
                     }

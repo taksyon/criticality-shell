@@ -53,6 +53,9 @@ import qs.modules.settings
 // keys but F4/Ctrl+`, Ctrl+Shift+E, F and G, Ctrl+1 and Ctrl+Tab/
 // Ctrl+Shift+Tab (Ctrl+PgDn/PgUp): the vty, the left column, back to it,
 // the tabs.
+// A picture (an image file) opens in a tab of its own too, among those
+// (PictureBuffer.qml), whatever the engine; an SVG as its text, and drawn
+// with the key a Markdown file is laid out with.
 FocusScope {
     id: pane
 
@@ -76,11 +79,14 @@ FocusScope {
     // (the second view of the file, when the keys are in its pane: see view)
     readonly property var buffer: current >= 0 && current < buffers.length ? (viewHere && view && view.original === buffers[current] ? view : buffers[current]) : null
     // editor.engine's tabs (TermBuffer: nvim, Vim or a command in a
-    // terminal), after the buffers in the tab strip, and the one shown
-    // (-1: a buffer is, or nothing)
+    // terminal) and the pictures' (PictureBuffer), after the buffers in the
+    // tab strip, and the one shown (-1: a buffer is, or nothing)
     property var terms: []
     property int termShown: -1
     readonly property var term: termShown >= 0 && termShown < terms.length ? terms[termShown] : null
+    // the buffer that was shown before one of those: it is come back to
+    // with its split as it was
+    property var behind: null
     // every tab, and the one shown, as the tab strip has them
     readonly property var tabList: buffers.concat(terms)
 
@@ -291,6 +297,11 @@ FocusScope {
                 Qt.callLater(tree.focusView);
             return;
         }
+        if (pictured(path)) {
+            showPicture(path);
+            FilePicker.opened("editor", path);
+            return;
+        }
         // editor.engine: in nvim (or Vim, or a command) instead
         const outside = engineCommand();
         if (outside) {
@@ -351,6 +362,10 @@ FocusScope {
     function select(i: int): void {
         if (i < 0 || i >= buffers.length)
             return;
+        const back = buffers.indexOf(behind);
+        if (back >= 0)
+            current = back;
+        behind = null;
         termShown = -1;
         take(i);
         const b = buffer;
@@ -405,7 +420,7 @@ FocusScope {
         // a pane's file goes, and with it the split: the other pane's
         // stays, with the keys if they were in the pane that went
         const heir = splitDir !== "" && b === buffer ? twin : null;
-        if (splitDir !== "" && (b === buffer || b === twin)) {
+        if (splitDir !== "" && (b === buffer || b === twin || b === behind)) {
             splitDir = "";
             twin = null;
         }
@@ -574,6 +589,11 @@ FocusScope {
     function splitWith(dir: string, path: string): string {
         if (term || !buffer)
             return "Nothing to split";
+        // (a picture has all of the page)
+        if (path !== "" && pictured(path)) {
+            open(path, -1, 0);
+            return "";
+        }
         if (splitShown && path === "") {
             splitDir = dir;
             keep();
@@ -824,7 +844,7 @@ FocusScope {
                 return;
             }
         } else {
-            const t = terms.find(x => x.path === path && !x.over);
+            const t = terms.find(x => x.path === path && !x.over && x.kind !== "picture");
             if (t) {
                 showTerm(t);
                 return;
@@ -845,10 +865,35 @@ FocusScope {
         // columns and rows are taken from it)
         Qt.callLater(t.begin);
     }
+    // ---- pictures, in tabs of their own ------------------------------------------
+    // what Qt's image readers in the package take (no HEIC or AVIF there)
+    readonly property list<string> pictureKinds: ["png", "jpg", "jpeg", "gif", "webp", "svg", "svgz", "bmp", "tif", "tiff", "ico", "pbm", "pgm", "ppm"]
+    // a file to be looked at, not read: an image by its name, and no text
+    // (which an SVG is)
+    function pictured(path: string): bool {
+        const name = base(path), dot = name.lastIndexOf(".");
+        return dot >= 0 && pictureKinds.includes(name.slice(dot + 1).toLowerCase()) && CodeFiles.probe(path).reason === "binary";
+    }
+    function showPicture(path: string): void {
+        let t = terms.find(x => x.kind === "picture" && x.path === path);
+        if (!t) {
+            t = pictureMaker.createObject(page, {
+                pane: pane,
+                path: path
+            });
+            const made = t;
+            t.ended.connect(() => pane.termEnded(made));
+            terms = terms.concat([t]);
+        }
+        showTerm(t);
+        tree.reveal(path);
+    }
     function showTerm(t: var): void {
         const i = terms.indexOf(t);
         if (i < 0)
             return;
+        if (current >= 0)
+            behind = buffers[current];
         if (completing)
             closeCompletion();
         closePlaces();
@@ -881,7 +926,7 @@ FocusScope {
             if (terms.length > 0)
                 showTerm(terms[Math.max(0, i - 1)]);
             else if (buffers.length > 0)
-                select(buffers.length - 1);
+                select(buffers.includes(behind) ? buffers.indexOf(behind) : buffers.length - 1);
             else if (Procedures.seat)
                 Qt.callLater(focusSide);
         } else
@@ -966,6 +1011,15 @@ FocusScope {
             if (to2 !== "")
                 relocate(b, to2);
         }
+        for (const t of terms) {
+            if (t.kind !== "picture")
+                continue;
+            if (t.path === from)
+                t.path = to;
+            else if (t.path.startsWith(from + "/"))
+                t.path = to + t.path.slice(from.length);
+        }
+        share();
         keep();
     }
     // the buffer's file is somewhere else now: the buffer goes with it,
@@ -986,9 +1040,18 @@ FocusScope {
     }
 
     // ---- a Markdown file's page in place of its text (CodeBuffer.rendered) ----
-    readonly property bool canRender: !term && (buffer?.markdown ?? false)
+    // (and an SVG, as saved, drawn in a tab beside its text's)
+    readonly property bool drawable: !term && (buffer?.path ?? "").toLowerCase().endsWith(".svg")
+    readonly property bool canRender: term ? term.written === true : drawable || (buffer?.markdown ?? false)
+    readonly property bool rendering: term ? canRender : paged
     function toggleRendered(): void {
-        if (canRender)
+        if (!canRender)
+            return;
+        if (term)
+            open(term.path, -1, 0);
+        else if (drawable)
+            showPicture(buffer.path);
+        else
             buffer.rendered = !buffer.rendered;
     }
     // what goes by the text itself (find, a fault, a definition) shows it
@@ -2253,7 +2316,7 @@ FocusScope {
     // something runs in it that would end with the editor: a program in the
     // vty (a shell at its prompt is none) or an engine's tab
     function busy(): bool {
-        return dock.busy() || terms.some(t => !t.over);
+        return dock.busy() || terms.some(t => !t.over && t.kind !== "picture");
     }
 
     // ---- the session ----------------------------------------------------------
@@ -2262,10 +2325,10 @@ FocusScope {
         Procedures.openFiles = buffers.map(b => ({
                     path: b.path,
                     modified: b.dirty
-                })).concat(termFiles());
+                })).concat(termFiles().filter(f => !f.picture || !buffers.some(b => b.path === f.path)));
     }
     // the files open in the engine's tabs: nvim's own list, or the one
-    // each tab was opened on
+    // each tab was opened on; and the pictures
     function termFiles(): var {
         let out = [];
         for (const t of terms)
@@ -2273,7 +2336,8 @@ FocusScope {
                 {
                     path: t.path,
                     line: -1,
-                    modified: t.dirty
+                    modified: t.dirty,
+                    picture: t.kind === "picture"
                 }
             ] : []);
         return out;
@@ -2304,7 +2368,8 @@ FocusScope {
                         path: f.path,
                         line: f.line,
                         column: 0,
-                        fresh: false
+                        fresh: false,
+                        picture: f.picture === true
                     }))),
             active: (pane.term ?? pane.buffer)?.path ?? "",
             // (viewKeys: one file in both panes, the keys in its second
@@ -2391,6 +2456,10 @@ FocusScope {
                 tree.expanded = e;
             }
             for (const f of s.files ?? [])
+                if (f.picture === true) {
+                    if (f.path && CodeFiles.probe(f.path).exists)
+                        showPicture(f.path);
+                } else
                 // (one deleted meanwhile, with edits here: as a new file)
                 if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists || CodeFiles.hasCopy(Procedures.backupDir, f.path)))
                     open(f.path, f.line ?? -1, f.column ?? 0);
@@ -2399,9 +2468,12 @@ FocusScope {
             if (active >= 0 && active < buffers.length)
                 select(active);
             else if (typeof s.active === "string" && s.active !== "") {
-                // in nvim: the file shown there again
+                // a picture, or in nvim: the file shown there again
+                const p = terms.find(x => x.kind === "picture" && x.path === s.active);
                 const t = terms.find(x => x.kind === "nvim");
-                if (t && t.take(s.active, -1))
+                if (p)
+                    showTerm(p);
+                else if (t && t.take(s.active, -1))
                     showTerm(t);
             }
             // the split, if both its files came back
@@ -2739,15 +2811,15 @@ FocusScope {
                     }
                 }
                 Act {
-                    text: "Markdown laid out"
+                    text: pane.drawable || pane.term ? "SVG drawn" : "Markdown laid out"
                     keys: "Ctrl+Shift+V"
                     checkable: true
-                    checked: pane.buffer?.paged ?? false
+                    checked: pane.rendering
                     enabled: pane.canRender
                     onTriggered: {
                         pane.menuTaken();
                         pane.toggleRendered();
-                        checked = Qt.binding(() => pane.buffer?.paged ?? false);
+                        checked = Qt.binding(() => pane.rendering);
                     }
                 }
                 SetMenuSeparator {}
@@ -3078,9 +3150,9 @@ FocusScope {
                 objectName: "editorRender"
                 visible: pane.canRender
                 x: parent.width - width
-                glyph: "menu_book"
-                lit: pane.buffer?.paged ?? false
-                tip: lit ? "The text again (Ctrl+Shift+V)" : "Laid out to be read (Ctrl+Shift+V)"
+                glyph: pane.drawable || pane.term ? "image" : "menu_book"
+                lit: pane.rendering
+                tip: lit ? "The text again (Ctrl+Shift+V)" : pane.drawable ? "Drawn, as it is saved (Ctrl+Shift+V)" : "Laid out to be read (Ctrl+Shift+V)"
                 onClicked: pane.toggleRendered()
             }
             FindBar {
@@ -3425,6 +3497,17 @@ FocusScope {
 
             anchors.fill: parent
             visible: pane.term === madeTerm
+        }
+    }
+    // a picture's tab, made by showPicture()
+    Component {
+        id: pictureMaker
+
+        PictureBuffer {
+            id: madePicture
+
+            anchors.fill: parent
+            visible: pane.term === madePicture
         }
     }
 }
