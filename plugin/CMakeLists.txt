@@ -86,6 +86,10 @@
 #                 files; portresolve: the two made into sockets; jackwatch: the
 #                 sound cards' jacks)
 #   PortCalibration  the steps of placing those sockets by plugging things in
+#   VideoFacts    what a video file is, as ffprobe reads it (TRIM VIDEO)
+#   VideoExport   an edit of TRIM VIDEO made into a file by ffmpeg: progress,
+#                 cancel, a name nothing has (videoplan: the edit made into
+#                 ffmpeg's arguments, with nothing run)
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -191,6 +195,9 @@ qt_add_qml_module(criticality
         src/jackwatch.h src/jackwatch.cpp
         src/laptopports.h src/laptopports.cpp
         src/portcalibration.h src/portcalibration.cpp
+        src/videoplan.h src/videoplan.cpp
+        src/videofacts.h src/videofacts.cpp
+        src/videoexport.h src/videoexport.cpp
 )
 
 find_package(PkgConfig REQUIRED)
