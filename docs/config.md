@@ -351,7 +351,7 @@ opens.
 | `lock` | `["loginctl", "lock-session"]` | Locks the session when the built-in lock screen is off (`lock.enabled: false`). While it's on, the shell locks with its own screen and this command isn't used. |
 | `logout` | `["sh", "-c", "if uwsm check is-active 2>/dev/null; then exec uwsm stop; elif [ \"$(hyprctl dispatch 'hl.dsp.exit()')\" != ok ]; then hyprctl dispatch exit; fi"]` | Logs out, back to the login screen: `uwsm stop` under uwsm, else Hyprland's exit dispatcher (Lua config, then the legacy one). Not `loginctl terminate-session`: that kills the display manager's helper too, and SDDM reads the kill as a failed login and leaves the screen black. |
 | `suspend` | `["systemctl", "suspend"]` | Suspends. |
-| `hibernate` | `["systemctl", "hibernate"]` | Hibernates. Empty (`[]`): this machine never does, and the power panel has no COLD STANDBY key. |
+| `hibernate` | `["systemctl", "hibernate"]` | Hibernates. Empty (`[]`): this machine never does, and the power panel has no COLD STANDBY key; an empty battery counts down to suspending instead. |
 | `reboot` | `["systemctl", "reboot"]` | Reboots. |
 | `shutdown` | `["systemctl", "poweroff"]` | Powers off. |
 | `holdMs` | `900` | How long, in ms, to hold a power panel button before it acts, so a stray click doesn't shut the machine down. The lock button never needs longer than 400 ms. |

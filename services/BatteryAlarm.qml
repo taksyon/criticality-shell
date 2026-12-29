@@ -61,7 +61,9 @@ Singleton {
         Toasts.show(rank === levels.length - 1 && levels.length > 1 ? "Station blackout imminent" : alarm ? "Battery very low" : "Battery low", percent + "%" + timeLeft() + ". Connect the charger.", alarm ? "battery_alert" : "battery_low", alarm ? "error" : "warn", -1, "panel:battery");
     }
 
-    readonly property string action: Config.battery.criticalAction
+    // (a machine without a command to hibernate with suspends: nothing at
+    // all at the end of the count would be the worst of the three)
+    readonly property string action: Config.battery.criticalAction === "hibernate" && !Session.canHibernate ? "suspend" : Config.battery.criticalAction
     readonly property string actionName: ({
             hibernate: "Hibernating",
             suspend: "Suspending",

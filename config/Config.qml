@@ -1181,7 +1181,8 @@ Singleton {
                 // Suspends.
                 property list<string> suspend: ["systemctl", "suspend"]
                 // Hibernates. Empty (`[]`): this machine never does, and the power
-                // panel has no COLD STANDBY key.
+                // panel has no COLD STANDBY key; an empty battery counts down to
+                // suspending instead.
                 property list<string> hibernate: ["systemctl", "hibernate"]
                 // Reboots.
                 property list<string> reboot: ["systemctl", "reboot"]

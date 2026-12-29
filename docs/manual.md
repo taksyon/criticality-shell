@@ -3517,7 +3517,8 @@ On battery, a toast comes up as the charge falls past each of
 `battery.warnLevels` (20, 10 and 5% unless you say otherwise), with the time
 left; the lowest two are alarms. At `battery.criticalLevel` (3%) an alarm
 stays up and counts down a minute to hibernating (`battery.criticalAction`:
-or suspend, shut down, or nothing); plugging in calls it off.
+or suspend, shut down, or nothing; suspending where `session.hibernate` is
+empty); plugging in calls it off.
 
 ## Calculator
 
