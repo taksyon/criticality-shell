@@ -68,17 +68,32 @@ class Desk(Machine):
         self.write(real + "/id", "rigcard")
         self.link("sys/class/sound/card0", self.path(real))
 
-    def hand(self, device, *kinds):
-        """`device` is a keyboard, a mouse or both."""
+    def hand(self, device, *kinds, at=None, bus="0003", maker="1234"):
+        """`device` on USB, or what is at `at`, is a keyboard, a mouse or
+        both."""
         for kind in kinds:
             self.inputs += 1
-            real = "sys/devices/pci0000:00/%s/usb1/%s/%s:1.%d/input/input%d" % (A, device, device, self.inputs, self.inputs)
+            real = "%s/input/input%d" % (at or "sys/devices/pci0000:00/%s/usb1/%s/%s:1.%d" % (A, device, device, self.inputs), self.inputs)
+            self.write(real + "/id/bustype", bus)
+            self.write(real + "/id/vendor", maker)
             for f, v in (("key", KEYS if kind == "keyboard" else "ff0000 0 0 0 0"), ("rel", "0" if kind == "keyboard" else "103"), ("abs", "0")):
                 self.write(real + "/capabilities/" + f, v)
             self.link("sys/class/input/input%d" % self.inputs, self.path(real))
 
-    def drive(self, device, name, number, where=None):
-        real = "sys/devices/pci0000:00/%s/usb1/%s/host6/block/%s" % (A, device, name)
+    def adapter(self, device, kind, name):
+        """What a USB device is of another class: ("bluetooth", "hci0")."""
+        real = "sys/devices/pci0000:00/%s/usb1/%s/%s:1.0" % (A, device, device)
+        os.makedirs(self.path(real, kind, name), exist_ok=True)
+        self.link("sys/class/%s/%s" % (kind, name), self.path(real, kind, name))
+        return real
+
+    def route(self, *names):
+        """The way out goes by these."""
+        self.write("proc/net/route", "\n".join(["Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask"]
+                                               + ["%s\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000" % n for n in names]))
+
+    def drive(self, device, name, number, where=None, bus=1):
+        real = "sys/devices/pci0000:00/%s/usb%d/%s/host6/block/%s" % (A, bus, device, name)
         self.write(real + "/dev", number)
         os.makedirs(self.path(real, "holders"), exist_ok=True)
         self.link("sys/class/block/" + name, self.path(real))
@@ -126,6 +141,63 @@ def _tower(rig, name="tower", gpu=True, **more):
     m.plug("1-4", "Loose Stick")
     m.drive("1-4", "sdb", "8:16")
     m.plug("1-9", "Rig Lights", 12)
+    return m
+
+
+def _sold(rig, name="sold"):
+    """A tower as a shop builds one, in the shape of a real one (its
+    `ports dump`): a name of its own that begins with the maker's, every port
+    of the board said to be in one place, two hubs on the board, one of them
+    for the sockets inside the case (pumps) and one behind the case's own
+    ports, lights and a wireless that are soldered on, two receivers that are
+    each a keyboard and a mouse, two screens of one model."""
+    m = Desk(rig, name, dmi=("RIGSAIR", "RIGSAIR RIGOUR i1", "G01"))
+    m.pci("0000:00:00.0", "8086", "a700", ("1043", "8882"), "060000")
+    m.pci(A, "8086", "7a60", ("1043", "8882"))
+    m.write("sys/devices/pci0000:00/%s/index" % A, 1)
+    m.usb(1, 2)
+    m.usb(2, 3)
+    spot = ("top", "left")
+    twos = [1, 3, 4, 5, 6, 7, 8, 9, 10]
+    for three, two in enumerate(twos, 1):
+        m.port("usb1-port%d" % two, "hotplug", spot, "usb2-port%d" % three)
+        m.port("usb2-port%d" % three, "hotplug", spot, "usb1-port%d" % two)
+    for n in (2, 11, 12, 13, 14):
+        m.port("usb1-port%d" % n, "not used", spot)
+    for n in (15, 16):
+        m.port("usb1-port%d" % n, "unknown")
+    m.plug("1-2", "Rig Lights", 12, fixed=True)
+    for port, called in (("1-5", "Receiver One"), ("1-6", "Receiver Two")):
+        m.plug(port, called)
+        m.hand(port, "keyboard", "mouse")
+    m.plug("1-7", "Wireless Headset", 12)
+    m.plug("1-8", "USB2.1 Hub", hub=True)
+    m.plug("2-7", "USB3.1 Hub", 5000, hub=True)
+    m.plug("1-10", "", hub=True)
+    m.write("sys/bus/usb/devices/1-10/idVendor", "0424")
+    m.write("sys/bus/usb/devices/1-10/idProduct", "3803")
+    m.plug("1-11", "USB2.0 Hub", hub=True, fixed=True)
+    m.plug("1-13", "USB2.0 Hub", hub=True, fixed=True)
+    for n in range(1, 5):
+        m.port("1-11-port%d" % n, "unknown")
+        m.port("1-13-port%d" % n, "hotplug", spot)
+    m.plug("1-11.4", "Sound Box")
+    m.plug("1-13.1", "Pump One")
+    m.plug("1-13.2", "Pump Two", 12)
+    m.plug("1-14", "", 12, fixed=True)
+    nic = "0000:00:1c.2/0000:06:00.0"
+    m.pci(nic, "10ec", "8125", ("1043", "87d7"), "020000")
+    m.write("sys/devices/pci0000:00/%s/index" % nic, 2)
+    m.net("eno1", nic, True)
+    m.route("eno1")
+    m.pci("0000:00:1f.3", "8086", "7a50", ("1043", "8882"), "040300")
+    m.sound("0000:00:1f.3")
+    for jack in ("Rear Mic", "Front Mic", "Line", "Line Out", "Front Headphone", "SPDIF Phantom"):
+        m.jack(jack + " Jack", jack in ("Line Out", "SPDIF Phantom"))
+    m.pci(SLOT1, "10de", "2684", ("196e", "13b3"), "030000")
+    for n in (1, 2, 3):
+        m.screen(SLOT1, 1, "DP-%d" % n, n > 1, "Rig Screen" if n > 1 else None)
+    m.screen(SLOT1, 1, "HDMI-A-1", False)
     return m
 
 
@@ -280,6 +352,32 @@ def check_small_machines_and_unknown_ones(rig):
             assert len([p for p in m.read().all if p["placed"]]) == 2
             assert _modules(rig)["board"]["exports"] is False
             assert rig.ipc("ports", "exportPart", "board", m.path("x.json")) != "written" and not os.path.exists(m.path("x.json"))
+    finally:
+        _back(rig)
+
+
+def check_a_tower_from_a_shop(rig):
+    """The shape of a real one: its name once, the network chip on the board
+    and the graphics card in a slot, no place believed, the ports in the
+    order of their numbers, each jack with what goes into it, and what is in
+    a port is no mere possibility."""
+    try:
+        got = _sold(rig).on()
+        assert rig.probe(MAP + ".machine") == "RIGSAIR RIGOUR i1"
+        assert rig.probe(MAP + ".view") == "tower" and set(_modules(rig)) == {"board", "supply", "card-1"}
+        assert not any(p["side"] for p in got.all), [(p["label"], p["side"]) for p in got.all]
+        by = {}
+        for p in got.all:
+            by.setdefault((p["module"], p["type"]), []).append(p)
+        # (nine sockets, two nothing is said of, and four on each hub of the board)
+        assert {k: len(v) for k, v in by.items()} == {("board", "usb-a"): 19, ("board", "ethernet"): 1, ("board", "audio"): 5,
+                                                     ("card-1", "displayport"): 3, ("card-1", "hdmi"): 1}, by
+        order = [[int(n) for n in p["id"].split("/")[-1].split(".")] for p in by[("board", "usb-a")]]
+        assert order == sorted(order), order
+        assert got.one("usb2/11.4")["possible"] is False and got.one("usb2/11.3")["possible"] is True
+        named = got.one("usb2/10")["deviceName"]
+        assert "hub" in named or named == "USB device 0424:3803", named
+        assert got.one("Line Out Jack")["deviceName"] == "Speakers", got.all
     finally:
         _back(rig)
 
@@ -476,7 +574,8 @@ def check_desk_layouts_that_cannot_be_used(rig):
 # ---- the calibration -------------------------------------------------------
 
 def check_nothing_needed_is_unplugged(rig):
-    """The only keyboard, the only mouse, a drive that is mounted and a
+    """The only keyboard (a mouse that calls itself one too is not counted
+    on), the only mouse, a drive that is mounted and a
     screen are linked by asking alone, each with its reason; a stick nothing
     is mounted from may be pulled out to see; the network says what goes
     with it. A second keyboard frees the first."""
@@ -488,7 +587,7 @@ def check_nothing_needed_is_unplugged(rig):
         _w(rig, "go('occupied')")
         things = {t["name"]: t for t in _at(rig, "things")}
         why = {n: (t["traces"], t["why"]) for n, t in things.items()}
-        assert why["Rig Keyboard"] == (False, "it is the only keyboard") and why["Rig Mouse"] == (False, "it is the only mouse"), why
+        assert why["Rig Keyboard"] == (False, "it may be the only keyboard") and why["Rig Mouse"] == (False, "it is the only mouse"), why
         assert why["Backup Disk"] == (False, "it is mounted at /mnt/backup"), why
         assert why["Loose Stick"][0] is True and why["Rig Screen"][0] is False, why
         assert [t["warn"] for t in things.values() if "network" in t["warn"]], things
@@ -519,6 +618,178 @@ def check_nothing_needed_is_unplugged(rig):
         assert [(p["label"], p["deviceName"]) for p in _at(rig, "placed") if p["connected"]] == [("USB-A 2", "Loose Stick")]
     finally:
         _back(rig)
+
+
+def check_what_else_is_needed(rig):
+    """What the desk or the network hangs on by a longer way: the adapter a
+    wireless keyboard is on, the USB network adapter the way out goes by, a
+    second drive of a mounted btrfs, a drive on the other half of a hub whose
+    halves nothing pairs, a screen over USB-C or a USB adapter. A security
+    key, and a keyboard on PS/2 that may not be there, are none to be left
+    with. A network that is not the way out may go, with a word."""
+    try:
+        m = _tower(rig, "webs")
+        m.pull("1-1")
+        shutil.rmtree(m.path("sys/devices/pci0000:00", A, "usb1/1-1"))
+        os.unlink(m.path("sys/class/input/input1"))
+        m.plug("1-1", "Rig Wireless", 12)
+        m.adapter("1-1", "bluetooth", "hci0")
+        m.hand(None, "keyboard", at="sys/devices/virtual/misc/uhid/0005:1234:5678.0001", bus="0005")
+        m.plug("1-5", "Security Key", 12)
+        m.hand("1-5", "keyboard", maker="1050")
+        m.hand(None, "keyboard", at="sys/devices/platform/i8042/serio0", bus="0011")
+        m.plug("1-6", "Net Adapter")
+        m.plug("1-7", "Other Net")
+        for port, name in (("1-6", "enu1"), ("1-7", "enu2")):
+            real = m.adapter(port, "net", name)
+            m.write("sys/class/net/%s/carrier" % name, 1)
+            m.link("sys/class/net/%s/device" % name, m.path(real))
+        m.route("enu1")
+        m.write("sys/fs/btrfs/aaaa/devices/sdb", "")
+        m.write("sys/fs/btrfs/aaaa/devices/sda", "")
+        m.plug("1-8", "Glass Box")
+        m.write("sys/bus/usb/devices/1-8/idVendor", "17e9")
+        _begin(rig, m)
+        _w(rig, "go('occupied')")
+        things = {t["name"]: t for t in _at(rig, "things")}
+        why = {n: (t["traces"], t["why"]) for n, t in things.items()}
+        assert why["Rig Wireless"] == (False, "it may be the only keyboard"), why
+        assert why["Security Key"][0] is True, why
+        assert why["Net Adapter"] == (False, "the network comes in by it") and why["Glass Box"] == (False, "a screen may be on it"), why
+        assert why["Other Net"][0] is True and "network" in things["Other Net"]["warn"] and things["Security Key"]["warn"] == "", things
+        assert why["Loose Stick"] == (False, "it is mounted at /mnt/backup"), why
+
+        # a hub in a port whose halves nothing pairs, a mounted drive on the
+        # faster one; and a USB-C screen with a hub in it
+        m = Desk(rig, "halves")
+        m.pci(A, "8086", "7ae0")
+        m.usb(1, 2)
+        m.usb(2, 3)
+        m.typec(0, "source")
+        m.port("usb1-port1", "hotplug")
+        m.port("usb1-port2", "hotplug", connector="port0")
+        m.port("usb2-port1", "hotplug")
+        m.plug("1-1", "Slow Side", hub=True)
+        m.plug("2-1", "Fast Side", 5000, hub=True)
+        m.plug("2-1.1", "Rig Drive", 5000)
+        m.drive("2-1/2-1.1", "sdc", "8:32", "/home", bus=2)
+        m.plug("1-2", "Screen Hub", hub=True)
+        mode = "sys/class/typec/port0/port0-partner/port0-partner.0"
+        m.write(mode + "/svid", "ff01")
+        m.write(mode + "/active", "yes")
+        _begin(rig, m)
+        _w(rig, "go('occupied')")
+        why = {t["name"].split(":")[0]: (t["traces"], t["why"]) for t in _at(rig, "things")}
+        assert why["Slow Side"] == why["Fast Side"] == (False, "the running system is on it"), why
+        assert [w for n, w in why.items() if n.startswith("Screen Hub")] == [(False, "a screen stays where it is")], why
+    finally:
+        _back(rig)
+
+
+def check_the_wizard_on_a_tower_from_a_shop(rig):
+    """What is soldered on is not asked about, and can be taken back. Two
+    receivers that are each a keyboard and a mouse both stay in. Two screens
+    of one model are told apart, and the last connector of a card is worked
+    out. The front's jacks go on the front. What is left over goes off the
+    map at one press and stays off."""
+    try:
+        m = _sold(rig, "round-shop")
+        _begin(rig, m)
+        parts = _modules(rig, WIZ)
+        assert parts["board"]["front"] == 2 and parts["board"]["knows"]["audio"] == 3, parts["board"]
+        panel = _w(rig, "addPanel('front')")
+        parts = _modules(rig, WIZ)
+        assert parts["board"]["front"] == 0 and parts[panel]["knows"] == {"audio": 2}, parts
+        _w(rig, "go('draw')")
+        for part in ("board", panel, "card-1"):
+            _w(rig, "drawKnown('%s')" % part)
+        drawn = {}
+        for p in _at(rig, "placed"):
+            drawn.setdefault(p["module"], set()).add(p["label"])
+        assert drawn == {"board": {"Rear Mic", "Line", "Line Out", "Ethernet"}, panel: {"Front Mic", "Front Headphone"},
+                         "card-1": {"DisplayPort", "DisplayPort 2", "DisplayPort 3", "HDMI"}}, drawn
+        keys = {p["label"]: p["key"] for p in _at(rig, "placed")}
+        keys.update(_draw(rig, "board", ["usb-a"] * 4))
+        _w(rig, "go('occupied')")
+        things = {t["name"]: t for t in _at(rig, "things")}
+        inside = {i["name"]: i["id"] for i in _at(rig, "inside")}
+        assert "Rig Lights" in inside and len(inside) == 2 and "Rig Lights" not in things, (inside, things)
+        for name in ("Receiver One", "Receiver Two"):
+            assert (things[name]["traces"], things[name]["why"]) == (False, "it may be the only keyboard and mouse"), things[name]
+        assert things["Cable (eno1)"]["traces"] is False and things["Cable (eno1)"]["port"] == "Ethernet", things
+        assert {t["connector"] for t in things.values() if t["screen"]} == {"DP-2", "DP-3"} and {"Rig Screen on DP-2", "Rig Screen on DP-3"} < set(things), things
+        _w(rig, "notInside('%s')" % inside["Rig Lights"])
+        assert "Rig Lights" in {t["name"] for t in _at(rig, "things")}
+        for name, port in (("Rig Screen on DP-2", "DisplayPort"), ("Rig Screen on DP-3", "DisplayPort 3"), ("Receiver One", "USB-A"), ("Receiver Two", "USB-A 2")):
+            _w(rig, "ask('%s')" % things[name]["key"])
+            _w(rig, "answer(%d)" % keys[port])
+            assert _at(rig, "error") == "", (name, _at(rig, "error"))
+        for name in ("Rig Lights", "Pump One", "Pump Two"):
+            _w(rig, "ask('%s')" % {t["name"]: t["key"] for t in _at(rig, "things")}[name])
+            _w(rig, "isInside()")
+        _w(rig, "go('review')")
+        placed = {p["label"]: p for p in _at(rig, "placed")}
+        assert placed["DisplayPort 2"]["linked"] is True and placed["DisplayPort 2"]["id"], placed
+        # (three of the nine, the two pumps' neighbours; what has something
+        # in it is not left off without a word)
+        assert len(_at(rig, "rest")) == 6, _at(rig, "rest")
+        _w(rig, "hideRest()")
+        assert _at(rig, "rest") == []
+        assert _w(rig, "save()") is True, _at(rig, "error")
+        for _ in range(2):
+            got = m.on()
+            assert {p["deviceName"].split(":")[0] for p in got.all if not p["placed"]} >= {"Wireless Headset", "Sound Box"}, got.all
+            assert all(p["connected"] for p in got.all if not p["placed"]), got.all
+            assert not {"Rig Lights", "Pump One", "Pump Two"} & {p["deviceName"] for p in got.all}, got.all
+        ids = [i for p in got.all if p["placed"] for i in [p["id"]]]
+        assert len(ids) == len(set(ids)) == 14, ids
+    finally:
+        _back(rig)
+
+
+def check_nothing_else_is_heard_in_the_round(rig):
+    """While somebody is behind the machine: a screen that falls asleep and
+    wakes and a pump that starts anew are no plug in the next port."""
+    try:
+        m = _tower(rig, "asleep")
+        _begin(rig, m)
+        _w(rig, "go('draw')")
+        keys = _draw(rig, "board", ["usb-a", "usb-a"])
+        _w(rig, "go('occupied')")
+        _w(rig, "ask('%s')" % [t["key"] for t in _at(rig, "things") if t["name"] == "Rig Lights"][0])
+        _w(rig, "isInside()")
+        _w(rig, "go('empty')")
+        _w(rig, "listen()")
+        for there in (False, True):
+            m.screen(SLOT1, 1, "DP-1", there, "Rig Screen" if there else None)
+            if there:
+                m.plug("1-9", "Rig Lights", 12)
+            else:
+                m.pull("1-9")
+            m.read()
+            rig.settle(0.4)
+        assert _at(rig, "listening") == "waiting" and _at(rig, "next") == 1 and _at(rig, "heard") == {}, _at(rig, "heard")
+        m.plug("1-6", "Dongle", 12)
+        m.read()
+        rig.wait_probe(WIZ + ".next", 2)
+        assert [p["heard"] for p in _at(rig, "placed") if p["key"] == keys["USB-A"]] == ["Dongle"]
+    finally:
+        _back(rig)
+
+
+def check_the_sign_on_a_screen(rig):
+    """The screen a question is about has its connector's name at its top:
+    above all else there, and clicks go through it."""
+    mark = rig.mark()
+    try:
+        rig.probe("(() => { root.make(\"import QtQuick\\nimport Quickshell\\nimport qs.modules.hardware\\nItem { objectName: 'rigSign'; property var sign: ScreenSign { screen: Quickshell.screens[0]; connector: 'DP-2' } }\"); return true; })()")
+        rig.settle(0.5)
+        rig.shot("desk-sign")
+        layers = rig.probe("root.made.find(o => o.objectName === 'rigSign').sign.width")
+        assert layers > 100, layers
+        assert not rig.log_errors(since=mark)
+    finally:
+        rig.probe("(() => { const o = root.made.find(o => o.objectName === 'rigSign'); root.made = root.made.filter(m => m !== o); if (o) o.destroy(); return true; })()")
 
 
 def check_the_round_behind_the_machine(rig):

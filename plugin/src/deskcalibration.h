@@ -39,7 +39,8 @@ class DeskCalibration : public QObject
     Q_PROPERTY(QString step READ step NOTIFY changed)
     Q_PROPERTY(QString view READ view NOTIFY changed)
     // the parts, as LaptopPorts.modules, each with `knows`: what the kernel
-    // has on it that is not drawn, { type: how many }
+    // has on it that is not drawn, { type: how many }, and `front`: how many
+    // sound jacks are at the front of a case that has no panel drawn there
     Q_PROPERTY(QVariantList modules READ modules NOTIFY changed)
     // devices taken for part of the motherboard that could be cards:
     // { slot, name }
@@ -50,7 +51,8 @@ class DeskCalibration : public QObject
     Q_PROPERTY(QVariantList placed READ placed NOTIFY changed)
 
     // at "occupied": what is plugged in, { key, name, port (its label, or
-    // ""), hub, later, traces, why, warn, on }, and the one asked about
+    // ""), hub, screen (the connector it is on, for a screen), later,
+    // traces, why, warn }, and the one asked about
     Q_PROPERTY(QVariantList things READ things NOTIFY changed)
     Q_PROPERTY(QString asking READ asking NOTIFY changed)
     // of the one that is being unplugged to find it: "", "out" (wanted
@@ -69,6 +71,10 @@ class DeskCalibration : public QObject
     // each numbered port and what was found in it: { key, number, label,
     // module, heard, passed }
     Q_PROPERTY(QVariantList sequence READ sequence NOTIFY changed)
+
+    // at "review": the kernel's ports that are on no port drawn and have
+    // nothing in them: sockets on the board, for the most part
+    Q_PROPERTY(QStringList rest READ rest NOTIFY changed)
 
     Q_PROPERTY(QString error READ error NOTIFY changed)
     // only worth changing for tests
@@ -94,6 +100,7 @@ public:
     int next() const;
     QVariantMap lastHeard() const { return m_said; }
     QVariantList sequence() const;
+    QStringList rest() const;
     QString error() const { return m_error; }
 
     Q_INVOKABLE void begin();
@@ -147,6 +154,9 @@ public:
     // what was found in one port was in another: what is in the way moves on
     Q_INVOKABLE void moveHeard(int from, int to);
 
+    // `rest` is inside the machine: off the map with it
+    Q_INVOKABLE void hideRest();
+
 Q_SIGNALS:
     void portsChanged();
     void changed();
@@ -167,7 +177,8 @@ private:
         QString name;
         bool hub = false;
         bool screen = false;
-        bool cable = false; // of the network
+        QString connector; // of a screen: "DP-2"
+        QString link;      // the network interface, of a cable of it
         QStringList devs;
     };
 
@@ -184,7 +195,12 @@ private:
     const Drawn *drawn(int key) const;
     const Drawn *holder(const portmap::SavedPort &ids) const;
     QStringList labels(int but = 0) const;
+    // whether a port is told to be where the front of the case is
+    QString partOf(const portmap::Row &r) const;
+    QList<portmap::Row> undrawn() const;
     QSet<QString> on() const;
+    // of that, what a hand behind the machine could have put in
+    QSet<QString> onByHand() const;
     QList<Thing> allThings() const;
     Thing asked() const;
     // why a thing must not be pulled out ("": it may), and what to say first
@@ -220,6 +236,7 @@ private:
     int m_at = 0;       // whose turn it is, in m_order
     QVariantMap m_said;
     QSet<QString> m_base; // what is on and accounted for
+    QSet<QString> m_inside; // what is inside the machine and was on at listen()
     int m_last = 0;       // the port linked last, and its ids
     QSet<QString> m_lastIds;
     bool m_lastOut = false;

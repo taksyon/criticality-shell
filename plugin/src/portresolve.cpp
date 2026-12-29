@@ -37,6 +37,17 @@ bool wants(const Half &h, const QStringList &internal)
     return !(h.occupied && insideHub(h, internal));
 }
 
+// what is most likely in a desktop's jack, by the jack's own name
+QString jackDevice(const QString &name)
+{
+    const auto has = [&](const char *word) { return name.contains(QLatin1String(word)); };
+    return has("Headphone") || has("Headset") ? QStringLiteral("Headphones or a headset")
+        : has("Mic")                          ? QStringLiteral("A microphone")
+        : has("Out") || has("Speaker") || has("Surround") || has("CLFE") || has("Center")
+        ? QStringLiteral("Speakers")
+        : QStringLiteral("A sound cable");
+}
+
 } // namespace
 
 QString speedWords(double mbps)
@@ -60,8 +71,9 @@ QString missingHalf(const SavedPort &p)
 namespace {
 
 // what the firmware says of each port where it can be believed at all:
-// `there` false where it can't
-QList<Place> believed(const QList<Told> &ports)
+// `there` false where it can't. `desk`: one port that it says nothing of (on
+// a hub of the board) doesn't make the rest any truer.
+QList<Place> believed(const QList<Told> &ports, bool desk = false)
 {
     QList<Place> one(ports.size());
     for (qsizetype i = 0; i < ports.size(); ++i) {
@@ -72,6 +84,12 @@ QList<Place> believed(const QList<Told> &ports)
         if (std::any_of(said.begin(), said.end(), [&](const Place &p) { return !(p == said.first()); }))
             continue;
         one[i] = said.first();
+    }
+    if (desk) {
+        const auto first = std::find_if(one.begin(), one.end(), [](const Place &p) { return p.there; });
+        if (std::count_if(one.begin(), one.end(), [](const Place &p) { return p.there; }) >= 2
+            && std::all_of(first, one.end(), [&](const Place &p) { return !p.there || p == *first; }))
+            return QList<Place>(ports.size());
     }
     // every port in the same spot is a form left as it came
     if (ports.size() >= 2 && one.first().there
@@ -115,7 +133,7 @@ QList<FaceSpot> faceSpotsFromFirmware(const QList<Told> &ports)
     static const QStringList across{QStringLiteral("left"), QStringLiteral("center"), QStringLiteral("right")};
     static const QStringList down{QStringLiteral("upper"), QStringLiteral("center"), QStringLiteral("lower")};
     QList<FaceSpot> out(ports.size());
-    const QList<Place> one = believed(ports);
+    const QList<Place> one = believed(ports, true);
     QMap<std::pair<QString, int>, QList<qsizetype>> cells;
     for (qsizetype i = 0; i < one.size(); ++i) {
         const Place &p = one.at(i);
@@ -173,7 +191,7 @@ bool onDock(const Scan &s, const Half &h, const Layout &user)
     });
 }
 
-void bringToLife(Row &r, const Scan &s)
+void bringToLife(Row &r, const Scan &s, bool desk)
 {
     const Half *two = s.half(r.port.usb2);
     const Half *three = s.half(r.port.usb3);
@@ -224,7 +242,7 @@ void bringToLife(Row &r, const Scan &s)
             r.mapped = true;
             if (j.on) {
                 r.connected = true;
-                r.device = QStringLiteral("Headphones or a headset");
+                r.device = desk ? jackDevice(j.name) : QStringLiteral("Headphones or a headset");
             }
         }
     }
@@ -242,7 +260,8 @@ void bringToLife(Row &r, const Scan &s)
             r.mapped = true;
             if (n.on) {
                 r.connected = true;
-                r.device = QStringLiteral("Network cable (%1)").arg(n.name);
+                // (a label beside a drawn case is narrow)
+                r.device = (desk ? QStringLiteral("Cable (%1)") : QStringLiteral("Network cable (%1)")).arg(n.name);
                 if (n.mbps > 0)
                     r.speed = n.mbps >= 1000 ? QStringLiteral("%1 Gb/s").arg(n.mbps / 1000.0) : QStringLiteral("%1 Mb/s").arg(n.mbps);
             }
@@ -370,6 +389,17 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool 
         out.loose << Loose{h.id, QStringLiteral("usb3"), QStringLiteral("USB 3 connection %1").arg(++loose3), h.occupied, deviceOn(h)};
     }
 
+    // (the kernel's names come as port1, port10, port2)
+    if (desk) {
+        const auto place = [](const Socket &k) {
+            QList<int> chain;
+            for (const QString &n : k.two->id.section(QLatin1Char('/'), -1).split(QLatin1Char('.')))
+                chain << n.toInt();
+            return std::pair(k.two->controller, chain);
+        };
+        std::stable_sort(sockets.begin(), sockets.end(), [&](const Socket &a, const Socket &b) { return place(a) < place(b); });
+    }
+
     const qsizetype known = out.rows.size();
     QList<Told> told;
     const auto fresh = [&](SavedPort p, bool possible, const QList<Place> &places, const QString &hint = QString()) {
@@ -400,7 +430,9 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool 
             if (h && h->place.there)
                 places << h->place;
         }
-        fresh(p, !external(*k.two) && !(k.three && external(*k.three)), places);
+        // (on a desktop, one with something in it is real enough)
+        const bool sure = external(*k.two) || (k.three && external(*k.three)) || (desk && (k.two->occupied || (k.three && k.three->occupied)));
+        fresh(p, !sure, places);
     }
     for (const Jack &j : s.jacks) {
         if (passed(j.id))
@@ -489,7 +521,7 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool 
     }
 
     for (Row &r : out.rows)
-        bringToLife(r, s);
+        bringToLife(r, s, desk);
 
     // USB-C connectors that belong to no row
     int nth = 0;
@@ -499,7 +531,7 @@ Resolved resolve(const Scan &s, const Layout &user, const Layout &shipped, bool 
             continue;
         Row r;
         r.port.typec = t.id;
-        bringToLife(r, s);
+        bringToLife(r, s, desk);
         out.loose << Loose{t.id, QStringLiteral("typec"), QStringLiteral("USB-C connector %1").arg(nth), t.partner, r.device};
     }
 

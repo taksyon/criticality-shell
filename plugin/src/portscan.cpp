@@ -94,26 +94,31 @@ QString hexWord(const QString &file)
     return attr(file).section(QLatin1Char('x'), -1).toLower().left(4);
 }
 
-QString soldAs(const QString &vendor, const QString &device, const QString &subVendor, const QString &subDevice)
+// what the system's list of devices has for `key`: the maker and the model
+std::pair<QString, QString> listedAs(const QString &key)
 {
+    std::pair<QString, QString> out;
     udev *u = udev_new();
-    udev_hwdb *db = u ? udev_hwdb_new(u) : nullptr;
-    QString out;
-    if (db) {
-        const QString key = QStringLiteral("pci:v0000%1d0000%2sv0000%3sd0000%4bc00sc00i00").arg(vendor.toUpper(), device.toUpper(), subVendor.toUpper(), subDevice.toUpper());
+    if (udev_hwdb *db = u ? udev_hwdb_new(u) : nullptr) {
         udev_list_entry *said = udev_hwdb_get_properties_list_entry(db, key.toLatin1().constData(), 0);
+        if (udev_list_entry *maker = udev_list_entry_get_by_name(said, "ID_VENDOR_FROM_DATABASE"))
+            out.first = plainName(QString::fromUtf8(udev_list_entry_get_value(maker)));
         if (udev_list_entry *model = udev_list_entry_get_by_name(said, "ID_MODEL_FROM_DATABASE"))
-            out = plainName(QString::fromUtf8(udev_list_entry_get_value(model)));
-        // ("AD104 [GeForce RTX 4070]": the name it is sold by)
-        static const QRegularExpression sold(QStringLiteral("\\[([^\\]]+)\\]"));
-        const auto m = sold.match(out);
-        if (m.hasMatch())
-            out = m.captured(1);
+            out.second = plainName(QString::fromUtf8(udev_list_entry_get_value(model)));
         udev_hwdb_unref(db);
     }
     if (u)
         udev_unref(u);
     return out;
+}
+
+QString soldAs(const QString &vendor, const QString &device, const QString &subVendor, const QString &subDevice)
+{
+    const QString model = listedAs(QStringLiteral("pci:v0000%1d0000%2sv0000%3sd0000%4bc00sc00i00").arg(vendor.toUpper(), device.toUpper(), subVendor.toUpper(), subDevice.toUpper())).second;
+    // ("AD104 [GeForce RTX 4070]": the name it is sold by)
+    static const QRegularExpression sold(QStringLiteral("\\[([^\\]]+)\\]"));
+    const auto m = sold.match(model);
+    return m.hasMatch() ? m.captured(1) : model;
 }
 
 // The PCI device that `path` (a real path) is of, put on the list once.
@@ -656,6 +661,14 @@ void readInputs(Scan &s, const QString &sys)
         bool pointer = false;
     };
     QHash<QString, Hand> hands; // by the device they are on
+    // The Bluetooth adapters on USB: a wireless keyboard goes with its
+    // adapter, and the kernel doesn't say which of several it is on.
+    QStringList adapters;
+    for (const QString &name : namesIn(sys + QStringLiteral("/class/bluetooth"))) {
+        const QString usb = usbIn(QFileInfo(sys + QStringLiteral("/class/bluetooth/") + name).canonicalFilePath());
+        if (!usb.isEmpty() && !adapters.contains(usb))
+            adapters << usb;
+    }
     const QString base = sys + QStringLiteral("/class/input");
     for (const QString &name : namesIn(base)) {
         const QString dir = base + QLatin1Char('/') + name;
@@ -676,6 +689,24 @@ void readInputs(Scan &s, const QString &sys)
         if (!keyboard && !pointer)
             continue;
         const QString usb = usbIn(real);
+        if (usb.isEmpty() && attr(dir + QStringLiteral("/id/bustype")) == QLatin1String("0005") && !adapters.isEmpty()) {
+            if (adapters.size() == 1) {
+                Hand &h = hands[adapters.first()];
+                h.keyboard = h.keyboard || keyboard;
+                h.pointer = h.pointer || pointer;
+                continue;
+            }
+            for (const QString &adapter : std::as_const(adapters)) {
+                Need &n = s.needs[adapter];
+                n.keyboard = n.keyboard || keyboard;
+                n.pointer = n.pointer || pointer;
+            }
+            continue;
+        }
+        // (on PS/2 the kernel may have a keyboard that nobody plugged in, and
+        // a security key types too: neither is one to be left with)
+        if (usb.isEmpty() ? real.contains(QLatin1String("/serio")) : attr(dir + QStringLiteral("/id/vendor")) == QLatin1String("1050"))
+            continue;
         Hand &h = hands[usb.isEmpty() ? real.section(QStringLiteral("/input/"), 0, 0) : usb];
         h.keyboard = h.keyboard || keyboard;
         h.pointer = h.pointer || pointer;
@@ -721,12 +752,30 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
             continue;
         pools = pools || cells.at(dash + 1) == QLatin1String("zfs");
         const QString where = QString(cells.at(4)).replace(QStringLiteral("\\040"), QStringLiteral(" "));
-        // (a btrfs has a number of its own, and is known by its source)
-        for (const QString &block : {byNumber.value(cells.at(2)), blockOf(cells.at(dash + 2))}) {
+        // (a btrfs has a number of its own, and is known by its source; a
+        // bcachefs names every drive it is on)
+        QStringList blocks{byNumber.value(cells.at(2))};
+        for (const QString &source : cells.at(dash + 2).split(QLatin1Char(':')))
+            blocks << blockOf(source);
+        for (const QString &block : std::as_const(blocks)) {
             if (!block.isEmpty() && !mounted[block].contains(where))
                 mounted[block] << where;
         }
     }
+    // a btrfs on several drives is mounted from one of them, by the list above
+    for (const QString &fs : namesIn(sys + QStringLiteral("/fs/btrfs"))) {
+        const QStringList members = QDir(sys + QStringLiteral("/fs/btrfs/") + fs + QStringLiteral("/devices")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System, QDir::Name);
+        QStringList where;
+        for (const QString &m : members)
+            where << mounted.value(m);
+        for (const QString &m : members) {
+            for (const QString &w : std::as_const(where)) {
+                if (!mounted[m].contains(w))
+                    mounted[m] << w;
+            }
+        }
+    }
+    pools = pools || QFileInfo::exists(proc + QStringLiteral("/spl/kstat/zfs/arcstats"));
     QStringList swaps;
     for (const QString &line : QString::fromUtf8(attrBytes(proc + QStringLiteral("/swaps"), 65536)).split(QLatin1Char('\n'), Qt::SkipEmptyParts))
         swaps << blockOf(line.section(QLatin1Char(' '), 0, 0).section(QLatin1Char('\t'), 0, 0));
@@ -767,6 +816,77 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
     }
 }
 
+// the network, where it comes in by USB or by a socket of its own
+void readLinks(Scan &s, const QString &sys, const QString &proc)
+{
+    const auto lines = [&](const char *file) { return QString::fromUtf8(attrBytes(proc + QLatin1String(file), 1024 * 1024)).split(QLatin1Char('\n'), Qt::SkipEmptyParts); };
+    const auto by = [&](const QString &name) {
+        if (!name.isEmpty() && name != QLatin1String("lo") && !s.routes.contains(name))
+            s.routes << name;
+    };
+    for (const QString &line : lines("/net/route")) {
+        const QStringList cells = line.split(QLatin1Char('\t'), Qt::SkipEmptyParts);
+        if (cells.size() > 7 && cells.at(1) == QLatin1String("00000000") && cells.at(7).trimmed() == QLatin1String("00000000"))
+            by(cells.at(0));
+    }
+    for (const QString &line : lines("/net/ipv6_route")) {
+        const QStringList cells = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (cells.size() > 9 && cells.at(0) == QString(32, QLatin1Char('0')) && cells.at(1) == QLatin1String("00"))
+            by(cells.at(9).trimmed());
+    }
+    const QString base = sys + QStringLiteral("/class/net");
+    for (const QString &name : namesIn(base)) {
+        const QString dir = base + QLatin1Char('/') + name;
+        const QString usb = usbIn(QFileInfo(dir + QStringLiteral("/device")).canonicalFilePath());
+        // (carrier can't be read of one that is down)
+        if (usb.isEmpty() || attr(dir + QStringLiteral("/carrier")) != QLatin1String("1"))
+            continue;
+        Need &need = s.needs[usb];
+        need.link = true;
+        if (s.routes.contains(name) && need.busy.isEmpty())
+            need.busy = QStringLiteral("the network comes in by it");
+    }
+}
+
+// a screen on a USB adapter or in a dock
+void readScreensOnUsb(Scan &s, const QString &sys)
+{
+    const QString why = QStringLiteral("a screen may be on it");
+    const QString base = sys + QStringLiteral("/class/drm");
+    for (const QString &name : namesIn(base)) {
+        const QString usb = usbIn(QFileInfo(base + QLatin1Char('/') + name).canonicalFilePath());
+        if (!usb.isEmpty() && attr(base + QLatin1Char('/') + name + QStringLiteral("/status")) == QLatin1String("connected"))
+            s.needs[usb].busy = why;
+    }
+    // (DisplayLink's are drawn by a program: the kernel has no line from the
+    // screen to the device)
+    for (const Half &h : std::as_const(s.halves)) {
+        if (h.occupied && attr(sys + QStringLiteral("/bus/usb/devices/") + h.dev + QStringLiteral("/idVendor")) == QLatin1String("17e9"))
+            s.needs[h.dev].busy = why;
+    }
+}
+
+// "USB device 0424:3803" helps nobody to find it
+void nameTheNameless(Scan &s, const QString &sys)
+{
+    for (Half &h : s.halves) {
+        if (!h.occupied || !h.device.startsWith(QLatin1String("USB device")))
+            continue;
+        const QString dir = sys + QStringLiteral("/bus/usb/devices/") + h.dev;
+        const QString vendor = attr(dir + QStringLiteral("/idVendor")).toUpper(), product = attr(dir + QStringLiteral("/idProduct")).toUpper();
+        if (vendor.size() != 4 || product.size() != 4)
+            continue;
+        const auto [maker, model] = listedAs(QStringLiteral("usb:v%1p%2").arg(vendor, product));
+        static const QRegularExpression aside(QStringLiteral("\\s*\\([^)]*\\)"));
+        static const QRegularExpression firm(QStringLiteral(",? (Inc|Corp|Ltd|Co)\\.?(?=,|$)"));
+        const QString short_ = QString(maker).remove(aside).remove(firm).trimmed();
+        if (!model.isEmpty())
+            h.device = plainName(short_ + QLatin1Char(' ') + model, 60);
+        else if (!short_.isEmpty())
+            h.device = plainName(short_, 40) + (h.holdsHub ? QStringLiteral(" hub") : QStringLiteral(" USB device"));
+    }
+}
+
 } // namespace
 
 void readNeeds(Scan &s, const QString &root)
@@ -776,6 +896,9 @@ void readNeeds(Scan &s, const QString &root)
         return;
     readInputs(s, sys);
     readDrives(s, sys, root + QStringLiteral("/proc"));
+    readLinks(s, sys, root + QStringLiteral("/proc"));
+    readScreensOnUsb(s, sys);
+    nameTheNameless(s, sys);
 }
 
 QString plainName(const QString &s, int most)

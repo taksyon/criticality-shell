@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import qs.config
 import qs.services
 import qs.components
@@ -32,7 +33,10 @@ Item {
     readonly property var untold: things.filter(t => t.portKey === 0)
     readonly property var dead: wizard.placed.filter(p => !p.linked && !["power", "ps2", "serial", "optical"].includes(p.type))
     // what the kernel has on a part that is not drawn on it
-    readonly property var owed: wizard.modules.filter(m => !m.absent && Object.keys(m.knows).length > 0)
+    readonly property var owed: wizard.modules.filter(m => !m.absent && (Object.keys(m.knows).length > 0 || m.front > 0))
+    // the screen that is asked about, where the compositor has it by the
+    // kernel's name
+    readonly property var askedScreen: step === "occupied" && thing?.connector ? Quickshell.screens.find(s => s.name === thing.connector) ?? null : null
     function known(m: var): string {
         return Object.entries(m.knows).map(([t, n]) => `${n} ${Ports.typeOf(t).l}`).join(", ");
     }
@@ -82,6 +86,14 @@ Item {
             empty: "Now the empty ports, from behind the machine",
             review: "Look it over"
         })
+
+    Loader {
+        active: root.askedScreen !== null
+        sourceComponent: ScreenSign {
+            screen: root.askedScreen
+            connector: root.thing?.connector ?? ""
+        }
+    }
 
     component Said: Txt {
         width: parent.width
@@ -173,7 +185,7 @@ Item {
                     // ---- 1: the case ----
                     Said {
                         visible: root.step === "shape"
-                        text: "Drag the parts to where they are, as seen from behind. A photo of the back, taken with a phone now, saves going behind it for each question. Nothing has to be unplugged, and nothing is saved until the end."
+                        text: "Drag the parts to where they are, as seen from behind. A photo of the back, taken with a phone now, saves going behind it for each question. Nothing has to be unplugged, and nothing is saved until the end. Sockets at the front or on top need a panel of their own: add one here."
                     }
                     Flow {
                         width: parent.width
@@ -318,23 +330,21 @@ Item {
                         Repeater {
                             model: Ports.deskTypes
 
-                            Item {
+                            ChipKey {
                                 id: kind
 
                                 required property var modelData
-                                readonly property bool on: root.arm === modelData.v
 
                                 objectName: "kind-" + modelData.v
-                                width: Tokens.t(44) + word.implicitWidth
+                                on: root.arm === modelData.v
+                                width: Tokens.t(44) + kindWord.implicitWidth
                                 height: Tokens.t(30)
+                                color: on ? Colours.surface1 : hovered ? Colours.surface0 : Colours.base
+                                borderColor: on ? Colours.ion : Colours.edge
+                                box.tl: Tokens.t(5)
+                                box.br: Tokens.t(5)
+                                onClicked: root.arm = on ? "" : modelData.v
 
-                                CutBox {
-                                    anchors.fill: parent
-                                    tl: Tokens.t(5)
-                                    br: Tokens.t(5)
-                                    color: kind.on ? Colours.surface1 : kindMouse.containsMouse ? Colours.surface0 : Colours.base
-                                    borderColor: kind.on ? Colours.ion : Colours.edge
-                                }
                                 PortSocket {
                                     x: Tokens.t(20)
                                     y: parent.height / 2
@@ -343,24 +353,13 @@ Item {
                                     ink: kind.on ? Colours.bright : Colours.label
                                 }
                                 Txt {
-                                    id: word
+                                    id: kindWord
 
                                     x: Tokens.t(38)
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: kind.modelData.l
                                     color: kind.on ? Colours.bright : Colours.text
                                     font.pixelSize: Tokens.font.tiny
-                                }
-                                MouseArea {
-                                    id: kindMouse
-
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Sounds.play("key-down");
-                                        root.arm = kind.on ? "" : kind.modelData.v;
-                                    }
                                 }
                             }
                         }
@@ -382,7 +381,16 @@ Item {
 
                                 width: parent.width - (putIn.visible ? putIn.width + Tokens.t(10) : 0)
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: `The kernel has more on “${more.modelData.name}” than is drawn: ${root.known(more.modelData)}.` + (more.modelData.knows["usb-a"] ? " Some of the USB may be sockets on the board, inside the case." : "")
+                                text: {
+                                    const m = more.modelData, said = [];
+                                    if (Object.keys(m.knows).length > 0)
+                                        said.push(`The kernel has more on “${m.name}” than is drawn: ${root.known(m)}.`);
+                                    if (m.knows["usb-a"])
+                                        said.push("Some of the USB may be sockets on the board, inside the case.");
+                                    if (m.front > 0)
+                                        said.push(`${m.front === 1 ? "One sound jack is" : m.front + " sound jacks are"} at the front of the case, which has no panel yet: add one at step 1.`);
+                                    return said.join(" ");
+                                }
                                 wrapMode: Text.Wrap
                                 color: Colours.label
                                 font.pixelSize: Tokens.font.tiny
@@ -465,7 +473,7 @@ Item {
                                 return "It is back. Press the port it is in on the drawing.";
                             if (!t)
                                 return root.untold.length > 0 ? `${root.untold.length} left for later: they are in the list below, and can be told their ports another day.` : "Go on to the empty ports.";
-                            return "Press the port on the drawing. " + (t.traces ? "If you don't know, unplug it and see which port it was." : t.screen ? "A screen is never to be unplugged for this: follow its cable." : `Leave it plugged in, as ${t.why}: follow its cable, or look at your photo.`);
+                            return "Press the port on the drawing. " + (t.traces ? "If you don't know, unplug it and see which port it was." + (t.warn ? " " + t.warn : "") : t.screen ? (root.askedScreen ? `It is the screen with “${t.connector}” at its top now. ` : "") + "A screen is never to be unplugged for this: follow its cable." : `Leave it plugged in, as ${t.why}: follow its cable, or look at your photo.`);
                         }
                     }
                     Flow {
@@ -496,7 +504,7 @@ Item {
                     // ---- 4: the empty ones ----
                     Said {
                         visible: root.step === "empty" && !root.away
-                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a USB stick or a dongle, and headphones and a network cable if those ports are in the round. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
+                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a USB stick or a dongle, and headphones and a spare network cable if those ports are in the round. All that is plugged in now stays in. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
                     }
                     Said {
                         visible: root.step === "empty" && !root.away && root.wizard.sequence.length > 0
@@ -527,7 +535,7 @@ Item {
                         visible: root.away
                         text: {
                             const w = root.wizard, n = w.sequence[w.next - 1];
-                            return w.listening === "several" ? "Take them all out" : w.listening === "settling" ? "Something is in: wait…" : n ? `Now port ${n.number}: ${n.label}` : "Going on…";
+                            return w.listening === "several" ? "Take out what you just put in" : w.listening === "settling" ? "Something is in: wait…" : n ? `Now port ${n.number}: ${n.label}` : "Going on…";
                         }
                         wrapMode: Text.Wrap
                         color: root.wizard.listening === "several" ? Colours.hazard : Colours.bright
@@ -550,7 +558,7 @@ Item {
                             case "odd":
                                 return `Heard ${h.name}, which goes into none of the ports left`;
                             case "several":
-                                return "More than one thing came in at once: one at a time";
+                                return "More than one thing came in at once: put one in at a time";
                             case "done":
                                 return "That was the last one";
                             }
@@ -570,6 +578,30 @@ Item {
                             if (root.untold.length > 0)
                                 said.push(`No port told for: ${root.untold.map(t => t.name).join(", ")}.`);
                             return said.join(" ") + " Save it if it looks like your machine; anything can be changed later.";
+                        }
+                    }
+                    Item {
+                        width: parent.width
+                        height: Math.max(over.height, putAway.height)
+                        visible: root.step === "review" && root.wizard.rest.length > 0
+
+                        Said {
+                            id: over
+
+                            width: parent.width - putAway.width - Tokens.t(12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: `The kernel has ${root.wizard.rest.length} more with nothing in them and no port drawn: ${root.wizard.rest.join(", ")}. If every port of the case is drawn, they are inside it.`
+                            color: Colours.label
+                        }
+                        SetButton {
+                            id: putAway
+
+                            objectName: "hideRest"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            glyph: "visibility_off"
+                            text: "Leave them off the map"
+                            onClicked: root.wizard.hideRest()
                         }
                     }
                     Said {
@@ -695,7 +727,7 @@ Item {
                     required property var modelData
 
                     width: page.width
-                    icon: modelData.screen ? "monitor" : modelData.hub ? "device_hub" : "usb"
+                    icon: modelData.screen ? "monitor" : modelData.hub ? "device_hub" : modelData.key.startsWith("net-") ? "settings_ethernet" : modelData.key.startsWith("jack-") ? "headphones" : "usb"
                     title: modelData.name
                     doing: modelData.port ? "in " + modelData.port : modelData.key === root.wizard.asking ? "being asked about" : modelData.later ? "later" : "not told yet"
                     live: modelData.port !== ""

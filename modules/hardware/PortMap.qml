@@ -401,7 +401,7 @@ Item {
                             if (!answer.ok)
                                 return;
                             const wrong = root.map.exportModule(part.modelData.id, answer.path);
-                            Toasts.show(wrong ? "Layout not exported" : "Layout exported", wrong || answer.path, "cable", wrong ? "error" : "ok", -1);
+                            Toasts.show(wrong ? "Layout not exported" : "Layout exported", wrong || Format.tilde(answer.path), "cable", wrong ? "error" : "ok", -1);
                         })
                     }
                 }

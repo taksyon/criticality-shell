@@ -92,6 +92,7 @@ void DeskCalibration::reset()
     m_at = 0;
     m_said.clear();
     m_base.clear();
+    m_inside.clear();
     m_last = 0;
     m_lastIds.clear();
     Q_EMIT changed();
@@ -155,6 +156,17 @@ void DeskCalibration::startOver()
         dropDraft();
     // from what there is, so that one more port needs no whole round
     take(m_ports->desk());
+    // What is soldered on, or on a socket of the board, by the firmware's
+    // word (lights, the wireless): not asked about, unless it is taken back.
+    // A hub there is another thing: its ports can be the case's.
+    if (!m_desk.complete) {
+        const Scan &s = m_ports->scan();
+        for (const Half &h : s.halves) {
+            if (h.occupied && h.fixed && !h.holdsHub && onMachine(s, h, m_desk.internal) && !m_desk.hidden.contains(h.id)
+                && std::none_of(m_drawn.begin(), m_drawn.end(), [&](const Drawn &d) { return d.port.ids().contains(h.id); }))
+                m_desk.hidden << h.id;
+        }
+    }
     m_step = QStringLiteral("shape");
     Q_EMIT changed();
 }
@@ -171,7 +183,7 @@ void DeskCalibration::go(const QString &step)
     if (m_step == QLatin1String("idle") || !deskSteps().contains(step))
         return;
     stop();
-    if (m_step == QLatin1String("draw") && step != QLatin1String("shape"))
+    if ((m_step == QLatin1String("draw") && step != QLatin1String("shape")) || (m_step == QLatin1String("occupied") && (step == QLatin1String("empty") || step == QLatin1String("review"))))
         deduce();
     m_step = step;
     m_error.clear();
@@ -407,12 +419,15 @@ QVariantList DeskCalibration::modules() const
     const Desk now = together();
     // what the kernel has that is not drawn, by the part it is on
     QHash<QString, QVariantMap> knows;
+    QHash<QString, int> front;
     if (m_step != QLatin1String("idle")) {
-        for (const Row &r : resolveDesk(m_ports->scan(), now, m_view).rows) {
-            if (!r.port.module.isEmpty())
-                continue;
+        for (const Row &r : undrawn()) {
             const QString type = r.port.type == QLatin1String("other") ? QStringLiteral("usb-a") : r.port.type;
-            knows[r.owner][type] = knows[r.owner].value(type).toInt() + 1;
+            const QString part = partOf(r);
+            if (part.isEmpty())
+                ++front[r.owner];
+            else
+                knows[part][type] = knows[part].value(type).toInt() + 1;
         }
     }
     for (const Module &m : now.modules) {
@@ -420,6 +435,7 @@ QVariantList DeskCalibration::modules() const
             continue;
         QVariantMap map = LaptopPorts::moduleMap(m);
         map.insert(QStringLiteral("knows"), knows.value(m.id));
+        map.insert(QStringLiteral("front"), front.value(m.id));
         out << map;
     }
     return out;
@@ -492,15 +508,38 @@ int DeskCalibration::addPort(const QString &module, const QString &type, double 
     return d.key;
 }
 
+// what the kernel has that no port was drawn for
+QList<Row> DeskCalibration::undrawn() const
+{
+    QList<Row> out = resolveDesk(m_ports->scan(), together(), m_view).rows;
+    out.removeIf([](const Row &r) { return !r.port.module.isEmpty(); });
+    return out;
+}
+
+// The part it is on: its device's, but for a sound jack the kernel calls the
+// front's, which is on a panel of the case. "" while none is drawn there.
+QString DeskCalibration::partOf(const Row &r) const
+{
+    if (r.port.jack.isEmpty() || !r.port.label.startsWith(QLatin1String("Front ")))
+        return r.owner;
+    for (const QString &face : {QStringLiteral("front"), QStringLiteral("top"), QStringLiteral("left"), QStringLiteral("right")}) {
+        for (const Module &m : m_desk.modules) {
+            if (m.face == face && (m.kind == QLatin1String("panel") || (m.kind == QLatin1String("chassis") && m.in(m_view))))
+                return m.id;
+        }
+    }
+    return {};
+}
+
 void DeskCalibration::drawKnown(const QString &module)
 {
     const Module *m = std::as_const(m_desk).module(module);
     if (!m || !m_ports)
         return;
     QList<Row> found;
-    for (const Row &r : resolveDesk(m_ports->scan(), together(), m_view).rows) {
+    for (const Row &r : undrawn()) {
         // (its USB ports are not all sockets: some are headers on the board)
-        if (r.port.module.isEmpty() && r.owner == module && r.port.usb2.isEmpty() && r.port.usb3.isEmpty() && r.port.type != QLatin1String("sd"))
+        if (partOf(r) == module && r.port.usb2.isEmpty() && r.port.usb3.isEmpty() && r.port.type != QLatin1String("sd"))
             found << r;
     }
     for (qsizetype i = 0; i < found.size(); ++i) {
@@ -596,7 +635,7 @@ QVariantList DeskCalibration::placed() const
         r.fx = at.x();
         r.fy = at.y();
         r.turn = (m->turn + d.port.turn) % 360;
-        bringToLife(r, m_ports->scan());
+        bringToLife(r, m_ports->scan(), true);
         QVariantMap map = LaptopPorts::asMap(r);
         map.insert(QStringLiteral("key"), d.key);
         map.insert(QStringLiteral("linked"), !d.port.ids().isEmpty());
@@ -663,8 +702,8 @@ void DeskCalibration::link(Drawn &d, SavedPort ids)
     }
 }
 
-// A part with one port of a kind drawn, and one of it in the kernel: they
-// are each other's, with nothing plugged in to say so.
+// A part with one port of a kind left with nothing linked, and one of it left
+// in the kernel: they are each other's, with nothing plugged in to say so.
 void DeskCalibration::deduce()
 {
     if (!m_ports)
@@ -678,15 +717,15 @@ void DeskCalibration::deduce()
             for (Drawn &d : m_drawn) {
                 // (a small box has its ports on two faces, all of one board)
                 const Module *of = m_desk.module(d.port.module);
-                if (d.port.type == type && of && of->in(m_view) && (d.port.module == m.id || (m.kind == QLatin1String("chassis") && of->kind == m.kind)))
+                if (d.port.type == type && d.port.ids().isEmpty() && of && of->in(m_view) && (d.port.module == m.id || (m.kind == QLatin1String("chassis") && of->kind == m.kind)))
                     drawnOnes << &d;
             }
             QList<SavedPort> there;
             for (const Row &r : rows) {
-                if (r.port.type == type && r.owner == m.id && !r.port.ids().isEmpty())
+                if (r.port.module.isEmpty() && r.port.type == type && r.owner == m.id && !r.port.ids().isEmpty())
                     there << r.port;
             }
-            if (drawnOnes.size() == 1 && there.size() == 1 && drawnOnes.first()->port.ids().isEmpty()) {
+            if (drawnOnes.size() == 1 && there.size() == 1) {
                 link(*drawnOnes.first(), there.first());
                 m_dirty = true;
             }
@@ -715,11 +754,22 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
             left.remove(id);
         Row r;
         r.port = t.ids;
-        bringToLife(r, s);
+        bringToLife(r, s, true);
         if (t.name.isEmpty())
             t.name = r.device.isEmpty() ? QStringLiteral("Something") : r.device;
         t.key = t.ids.ids().first();
         out << t;
+    };
+    // (a screen on a USB-C port, with a hub in it or without)
+    const auto screenOver = [&](Thing &t) {
+        const TypeC *c = s.typec(t.ids.typec);
+        t.screen = c && c->display;
+        for (const Video &v : s.videos) {
+            if (v.on && v.typec == t.ids.typec) {
+                t.screen = true;
+                t.connector = v.name;
+            }
+        }
     };
     for (const int side : {2, 3}) {
         for (const Half &h : s.halves) {
@@ -730,6 +780,14 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
             t.hub = h.holdsHub;
             t.devs << h.dev;
             const Half *peer = s.half(h.peer);
+            // Where the firmware pairs no halves, a hub's other one may be any
+            // hub's on the other side: what is needed behind that counts too.
+            if (!peer && h.holdsHub) {
+                for (const Half &o : s.halves) {
+                    if (o.side != side && o.holdsHub && o.peer.isEmpty() && o.hub.isEmpty() && !insideHub(o, m_desk.internal))
+                        t.devs << o.dev;
+                }
+            }
             // (a hub is on both halves, and calls itself the same on each)
             if (!peer && side == 2 && h.holdsHub) {
                 for (const Half &o : s.halves) {
@@ -741,8 +799,10 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
                 (side == 2 ? t.ids.usb3 : t.ids.usb2) = peer->id;
                 t.devs << peer->dev;
             }
-            if (left.contains(h.typec))
+            if (left.contains(h.typec)) {
                 t.ids.typec = h.typec;
+                screenOver(t);
+            }
             add(t);
         }
     }
@@ -750,7 +810,7 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
         if (left.contains(c.id)) {
             Thing t;
             t.ids.typec = c.id;
-            t.screen = c.display;
+            screenOver(t);
             add(t);
         }
     }
@@ -759,7 +819,10 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
             Thing t;
             t.ids.video = v.id;
             t.screen = true;
-            t.name = v.screen.isEmpty() ? QStringLiteral("The screen on %1").arg(v.name) : v.screen;
+            t.connector = v.name;
+            // (two of one model are told apart by the sign put up on each)
+            const bool twin = std::count_if(s.videos.begin(), s.videos.end(), [&](const Video &o) { return o.on && o.screen == v.screen; }) > 1;
+            t.name = v.screen.isEmpty() ? QStringLiteral("The screen on %1").arg(v.name) : twin ? QStringLiteral("%1 on %2").arg(v.screen, v.name) : v.screen;
             add(t);
         }
     }
@@ -767,7 +830,7 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
         if (left.contains(n.id)) {
             Thing t;
             t.ids.net = n.id;
-            t.cable = true;
+            t.link = n.name;
             add(t);
         }
     }
@@ -808,12 +871,20 @@ QString DeskCalibration::mustStay(const Thing &t) const
         if (!it->busy.isEmpty())
             return it->busy;
     }
+    // (a small machine can have its power that way)
+    if (const TypeC *c = s.typec(t.ids.typec); c && c->charging)
+        return QStringLiteral("the machine may have its power from it");
+    if (!t.link.isEmpty() && s.routes.contains(t.link))
+        return QStringLiteral("the network comes in by it");
     const auto another = [&](const QStringList &list) { return std::any_of(list.begin(), list.end(), [&](const QString &dev) { return !under(dev); }); };
-    if (all.keyboard && !another(s.keyboards))
-        return QStringLiteral("it is the only keyboard");
-    if (all.pointer && !another(s.pointers))
-        return QStringLiteral("it is the only mouse");
-    return {};
+    const bool keyboard = all.keyboard && !another(s.keyboards), pointer = all.pointer && !another(s.pointers);
+    if (!keyboard && !pointer)
+        return {};
+    // (another that says it is one, but can't be counted on)
+    bool perhaps = false;
+    for (auto it = s.needs.cbegin(); it != s.needs.cend(); ++it)
+        perhaps = perhaps || (!under(it.key()) && ((keyboard && it->keyboard) || (pointer && it->pointer)));
+    return QStringLiteral("it %1 the only %2").arg(perhaps ? QStringLiteral("may be") : QStringLiteral("is"), keyboard && pointer ? QStringLiteral("keyboard and mouse") : keyboard ? QStringLiteral("keyboard") : QStringLiteral("mouse"));
 }
 
 DeskCalibration::Thing DeskCalibration::asked() const
@@ -846,16 +917,24 @@ QVariantList DeskCalibration::things() const
     for (const Thing &t : allThings()) {
         const Drawn *d = holder(t.ids);
         const QString why = mustStay(t);
+        const bool link = !t.link.isEmpty() || std::any_of(t.devs.begin(), t.devs.end(), [&](const QString &d) {
+            for (auto it = m_ports->scan().needs.cbegin(); it != m_ports->scan().needs.cend(); ++it) {
+                if (it->link && (it.key() == d || it.key().startsWith(d + QLatin1Char('.'))))
+                    return true;
+            }
+            return false;
+        });
         out << QVariantMap{{QStringLiteral("key"), t.key},
                            {QStringLiteral("name"), t.name},
                            {QStringLiteral("port"), d ? d->port.label : QString()},
                            {QStringLiteral("portKey"), d ? d->key : 0},
                            {QStringLiteral("hub"), t.hub},
                            {QStringLiteral("screen"), t.screen},
+                           {QStringLiteral("connector"), t.connector},
                            {QStringLiteral("later"), m_later.contains(t.key)},
                            {QStringLiteral("traces"), why.isEmpty()},
                            {QStringLiteral("why"), why},
-                           {QStringLiteral("warn"), t.cable ? QStringLiteral("The network goes with it until it is back in.") : QString()}};
+                           {QStringLiteral("warn"), link ? QStringLiteral("A network goes with it until it is back in.") : QString()}};
     }
     return out;
 }
@@ -1044,7 +1123,13 @@ void DeskCalibration::listen()
     if (m_order.isEmpty())
         return;
     m_said.clear();
-    m_base = on();
+    m_inside.clear();
+    const QSet<QString> now = on();
+    for (const QString &id : now) {
+        if (m_desk.hidden.contains(id))
+            m_inside << id;
+    }
+    m_base = onByHand();
     m_last = 0;
     m_lastIds.clear();
     m_replugs.clear();
@@ -1108,9 +1193,19 @@ void DeskCalibration::leaveOut(int key)
     Q_EMIT changed();
 }
 
+// Nobody goes round with a screen, and one may fall asleep meanwhile; and a
+// thing inside the machine that starts anew is no plug.
+QSet<QString> DeskCalibration::onByHand() const
+{
+    QSet<QString> out = on() - m_inside;
+    for (const Video &v : m_ports->scan().videos)
+        out.remove(v.id);
+    return out;
+}
+
 void DeskCalibration::hearkens()
 {
-    const QSet<QString> now = on();
+    const QSet<QString> now = onByHand();
     const QSet<QString> gone = m_base - now;
     m_base -= gone;
     if (gone.intersects(m_lastIds)) {
@@ -1168,7 +1263,7 @@ void DeskCalibration::settled()
         return;
     }
     const Scan &s = m_ports->scan();
-    const QSet<QString> came = on() - m_base;
+    const QSet<QString> came = onByHand() - m_base;
     const Plug plug = onePlug(s, came);
     if (!plug.any) {
         Q_EMIT changed();
@@ -1181,7 +1276,7 @@ void DeskCalibration::settled()
     }
     Row live;
     live.port = plug.ids;
-    bringToLife(live, s);
+    bringToLife(live, s, true);
     const QString name = live.device.isEmpty() ? QStringLiteral("a device") : live.device;
     m_base += came;
 
@@ -1327,6 +1422,35 @@ void DeskCalibration::moveHeard(int from, int to)
         d->heard = found.at(i) ? found.at(i)->heard : QString();
         if (found.at(i))
             d->passed = false;
+    }
+    touched();
+}
+
+// ---- what is left over -----------------------------------------------------
+
+QStringList DeskCalibration::rest() const
+{
+    QStringList out;
+    if (!m_ports || m_step != QLatin1String("review"))
+        return out;
+    Desk d = together();
+    d.complete = true; // (what only might be a port is off the map then)
+    for (const Row &r : resolveDesk(m_ports->scan(), d, m_view).rows) {
+        if (r.port.module.isEmpty() && !r.connected && !r.port.ids().isEmpty())
+            out << r.port.label;
+    }
+    return out;
+}
+
+void DeskCalibration::hideRest()
+{
+    if (!m_ports || m_step != QLatin1String("review"))
+        return;
+    Desk d = together();
+    d.complete = true;
+    for (const Row &r : resolveDesk(m_ports->scan(), d, m_view).rows) {
+        if (r.port.module.isEmpty() && !r.connected)
+            m_desk.hidden << r.port.ids();
     }
     touched();
 }

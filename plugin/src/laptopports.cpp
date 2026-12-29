@@ -173,7 +173,9 @@ QString LaptopPorts::machine() const
     if (!laptop()) {
         // (a machine somebody built is known by its board)
         const QString product = realWords(m.product);
-        const QString name = product.isEmpty() ? realWords(m.boardVendor) + QLatin1Char(' ') + realWords(m.boardName) : realWords(m.vendor) + QLatin1Char(' ') + product;
+        const QString maker = product.isEmpty() ? realWords(m.boardVendor) : realWords(m.vendor), model = product.isEmpty() ? realWords(m.boardName) : product;
+        // (some makers begin the product's name with their own)
+        const QString name = model.startsWith(maker, Qt::CaseInsensitive) ? model : maker + QLatin1Char(' ') + model;
         return name.trimmed().isEmpty() ? QStringLiteral("Unknown machine") : name.simplified();
     }
     if (!m.known())
@@ -465,11 +467,14 @@ QString LaptopPorts::dump() const
         out << QString() << QStringLiteral("PCI devices with ports (%1)").arg(r.scan.pci.size());
         for (const Pci &p : r.scan.pci)
             out << QStringLiteral("  %1 = %2 | %3:%4 %5:%6 | %7%8").arg(p.address, p.path, p.vendor, p.device, p.subVendor, p.subDevice, p.dock ? QStringLiteral("on a dock") : p.onBoard ? QStringLiteral("on the board") : QStringLiteral("a card"), p.name.isEmpty() ? QString() : QStringLiteral(" | ") + p.name);
-        out << QString() << QStringLiteral("keyboards that are only that: %1, pointers: %2").arg(r.scan.keyboards.size()).arg(r.scan.pointers.size());
+        out << QString() << QStringLiteral("keyboards to be counted on: %1, pointers: %2").arg(r.scan.keyboards.size()).arg(r.scan.pointers.size());
         for (auto it = r.scan.needs.cbegin(); it != r.scan.needs.cend(); ++it)
-            out << QStringLiteral("  %1:%2%3%4").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(),
-                                                      it->busy.isEmpty() ? it->drive ? QStringLiteral(" drive") : QString() : QStringLiteral(" drive, must stay in: ") + it->busy);
+            out << QStringLiteral("  %1:%2%3%4%5%6").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(), it->drive ? QStringLiteral(" drive") : QString(),
+                                                          it->link ? QStringLiteral(" network") : QString(), it->busy.isEmpty() ? QString() : QStringLiteral(", must stay in: ") + it->busy);
+        out << QStringLiteral("the way out goes by: ") + (r.scan.routes.isEmpty() ? QStringLiteral("nothing") : r.scan.routes.join(QStringLiteral(", ")));
     }
+    if (!folds && !(here.hidden + here.internal).isEmpty())
+        out << QString() << QStringLiteral("inside the machine, by your word: ") + (here.hidden + here.internal).join(QStringLiteral(", "));
     out << QString() << QStringLiteral("ports (%1)").arg(now.rows.size());
     for (const Row &row : now.rows) {
         const SavedPort &p = row.port;

@@ -487,6 +487,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `PortTabs.qml`: A row of legends of which one is lit: the faces of a desktop's port map, and the steps of its calibration
 - `PortTries.qml`: What to plug in while the ports are being placed: a line for each kind of port the machine seems to have
 - `PortWizard.qml`: The calibration of the port map, a step at a time: everything out, something into any port, where that port is, out again, the next, and a look at ...
+- `ScreenSign.qml`: A sign at the top of one screen, "this is DP-2", while a desktop's calibration asks which port that screen's cable is in: two screens of one model ...
 
 ### modules/idle
 

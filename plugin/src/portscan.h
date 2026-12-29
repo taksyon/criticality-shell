@@ -131,7 +131,8 @@ struct Need {
     bool keyboard = false;
     bool pointer = false;
     bool drive = false;
-    QString busy; // a drive that must stay in: why, in words
+    bool link = false; // a network that is up comes in by it
+    QString busy;      // it must stay in, whatever else there is: why, in words
 };
 
 struct Machine {
@@ -163,9 +164,11 @@ struct Scan {
     // for a desktop alone (readNeeds)
     QHash<QString, Need> needs;
     // keyboards and pointers, each by the USB device it is ("" for one that
-    // is on something else), only those that are nothing but that
+    // is on something else), only those that are sure to be there when
+    // another is taken out
     QStringList keyboards;
     QStringList pointers;
+    QStringList routes; // the network interfaces the way out goes by
 
     const Half *half(const QString &id) const;
     const TypeC *typec(const QString &id) const;
@@ -186,7 +189,8 @@ struct RawJack {
 Scan scan(const QString &root, QList<RawJack> raw);
 
 // what the things on USB are needed for: drives in use, the keyboards and
-// the pointers there are
+// the pointers there are, the network, a screen. And names for those that
+// don't say their own.
 void readNeeds(Scan &s, const QString &root);
 
 // text from a device, made fit to show: one line, no control characters

@@ -22,43 +22,22 @@ Flow {
     Repeater {
         model: root.tabs.length
 
-        Item {
-            id: tab
-
+        ChipKey {
             required property int index
             readonly property var it: root.tabs[index] ?? ({})
-            readonly property bool lit: it.v === root.value
 
             objectName: "portTab"
-            width: legend.implicitWidth + Tokens.t(20)
+            width: word.implicitWidth + Tokens.t(20)
             height: Tokens.t(26)
-
-            CutBox {
-                anchors.fill: parent
-                tr: Tokens.t(6)
-                color: tab.lit ? Colours.plateRaised : "transparent"
-                borderColor: tab.lit ? Colours.ion : mouse.containsMouse ? Colours.label : Colours.edge
-            }
-            Txt {
-                id: legend
-
-                anchors.centerIn: parent
-                text: tab.it.l ?? ""
-                label: true
-                color: tab.lit ? Colours.ion : Colours.text
-                font.pixelSize: Tokens.font.tiny
-            }
-            MouseArea {
-                id: mouse
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Sounds.play("tab");
-                    root.picked(tab.it.v);
-                }
-            }
+            text: it.l ?? ""
+            on: it.v === root.value
+            sound: "tab"
+            color: on ? Colours.plateRaised : "transparent"
+            borderColor: on ? Colours.ion : hovered ? Colours.label : Colours.edge
+            ink: on ? Colours.ion : Colours.text
+            box.tr: Tokens.t(6)
+            word.label: true
+            onClicked: root.picked(it.v)
         }
     }
 }

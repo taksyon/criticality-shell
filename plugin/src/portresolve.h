@@ -108,8 +108,9 @@ QString typeOfPlug(const SavedPort &ids, const Scan &s, bool desk = false);
 // here: "usb2", "usb3", "both", or "" (all known, or no USB port)
 QString missingHalf(const SavedPort &p);
 
-// what is on a port now: its state, by whichever of its ids are there
-void bringToLife(Row &r, const Scan &s);
+// What is on a port now: its state, by whichever of its ids are there.
+// `desk`: a desktop has sound jacks of several kinds.
+void bringToLife(Row &r, const Scan &s, bool desk = false);
 
 QString speedWords(double mbps);
 
