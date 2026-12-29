@@ -494,12 +494,15 @@ COMMANDS
                                 path: a copy, 100 MB at most; a picture
                                 (png, jpg, webp, gif) goes among its
                                 pictures
-    shiftlog sync               merge the work orders with the ones in
-                                the file shiftlog.sync names, in a git
-                                checkout (pulled when nothing else there
-                                has changed), and commit and push that
-                                file alone; the result comes after, from
-                                shiftlog synced
+    shiftlog sync               merge the work orders with the other
+                                machines' files in the folder
+                                shiftlog.syncFolder names (done by
+                                itself too, whenever one changes);
+                                without one, with the file shiftlog.sync
+                                names, in a git checkout (pulled when
+                                nothing else there has changed), and
+                                commit and push that file alone; the
+                                result comes after, from shiftlog synced
     shiftlog synced             how the last sync went: SYNCED, UP TO
                                 DATE, SYNCING, or NOT SYNCED and why not
     shiftlog shots <which>      an order's pictures, a path to a line

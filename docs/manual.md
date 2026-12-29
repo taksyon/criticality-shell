@@ -2746,11 +2746,42 @@ ringing.
   the file (an editor, a script) and the window shows it within a moment.
 
   <a id="shift-log-sync"></a>**Carrying the work orders between machines
-  (SYNC):** set `shiftlog.sync` (Settings, Panels, Dashboard: Sync file,
-  under Shift log) to a file in a git checkout you keep on each machine,
-  `~/notes/shiftlog.json` say, and a **SYNC** key shows at the end of
-  the window's header (`shiftlog sync` from a terminal, `shiftlog
-  synced` for how it went). It:
+  (SYNC):** there are two ways, both under Settings, Panels, Dashboard,
+  Shift log. With either set, a **SYNC** key shows at the end of the
+  window's header (`shiftlog sync` from a terminal, `shiftlog synced`
+  for how the last one went). The merge is the same in both, by order
+  and by ID, described under the second.
+
+  <a id="shift-log-sync-folder"></a>*Through a shared folder
+  (`shiftlog.syncFolder`, Sync folder)*, one that Syncthing or the like
+  keeps the same on each machine, `~/Sync/shiftlog` say. Nothing needs
+  pressing: a second or so after an order changes here it is in the
+  folder, and what another machine changed is in the log here as soon as
+  the folder has it, as long as the shell runs. The key does the same at
+  once.
+  - Each machine writes only its own file there, `shiftlog-<hostname>.json`
+    (so give each machine a name of its own), and reads the others'. No
+    file is written by two machines, so changing the log on both while
+    they are apart leaves no conflict copies: both sets are merged when
+    they meet.
+  - The folder is not made for you: until it is there the key says **NOT
+    SYNCED: no such folder**. Set the syncing up first, or press SYNC
+    once it has made the folder.
+  - The key can say what is in the folder, not whether Syncthing is
+    connected. Its tip, and `shiftlog synced`, name each other machine
+    with the time of its last change to reach this one (`SYNCED: laptop
+    as of 29 Dec 02:14`).
+  - A file there that is not a shift log is left out and named under the
+    title; the rest is merged all the same.
+  - The files are plain text: anyone who can read the folder can read the
+    orders. The dated log, the notes page, the archive, pictures and
+    files are not carried, as below.
+  - With both settings filled in, the folder is used and the git checkout
+    is left alone.
+
+  *Through a file in a git checkout (`shiftlog.sync`, Sync file)* you keep
+  on each machine, `~/notes/shiftlog.json` say. This one goes only when
+  the key is pressed. It:
   - refuses when the setting is empty, the file's directory is not in a
     git checkout, the file is locked by git-crypt (it starts with
     `\0GITCRYPT`: run `git-crypt unlock` there first), or the checkout is
@@ -8147,6 +8178,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog.check_order_summary` | `done` clears an order with its summary, `summary` writes one on a cleared order, `report` prints the time it hung; the card's REPORT key opens the report, its pencil writes the summary (Ctrl+Enter keeps it, what is typed still goes on at the end after another order changed under it, Escape leaves it and the window) |
 | `check_share_picker.*` | `crit-share-picker` run as the portal runs it: the plate comes up, nothing is picked at first, and a screen, a window, a workspace or a region drawn goes back in the portal's words, with the restore token or without; Escape refuses; Hyprland's picker comes instead with the setting off, a request up already, no shell, or one that has forgotten |
 | `check_shiftlog_archive.*` | a scrapped order's words go into `shiftlog-archive.json` and out of the log, and nothing of that file is held after; the ARCHIVE key's page has them by day, newest first, is searched, and goes on Escape; an archive that can't be read refuses the scrap; `takeIn` brings an older log's orders in once and leaves the file as it was |
+| `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched |
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's picture and file stay while it could come back, newer than its scrap for a sync, and go after 50 more changes or at the next start |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |

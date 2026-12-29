@@ -68,9 +68,10 @@ import qs.modules.settings
 // paper clip puts any file on it, from the file picker: a picture among
 // the pictures, another in a row of its own under them (EnclosureRow).
 //
-// With shiftlog.sync set, the header's SYNC key carries the work orders
-// to and from that file in a git checkout (ShiftLog.sync), its legend
-// how the last sync went and why not under the title.
+// With shiftlog.syncFolder or shiftlog.sync set, the header's SYNC key
+// carries the work orders to and from the other machines' files in that
+// folder, or that file in a git checkout (ShiftLog.sync), its legend how
+// the last sync went and why not under the title.
 //
 // The header's ARCHIVE key brings a page up over all of it: the words of
 // the orders scrapped (ArchiveSheet).
@@ -764,7 +765,7 @@ Item {
                     // why the last sync did not go, until the next one
                     Txt {
                         objectName: "shiftSyncWhy"
-                        visible: ShiftLog.syncFile !== "" && (ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed")
+                        visible: ShiftLog.syncWith !== "" && (ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed")
                         width: parent.width
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -821,11 +822,12 @@ Item {
                         tip: "Read the work orders scrapped from the log"
                         onClicked: ShiftArchive.show()
                     }
-                    // the orders carried to and from shiftlog.sync's file; the
-                    // key's legend is how the last sync went
+                    // the orders carried to and from the shared folder, or
+                    // shiftlog.sync's file; the key's legend is how the last
+                    // sync went
                     SetButton {
                         objectName: "shiftSync"
-                        visible: ShiftLog.syncFile !== ""
+                        visible: ShiftLog.syncWith !== ""
                         enabled: !ShiftLog.syncing
                         glyph: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? "sync_problem" : "sync"
                         text: ({
@@ -836,7 +838,7 @@ Item {
                                 failed: "NOT SYNCED"
                             })[ShiftLog.syncState] ?? "SYNC"
                         tone: ShiftLog.syncState === "refused" || ShiftLog.syncState === "failed" ? Colours.accent : ShiftLog.syncState === "syncing" ? Colours.hazard : Colours.coolant
-                        tip: ShiftLog.syncAt > 0 && !ShiftLog.syncing ? `${ShiftLog.syncLine()} (${Qt.formatDateTime(new Date(ShiftLog.syncAt), "hh:mm")}): sync again with ${ShiftLog.syncFile}` : "Merge the work orders with " + ShiftLog.syncFile + ", then commit and push it"
+                        tip: ShiftLog.syncAt > 0 && !ShiftLog.syncing ? `${ShiftLog.syncLine()} (${Qt.formatDateTime(new Date(ShiftLog.syncAt), "hh:mm")}): sync again with ${ShiftLog.syncWith}` : ShiftLog.syncFolder !== "" ? "Merge the work orders with the other machines' in " + ShiftLog.syncFolder : "Merge the work orders with " + ShiftLog.syncFile + ", then commit and push it"
                         onClicked: ShiftLog.sync()
                     }
                 }

@@ -31,7 +31,10 @@ import qs.config
 // machines instead of bringing the order back from them.
 //
 // SYNC (the window's header, and the IPC call) carries the work orders
-// between machines through a file in a git checkout, shiftlog.sync:
+// between machines, one of two ways. Through a folder that is the same on
+// each of them, by Syncthing say (shiftlog.syncFolder): a file there per
+// machine, merged by itself whenever one changes (services/ShiftFolder.qml).
+// Or, with no such folder, through a file in a git checkout, shiftlog.sync:
 // services/shiftlog-sync.sh pulls it (fast-forward only, and only when
 // nothing else in the checkout has changed), the orders here and there
 // are merged by id (the newer version of each wins whole, its list of
@@ -201,6 +204,12 @@ Singleton {
     readonly property alias steps: steps
     ShiftUndo {
         id: steps
+
+        book: root
+    }
+    // the orders carried through a shared folder
+    ShiftFolder {
+        id: folder
 
         book: root
     }
@@ -1040,6 +1049,10 @@ Singleton {
     function refused(): string {
         return store.canChange() ? "" : store.refusal;
     }
+    // the same for a change nobody asked for: no toast says it was refused
+    function unwritable(): string {
+        return store.canWrite() ? "" : store.refusal;
+    }
     // What an IPC call says to words too long to keep, or "". Any program
     // of the user's can call in, what it says is kept in the log for good
     // and laid out whenever the log is on show: megabytes of it would
@@ -1159,9 +1172,14 @@ Singleton {
         }
     }
     // ---- carried between machines ----------------------------------------
-    // shiftlog.sync with a leading ~ for the home: "" while it is off
-    readonly property string syncFile: {
-        const p = String(Config.shiftlog.sync ?? "").trim();
+    // shiftlog.syncFolder and shiftlog.sync with a leading ~ for the home:
+    // "" while it is off. With both set the folder is used, and git is left
+    // alone
+    readonly property string syncFolder: homed(Config.shiftlog.syncFolder).replace(/(.)\/+$/, "$1")
+    readonly property string syncFile: homed(Config.shiftlog.sync)
+    readonly property string syncWith: syncFolder || syncFile
+    function homed(path: var): string {
+        const p = String(path ?? "").trim();
         return p === "~" || p.startsWith("~/") ? Quickshell.env("HOME") + p.slice(1) : p;
     }
     readonly property string syncScript: Quickshell.shellDir + "/services/shiftlog-sync.sh"
@@ -1187,8 +1205,10 @@ Singleton {
     function sync(): string {
         if (syncing)
             return "already syncing";
+        if (syncFolder !== "")
+            return folder.run(true);
         if (syncFile === "")
-            return syncEnd("refused", "no file to sync with: set shiftlog.sync");
+            return syncEnd("refused", "nothing to sync with: set shiftlog.syncFolder or shiftlog.sync");
         if (!syncFile.startsWith("/"))
             return syncEnd("refused", "shiftlog.sync is not a full path: " + syncFile);
         const no = unread() || refused();
@@ -1197,10 +1217,13 @@ Singleton {
         syncRound = 1;
         syncMoved = false;
         syncPushed = false;
-        syncState = "syncing";
-        syncSaid = "";
+        syncBegin();
         syncRead();
         return "";
+    }
+    function syncBegin(): void {
+        syncState = "syncing";
+        syncSaid = "";
     }
     function syncRead(): void {
         syncReader.command = syncCommand("read");
@@ -1215,11 +1238,12 @@ Singleton {
     }
     function syncEnd(state: string, said: string): string {
         syncGuard.stop();
+        // (once, for one that goes by itself and fails the same way again)
+        if ((state === "refused" || state === "failed") && said !== syncSaid)
+            Logger.warn("shiftlog", "sync: " + said);
         syncState = state;
         syncSaid = said;
         syncAt = Date.now();
-        if (state === "refused" || state === "failed")
-            Logger.warn("shiftlog", "sync: " + said);
         return said;
     }
     // what the last sync came to, as the IPC call says it
@@ -1270,6 +1294,62 @@ Singleton {
         return JSON.stringify(sortForFile(a.orders)) === JSON.stringify(sortForFile(b.orders)) && JSON.stringify(a.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1)) === JSON.stringify(b.scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1));
     }
 
+    // a file's text as a set to merge ({ orders, scrapped }), null when it is
+    // not a shift log
+    function setOf(text: string): var {
+        let v = null;
+        try {
+            v = JSON.parse(text);
+        } catch (e) {}
+        return v && typeof v === "object" && !Array.isArray(v) ? {
+            orders: cleanOrders(v.orders),
+            scrapped: cleanScrapped(v.scrapped)
+        } : null;
+    }
+    // Sets from elsewhere merged into the orders here: `why` they can't be
+    // ("" when they were), and whether anything here changed (`moved`).
+    function takeSets(sets: var): var {
+        // (looked at now: an outside change to the file here is taken first)
+        if (!changeable())
+            return {
+                why: store.refusal || "the log can't be changed now",
+                moved: false
+            };
+        const here = {
+            orders: orders,
+            scrapped: scrapped
+        };
+        let merged = here;
+        for (const set of sets)
+            merged = mergeOrders(merged, set);
+        if (sameSet(merged, here))
+            return {
+                why: "",
+                moved: false
+            };
+        const kept = new Set(merged.orders.map(o => o.id));
+        const dropped = orders.filter(o => !kept.has(o.id));
+        // (scrapped on another machine: into this one's archive too)
+        const goneAt = new Map(merged.scrapped.map(g => [g.id, g.at]));
+        if (!ShiftArchive.put(dropped.map(o => Object.assign({}, o, {
+                gone: goneAt.get(o.id) ?? 0
+            }))))
+            return {
+                why: ShiftArchive.refusal,
+                moved: false
+            };
+        orders = merged.orders;
+        scrapped = merged.scrapped;
+        save();
+        // (a scrap carried here takes what was on the order with it)
+        for (const o of dropped)
+            dropAll(o);
+        return {
+            why: "",
+            moved: true
+        };
+    }
+
     // What the script read: the file (and the upstream's version, when it
     // has another) merged with the orders here, the set written here, and
     // handed back to be written there and pushed.
@@ -1316,40 +1396,18 @@ Singleton {
                     scrapped: cleanScrapped(up.scrapped)
                 });
         }
-        // (looked at now: an outside change to the file here is taken first)
-        if (!changeable())
-            return void syncEnd("refused", store.refusal || "the log can't be changed now");
-        const here = {
-            orders: orders,
-            scrapped: scrapped
-        };
-        let merged = here;
-        for (const set of sets)
-            merged = mergeOrders(merged, set);
-        if (!sameSet(merged, here)) {
-            const kept = new Set(merged.orders.map(o => o.id));
-            const dropped = orders.filter(o => !kept.has(o.id));
-            // (scrapped on another machine: into this one's archive too)
-            const goneAt = new Map(merged.scrapped.map(g => [g.id, g.at]));
-            if (!ShiftArchive.put(dropped.map(o => Object.assign({}, o, {
-                    gone: goneAt.get(o.id) ?? 0
-                }))))
-                return void syncEnd("refused", ShiftArchive.refusal);
-            orders = merged.orders;
-            scrapped = merged.scrapped;
-            save();
-            // (a scrap carried here takes what was on the order with it)
-            for (const o of dropped)
-                dropAll(o);
+        const took = takeSets(sets);
+        if (took.why !== "")
+            return void syncEnd("refused", took.why);
+        if (took.moved)
             syncMoved = true;
-        }
         // the file there keeps what else it holds (a log copied in by hand)
         const out = {};
         for (const k of Object.keys(there))
             if (k !== "orders" && k !== "scrapped")
                 out[k] = there[k];
-        out.orders = merged.orders;
-        out.scrapped = merged.scrapped;
+        out.orders = sortForFile(orders);
+        out.scrapped = scrapped.slice().sort((x, y) => x.id < y.id ? -1 : 1);
         syncWriter.text = JSON.stringify(out, null, 1) + "\n";
         syncWriter.pulled = how;
         syncWriter.command = syncCommand("write");
@@ -1757,12 +1815,14 @@ Singleton {
                 return found.error;
             return steps.aside(() => root.attach(found.order.id, file)) || "attaching to: " + found.order.title;
         }
-        // merge the work orders with the ones in the file shiftlog.sync
-        // names, in a git checkout (pulled when nothing else there has
-        // changed), and commit and push that file alone; the result comes
-        // after, from shiftlog synced
+        // merge the work orders with the other machines' files in the
+        // folder shiftlog.syncFolder names (done by itself too, whenever
+        // one changes); without one, with the file shiftlog.sync names, in a
+        // git checkout (pulled when nothing else there has changed), and
+        // commit and push that file alone; the result comes after, from
+        // shiftlog synced
         function sync(): string {
-            return root.sync() || "syncing with " + root.syncFile;
+            return root.sync() || "syncing with " + root.syncWith;
         }
         // how the last sync went: SYNCED, UP TO DATE, SYNCING, or NOT
         // SYNCED and why not

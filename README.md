@@ -246,8 +246,9 @@ flicker of bad signal before they lock on.
   as Markdown. Ctrl+Z takes back what you did there, a scrap too
   ([manual](docs/manual.md#shift-log-undo)). Scrapped orders are kept as
   an archive to read and search
-  ([manual](docs/manual.md#shift-log-archive)). A SYNC key carries the
-  orders between machines through a file in a git repo you keep
+  ([manual](docs/manual.md#shift-log-archive)). The orders stay the same
+  on all your machines, by themselves through a folder Syncthing shares,
+  or on a SYNC key through a file in a git repo you keep
   ([manual](docs/manual.md#shift-log-sync)).
 - **Fuel handling**: a dual-pane file manager with vim keys, undo, the
   trash, a menu bar, a terminal docked below (Open VTY here, in the menu,

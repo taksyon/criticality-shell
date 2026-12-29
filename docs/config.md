@@ -1001,7 +1001,8 @@ OVERVIEW tab groups the work orders by the start of their titles.
 | Key | Default | What it does |
 |---|---|---|
 | `groups` | `[]` | The groups of the OVERVIEW tab, by the start of a work order's title before its first `:` ("panels" takes "panels: the clock drifts"), case ignored, in this order. Empty: a group for every start the titles have. |
-| `sync` | `""` | A file in a git checkout to carry the work orders between machines through (`~/notes/shiftlog.json`): the SYNC key in the window's header, and `shiftlog sync`, merge the orders here with the ones there (the newer version of each wins, a scrapped one stays scrapped), write both, and commit and push that file alone. The checkout is pulled only when nothing else in it has changed. Pictures stay on the machine they were taken on. Empty: off, and no key. |
+| `syncFolder` | `""` | A folder that something else keeps the same on every machine (`~/Sync/shiftlog`, by Syncthing say), to carry the work orders between them: each machine writes its own to a file of its own there, `shiftlog-<hostname>.json`, and merges in the others' (the newer version of each order wins, a scrapped one stays scrapped), by itself whenever one changes, and on the SYNC key or `shiftlog sync`. The folder is not made here. Pictures stay on the machine they were taken on. Empty: off. |
+| `sync` | `""` | Used when `syncFolder` is empty: a file in a git checkout to carry the work orders between machines through (`~/notes/shiftlog.json`). The SYNC key in the window's header, and `shiftlog sync`, merge the orders here with the ones there (the newer version of each wins, a scrapped one stays scrapped), write both, and commit and push that file alone. The checkout is pulled only when nothing else in it has changed. Pictures stay on the machine they were taken on. Empty: off; with both empty there is no key. |
 
 <!-- /keys -->
 

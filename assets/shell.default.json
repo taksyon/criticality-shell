@@ -390,6 +390,7 @@
     },
     "shiftlog": {
         "groups": [],
+        "syncFolder": "",
         "sync": ""
     },
     "clock": {

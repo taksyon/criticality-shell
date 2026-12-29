@@ -140,9 +140,9 @@ def _ids(state):
 def check_sync_is_off_without_the_setting(rig):
     rig.write_config({"shiftlog": {"sync": ""}})
     rig.wait_probe("ShiftLog.syncFile", "")
-    assert rig.ipc("shiftlog", "sync") == "no file to sync with: set shiftlog.sync"
+    assert rig.ipc("shiftlog", "sync") == "nothing to sync with: set shiftlog.syncFolder or shiftlog.sync"
     said = rig.ipc("shiftlog", "synced")
-    assert said == "NOT SYNCED: no file to sync with: set shiftlog.sync", said
+    assert said == "NOT SYNCED: nothing to sync with: set shiftlog.syncFolder or shiftlog.sync", said
     rig.ipc("shiftlog", "open")
     key = "root.find(%s, 'objectName', 'shiftSync').visible" % PANE
     # (the probe finds only what is shown)
