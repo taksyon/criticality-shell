@@ -190,7 +190,7 @@ void CodeAssist::setClient(LanguageClient *c)
     if (c == m_client)
         return;
     if (m_client) {
-        m_within->done();
+        m_within->serverGone();
         closeNow();
         m_client->disconnect(this);
         m_client->unhold();
@@ -227,6 +227,7 @@ void CodeAssist::onClientGone()
         formatExternal(m_formatRevision, m_formatCursor, QStringLiteral("the server went away"));
     }
     m_hover->serverMoved();
+    m_within->serverGone();
     if (was)
         Q_EMIT connectedChanged();
     Q_EMIT clientChanged();

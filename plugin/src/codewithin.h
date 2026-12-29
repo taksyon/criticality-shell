@@ -56,6 +56,9 @@ public:
     void cancel();
     // the cards are gone: the files opened for them are closed again
     void done();
+    // the server has gone, or another takes its place: a card that waits
+    // for it has what the shell's own docs say
+    void serverGone();
 
     // a buffer is about to open this file on the server: whoever has it
     // open for a card closes it

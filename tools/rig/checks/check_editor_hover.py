@@ -784,6 +784,43 @@ def check_a_word_on_the_card_has_a_card(rig):
         rig.probe("Procedures.servers.restart('cpp')")
 
 
+def check_a_card_that_waits_says_when_it_no_longer_does(rig):
+    """A card over the card that has the shell's own words and waits for the
+    server's: it stops saying so when a word on it is asked about, which
+    takes the question's place, and when the server ends unanswered."""
+    _nested(rig)
+    do = os.path.join(rig.dir, "nested.log.int")
+    try:
+        off = _screen(rig, len(nested.MAIN) - 2)
+        make = _screen(rig, nested.MAIN.index("make(") + 1)
+        rig.click(*off)
+        # (past the first seconds, in which a server counts as still reading)
+        rig.settle(5)
+        for what in ("hold", "die"):
+            with open(do, "w") as f:
+                f.write(what)
+            _rest(rig, make)
+            rig.wait_for(lambda: _said(rig, 0), 5, what="the first card")
+            _rest(rig, _on_card(rig, 0, "int"))
+            _depth(rig, 1, "a card for int")
+            card = _said(rig, 1)
+            assert card["waits"].startswith("asking "), "nothing is said of the wait: %r" % card
+            if what == "hold":
+                x, y = rig.probe("(c => { const p = c.mapToItem(null, c.width / 2, c.height / 2); return [p.x, p.y]; })(%s)" % _card(1))
+                rect = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+                rig.move(rect[0] + x, rect[1] + y)
+                rig.wait_probe(STACK + ".level()", 1, 3)
+                rig.probe("(s => { s.rested(1, {code: 'Rod x', pos: 1, lang: 'cpp', kind: 'inline', plain: false}, s.cardAt(1), Qt.rect(20, 10, 20, 12)); return 1; })(%s)" % STACK)
+            rig.wait_for(lambda: (_said(rig, 1) or {}).get("waits") == "", 6, what="the card to say it waits no more (%s: %r)" % (what, _said(rig, 1)))
+            _tells(_said(rig, 1), "int", "signed integer")
+            rig.move(*off)
+            rig.wait_for(lambda: _said(rig, 0) is None, 4, what="the cards gone")
+    finally:
+        os.remove(do)
+        rig.probe("(p => { p.closeHover(); while (p.buffers.length) p.closeBuffer(0, true); return true; })(%s)" % PANE)
+        rig.probe("Procedures.servers.restart('cpp')")
+
+
 def check_a_word_not_known_for_sure_has_none(rig):
     """A word the declaration has twice, of two kinds the card does not tell
     apart, one that is not in it, and the name the card is of bring no card
@@ -1007,7 +1044,7 @@ def check_docs_tables_are_whole():
         bad = [ln[:80] for ln in rows if ln.count("\t") != 4]
         assert not bad, "%s: %r" % (name, bad[:3])
         if name == "words.tsv":
-            tongues = {"c", "cpp", "java", "js", "python", "qml", "nix", "lua", "go", "sh", "cmake", "sql", "cs", "vb"}
+            tongues = {"c", "cpp", "java", "js", "python", "qml", "nix", "lua", "go", "sh", "cmake", "sql", "cs", "vb", "rust"}
             strange = [ln[:60] for ln in rows if not set(ln.split(":")[0].split(",")) <= tongues]
             assert not strange, "words of no language the editor asks for: %r" % strange[:3]
             keys = ["%s:%s" % (tongue, ln.split("\t")[0].split(":", 1)[1]) for ln in rows for tongue in ln.split(":")[0].split(",")]
@@ -1028,6 +1065,14 @@ def check_docs_tables_are_whole():
     return ", ".join("%s %d" % c for c in counts.items()) + ", %d KB" % (size // 1000)
 
 
+# one still being written
+UNCLOSED = """macro_rules! open {
+    ($x:expr) => { $x };
+
+fn main() {
+    let a = 3 + 4;
+}
+"""
 MACROS = """// hover the parts
 #[macro_export]
 macro_rules! maxi {
@@ -1043,6 +1088,7 @@ macro_rules! maxi {
 }
 
 macro_rules! vec { () => { 1 }; }
+macro_rules! tight { ($t:expr$(, $u:ty)?) => { $t }; }
 
 fn main() {
     let a = 3 + 4;
@@ -1061,7 +1107,8 @@ def check_the_parts_of_a_rust_macro(rig):
     it is put in, $crate, a repetition from any of its marks (its
     separator and operator read right), the arrow and the brackets; a
     standard macro and the keywords in there too. Outside of one the same
-    marks say nothing, and a macro the file makes itself is not std's."""
+    marks say nothing, after one not closed yet either, and a macro the
+    file makes itself is not std's."""
     at = lambda s, off=0, of="": MACROS.index(s, MACROS.index(of) if of else 0) + off
     mark = rig.mark()
     # (none is there for the marks: what a card says, or None)
@@ -1082,6 +1129,10 @@ def check_the_parts_of_a_rust_macro(rig):
 
     _open(rig, "rust", "", text=MACROS)
     try:
+        # (off the text: a word under the pointer has a card too)
+        x, y, w, h = next(w["rect"] for w in rig.windows() if w["title"] == "Procedures")
+        rig.move(x + w - 3, y + h - 3)
+        rig.settle(0.6)
         tells(at("macro_export"), "#[macro_export]", "public")
         tells(at("macro_rules"), "macro_rules! name {", "the first whose pattern fits")
         for off in (0, 2, 3, 5):
@@ -1105,11 +1156,21 @@ def check_the_parts_of_a_rust_macro(rig):
         tells(at("println"), "macro_rules! println {", "standard output")
         tells(at("let a"), "let", "Bind a value to a variable")
         tells(at("assert_eq"), "macro_rules! assert_eq {", "equal to each other")
+        # a repetition begun right after a fragment
+        for off in (0, 3, 6):
+            tells(at("$t:expr$(", off), "$t:expr", "Takes an expression")
+        tells(at("$(, $u"), "$(, $u:ty)?", "once, or not at all")
         rig.shot("hover-macro")
         # an inner { is a block, and what is in a string or a comment, and
         # the same marks outside of a macro, are nothing
         for pos in (at("{{", 1), at("$( b )"), at("+ 4"), at("=> {} }"), at("one: itself"), at("!= 7"), at("vec!()"), at("same")):
             assert says(pos) is None, "%r: %r" % (MACROS[pos:pos + 12], says(pos))
+        rig.probe("(%s.doc.replaceRange(0, %d, %s), 1)" % (BUF, len(MACROS), _js(UNCLOSED)))
+        rig.wait_probe(EDIT + ".text === " + _js(UNCLOSED), True, 3)
+        tells(UNCLOSED.index("$x:expr"), "$x:expr", "Takes an expression")
+        for s in ("() {", "{\n    let", "+ 4", "}\n"):
+            pos = UNCLOSED.rindex(s)
+            assert says(pos) is None, "%r after a macro not closed: %r" % (s, says(pos))
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _close(rig, "rust")

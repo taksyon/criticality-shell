@@ -1141,7 +1141,22 @@ WordDoc netWord(const WordQuery &q, const Text &t, int i, bool basic)
 class RustMacro
 {
 public:
-    RustMacro(const WordQuery &q, const Text &t) : m_q(q), m_t(t) { }
+    RustMacro(const WordQuery &q, const Text &t) : m_q(q), m_t(t), m_closing(size_t(t.size()), t.size())
+    {
+        // (each bracket's mate once: one looked for from every bracket is
+        // the text over again for each that is not closed yet)
+        std::vector<int> open;
+        for (int k = 0; k < t.size(); ++k) {
+            if (t.kind(k) != Mark)
+                continue;
+            if (opens(k)) {
+                open.push_back(k);
+            } else if (closes(k) && !open.empty()) {
+                m_closing[size_t(open.back())] = k;
+                open.pop_back();
+            }
+        }
+    }
 
     WordDoc word(int i)
     {
@@ -1176,19 +1191,7 @@ private:
     bool closes(int i) const { return m_t.is(i, ")") || m_t.is(i, "]") || m_t.is(i, "}"); }
     bool operates(int i) const { return m_t.is(i, "*") || m_t.is(i, "+") || m_t.is(i, "?"); }
     // the bracket that closes the one at i, or the text's end
-    int closing(int i) const
-    {
-        int depth = 0;
-        for (int k = i; k < m_t.size(); ++k) {
-            if (m_t.kind(k) != Mark)
-                continue;
-            if (opens(k))
-                ++depth;
-            else if (closes(k) && --depth == 0)
-                return k;
-        }
-        return m_t.size();
-    }
+    int closing(int i) const { return m_closing[size_t(i)]; }
 
     // the rule of a macro_rules! that i is in, its brackets and arrow too
     bool inside(int i)
@@ -1214,6 +1217,9 @@ private:
             Rule r;
             r.open = k;
             r.close = closing(k);
+            // (one not closed yet: the rest of the file is no pattern)
+            if (r.close >= end)
+                return false;
             for (k = r.close + 1; k < end && m_t.kind(k) == Comment;)
                 ++k;
             if (m_t.is(k, "=>")) {
@@ -1226,6 +1232,9 @@ private:
                     k = r.to + 1;
                 }
             }
+            // (nor is what comes after a macro that is not: `fn main() {`)
+            if (r.arrow < 0 && end >= m_t.size())
+                continue;
             if (i >= r.open && i < k) {
                 m_rule = r;
                 return true;
@@ -1346,6 +1355,7 @@ private:
 
     const WordQuery &m_q;
     const Text &m_t;
+    std::vector<int> m_closing;
     Rule m_rule;
 };
 

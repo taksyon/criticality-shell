@@ -88,8 +88,18 @@ Item {
             away.start();
     }
     function forget(): void {
-        asked = null;
+        drop();
         assist?.cancelWithin();
+    }
+    // no more comes of what was asked: a card that is up with a part of it
+    // has all it gets, and says no more that it waits
+    function drop(): void {
+        const n = asked ? asked.level : -1;
+        asked = null;
+        if (n >= 0 && cards[n]?.waits)
+            cards = cards.map((c, i) => i === n ? Object.assign({}, c, {
+                    waits: ""
+                }) : c);
     }
     // no more than `n` cards
     function cut(n: int): void {
@@ -125,6 +135,7 @@ Item {
         if (up && up.at.x === place.x && up.at.y === place.y)
             return;
         ticket++;
+        drop();
         asked = {
             level: n,
             at: place,

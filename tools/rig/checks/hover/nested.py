@@ -9,13 +9,15 @@ and what the server says of it.
 As clangd does, it answers only for a file that is open on it. Each thing it
 is told or asked is a line in LOG: "open FILE", "close FILE", "again FILE"
 (opened twice: a client's fault), "where FILE:LINE WORD" and
-"what FILE:LINE WORD".
+"what FILE:LINE WORD". What LOG.int holds is done when it is asked about
+`int`: "hold" (no answer ever) or "die" (none, and it ends a while after).
 """
 
 import json
 import os
 import re
 import sys
+import time
 from urllib.parse import unquote
 
 MAIN = """#include "core.h"
@@ -104,6 +106,12 @@ def main():
             hover = method.endswith("hover")
             log("%s %s:%d %s" % ("what" if hover else "where", name, at["line"], word))
             result = None
+            if hover and word == "int" and os.path.exists(sys.argv[1] + ".int"):
+                with open(sys.argv[1] + ".int") as f:
+                    if f.read() == "die":
+                        time.sleep(1.5)
+                        os._exit(3)
+                continue
             if hover and word in SAID:
                 result = {"contents": {"kind": "markdown", "value": SAID[word]}}
             elif not hover and word in DECLARED:

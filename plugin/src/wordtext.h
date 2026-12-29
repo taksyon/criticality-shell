@@ -51,6 +51,7 @@ public:
         m_sql = languageId == QLatin1String("sql");
         m_sharp = languageId == QLatin1String("csharp");
         m_basic = languageId == QLatin1String("vb");
+        m_rust = languageId == QLatin1String("rust");
         if (languageId == QLatin1String("shellscript"))
             shell(0, text.size(), QChar());
         else
@@ -571,7 +572,8 @@ private:
             const bool noDollar = m_nix || m_lua || m_go || m_cmake || m_sql || m_sharp || m_basic;
             if (nameStart(c) && !(noDollar && c == u'$')) {
                 qsizetype k = i + 1;
-                while (k < n && (nameChar(m_text.at(k)) || (m_nix && (m_text.at(k) == u'-' || m_text.at(k) == u'\''))))
+                // (a macro's `$x:expr$(...)`: the $ begins the next)
+                while (k < n && ((nameChar(m_text.at(k)) && !(m_rust && m_text.at(k) == u'$')) || (m_nix && (m_text.at(k) == u'-' || m_text.at(k) == u'\''))))
                     ++k;
                 // (r"...", b'...', f"""...""": the letters are the string's)
                 if (m_python && k - i <= 2 && k < n && (m_text.at(k) == u'"' || m_text.at(k) == u'\'')) {
@@ -608,7 +610,7 @@ private:
     QString m_lang;
     bool m_python = false;
     bool m_js = false;
-    bool m_nix = false, m_lua = false, m_go = false, m_cmake = false, m_sql = false, m_sharp = false, m_basic = false;
+    bool m_nix = false, m_lua = false, m_go = false, m_cmake = false, m_sql = false, m_sharp = false, m_basic = false, m_rust = false;
     // ${ } in ${ } in ...: no deeper than this
     static constexpr int MaxDepth = 64;
     int m_depth = 0;

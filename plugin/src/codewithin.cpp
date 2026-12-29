@@ -54,6 +54,21 @@ QString idOf(const QString &lang)
     return ids.value(low, low);
 }
 
+// what a file opened for a card is to the server: what the buffer is, as one
+// server speaks for both, but for the one that has four names for its files
+// and reads each by its own (a .d.ts from a .js is no JavaScript)
+QString idFor(const QString &path, const QString &buffers)
+{
+    if (!buffers.startsWith(u"javascript") && !buffers.startsWith(u"typescript"))
+        return buffers;
+    static const QHash<QString, QString> ids = {
+        {QStringLiteral("ts"), QStringLiteral("typescript")},  {QStringLiteral("mts"), QStringLiteral("typescript")},
+        {QStringLiteral("cts"), QStringLiteral("typescript")}, {QStringLiteral("tsx"), QStringLiteral("typescriptreact")},
+        {QStringLiteral("js"), QStringLiteral("javascript")},  {QStringLiteral("mjs"), QStringLiteral("javascript")},
+        {QStringLiteral("cjs"), QStringLiteral("javascript")}, {QStringLiteral("jsx"), QStringLiteral("javascriptreact")}};
+    return ids.value(path.mid(path.lastIndexOf(u'.') + 1).toLower(), buffers);
+}
+
 // a declaration ends with its line there, unless a bracket is open
 bool byLine(const QString &lang)
 {
@@ -301,6 +316,17 @@ void CodeWithin::done()
         close(m_opened.last().path);
 }
 
+void CodeWithin::serverGone()
+{
+    m_again.stop();
+    if (m_id >= 0 && m_asked)
+        m_asked->cancel(m_id);
+    m_id = -1;
+    while (!m_opened.isEmpty())
+        close(m_opened.last().path);
+    if (m_active && !m_serverDone)
+        serverDone();
+}
 void CodeWithin::ask(int ticket, const QVariantMap &word)
 {
     cancel();
@@ -481,7 +507,7 @@ void CodeWithin::askWhere()
     m_asked = c;
     QPointer<CodeWithin> self(this);
     m_id = c->call(QStringLiteral("textDocument/definition"), params, [self, seq = m_seq](const QJsonValue &result, const QJsonObject &error) {
-        if (self && seq == self->m_seq)
+        if (self && seq == self->m_seq && !self->m_serverDone)
             self->onWhere(result, error);
     });
 }
@@ -524,6 +550,8 @@ void CodeWithin::onWhere(const QJsonValue &result, const QJsonObject &error)
 // the word looked for in the declaration at that place of the file
 void CodeWithin::lookIn(const QString &path, int line, int column, const QString &text)
 {
+    if (m_serverDone)
+        return;
     const auto startOf = [&text](int l) {
         qsizetype at = 0;
         while (l-- > 0) {
@@ -539,13 +567,12 @@ void CodeWithin::lookIn(const QString &path, int line, int column, const QString
         serverDone();
         return;
     }
-    // (a file's language is the buffer's: one server speaks for both)
-    const QString lang = m_assist->document() ? m_assist->document()->languageId() : m_lang;
+    const QString lang = idFor(path, m_assist->document() ? m_assist->document()->languageId() : m_lang);
     QPointer<CodeWithin> self(this);
     fileutil::pool()->start([self, path, text, lang, at = int(start) + column, code = m_code, pos = m_pos, inlined = m_kind == u"inline", seq = m_seq] {
         const int found = criticality::declaredAt(text, lang, at, code, pos, inlined);
         fileutil::post([self, path, text, lang, found, seq] {
-            if (!self || seq != self->m_seq)
+            if (!self || seq != self->m_seq || self->m_serverDone)
                 return;
             LanguageClient *c = self->m_assist->client();
             if (found < 0 || !c || !c->isReady()) {
@@ -591,7 +618,7 @@ void CodeWithin::askServer()
     m_asked = c;
     QPointer<CodeWithin> self(this);
     m_id = c->call(QStringLiteral("textDocument/hover"), params, [self, seq = m_seq](const QJsonValue &result, const QJsonObject &error) {
-        if (self && seq == self->m_seq)
+        if (self && seq == self->m_seq && !self->m_serverDone)
             self->onReply(result, error);
     });
 }
