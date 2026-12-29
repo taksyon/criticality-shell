@@ -4,8 +4,9 @@ it and rows of every height, with focus mode off and on: no row moves under
 the view as it goes (each is put in its place at the height it has, not at
 the one the row it was before had), so a scroll up goes up; the mark at the
 side keeps its length and goes one way, from the very top to the very end;
-and a tool's row is given no more of a long command than it shows, and
-nothing of it while it is folded away."""
+a tool's row is given no more of a long command than it shows, and nothing
+of it while it is folded away; and what fills the view folded away leaves
+other words on show, never none."""
 
 RIG = {
     "size": (1800, 1125),
@@ -166,3 +167,59 @@ def check_a_long_command_is_laid_out_only_as_far_as_it_shows(rig):
                 assert most > 100, most
         finally:
             shut(rig)
+
+
+# twelve questions and replies, then one that forty calls were made for;
+# the calls are in one stretch, whose heading is row 25
+CALLS = """(function(c) {
+    c.clear();
+    for (let i = 0; i < 12; i++) {
+        c.add('you', 'Question ' + i + ' and what it is about. '.repeat(8));
+        c.add('claude', 'Part ' + i + ' runs until the queue is empty. '.repeat(14));
+    }
+    c.add('you', 'Do the long one');
+    for (let k = 0; k < 40; k++)
+        c.add('tool', 'grep -n part src/loop.py | sed -e s/a/b/', 'Bash', 'ok', 'q' + k, -1, 'Look at part ' + k);
+    return c.log.count;
+})(Assistant.code)"""
+# how much of the view has rows on it, of 1
+SHOWS = """(function(v) {
+    let on = 0;
+    for (const it of v.contentItem.children) {
+        if (it.role === undefined || it.pooled !== false || !it.visible)
+            continue;
+        on += Math.max(0, Math.min(v.contentY + v.height, it.y + it.height) - Math.max(v.contentY, it.y));
+    }
+    return on / v.height;
+})(%s)""" % VIEW
+
+
+def check_what_fills_the_view_folded_away_leaves_words(rig):
+    """A stretch of calls longer than the view, opened and gone to the end
+    of, folds, or goes from the conversation: with the view at the end, let
+    go of it, or under fingers not yet lifted, there are words on show
+    after. (All the rows made were of no height then, and the view stood
+    with the end mark at its top and nothing else, until a reply came.)"""
+    opened(rig, True)
+    mark = rig.mark()
+    try:
+        none = []
+        for state, then in (("at the end", ""), ("let go of the end", "v.stick = false;"),
+                            ("fingers not lifted", "v.coast.active = v; v.coast.samples = [{t: Date.now(), x: 0, y: -2}];")):
+            for how, away in (("folded", "p.opened = ({});"), ("gone", "Assistant.code.log.remove(26, 38);")):
+                assert rig.probe(CALLS) == 65
+                rig.settle(0.4)
+                rig.probe("(function(p, v) { p.opened = {[p.stretchKey(25)]: true}; v.held = null; v.stick = true; v.toEnd(); return 1; })(%s, %s)" % (PANE, VIEW))
+                rig.settle(0.6)
+                assert rig.probe("%s.indexAt(1, %s.contentY + 1)" % (VIEW, VIEW)) > 26, "the calls do not fill the view"
+                rig.probe("(function(p, v) { %s %s return 1; })(%s, %s)" % (then, away, PANE, VIEW))
+                rig.settle(0.7)
+                on = rig.probe(SHOWS)
+                if on < 0.35:
+                    none.append("%s, %s: %.2f" % (state, how, on))
+                    rig.shot("scroll-none-%d" % len(none))
+                rig.probe("(function(v) { v.coast.samples = []; v.coast.active = null; return 1; })(%s)" % VIEW)
+        assert not none, "of the view, rows are on: %s" % "; ".join(none)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        shut(rig)

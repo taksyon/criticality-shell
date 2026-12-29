@@ -209,9 +209,7 @@ ListView {
             return;
         }
         moving_ = true;
-        const of = view.pane.focusing ? (view.pane.stretches.of[i] ?? -1) : -1;
-        const folded = of >= 0 && of !== i && view.pane.opened[view.pane.stretchKey(of)] !== true;
-        const at = folded ? of : i;
+        const at = standsFor(i), folded = at !== i;
         if (!itemAtIndex(at))
             positionViewAtIndex(at, ListView.Beginning);
         // (Until it stays: how far down there is to go is a guess while the
@@ -266,6 +264,49 @@ ListView {
         moving_ = true;
         positionViewAtEnd();
         moving_ = false;
+        if (count > 0 && adrift())
+            Qt.callLater(follow);
+    }
+
+    // The row a row is seen as: itself, or the heading of the stretch it is
+    // folded into.
+    function standsFor(i: int): int {
+        const of = view.pane.focusing ? (view.pane.stretches.of[i] ?? -1) : -1;
+        return of >= 0 && of !== i && view.pane.opened[view.pane.stretchKey(of)] !== true ? of : i;
+    }
+    // Whether every row the view has made is folded away, of no height (a
+    // stretch of calls that filled it, folded; its last call gone to, which
+    // makes the rows from there). A ListView reckons the rows it has not
+    // made by those it has: it takes them all to be of none then, says that
+    // there is nothing over it, and stays there with the end mark alone at
+    // its top, not to be scrolled off, until a row with a height comes in
+    // (a reply, a minute later).
+    function adrift(): bool {
+        return contentHeight <= (footerItem?.height ?? 0) + 1;
+    }
+    // Back from there: to the heading of what was on show (the last row's
+    // at the end), which makes it and the rows over it. Not in the change
+    // that did it (`follow`, called later): the view is laying out then.
+    function recover(): void {
+        if (moving_ || !ready())
+            return;
+        let i = stick ? count - 1 : -1;
+        for (const it of stick ? [] : contentItem.children) {
+            if (it.pooled === false && it.index > i)
+                i = it.index;
+        }
+        const row = i < 0 ? -1 : standsFor(i);
+        if (row === i)
+            return;
+        moving_ = true;
+        // (The place of a row not made is reckoned too, so all are where
+        // the view stands: sent to where it is it lets go of its rows and
+        // makes none. A pixel off first, it goes.)
+        contentY -= 1;
+        positionViewAtIndex(row, ListView.Beginning);
+        forceLayout();
+        moving_ = false;
+        settleStick();
     }
 
     // Whether the view is at the end, judged against the whole
@@ -421,7 +462,7 @@ ListView {
     // that changes as it moves, and a move away from the end
     // changes it before the move itself is told.
     onContentHeightChanged: {
-        if (held !== null || stick)
+        if (held !== null || stick || adrift())
             Qt.callLater(follow);
         else
             judge();
@@ -431,6 +472,8 @@ ListView {
     function follow(): void {
         if (held !== null)
             keepPlace();
+        else if (count > 0 && adrift())
+            recover();
         else if (stick && leaving())
             judge();
         else if (stick)
@@ -439,7 +482,7 @@ ListView {
     // (held, after the change: the end key's lane, which is of the height,
     // goes by where it is held)
     onHeightChanged: {
-        if (held !== null)
+        if (held !== null || adrift())
             Qt.callLater(follow);
         else
             follow();
