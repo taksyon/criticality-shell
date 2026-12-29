@@ -402,6 +402,32 @@ def check_turned_uneven_and_hdr_videos(rig):
         assert "HDR comes out as SDR" in _edit(rig, "x.plan.notes")
         v = _facts(rig, _saved(rig))["video"]
         assert (v["color_transfer"], v["pix_fmt"], v["nb_read_frames"]) == ("bt709", "yuv420p", "60"), v
+        # one that says it is HDR and nothing of its colours
+        half = os.path.join(_dir(rig), "half-said.mp4")
+        _ffmpeg(rig, "-f", "lavfi", "-i", "color=gray:s=320x240:r=30:d=1", "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le", "-x265-params",
+                "log-level=error:transfer=smpte2084", "-color_trc", "smpte2084", half)
+        _open_on(rig, half)
+        _do(rig, "x.change(0, {speed: 0.5})")
+        v = _facts(rig, _saved(rig))["video"]
+        assert (v["color_transfer"], v["pix_fmt"], v["nb_read_frames"]) == ("bt709", "yuv420p", "60"), v
+
+
+def check_a_picture_that_stood_still_is_what_is_saved(rig):
+    """A recording of a screen on which nothing moved has no frames for all
+    that while (wf-recorder writes one only when something changes): cut in
+    the middle of it, what stood there is saved, not what came after."""
+    with _Scene(rig):
+        # red from 0, no frame between 1 and 41 s, and then blue
+        path = os.path.join(_dir(rig), "still.mp4")
+        _ffmpeg(rig, "-f", "lavfi", "-i", "color=red:s=160x120:r=30:d=1", "-f", "lavfi", "-i", "color=blue:s=160x120:r=30:d=3",
+                "-filter_complex", "[0][1]concat=n=2,settb=1/1000,setpts='if(lt(N,30),PTS,PTS+40/TB)'[v]", "-map", "[v]", "-fps_mode", "vfr",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", path)
+        _open_on(rig, path)
+        _do(rig, "x.setOut({exact: true}); x.setIn(0, 30000); x.setEnd(0, 43000)")
+        out = _saved(rig)
+        got = _colours(rig, out, [0.1, 5, 10.8, 11.2, 12.8])
+        assert got == ["red", "red", "red", "blue", "blue"], got
+        assert _facts(rig, out)["video"]["nb_read_frames"] == "390"
 
 
 def check_odd_names_and_nothing_written_over(rig):
@@ -429,6 +455,51 @@ def check_odd_names_and_nothing_written_over(rig):
         # the deck reads it afresh: two seconds, and nothing to undo into
         rig.wait_for(lambda: _edit(rig, "[Math.round(x.clips[0].length / 100), x.changed, x.canUndo]") == [20, False, False], 10, what="the cut video read again")
         assert len(_own(rig)) == 3, _own(rig)
+
+
+def check_nothing_goes_back_to_a_video_saved_over(rig):
+    """While a video is saved over another is opened: UNDO then does not go
+    back to the edit of the first, whose cuts were of the file that has
+    gone to the trash."""
+    with _Scene(rig):
+        a, b = _video(rig, "a.mp4", ["red", "lime", "blue"], size="1280x720"), _video(rig, "b.mp4", ["cyan"])
+        _open_on(rig, a)
+        _do(rig, "x.change(0, {cuts: [[1000, 2000]], speed: 0.25})")
+        _do(rig, "x.save(true); x.save(true)", DECK)
+        assert rig.probe("VideoTrim.busy"), "the save is over already"
+        rig.ipc("instruments", "trimfile", b)
+        rig.wait_for(lambda: _edit(rig, "x.clips.map(c => c.path)") == [b], 10, what="the other video")
+        last = rig.wait_for(lambda: rig.probe("VideoTrim.busy ? null : VideoTrim.last"), 60, what="the save to end")
+        assert last["over"] is True and last["path"] == a, last
+        _do(rig, "x.setIn(0, 200); x.undo(); x.undo(); x.undo()")
+        assert _edit(rig, "x.clips.map(c => c.path)") == [b], "UNDO went back to cuts of a file that is another now"
+        assert _edit(rig, "x.clips[0].inAt") == 0, "the other video's own step is not undone"
+
+
+def check_a_file_that_is_no_video(rig):
+    """One that can't be read is said, and changes nothing: the name over
+    the window stays the edit's, and of several files let go to be opened
+    the next is, not joined to the edit there was. What was said gives way
+    to the next thing done."""
+    with _Scene(rig):
+        a, b = _video(rig, "a.mp4", ["red", "lime"]), _video(rig, "b.mp4", ["cyan"])
+        bad = os.path.join(_dir(rig), "bad.mp4")
+        with open(bad, "w") as f:
+            f.write("no video")
+        _open_on(rig, a)
+        rig.ipc("instruments", "trimfile", bad)
+        said = rig.wait_for(lambda: _edit(rig, "x.trouble"), 10, what="the bad file told of")
+        assert said.startswith("bad.mp4: ") and rig.spot("text", said.upper(), top=PANE), said
+        assert _edit(rig, "x.clips.map(c => c.path)") == [a] and rig.probe("VideoTrim.file") == a, rig.probe("VideoTrim.file")
+        _do(rig, "x.setIn(0, 500)")
+        assert _edit(rig, "x.trouble") == "", "the bad file is still told of after the next thing done"
+        out = _saved(rig)
+        told = "SAVED: " + os.path.basename(out).upper()
+        assert rig.spot("text", told, top=PANE), "the window does not say %r but %r" % (told, _edit(rig, "x.trouble"))
+        _do(rig, "x.addAll(%s, true)" % json.dumps([bad, b]))
+        rig.wait_for(lambda: not _edit(rig, "x.busy"), 10, what="both read")
+        assert _edit(rig, "x.clips.map(c => c.path)") == [b], _edit(rig, "x.clips.map(c => c.path)")
+        assert _edit(rig, "x.trouble").startswith("bad.mp4: "), "nothing says one was left out"
 
 
 def check_cancel_and_failure_leave_nothing(rig):

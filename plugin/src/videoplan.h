@@ -36,6 +36,8 @@ struct Facts
     QString rate;
     bool variable = false;
     bool hdr = false;
+    // it is HDR and does not say which colours its numbers are of
+    bool unsaid = false;
     // the matrix its colours go by when it does not say ("" when it does,
     // or when they are not YUV)
     QString matrix;

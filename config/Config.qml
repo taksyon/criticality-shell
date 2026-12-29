@@ -1470,8 +1470,8 @@ Singleton {
                 // that won't start, the recording falls back to the CPU at
                 // once. `false` always uses the CPU.
                 property bool hardware: true
-                // A finished recording opens in TRIM VIDEO, to cut off its
-                // ends. `false`: only the notification.
+                // A finished recording opens in TRIM VIDEO, to cut and
+                // save it. `false`: only the notification.
                 property bool trimAfter: true
                 // A program that asks to share the screen (a browser, a call)
                 // is answered from the shell's own plate, and not Hyprland's

@@ -90,6 +90,10 @@ AppWindow {
                 VideoTrim.file = clips[0]?.path ?? "";
             win.listing = "";
         }
+        // (one asked for that could not be read: the edit is still of the
+        // video it was of)
+        onBusyChanged: if (!busy && clips.length && !VideoTrim.wanted)
+            VideoTrim.file = clips[0].path
     }
     TrimFrames {
         id: stills

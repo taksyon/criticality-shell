@@ -1458,7 +1458,7 @@ QtObject {
                             fields: [
                                 tx("recording.directory", "Directory", "Where recordings go. Empty: Recordings/ in the XDG videos directory. Takes a leading ~.", "Videos/Recordings", root.aFolder),
                                 ck("recording.hardware", "Encode on the GPU", "VA-API when it can; software if not."),
-                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in TRIM VIDEO, to cut off its ends. Off: only the notification."),
+                                ck("recording.trimAfter", "Trim after recording", "A finished recording opens in TRIM VIDEO, to cut and save it. Off: only the notification."),
                                 ck("recording.sharePicker", "Screen sharing in the shell's plate", "A program that asks to share the screen is answered from the shell, not from Hyprland's picker. Needs the portal set to run crit-share-picker.")
                             ]
                         }

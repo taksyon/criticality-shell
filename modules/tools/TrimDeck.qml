@@ -226,6 +226,7 @@ Item {
             return;
         }
         confirming = false;
+        edit.trouble = "";
         screen?.stop();
         VideoTrim.save(edit.forSave, edit.forOut, over);
     }
@@ -334,9 +335,12 @@ Item {
         target: VideoTrim
 
         function onSaved(source: string, path: string, over: bool): void {
-            if (!over || !root.edit.clips.some(c => c.path === source))
+            if (!over)
                 return;
             root.frames.forget(source);
+            root.edit.forget(source);
+            if (!root.edit.clips.some(c => c.path === source))
+                return;
             root.edit.again(source);
             root.screen?.reread();
         }

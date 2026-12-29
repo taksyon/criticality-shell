@@ -132,6 +132,12 @@ QString pictureOf(const Clip &c, const QSize &frame)
     if (h > frame.height() - 4)
         h = frame.height();
     if (c.facts.hdr) {
+        // (what it does not say of its colours is what HDR has: zscale
+        // gives up on a picture that says only half)
+        if (c.facts.unsaid)
+            f << QStringLiteral("setparams=color_primaries=bt2020");
+        if (!c.facts.matrix.isEmpty())
+            f << QStringLiteral("setparams=colorspace=%1").arg(c.facts.matrix);
         f << QStringLiteral("scale=%1:%2").arg(w).arg(h)
           << QStringLiteral("zscale=t=linear:npl=100") << QStringLiteral("format=gbrpf32le") << QStringLiteral("zscale=p=bt709")
           << QStringLiteral("tonemap=tonemap=hable:desat=0") << QStringLiteral("zscale=t=bt709:m=bt709:r=tv");
@@ -173,16 +179,18 @@ Graph graphOf(const QList<Clip> &clips, const Plan &p)
         const QString v = QStringLiteral("%1:%2").arg(input).arg(c.facts.videoStream);
         const QString a = QStringLiteral("%1:%2").arg(input).arg(c.facts.soundStream);
         const bool heard = p.sound && c.facts.sound && c.gain > 0;
-        // Read from a little before the first stretch to a little after the
-        // last, the cuts themselves being the filters'. (With frames that
-        // come when they come, the one on show at a cut may be from long
-        // before it.) It begins where a frame does, so that none of them
-        // lies halfway between two places of the steady rate and goes now
-        // to the one, now to the other.
+        // Read from a little before the first stretch, the cuts themselves
+        // being the filters', which end the reading too. It begins where a
+        // frame does, so that none of them lies halfway between two places
+        // of the steady rate and goes now to the one, now to the other.
+        // Not the accurate way, which throws away what is before that
+        // place: a recording of a screen that stood still has no frame for
+        // a minute at a time, and the one on show there is the last from
+        // before. What comes from before is at times under 0, and the
+        // filters take the last of it (fps) or none (aresample).
         const double read = fractionOf(c.facts.rate);
-        const double from = std::floor(std::max(0.0, c.runs.first().first - (c.facts.variable ? 10 : 2)) * read) / read;
-        g.inputs << QStringLiteral("-ss") << num(from) << QStringLiteral("-t") << num(c.runs.last().second - from + 1)
-                 << QStringLiteral("-i") << named(c.path);
+        const double from = std::floor(std::max(0.0, c.runs.first().first - 2) * read) / read;
+        g.inputs << QStringLiteral("-noaccurate_seek") << QStringLiteral("-ss") << num(from) << QStringLiteral("-i") << named(c.path);
         const qsizetype n = c.runs.size();
         // (Steady first, whatever the file says of itself: not every one
         // that has gaps tells.)
@@ -265,7 +273,7 @@ QStringList probeArguments(const QString &path)
     return {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-print_format"), QStringLiteral("json"),
             QStringLiteral("-show_entries"),
             QStringLiteral("format=duration:stream=index,codec_type,width,height,sample_aspect_ratio,avg_frame_rate,r_frame_rate,"
-                           "duration,pix_fmt,color_space,color_transfer,channels:stream_disposition=attached_pic:stream_side_data=rotation"),
+                           "duration,pix_fmt,color_space,color_transfer,color_primaries,channels:stream_disposition=attached_pic:stream_side_data=rotation"),
             named(path)};
 }
 
@@ -308,11 +316,13 @@ Facts readFacts(const QByteArray &json)
         f.rate = f.variable ? steadyRate(counted, a > 240 ? 60 : a) : counted;
         const QString transfer = s.value(QLatin1String("color_transfer")).toString();
         f.hdr = transfer == QLatin1String("smpte2084") || transfer == QLatin1String("arib-std-b67");
+        const QString primaries = s.value(QLatin1String("color_primaries")).toString();
+        f.unsaid = f.hdr && (primaries.isEmpty() || primaries == QLatin1String("unknown"));
         const QString format = s.value(QLatin1String("pix_fmt")).toString();
         const QString space = s.value(QLatin1String("color_space")).toString();
         const bool yuv = format.startsWith(QLatin1String("yuv")) || format.startsWith(QLatin1String("nv")) || format.startsWith(QLatin1String("p0"));
         if (yuv && (space.isEmpty() || space == QLatin1String("unknown")))
-            f.matrix = std::min(f.width, f.height) >= 720 ? QStringLiteral("bt709") : QStringLiteral("bt601");
+            f.matrix = f.hdr ? QStringLiteral("bt2020nc") : std::min(f.width, f.height) >= 720 ? QStringLiteral("bt709") : QStringLiteral("bt601");
     }
     f.length = all.value(QLatin1String("format")).toObject().value(QLatin1String("duration")).toString().toDouble();
     if (f.length <= 0)
@@ -334,6 +344,7 @@ QVariantMap toMap(const Facts &f)
             {QStringLiteral("rate"), f.rate},
             {QStringLiteral("variable"), f.variable},
             {QStringLiteral("hdr"), f.hdr},
+            {QStringLiteral("unsaid"), f.unsaid},
             {QStringLiteral("matrix"), f.matrix},
             {QStringLiteral("sound"), f.sound},
             {QStringLiteral("channels"), f.channels},
@@ -352,6 +363,7 @@ Facts fromMap(const QVariantMap &m)
     f.rate = m.value(QStringLiteral("rate")).toString();
     f.variable = m.value(QStringLiteral("variable")).toBool();
     f.hdr = m.value(QStringLiteral("hdr")).toBool();
+    f.unsaid = m.value(QStringLiteral("unsaid")).toBool();
     f.matrix = m.value(QStringLiteral("matrix")).toString();
     f.sound = m.value(QStringLiteral("sound")).toBool();
     f.channels = m.value(QStringLiteral("channels")).toInt();

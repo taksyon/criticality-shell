@@ -50,8 +50,12 @@ Item {
     // files being read
     property var reading: []
     readonly property bool busy: reading.length > 0
-    // why the last file asked for is not here ("" when it is)
+    // why the last file asked for is not here ("" when it is, and once
+    // something else is done)
     property string trouble: ""
+    // (what a file just read does to the edit leaves that standing: it may
+    // be of the one before it)
+    property bool settling: false
     property int lastId: 0
 
     // the stretches that come out, in order, for the player: [{clip (its
@@ -142,6 +146,8 @@ Item {
         redos = [];
     }
     function put(next: var, what = ""): void {
+        if (!settling)
+            trouble = "";
         const was = state;
         const goesOn = what !== "" && what === kind && Date.now() - kindAt < 900;
         kind = what;
@@ -168,6 +174,7 @@ Item {
         redos = redos.concat([state]);
         undos = undos.slice(0, -1);
         kind = "";
+        trouble = "";
         state = back;
         turned();
     }
@@ -178,6 +185,7 @@ Item {
         undos = undos.concat([state]);
         redos = redos.slice(0, -1);
         kind = "";
+        trouble = "";
         state = next;
         turned();
     }
@@ -289,46 +297,60 @@ Item {
     // a video opened: an edit of its own (the one there was is a step back)
     function open(path: string): void {
         trouble = "";
-        read(path, f => {
-            const was = clips.length;
-            put(Object.assign({}, state, {
-                clips: [fresh(path, Math.round(f.length * 1000))],
-                out: Object.assign({}, out, {
-                    exact: false
-                })
-            }));
-            // (from the list there is nothing to go back to)
-            if (!was)
-                undos = [];
-            added(0);
-        });
+        read(path, f => begin(path, f));
+    }
+    function begin(path: string, f: var): void {
+        const was = clips.length;
+        put(Object.assign({}, state, {
+            clips: [fresh(path, Math.round(f.length * 1000))],
+            out: Object.assign({}, out, {
+                exact: false
+            })
+        }));
+        // (from the list there is nothing to go back to)
+        if (!was)
+            undos = [];
+        added(0);
     }
     // and one more, after the clip at `after`
     function add(path: string, after: int): void {
         trouble = "";
-        read(path, f => {
-            const list = clips.slice();
-            const at = Math.min(list.length, after + 1);
-            list.splice(at, 0, fresh(path, Math.round(f.length * 1000)));
-            put(Object.assign({}, state, {
-                clips: list
-            }));
-            added(at);
-        });
+        read(path, f => join(path, f, after));
+    }
+    function join(path: string, f: var, after: int): void {
+        const list = clips.slice();
+        const at = Math.min(list.length, after + 1);
+        list.splice(at, 0, fresh(path, Math.round(f.length * 1000)));
+        put(Object.assign({}, state, {
+            clips: list
+        }));
+        added(at);
     }
     // Several, one after another at the end; `afresh`: the first of them
-    // is opened, in place of the edit there is.
+    // that can be used is opened, in place of the edit there is.
     function addAll(paths: var, afresh: bool): void {
-        if (afresh) {
-            open(paths[0]);
-            paths = paths.slice(1);
-        }
+        trouble = "";
+        let first = afresh;
         for (const p of paths)
-            add(p, mostClips);
+            read(p, f => {
+                if (first)
+                    begin(p, f);
+                else
+                    join(p, f, mostClips);
+                first = false;
+            });
     }
     // the file was cut over: it is read again, and is an edit of its own
     // with nothing to undo (what there was to undo was of the file before)
     property bool rereading: false
+    // What was done to a file that is another now can't be gone back to:
+    // the cuts were of the one before. (The edit there is may be of another
+    // video by then, whose own steps stay.)
+    function forget(path: string): void {
+        const other = s => !s.clips.some(c => c.path === path);
+        undos = undos.filter(other);
+        redos = redos.filter(other);
+    }
     function again(path: string): void {
         undos = [];
         redos = [];
@@ -413,7 +435,10 @@ Item {
             });
         else if (!asked.always)
             trouble = asked.path.slice(asked.path.lastIndexOf("/") + 1) + ": " + f.why;
-        if (f.why === "" || asked.always)
+        if (f.why === "" || asked.always) {
+            settling = true;
             asked.then(f);
+            settling = false;
+        }
     }
 }
