@@ -1,6 +1,6 @@
 // modules/assistant/FileSheet.qml
 import QtQuick
-import qs.services
+import qs.config
 
 // The files to attach to the next message to Claude, folder by folder, with
 // the file picker's own window at the top: a list in the conversation's
@@ -26,7 +26,7 @@ Sheet {
                 dir: n.endsWith("/")
             })))
 
-    title: "ATTACH · " + fileSheet.pane.browseDir.replace(Assistant.home, "~")
+    title: "ATTACH · " + Format.tilde(fileSheet.pane.browseDir)
     items: fileSheet.choices
     onPicked: index => {
         const it = fileSheet.choices[index];

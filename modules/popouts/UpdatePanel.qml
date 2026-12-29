@@ -309,7 +309,7 @@ Item {
 
             // ---- the inputs, oldest first ------------------------------------
             Txt {
-                text: "FLAKE INPUTS · " + Updates.flake.replace(/^\/home\/[^/]+/, "~")
+                text: "FLAKE INPUTS · " + Format.tilde(Updates.flake)
                 label: true
                 color: Colours.label
                 font.pixelSize: Tokens.font.tiny

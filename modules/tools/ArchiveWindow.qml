@@ -208,7 +208,6 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
                 // never a NUL, so no name can make a line of its own)
                 const lines = text.split("\0").filter(l => l);
                 const [, pics, shots, recs] = (lines[0] ?? "").split("\t");
-                const home = Quickshell.env("HOME") ?? "";
                 const seen = new Set();
                 const out = [];
                 for (const l of lines.slice(1)) {
@@ -221,7 +220,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
                     const parent = path.slice(0, path.lastIndexOf("/"));
                     // a folder by its place under the pictures, or by its
                     // own path from ~ when it is elsewhere
-                    const dir = parent === pics ? "" : parent.startsWith(pics + "/") ? parent.slice(pics.length + 1) : home && parent.startsWith(home + "/") ? "~" + parent.slice(home.length) : parent;
+                    const dir = parent === pics ? "" : parent.startsWith(pics + "/") ? parent.slice(pics.length + 1) : Format.tilde(parent);
                     out.push({
                         path: path,
                         name: name,

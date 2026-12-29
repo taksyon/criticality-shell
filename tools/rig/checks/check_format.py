@@ -1,12 +1,23 @@
 # tools/rig/checks/check_format.py
-"""How the shell writes a size (config/Format.qml): what each part of it
-shows, held against the function it had of its own before there was one for
-all, over many sizes, and by a table to read."""
+"""How the shell writes a size and a path (config/Format.qml): what each
+part of it shows, held against the function it had of its own before there
+was one for all, over many sizes, and by a table to read; the home folder as
+~ and no other; the same in the apps' own processes; and no part of the
+shell with a function of its own for either again."""
 
 import json
-import random
+import os
+import re
+import subprocess
+import sys
 
-RIG = {"group": "format"}
+from rig import REPO, static
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_app_process as ground  # noqa: E402
+import check_editor_process as editor  # noqa: E402
+
+RIG = {"group": "format", "config": {"editor": {"ownProcess": True}}}
 
 # each part's own function, as it was: what it is called by now, and the
 # old one's text
@@ -56,18 +67,19 @@ OLD = {
 WHOLE = ("Files.size", "Drives.size", "NixStore.size", "Storage.size")
 
 
-def _sizes():
-    """From nothing to a few PB: round every place where a unit, a tenth or
-    a rounding changes, and a scatter over the rest."""
-    out = {0, 1, 0.4, 0.5, 0.6, 1.5, 512, 7e15}
-    for base in (1000, 1024):
-        for power in range(1, 6):
-            unit = base ** power
-            for by in (0.5, 0.95, 0.9994, 0.9995, 1, 1.04, 1.05, 1.25, 9.94, 9.95, 9.96, 10, 10.5, 99.4, 99.94, 99.95, 100, 100.5, 999.4, 999.5, 999.95):
-                out |= {unit * by, round(unit * by) - 1, round(unit * by), round(unit * by) + 1}
-    dice = random.Random(12)
-    out |= {10 ** dice.uniform(0, 15.8) for _ in range(1500)}
-    return sorted(out)
+# From nothing to a few PB: round every place where a unit, a tenth or a
+# rounding changes, and a scatter over the rest. (Made in the shell: a list
+# this long would not go through one ipc call whole.)
+SIZES = """(whole => {
+    const out = [0, 1, 0.4, 0.5, 0.6, 1.5, 512, 7e15];
+    for (const base of [1000, 1024])
+        for (let unit = base, p = 1; p < 6; p++, unit *= base)
+            for (const by of [0.5, 0.95, 0.9994, 0.9995, 1, 1.04, 1.05, 1.25, 9.94, 9.95, 9.96, 10, 10.5, 99.4, 99.94, 99.95, 100, 100.5, 999.4, 999.5, 999.95])
+                out.push(unit * by, Math.round(unit * by) - 1, Math.round(unit * by) + 1);
+    for (let i = 0; i < 1500; i++)
+        out.push(Math.pow(10, i * 15.8 / 1500));
+    return whole ? out.map(Math.round) : out;
+})"""
 
 
 def check_sizes_are_written_as_before(rig):
@@ -75,13 +87,11 @@ def check_sizes_are_written_as_before(rig):
     did with its own: the disks' in 1000s, memory's, the network's and the
     file manager's in 1024s."""
     rig.probe("root.make('import qs.modules.dashboard; PerformancePage { visible: false }') && 0")
-    sizes = _sizes()
-    whole = sorted({round(n) for n in sizes})
     for now, old in OLD.items():
-        apart = rig.probe("(function(old, all) { const out = []; for (const n of all) { const a = old(n), b = %s(n); if (a !== b && out.length < 5) out.push([n, a, b]); } return out; })(%s, %s)"
-                          % (now, old, json.dumps(whole if now in WHOLE else sizes)))
-        assert apart == [], "%s: [size, before, now] %s" % (now, apart)
-    return "%d sizes, %d functions" % (len(sizes), len(OLD))
+        n, apart = rig.probe("(function(old, all) { return [all.length, all.map(n => [n, old(n), %s(n)]).filter(r => r[1] !== r[2]).slice(0, 5)]; })(%s, %s(%s))"
+                             % (now, old, SIZES, json.dumps(now in WHOLE)))
+        assert n > 2000 and apart == [], "%s, of %d: [size, before, now] %s" % (now, n, apart)
+    return "%d functions, %d sizes each" % (len(OLD), n)
 
 
 def check_ways_to_write_a_size(rig):
@@ -102,3 +112,67 @@ def check_ways_to_write_a_size(rig):
     # a file's with no way said; no unit under the least; nothing, or no size
     # at all, is none
     assert rig.probe("[Format.size(1500), Format.size(1500, Format.memoryShort, 'M'), Format.size(-1), Format.size(NaN), Drives.size(0)]") == ["1.5 KB", "0M", "0 B", "0 B", ""]
+
+
+def _paths(home):
+    """[a path, how it is shown] ..."""
+    return [[home, "~"], [home + "/", "~/"], [home + "/a b/c", "~/a b/c"], [home + "2", home + "2"], [home + "2/x", home + "2/x"],
+            ["/srv" + home + "/x", "/srv" + home + "/x"], ["/", "/"], ["", ""], ["trash:", "trash:"], ["~/x", "~/x"]]
+
+
+def check_home_is_a_tilde(rig):
+    """A path under the home folder is shown from ~, the home folder itself
+    as ~, and another whose name begins the same whole, by every part of the
+    shell that has a word of its own for it."""
+    paths = _paths(rig.home)
+    rig.ipc("files", "open", rig.home)
+    try:
+        rig.wait_probe("!!Files.pane?.here", True, 10)
+        for fn in ("Format.tilde", "Assistant.tilde", "Procedures.tilde", "FilePicker.tilde", "Files.pane.here.shortDir"):
+            got = rig.probe("%s.map(p => [p, %s(p)])" % (json.dumps([p for p, _ in paths]), fn))
+            assert got == paths, (fn, got)
+    finally:
+        rig.ipc("files", "close")
+
+
+def check_apps_of_their_own_have_both(rig):
+    """The editor and the grapher, each a process of its own, write a path
+    and a size as the core does."""
+    paths = _paths(rig.home)
+    ask = "[%s.map(p => [p, Format.tilde(p)]), Format.size(1500), Format.size(1500, Format.fuel)]" % json.dumps([p for p, _ in paths])
+    app = ground._move(rig)
+    try:
+        ground._open(rig)
+        assert app.probe("Role.app && Role.name") == "grapher"
+        assert app.probe(ask) == [paths, "1.5 KB", "1.5 K"], app.probe(ask)
+    finally:
+        ground._shut(rig)
+    try:
+        _, app = editor._open(rig, editor._file(rig, "sized/note.txt"))
+        assert app.probe("Role.app && Role.name") == "editor"
+        assert app.probe(ask) == [paths, "1.5 KB", "1.5 K"], app.probe(ask)
+        assert app.probe("[Procedures.tilde('%s/sized'), Files.size(1500)]" % rig.home) == ["~/sized", "1.5 K"]
+    finally:
+        editor._end(rig)
+
+
+# a list of units to go through, and a path with its beginning made a ~
+UNITS = re.compile(r"""\[\s*["']B["'],\s*["']Ki?B?["']""")
+HOME = re.compile(r"""["'`]~["'`]\s*\+\s*\w+\.(slice|substring)\(|\.replace\([^)\n]*[hH](?:ome|OME)\b[^)\n]*,\s*["']~["']\)""")
+
+
+@static
+def check_no_part_has_its_own():
+    """No QML or JavaScript file but config/Format.qml goes through the
+    units of a size, or puts ~ for the home folder."""
+    files = subprocess.run(["git", "-C", REPO, "ls-files", "*.qml", "*.js"], stdout=subprocess.PIPE, text=True, check=True).stdout.split("\n")
+    own = []
+    for name in files:
+        path = os.path.join(REPO, name)
+        if name in ("", "config/Format.qml") or os.path.islink(path) or not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            for n, line in enumerate(f, 1):
+                if UNITS.search(line) or HOME.search(line):
+                    own.append("%s:%d: %s" % (name, n, line.strip()[:120]))
+    assert not own, "written by a function of their own, not config/Format.qml's:\n" + "\n".join(own)

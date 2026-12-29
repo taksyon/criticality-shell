@@ -477,7 +477,7 @@ Item {
         return d.toDateString() === now.toDateString() ? Qt.formatTime(d, "hh:mm") : d.getFullYear() === now.getFullYear() ? Qt.formatDate(d, "dd MMM") : Qt.formatDate(d, "dd MMM yyyy");
     }
     function shortDir(p: string): string {
-        return p.startsWith(Files.home) ? "~" + p.slice(Files.home.length) : p;
+        return Format.tilde(p);
     }
 
     // ---- searching ------------------------------------------------------------

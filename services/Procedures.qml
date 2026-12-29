@@ -140,7 +140,7 @@ Singleton {
     }
     // the path, shortened for a readout: ~ for home
     function tilde(p: string): string {
-        return p === home ? "~" : p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
+        return Format.tilde(p);
     }
 
     // a file to open in the editor rather than the desktop's app: a text

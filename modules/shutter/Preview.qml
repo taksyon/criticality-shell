@@ -490,7 +490,7 @@ Scope {
     }
 
     function couldNot(to: string): string {
-        return "COULDN'T SAVE TO " + tilde(to.replace(/\/[^\/]*$/, "") || "/");
+        return "COULDN'T SAVE TO " + Format.tilde(to.replace(/\/[^\/]*$/, "") || "/");
     }
     function save(): void {
         if (desk)
@@ -734,11 +734,6 @@ Scope {
     function zoomActual(): void {
         if (desk)
             zoomBy(desk.actualZoom / desk.zoom, -1, -1);
-    }
-
-    function tilde(p: string): string {
-        const home = Quickshell.env("HOME");
-        return home && p.startsWith(home + "/") ? "~" + p.slice(home.length) : p;
     }
 
     // file handling only (keep, discard); this one never grabs
@@ -1916,7 +1911,7 @@ Scope {
                         y: title.height + Tokens.s(4)
                         width: fullChip.x - Tokens.s(10) - x
                         elide: Text.ElideMiddle
-                        text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? root.saveFault : root.saved ? "SAVED  " + root.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
+                        text: root.orderFailed ? "COULDN'T COPY IT TO THE SHIFT LOG'S PICTURES" : root.saveFailed ? root.saveFault : root.saved ? "SAVED  " + Format.tilde(root.savedPath) : "NOT SAVED · HELD IN MEMORY"
                         label: !root.saved || root.saveFailed
                         color: root.saveFailed || root.orderFailed ? Colours.error : root.saved ? Colours.coolant : Colours.engraving
                         font.pixelSize: Tokens.font.tiny

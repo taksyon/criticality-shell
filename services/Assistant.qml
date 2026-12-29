@@ -858,7 +858,7 @@ Singleton {
 
     // a path as the plate shows it: the home directory as ~
     function tilde(path: string): string {
-        return path === home ? "~" : path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
+        return Format.tilde(path);
     }
 
     // The folder a Claude Code tab works in, from its next message: a

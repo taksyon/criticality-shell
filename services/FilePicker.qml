@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Criticality
+import qs.config
 
 // THE FILE PICKER: which file to open, or where to save one. Whatever in
 // the shell wants a path asks here, and the picker's window
@@ -76,7 +77,7 @@ Singleton {
     // a path under home as ~/…, for a setting (shell.json goes between
     // machines, whose homes may differ)
     function tilde(p: string): string {
-        return p === Files.home ? "~" : p.startsWith(Files.home + "/") ? "~" + p.slice(Files.home.length) : p;
+        return Format.tilde(p);
     }
     // an ending ("png", ".png") as a pattern; a pattern or a type as it is
     function pattern(kind: string): string {

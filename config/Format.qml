@@ -4,10 +4,12 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// How a size is written, the same wherever it is shown. (Here and not in
-// services/, so that an app run as a process of its own has it with nothing
-// linked for it: docs/dev/app-processes.md.)
+// How a size and a path are written, the same wherever they are shown.
+// (Here and not in services/, so that an app run as a process of its own has
+// them with nothing linked for it: docs/dev/app-processes.md.)
 Singleton {
+    readonly property string home: Quickshell.env("HOME") ?? ""
+
     // The ways to write a size: how many of a unit make one of the next, the
     // units, what stands before them, and for each the number under which it
     // is given with a tenth (0: never).
@@ -66,5 +68,10 @@ Singleton {
             i++;
         }
         return (n < way.tenths[i] ? n.toFixed(1) : Math.round(n)) + way.gap + way.units[i];
+    }
+
+    // a path as it is shown, the home folder as ~
+    function tilde(path: string): string {
+        return home !== "" && (path === home || path.startsWith(home + "/")) ? "~" + path.slice(home.length) : path;
     }
 }

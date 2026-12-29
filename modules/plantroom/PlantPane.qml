@@ -405,7 +405,7 @@ Item {
                 y: genBox.height + Tokens.t(12)
                 width: Math.round((parent.width - Tokens.t(12)) * 0.58)
                 height: parent.height - y
-                title: "FLAKE INPUTS  ·  " + Updates.flake.replace(/^\/home\/[^/]+/, "~")
+                title: "FLAKE INPUTS  ·  " + Format.tilde(Updates.flake)
                 tone: Colours.label
 
                 ListView {

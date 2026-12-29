@@ -136,7 +136,7 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
                         kind: "file",
                         path: p,
                         name: name,
-                        dir: "~/" + p.slice(home.length, p.length - name.length).replace(/\/$/, ""),
+                        dir: Format.tilde(p.slice(0, -name.length - 1)),
                         rank: rank
                     });
                 }

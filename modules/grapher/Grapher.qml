@@ -188,9 +188,6 @@ AppWindow {
     function clean(name: string): string {
         return name.replace(/[\/\x00-\x1f]/g, " ").replace(/^\.+/, "").trim() || "graph";
     }
-    function short(path: string): string {
-        return home !== "" && path.startsWith(home + "/") ? "~" + path.slice(home.length) : path;
-    }
     function keepAs(name: string): void {
         if (writer.running)
             return;
@@ -287,7 +284,7 @@ AppWindow {
         id: writer
 
         onExited: code => {
-            win.said = code === 0 ? `kept as ${win.short(win.shelfDir)}/${win.sheetName}.json` : `can't write to ${win.short(win.shelfDir)}`;
+            win.said = code === 0 ? `kept as ${Format.tilde(win.shelfDir)}/${win.sheetName}.json` : `can't write to ${Format.tilde(win.shelfDir)}`;
             lister.running = true;
         }
     }
@@ -299,10 +296,10 @@ AppWindow {
         onExited: code => {
             const to = `${win.shelfDir}/${win.sheetName}.png`;
             const ok = code === 0 && plot.grabToImage(shot => {
-                win.said = shot.saveToFile(to) ? `drawn to ${win.short(to)}` : `can't write ${win.short(to)}`;
+                win.said = shot.saveToFile(to) ? `drawn to ${Format.tilde(to)}` : `can't write ${Format.tilde(to)}`;
             });
             if (!ok)
-                win.said = `can't write to ${win.short(win.shelfDir)}`;
+                win.said = `can't write to ${Format.tilde(win.shelfDir)}`;
         }
     }
     Process {
@@ -550,7 +547,7 @@ AppWindow {
             }
             Txt {
                 width: parent.width
-                text: win.said !== "" ? win.said : `in ${win.short(win.shelfDir)}`
+                text: win.said !== "" ? win.said : `in ${Format.tilde(win.shelfDir)}`
                 color: Colours.engraving
                 font.pixelSize: Tokens.font.tiny
                 elide: Text.ElideMiddle
