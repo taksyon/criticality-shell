@@ -520,13 +520,15 @@ def check_the_preview_plays_what_comes_out(rig):
         at = _deck(rig, "(p => [p.x, p.y])(x.screen.mapToItem(null, x.screen.width / 2, x.screen.height / 2))")
         x, y = _rect(rig)[:2]
         _do(rig, "x.toggle()", DECK)
-        seen, pictures = [], []
-        end = time.monotonic() + 9
-        while time.monotonic() < end:
+        seen, pictures, when = [], [], []
+        # (twice round: 6 s and a little)
+        rounds, end = 0, time.monotonic() + 15
+        while time.monotonic() < end and rounds < 2:
             seen.append(_deck(rig, "[x.index, Math.round(x.at), x.screen.rate, x.screen.volume, x.playing]"))
             pictures.append(rig.pixel(x + at[0], y + at[1]))
-            if any(s[0] == 1 for s in seen) and seen[-1][0] == 0 and seen[-1][1] > 300:
-                break
+            when.append(time.monotonic())
+            if len(seen) > 1 and seen[-2][0] == 1 and seen[-1][0] == 0:
+                rounds += 1
         assert all(s[4] for s in seen), "it stopped by itself"
         # (a report or two late on this machine, but never far into the cut)
         inside = [s for s in seen if s[0] == 0 and 1120 < s[1] < 1980]
@@ -535,15 +537,19 @@ def check_the_preview_plays_what_comes_out(rig):
         second = [s for s in seen if s[0] == 1]
         assert second and all(s[2] == 2 and _about(s[3], 0.1, 0.001) for s in second), "the second clip's speed or level: %r" % second
         assert all(s[2] == 1 and s[3] == 1 for s in seen if s[0] == 0), seen
-        assert seen[-1][0] == 0, "it did not come round: %r" % seen[-5:]
+        assert rounds == 2, "it did not come round: %r" % seen[-5:]
         named = [min(RGB, key=lambda n: sum((p - q) ** 2 for p, q in zip(RGB[n], c))) for c in pictures]
-        told = [(c, s[0], s[1]) for c, s in zip(named, seen)]
+        told = [(c, s[0], s[1], round(t - when[0], 2)) for c, s, t in zip(named, seen, when)]
         # (a glimpse of it is a timer late on a loaded machine: played, it
-        # would be a second)
-        assert named.count("lime") <= 2, "the cut green was shown: %r" % told
-        kept = [c for c in named if c not in ("black", "lime")]
-        order = [c for i, c in enumerate(kept) if i == 0 or kept[i - 1] != c]
-        assert order[:4] == ["red", "blue", "cyan", "magenta"], told
+        # would be a second each round)
+        assert named.count("lime") <= 4, "the cut green was shown: %r" % told
+        kept = [k for k in told if k[0] not in ("black", "lime")]
+        order = ["red", "blue", "cyan", "magenta"]
+        assert {k[0] for k in kept} == set(order), told
+        for one, two in zip(kept, kept[1:]):
+            step = (order.index(two[0]) - order.index(one[0])) % 4
+            # (half a second of magenta can go by between two looks)
+            assert step in (0, 1) or two[3] - one[3] > 0.4, "%r after %r: %r" % (two, one, told)
         _do(rig, "x.toggle()", DECK)
         assert _deck(rig, "x.playing") is False
         # a change leaves the picture where it stood
