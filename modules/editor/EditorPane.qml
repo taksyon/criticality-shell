@@ -973,9 +973,22 @@ FocusScope {
     function find(mode: string): void {
         if (!buffer)
             return;
+        plain();
         const e = buffer.edit;
         const sel = e.selectedText;
         findBar.open(mode, sel.indexOf("\n") < 0 && sel.indexOf("\u2029") < 0 ? sel : "");
+    }
+
+    // ---- a Markdown file's page in place of its text (CodeBuffer.rendered) ----
+    readonly property bool canRender: !term && (buffer?.markdown ?? false)
+    function toggleRendered(): void {
+        if (canRender)
+            buffer.rendered = !buffer.rendered;
+    }
+    // what goes by the text itself (find, a fault, a definition) shows it
+    function plain(): void {
+        if (buffer?.rendered)
+            buffer.rendered = false;
     }
 
     // ---- the text's own menu: a right click in the text, or the Menu key ----
@@ -2145,11 +2158,12 @@ FocusScope {
                 return false;
         } else if (k === Qt.Key_F6 && !ctrl && !alt)
             otherPane();
-        else if (k === Qt.Key_F3 && !ctrl && !alt)
+        else if (k === Qt.Key_F3 && !ctrl && !alt) {
+            plain();
             findBar.next(shift);
-        else if (k === Qt.Key_F8 && !ctrl && !alt)
+        } else if (k === Qt.Key_F8 && !ctrl && !alt)
             nextFault(shift);
-        else if (k === Qt.Key_F12 && !ctrl && !alt && !shift)
+        else if (k === Qt.Key_F12 && !ctrl && !alt && !shift && !buffer?.paged)
             buffer?.assist.definition(buffer.edit.cursorPosition);
         else if (alt && !ctrl && k === Qt.Key_Left)
             goBack();
@@ -2186,6 +2200,12 @@ FocusScope {
         sequence: "Ctrl+Shift+G"
         enabled: pane.keysOn && pane.visible
         onActivated: pane.showGit()
+    }
+    // (a paste in the vty, and in nvim's tab)
+    Shortcut {
+        sequence: "Ctrl+Shift+V"
+        enabled: pane.keysOn && pane.visible && pane.canRender && pane.keysIn !== "vty"
+        onActivated: pane.toggleRendered()
     }
     Shortcut {
         sequence: "Ctrl+1"
@@ -2707,6 +2727,18 @@ FocusScope {
                         checked = Qt.binding(() => pane.faultsShown);
                     }
                 }
+                Act {
+                    text: "Markdown laid out"
+                    keys: "Ctrl+Shift+V"
+                    checkable: true
+                    checked: pane.buffer?.paged ?? false
+                    enabled: pane.canRender
+                    onTriggered: {
+                        pane.menuTaken();
+                        pane.toggleRendered();
+                        checked = Qt.binding(() => pane.buffer?.paged ?? false);
+                    }
+                }
                 SetMenuSeparator {}
                 Act {
                     text: pane.splitShown && pane.splitDir === "beside" ? "Close the split" : "Split beside"
@@ -3019,7 +3051,7 @@ FocusScope {
                 id: tabs
 
                 x: sideKey.visible ? sideKey.width + Tokens.t(6) : 0
-                width: parent.width - x
+                width: parent.width - x - (pageKey.visible ? pageKey.width + Tokens.t(6) : 0)
                 height: implicitHeight
                 buffers: pane.tabList
                 current: pane.tabShown
@@ -3027,6 +3059,17 @@ FocusScope {
                 second: pane.splitShown && !pane.view ? pane.buffers.indexOf(pane.twin) : -1
                 onPicked: i => pane.pickTab(i)
                 onClosing: i => pane.closeTab(i)
+            }
+            SideCell {
+                id: pageKey
+
+                objectName: "editorRender"
+                visible: pane.canRender
+                x: parent.width - width
+                glyph: "menu_book"
+                lit: pane.buffer?.paged ?? false
+                tip: lit ? "The text again (Ctrl+Shift+V)" : "Laid out to be read (Ctrl+Shift+V)"
+                onClicked: pane.toggleRendered()
             }
             FindBar {
                 id: findBar

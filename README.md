@@ -272,7 +272,8 @@ flicker of bad signal before they lock on.
   a folder you have trusted), a card with the docs of the word under the
   pointer or the cursor (functions, types, constants and the keywords of
   a dozen languages, QML and its JavaScript included, with or without a
-  server) and cards over it for the words in its own code, Vim's keys or
+  server) and cards over it for the words in its own code, a Markdown
+  file laid out in place of its text or beside it, Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or
   beside the conversation in the assistant's window, right-click menus
   on the text and the file tree (which folds away), F12 or Ctrl+click to a definition and

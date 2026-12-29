@@ -65,6 +65,28 @@ Item {
     readonly property var at: (doc.revision, doc.lineColumn(edit.cursorPosition))
     readonly property int line: at.line ?? 0
     readonly property int column: at.column ?? 0
+    // A Markdown file laid out to be read, in place of its text (Ctrl+Shift+V,
+    // MarkdownPage.qml): each view of a file by itself, so that one pane of a
+    // split can show the page of what is typed in the other. A file too long
+    // to be laid out in a moment has none.
+    readonly property bool markdown: doc.languageId === "markdown" && edit.length < 1000000
+    property bool rendered: false
+    readonly property bool paged: rendered && markdown
+    readonly property alias sheet: sheet.item
+    onPagedChanged: {
+        const had = pane.keysLast !== null && pane.within(buffer, pane.keysLast);
+        if (paged) {
+            pane.closeHover();
+            sheet.active = true;
+            sheet.item.goTo(flick.contentHeight > flick.height ? flick.contentY / (flick.contentHeight - flick.height) : 0);
+        } else if (sheet.item) {
+            flick.contentY = Math.round(Math.max(0, flick.contentHeight - flick.height) * sheet.item.share);
+            sheet.active = false;
+        }
+        // (after the bindings: the text is hidden until then, and takes none)
+        if (had)
+            Qt.callLater(() => buffer.focusText());
+    }
     // a save is waiting for the format before it (editor.formatOnSave)
     property bool savePending: false
     // and is written anyway if the format never comes back (CodeAssist
@@ -163,11 +185,15 @@ Item {
         return doc.load(path);
     }
     function focusText(): void {
-        edit.forceActiveFocus();
+        if (paged && sheet.item)
+            sheet.item.forceActiveFocus();
+        else
+            edit.forceActiveFocus();
     }
     // the cursor to a line and column (0-based), the line a third of the
     // way down the view
     function goTo(line: int, column: int): void {
+        rendered = false;
         edit.cursorPosition = doc.positionOf(Math.max(0, line), Math.max(0, column));
         centre();
     }
@@ -719,6 +745,7 @@ Item {
 
             width: glass.width - 2
             height: glass.height - 2
+            visible: !buffer.paged
 
             CodeGutter {
                 id: gutter
@@ -1010,6 +1037,19 @@ Item {
             }
         }
 
+        Loader {
+            id: sheet
+
+            active: false
+            width: face.width
+            height: face.height
+            sourceComponent: MarkdownPage {
+                buffer: buffer
+                onActiveFocusChanged: if (activeFocus)
+                    buffer.pane.focusedBuffer(buffer)
+            }
+        }
+
         // the text's width held while the seat's window is resized, and
         // the glass as it was fading into the text laid out again
         ReflowHold {
@@ -1036,7 +1076,7 @@ Item {
     }
     FocusEdge {
         objectName: "editorTextEdge"
-        on: edit.activeFocus
+        on: edit.activeFocus || (sheet.item?.activeFocus ?? false)
         tone: Colours.displayCoolant
     }
 }

@@ -5342,6 +5342,18 @@ doesn't have, the name the card is about, or a parameter's name. Names in an
 example further down a card are only looked for among the keywords and docs
 above, as they all are on a card that came from those docs.
 
+**Markdown.** The key at the right end of the tabs, there for a Markdown file
+alone, lays it out to be read in place of its text, and brings the text back;
+so do Ctrl+Shift+V and Markdown laid out in the VIEW menu. It is what is
+typed, saved or not, laid out as [document
+control](#document-control-markdown-reader) does it: pictures from beside the
+file, links to its other files, and the boxes of a task list, which a press
+ticks in the text (one step for Ctrl+Z, and SAVE still to come). The arrows,
+Page Up and Down, Space, Home and End scroll it. Escape, find and going to a
+line show the text. With this file in both panes of a [split](#split-view)
+(VIEW menu) one can be the page and the other its text: the page follows the
+typing. A file of a million letters or more has only its text.
+
 **The line numbers.** A click on one selects its line, and a drag over more
 of them, down or up, all of those: whole lines, with the line break after the
 last, so a cut takes them out and leaves no gap. Past the top or the foot the
@@ -5378,6 +5390,7 @@ few below that work from anywhere.
 | F12, Ctrl+click | Go to the definition (below) |
 | Alt+Left / Alt+Right | Back to where the last jump was made / there again |
 | Ctrl+Shift+I | Format |
+| Ctrl+Shift+V | A Markdown file laid out to be read, or its text again (below) |
 | Ctrl+Shift+M | The fault list |
 | F8 / Shift+F8 | The next / previous fault, with its card |
 | Escape | Puts away the completion, the list of definitions, the card, find or the question, in that order |
