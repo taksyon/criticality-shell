@@ -16,19 +16,12 @@ import qs.components
 Variants {
     model: Quickshell.screens
 
-    PanelWindow {
+    OverlayWindow {
         id: win
 
         required property ShellScreen modelData
 
         screen: modelData
-        anchors.top: true
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
-        exclusionMode: ExclusionMode.Ignore
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "criticality-vigilance"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

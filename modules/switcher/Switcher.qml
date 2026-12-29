@@ -23,7 +23,7 @@ import qs.components
 // picked goes to whoever asked instead of being focused.
 //
 //   crit-shell ipc call switcher toggle | open | close | next | prev
-PanelWindow {
+OverlayWindow {
     id: root
 
     // every window, most recently used first: {address, cls, title, ws, top}
@@ -139,14 +139,6 @@ PanelWindow {
     onLoadedChanged: if (loaded && eager)
         Qt.callLater(commit)
 
-    screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-switcher"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

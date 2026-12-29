@@ -21,7 +21,7 @@ import qs.components
 Variants {
     model: Quickshell.screens
 
-    PanelWindow {
+    OverlayWindow {
         id: root
 
         required property ShellScreen modelData
@@ -93,13 +93,7 @@ Variants {
         Component.onCompleted: Hyprland.refreshToplevels()
 
         screen: modelData
-        anchors.top: true
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
-        exclusionMode: ExclusionMode.Ignore
         color: Colours.alpha(Colours.crust, 0.82)
-        WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "criticality-mimic"
         WlrLayershell.keyboardFocus: modelData.name === Hyprland.focusedMonitor?.name ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

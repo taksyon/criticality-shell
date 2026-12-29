@@ -8056,7 +8056,8 @@ Hyprland's event for it (`togglegroup`, `moveintogroup`, `moveoutofgroup`);
 `shapes on [<seconds>]` answers the shell's question whether hyprshapes
 is loaded "ok" (that much later), `shapes off` refuses it again.
 `FAKE_HYPRLAND_LUA=1` makes it a Hyprland with a Lua config, and
-`FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file. A
+`FAKE_HYPRLAND_LOG=<file>` writes every dispatch it gets to the file;
+`FAKE_HYPRLAND_MONITOR=<name>` names its one monitor (`HEADLESS-1`). A
 dispatch that moves a window by its address (to a workspace, to a place,
 to a size), floats, tiles or pins it, or gives it the keyboard is carried
 out, in either syntax, and `hyprctl clients -j` says where each window is.

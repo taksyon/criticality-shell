@@ -56,7 +56,8 @@ Drive it from another shell:
 
 FAKE_HYPRLAND_LUA=1 makes it a Lua-config Hyprland (0.57+: `status` says so,
 and Quickshell's Hyprland.usingLua is true), FAKE_HYPRLAND_LOG=FILE writes
-every dispatch it is sent to FILE, a line each. What a dispatch does to a
+every dispatch it is sent to FILE, a line each, and FAKE_HYPRLAND_MONITOR=NAME
+names its one monitor (HEADLESS-1). What a dispatch does to a
 window named by address is applied and announced, each step in order when
 there are several inside a `function() ... end`: to a workspace
 (`hl.dsp.window.move({ window = "address:0x...", workspace = "3" })`, or
@@ -124,7 +125,7 @@ DIR = os.path.join(RUNTIME, "hypr", SIG)
 REQ = os.path.join(DIR, ".socket.sock")
 EVT = os.path.join(DIR, ".socket2.sock")
 CTL = os.path.join(DIR, ".fake-ctl.sock")
-MON = "HEADLESS-1"
+MON = os.environ.get("FAKE_HYPRLAND_MONITOR") or "HEADLESS-1"
 LUA = os.environ.get("FAKE_HYPRLAND_LUA", "") not in ("", "0")
 LOG = os.environ.get("FAKE_HYPRLAND_LOG", "")
 

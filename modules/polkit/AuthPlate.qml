@@ -5,7 +5,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.config
 import qs.services
 import qs.components
@@ -18,7 +17,7 @@ import qs.modules.lock
 // passkey, loaded as fuel rods the way the lock's is. Enter authorises,
 // Escape (or ABORT) refuses. Whatever polkit's PAM stack says (a finger on
 // the reader, a second factor) shows under the field.
-PanelWindow {
+OverlayWindow {
     id: root
 
     readonly property var flow: Polkit.flow
@@ -41,14 +40,6 @@ PanelWindow {
         Polkit.reset();
     }
 
-    screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-polkit"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

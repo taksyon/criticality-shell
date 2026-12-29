@@ -33,7 +33,7 @@ import Criticality
 // cards or a stroke down on the touchscreen zooms back into the workspace
 // you were on. The fingers on the touchpad steer an open one too, without
 // closing it.
-PanelWindow {
+OverlayWindow {
     id: root
 
     // the screen and the workspace it opened from, kept as it opened
@@ -549,13 +549,6 @@ PanelWindow {
         return String(n).padStart(2, "0");
     }
 
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-fuelmap"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

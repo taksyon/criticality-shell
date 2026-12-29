@@ -5,7 +5,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Criticality
 import qs.config
 import qs.services
@@ -36,7 +35,7 @@ import qs.components
 // `keys` is a list of alternative combos, each a list of key names. A
 // Hyprland config can write it on every reload, so the card follows your
 // binds (see the README).
-PanelWindow {
+OverlayWindow {
     id: root
 
     property var sections: []
@@ -142,14 +141,6 @@ PanelWindow {
         onLoadFailed: root.sections = []
     }
 
-    screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-cheatsheet"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 

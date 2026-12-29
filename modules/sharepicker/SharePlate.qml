@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.config
@@ -17,7 +16,7 @@ import qs.components
 // picked as it comes up, so a key meant for the program under it shares
 // nothing. Tab and 1 to 4 go through the kinds, T is the restore token,
 // Escape, CANCEL or a click elsewhere refuses.
-PanelWindow {
+OverlayWindow {
     id: root
 
     property string kind: "screen"
@@ -91,14 +90,6 @@ PanelWindow {
         SharePicker.cancel();
     }
 
-    screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-    anchors.top: true
-    anchors.bottom: true
-    anchors.left: true
-    anchors.right: true
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "criticality-share-picker"
     // (while a region is drawn the pointer and the keys are slurp's)
     WlrLayershell.keyboardFocus: SharePicker.drawing ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
