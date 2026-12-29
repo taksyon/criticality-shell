@@ -1180,6 +1180,7 @@ and saturation wheel with a level rod).
 <!-- keys colours -->
 | Key | Default | What it does |
 |---|---|---|
+| `apps` | `false` | The colours of other programs follow the scheme: GTK's (and its light or dark preference, theme and icon theme), Qt's through qtengine, and the borders and shadow of a Hyprland with a Lua config. A file the shell did not make is never written over: `crit-shell ipc call colours apps` says how each kind is hooked up, and the manual ("The colours of other programs") how to do it and which open programs change at once. Turned off, the colours from before come back. Terminals keep their own. |
 | `fromWallpaper` | `false` | Draw the colour scheme from the wallpaper image (`tools/gen-schemes.py --from-image`) into `$XDG_STATE_HOME/criticality/wallpaper-scheme.txt` and switch to it whenever the wallpaper changes. `:scheme` offers "from wallpaper" while an image is on, whatever this says. |
 
 <!-- /keys -->

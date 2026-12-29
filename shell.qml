@@ -96,6 +96,9 @@ ShellRoot {
         FilePortal.serving;
         // whose sounds are heard is settled at the start (sounds.source)
         Sounds.on;
+        // other programs' colours follow the scheme from the start, and are
+        // taken back where that was turned off while the shell was away
+        AppColours.on;
         // the on-screen keyboard's input method, bound from the start so it
         // hears of the first text field
         Osk.enabled;

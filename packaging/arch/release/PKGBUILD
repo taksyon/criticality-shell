@@ -33,6 +33,7 @@ makedepends=('cmake' 'ninja' 'wayland-protocols')
 optdepends=(
   'hyprland: the compositor it is made for (workspaces, special workspaces, binds)'
   'noto-fonts-emoji: the emoji picker'
+  'dconf: light or dark, theme and icons of GTK programs, with their colours following the scheme'
   'otf-stix: STIX Two Math for the graphing calculator (AUR)'
   'python-pillow: colour schemes drawn from the wallpaper'
   'cliphist: clipboard history in the tool rack'

@@ -43,6 +43,7 @@
   qrencode,
   curl,
   glib,
+  dconf,
   python3,
   xdg-user-dirs,
   util-linux,
@@ -157,6 +158,8 @@ stdenv.mkDerivation (finalAttrs: {
           curl
           glib
           xdg-user-dirs
+          # GTK's light or dark preference and its themes (colours.apps)
+          dconf
           pulseaudio
           util-linux
           # the operator page's hardware list (lspci; lscpu is util-linux)

@@ -421,6 +421,9 @@ flicker of bad signal before they lock on.
   Cherenkov blue. ([manual](docs/manual.md#wallpaper))
 - **Eighteen colour schemes**, or one drawn from your wallpaper.
   ([manual](docs/manual.md#colours))
+- **Other programs in the same colours**: GTK, Qt and Hyprland's borders
+  follow the scheme, light or dark. Off until you turn it on.
+  ([manual](docs/manual.md#the-colours-of-other-programs))
 - **A second look**, plain and modern, by a setting. Unfinished: the control
   panel only, so far. ([manual](docs/manual.md#the-plain-look))
 - **Transparency** with Hyprland blur.

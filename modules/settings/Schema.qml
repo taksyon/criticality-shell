@@ -241,6 +241,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Other programs",
+                            fields: [
+                                sw("colours.apps", "Colours of other programs", "GTK and Qt programs and Hyprland's window borders and shadow follow the colour scheme, light or dark. Hyprland and open Qt programs change at once, and so do GTK's light or dark theme and icons; an open GTK program takes the scheme's own colours when it is started again (Thunar: thunar -q). A file that isn't the shell's is left alone, and it says so. Off: the colours from before. Terminals keep their own.")
+                            ]
+                        },
+                        {
                             title: "Window close",
                             fields: [
                                 sw("closeEffect.enabled", "SCRAM close", "A closing window loses its picture like a cut monitor feed: it tears and snows, folds to a line and a dot, and only then goes. Needs the shell's Hyprland plugin (the Home Manager module's hyprland.plugin.enable); without it windows close as usual."),

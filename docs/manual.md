@@ -438,7 +438,8 @@ server) to record sound and microphone together, and `notify-send` to say
 where a recording went. The emoji picker needs the Noto Color Emoji font (or set
 `emoji.font`), the calculator `bc`. The tool rack uses `cliphist` for the clipboard history,
 `hyprpicker` for the colour pick and `tesseract` (with the language data for
-`screenshot.textLanguages`) for the text grab.
+`screenshot.textLanguages`) for the text grab. [Other programs' colours](#the-colours-of-other-programs)
+use `dconf` for GTK's light or dark.
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
@@ -636,6 +637,118 @@ too. Switching scheme, or **Drop changes**, gives up what isn't saved.
 The bar uses the Material roles (`primary`, `surfaceContainer`, …) as
 Caelestia does. It also uses the Criticality names `red`, `teal`, `amber`,
 `yellow` and `blue` for the accent, coolant, hazard, uranium and ion colours.
+
+### The colours of other programs
+
+With `colours.apps` on (Settings, Appearance › Look, "Colours of other
+programs"; off by default), GTK programs, Qt programs and Hyprland's window
+borders and shadow follow the shell's scheme, light ones too. A scheme you
+are trying out in the editor is sent on once it has stood still for a moment.
+
+Not everything can change while it is open:
+
+| | With the scheme | After you start the program again |
+|---|---|---|
+| Hyprland's borders and shadow | the colours, at once and with no config reload | |
+| Qt programs, through [qtengine](https://github.com/kossLAN/qtengine) | the colours | a program written in QML alone |
+| GTK 3 (Thunar) | light or dark, and the icons | the scheme's own colours |
+| GTK 4 and libadwaita | everything, when you go from a dark scheme to a light one or back | the colours, between two dark schemes or two light ones |
+
+GTK 3 reads its colours once, as a program starts. Some programs stay
+running with no window open: for Thunar, `thunar -q` ends it, and the next
+window has the new colours.
+
+**Terminals are left out**: they keep the colours of their own settings. So
+does anything that draws itself with colours of its own, such as a browser's
+pages or an editor's theme.
+
+`crit-shell ipc call colours apps` says how each of the four is hooked up on
+your machine, and which files were left alone.
+
+**What is written.** The shell makes its files in
+`$XDG_STATE_HOME/criticality/app-colours`: `gtk.css`, `qt.colors` (a KDE
+colour scheme), `hyprland.lua` and `state.json` (what was set before). Each
+says in its first line that the shell made it, and a file there or in
+`~/.config` that does not say so is never written over: the shell leaves it,
+tells you once in a toast and goes on with the rest. Over `dconf` it also
+sets three keys of `/org/gnome/desktop/interface/`: `color-scheme`, and
+`gtk-theme` and `icon-theme` where the other one of the pair is installed
+(`adw-gtk3` and `adw-gtk3-dark`, `Papirus-Light` and `Papirus-Dark`).
+
+**Hooking it up:**
+
+- **GTK**: where you have no `~/.config/gtk-3.0/gtk.css` or
+  `~/.config/gtk-4.0/gtk.css`, the shell makes one, and there is nothing to
+  do. Into one of your own (or Home Manager's) put this line, with your own
+  home directory in it. GTK takes an `@import` anywhere in the file, and at
+  the end it goes over the colours above it. With no such file yet, GTK
+  prints a warning and goes on:
+
+  ```css
+  @import url("file:///home/you/.local/state/criticality/app-colours/gtk.css");
+  ```
+
+  GTK 3's stock theme uses few of these colours:
+  [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) as the theme uses
+  them all. Light or dark needs `dconf` (the Nix package brings its own;
+  elsewhere install it), and GTK 4 is told of it by the desktop portal, so
+  have `xdg-desktop-portal-gtk` running. Under X11 or XWayland GTK reads
+  `settings.ini` instead, which the shell leaves alone, so such a program
+  gets the colours but stays with the theme named there. A
+  `gtk-application-prefer-dark-theme` in GTK 3's `settings.ini` keeps it dark
+  whatever the scheme: take it out.
+- **Qt**: install qtengine, set `QT_QPA_PLATFORMTHEME=qtengine`, and name
+  the shell's file in `~/.config/qtengine/config.json`:
+
+  ```json
+  { "theme": { "colorScheme": "/home/you/.local/state/criticality/app-colours/qt.colors" } }
+  ```
+
+  Take `QT_STYLE_OVERRIDE` out of your environment (NixOS sets it for
+  `qt.style`): a style like `adwaita-dark` has colours of its own and shows
+  none of these. The file has to be there, for without it Qt is KDE's light
+  grey. So the shell leaves its last one in place when you turn this off. To
+  have colours of your own come back instead, put a KDE colour scheme at that
+  path yourself, before you turn this on, with
+  `# criticality-shell's default` as its first line: the shell keeps a copy
+  beside it and puts it back.
+- **Hyprland**: with a Lua config there is nothing to do. The shell sets
+  the four window border colours and the shadow's, and sends them again after
+  a config reload. A `hyprland.conf` gets none of it. For other colours, or
+  to have them from the first moment of a login, give your config a function
+  named `criticalityRecolour`. The shell then calls that and sets nothing
+  itself:
+
+  ```lua
+  function _G.criticalityRecolour()
+      local state = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+      local ok, scheme = pcall(dofile, state .. "/criticality/app-colours/hyprland.lua")
+      if not ok or type(scheme) ~= "table" then scheme = {} end
+      hl.config({
+          general = {
+              col = {
+                  active_border = "rgb(" .. (scheme.primary or "ff474c") .. ")",
+                  inactive_border = "rgb(" .. (scheme.outline or "6e7681") .. ")",
+              },
+          },
+      })
+  end
+  criticalityRecolour()
+  ```
+
+  Read the file with `dofile`, not `require`: Hyprland watches what
+  `require` finds and reads the whole config again each time it is written.
+  With `appearance.windowBorders` on, the borders take the frame's line
+  colour as before, over all of this.
+
+**Turned off**, the shell takes its files away, sets the three keys back to
+what they were (one you have changed since stays as you set it) and tells
+Hyprland, which reads its config again if it has no `criticalityRecolour`.
+GTK programs that are open keep the colours until you start them again.
+
+If Home Manager sets one of those three keys (`dconf.settings`), it sets it
+again at every rebuild and boot: take it out there, or light and dark go
+back to its value until you next switch schemes.
 
 ### The plain look
 

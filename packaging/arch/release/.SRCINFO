@@ -41,6 +41,7 @@ pkgbase = criticality-shell
 	depends = brightnessctl
 	optdepends = hyprland: the compositor it is made for (workspaces, special workspaces, binds)
 	optdepends = noto-fonts-emoji: the emoji picker
+	optdepends = dconf: light or dark, theme and icons of GTK programs, with their colours following the scheme
 	optdepends = otf-stix: STIX Two Math for the graphing calculator (AUR)
 	optdepends = python-pillow: colour schemes drawn from the wallpaper
 	optdepends = cliphist: clipboard history in the tool rack

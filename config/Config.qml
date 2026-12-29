@@ -1316,8 +1316,19 @@ Singleton {
                 property bool live: false
             }
 
-            // the colour scheme drawn from the wallpaper image
+            // where the colour scheme comes from and what else follows it:
+            // drawn from the wallpaper image, and other programs' colours
             property JsonObject colours: JsonObject {
+                // The colours of other programs follow the scheme: GTK's (and
+                // its light or dark preference, theme and icon theme), Qt's
+                // through qtengine, and the borders and shadow of a Hyprland
+                // with a Lua config. A file the shell did not make is never
+                // written over: `crit-shell ipc call colours apps` says how
+                // each kind is hooked up, and the manual ("The colours of
+                // other programs") how to do it and which open programs change
+                // at once. Turned off, the colours from before come back.
+                // Terminals keep their own.
+                property bool apps: false
                 // Draw the colour scheme from the wallpaper image
                 // (`tools/gen-schemes.py --from-image`) into
                 // `$XDG_STATE_HOME/criticality/wallpaper-scheme.txt` and switch

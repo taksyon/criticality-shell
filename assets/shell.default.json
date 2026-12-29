@@ -233,6 +233,7 @@
         "live": false
     },
     "colours": {
+        "apps": false,
         "fromWallpaper": false
     },
     "launcher": {

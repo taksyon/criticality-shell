@@ -884,7 +884,8 @@ user, and must not reach it.
   `nixos-rebuild`, `home-manager`: the update panel's REBUILD and the plant
   room's keys) are stand-ins on the rig's PATH (the names in `RULES` of
   `stub.py`). A call that only reads is passed on to the real command;
-  the rest are logged and end there. `claude` is `fake_claude.py`,
+  the rest are logged and end there. `dconf` answers from a store of its
+  own, `dconf.json` beside it, never your desktop's settings. `claude` is `fake_claude.py`,
   `codex` is `fake_codex.py`.
   Anything else on PATH is the real program.
 - No key to a locked rig. The lock screen's passkey is the one thing in

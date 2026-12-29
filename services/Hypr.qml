@@ -65,6 +65,8 @@ Singleton {
     function applyHeld(): void {
         applyBlur();
         applyBorders();
+        if (AppColours.on)
+            applyColours();
         applyScram();
         applyFocus();
         applyPalm();
@@ -125,6 +127,36 @@ Singleton {
             return;
         bordersSet = true;
         Quickshell.execDetached(["hyprctl", "eval", bordersLua]);
+    }
+
+    // colours.apps: Hyprland's borders and shadow in the scheme's colours.
+    // They are in a Lua file by now (services/app-colours.py), which the
+    // config reads by itself where it was made to, at a login or a reload.
+    // Hyprland is told of a new one here, and not left to see the file
+    // change: it watches what `require` found, and every change of one is
+    // the whole config read again there and then, with no pause for more
+    // (binds, gestures and rules made anew, a screen's scale put back).
+    // A config with a function `criticalityRecolour` sets its own colours
+    // from the file; any other gets the four window borders and the
+    // shadow. Turned off, the first reads the file that is gone and the
+    // other is read again whole, once.
+    readonly property string coloursLua: {
+        const on = rgba(Colours.primary, 0x80);
+        const off = rgba(Colours.m3onSurfaceVariant, 0x66);
+        return "if type(_G.criticalityRecolour) == \"function\" then _G.criticalityRecolour() else " + (AppColours.on
+            ? `hl.config({ general = { col = { active_border = "${on}", inactive_border = "${off}" } }, `
+                + `group = { col = { border_active = "${on}", border_inactive = "${off}", border_locked_active = "${on}", border_locked_inactive = "${off}" } }, `
+                + `decoration = { shadow = { color = "${rgba(Colours.shadow, 0x99)}" } } })`
+            : `hl.exec_cmd("hyprctl reload config-only")`) + " end"
+            // (the frame's line colour goes over the scheme's; in the same
+            // eval, since two may arrive in either order)
+            + (bordersWanted ? "; " + bordersLua : "");
+    }
+
+    function applyColours(): void {
+        if (!available || !takesLua())
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", coloursLua]);
     }
 
     // closeEffect: the SCRAM close, drawn by the shell's Hyprland plugin

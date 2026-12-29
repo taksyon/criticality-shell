@@ -67,6 +67,32 @@ def reads(name, args):
     return False
 
 
+def dconf(args):
+    """dconf on a store of its own, dconf.json beside the stand-in ({key:
+    value}, for a check to fill in and read): the rig's bus has no dconf
+    service, and the real one is the user's desktop."""
+    path = os.path.join(HERE, "dconf.json")
+    try:
+        with open(path) as f:
+            store = json.load(f)
+    except (OSError, ValueError):
+        store = {}
+    if args[:1] == ["read"] and len(args) == 2:
+        if args[1] in store:
+            print(store[args[1]])
+        return 0
+    if args[:1] == ["write"] and len(args) == 3:
+        store[args[1]] = args[2]
+    elif args[:1] == ["reset"] and len(args) == 2:
+        store.pop(args[1], None)
+    else:
+        return 1
+    with open(path + ".new", "w") as f:
+        json.dump(store, f)
+    os.replace(path + ".new", path)
+    return 0
+
+
 # name: the exit status of a call that ends here
 RULES = {
     "systemctl": 0,
@@ -82,6 +108,8 @@ RULES = {
     "hyprlock": 0,
     "hyprshutdown": 0,
     "xdg-open": 0,
+    # (answered by dconf() above)
+    "dconf": 0,
     # `uwsm check is-active` must say no
     "uwsm": 1,
     # no unit of the real user manager, ever: the assistant's host
@@ -142,6 +170,8 @@ def main():
         return 0
     if name == "ddcutil":
         return ddcutil(args)
+    if name == "dconf":
+        return dconf(args)
     if name == "libinput" and not passed:
         # a recording a check has left beside the stand-in
         try:
