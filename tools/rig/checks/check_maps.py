@@ -282,7 +282,9 @@ def check_the_tiles_of_the_view(rig):
                 inside, ring = (_tiles_of(*VIENNA, zoom, w, h, n) for n in (0, 1))
                 assert set(asked) == ring, "at %s: too many %s, missing %s" % (zoom, sorted(set(asked) - ring), sorted(ring - set(asked)))
                 assert len(asked) == len(set(asked)), "asked for twice"
-                assert set(asked[:len(inside)]) == inside, "the ring was asked for before the view"
+                # (over two connections the last of the view and the first of
+                # the ring are on their way at once, and may come in swapped)
+                assert inside <= set(asked[:len(inside) + 1]), "the ring was asked for before the view"
             for a in server.asked():
                 assert a["agent"] == AGENT and a["cookie"] is None, a
             assert max(a["open"] for a in server.asked()) == 2, "connections: %s" % sorted({a["open"] for a in server.asked()})

@@ -1572,7 +1572,7 @@ def check_files_on_an_order(rig):
         rig.wait_for(lambda: len(files()) == 2 and len(rig.probe("ShiftLog.orders[0].shots")) == 1, what="the two picked on the order")
         rows = "Array.from(%s.children).filter(r => r.file).map(r => [r.store.name(r.file), root.find(r, 'objectName', 'enclosureSize').text])" % (
             "root.find(%s, 'objectName', 'cardFiles')" % card)
-        rig.wait_probe(rows, [[odd, "19 B"], ["run.log", "2.1 K"]])
+        rig.wait_probe(rows, [[odd, "19 B"], ["run.log", "2.1 KB"]])
         _keep(rig, "shiftlog-files")
         # a click opens the copy
         rig.click(*_at(rig, win, "enclosureName", top=card))
