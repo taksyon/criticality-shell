@@ -105,6 +105,10 @@ Item {
         // from the left, keeps its end)
         title: "FOLDER · " + Assistant.tilde(sheets.pane.folderDir)
         items: folderSheet.choices
+        sortable: true
+        sorted: Assistant.foldersByName
+        sortTip: Assistant.foldersByName ? "Sorted by name. Press for the order the system lists them in" : "Sort by name"
+        onSortAsked: Assistant.sortFolders(!Assistant.foldersByName)
         onPicked: index => {
             const it = folderSheet.choices[index];
             if (it.here)

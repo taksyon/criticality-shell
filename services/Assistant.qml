@@ -985,6 +985,15 @@ Singleton {
     property bool deskSide: true
     property bool deskWork: true
 
+    // The folders to pick a tab's from (modules/assistant, PaneState
+    // `folderList`) by name, not as the system lists them. Kept with the
+    // conversations.
+    property bool foldersByName: false
+    function sortFolders(byName: bool): void {
+        foldersByName = byName;
+        save();
+    }
+
     // one of them ("side" or "work") folded away, or out again
     function foldDesk(which: string, away: bool): void {
         if (which === "side")
@@ -4654,6 +4663,7 @@ Singleton {
                 side: deskSide,
                 work: deskWork
             },
+            foldersByName: foldersByName,
             scopes: scopeNames,
             commands: commandsHeard
         };
@@ -5182,6 +5192,7 @@ Singleton {
                     root.commandsHeard = j.commands.map(c => String(c));
                 root.deskSide = j.desk?.side !== false;
                 root.deskWork = j.desk?.work !== false;
+                root.foldersByName = j.foldersByName === true;
                 // the models' own limits, by scope, as requests claimed
                 // them (one claimed before this file was read is newer)
                 if (j.scopes && typeof j.scopes === "object") {

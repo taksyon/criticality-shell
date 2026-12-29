@@ -44,6 +44,12 @@ Item {
     // in something that says its title and has the way out of it (the low
     // pane's menu): the rows alone
     property bool bare: false
+    // a list with two orders: a key by the title for the second of them,
+    // alight while the rows are in it, `sortTip` its tooltip
+    property bool sortable: false
+    property bool sorted: false
+    property string sortTip: ""
+    signal sortAsked
     // the row the keyboard is on (-1: none), where what holds the list
     // hands its keys on: `step`, and `enter` to take the row
     property int current: -1
@@ -117,7 +123,7 @@ Item {
 
     Txt {
         visible: !sheetRoot.bare
-        width: parent.width - shut.width - Tokens.s(8)
+        width: (sortKey.visible ? sortKey.x : shut.x) - Tokens.s(8)
         height: shut.height
         elide: Text.ElideLeft
         text: sheetRoot.title
@@ -126,6 +132,28 @@ Item {
         font.capitalization: Font.MixedCase
         color: Colours.peach
         font.pixelSize: Tokens.font.tiny
+    }
+    Key {
+        id: sortKey
+
+        objectName: "sheetSort"
+        visible: sheetRoot.sortable && !sheetRoot.bare
+        anchors.right: shut.left
+        anchors.rightMargin: Tokens.s(6)
+        width: Tokens.s(30)
+        height: shut.height
+        cut: Tokens.s(4)
+        strong: true
+        icon: "sort_by_alpha"
+        tip: sheetRoot.sortTip
+        iconSize: 16
+        latch: true
+        lit: sheetRoot.sorted
+        lamp: Colours.peach
+        onClicked: {
+            sheetRoot.sortAsked();
+            sheetRoot.pane.engage();
+        }
     }
     Key {
         id: shut

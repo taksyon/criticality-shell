@@ -182,9 +182,10 @@ flicker of bad signal before they lock on.
   CLI; or, picked for all tabs in the settings or for one in its model
   menu, OpenAI's Codex, or an open model on a server of your own
   (llama-server, Ollama, LM Studio, vLLM). One tab talks; up to five Claude Code tabs work on your files at
-  once, each in its own session and folder, under a name of your own if
-  you give it one (the conversation keeps it on your other machines), and
-  ask first; a reply can be passed on from one tab
+  once, each in its own session and folder (from a list with a key that sorts
+  it by name), under a name of your own if you give it one (the
+  conversation keeps it on your other machines), and ask first; a reply can
+  be passed on from one tab
   to another, and the words you select in one answered on their own, as
   a quote. `/btw` asks something on the side, in the middle of a turn or
   not: the answer comes on a card and the conversation never hears of it.

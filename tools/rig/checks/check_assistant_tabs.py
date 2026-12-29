@@ -884,6 +884,60 @@ def check_folder_picked_in_the_tabs_list(rig):
         idle(rig, "codeb")
 
 
+def check_folders_sorted_by_name(rig):
+    """The key by the folder list's title puts the folders in order of
+    name (hidden ones first, whatever their case, 9 before 10) and back in
+    the order they are listed in; the order picked is there in the next
+    folder, on another tab and after a restart. The other lists have no
+    such key."""
+    names = ["run 10", "run 9", "Beta", "alpha", ".zeta", ".Eta", "gamma", "run 9b", "007", "Élan"]
+    want = [".Eta", ".zeta", "007", "alpha", "Beta", "Élan", "gamma", "run 9", "run 9b", "run 10"]
+    shown = PANE + ".folderList"
+    # the list as it is with no sort of the shell's
+    plain = PANE + ".foldersListed"
+    with scene(rig):
+        top = folder(rig, "sorted")
+        for n in names:
+            os.makedirs(os.path.join(top, n), exist_ok=True)
+        assert rig.probe("Assistant.openTab()") == "codeb"
+        assert set_folder(rig, "codeb", top) == "set"
+        try:
+            rig.ipc("assistant", "tab", "codeb")
+            wait_pane(rig, "codeb")
+            key = lambda: rig.spot("objectName", "sheetSort", top=PANE)
+            rig.probe(PANE + ".toggleSheet('tabs')")
+            rig.settle(0.3)
+            assert key() is None, "a sort key on the list of tabs"
+            rig.probe(PANE + ".pickFolder('codeb')")
+            rig.wait_probe(shown + ".length", len(names), 5)
+            listed = rig.probe(plain)
+            assert rig.probe(shown) == listed != want, (listed, rig.probe(shown))
+            at = rig.wait_for(key, 5, what="the sort key")
+            rig.click(*at)
+            rig.wait_probe(shown, want, 5)
+            rig.settle(0.3)
+            keep(rig, "assistant-folders-by-name")
+            rig.write_config({"appearance": {"fontScale": 1.35}})
+            rig.wait_probe("Config.appearance.fontScale", 1.35)
+            rig.settle(0.5)
+            keep(rig, "assistant-folders-by-name-large")
+            rig.write_config({"appearance": {"fontScale": 1}})
+            # (the next folder, and another tab)
+            rig.probe(PANE + ".browseFolders(%s)" % json.dumps(os.path.dirname(top)))
+            rig.wait_probe(shown + ".length > 0", True, 5)
+            rig.probe(PANE + ".pickFolder('code')")
+            rig.probe(PANE + ".browseFolders(%s)" % json.dumps(top))
+            rig.wait_probe(shown, want, 5)
+            rig.wait_for(lambda: rig.read_state("assistant.json").get("foldersByName") is True, 10, what="the order in assistant.json")
+            rig.restart_shell()
+            rig.wait_probe("Assistant.foldersByName", True, 15)
+            rig.probe("Assistant.sortFolders(false)")
+            rig.wait_for(lambda: rig.read_state("assistant.json").get("foldersByName") is False, 10, what="the other order in assistant.json")
+        finally:
+            rig.write_config({"appearance": {"fontScale": 1}})
+            rig.probe("Assistant.sortFolders(false)")
+
+
 # every item on show under the plate with that objectName: its middle
 NAMED_JS = """(function(p, name) {
     const out = [];

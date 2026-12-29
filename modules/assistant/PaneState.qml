@@ -376,8 +376,29 @@ PaneWords {
     // (on a desk the tabs are on show anyway: the conversation is back)
     readonly property string folderBack: desk ? "" : "tabs"
     property string folderDir: ""
-    property var folderList: []
+    // as `ls` gives them (by the language set, which mostly passes over
+    // case, dots and dashes, and takes 10 before 9), or by name, whichever
+    // was picked last (Assistant.foldersByName)
+    property var foldersListed: []
+    readonly property var folderList: Assistant.foldersByName ? foldersListed.slice().sort(byName) : foldersListed
     property string folderSaid: ""
+
+    // Two names in natural order, whatever their case: the numbers in them
+    // by what they come to. Hidden ones first, together, as in the file
+    // manager.
+    function byName(a: string, b: string): int {
+        const hidden = (b.startsWith(".") ? 1 : 0) - (a.startsWith(".") ? 1 : 0);
+        if (hidden !== 0)
+            return hidden;
+        const parts = n => n.toLowerCase().match(/\d+|\D+/g) ?? [];
+        const x = parts(a), y = parts(b);
+        for (let i = 0; i < Math.min(x.length, y.length); i++) {
+            const c = /^\d/.test(x[i]) && /^\d/.test(y[i]) ? Number(x[i]) - Number(y[i]) : x[i].localeCompare(y[i]);
+            if (c !== 0)
+                return c < 0 ? -1 : 1;
+        }
+        return x.length - y.length || (a < b ? -1 : a > b ? 1 : 0);
+    }
 
     function pickFolder(key: string): void {
         const c = Assistant.channel(key);
@@ -389,7 +410,7 @@ PaneWords {
     }
     function browseFolders(dir: string): void {
         folderDir = dir.replace(/\/+$/, "") || "/";
-        folderList = [];
+        foldersListed = [];
         folderLister.running = false;
         folderLister.command = ["ls", "-1pLA", "--", folderDir];
         folderLister.running = true;
@@ -447,7 +468,7 @@ PaneWords {
         id: folderLister
 
         stdout: StdioCollector {
-            onStreamFinished: root.folderList = text.split("\n").filter(n => n.endsWith("/")).map(n => n.slice(0, -1))
+            onStreamFinished: root.foldersListed = text.split("\n").filter(n => n.endsWith("/")).map(n => n.slice(0, -1))
         }
     }
 

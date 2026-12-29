@@ -3886,8 +3886,11 @@ conversation on the other as that tab next comes on show.
 
 Each code tab works in `assistant.directory` unless you give it a folder
 of its own: the folder key on its row of the list of tabs opens a list
-of folders (hidden ones too), starting from the one it works in. Go
-through them and pick WORK IN THIS FOLDER for the one on show, FILE
+of folders (hidden ones too), starting from the one it works in. The key
+by its title puts the folders in order of name (hidden ones first, case
+passed over, and `run 9` before `run 10`), and pressed again in the order
+the system lists them in; it stays as you leave it, on every tab and after
+a restart. Go through them and pick WORK IN THIS FOLDER for the one on show, FILE
 PICKER… to pick it in the [file picker](#file-picker), or THE
 SETTINGS' FOLDER to go back to `assistant.directory`. It takes effect
 from the tab's next message: a conversation under way goes on in a new
