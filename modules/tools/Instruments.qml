@@ -23,7 +23,8 @@ import "Measures.js" as Measures
 //               their groups listed
 //   CONVERTER   a value in every unit of its family (Measures.js), and a
 //               time in one zone shown in others (ZoneClock, C++)
-//   TRIM VIDEO  a video with its two ends cut off (ffmpeg)
+//   TRIM VIDEO  videos cut, joined, cropped and saved smaller (ffmpeg);
+//               what outlives its window is services/VideoTrim.qml's
 //   TRIM SOUND  a sound file with its two ends cut off (ffmpeg)
 // The QR code, the archive, the sums and the trimmers show in windows of
 // their own (QrWindow, ArchiveWindow, HashWindow, TrimWindow,
@@ -56,15 +57,6 @@ Singleton {
     property string hashNote: ""
     readonly property bool hashBusy: hasher.running
     readonly property var hashKinds: [["md5", "MD5"], ["sha1", "SHA-1"], ["sha256", "SHA-256"], ["sha512", "SHA-512"]]
-
-    // the trimmer: open on trimFile, or on its list of videos while that
-    // is empty
-    property bool trimOpen: false
-    property string trimFile: ""
-    readonly property bool trimBusy: cutter.running
-    // a cut has ended: the file written ("" when it failed), and whether
-    // it replaced the one it was cut from
-    signal trimDone(string path, bool over)
 
     // a path as typed, pasted or dropped: a path under ~, or a file://
     // URL (a dropped file), made a plain path. The shell can't know where
@@ -129,87 +121,6 @@ Singleton {
         }
     }
 
-    function openTrim(path: string): void {
-        trimFile = localPath(path);
-        trimOpen = true;
-    }
-
-    function closeTrim(): void {
-        trimOpen = false;
-        trimFile = "";
-    }
-
-    // Cut `file` down to `length` seconds from `start`. As it stands the
-    // streams are copied, which is at once and loses nothing, but can only
-    // begin on a keyframe: the cut begins at the last one before `start`.
-    // `exact` encodes it again and begins on the frame asked for. `over`
-    // puts the result in the file's place (the original goes to the trash);
-    // otherwise it is saved beside it as <name>_trim.
-    function cut(file: string, start: real, length: real, exact: bool, over: bool): void {
-        if (cutter.running || !file || length <= 0)
-            return;
-        cutter.over = over;
-        cutter.command = ["sh", "-c", cutScript, "trim", file, start.toFixed(3), length.toFixed(3), exact ? "1" : "0", over ? "1" : "0"];
-        cutter.running = true;
-    }
-
-    readonly property string cutScript: `
-command -v ffmpeg >/dev/null || exit 127
-src=$1 start=$2 len=$3 exact=$4 over=$5
-[ -f "$src" ] || exit 2
-dir=$(dirname -- "$src") name=$(basename -- "$src")
-ext=\${name##*.} stem=\${name%.*}
-tmp="$dir/.$stem.trim.$$.$ext"
-trap 'rm -f -- "$tmp"' EXIT
-if [ "$exact" = 1 ]; then
-    case $ext in
-    webm | WEBM) codec="-c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus" ;;
-    *) codec="-c:v libx264 -crf 18 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 192k" ;;
-    esac
-    ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:v -map '0:a?' $codec "$tmp" || exit 4
-else
-    ffmpeg -v error -nostdin -y -ss "$start" -i "$src" -t "$len" -map 0:v -map '0:a?' -c copy -avoid_negative_ts make_zero "$tmp" || exit 4
-fi
-[ -s "$tmp" ] || exit 4
-if [ "$over" = 1 ]; then
-    out=$src
-    gio trash -- "$src" 2>/dev/null
-    mv -f -- "$tmp" "$out" || exit 5
-else
-    out="$dir/\${stem}_trim.$ext" n=1
-    while [ -e "$out" ]; do
-        n=$((n + 1))
-        out="$dir/\${stem}_trim$n.$ext"
-    done
-    mv -- "$tmp" "$out" || exit 5
-fi
-printf '%s' "$out"`
-
-    Process {
-        id: cutter
-
-        property bool over: false
-
-        stdout: StdioCollector {
-            id: cutOut
-        }
-        stderr: StdioCollector {
-            id: cutErr
-        }
-        onExited: code => {
-            if (code === 0) {
-                Sounds.play("copy");
-                Toasts.show(cutter.over ? "Video trimmed" : "Trimmed copy saved", cutOut.text, "content_cut", "ok", -1);
-                root.trimDone(cutOut.text, cutter.over);
-                return;
-            }
-            Sounds.play("toast-error");
-            const why = code === 127 ? "ffmpeg isn't installed" : code === 2 ? "The file is gone" : code === 5 ? "Couldn't write beside the video" : (cutErr.text.trim().split("\n").pop() || "ffmpeg couldn't cut it");
-            Toasts.show("Video not trimmed", why, "content_cut", "error", -1);
-            root.trimDone("", cutter.over);
-        }
-    }
-
     // ---- the sound trimmer ------------------------------------------------
     // open on soundTrimFile, or on its list of sound files while that is
     // empty
@@ -226,7 +137,7 @@ printf '%s' "$out"`
     // videos: the trimmer cuts their sound.
     readonly property var soundKinds: ["wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "aif", "aiff", "wv", "mka"]
     readonly property var soundPlaces: ["4:@MUSIC", "2/mp4|mkv|webm:" + (recordingDir || "@VIDEOS/Recordings"), "2:" + Config.sounds.directory, "2:@DOWNLOAD"]
-    // the ends of the names the video trimmer lists (fuel handling offers TRIM on these too)
+    // the ends of the names TRIM VIDEO lists (fuel handling offers TRIM on these too)
     readonly property var videoKinds: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
     // the file being cut, while a cut is under way
     property string soundCutSource: ""
@@ -971,17 +882,14 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
         function unitconvert(value: string, from: string, to: string): string {
             return root.unitConvert(value, from, to);
         }
-        // TRIM VIDEO, the video trimmer, open or shut
+        // TRIM VIDEO, the video trimmer, open or shut: cut and join videos
         function trim(): void {
-            if (root.trimOpen)
-                root.closeTrim();
-            else
-                root.openTrim("");
+            Windows.summon("trim", true);
         }
         // TRIM VIDEO, on that video. A path starts from / or ~, and a
         // relative one from ~ ("$PWD/x" for here)
         function trimfile(path: string): void {
-            root.openTrim(path);
+            VideoTrim.show(root.localPath(path));
         }
         // the sound trimmer, open or shut
         function soundtrim(): void {
@@ -1003,7 +911,7 @@ cp -- "$2" "$out" && printf '%s' "$out"`, "qr-save", root.shotDir, root.qrImage]
             root.regexOpen = false;
             root.converterOpen = false;
             root.closeHash();
-            root.closeTrim();
+            VideoTrim.close();
             root.closeSoundTrim();
             root.qrMode = "";
         }

@@ -5,8 +5,9 @@ import qs.config
 import qs.services
 
 // The windows of the tool rack's later instruments (Instruments.qml): each
-// made only while it is out, so none costs anything put away. And what
-// makes the sound trimmer the application for sound files.
+// made only while it is out, so none costs anything put away. (TRIM VIDEO's
+// is an app's, services/ShellApps.qml.) And what makes the sound trimmer
+// the application for sound files.
 Scope {
     LazyLoader {
         active: Instruments.qrMode !== ""
@@ -63,12 +64,6 @@ Scope {
     }
 
     LazyLoader {
-        active: Instruments.trimOpen
-
-        TrimWindow {}
-    }
-
-    LazyLoader {
         active: Instruments.soundTrimOpen
 
         SoundTrimWindow {}
@@ -83,7 +78,7 @@ Scope {
 
         function onSaved(file: string): void {
             if (Config.recording.trimAfter)
-                Instruments.openTrim(file);
+                VideoTrim.show(file);
         }
     }
 }

@@ -51,7 +51,7 @@ Rectangle {
         if (isSound)
             Instruments.openSoundTrim(file);
         else if (isVideo)
-            Instruments.openTrim(file);
+            VideoTrim.show(file);
     }
     // a key of the deck takes the keyboard as it is clicked: hand it back
     // to the directory, or the arrows and the vim keys stop moving the

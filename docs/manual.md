@@ -1500,7 +1500,7 @@ On it:
   (default: Recordings/ in your XDG videos directory), and a notification says
   where. A red lamp blinks in the control panel's corner while it runs. Encoding is on the GPU
   (VA-API) when it can be, else on the CPU (`recording.hardware`). A finished
-  recording opens in [TRIM VIDEO](#trim-video), to cut off its ends
+  recording opens in [TRIM VIDEO](#trim-video), to cut and save it
   (`recording.trimAfter`; off for only the notification).
 - **Keep awake.** Holds off idle (screen blanking, locking, sleep) for 30
   minutes, 1, 2 or 4 hours, or until you turn it off, through Wayland's idle
@@ -1869,6 +1869,7 @@ What each shows again:
 | Parameter display | its tab, live |
 | Heat balance | the file, the columns' widths, what is picked and how far down, a cell being typed in, and what was changed and not saved (up to 256 KiB as text), but not what could be undone |
 | Site survey | the view and the mark |
+| Trim video | the clips, all that was done to each, how it is to be saved, the clip in front and the place in it; not the steps to undo, nor a save that was under way (it is stopped, and what it had half made is gone) |
 
 All of this is as it was at the moment the shell was told to go. After a
 crash or a kill it is as it was a third of a second before, and an unsaved
@@ -1884,7 +1885,8 @@ as it does with nothing to show. A window you shut stays shut.
 The mimic panel and the cheatsheet do not come back: they lie over the
 whole screen and take the keyboard. Nor do the file picker and the
 polkit plate (what asked is gone or asks again), the darkroom (for the
-shot of the moment) and the tool rack's windows, which keep no place.
+shot of the moment) and the tool rack's windows, which keep no place,
+TRIM VIDEO excepted.
 
 None comes back in a new login session. Nor do they if the shell goes
 down twice within 15 seconds of bringing them back: the next start brings
@@ -6295,8 +6297,8 @@ The rest, with no number keys:
   zone below the list, take one off with its minus key.
   `crit-shell ipc call instruments unitconvert 3 mi km` converts from the
   command line, by the units' short names.
-- **Trim video**: [TRIM VIDEO](#trim-video), the video trimmer, on its
-  list of your videos.
+- **Trim video**: [TRIM VIDEO](#trim-video), the video trimmer (cuts, clips
+  joined, crop, speed, a smaller file), on its list of your videos.
 - **Trim sound**: the [sound trimmer](#sound-trimmer), on its list of your
   sound files.
 
@@ -6331,11 +6333,14 @@ crit-shell ipc call tools clipboard     # straight to the clipboard history
 
 ### Trim video
 
-TRIM VIDEO, the video trimmer: a window that cuts the two ends off a video
-and nothing more. It opens by itself on a recording you have just made
-(`recording.trimAfter`), from TRIM VIDEO on the tool rack or the apps rack,
-from the archive's TRIM key, as `:trimvideo` in the launcher (`:trim`, its
-old name, still finds it), or on any file. Its IPC calls and its key for
+TRIM VIDEO, the video trimmer, is a small video editor too: it cuts the two
+ends off a video and spans out of its middle, joins clips, crops, speeds up
+and slows down, turns the sound down, and saves smaller. It has no timeline
+of tracks, no titles and no effects. It opens by itself on a recording you
+have just made (`recording.trimAfter`), from TRIM VIDEO on the tool rack or
+the apps rack, from the archive's TRIM key, as `:trimvideo` in the launcher
+(`:trim`, its old name, still finds it, and so do the words "edit video",
+"join" and "crop"), or on any file. Its IPC calls and its key for
 `tools run` kept the old name, `trim`, so binds made for them still work:
 
 ```bash
@@ -6347,36 +6352,97 @@ With no file it lists your videos, newest first (the recordings directory,
 then your XDG videos directory). Type to search them by name in the field
 above the list, as in the [sound trimmer](#sound-trimmer)'s; it takes a
 path typed or pasted in too, or pick a file with BROWSE beside it
-([file picker](#file-picker)). Enter or a second click opens one.
+([file picker](#file-picker)). Enter or a second click opens one, and so
+does a file let go on the window.
 
 The video plays over a strip of its frames with a green handle at each end.
 What lies between the handles is kept, and plays round and round; the rest
 is dimmed. Drag a handle and the picture follows it, or click the strip to
-move the playhead and press SET IN or SET OUT. The readings give the
-playhead, both ends, what is kept and what is cut.
+move the playhead and press SET IN or SET OUT.
+
+**Cuts.** Drag along the strip to mark a span (with Shift, one more), or
+press MARK where it begins and again where it ends; a click on a marked
+span takes it back. CUT takes what is marked out and closes the clip up
+over it, with a seam where it was. A span marked and not yet cut is left out
+of what is saved all the same.
+
+**Clips.** ADD CLIP brings the list back for one more, which goes in after
+the one in front; a file let go on the window goes in at the end. With two or more a rail of them lies over
+the strip, in the order they come out, each about as wide as it is long.
+Click one to work on it, drag it along to put it elsewhere. The keys beside
+the rail move it one place, add another, or take it out of the edit (its
+file is never touched). Each has its own ends, cuts, crop, speed and sound.
+The first gives the picture's size, its frame rate and the name of what is
+saved. The others are made to fit whole on it, with black bars where they
+have another shape, and one without sound is silent.
+
+**Crop.** CROP lays the crop over the whole picture: drag its sides, its
+corners or its middle, or pick a shape (16:9, 4:3, 1:1, 4:5, 9:16) that it
+is then held to. WHOLE takes it off. CROP again, or Escape, goes back to
+the picture as it comes out.
+
+**Speed and sound.** SPEED goes from a quarter to four times; the sound
+keeps its pitch. The slide beside the picture turns the clip's sound down,
+from its own level to OFF, and the key with the speaker mutes it.
+
+**Undo.** UNDO and REDO go through every one of these steps, up to 200 back.
+A drag is a single one.
 
 | Key | Does |
 |---|---|
 | Space, or a click on the picture | play, pause |
 | I, O | the start, the end, at the playhead |
-| ← → | a second back or on (with Shift, a tenth) |
+| ← → | a second back or on (with Shift, a tenth), and into the next clip |
 | Home, End | to the start or the end of what is kept |
-| R | both handles back to the ends |
-| Ctrl+S | SAVE COPY |
+| M | mark from here, and to here |
+| Delete, C | cut what is marked, unmark it |
+| Ctrl+Z, Ctrl+Shift+Z | undo, redo |
+| ↑ ↓, 0, V | the clip's sound up and down (Shift: further), its own level, mute |
+| [ ] | slower, faster |
+| B | crop; the arrows then move it (Shift: further) |
+| R | the clip whole again, as it was |
+| A | add a clip |
+| PgUp, PgDn | the clip before, after (with Ctrl, move it there) |
+| Ctrl+S | save |
 
-SAVE COPY writes `<name>_trim` beside the video. SAVE OVER, pressed twice,
-puts the cut in the video's place; the original goes to the trash. Either
-way the video's streams are copied as they are, which takes a moment even
-for hours of video and loses nothing. A copy can only begin on a keyframe,
-though, so the start falls back to the last one before your handle (up to
-a couple of seconds, by how the video was encoded); the end is where you
-put it. EXACT encodes the video again instead (H.264 and AAC; VP9 and Opus
-for a .webm) and begins on the very frame, at the cost of the time that
-takes.
+PLAY shows what comes out: it goes over the cuts and from clip to clip at
+the speed, the level and the crop of each. Two things it can't show, and
+the line beside the save keys says so when they count: what a lower quality
+costs the picture, and HDR as SDR. At a cut it may leave the last frame or
+two of a stretch out, which the saved file does not.
+
+**Saving.** SAVE COPY writes `<name>_trim` beside the video when only its
+ends are off, and EXPORT writes `<name>_edit` for all else (`_edit2` if
+there is one: nothing is ever written over). SAVE OVER, with one clip and
+pressed twice, puts it in the video's place; the original goes to the trash.
+If it can't, the original stays and what was made is saved beside it. The
+bar shows how far it has come; CANCEL stops it and takes away what was half
+made, as does a failure, whose reason in ffmpeg's words is shown. It goes on with the
+window shut, but not over a restart of the shell.
+
+With only its ends off (or its sound off) the video's streams are copied as
+they are, which takes a moment even for hours of video and loses nothing. A
+copy can only begin on a keyframe, though, so the start falls back to the
+last one before your handle (up to a couple of seconds, by how the video was
+encoded); the end is where you put it. EXACT encodes the video again
+instead and begins on the very frame. Every other change encodes it too:
+H.264 and AAC in the video's own kind of file (an .avi comes out as .mp4),
+VP9 and Opus for a .webm.
+
+- **SIZE**: ORIGINAL, 1080p, 720p or 480p, by the shorter side. A smaller
+  video is never made larger.
+- **QUALITY**: HIGH, MEDIUM or LOW, each a smaller file than the one before;
+  or FIT IN a number of MB (a million bytes each), which encodes in two
+  passes and is kept under that. Too few for its length is said at once.
+
+A video that a phone turned by a label comes out upright. One whose frames come
+unevenly, as screen recordings often do, comes out at a steady rate. HDR
+comes out as SDR, and surround sound in stereo. Subtitles and chapters are
+not kept when it is encoded again.
 
 It needs `ffmpeg`, and Qt Multimedia with its FFmpeg backend to play the
 video; the Nix package brings both. Without Qt Multimedia the window says
-so and the rest of the shell is as it was.
+so, and the video can still be cut and saved.
 
 ### Sound trimmer
 
@@ -6689,6 +6755,9 @@ heard then. The others that look there first:
 | `tree-out`, `tree-in` | the editor's left column (the tree, the search, git) | `tray-out`, `tray-in` |
 | `faults-out`, `faults-in` | the editor's list of faults, up from its foot and back | `tray-out`, `tray-in` |
 | `dock-out`, `dock-in` | the terminal at the foot of the editor and the file manager | `tray-out`, `tray-in` |
+| `clip-rail-out`, `clip-rail-in` | TRIM VIDEO's rail of clips coming up as there is a second, and going | `slide` |
+| `clip-chips-out`, `clip-chips-in` | the crop's shapes sliding out beside CROP, and the MB beside FIT IN | `tray-out`, `tray-in` |
+| `clip-shift` | a clip dragged along the rail past another | `slide` |
 | `bank-out`, `bank-in` | the calculator's f(x) keys folding out | `tray-out`, `tray-in` |
 | `rack-turn` | the apparatus rack going from its grid to its list, or back | `servo` |
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
@@ -9128,6 +9197,8 @@ awkward at:
 | `CellSheet` | A spreadsheet: its cells, their formulas worked out a slice at a time, undo, and the CSV file it is of, read on a worker thread; an Excel file to look at, and to export to. |
 | `CellGrid` | A `CellSheet`'s cells in view, with the column letters, the row numbers and what is picked, drawn as one picture. |
 | `MapView` | A map of a tile server's pictures: what is in view and one ring round it asked for, two at a time, kept on the disk as long as the server says, put in the scheme's colours on a worker thread and drawn. It asks for nothing while `live` is off. |
+| `VideoFacts` | What a video file is, read with `ffprobe`: its length, size as shown, frame rate and whether it is steady, HDR, sound. |
+| `VideoExport` | TRIM VIDEO's save: works out the ffmpeg run of an edit (`videoplan.cpp`: a copy, or one filter graph that cuts, crops, speeds and joins), runs it with its progress, and gives the finished file its name, over nothing. |
 | `DiffModel` | The channel check's rows: `git diff` of two paths, or of a file against a revision, read, paired line to line and marked word by word on a worker thread, both the side-by-side and the unified layout, with change-to-change steps and a strip of where the changes are. |
 | `Telemetry` | Network throughput (physical interfaces), disk use per volume, and GPU load, VRAM and temperature from sysfs (AMD), `nvidia-smi`, or `crit-gpu-sampler` (Intel xe, with `CAP_PERFMON`), without waking a suspended GPU. |
 

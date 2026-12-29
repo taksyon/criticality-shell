@@ -565,14 +565,19 @@ Singleton {
             key: "trim"
             name: "TRIM VIDEO"
             icon: "content_cut"
-            words: "video cut crop clip recording editor ends"
-            about: "Cut the ends off a recording"
+            words: "video edit video editor movie cut crop clip join merge speed mute compress resize export recording ends"
+            about: "Cut, join, crop and shrink videos"
             lamp: Colours.uranium
             on: Config.tools.enabled
+            holder: VideoTrim
+            flag: "open"
+            closes: () => VideoTrim.close()
+            window: "qs.modules.tools.TrimWindow"
+            title: "Trim video"
             // (":trim", its old word, still finds it: a command is found by
             // what it starts with)
             command: "trimvideo"
-            detail: "Trim video: cut the ends off a video"
+            detail: "Trim video: edit video, cut, join, crop, make smaller"
         },
         ShellApp {
             key: "soundtrim"

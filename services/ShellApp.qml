@@ -76,9 +76,10 @@ QtObject {
     // with no title is no window but a layer over the whole screen (the
     // mimic panel, the cheatsheet), which takes the keyboard from all
     // else, and would come up over whatever you are at by then. The file
-    // picker, the darkroom and the tool rack's windows have no entry here
-    // and so no keeper: what asked for a file is gone with the shell, a
-    // shot's plates are its frame's, and the tools keep no place.
+    // picker, the darkroom and the tool rack's windows (but TRIM VIDEO)
+    // have no entry here and so no keeper: what asked for a file is gone
+    // with the shell, a shot's plates are its frame's, and the tools keep
+    // no place.
     property bool comesBack: window !== "" && title !== ""
     // ... with windows.comeBack off too
     property bool alwaysBack: false

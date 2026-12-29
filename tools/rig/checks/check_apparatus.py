@@ -406,12 +406,12 @@ def check_video_trimmer_is_named_trim_video(rig):
         # (a click on the command line gives it the keys, as check_desktop's
         # LAUNCHER_LINE)
         rig.click(900, 728)
-        rig.key_until("Return", lambda: rig.probe("Instruments.trimOpen") is True, what=":trim to open TRIM VIDEO")
+        rig.key_until("Return", lambda: rig.probe("VideoTrim.open") is True, what=":trim to open TRIM VIDEO")
         rig.wait_for(lambda: [w for w in rig.windows() if w["title"] == "Trim video"], 20, what="the video trimmer's window")
     finally:
         rig.ipc("instruments", "close")
         rig.ipc("launcher", "close")
-        rig.wait_probe("Instruments.trimOpen", False)
+        rig.wait_probe("VideoTrim.open", False)
         # (the launcher keeps a line put away: the next check starts on none)
         rig.probe("root.panel('launcher', '').forget()")
 

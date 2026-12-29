@@ -325,7 +325,7 @@ done
     // The keys, detents and strokes under the pointer are left out: they
     // come by the hundred and you know what made them.
     property var heard: []
-    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "osd-", "bar-", "frame-", "popout-", "map-", "osk-", "open-", "scram-guard-", "side-", "archive-", "bank-", "dock-", "faults-", "rack-", "tree-"]
+    readonly property var unremarkable: ["key-", "tick", "tab", "passkey", "hold-", "drawer-", "panel-", "tray-", "slide", "servo", "bay-", "drop", "lift", "ram", "glitch", "geiger-", "launcher-", "controls-", "calculator-", "chrono-", "clip-", "osd-", "bar-", "frame-", "popout-", "map-", "osk-", "open-", "scram-guard-", "side-", "archive-", "bank-", "dock-", "faults-", "rack-", "tree-"]
 
     // The sounds the shell plays that it has a file for (assets/sounds has
     // one more, red-alert, which nothing plays). check_static holds the
@@ -348,7 +348,7 @@ done
     // bundled, and without a file each gives way to the shared one its
     // place names (pick(), or a Drive's `sound`). Listed for the settings
     // page (YOUR SOUNDS); check_static holds the list to the code.
-    readonly property var optional: ["archive-out", "bank-in", "bank-out", "bar-carry", "bar-in", "bar-out", "bar-swing", "bay-in", "bay-out", "board-wake", "calculator-in", "calculator-out", "chrono-in", "chrono-out", "controls-in", "controls-out", "dock-in", "dock-out", "faults-in", "faults-out", "frame-in", "frame-out", "hold-drain", "launcher-in", "launcher-out", "map-in", "map-out", "open-file", "open-folder", "osd-in", "osd-out", "osk-drag", "popout-move", "popout-swap", "rack-turn", "scram-guard-close", "scram-guard-open", "side-in", "side-out", "tree-in", "tree-out", "wallpaper-set"]
+    readonly property var optional: ["archive-out", "bank-in", "bank-out", "bar-carry", "bar-in", "bar-out", "bar-swing", "bay-in", "bay-out", "board-wake", "calculator-in", "calculator-out", "chrono-in", "chrono-out", "clip-chips-in", "clip-chips-out", "clip-rail-in", "clip-rail-out", "clip-shift", "controls-in", "controls-out", "dock-in", "dock-out", "faults-in", "faults-out", "frame-in", "frame-out", "hold-drain", "launcher-in", "launcher-out", "map-in", "map-out", "open-file", "open-folder", "osd-in", "osd-out", "osk-drag", "popout-move", "popout-swap", "rack-turn", "scram-guard-close", "scram-guard-open", "side-in", "side-out", "tree-in", "tree-out", "wallpaper-set"]
 
     // each sound as it is asked of a board ("play", "loop"), or told to
     // "stop": for the rig, which has no other way to hear one

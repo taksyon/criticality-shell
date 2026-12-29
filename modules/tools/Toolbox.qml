@@ -250,7 +250,7 @@ Item {
             key: "trim",
             icon: "content_cut",
             name: "TRIM VIDEO",
-            detail: "CUT THE ENDS",
+            detail: "CUT · JOIN · CROP",
             lamp: Colours.uranium
         },
         {
@@ -387,7 +387,7 @@ Item {
             return;
         case "trim":
             close();
-            Instruments.show("trimOpen", "Trim video");
+            ShellApps.find("trim").open();
             return;
         case "soundtrim":
             close();

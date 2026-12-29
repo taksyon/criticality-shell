@@ -133,16 +133,13 @@ def check_deck_plays_and_trims(rig):
         assert rig.probe("root.find(%s, 'objectName', 'filesDeckPlay') === null" % PANE), "PLAY on a video"
         assert rig.probe("!!%s.player" % DECK) is False, "a player is held for a video"
         rig.click(*_at(rig, "filesDeckTrim"))
-        rig.wait_probe("Instruments.trimOpen", True, 5)
-        assert rig.probe("Instruments.trimFile") == clip
-        rig.probe("Instruments.closeTrim()")
-        rig.wait_probe("Instruments.trimOpen", False, 5)
-        # (the trimmer's own panel warns of a binding loop as it opens on
-        # a file, however it is opened: not the deck's)
-        allow = [r"TrimWindow\.qml\[\d+:\d+\]: Binding loop detected for property \"implicitWidth\""]
-        assert not rig.log_errors(since=mark, allow=allow), rig.log_errors(since=mark, allow=allow)
+        rig.wait_probe("VideoTrim.open", True, 5)
+        assert rig.probe("VideoTrim.file") == clip
+        rig.probe("VideoTrim.close()")
+        rig.wait_probe("VideoTrim.open", False, 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
         return "played" if played else "no sound in the rig: %s" % rig.probe(DECK + ".fault")
     finally:
         rig.probe("Instruments.closeSoundTrim()")
-        rig.probe("Instruments.closeTrim()")
+        rig.probe("VideoTrim.close()")
         rig.ipc("files", "close")

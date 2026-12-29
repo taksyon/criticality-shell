@@ -609,7 +609,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
                         height: Tokens.s(40)
                         enabled: !!win.pick?.video
                         text: "TRIM"
-                        onClicked: Instruments.openTrim(win.pick.path)
+                        onClicked: VideoTrim.show(win.pick.path)
                     }
                     Key {
                         width: Tokens.s(110)

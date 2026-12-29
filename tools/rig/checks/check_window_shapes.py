@@ -41,7 +41,7 @@ WINDOWS = [
     ("Instruments.scratchOpen = true", "Scratch pad"),
     ("Instruments.regexOpen = true", "Regex"),
     ("Instruments.converterOpen = true", "Converter"),
-    ("Instruments.trimOpen = true", "Trim video"),
+    ("VideoTrim.open = true", "Trim video"),
     ("Instruments.soundTrimOpen = true", "Trim sound"),
     ("Instruments.qrMode = 'make'", "QR code"),
 ]

@@ -28,10 +28,10 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 # every app of services/ShellApps.qml whose window comes back
 BACK = ["files", "editor", "reader", "diff", "pdf", "assistant", "settings", "grapher", "calendar", "shiftlog", "alarms",
         "processes", "netmon", "units", "storage", "journal", "hardware", "gitconsole", "displays", "network", "bluetooth",
-        "plant", "sysmon", "spreadsheet", "maps"]
+        "plant", "trim", "sysmon", "spreadsheet", "maps"]
 TITLES = {"files": "Fuel handling", "editor": "Procedures", "reader": "Document control", "assistant": "Assistant",
           "settings": "Shell settings", "calendar": "Shift calendar", "shiftlog": "Shift Log", "processes": "Processes",
-          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance", "maps": "Site survey"}
+          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance", "maps": "Site survey", "trim": "Trim video"}
 FALLS = "criticality-windows-falls"
 ORDER = "criticality-windows-order"
 SESSION_FILE = "criticality-windows-session"

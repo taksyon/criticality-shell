@@ -2,521 +2,619 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtMultimedia
-import Quickshell
-import Quickshell.Io
+import QtQuick.Templates as T
 import qs.config
 import qs.services
 import qs.components
+import qs.modules.settings
+import "Spans.js" as Spans
 
-// The trimmer's deck (TrimWindow.qml): the video, a strip of its frames
-// with a handle at each end, and the keys. What lies between the handles is
-// kept and plays round; the rest is dimmed and goes. Drag a handle (the
-// picture follows it), or put the playhead where you want and press I or O.
-// SAVE COPY writes <name>_trim beside the video; SAVE OVER, pressed twice,
-// puts it in the video's place and the original in the trash. EXACT encodes
-// the video again so it begins on the very frame; without it the streams
-// are copied untouched, and the start falls back to the keyframe before.
-//   Space play · I/O set the ends at the playhead · ←/→ a second (Shift: a
-//   tenth) · Home/End to the ends kept · R reset · Ctrl+S save a copy
+// TRIM VIDEO's deck (TrimWindow.qml): the edit played over the rail of its
+// clips, the strip of the one in front, and the bench of keys. What lies
+// between the strip's handles is kept; drag a handle (the picture follows
+// it), or put the playhead where you want and press I or O. A drag between
+// them marks a span to cut out, and CUT takes it out and closes the clip up
+// over it, as the sound trimmer's does. The slide beside the picture is the
+// clip's sound. The picture is what comes out: PLAY goes over the cuts and
+// from clip to clip, at the speed, the level and the crop each has, round
+// and round.
+// The save writes <name>_trim or <name>_edit beside the first video and
+// never over anything; SAVE OVER, pressed twice, puts it in the video's
+// place and the original in the trash. A video with only its ends off is
+// copied as it is; EXACT, and every other change, encodes it again.
+//   Space play · ←/→ a second (Shift: a tenth) · Home/End to the ends kept ·
+//   I/O set the ends · M mark from, and to · Delete cut · C unmark ·
+//   Ctrl+Z, Ctrl+Shift+Z undo, redo · R reset the clip · ↑/↓ its level, 0
+//   its own · V mute · [/] slower, faster · B crop · A add a clip ·
+//   PgUp/PgDn the clip before, after (Ctrl: move it there) · Ctrl+S save
 Item {
     id: root
 
-    property string file
-    // milliseconds
-    readonly property real total: Math.max(1, player.duration)
-    property real inAt: 0
-    property real outAt: 0
-    readonly property bool ready: player.duration > 0 && !failed
-    property bool failed: false
-    readonly property bool trimmed: ready && (inAt > 0 || outAt < total)
-    property bool exact: false
+    property TrimEdit edit: null
+    property TrimFrames frames: null
+
+    // the clip in front, by its id; and where the playhead is, in the
+    // clip's file (the player knows; without one, where it was put)
+    property int ownClip: 0
+    property real ownAt: 0
+    // (no type named: that would need Qt Multimedia for the deck itself)
+    readonly property var screen: player.item
+    readonly property int clipId: screen ? screen.clipId : ownClip
+    readonly property real at: screen ? screen.at : ownAt
+    readonly property int index: Math.max(0, edit.clips.findIndex(c => c.id === clipId))
+    readonly property var clip: edit.clips[index] ?? null
+    readonly property var facts: clip ? edit.facts[clip.path] ?? null : null
+    // the clip closed up over its cuts, and the playhead there
+    readonly property real total: clip ? edit.lengthOf(clip) : 0
+    readonly property real head: clip ? Spans.shown(clip.taken, at) : 0
+    readonly property var spans: clip ? edit.spansOf(clip) : []
+    // the clip has a sound to turn down
+    readonly property bool heard: facts?.sound ?? false
+
+    readonly property bool ready: clip !== null
+    // it can be changed (not under a save that is being made of it)
+    readonly property bool live: ready && !VideoTrim.busy
+    readonly property bool canPlay: ready && screen !== null
+    readonly property bool playing: screen?.playing ?? false
+    readonly property string fault: screen?.fault ?? ""
+
+    property bool cropping: false
+    // a span marked from here on, till it is marked to (-1: none)
+    property real markFrom: -1
+    // SAVE OVER, pressed once
     property bool confirming: false
-    // the least that can be kept
-    readonly property real least: Math.min(200, total)
-    // a new picture of the file after it has been cut over
-    property int stamp: 0
-    // the file has yet to be read: its length sets the handles, once
-    property bool fresh: true
-    // playing is what was asked for (the player stops itself at the end)
-    property bool playing: false
+    // only the ends are off: it need not be encoded again
+    readonly property bool couldCopy: edit.plan !== null && (edit.plan.copied || (edit.out.exact && VideoTrim.plan(edit.forSave, Object.assign({}, edit.forOut, {
+                exact: false
+            })).copied))
 
+    readonly property var shapes: [["free", "FREE", 0], ["16:9", "16:9", 16 / 9], ["4:3", "4:3", 4 / 3], ["1:1", "1:1", 1], ["4:5", "4:5", 4 / 5], ["9:16", "9:16", 9 / 16], ["whole", "WHOLE", 0]]
+
+    // the list of videos: another one, or one more
     signal picking
+    signal adding
+    // the window's keys back to the deck
+    signal takeKeys
 
+    onClipIdChanged: {
+        markFrom = -1;
+        confirming = false;
+    }
+    onIndexChanged: Qt.callLater(keepUp)
+
+    // stand on a place in a clip's file
+    function look(id: int, ms: real): void {
+        ownClip = id;
+        ownAt = ms;
+        screen?.look(id, ms);
+    }
+    // the clip at `i`, at the start of what is kept of it
+    function go(i: int): void {
+        const c = edit.clips[Math.max(0, Math.min(edit.clips.length - 1, i))];
+        if (c)
+            look(c.id, Spans.inFile(c.taken, c.inAt, false));
+    }
+    // the clip in front has gone (removed, undone): the one in its place
+    property int lastIndex: 0
+    function keepUp(): void {
+        if (edit.clips.some(c => c.id === clipId))
+            lastIndex = index;
+        else if (edit.clips.length)
+            go(lastIndex);
+    }
+    // a place in the clip closed up
     function seek(ms: real): void {
-        // short of the very end, where the player would stop
-        player.position = Math.max(0, Math.min(total - 40, Math.round(ms)));
+        const was = playing;
+        look(clip.id, Spans.inFile(clip.taken, Math.max(0, Math.min(total, ms)), false));
+        if (was)
+            screen.play();
     }
-
-    function setIn(ms: real): void {
-        inAt = Math.max(0, Math.min(outAt - least, Math.round(ms)));
-        confirming = false;
+    function step(ms: real): void {
+        const to = head + ms;
+        if (to > total && index < edit.clips.length - 1)
+            go(index + 1);
+        else if (to < 0 && index > 0) {
+            const c = edit.clips[index - 1];
+            look(c.id, Spans.inFile(c.taken, c.outAt, true));
+        } else
+            seek(to);
     }
-
-    function setOut(ms: real): void {
-        outAt = Math.min(total, Math.max(inAt + least, Math.round(ms)));
-        confirming = false;
-    }
-
-    function reset(): void {
-        inAt = 0;
-        outAt = total;
-        confirming = false;
-    }
-
     function toggle(): void {
-        if (!ready)
+        if (!canPlay)
             return;
         Sounds.play(playing ? "tape-stop" : "tape-play");
         if (playing) {
-            playing = false;
-            player.pause();
+            screen.stop();
             return;
         }
-        if (player.position < inAt || player.position >= outAt - 60)
-            seek(inAt);
-        playing = true;
-        player.play();
+        cropping = false;
+        screen.play();
+    }
+
+    function mark(): void {
+        if (markFrom < 0) {
+            markFrom = head;
+            return;
+        }
+        const from = Math.min(markFrom, head), to = Math.max(markFrom, head);
+        markFrom = -1;
+        if (to - from >= 1)
+            edit.change(index, {
+                cuts: Spans.within(clip.cuts.concat([[Math.round(from), Math.round(to)]]), clip.inAt, clip.outAt)
+            });
+    }
+    function cut(): void {
+        if (markFrom >= 0)
+            mark();
+        edit.cut(index);
+    }
+    function unmark(): void {
+        markFrom = -1;
+        if (clip.cuts.length)
+            edit.change(index, {
+                cuts: []
+            });
+    }
+    function mute(): void {
+        if (heard)
+            edit.change(index, {
+                mute: !clip.mute
+            });
+    }
+    function setLevel(db: real): void {
+        if (heard)
+            edit.change(index, {
+                level: db <= edit.silence ? edit.silence : Math.min(0, Math.round(db * 10) / 10),
+                mute: false
+            }, "level");
+    }
+    // one step up or down: a dB, or three where the sound is faint and one
+    // would hardly be heard (`far`, 6)
+    function stepLevel(dir: int, far: bool): void {
+        const step = far ? 6 : clip.level + (dir > 0 ? 0.5 : -0.5) > -24 ? 1 : 3;
+        setLevel(clip.level + dir * step);
+    }
+    function levelText(c: var): string {
+        const gain = edit.gainOf(c);
+        return gain === 0 ? "SILENT" : (c.level === 0 ? "0" : c.level.toFixed(c.level % 1 ? 1 : 0)) + " dB · " + (gain < 0.1 ? (gain * 100).toFixed(1) : Math.round(gain * 100)) + "%";
+    }
+    function stepSpeed(dir: int): void {
+        const all = edit.speeds;
+        edit.change(index, {
+            speed: all[Math.max(0, Math.min(all.length - 1, all.indexOf(clip.speed) + dir))]
+        });
+    }
+
+    function crop(): void {
+        cropping = !cropping;
+        if (cropping)
+            screen?.stop();
+    }
+    function cropText(c: var): string {
+        const f = edit.facts[c.path];
+        return f ? Math.round(f.width * c.crop.width / 2) * 2 + "×" + Math.round(f.height * c.crop.height / 2) * 2 : "";
+    }
+    function setCrop(r: rect): void {
+        const whole = r.width > 0.995 && r.height > 0.995;
+        edit.change(index, {
+            crop: whole ? null : {
+                x: r.x,
+                y: r.y,
+                width: r.width,
+                height: r.height
+            }
+        }, "crop");
+    }
+    function shape(name: string): void {
+        const ratio = shapes.find(s => s[0] === name)[2];
+        edit.hold();
+        edit.change(index, {
+            shape: name === "whole" ? "free" : name
+        });
+        if (name === "whole")
+            setCrop(Qt.rect(0, 0, 1, 1));
+        else if (ratio > 0)
+            setCrop(cropper.largest(ratio));
+        edit.letGo();
     }
 
     function save(over: bool): void {
-        if (!trimmed || Instruments.trimBusy)
+        if (!live || !edit.canSave || (over && edit.clips.length !== 1))
             return;
         if (over && !confirming) {
             confirming = true;
             return;
         }
         confirming = false;
-        playing = false;
-        player.pause();
-        Instruments.cut(file, inAt / 1000, (outAt - inAt) / 1000, exact, over);
+        screen?.stop();
+        VideoTrim.save(edit.forSave, edit.forOut, over);
     }
 
     // the window's keys
     function key(event: var): void {
-        const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
-        if (k === Qt.Key_S && (event.modifiers & Qt.ControlModifier))
-            save(false);
-        else if (k === Qt.Key_Space)
+        const k = event.key, shift = !!(event.modifiers & Qt.ShiftModifier), ctrl = !!(event.modifiers & Qt.ControlModifier);
+        if (!ready || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+            return;
+        if (k === Qt.Key_Space && !ctrl)
             toggle();
-        else if (k === Qt.Key_I)
-            setIn(player.position);
-        else if (k === Qt.Key_O)
-            setOut(player.position);
-        else if (k === Qt.Key_R)
-            reset();
-        else if (k === Qt.Key_Left)
-            seek(player.position - (shift ? 100 : 1000));
-        else if (k === Qt.Key_Right)
-            seek(player.position + (shift ? 100 : 1000));
+        else if (k === Qt.Key_Escape && confirming)
+            confirming = false;
+        else if (k === Qt.Key_Escape && cropping)
+            cropping = false;
+        else if (k === Qt.Key_Escape && markFrom >= 0)
+            markFrom = -1;
+        else if (k === Qt.Key_PageUp && !ctrl)
+            go(index - 1);
+        else if (k === Qt.Key_PageDown && !ctrl)
+            go(index + 1);
         else if (k === Qt.Key_Home)
-            seek(inAt);
+            seek(clip.inAt);
         else if (k === Qt.Key_End)
-            seek(outAt);
+            seek(clip.outAt);
+        else if (!live)
+            return;
+        else if (cropping && clip.crop && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(k)) {
+            const by = shift ? 20 : 2;
+            const dx = (k === Qt.Key_Left ? -by : k === Qt.Key_Right ? by : 0) / facts.width, dy = (k === Qt.Key_Up ? -by : k === Qt.Key_Down ? by : 0) / facts.height;
+            setCrop(cropper.dragged(cropper.part, "", dx, dy));
+        } else if (k === Qt.Key_Left)
+            step(shift ? -100 : -1000);
+        else if (k === Qt.Key_Right)
+            step(shift ? 100 : 1000);
+        else if (k === Qt.Key_Up || k === Qt.Key_Down)
+            stepLevel(k === Qt.Key_Up ? 1 : -1, shift);
+        else if (k === Qt.Key_S && ctrl)
+            save(false);
+        else if (k === Qt.Key_Z && ctrl) {
+            if (shift)
+                edit.redo();
+            else
+                edit.undo();
+        } else if (k === Qt.Key_PageUp)
+            edit.move(index, index - 1);
+        else if (k === Qt.Key_PageDown)
+            edit.move(index, index + 1);
+        else if (ctrl)
+            return;
+        else if (k === Qt.Key_I)
+            edit.setIn(index, head);
+        else if (k === Qt.Key_O)
+            edit.setEnd(index, head);
+        else if (k === Qt.Key_M)
+            mark();
+        else if (k === Qt.Key_Delete)
+            cut();
+        else if (k === Qt.Key_C)
+            unmark();
+        else if (k === Qt.Key_R)
+            edit.reset(index);
+        else if (k === Qt.Key_0)
+            setLevel(0);
+        else if (k === Qt.Key_V)
+            mute();
+        else if (k === Qt.Key_BracketLeft)
+            stepSpeed(-1);
+        else if (k === Qt.Key_BracketRight)
+            stepSpeed(1);
+        else if (k === Qt.Key_B)
+            crop();
+        else if (k === Qt.Key_A)
+            adding();
         else
             return;
         event.accepted = true;
     }
 
-    onFileChanged: {
-        fresh = true;
-        playing = false;
-        failed = false;
-        confirming = false;
-        inAt = 0;
-        outAt = 0;
-        strip.shots = [];
-    }
+    Component.onCompleted: go(0)
+    onVisibleChanged: if (!visible)
+        screen?.stop()
 
     Connections {
-        target: Instruments
+        target: root.edit
 
-        // cut over: the file is another now, so it is read afresh
-        function onTrimDone(path: string, over: bool): void {
-            if (!path || !over)
+        // (what was asked, and what a save came to, was of the edit as it
+        // then was)
+        function onStateChanged(): void {
+            root.confirming = false;
+            if (!VideoTrim.busy && !root.edit.rereading)
+                VideoTrim.last = null;
+        }
+        function onClipsChanged(): void {
+            Qt.callLater(root.keepUp);
+        }
+        function onAdded(i: int): void {
+            root.go(i);
+        }
+        function onTurned(): void {
+            root.markFrom = -1;
+        }
+    }
+    // cut over: the file is another now, so it is read afresh
+    Connections {
+        target: VideoTrim
+
+        function onSaved(source: string, path: string, over: bool): void {
+            if (!over || !root.edit.clips.some(c => c.path === source))
                 return;
-            root.fresh = true;
-            root.playing = false;
-            root.inAt = 0;
-            root.outAt = 0;
-            strip.shots = [];
-            root.stamp++;
+            root.frames.forget(source);
+            root.edit.again(source);
+            root.screen?.reread();
         }
     }
 
-    MediaPlayer {
-        id: player
+    // ---- the picture, and the clip's sound beside it ----------------------
+    Item {
+        id: top
 
-        // (the stamp only makes the address new, so the file is read again)
-        source: root.file ? Instruments.fileUrl(root.file) + (root.stamp ? "?" + root.stamp : "") : ""
-        videoOutput: picture
-        audioOutput: AudioOutput {
-            id: sound
-        }
+        width: parent.width
+        height: Math.max(Tokens.s(120), root.height - below.height - Tokens.s(10))
 
-        onDurationChanged: {
-            if (player.duration <= 0 || !root.fresh)
-                return;
-            root.fresh = false;
-            root.inAt = 0;
-            root.outAt = player.duration;
-            // a first frame to look at
-            player.pause();
-            strip.make();
-        }
-        onErrorOccurred: (error, text) => {
-            root.failed = true;
-            failNote.text = text || "The file can't be played";
-        }
-        // what is kept plays round
-        onPositionChanged: {
-            if (root.playing && player.position >= root.outAt)
-                player.position = root.inAt;
-        }
-        onMediaStatusChanged: {
-            if (player.mediaStatus === MediaPlayer.EndOfMedia) {
-                player.position = root.inAt;
-                if (root.playing)
-                    player.play();
-                else
-                    player.pause();
-            }
-        }
-    }
-
-    Column {
-        anchors.fill: parent
-        spacing: Tokens.s(10)
-
-        // ---- the picture ---------------------------------------------
         Rectangle {
-            width: parent.width
-            height: Math.max(Tokens.s(120), root.height - below.height - parent.spacing)
+            id: board
+
+            width: parent.width - slide.width - Tokens.s(12)
+            height: parent.height
             color: Colours.crust
             border.color: Colours.edge
 
-            VideoOutput {
-                id: picture
+            Loader {
+                id: player
 
                 anchors.fill: parent
                 anchors.margins: 1
-                fillMode: VideoOutput.PreserveAspectFit
-            }
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.toggle()
+                source: "TrimPlayer.qml"
+                onLoaded: {
+                    item.edit = Qt.binding(() => root.edit);
+                    item.cropping = Qt.binding(() => root.cropping);
+                    if (root.ownClip)
+                        item.look(root.ownClip, root.ownAt);
+                }
             }
             Txt {
-                id: failNote
-
-                visible: root.failed
+                visible: player.status === Loader.Error
                 anchors.centerIn: parent
                 width: parent.width - Tokens.s(40)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 color: Colours.hazard
+                text: "The video can't be shown or played without Qt Multimedia (qt6-multimedia, with its FFmpeg backend). It can still be cut and saved."
             }
-            Txt {
-                visible: !root.ready && !root.failed
-                anchors.centerIn: parent
-                label: true
-                text: "READING THE VIDEO"
+            MouseArea {
+                anchors.fill: parent
+                enabled: !root.cropping
+                onClicked: root.toggle()
             }
-            // cutting: the picture waits
+            TrimCrop {
+                id: cropper
+
+                visible: root.cropping
+                enabled: root.live
+                x: (root.screen?.frame.x ?? 0) + player.x
+                y: (root.screen?.frame.y ?? 0) + player.y
+                width: root.screen?.frame.width ?? 0
+                height: root.screen?.frame.height ?? 0
+                part: root.clip?.crop ? Qt.rect(root.clip.crop.x, root.clip.crop.y, root.clip.crop.width, root.clip.crop.height) : Qt.rect(0, 0, 1, 1)
+                shape: root.shapes.find(s => s[0] === root.clip?.shape)?.[2] ?? 0
+                pictureShape: root.facts ? root.facts.width * root.facts.pixel / root.facts.height : 16 / 9
+                onHeld: root.edit.hold()
+                onPicked: part => root.setCrop(part)
+                onLetGo: root.edit.letGo()
+            }
+            // saving: the picture waits
             Rectangle {
                 anchors.fill: parent
-                visible: Instruments.trimBusy
+                visible: VideoTrim.busy
                 color: Colours.alpha(Colours.crust, 0.8)
 
                 Txt {
                     anchors.centerIn: parent
                     color: Colours.uranium
                     font.pixelSize: Tokens.font.large
-                    text: root.exact ? "ENCODING THE CUT" : "CUTTING"
+                    text: VideoTrim.copying ? "CUTTING" : "ENCODING"
+                }
+            }
+        }
+        SoundTrimLevel {
+            id: slide
+
+            objectName: "trimLevel"
+            anchors.right: parent.right
+            height: parent.height
+            enabled: root.live && root.heard
+            level: !root.heard || root.clip?.mute ? root.edit.silence : root.clip?.level ?? 0
+            silence: root.edit.silence
+            onPicked: db => root.setLevel(db)
+            onStepped: dir => root.stepLevel(dir, false)
+        }
+    }
+
+    Column {
+        id: below
+
+        anchors.bottom: parent.bottom
+        width: parent.width
+        spacing: Tokens.s(10)
+
+        // ---- the clips, once there are two -------------------------------
+        Item {
+            id: shelf
+
+            readonly property bool out: root.edit.clips.length > 1
+            // (what is in it comes up with its edge)
+            height: out ? rail.implicitHeight : 0
+            visible: height > 0
+            width: parent.width
+            clip: true
+            onOutChanged: Sounds.move(out ? Sounds.pick("clip-rail-out", "slide") : Sounds.pick("clip-rail-in", "slide"))
+
+            Behavior on height {
+                enabled: root.visible
+
+                Anim {}
+            }
+
+            TrimRail {
+                id: rail
+
+                y: parent.height - height
+                width: parent.width - clipKeys.width - Tokens.s(8)
+                height: implicitHeight
+                edit: root.edit
+                frames: root.frames
+                clipId: root.clipId
+                live: root.live
+                onPicked: id => {
+                    const i = root.edit.clips.findIndex(c => c.id === id);
+                    if (id !== root.clipId)
+                        root.go(i);
+                }
+            }
+            Row {
+                id: clipKeys
+
+                anchors.right: parent.right
+                y: rail.y + (rail.height - height) / 2
+                spacing: Tokens.s(6)
+
+                Key {
+                    enabled: root.live && root.index > 0
+                    icon: "arrow_back"
+                    tip: "This clip one place earlier (Ctrl+PgUp)"
+                    onClicked: root.edit.move(root.index, root.index - 1)
+                }
+                Key {
+                    enabled: root.live && root.index < root.edit.clips.length - 1
+                    icon: "arrow_forward"
+                    tip: "This clip one place later (Ctrl+PgDn)"
+                    onClicked: root.edit.move(root.index, root.index + 1)
+                }
+                Key {
+                    enabled: root.live
+                    icon: "add"
+                    tip: "One more clip, after this one (A)"
+                    onClicked: root.adding()
+                }
+                Key {
+                    enabled: root.live
+                    icon: "delete"
+                    tip: "This clip out of the edit. Its file stays"
+                    onClicked: root.edit.remove(root.index)
                 }
             }
         }
 
-        Column {
-            id: below
+        // ---- the strip of the clip in front ------------------------------
+        CutStrip {
+            id: strip
+
+            property var before: []
+
+            mark: "trim"
+            seeks: true
+            tint: Colours.uranium
+            ready: root.ready
+            live: root.live
+            total: root.total
+            inAt: root.clip?.inAt ?? 0
+            outAt: root.clip?.outAt ?? 0
+            // (a span being marked from the keys goes with the playhead)
+            spans: root.markFrom >= 0 ? Spans.within((root.clip?.cuts ?? []).concat([[root.markFrom, root.head]]), inAt, outAt) : root.spans
+            seams: root.clip ? Spans.seams(root.clip.taken, root.total) : []
+            head: root.head
+            headShown: true
+            width: parent.width
+            height: Tokens.s(64)
+            onTaken: what => {
+                if (what === "seek")
+                    return;
+                before = root.clip.cuts;
+                root.markFrom = -1;
+                root.screen?.stop();
+                root.edit.hold();
+            }
+            // (the picture goes with the hand)
+            onHandled: (which, ms) => {
+                if (which === "in")
+                    root.edit.setIn(root.index, ms);
+                else
+                    root.edit.setEnd(root.index, ms);
+                root.look(root.clip.id, Spans.inFile(root.clip.taken, which === "in" ? root.clip.inAt : root.clip.outAt, which !== "in"));
+            }
+            onMarked: (from, to, more) => {
+                root.edit.change(root.index, {
+                    cuts: (more ? before : []).concat([[Math.round(Math.min(from, to)), Math.round(Math.max(from, to))]])
+                });
+                root.look(root.clip.id, Spans.inFile(root.clip.taken, to, false));
+            }
+            onUnmarked: ms => {
+                root.edit.change(root.index, {
+                    cuts: root.spans.filter(c => ms < c[0] || ms > c[1])
+                });
+            }
+            onSought: ms => root.seek(ms)
+            onReleased: what => {
+                if (what === "seek")
+                    return;
+                if (what === "span")
+                    root.edit.change(root.index, {
+                        cuts: root.spans
+                    });
+                root.edit.letGo();
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: Colours.crust
+                border.color: Colours.edge
+                clip: true
+
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: 1
+
+                    Repeater {
+                        id: slots
+
+                        // (each about as wide as a video is, whatever the
+                        // window's width)
+                        model: Math.max(6, Math.min(24, Math.round(strip.width / (strip.height * 1.6))))
+
+                        Image {
+                            required property int index
+
+                            width: (strip.width - 2) / slots.count
+                            height: strip.height - 2
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: false
+                            clip: true
+                            source: root.clip && root.frames ? root.frames.shot(root.clip.path, Spans.inFile(root.clip.taken, (index + 0.5) / slots.count * root.total, false)) : ""
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- the bench, which scrolls in a window too low for it ----------
+        Flickable {
+            id: shelfOfKeys
+
+            Coast {
+                target: shelfOfKeys
+            }
 
             width: parent.width
-            spacing: Tokens.s(10)
+            height: Math.max(Tokens.s(60), Math.min(contentHeight, root.height - Tokens.s(120) - Tokens.s(64) - (shelf.visible ? shelf.height + parent.spacing : 0) - Tokens.s(10) * 2))
+            clip: contentHeight > height + 1
+            boundsBehavior: Flickable.StopAtBounds
+            contentHeight: bench.implicitHeight
+            T.ScrollBar.vertical: SetScrollBar {}
 
-            // ---- the strip, its handles and the playhead ---------------
-            Item {
-                id: strip
+            TrimBench {
+                id: bench
 
-                // frames along the strip, and how many have been drawn
-                readonly property int count: 12
-                property var shots: []
-                readonly property string dir: Instruments.runtimeDir + "/trim"
-                readonly property real grip: Tokens.s(12)
-                function at(ms: real): real {
-                    return ms / root.total * width;
-                }
-                function make(): void {
-                    shots = [];
-                    framer.running = false;
-                    framer.command = ["sh", "-c", `
-command -v ffmpeg >/dev/null || exit 127
-src=$1 dir=$2 n=$3 total=$4
-mkdir -p "$dir" && rm -f -- "$dir"/frame-*.jpg
-i=0
-while [ $i -lt $n ]; do
-    t=$(awk -v i=$i -v n=$n -v d=$total 'BEGIN { printf "%.3f", (i + 0.5) * d / n }')
-    ffmpeg -v error -nostdin -y -ss "$t" -i "$src" -frames:v 1 -vf scale=-2:96 -q:v 6 "$dir/frame-$i.jpg" && echo $i
-    i=$((i + 1))
-done`, "trim-frames", root.file, dir, String(count), (root.total / 1000).toFixed(3)];
-                    framer.running = true;
-                }
-
-                width: parent.width
-                height: Tokens.s(64)
-
-                Process {
-                    id: framer
-
-                    stdout: SplitParser {
-                        onRead: line => {
-                            const s = strip.shots.slice();
-                            s[Number(line)] = Date.now();
-                            strip.shots = s;
-                        }
-                    }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Colours.crust
-                    border.color: Colours.edge
-                    clip: true
-
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: 1
-
-                        Repeater {
-                            model: strip.count
-
-                            Image {
-                                required property int index
-                                readonly property var made: strip.shots[index]
-
-                                width: (strip.width - 2) / strip.count
-                                height: strip.height - 2
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: false
-                                clip: true
-                                source: made ? "file://" + strip.dir + "/frame-" + index + ".jpg?" + made : ""
-                            }
-                        }
-                    }
-                }
-                // what goes
-                Rectangle {
-                    visible: root.ready
-                    width: strip.at(root.inAt)
-                    height: parent.height
-                    color: Colours.alpha(Colours.crust, 0.78)
-                }
-                Rectangle {
-                    visible: root.ready
-                    x: strip.at(root.outAt)
-                    width: parent.width - x
-                    height: parent.height
-                    color: Colours.alpha(Colours.crust, 0.78)
-                }
-                // what stays
-                Rectangle {
-                    visible: root.ready
-                    x: strip.at(root.inAt)
-                    width: strip.at(root.outAt) - x
-                    height: parent.height
-                    color: "transparent"
-                    border.color: Colours.uranium
-                    border.width: 2
-                }
-                // the handles
-                Repeater {
-                    model: 2
-
-                    Rectangle {
-                        required property int index
-
-                        visible: root.ready
-                        x: strip.at(index ? root.outAt : root.inAt) - (index ? 0 : width)
-                        y: -Tokens.s(3)
-                        width: Tokens.s(8)
-                        height: parent.height + Tokens.s(6)
-                        color: Colours.uranium
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 2
-                            height: parent.height / 3
-                            color: Colours.crust
-                        }
-                    }
-                }
-                // the playhead
-                Rectangle {
-                    visible: root.ready
-                    x: Math.round(strip.at(player.position)) - 1
-                    y: -Tokens.s(5)
-                    width: 2
-                    height: parent.height + Tokens.s(10)
-                    color: Colours.bright
-                }
-
-                MouseArea {
-                    // "in", "out" or "seek", from where the press landed
-                    property string held: ""
-                    property bool wasPlaying: false
-
-                    anchors.fill: parent
-                    anchors.margins: -Tokens.s(6)
-                    enabled: root.ready && !Instruments.trimBusy
-                    cursorShape: Qt.PointingHandCursor
-
-                    function ms(mx: real): real {
-                        return Math.max(0, Math.min(1, (mx + anchors.margins) / strip.width)) * root.total;
-                    }
-                    function drag(mx: real): void {
-                        const t = ms(mx);
-                        if (held === "in") {
-                            root.setIn(t);
-                            root.seek(root.inAt);
-                        } else if (held === "out") {
-                            root.setOut(t);
-                            root.seek(root.outAt);
-                        } else {
-                            root.seek(t);
-                        }
-                    }
-                    onPressed: mouse => {
-                        Sounds.play("tick");
-                        const x = mouse.x + anchors.margins;
-                        const dIn = Math.abs(x - strip.at(root.inAt) + Tokens.s(4));
-                        const dOut = Math.abs(x - strip.at(root.outAt) - Tokens.s(4));
-                        held = Math.min(dIn, dOut) > strip.grip ? "seek" : dIn <= dOut ? "in" : "out";
-                        wasPlaying = root.playing;
-                        if (held !== "seek") {
-                            root.playing = false;
-                            player.pause();
-                        }
-                        drag(mouse.x);
-                    }
-                    onPositionChanged: mouse => drag(mouse.x)
-                    onReleased: {
-                        // back to the start of what is kept, to see the cut
-                        if (held !== "seek" && wasPlaying) {
-                            root.seek(root.inAt);
-                            root.playing = true;
-                            player.play();
-                        }
-                        held = "";
-                    }
-                }
-            }
-
-            // ---- the readings ------------------------------------------
-            Flow {
-                width: parent.width
-                spacing: Tokens.s(18)
-
-                Repeater {
-                    model: [["AT", Instruments.clock(player.position), Colours.bright], ["IN", Instruments.clock(root.inAt), Colours.uranium], ["OUT", Instruments.clock(root.outAt), Colours.uranium], ["KEPT", Instruments.clock(root.outAt - root.inAt), Colours.text], ["CUT", Instruments.clock(root.total - (root.outAt - root.inAt)), root.trimmed ? Colours.hazard : Colours.engraving]]
-
-                    Row {
-                        required property var modelData
-
-                        spacing: Tokens.s(6)
-
-                        Txt {
-                            label: true
-                            anchors.baseline: value.baseline
-                            text: parent.modelData[0]
-                        }
-                        Txt {
-                            id: value
-
-                            text: root.ready ? parent.modelData[1] : "--:--.-"
-                            color: parent.modelData[2]
-                            font.family: Tokens.font.mono
-                        }
-                    }
-                }
-            }
-
-            // ---- the keys ----------------------------------------------
-            Flow {
-                width: parent.width
-                spacing: Tokens.s(8)
-
-                Key {
-                    enabled: root.ready
-                    icon: root.playing ? "pause" : "play_arrow"
-                    text: root.playing ? "PAUSE" : "PLAY"
-                    onClicked: root.toggle()
-                }
-                Key {
-                    enabled: root.ready
-                    text: "SET IN"
-                    onClicked: root.setIn(player.position)
-                }
-                Key {
-                    enabled: root.ready
-                    text: "SET OUT"
-                    onClicked: root.setOut(player.position)
-                }
-                Key {
-                    enabled: root.trimmed
-                    text: "RESET"
-                    onClicked: root.reset()
-                }
-                Key {
-                    latch: true
-                    led: true
-                    lit: sound.muted
-                    icon: sound.muted ? "volume_off" : "volume_up"
-                    tip: sound.muted ? "Muted: press to hear it" : "Mute"
-                    onClicked: sound.muted = !sound.muted
-                }
-                Key {
-                    latch: true
-                    led: true
-                    lit: root.exact
-                    lamp: Colours.coolant
-                    text: "EXACT"
-                    onClicked: root.exact = !root.exact
-                }
-                Key {
-                    enabled: root.trimmed && !Instruments.trimBusy
-                    lamp: Colours.uranium
-                    text: "SAVE COPY"
-                    onClicked: root.save(false)
-                }
-                Key {
-                    enabled: root.trimmed && !Instruments.trimBusy
-                    lit: root.confirming
-                    lamp: Colours.hazard
-                    text: root.confirming ? "CONFIRM" : "SAVE OVER"
-                    onClicked: root.save(true)
-                }
-                Key {
-                    text: "OTHER VIDEO"
-                    onClicked: root.picking()
-                }
-            }
-
-            Txt {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                label: true
-                color: root.confirming ? Colours.hazard : Colours.engraving
-                text: root.confirming ? "REPLACE " + root.file.slice(root.file.lastIndexOf("/") + 1) + "? THE ORIGINAL GOES TO THE TRASH · PRESS AGAIN" : root.exact ? "EXACT: ENCODED AGAIN, BEGINS ON THE FRAME" : "COPIED AS IT IS: THE START FALLS BACK TO THE KEYFRAME BEFORE"
+                width: shelfOfKeys.width - (shelfOfKeys.clip ? Tokens.t(16) : 0)
+                deck: root
             }
         }
     }
