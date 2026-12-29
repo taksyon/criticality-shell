@@ -1133,6 +1133,236 @@ WordDoc netWord(const WordQuery &q, const Text &t, int i, bool basic)
     return shown(e);
 }
 
+// ---- Rust's macros -----------------------------------------------------------------
+
+// Inside macro_rules! a language server is silent (rust-analyzer 1.100 says
+// nothing of any token there), so the shell says what each part is: a
+// metavariable and what it takes, a repetition, the brackets.
+class RustMacro
+{
+public:
+    RustMacro(const WordQuery &q, const Text &t) : m_q(q), m_t(t) { }
+
+    WordDoc word(int i)
+    {
+        const QString name = m_t.at(i).toString();
+        if (name == u"macro_rules" && m_t.is(i + 1, "!"))
+            return said(name);
+        // #[macro_export], #![macro_use]
+        if (m_t.isName(i) && m_t.is(i - 1, "[") && (m_t.is(i - 2, "#") || (m_t.is(i - 2, "!") && m_t.is(i - 3, "#")))) {
+            const WordDoc attribute = said(u'#' + name);
+            if (!attribute.text.isEmpty())
+                return attribute;
+        }
+        if (inside(i))
+            return part(i, name);
+        return WordDoc();
+    }
+
+private:
+    struct Rule
+    {
+        int open = -1, close = -1;   // the pattern's brackets
+        int arrow = -1;
+        int from = -1, to = -1;      // those round what it becomes
+    };
+    struct Group
+    {
+        int dollar = -1, open = -1, close = -1;
+        int separator = -1, op = -1; // -1: none
+    };
+
+    bool opens(int i) const { return m_t.is(i, "(") || m_t.is(i, "[") || m_t.is(i, "{"); }
+    bool closes(int i) const { return m_t.is(i, ")") || m_t.is(i, "]") || m_t.is(i, "}"); }
+    bool operates(int i) const { return m_t.is(i, "*") || m_t.is(i, "+") || m_t.is(i, "?"); }
+    // the bracket that closes the one at i, or the text's end
+    int closing(int i) const
+    {
+        int depth = 0;
+        for (int k = i; k < m_t.size(); ++k) {
+            if (m_t.kind(k) != Mark)
+                continue;
+            if (opens(k))
+                ++depth;
+            else if (closes(k) && --depth == 0)
+                return k;
+        }
+        return m_t.size();
+    }
+
+    // the rule of a macro_rules! that i is in, its brackets and arrow too
+    bool inside(int i)
+    {
+        for (int k = 0; k < i; ++k) {
+            if (!m_t.is(k, "macro_rules") || !m_t.is(k + 1, "!") || !m_t.isName(k + 2) || !opens(k + 3))
+                continue;
+            const int end = closing(k + 3);
+            if (i > k + 3 && i < end)
+                return rule(k + 4, end, i);
+            k = end;
+        }
+        return false;
+    }
+    bool rule(int k, int end, int i)
+    {
+        while (k < end) {
+            // (a comment, or the ; before the next)
+            if (!opens(k)) {
+                ++k;
+                continue;
+            }
+            Rule r;
+            r.open = k;
+            r.close = closing(k);
+            for (k = r.close + 1; k < end && m_t.kind(k) == Comment;)
+                ++k;
+            if (m_t.is(k, "=>")) {
+                r.arrow = k++;
+                while (k < end && m_t.kind(k) == Comment)
+                    ++k;
+                if (opens(k)) {
+                    r.from = k;
+                    r.to = closing(k);
+                    k = r.to + 1;
+                }
+            }
+            if (i >= r.open && i < k) {
+                m_rule = r;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // the repetition whose `$` or `(` is at i, if one is
+    Group group(int dollar) const
+    {
+        Group g;
+        if (!m_t.is(dollar, "$") || !m_t.is(dollar + 1, "("))
+            return g;
+        g.dollar = dollar;
+        g.open = dollar + 1;
+        g.close = closing(g.open);
+        int k = g.close + 1;
+        if (!operates(k)) {
+            g.separator = k++;
+            // (&& and || are two marks here)
+            if (!operates(k) && m_t.kind(k) == Mark && m_t.touches(k - 1))
+                ++k;
+        }
+        if (operates(k))
+            g.op = k;
+        else
+            g.dollar = -1;
+        return g;
+    }
+    // how many repetitions of from..to a place is inside
+    int depthOf(int i, int from, int to) const
+    {
+        int depth = 0;
+        for (int k = from; k < i && k < to; ++k) {
+            const Group g = group(k);
+            if (g.dollar >= 0 && i > g.open && i < g.close)
+                ++depth;
+        }
+        return depth;
+    }
+
+    WordDoc said(const QString &key, const QString &signature = QString(), const QString &before = QString()) const
+    {
+        const Entry e = table(m_q.folder, "words.tsv")->one(QStringLiteral("rust:") + key);
+        WordDoc out;
+        if (!e.isValid())
+            return out;
+        out.text = joined({fence(QStringLiteral("rust"), signature.isEmpty() ? e.signature : signature), before, e.text});
+        out.source = QStringLiteral("Rust");
+        return out;
+    }
+
+    WordDoc part(int i, const QString &name)
+    {
+        const bool pattern = i <= m_rule.close;
+        if (i == m_rule.arrow)
+            return said(QStringLiteral("$=>"));
+        if (i == m_rule.open || i == m_rule.close)
+            return said(QStringLiteral("$(pattern)"));
+        if (i == m_rule.from || i == m_rule.to)
+            return said(QStringLiteral("$=>{}"));
+        if (name == u"$crate")
+            return said(name);
+        // $x:expr, over any part of it
+        if (pattern) {
+            const int at = name.startsWith(u'$') ? i : name == u":" ? i - 1 : i - 2;
+            if (at > m_rule.open && taken(at))
+                return metavariable(at, i);
+        }
+        if (!pattern && name.size() > 1 && name.startsWith(u'$')) {
+            for (int k = m_rule.open + 1; k < m_rule.close; ++k) {
+                if (m_t.at(k) == name && taken(k))
+                    return metavariable(k, i);
+            }
+            return WordDoc();
+        }
+        return repetition(i, pattern ? m_rule.open + 1 : m_rule.from + 1);
+    }
+    bool taken(int k) const
+    {
+        return m_t.at(k).size() > 1 && m_t.at(k).startsWith(u'$') && m_t.is(k + 1, ":") && m_t.isName(k + 2);
+    }
+    // the one the pattern names at `k`, asked about at `i`
+    WordDoc metavariable(int k, int i) const
+    {
+        const QString kind = m_t.at(k + 2).toString();
+        const QString signature = m_t.at(k).toString() + u':' + kind;
+        QStringList before;
+        if (i > m_rule.close)
+            before << QStringLiteral("Put in here: what the rule's pattern took as `%1`.").arg(signature);
+        if (const int depth = depthOf(k, m_rule.open + 1, m_rule.close); depth > 0 && i != k + 2)
+            before << (depth == 1 ? QStringLiteral("It is taken in a repetition, so there is one for each time: it can only be put in inside a `$( )`.")
+                                  : QStringLiteral("It is taken in a repetition inside a repetition (%1 deep): it can only be put in inside as many `$( )`.").arg(depth));
+        return said(QStringLiteral("$:") + kind, signature, before.join(QStringLiteral("\n\n")));
+    }
+    // $( ... ) with its separator and operator, over any of its marks
+    WordDoc repetition(int i, int from) const
+    {
+        for (int k = i; k >= from; --k) {
+            const Group g = group(k);
+            if (g.dollar < 0 || !(i == g.dollar || i == g.open || (i >= g.close && i <= g.op)))
+                continue;
+            const QString op = m_t.at(g.op).toString();
+            const QString inner = m_q.text.mid(m_t.end(g.open), m_t.start(g.close) - m_t.end(g.open));
+            const QString after = m_q.text.mid(m_t.start(g.close), m_t.end(g.op) - m_t.start(g.close));
+            if (inner.trimmed() == u"," && op == u"?")
+                return said(QStringLiteral("$(,)?"));
+            const bool brief = inner.size() <= 60 && !inner.contains(u'\n');
+            const Entry times = table(m_q.folder, "words.tsv")->one(QStringLiteral("rust:$()") + op);
+            QString before = times.text;
+            if (g.separator >= 0)
+                before += QStringLiteral(" With `%1` between two of them.").arg(m_q.text.mid(m_t.start(g.separator), m_t.end(g.op - 1) - m_t.start(g.separator)));
+            return said(QStringLiteral("$()"), u'$' + (brief ? u'(' + inner : QStringLiteral("( ... ")) + after, before);
+        }
+        return WordDoc();
+    }
+
+    const WordQuery &m_q;
+    const Text &m_t;
+    Rule m_rule;
+};
+
+// println!, vec!: one of the standard library's, unless the text has its own
+Entry rustMacroCall(const WordQuery &q, const Text &t, int i)
+{
+    if (!t.is(i + 1, "!") || !t.touches(i) || (t.is(i + 2, "=") && t.touches(i + 1)))
+        return Entry();
+    for (int k = 0; k + 2 < t.size(); ++k) {
+        if (t.is(k, "macro_rules") && t.is(k + 1, "!") && t.at(k + 2) == t.at(i))
+            return Entry();
+    }
+    const QString name = t.at(i).toString() + u'!';
+    const Entry e = table(q.folder, "rust.tsv")->one(name);
+    return e.isValid() ? e : table(q.folder, "words.tsv")->one(QStringLiteral("rust:") + name);
+}
+
 } // namespace
 
 WordDoc wordDoc(const WordQuery &q)
@@ -1154,10 +1384,14 @@ WordDoc wordDoc(const WordQuery &q)
     const int i = text.over(q.pos);
     if (i < 0)
         return out;
-    if (text.kind(i) != Name) {
-        out.prose = text.kind(i) == Comment || text.kind(i) == String;
-        return out;
+    out.prose = text.kind(i) == Comment || text.kind(i) == String;
+    if (rust && !out.prose) {
+        const WordDoc macro = RustMacro(q, text).word(i);
+        if (!macro.text.isEmpty())
+            return macro;
     }
+    if (text.kind(i) != Name)
+        return out;
     const QString name = text.at(i).toString();
     if (js)
         return jsWord(q, text, i, false);
@@ -1172,7 +1406,9 @@ WordDoc wordDoc(const WordQuery &q)
     // a member or a path's part is never the keyword or the primitive
     if (text.is(i - 1, ".") || (text.is(i - 1, "::") && !rust))
         return out;
-    const Entry e = rust ? table(q.folder, "rust.tsv")->one(name)
+    const Entry call = rust ? rustMacroCall(q, text, i) : Entry();
+    const Entry e = call.isValid() ? call
+                         : rust ? table(q.folder, "rust.tsv")->one(name)
                          : table(q.folder, "words.tsv")->one(q.languageId + u':' + name);
     if (!e.isValid())
         return out;

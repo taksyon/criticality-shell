@@ -5283,6 +5283,12 @@ from the network:
 - the keywords, basic types and constants of C, C++, Go, Java, JavaScript,
   Lua, Nix, Python and Rust (`nullptr`, `None`, `match`, `defer`,
   `inherit`), which the servers mostly say nothing about;
+- in Rust, the standard library's macros (`println!`, `vec!`) and, inside a
+  `macro_rules!`, where rust-analyzer says nothing at all, each of its parts:
+  a fragment and what it takes (`$x:expr`), a metavariable where it is put in
+  and how deep its repetition is, `$crate`, a repetition with its separator
+  and operator from any of its marks (`$( ),+`), the `=>` and the brackets on
+  both sides of it. `#[macro_export]` and the `#[proc_macro]` attributes too;
 - in C# and Visual Basic, the language's words and .NET's types and members
   (`Console.WriteLine`, `List<T>.Add`), written as the language writes
   them. A variable's type is read from where the file declares it.

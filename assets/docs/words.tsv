@@ -3,6 +3,8 @@
 # language servers say nothing about. A line: languages:word, value, the version that
 # has it (or nothing), how it is written, what it does. In place of value: method (only
 # with a ( after it), before (C#: only with something it can stand before), accessor.
+# Rust's are the parts of a macro's rules: $:x is the fragment x, $()* a repetition's
+# operator, #x an attribute.
 c,cpp:if	value		if (condition) statement else statement	Runs one statement when the condition is true and, with `else`, another when it is not.
 cpp:constexpr	value	C++11	constexpr int n = 4;	The value or the function's result can be worked out while compiling. A `constexpr` variable is a constant; a `constexpr` function may be used in constant expressions when its arguments are constants.
 cpp:consteval	value	C++20	consteval int f(int n);	A function every call of which is worked out while compiling.
@@ -1015,3 +1017,35 @@ vb:yield	value		Yield value	Gives the next item of an `Iterator`.
 vb:from	value		New List(Of T) From {a, b}\nFrom item In items Where condition Select value	The first items of a new collection, or the beginning of a query.
 vb:where	value		Where condition	The items a query keeps.
 vb:nameof	value		NameOf(member)	A name as a string, which follows when it is renamed.
+rust:macro_rules	value		macro_rules! name {\n    (pattern) => { what it becomes };\n    (another pattern) => { ... };\n}	Defines a macro: rules tried from the top, the first whose pattern fits the call being the one used. A pattern is made of the tokens to be written as they are and of metavariables (`$x:expr`); what stands after `=>` is put where the call was, with the metavariables filled in.\n\nIt can be used from its definition on, in the modules below that too. `#[macro_export]` makes it public, at the crate's root.\n\n```rust\nmacro_rules! square {\n    ($x:expr) => { $x * $x };\n}\n\nassert_eq!(square!(3), 9);\n```\n\nThe variables a macro makes with `let` are its own: they do not clash with the caller's of the same name.
+rust:$:block	value		$body:block	Takes a block: `{ ... }`, with its braces.
+rust:$:expr	value		$x:expr	Takes an expression: `1 + 2`, `f(x)`, `if a { b } else { c }`. It is put in as one value, so `$x * 2` with `1 + 2` is 6.\n\nAfter it a pattern may only have `=>`, `,` or `;`. Handed on to another macro it is one closed expression: its tokens can't be matched there any more.\n\nFrom the 2024 edition on it takes `_` and `const { ... }` too (`expr_2021` does not).
+rust:$:expr_2021	value		$x:expr_2021	Takes an expression as `expr` did before the 2024 edition: not `_`, nor `const { ... }`. Moving a crate to 2024 with `cargo fix` puts it where the difference could tell.
+rust:$:ident	value		$name:ident	Takes an identifier or a keyword: `x`, `Vec`, `self`. Not `_`, nor a path (`a::b`). For the names of what a macro defines: `struct $name;`.
+rust:$:item	value		$i:item	Takes an item: a function, a struct, an `impl`, a `use`, a module, with its attributes and visibility.
+rust:$:lifetime	value		$a:lifetime	Takes a lifetime or a loop's label: `'a`, `'static`.
+rust:$:literal	value		$n:literal	Takes a literal, with a minus before it or without: `42`, `-1.5`, `"text"`, `'c'`, `true`.
+rust:$:meta	value		$(#[$m:meta])*	Takes what stands inside an attribute: `derive(Debug)`, `doc = "..."`, `inline`. With `#[ ]` round it and repeated, it lets a caller put attributes and doc comments on what a macro defines.
+rust:$:pat	value		$p:pat	Takes a pattern, as in `match`: `Some(x)`, `0..=9`, `A | B` (the `|` at the top since the 2021 edition).\n\nAfter it a pattern may only have `=>`, `,`, `=`, `if` or `in`.
+rust:$:pat_param	value		$p:pat_param	Takes a pattern with no `|` at its top, so that a `|` may stand after it: `$($p:pat_param)|+`. Also `=>`, `,`, `=`, `if` and `in`.
+rust:$:path	value		$p:path	Takes a path: `std::fmt::Debug`, `Vec<i32>`, `self::x`.
+rust:$:stmt	value		$s:stmt	Takes a statement without the `;` at its end: `let x = 1`, an expression, an item. After it a pattern may only have `=>`, `,` or `;`.
+rust:$:tt	value		$t:tt	Takes a token tree: one token of any kind, or a pair of brackets with all that is in it. `$($t:tt)*` takes anything at all, and passes it on as it was written, so that another macro can still match it.
+rust:$:ty	value		$t:ty	Takes a type: `i32`, `&'a str`, `Vec<T>`, `impl Fn()`.\n\nAfter it a pattern may only have `{`, `[`, `=>`, `,`, `>`, `=`, `:`, `;`, `|`, `as` or `where`.
+rust:$:vis	value		$v:vis	Takes a visibility: `pub`, `pub(crate)`, or nothing at all, so it needs no `$( )?` round it. `$v struct $name;` is private when the caller writes none.
+rust:$crate	value		$crate::path::name	The crate the macro is defined in, from whatever crate it is called. A public macro names its own functions, types and macros through it (`$crate::helper()`), so that a caller needs to import nothing.
+rust:$()	value		$( ... ) separator operator	A repetition. In a pattern it takes what is inside as many times as its operator says; after `=>` it writes what is inside once for each time that was taken, so a metavariable must stand in it that was taken in a repetition as deep.\n\nBetween `)` and the operator one token may stand as the separator (not `*`, `+` or `?`, nor a bracket). It goes between two of them, never after the last.
+rust:$()*	value		$( ... )*	**`*`**: any number of times, none too.
+rust:$()+	value		$( ... )+	**`+`**: one time or more.
+rust:$()?	value		$( ... )?	**`?`**: once, or not at all. It has no separator.
+rust:$(,)?	value		$(,)?	A comma, or none: put at the end of a pattern, it lets the caller end a list with one.
+rust:$x	value		$name	A metavariable: what the pattern of this rule took under that name is put here.
+rust:$=>	value		(pattern) => { what it becomes }	The pattern of a rule is before it, what the call becomes after it. The rules are parted by `;`.
+rust:$=>{}	value		(pattern) => { what it becomes };	The brackets round what a rule makes are not put into the code: `{ }`, `( )` and `[ ]` are the same here. For a block of its own, with `let` in it and a value at its end, a second pair is needed: `=> {{ let a = $x; a * a }}`.
+rust:$(pattern)	value		(pattern) => { what it becomes };	The brackets round a pattern are not part of it: a macro may be called with `( )`, `[ ]` or `{ }`, whichever stands here.
+rust:#macro_export	value		#[macro_export]\nmacro_rules! name { ... }	Makes the macro public. It is at the crate's root wherever it is defined: `use a_crate::name;`.
+rust:#macro_use	value		#[macro_use]\nmod macros;	On a module: the macros defined in it can be used after it, outside of it too. On an `extern crate`: brings in that crate's macros everywhere, as was needed before the 2018 edition; `use a_crate::name;` does it now.
+rust:#proc_macro	value		#[proc_macro]\npub fn name(input: TokenStream) -> TokenStream	A macro written as a function on tokens, called as `name!(...)`. Only in a crate of its own, with `proc-macro = true` under `[lib]` in Cargo.toml.
+rust:#proc_macro_derive	value		#[proc_macro_derive(Name, attributes(helper))]\npub fn name(input: TokenStream) -> TokenStream	What `#[derive(Name)]` runs. It is given the struct, enum or union and makes code to stand beside it, an `impl` as a rule; `attributes` names the helper attributes it reads. Only in a `proc-macro` crate.
+rust:#proc_macro_attribute	value		#[proc_macro_attribute]\npub fn name(attr: TokenStream, item: TokenStream) -> TokenStream	An attribute of your own: `#[name(...)]` on an item is given what is in its brackets and the item, and what it returns takes the item's place. Only in a `proc-macro` crate.
+rust:panic!	value		panic!("{} rods stuck", n)	Panics: the thread's stack is unwound with the message given, or the program ends at once where it is built so (`panic = "abort"`). For what should never happen; a fault that can is returned as a `Result`.

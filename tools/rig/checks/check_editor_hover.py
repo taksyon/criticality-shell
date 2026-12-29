@@ -1026,3 +1026,90 @@ def check_docs_tables_are_whole():
     for name in ("antigravity", "this", "PIL.Image", "no.such.name", "json.__main__"):
         assert python(name) == {}, "%s was looked up" % name
     return ", ".join("%s %d" % c for c in counts.items()) + ", %d KB" % (size // 1000)
+
+
+MACROS = """// hover the parts
+#[macro_export]
+macro_rules! maxi {
+    // one: itself
+    ($x:expr) => { $x };
+    ($first:expr, $($rest:ident),+ $(,)?) => {{
+        let a = $first;
+        let b = $crate::maxi!($($rest),+);
+        println!("a $( b )+ => {}", a);
+        if a > b { a } else { b }
+    }};
+    [$( [$($deep:tt)*] )&&*] => ( $( $($deep)* )* );
+}
+
+macro_rules! vec { () => { 1 }; }
+
+fn main() {
+    let a = 3 + 4;
+    let same = a != 7;
+    println!("{}", maxi!(1, 2));
+    let v = vec!();
+    assert_eq!(v, 1);
+    match a { _ => {} }
+}
+"""
+
+
+def check_the_parts_of_a_rust_macro(rig):
+    """Inside a macro_rules! rust-analyzer says nothing, so the shell does:
+    macro_rules itself, a fragment and what it takes, a metavariable where
+    it is put in, $crate, a repetition from any of its marks (its
+    separator and operator read right), the arrow and the brackets; a
+    standard macro and the keywords in there too. Outside of one the same
+    marks say nothing, and a macro the file makes itself is not std's."""
+    at = lambda s, off=0, of="": MACROS.index(s, MACROS.index(of) if of else 0) + off
+    mark = rig.mark()
+    # (none is there for the marks: what a card says, or None)
+    def says(pos):
+        rig.probe("%s.closeHover()" % PANE)
+        rig.probe("%s.hoverAt(%s, %d, false)" % (PANE, BUF, pos))
+        rig.settle(0.35)
+        return rig.probe(LOOK)
+
+    def tells(pos, code, *words):
+        card = rig.wait_for(lambda: says(pos), 8, what="a card for %r" % MACROS[pos:pos + 12])
+        said = " ".join(" ".join(card["prose"]).split())
+        assert any(code in c for c in card["code"]), "%r: %r" % (MACROS[pos:pos + 12], card)
+        for w in words:
+            assert w in said, "%r says %r, not %r" % (MACROS[pos:pos + 12], said, w)
+        assert card["source"] == "Rust", card["source"]
+        return said
+
+    _open(rig, "rust", "", text=MACROS)
+    try:
+        tells(at("macro_export"), "#[macro_export]", "public")
+        tells(at("macro_rules"), "macro_rules! name {", "the first whose pattern fits")
+        for off in (0, 2, 3, 5):
+            tells(at("$x:expr", off), "$x:expr", "Takes an expression")
+        tells(at("{ $x }", 2), "$x:expr", "Put in here", "Takes an expression")
+        rest = tells(at("$rest:ident"), "$rest:ident", "taken in a repetition", "Takes an identifier")
+        assert "deep)" not in rest, rest
+        assert "repetition" not in tells(at("ident),+"), "$rest:ident", "Takes an identifier")
+        tells(at("$rest", of="$crate"), "$rest:ident", "Put in here", "taken in a repetition")
+        tells(at("$deep)*", of="=> ( "), "$deep:tt", "2 deep", "token tree")
+        for off in (0, 1, 13, 14, 15):
+            tells(at("$($rest:ident),+", off), "$($rest:ident),+", "one time or more", "With , between")
+        tells(at("$($rest),+", 9), "$($rest),+", "one time or more")
+        tells(at("$(,)?", 4), "$(,)?", "A comma, or none")
+        tells(at("$( [", 0), "$( [$($deep:tt)*] )&&*", "any number of times", "With && between")
+        tells(at("$( $(", 0), "$( $($deep)* )*", "any number of times")
+        tells(at("=>"), "(pattern) =>", "before it")
+        tells(at("=> {{", 3), "=> {", "a second pair is needed")
+        tells(at("($x:expr)"), "(pattern) =>", "are not part of it")
+        tells(at("$crate"), "$crate::", "defined in")
+        tells(at("println"), "macro_rules! println {", "standard output")
+        tells(at("let a"), "let", "Bind a value to a variable")
+        tells(at("assert_eq"), "macro_rules! assert_eq {", "equal to each other")
+        rig.shot("hover-macro")
+        # an inner { is a block, and what is in a string or a comment, and
+        # the same marks outside of a macro, are nothing
+        for pos in (at("{{", 1), at("$( b )"), at("+ 4"), at("=> {} }"), at("one: itself"), at("!= 7"), at("vec!()"), at("same")):
+            assert says(pos) is None, "%r: %r" % (MACROS[pos:pos + 12], says(pos))
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _close(rig, "rust")

@@ -437,7 +437,8 @@ def js(folder):
 
 def rust(folder):
     out = ["# assets/docs/rust.tsv", "# Made by tools/gen-docs.py from the Rust standard library's keyword_docs.rs and primitive_docs.rs:",
-           "# Copyright (c) The Rust Project Contributors, MIT or Apache License 2.0 (README.md here). Excerpts."]
+           "# Copyright (c) The Rust Project Contributors, MIT or Apache License 2.0 (README.md here). Excerpts.",
+           "# (name!: a macro of its own, from core's, alloc's and std's macros.rs)"]
     core = Path(folder) / "core/src"
     for name, mark in (("keyword_docs.rs", r'#\[doc\(keyword = "([^"]+)"\)\]'), ("primitive_docs.rs", r'#\[rustc_doc_primitive = "([^"]+)"\]')):
         text = (core / name).read_text()
@@ -445,22 +446,68 @@ def rust(folder):
         for word, body in zip(parts[::2], parts[1::2]):
             if not re.fullmatch(r"\w+", word):
                 continue
-            md = "\n".join(ln[4:] if ln.startswith("/// ") else "" for ln in body.split("\n") if ln.startswith("///"))
-            links = dict(re.findall(r"^\[([^\]]+)\]: (\S+)", md, re.M))
-            md = re.sub(r"^\[[^\]]+\]: .*$", "", md, flags=re.M)
-            md = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", md)
-            md = re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\)", r"\1", md)
-            md = re.sub(r"\[([^\]]+)\](?!\()", lambda m: m.group(1) if m.group(1) in links or m.group(1).startswith("`") else m.group(0), md)
+            out.append(entry(word, "value" if name.startswith("keyword") else "type", "", word, lead(rust_words(body), 900)))
+    # (std's own println and panic last: a name twice is std's)
+    macros = {}
+    for source in ("core/src/macros/mod.rs", "alloc/src/macros.rs", "std/src/macros.rs", "std/src/thread/local.rs"):
+        macros.update(rust_macros((Path(folder) / source).read_text()))
+    return out + [macros[name] for name in sorted(macros)]
 
-            def example(m):
-                kept = [ln for ln in m.group(2).split("\n") if not re.match(r"\s*#($| )", ln)]
-                return "```rust\n" + "\n".join(kept).strip("\n") + "\n```"
 
-            md = re.sub(r"```([\w,]*)\n([\s\S]*?)\n```", example, md)
-            # (a paragraph of only a link to the module's page)
-            md = re.sub(r"^\*See also .*\*$", "", md, flags=re.M)
-            out.append(entry(word, "value" if name.startswith("keyword") else "type", "", word, lead(md, 900)))
-    return out
+def rust_words(comment):
+    """The Markdown of a run of `///` lines."""
+    md = "\n".join(ln[4:] if ln.startswith("/// ") else "" for ln in comment.split("\n") if ln.startswith("///"))
+    links = dict(re.findall(r"^\[([^\]]+)\]: (\S+)", md, re.M))
+    md = re.sub(r"^\[[^\]]+\]: .*$", "", md, flags=re.M)
+    md = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", md)
+    md = re.sub(r"\[([^\]]+)\]\((?!http)[^)]*\)", r"\1", md)
+    md = re.sub(r"\[([^\]]+)\](?!\()", lambda m: m.group(1) if m.group(1) in links or m.group(1).startswith("`") else m.group(0), md)
+
+    def example(m):
+        kept = [ln for ln in m.group(2).split("\n") if not re.match(r"\s*#($| )", ln)]
+        return "```rust\n" + "\n".join(kept).strip("\n") + "\n```"
+
+    md = re.sub(r"```([\w,]*)\n([\s\S]*?)\n```", example, md)
+    # (a paragraph of only a link to the module's page)
+    return re.sub(r"^\*See also .*\*$", "", md, flags=re.M)
+
+
+def rust_macros(text):
+    """{name: line} of a file's stable macros that are to be used: what each
+    takes (its arms' patterns, as rustdoc writes them) and its own words."""
+    found = {}
+    comment, attributes, open_brackets = [], [], 0
+    lines = text.split("\n")
+    for i, raw in enumerate(lines):
+        ln = raw.strip()
+        if ln.startswith("///"):
+            comment.append(ln)
+        elif open_brackets > 0 or ln.startswith("#["):
+            # (an attribute may take several lines)
+            attributes.append(ln)
+            open_brackets += len(re.findall(r"[(\[]", ln)) - len(re.findall(r"[)\]]", ln))
+        elif m := re.match(r"macro_rules! (\w+) \{", ln):
+            said = "\n".join(attributes)
+            if comment and "#[macro_export" in said and not re.search(r"#\[(unstable|deprecated|doc\(hidden)", said):
+                found[m.group(1)] = entry(m.group(1) + "!", "macro", "", rust_arms(m.group(1), lines[i + 1:]), lead(rust_words("\n".join(comment)), 900))
+            comment, attributes = [], []
+        elif not ln.startswith("//"):
+            comment, attributes = [], []
+    return found
+
+
+def rust_arms(name, lines):
+    """What a macro takes: the patterns of its arms, four at most, but for
+    those of its own use (@name)."""
+    arms, depth = [], 0
+    for ln in lines:
+        if depth == 0 and ln.strip().startswith("}"):
+            break
+        arm = re.match(r"\s*(\(.*\)|\[.*\]) => ", ln)
+        if depth == 0 and arm and "@" not in arm.group(1):
+            arms.append(arm.group(1))
+        depth += len(re.findall(r"[({\[]", ln)) - len(re.findall(r"[)}\]]", ln))
+    return "macro_rules! %s {\n%s\n}" % (name, "\n".join("    %s => { ... };" % a for a in arms[:4])) if arms else name + "!"
 
 
 # ---- .NET --------------------------------------------------------------------

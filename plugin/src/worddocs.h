@@ -12,7 +12,7 @@
 // The words come from the tables in assets/docs (tools/gen-docs.py makes
 // them, README.md there has the sources and licences): qml.tsv (Qt's own
 // documentation of the QML types), js.tsv (JavaScript's built-ins), rust.tsv
-// (Rust's keywords and primitive types), dotnet.tsv (.NET's types and their
+// (Rust's keywords, primitive types and standard macros), dotnet.tsv (.NET's types and their
 // members) and words.tsv (the keywords and
 // constants of the rest: C, C++, C#, Java, Python, Visual Basic, Nix, Lua, Go,
 // CMake, SQL and the shell). A table is read the first time a word asks for
@@ -37,7 +37,9 @@
 //     word), the variables ($?, IFS=) and what stands in a [ ] test;
 //   - in C# and Visual Basic, .NET's types, and their members by the type
 //     the text gives a variable;
-//   - in CMake, the command a word is given to (message's STATUS).
+//   - in CMake, the command a word is given to (message's STATUS);
+//   - in Rust, the parts of a macro_rules! (its marks too: `$x:expr`,
+//     `$( ),+`, `=>`), and the standard library's macros (println!).
 // A name the text declares itself (a variable called `map`) is not taken
 // for a built-in one.
 namespace criticality {
