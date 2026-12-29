@@ -172,7 +172,7 @@ Singleton {
                 end: ev.end,
                 location: ev.location,
                 repeat: "none",
-                remind: -1,
+                remind: [],
                 readOnly: true,
                 source: name,
                 colour: String(s.colour ?? "")

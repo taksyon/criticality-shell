@@ -1155,8 +1155,9 @@ entries and the entry form are on the right. Click a day to pick it,
 double-click it (or press N or Enter) for a new entry there, click an entry
 to change it; with the form open, a click on another day moves the entry
 there. An entry has a title, a time (`14:30`, `2pm`; none for all day), a
-repeat (once, daily, weekly, monthly, yearly) and a reminder (on time, 10
-minutes, an hour or a day ahead, or none). Arrows move the day, PgUp/PgDn
+repeat (once, daily, weekly, monthly, yearly) and reminders: on time, 10
+minutes, an hour and a day ahead, as many of the four keys lit as you want,
+or none. A new entry starts with those of the last one. Arrows move the day, PgUp/PgDn
 or the wheel the month, T comes back to today, Escape puts away the form
 (or the subscribed calendars) and leaves the window open: close it with
 your close-window key, its shortcut or `calendar close`. I turns the right
@@ -1177,9 +1178,9 @@ subscribed calendar's entries have none.
 
 A reminder is a desktop notification, so it pops up and stays in the event
 log. A click on it opens the calendar on that day, with the entry lit for
-a few seconds. An all-day entry's reminder counts from 09:00. One that fell due while
+a few seconds. An all-day entry's reminders count from 09:00. One that fell due while
 the machine was asleep or the shell down is sent when it's back, within
-twelve hours. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`,
+twelve hours; if several of one entry's did, it is told of once. Entries are kept in `$XDG_STATE_HOME/criticality/calendar.json`,
 and can be logged from a script:
 
 ```sh

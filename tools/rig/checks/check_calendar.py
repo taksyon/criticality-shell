@@ -4,8 +4,8 @@ rack, the launcher and its IPC target, on the day it is asked for from
 the dashboard's month, the bar clock's panel, the shift log and a
 reminder; it opens at calendar.size of the screen and then at the size
 you gave it; Escape backs out of its form and its subscribed calendars
-and never shuts it; an entry made in it is saved, with its notes and
-its files; turned off, it does not open. Its toggle and its Escape are in check_windows.py beside the
+and never shuts it; an entry made in it is saved, with its notes, its
+files and as many reminders as it was given; turned off, it does not open. Its toggle and its Escape are in check_windows.py beside the
 other windows', and how it follows you in check_desktop.py. The
 dashboard's month and the clock panel's are redone only by the day."""
 
@@ -351,6 +351,73 @@ def check_an_entry_added_is_saved(rig):
             rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
         except RigError:
             pass
+        _shut(rig)
+    _errors(rig, mark)
+
+
+def check_several_reminders_on_an_entry(rig):
+    """The form's reminder keys go on and off each by itself, and an entry
+    keeps all that are lit; one kept with a single number, as before, reads
+    as that one. Each reminder is sent as it falls due and once; of several
+    that fell due while nobody was there, one word for the occurrence; one
+    already gone as the entry was written says nothing while another is
+    still to come."""
+    _empty(rig)
+    rig.wait_probe("Agenda.loaded", True)
+    mark = rig.mark()
+    title = "Rig outage"
+    lit = lambda: rig.probe("Agenda.pane.remind")
+    try:
+        rig.probe("Agenda.show('2027-06-09')")
+        _up(rig)
+        rig.wait_probe(SEL, "2027-06-09")
+        rig.probe("Agenda.pane.lastRemind = [10]")
+        _keys(rig)
+        rig.key_until("n", lambda: rig.probe("Agenda.pane.editing") == "new", what="the form for a new entry")
+        rig.key("ctrl+a")
+        rig.type(title)
+        rig.settle(0.4)
+        win = _titled(rig)[0]["rect"]
+        for minutes, then in ((1440, [1440, 10]), (0, [1440, 10, 0]), (10, [1440, 0]), (0, [1440]), (60, [1440, 60])):
+            at = rig.wait_for(lambda: rig.spot("objectName", "remind-%d" % minutes, top="Agenda.pane"), 5, what="the key for %d" % minutes)
+            rig.click(round(win[0] + at[0]), round(win[1] + at[1]))
+            rig.wait_for(lambda: lit() == then or None, 5, what="%r lit, not %r" % (then, lit()))
+        assert rig.probe("root.find(Agenda.pane, 'objectName', 'remindSaid').text") == "REMIND  ·  1 day and 1 hour ahead"
+        rig.shot("calendar-reminders")
+        rig.probe("Agenda.pane.commit()")
+        rig.wait_for(lambda: [e["remind"] for e in (rig.read_state("calendar.json") or {}).get("entries", []) if e["title"] == title] == [[1440, 60]] or None, 10,
+                     what="both reminders in calendar.json")
+        # as an entry was kept before, and what is no reminder there is
+        assert rig.probe("[10, -1, 60, [60, 10, 60, 7, '0'], undefined, null, []].map(r => Agenda.clean({title: 'x', date: '2027-06-09', remind: r}).remind)") == [
+            [10], [], [60], [60, 10], [], [], []]
+        # what falls due: hours from the start (14:30 on the 9th), with the
+        # reminders, when it was written and when the last one was sent
+        said = """(function(remind, now, after, fired) {
+            const at = h => new Date(2027, 5, 9, 14, 30).getTime() + h * 3600000;
+            const e = Object.assign(Agenda.clean({title: 'x', date: '2027-06-09', time: '14:30', remind: remind}), {after: at(after), fired: fired === null ? 0 : at(fired)});
+            const f = Agenda.fallen(e, at(now));
+            return [f.say.map(s => (s.start - at(0)) / 3600000), f.fired === 0 ? null : Math.round((f.fired - at(0)) / 360000) / 10];
+        })(%s, %s, %s, %s)"""
+        ten = -0.2  # (ten minutes, to a tenth of an hour)
+        for what, ask, want in (
+                ("a day ahead", ([1440, 10], -24, -50, None), [[0], -24]),
+                ("between the two", ([1440, 10], -5, -50, -24), [[], -24]),
+                ("ten minutes ahead", ([1440, 10], -0.1, -50, -24), [[0], ten]),
+                ("sent already", ([1440, 10], -0.05, -50, -1 / 6), [[], ten]),
+                ("both missed", ([60, 10], 2, -50, None), [[0], ten]),
+                ("long missed", ([60, 10], 14, -50, None), [[], ten]),
+                ("written after the first", ([1440, 10], -5, -5, None), [[], -24]),
+                ("written after the only one", ([60], -0.5, -0.5, None), [[0], -1]),
+                ("written after it began", ([60, 10], 0.5, 0.4, None), [[], None]),
+                ("none", ([], 0, -50, None), [[], None])):
+            got = rig.probe(said % tuple(json.dumps(a) for a in ask))
+            assert got == want, "%s: %r, not %r" % (what, got, want)
+        # daily, at the moment today's starts and tomorrow's is a day off
+        got = rig.probe("""(function(at) { const e = Object.assign(Agenda.clean({title: 'x', date: '2027-06-01', time: '14:30', repeat: 'daily', remind: [1440, 0]}), {after: 1, fired: at - 86400000});
+            return Agenda.fallen(e, at).say.map(s => (s.start - at) / 3600000); })(new Date(2027, 5, 9, 14, 30).getTime())""")
+        assert got == [0, 24], got
+    finally:
+        rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
         _shut(rig)
     _errors(rig, mark)
 

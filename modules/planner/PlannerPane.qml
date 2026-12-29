@@ -54,9 +54,10 @@ Item {
     // the day the entry in the form is on
     property string formKey: ""
     property string repeat: "none"
-    property int remind: 10
+    // minutes ahead, any of Agenda.leads
+    property var remind: [10]
     // what a new entry starts with: what the last one was given
-    property int lastRemind: 10
+    property var lastRemind: [10]
     property string fault: ""
 
     // the right side turned to the subscribed calendars
@@ -144,8 +145,7 @@ Item {
         timeIn.start(String(f.time ?? ""));
         if (Agenda.repeats.some(r => r.key === f.repeat))
             repeat = f.repeat;
-        if (Agenda.leads.some(l => l.minutes === f.remind))
-            remind = f.remind;
+        remind = Agenda.cleanLeads(f.remind);
     }
 
     // an entry's notes and files, in place of the day's entries
@@ -295,9 +295,9 @@ Item {
         repeat = Agenda.repeats[(i + 1) % Agenda.repeats.length].key;
     }
 
-    function cycleRemind(): void {
-        const i = Agenda.leads.findIndex(l => l.minutes === remind);
-        remind = Agenda.leads[(i + 1) % Agenda.leads.length].minutes;
+    // a reminder more, or one less
+    function flipRemind(minutes: int): void {
+        remind = Agenda.cleanLeads(remind.includes(minutes) ? remind.filter(m => m !== minutes) : [...remind, minutes]);
     }
 
     function isoWeek(d: date): int {
@@ -748,7 +748,7 @@ Item {
                                 y: Tokens.s(25)
                                 width: parent.width - Tokens.s(14) - row.keyed
                                 elide: Text.ElideRight
-                                text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind >= 0 ? "  ·  REMIND " + Agenda.leadName(row.modelData.remind) : ""))
+                                text: (row.modelData.time ? Agenda.showTime(row.modelData.time) + (row.modelData.end && row.modelData.end !== row.modelData.time ? "–" + Agenda.showTime(row.modelData.end) : "") : "ALL DAY") + (row.modelData.readOnly ? "  ·  " + String(row.modelData.source ?? "").toUpperCase() + "  ·  READ-ONLY" : (row.modelData.repeat !== "none" ? "  ·  " + Agenda.repeatName(row.modelData.repeat) : "") + (row.modelData.remind.length > 0 ? "  ·  REMIND " + Agenda.leadsName(row.modelData.remind) : ""))
                                 label: true
                                 color: Colours.label
                                 font.pixelSize: Tokens.font.tiny
@@ -1327,26 +1327,46 @@ Item {
                         color: Colours.accent
                         font.pixelSize: Tokens.font.tiny
                     }
+                    Key {
+                        width: parent.width
+                        height: Tokens.s(36)
+                        text: Agenda.repeatName(root.repeat)
+                        led: true
+                        lit: root.repeat !== "none"
+                        lamp: Colours.ion
+                        onClicked: root.cycleRepeat()
+                    }
+                    // the reminders: a key each, any of them lit
+                    Txt {
+                        objectName: "remindSaid"
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: "REMIND  ·  " + Agenda.leadsName(root.remind)
+                        label: true
+                        color: root.remind.length > 0 ? Colours.hazard : Colours.engraving
+                        font.pixelSize: Tokens.font.tiny
+                    }
                     Row {
-                        spacing: Tokens.s(8)
+                        id: leadKeys
 
-                        Key {
-                            width: (fields.width - Tokens.s(8)) / 2
-                            height: Tokens.s(40)
-                            text: Agenda.repeatName(root.repeat)
-                            led: true
-                            lit: root.repeat !== "none"
-                            lamp: Colours.ion
-                            onClicked: root.cycleRepeat()
-                        }
-                        Key {
-                            width: (fields.width - Tokens.s(8)) / 2
-                            height: Tokens.s(40)
-                            text: root.remind < 0 ? "No reminder" : root.remind === 0 ? "Remind on time" : Agenda.leadName(root.remind) + " ahead"
-                            led: true
-                            lit: root.remind >= 0
-                            lamp: Colours.hazard
-                            onClicked: root.cycleRemind()
+                        spacing: Tokens.s(6)
+
+                        Repeater {
+                            model: Agenda.leads
+
+                            Key {
+                                required property var modelData
+
+                                objectName: "remind-" + modelData.minutes
+                                width: (fields.width - leadKeys.spacing * (Agenda.leads.length - 1)) / Agenda.leads.length
+                                height: Tokens.s(32)
+                                text: modelData.name
+                                fontSize: Tokens.font.tiny
+                                latch: true
+                                lit: root.remind.includes(modelData.minutes)
+                                lamp: Colours.hazard
+                                onClicked: root.flipRemind(modelData.minutes)
+                            }
                         }
                     }
                     Row {

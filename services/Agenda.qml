@@ -11,16 +11,19 @@ import qs.config
 // The shift calendar's entries, and their reminders.
 //
 // An entry is a title on a day, at a time or all day, once or repeating
-// (daily, weekly, monthly, yearly), with a reminder some while ahead of it
-// or none. They are kept in $XDG_STATE_HOME/criticality/calendar.json:
+// (daily, weekly, monthly, yearly), with reminders some while ahead of it,
+// as many of `leads` as are wanted, or none. They are kept in
+// $XDG_STATE_HOME/criticality/calendar.json:
 //
 //   { "entries": [ { "id": "…", "title": "Dentist", "date": "2026-12-18",
-//                    "time": "14:30", "repeat": "none", "remind": 10,
+//                    "time": "14:30", "repeat": "none", "remind": [1440, 10],
 //                    "notes": "bring the forms",
 //                    "files": [ "my7at0k3x/forms.pdf" ] } ] }
 //
-// `time` is "" for an all-day entry; `remind` is minutes ahead, -1 for no
-// reminder. An all-day entry's reminder counts from `allDayAt` (09:00).
+// `time` is "" for an all-day entry; `remind` is minutes ahead, the furthest
+// ahead first, [] for no reminder (a number, as it was before an entry could
+// have several, is read as the one). An all-day entry's reminders count from
+// `allDayAt` (09:00).
 // `notes` is plain text of any length, `files` what was put on the entry
 // (services/Enclosures.qml, copies in calendar-files beside the file):
 // both are the entry's, the same on each day a repeating one comes.
@@ -29,7 +32,8 @@ import qs.config
 // popup and stays in the event log; clicked, it opens the calendar on the
 // entry's day with the entry lit. One that fell due while the shell was
 // down or the machine asleep is sent when it's back, if that is within
-// twelve hours. Entries written for a time already gone don't remind.
+// twelve hours; of several of one entry's, the last to fall due. Entries
+// written for a time already gone don't remind.
 //
 // The full calendar is a window of its own (modules/planner), opened on a
 // day by show(day) and through its entry in ShellApps ("calendar").
@@ -99,11 +103,8 @@ Singleton {
             name: "Yearly"
         }
     ]
+    // how long ahead an entry can remind: any of them, together
     readonly property var leads: [
-        {
-            minutes: -1,
-            name: "Off"
-        },
         {
             minutes: 0,
             name: "On time"
@@ -182,8 +183,17 @@ Singleton {
         return Qt.formatTime(new Date(2000, 0, 1, Number(p[0]), Number(p[1])), Time.twentyFour ? "HH:mm" : "h:mm AP");
     }
 
-    function leadName(minutes: int): string {
-        return (leads.find(l => l.minutes === minutes) ?? leads[0]).name;
+    // an entry's reminders from what is kept of them, or asked for: those
+    // there are, once each, the furthest ahead first
+    function cleanLeads(kept: var): var {
+        const want = (Array.isArray(kept) ? kept : [kept]).filter(m => typeof m === "number");
+        return leads.map(l => l.minutes).filter(m => want.includes(m)).sort((a, b) => b - a);
+    }
+    // and in words: "none", "on time", "1 day and 10 min ahead"
+    function leadsName(list: var): string {
+        const ahead = list.filter(m => m > 0).map(m => leads.find(l => l.minutes === m).name);
+        const said = ahead.length > 1 ? ahead.slice(0, -1).join(", ") + " and " + ahead[ahead.length - 1] : ahead.join("");
+        return [said ? said + " ahead" : "", list.includes(0) ? "on time" : ""].filter(w => w !== "").join(", ") || "none";
     }
 
     function repeatName(k: string): string {
@@ -263,14 +273,13 @@ Singleton {
         if (!title || !validDay(date))
             return null;
         const time = parseTime(f.time);
-        const remind = Number(f.remind);
         return {
             id: String(f.id || ""),
             title: title,
             date: date,
             time: time ?? "",
             repeat: repeats.some(r => r.key === f.repeat) ? f.repeat : "none",
-            remind: leads.some(l => l.minutes === remind) ? remind : -1,
+            remind: cleanLeads(f.remind),
             notes: typeof f.notes === "string" ? f.notes : "",
             files: papers.clean(f.files),
             // reminders count for what starts after this, and after the
@@ -307,8 +316,8 @@ Singleton {
         }));
         if (!old || !e || !loaded)
             return false;
-        // moved, or reminded differently: its reminder starts over
-        if (e.date !== old.date || e.time !== old.time || e.remind !== old.remind || e.repeat !== old.repeat) {
+        // moved, or reminded differently: its reminders start over
+        if (e.date !== old.date || e.time !== old.time || e.remind.join() !== old.remind.join() || e.repeat !== old.repeat) {
             e.after = Date.now();
             e.fired = 0;
         }
@@ -387,35 +396,55 @@ Singleton {
         return d + (d === 1 ? " day" : " days");
     }
 
+    // What of an entry's reminders has fallen due by `now` and was not sent:
+    // `fired`, when the last of them was due, and `say`, the occurrences to
+    // tell of ({day, start}), each once however many of its reminders came
+    // due since (the machine was asleep).
+    function fallen(e: var, now: real): var {
+        const t = new Date(now);
+        const say = [];
+        let fired = e.fired;
+        for (let i = -1; i <= 1; i++) {
+            const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
+            if (!occurs(e, d))
+                continue;
+            const start = startOf(e, d).getTime();
+            if (start < e.after)
+                continue;
+            const dues = e.remind.map(m => start - m * 60000);
+            const due = Math.max(...dues.filter(at => at <= now && at > e.fired));
+            if (!isFinite(due))
+                continue;
+            fired = Math.max(fired, due);
+            // long gone, or gone before the entry was written with another
+            // still to come: marked, and nothing said
+            if (now - due <= 12 * 3600000 && !(due < e.after && dues.some(at => at > now)))
+                say.push({
+                    day: d,
+                    start: start
+                });
+        }
+        return {
+            fired: fired,
+            say: say
+        };
+    }
+
     // send what has fallen due
     function check(): void {
         if (!loaded || !Config.calendar.enabled || !Config.calendar.reminders)
             return;
         const now = Date.now();
-        const t = new Date(now);
         let changed = false;
         const next = entries.map(e => {
-            if (e.remind < 0)
-                return e;
-            let fired = e.fired;
-            for (let i = -1; i <= 1; i++) {
-                const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i);
-                if (!occurs(e, d))
-                    continue;
-                const start = startOf(e, d).getTime();
-                const due = start - e.remind * 60000;
-                if (due > now || due <= fired || start < e.after)
-                    continue;
-                fired = due;
-                // long gone: mark it, say nothing
-                if (now - due <= 12 * 3600000)
-                    announce(e, d, start, now);
-            }
-            if (fired === e.fired)
+            const was = fallen(e, now);
+            for (const o of was.say)
+                announce(e, o.day, o.start, now);
+            if (was.fired === e.fired)
                 return e;
             changed = true;
             return Object.assign({}, e, {
-                fired: fired
+                fired: was.fired
             });
         });
         if (changed) {
@@ -490,7 +519,7 @@ Singleton {
         interval: 30000
         repeat: true
         triggeredOnStart: true
-        running: root.loaded && Config.calendar.enabled && Config.calendar.reminders && root.entries.some(e => e.remind >= 0)
+        running: root.loaded && Config.calendar.enabled && Config.calendar.reminders && root.entries.some(e => e.remind.length > 0)
         onTriggered: root.check()
     }
 
