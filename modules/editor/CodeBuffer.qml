@@ -296,6 +296,10 @@ Item {
             return p.x - r.x <= charWidth * 1.5 ? pos : -1;
         return r.x - p.x <= charWidth * 1.5 ? pos - 1 : -1;
     }
+    // what the resting pointer was about to ask is not asked: a key did
+    function pointerSpent(): void {
+        dwell.stop();
+    }
     // the faults whose squiggle is under a position (their places in
     // `faults`, the worst first): the range as CodeMarks draws it, an empty
     // one on the character there, or on the last of the line

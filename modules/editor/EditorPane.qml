@@ -1343,6 +1343,9 @@ FocusScope {
             hoverBuffer.cardFault = -1;
         // (a card on its way out for the place left doesn't take this one)
         hoverAway.stop();
+        // (nor does a pointer that came to rest just before the key)
+        if (keyed)
+            b.pointerSpent();
         hoverBuffer = b;
         hoverPos = pos;
         hoverKeyed = keyed;

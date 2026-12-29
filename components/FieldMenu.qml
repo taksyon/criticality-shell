@@ -153,6 +153,8 @@ MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.RightButton
     enabled: field.enabled
+    // (a MouseArea always sets a cursor: the text's, not an arrow)
+    cursorShape: enabled ? Qt.IBeamCursor : undefined
     onClicked: mouse => open(mouse.x, mouse.y)
     Keys.onPressed: event => event.accepted = root.keyed(event)
 

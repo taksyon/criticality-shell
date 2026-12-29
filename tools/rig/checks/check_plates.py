@@ -178,6 +178,7 @@ NOT_PLATE_OBJECTS = {
     ("Item", "Flipped {"): "the tool edge's flipped twins of the plates' parts, for the input mask",
     ("Item", "visible: win.barLifted"): "the carried bar's cover",
     ("Item", "barLanding"): "the carried bar's landing strips",
+    ("Item", "menuHitbox"): "a text field's menu, for the input mask",
     ("Loader", "barGhost"): "the carried bar",
     ("Instantiator", "grips"): "the edge grips of the plates that can be sized, hung on their plates",
     ("Instantiator", "movers"): "what the plates that can be moved are taken hold of by, hung on their plates",
