@@ -100,6 +100,36 @@ def check_menu_row_takes_and_gives_the_keys_back(rig):
         rig.ipc("editor", "close")
 
 
+def check_the_tree_folds_away(rig):
+    """The key at the end of the side's tabs puts the file tree away and
+    the code has its room; one at the head of the file tabs brings it
+    back, and is there only then."""
+    mark = rig.mark()
+    with open(os.path.join(rig.home, "fold.txt"), "w") as f:
+        f.write("one line\n")
+    _open(rig)
+    try:
+        rig.ipc("editor", "open", os.path.join(rig.home, "fold.txt"))
+        rig.wait_probe("%s.buffer !== null" % PANE, True, 5)
+        rig.settle(0.5)
+        wide = lambda: rig.probe("%s.buffer.edit.mapToItem(null, 0, 0).x" % PANE)
+        assert rig.probe(PANE + ".treeShown") is True
+        x = wide()
+        assert rig.spot("objectName", "editorSideOut", top=PANE) is None, "a key to bring out a tree that is out"
+        rig.shot("editor-side-out")
+        rig.click(*_at(rig, "editorSideFold"))
+        rig.wait_probe(PANE + ".treeShown", False, 3)
+        rig.wait_for(lambda: wide() < x - 100 or None, 3, what="the code to take the tree's room")
+        rig.settle(0.4)
+        rig.shot("editor-side-folded")
+        rig.click(*_at(rig, "editorSideOut"))
+        rig.wait_probe(PANE + ".treeShown", True, 3)
+        rig.wait_for(lambda: abs(wide() - x) < 1 or None, 3, what="the code back in its place")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.ipc("editor", "close")
+
+
 # ---- the code's face ---------------------------------------------------------
 
 BUF = "Procedures.pane.buffer"

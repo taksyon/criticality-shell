@@ -5339,7 +5339,7 @@ few below that work from anywhere.
 | Ctrl+N / Ctrl+O | A new file (named in the tree's current folder) / the keys to the tree |
 | Ctrl+W | Close the tab (asks first when it has unsaved edits: SAVE, CANCEL, or hold DISCARD) |
 | Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDn / Ctrl+PgUp | The next / previous tab |
-| Ctrl+B | The tree out or away |
+| Ctrl+B | The left column (the tree, the search, git) out or away; the key at the right of its tabs folds it too, and one at the start of the files' tabs brings it back |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Everything in the editor larger / smaller / back to 100%: the code, the tree, the tabs, the strips, the vty, the menus and the tips. It is the [zoom every app window has](#windows-of-the-apps), the same on the bench and in the assistant's window, and is kept over a restart; `editor.fontSize` sizes the code alone and is not changed |
 | Ctrl+F / Ctrl+H | Find / replace (a selection fills it in); Aa, `.*` and `\b` for case, regular expressions and whole words |
 | F3 / Shift+F3, Enter / Shift+Enter in the find field | The next / previous match |
@@ -5419,8 +5419,9 @@ leaving out `.git` and `node_modules`. Either way a long line is cut
 to its first few hundred characters before it reaches the window. At most 2,000 lines are shown (the
 count then ends in +), and a regular expression that cannot be read says
 what is wrong with it where the count is. Ctrl+Shift+E or Ctrl+O brings
-the tree back; Ctrl+B puts the column away and brings it out again as it
-was.
+the tree back; Ctrl+B, or the key at the right of the column's tabs, puts
+the column away, and Ctrl+B or the key that then stands before the files'
+tabs brings it out again as it was.
 
 **Git.** Ctrl+Shift+G (or Git in the VIEW menu, or its tab) turns the left
 column to the repository the project folder is in: the branch, how many

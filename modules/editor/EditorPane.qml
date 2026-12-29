@@ -2870,6 +2870,7 @@ FocusScope {
                         }
                     ]
                     onPicked: key => pane.showSide(key)
+                    onFolded: pane.toggleTree()
                 }
                 FileTree {
                     id: tree
@@ -2993,10 +2994,21 @@ FocusScope {
             width: body.narrow ? parent.width - x : parent.width
             height: parent.height
 
+            // the left column folded away stands here: its key out again
+            SideCell {
+                id: sideKey
+
+                objectName: "editorSideOut"
+                visible: !pane.treeShown
+                glyph: "left_panel_open"
+                tip: "The file tree, the search and git, out again (Ctrl+B)"
+                onClicked: pane.toggleTree()
+            }
             TabStrip {
                 id: tabs
 
-                width: parent.width
+                x: sideKey.visible ? sideKey.width + Tokens.t(6) : 0
+                width: parent.width - x
                 height: implicitHeight
                 buffers: pane.tabList
                 current: pane.tabShown
