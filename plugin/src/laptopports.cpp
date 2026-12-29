@@ -472,7 +472,7 @@ QString LaptopPorts::dump() const
             out << QStringLiteral("  %1 = %2 | %3:%4 %5:%6 | %7%8").arg(p.address, p.path, p.vendor, p.device, p.subVendor, p.subDevice, p.dock ? QStringLiteral("on a dock") : p.onBoard ? QStringLiteral("on the board") : QStringLiteral("a card"), p.name.isEmpty() ? QString() : QStringLiteral(" | ") + p.name);
         out << QString() << QStringLiteral("keyboards to be counted on: %1, pointers: %2").arg(r.scan.keyboards.size()).arg(r.scan.pointers.size());
         for (auto it = r.scan.needs.cbegin(); it != r.scan.needs.cend(); ++it)
-            out << QStringLiteral("  %1:%2%3%4%5%6%7%8").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(), it->drive ? QStringLiteral(" drive") : QString(),
+            out << QStringLiteral("  %1:%2%3%4%5%6%7%8").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(), it->drive ? QStringLiteral(" drive") : it->printer ? QStringLiteral(" printer") : QString(),
                                                               it->link ? QStringLiteral(" network") : QString(), it->input && !it->keyboard && !it->pointer ? QStringLiteral(" input") : QString(), it->radio ? QStringLiteral(" bluetooth") : QString(),
                                                               !it->busy.isEmpty() ? QStringLiteral(", must stay in: ") + it->busy : it->known ? QStringLiteral(" known") : QStringLiteral(" not known through and through"));
         for (const Net &n : r.scan.nets)

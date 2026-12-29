@@ -2217,6 +2217,10 @@ shows the whole for a last look, and only SAVE writes it: cancel at any step
 and the layout is as it was. Later RECALIBRATE starts from what you have, so
 it can add one port or do all of them again.
 
+On a machine with no battery it asks first whether it is a laptop, and to
+leave everything plugged in: a desktop can be called a laptop by its firmware,
+or drawn as one by hand. Pick TOWER or SMALL BOX over the map then.
+
 - A mouse or keyboard dongle shows only the USB 2 half of a port, and a USB 3
   drive in a USB-C port often only the other. Either is enough to place it,
   but devices of the other sort may not show there until one has been tried
@@ -2276,40 +2280,43 @@ so any can be gone back to:
    puts it right.
 2. *Its ports.* Pick a kind and press where each is on the part. DRAW THE
    NAMED ONES puts in the network, sound and screen sockets the kernel lists.
-3. *What is plugged in.* For each thing, press the port it is in. UNPLUG IT
-   AND SEE is offered only for what is known through and through and does no
-   harm by going: a stick with nothing of it mounted, a sound or video device,
-   headphones, a network adapter or cable that no network uses. For all else
-   it says why the thing stays in, and you follow its cable or press LATER.
-   That is so for a screen; a drive that is mounted, holds swap or is part of
-   a volume in use; an SD card; a cable or adapter that a network is on, by
-   way of a bridge, a bond or a VLAN too; a keyboard or a mouse, a second one
-   too (a receiver or a security key counts as one, and so does a Bluetooth
-   adapter, whose keyboard may be asleep); a USB-C port that may power the
-   machine or whose other end is not known to be plain USB; a hub, unless it
-   is in such a port, as a screen's or a dock's cable looks like one; and
-   whatever the kernel has no name for. It looks once more as you press the
-   key, and takes it back, with a sound, if the drive is mounted before you
-   have pulled it. What it cannot see is a program that writes to a stick with
-   nothing mounted (an image being copied onto it). Two screens of one model
-   are told apart by their connector, and the one asked about has the
+3. *What is plugged in.* For each thing, press the port it is in. UNPLUG IT AND
+   SEE is offered only for what is known through and through and does no harm
+   by going: a stick with nothing of it mounted, a sound or video device,
+   headphones, a printer, a network adapter or cable that no network uses. For
+   all else it says why the thing stays in, and you follow its cable or press
+   LATER. That is so for a screen; a drive that is mounted (in a container
+   too), holds swap, is part of a volume or a loop device in use, or is being
+   read or written that moment; an SD card; a cable or adapter that a network
+   is on, by way of a bridge, a bond or a VLAN too; a keyboard or a mouse, a
+   second one too (a receiver or a security key counts as one, and so does a
+   Bluetooth adapter, whose keyboard may be asleep); a USB-C port that may
+   power the machine or whose other end is not known to be plain USB; a hub,
+   unless it is in such a port and every screen is known to hang on another
+   cable; and whatever the kernel has no name for. So touch nothing before you
+   press the key: it looks once more then, and every second until the thing is
+   out, and takes it back, with a sound, if it has come to be needed. What it
+   cannot see for sure is a program that has a stick to itself with nothing
+   mounted (an image being copied onto it, a virtual machine). Two screens of
+   one model are told apart by their connector, and the one asked about has the
    connector's name at its top. The last port of a kind on a card is worked
    out. IT IS INSIDE THE MACHINE is for lights and pumps on the board's own
-   sockets; what is soldered on is taken for that unasked, and IT HAS A PORT
-   in the list takes it back.
+   sockets; what is soldered on is taken for that unasked, and IT HAS A PORT in
+   the list takes it back.
 4. *The empty ports.* START, go behind the machine, and put a stick into each
-   port by its number. One sound says it was found and the next is due,
-   another that it was wrong or done before, a third (every 20 seconds) that
-   it is still waiting; the keys play them first. The screen shows the last
-   thing heard in large letters, and stays on and unlocked until nothing has
-   been heard for ten minutes (it listens on after that, without the
-   reminder). What step 3 has no port for is named here first, as its port is
-   among the numbers: tell it, or press that port to leave it out. While it
-   listens no drive is mounted by itself (`drives.automount`), as the stick is
-   to be pulled out again. Two things at once are not guessed at: it asks for
-   what you just put in to be taken out. In and out of one port twice within
-   five seconds leaves out the next. Back at the screen, what was heard is
-   beside the numbers: drag it to the right port if one was passed over.
+   port by its number. One sound says it was found and the next is due, another
+   that it was wrong or done before, a third (every 20 seconds) that it is
+   still waiting; the keys play them first. The screen shows the last thing
+   heard in large letters, and stays on and unlocked until nothing has been
+   heard for ten minutes (it listens on after that, without the reminder). Take
+   a spare stick with nothing on it that you need, not the dongle of your
+   keyboard or mouse. What step 3 has no port for is named here first, as its
+   port is among the numbers: tell it, or press that port to leave it out.
+   During this step no drive is mounted by itself (`drives.automount`), as the
+   stick is to be pulled out again. Two things at once are not guessed at: it
+   asks for what you just put in to be taken out. In and out of one port twice
+   within five seconds leaves out the next. Back at the screen, what was heard
+   is beside the numbers: drag it to the right port if one was passed over.
 5. *Save.* Ports the kernel has and nobody drew are most often sockets inside
    the case: LEAVE THEM OFF THE MAP hides those with nothing in them. Only
    SAVE writes the layout. Cancelled or cut off before, what you did is kept
@@ -2320,12 +2327,13 @@ draft is under `drafts/` there); a layout an older shell made for the machine
 is taken over and never written to. EXPORT LAYOUT by a part under the map, or
 `crit-shell ipc call ports exportPart <part> <path>`, writes that part for
 others who have the same board, card or model; a layout from somebody else
-goes into `ports/modules/`. Besides what a laptop is read on, a desktop is
-read again when something is mounted or unmounted and when swap changes, by
-the kernel's own word, while the window is open. `ports dump` says of each USB
-device what it is needed for; hardware addresses in the names of network
-adapters are cut off, and your home folder is `~`. Check:
-`check_ports_desktop.py`.
+goes into `ports/modules/`. Besides what a laptop is read on, a desktop is read
+again when something is mounted or unmounted and when swap changes, by the
+kernel's own word, while the window is open, and once a second while something
+is wanted out. `ports dump` says of each USB device what it is needed for;
+hardware addresses in the names of network adapters are cut off, and your home
+folder is `~`. Check: `check_ports_desktop.py`, and `check_ports_unplug.py` for
+what must stay in.
 
 ### Parameter display: the system monitor
 
@@ -7823,7 +7831,8 @@ themselves after 3 s. They start again when it is opened.
 
 `drives.automount` mounts what's on a drive as it comes in (an encrypted
 one waits for its passphrase), and `drives.openOnMount` opens it. Not while
-a desktop's port calibration listens for the stick you carry round.
+a desktop's port calibration is at the empty ports, for the stick you carry
+round.
 
 ```bash
 crit-shell ipc call drives list         # drives and volumes, mounted where

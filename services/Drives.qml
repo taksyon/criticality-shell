@@ -200,9 +200,10 @@ Singleton {
         if (!Config.drives.automount)
             return;
         // the stick somebody carries from port to port behind the machine is
-        // to be pulled out again at each (Ports.deskWizard)
-        if (Hardware.open && Ports.deskWizard.listening !== "") {
-            Logger.info("drives", "not mounted by itself: a calibration of the ports is listening");
+        // to be pulled out again at each (Ports.deskWizard); at the last one
+        // too, which it no longer listens at once it is heard
+        if (Hardware.open && Ports.deskWizard.step === "empty") {
+            Logger.info("drives", "not mounted by itself: the ports are being gone round with it");
             return;
         }
         for (const v of d.volumes)

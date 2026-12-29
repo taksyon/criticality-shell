@@ -52,7 +52,7 @@ Item {
     }
 
     readonly property var titles: ({
-            start: "Unplug everything",
+            start: Ports.map.battery ? "Unplug everything" : "Is this a laptop?",
             plug: "Plug a device into any port you haven't done yet",
             settle: "Something came in: one moment",
             several: "More than one device came in",
@@ -137,6 +137,10 @@ Item {
                             const what = f.name + (f.speed ? ", " + f.speed : "");
                             switch (root.step) {
                             case "start":
+                                // (a desktop's case can be called a laptop's,
+                                // by its firmware or by hand)
+                                if (!Ports.map.battery)
+                                    return "Leave everything plugged in for now: no battery can be seen, so without its cables this machine would go off, or lose its screen, keyboard and mouse. If it is no laptop, press Cancel and pick Tower or Small box over the map. If it is one, leave its charger in, take out the rest and go on.";
                                 return w.stillPlugged.length > 0 ? "Take out every cable and device, the charger and headphones too. Still plugged in: " + w.stillPlugged.join(", ") + ". If one of these is built into the laptop, go on: it will be taken as part of it." : "Nothing is plugged in any more. Go on.";
                             case "plug":
                                 return w.stuck ? "Nothing has come in for a while. Try another device from the list, or another cable: one made only for charging carries no data. A port that nothing shows up on can be placed by hand." : "Take them in any order. Nothing is saved until the end.";

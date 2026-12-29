@@ -139,6 +139,7 @@ struct Need {
     bool radio = false; // Bluetooth: what sleeps at its other end isn't seen
     bool drive = false;
     bool link = false; // a network that is up comes in by it
+    bool printer = false;
     QString busy;      // it must stay in, whatever else there is: why, in words
     // Every part of it (its USB interfaces) is something the kernel names and
     // that can go without harm, but for what is said above. What isn't said

@@ -189,6 +189,8 @@ private:
         bool screen = false;
         QString connector; // of a screen: "DP-2"
         QString link;      // the network interface, of a cable of it
+        QString typec;     // the USB-C connector it is in, also one that was
+                           // said to be inside the machine (not in `ids` then)
         QStringList devs;
 
         // the USB device by that name is this, or is on it
@@ -226,6 +228,9 @@ private:
     QString mustStay(const Thing &t) const;
     QString needed(const Thing &t) const;
     QString unsure(const Thing &t) const;
+    // whether every screen that is on is known to be on a cable that isn't
+    // USB-C (none at all to be seen is not that)
+    bool screensTold() const;
     // the one being unplugged, as it is now
     Thing traced() const;
     bool takes(const Drawn &d, const portmap::SavedPort &ids) const;
@@ -253,13 +258,17 @@ private:
     QString m_asked;
     QString m_tracing;
     portmap::SavedPort m_traced;
+    QTimer m_watch;      // reads the machine again while it is wanted out
+    qint64 m_doubt = -1; // since when it can't be told of it that it may go
 
     QString m_listening;
     QList<int> m_order; // the numbered ports, as they were at listen()
     int m_at = 0;       // whose turn it is, in m_order
     QVariantMap m_said;
     QSet<QString> m_base; // what is on and accounted for
-    QSet<QString> m_inside; // what is inside the machine and was on at listen()
+    // what was on at listen() and is no plug when it comes anew: what is
+    // inside the machine, and what is needed and has no port told
+    QSet<QString> m_inside;
     int m_last = 0;       // the port linked last, and its ids
     QSet<QString> m_lastIds;
     bool m_lastOut = false;

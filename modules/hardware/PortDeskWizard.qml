@@ -84,7 +84,7 @@ Item {
             resume: "Go on where you left off?",
             shape: "Put the parts where they are on your machine",
             draw: "Draw the ports",
-            occupied: thing ? `Which port is “${thing.name}” in?` : untold.length > 0 ? "The rest can wait" : "Everything that is plugged in has its port",
+            occupied: wizard.tracing === "gone" ? "Which port did it come out of?" : thing ? `Which port is “${thing.name}” in?` : untold.length > 0 ? "The rest can wait" : "Everything that is plugged in has its port",
             empty: "Now the empty ports, from behind the machine",
             review: "Look it over"
         })
@@ -475,7 +475,7 @@ Item {
                                 return "It is back. Press the port it is in on the drawing.";
                             if (!t)
                                 return root.untold.length > 0 ? `${root.untold.length} left for later: they are in the list below, and can be told their ports another day.` : "Go on to the empty ports.";
-                            return "Press the port on the drawing. " + (t.traces ? "If you don't know, unplug it and see which port it was." + (t.warn ? " " + t.warn : "") : t.screen ? (root.askedScreen ? `It is the screen with “${t.connector}” at its top now. ` : "") + "A screen is never to be unplugged for this: follow its cable." : `Leave it plugged in, as ${t.why}: follow its cable, or look at your photo.`);
+                            return "Press the port on the drawing. " + (t.traces ? "If you don't know, press UNPLUG IT AND SEE before you touch it: it looks once more whether it may come out." + (t.warn ? " " + t.warn : "") : t.screen ? (root.askedScreen ? `It is the screen with “${t.connector}” at its top now. ` : "") + "A screen is never to be unplugged for this: follow its cable." : `Leave it plugged in, as ${t.why}: follow its cable, or look at your photo.`);
                         }
                     }
                     Flow {
@@ -524,7 +524,7 @@ Item {
                     }
                     Said {
                         visible: root.step === "empty" && !root.away
-                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a dongle or a USB stick, and headphones and a spare network cable if those ports are in the round. All that is plugged in now stays in. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
+                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a spare USB stick with nothing on it that you need, or a spare dongle, and headphones and a spare network cable if those ports are in the round. All that is plugged in now stays in, so not the dongle of your keyboard or mouse. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
                     }
                     Said {
                         visible: root.step === "empty" && !root.away && root.wizard.sequence.length > 0

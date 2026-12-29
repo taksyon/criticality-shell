@@ -29,7 +29,7 @@ KEYS = "10000 0 0 0 0 0 1000000 0 0 fffffffffffffffe"
 INPUTS = {"keyboard": (KEYS, "0"), "mouse": ("ff0000 0 0 0 0", "103"), "volume": ("e000000000000 0", "0")}
 # a USB interface's class, subclass and protocol
 FACES = {"hub": "09 00 00", "hid": "03 00 00", "storage": "08 06 50", "sound": "01 01 00", "video": "0e 01 00",
-         "bluetooth": "e0 01 01", "net": "ff ff 00", "own": "ff 00 00", "boot": "03 01 01"}
+         "bluetooth": "e0 01 01", "net": "ff ff 00", "own": "ff 00 00", "boot": "03 01 01", "printer": "07 01 02"}
 
 
 class Desk(Machine):
@@ -1118,7 +1118,10 @@ def check_no_automount_in_the_round(rig):
         assert _at(rig, "listening") == "waiting"
         assert arrives(2) is False
         _w(rig, "stop()")
-        assert arrives(3) is True
+        # (heard at the last port, it is still in: UDisks can be slower)
+        assert arrives(3) is False
+        _w(rig, "go('review')")
+        assert arrives(4) is True
     finally:
         _back(rig)
         rig.write_config({"drives": {"automount": False}})

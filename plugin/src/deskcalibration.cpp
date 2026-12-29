@@ -17,6 +17,9 @@ constexpr int DraftAfterMs = 400;
 constexpr qint64 ReplugMs = 5000;
 // then nobody is coming back to it
 constexpr int MostReminders = 30;
+// Something is wanted out: is it still so that it may go? The kernel says
+// nothing of a route or of a file system that is on in another place.
+constexpr int WatchMs = 1000;
 
 const QStringList &deskSteps()
 {
@@ -32,6 +35,12 @@ DeskCalibration::DeskCalibration(QObject *parent)
     m_settle.setSingleShot(true);
     m_keep.setSingleShot(true);
     m_keep.setInterval(DraftAfterMs);
+    m_watch.setSingleShot(true);
+    m_watch.setInterval(WatchMs);
+    connect(&m_watch, &QTimer::timeout, this, [this] {
+        if (m_ports && m_tracing == QLatin1String("out"))
+            m_ports->rescan();
+    });
     connect(&m_settle, &QTimer::timeout, this, &DeskCalibration::settled);
     connect(&m_keep, &QTimer::timeout, this, &DeskCalibration::keepDraft);
     connect(&m_remind, &QTimer::timeout, this, [this] {
@@ -769,10 +778,10 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
     };
     // (a screen on a USB-C port, with a hub in it or without)
     const auto screenOver = [&](Thing &t) {
-        const TypeC *c = s.typec(t.ids.typec);
+        const TypeC *c = s.typec(t.typec);
         t.screen = c && c->display;
         for (const Video &v : s.videos) {
-            if (v.on && v.typec == t.ids.typec) {
+            if (c && v.on && v.typec == t.typec) {
                 t.screen = true;
                 t.connector = v.name;
             }
@@ -787,11 +796,16 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
             t.hub = h.holdsHub;
             t.devs << h.dev;
             const Half *peer = s.half(h.peer);
-            // Where the firmware pairs no halves, a hub's other one may be any
-            // hub's on the other side: what is needed behind that counts too.
-            if (!peer && h.holdsHub) {
+            // Where the firmware pairs no halves, or pairs this one with a port
+            // that has no hub in it, a hub's other one may be any such hub's on
+            // the other side: what is needed behind that counts too.
+            const auto alone = [&](const Half &one) {
+                const Half *other = s.half(one.peer);
+                return !other || !other->holdsHub;
+            };
+            if (h.holdsHub && alone(h)) {
                 for (const Half &o : s.halves) {
-                    if (o.side != side && o.holdsHub && o.peer.isEmpty() && o.hub.isEmpty() && !insideHub(o, m_desk.internal))
+                    if (o.side != side && o.holdsHub && alone(o) && !insideHub(o, m_desk.internal))
                         t.devs << o.dev;
                 }
             }
@@ -806,17 +820,17 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
                 (side == 2 ? t.ids.usb3 : t.ids.usb2) = peer->id;
                 t.devs << peer->dev;
             }
-            if (left.contains(h.typec)) {
-                t.ids.typec = h.typec;
-                screenOver(t);
-            }
+            t.typec = h.typec.isEmpty() && peer ? peer->typec : h.typec;
+            if (left.contains(t.typec))
+                t.ids.typec = t.typec;
+            screenOver(t);
             add(t);
         }
     }
     for (const TypeC &c : s.typecs) {
         if (left.contains(c.id)) {
             Thing t;
-            t.ids.typec = c.id;
+            t.ids.typec = t.typec = c.id;
             screenOver(t);
             add(t);
         }
@@ -878,7 +892,7 @@ QString DeskCalibration::needed(const Thing &t) const
             return it->busy;
     }
     // (a small machine can have its power that way)
-    if (const TypeC *c = s.typec(t.ids.typec); c && c->charging)
+    if (const TypeC *c = s.typec(t.typec); c && c->charging)
         return QStringLiteral("the machine may have its power from it");
     for (const Net &n : s.nets) {
         if (n.id == t.ids.net && !n.busy.isEmpty())
@@ -904,6 +918,17 @@ QString DeskCalibration::needed(const Thing &t) const
     return {};
 }
 
+bool DeskCalibration::screensTold() const
+{
+    bool any = false;
+    for (const Video &v : m_ports->scan().videos) {
+        if (v.on && v.shape == QLatin1String("displayport") && v.typec.isEmpty())
+            return false;
+        any = any || v.on;
+    }
+    return any;
+}
+
 QString DeskCalibration::unsure(const Thing &t) const
 {
     const Scan &s = m_ports->scan();
@@ -911,17 +936,19 @@ QString DeskCalibration::unsure(const Thing &t) const
     const QString nobody = QStringLiteral("what hangs on it can't be told");
     // what is in a USB-C port and is known to be USB and no more
     const auto plain = [&](const TypeC &c) { return c.plain && std::none_of(s.docks.begin(), s.docks.end(), [&](const Dock &d) { return d.typec == c.id; }); };
-    if (!t.ids.typec.isEmpty()) {
-        const TypeC *c = s.typec(t.ids.typec);
-        if (!c || !plain(*c) || t.devs.isEmpty())
-            return nobody;
-    }
+    const TypeC *in = s.typec(t.typec);
+    if (!t.typec.isEmpty() && (!in || t.devs.isEmpty() || (in->partner && !plain(*in))))
+        return nobody;
     if (!t.devs.isEmpty()) {
         // One cable can be several things here: the kernel doesn't always
         // say which USB port a USB-C connector or a dock's cable is on.
+        bool loose = false;
         for (const TypeC &c : s.typecs) {
-            if (c.partner && c.id != t.ids.typec && !plain(c) && std::none_of(s.halves.begin(), s.halves.end(), [&](const Half &h) { return h.typec == c.id; }))
+            if (!c.partner || c.id == t.typec || std::any_of(s.halves.begin(), s.halves.end(), [&](const Half &h) { return h.typec == c.id; }))
+                continue;
+            if (!plain(c))
                 return cable;
+            loose = true;
         }
         if (std::any_of(s.docks.begin(), s.docks.end(), [](const Dock &d) { return d.typec.isEmpty(); })
             || (s.docks.isEmpty() && std::any_of(s.halves.begin(), s.halves.end(), [](const Half &h) { return h.dock; })))
@@ -935,8 +962,14 @@ QString DeskCalibration::unsure(const Thing &t) const
                 return nobody;
         }
         // (a hub is what a screen's or a dock's cable shows as, where no
-        // USB-C connector is told of at all)
-        if (t.hub && t.ids.typec.isEmpty())
+        // USB-C connector is told of at all, or none that knows of a partner)
+        if (t.hub && !(in && in->partner))
+            return cable;
+        // Many a USB-C controller can't say what else its partner does: with
+        // no mode to its name it may be the screen all the same, by its hub or
+        // its sound. A lone drive is none.
+        const bool drive = !t.hub && std::all_of(t.devs.begin(), t.devs.end(), [&](const QString &dev) { return s.needs.value(dev).drive; });
+        if ((!t.typec.isEmpty() || loose) && !drive && !screensTold())
             return cable;
         return {};
     }
@@ -961,14 +994,15 @@ DeskCalibration::Thing DeskCalibration::traced() const
 
 DeskCalibration::Thing DeskCalibration::asked() const
 {
+    // (one that is being looked for is asked about until it is told, also
+    // while it is out: never the next in the list, under words meant for it)
+    if (!m_tracing.isEmpty())
+        return traced();
     const QList<Thing> all = allThings();
     for (const Thing &t : all) {
         if (!m_asked.isEmpty() && t.key == m_asked)
             return t;
     }
-    // (the one that is being looked for is out, and still asked about)
-    if (m_tracing == QLatin1String("gone"))
-        return {};
     for (const Thing &t : all) {
         if (!holder(t.ids) && !m_later.contains(t.key))
             return t;
@@ -989,10 +1023,11 @@ QVariantList DeskCalibration::things() const
     for (const Thing &t : allThings()) {
         const Drawn *d = holder(t.ids);
         const QString why = mustStay(t);
-        bool link = !t.link.isEmpty(), drive = false;
+        bool link = !t.link.isEmpty(), drive = false, printer = false;
         for (auto it = m_ports->scan().needs.cbegin(); it != m_ports->scan().needs.cend(); ++it) {
             link = link || (it->link && t.holds(it.key()));
             drive = drive || (it->drive && t.holds(it.key()));
+            printer = printer || (it->printer && t.holds(it.key()));
         }
         // (it is in one of the ports that are taken for empty ones)
         const bool among = !d && std::any_of(m_drawn.begin(), m_drawn.end(), [&](const Drawn &o) { return numberable(o) && !o.passed && takes(o, t.ids); });
@@ -1009,7 +1044,7 @@ QVariantList DeskCalibration::things() const
                            {QStringLiteral("among"), among},
                            // (who writes to a drive past its file systems is
                            // not to be seen without root)
-                           {QStringLiteral("warn"), link ? QStringLiteral("A network goes with it until it is back in.") : drive ? QStringLiteral("Not while something is being copied onto it.") : QString()}};
+                           {QStringLiteral("warn"), link ? QStringLiteral("A network goes with it until it is back in.") : drive ? QStringLiteral("Not while something is being copied onto it.") : printer ? QStringLiteral("Not while it is printing.") : QString()}};
     }
     return out;
 }
@@ -1128,6 +1163,7 @@ void DeskCalibration::trace()
     m_traced = t.ids;
     // (not by what was read some time ago: heardScan goes on from here)
     m_tracing = QStringLiteral("looking");
+    m_doubt = -1;
     m_error.clear();
     m_ports->rescan();
     Q_EMIT changed();
@@ -1200,6 +1236,14 @@ void DeskCalibration::listen()
     for (const QString &id : now) {
         if (m_desk.hidden.contains(id))
             m_inside << id;
+    }
+    // Nor is a keyboard or a drive in use that starts anew one: with no port
+    // told it would be heard as the thing somebody carries round.
+    for (const Thing &t : allThings()) {
+        if (!holder(t.ids) && !needed(t).isEmpty()) {
+            for (const QString &id : t.ids.ids())
+                m_inside << id;
+        }
     }
     m_base = onByHand();
     m_last = 0;
@@ -1540,18 +1584,35 @@ void DeskCalibration::heardScan()
         const QStringList ids = m_traced.ids();
         const bool there = std::any_of(ids.begin(), ids.end(), [&](const QString &id) { return now.contains(id); });
         if (m_tracing == QLatin1String("looking")) {
-            m_tracing = there && mustStay(traced()).isEmpty() ? QStringLiteral("out") : QString();
-        } else if (m_tracing == QLatin1String("out") && there && !needed(traced()).isEmpty()) {
-            // Mounted since, or the way the network goes now. (Not for what
-            // merely can't be told: a thing half out is that for a moment.)
-            m_tracing.clear();
-            Q_EMIT said(QStringLiteral("stays"));
+            const bool may = there && mustStay(traced()).isEmpty();
+            m_tracing = may ? QStringLiteral("out") : QString();
+            if (there && !may)
+                Q_EMIT said(QStringLiteral("stays"));
+        } else if (m_tracing == QLatin1String("out") && there) {
+            // Mounted since, or the way the network goes now; or it can't be
+            // told any more, and that for a while: a thing half out is that
+            // for a moment.
+            const Thing t = traced();
+            const bool must = !needed(t).isEmpty(), doubt = must || !unsure(t).isEmpty();
+            const qint64 at = m_clock.elapsed();
+            if (doubt && m_doubt < 0)
+                m_doubt = at;
+            else if (!doubt)
+                m_doubt = -1;
+            if (must || (doubt && at - m_doubt >= WatchMs / 2)) {
+                m_tracing.clear();
+                Q_EMIT said(QStringLiteral("stays"));
+            }
         } else if (m_tracing == QLatin1String("out") && !there) {
             m_tracing = QStringLiteral("gone");
             Q_EMIT said(QStringLiteral("traced"));
         } else if (m_tracing == QLatin1String("gone") && there) {
             m_tracing = QStringLiteral("back");
+        } else if (m_tracing == QLatin1String("back") && !there) {
+            m_tracing = QStringLiteral("gone");
         }
+        if (m_tracing == QLatin1String("out"))
+            m_watch.start();
     }
     Q_EMIT changed();
 }

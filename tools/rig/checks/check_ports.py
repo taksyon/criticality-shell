@@ -36,6 +36,8 @@ class Machine:
                 self.write("sys/class/dmi/id/" + f, v)
         if chassis:
             self.write("sys/class/dmi/id/chassis_type", chassis)
+        if chassis == 10:
+            self.write("sys/class/power_supply/BAT0/type", "Battery")
         self.jacks = {}
 
     def path(self, *p):

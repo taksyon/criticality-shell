@@ -29,7 +29,8 @@ struct udev_monitor;
 // when something comes or goes: udev says so for USB, USB-C, screens and
 // cards, ALSA for the jacks, the kernel's routing socket for a network
 // cable, and for a desktop the kernel for what is mounted and for swap.
-// Nothing is polled, and shut it holds nothing open.
+// Nothing is polled (but for DeskCalibration, while something is wanted
+// out), and shut it holds nothing open.
 // (By its name for laptops, which came first: a desktop is shown by its
 // parts, `modules`, portdesk.h.)
 class LaptopPorts : public QAbstractListModel
@@ -62,6 +63,9 @@ class LaptopPorts : public QAbstractListModel
     Q_PROPERTY(bool viewChosen READ viewChosen NOTIFY scanned)
     // the firmware says outright that it is a laptop: nothing to ask
     Q_PROPERTY(bool viewSure READ viewSure NOTIFY scanned)
+    // It has a battery of its own: only then can it be asked to do without all
+    // that is plugged into it (a desktop's case can be called a laptop's)
+    Q_PROPERTY(bool battery READ battery NOTIFY scanned)
     // no laptop: the parts of the case, each { id, kind, name, face, x, y, w,
     // h (of its face), turn, source, state, there, what, ports, exports }
     Q_PROPERTY(QVariantList modules READ modules NOTIFY scanned)
@@ -113,7 +117,8 @@ public:
     bool laptop() const { return m_view == QLatin1String("laptop"); }
     QString view() const { return m_view; }
     bool viewChosen() const { return !m_desk.view.isEmpty(); }
-    bool viewSure() const { return m_desk.view.isEmpty() && m_scan.machine.chassis > 2 && m_scan.machine.laptop(); }
+    bool viewSure() const { return m_desk.view.isEmpty() && m_scan.machine.chassis > 2 && m_scan.machine.laptop() && (battery() || m_scan.machine.screen); }
+    bool battery() const { return m_scan.machine.battery; }
     QVariantList modules() const;
     QString machine() const;
     bool calibrated() const;
