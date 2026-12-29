@@ -2432,15 +2432,6 @@ FocusScope {
     }
 
     // ---- the header --------------------------------------------------------------
-    // A row of the menus: what it does, the key that does the same (shown,
-    // never live: the editor's own keys have them), and its icon. One that
-    // shows a state (the tree out, format on save) is checkable, its tick
-    // bound to that state again after a click, as an Action flips its own.
-    component Act: T.Action {
-        property string keys: ""
-        property string glyph: ""
-        property var tone: undefined
-    }
     component Menu: SetMenu {
         glyphs: true
         // (a menu opens over the window, outside its zoom, and goes with

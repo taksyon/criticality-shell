@@ -4,7 +4,8 @@ the left column turns to the search panel, a typed query finds the lines
 under the files they are in, Aa and \\b narrow them, and a click on a line
 opens its file with the cursor on the match (behind tabs too). Down and
 Enter in the query open a line, Escape gives the keys to the text, a
-folded file stays the row picked, and Ctrl+O brings the tree back."""
+folded file stays the row picked, and Ctrl+O brings the tree back. Aa,
+.* and \\b, there and in the find bar: a click throws each, and no other."""
 
 import os
 import sys
@@ -203,4 +204,47 @@ def check_search_the_folder(rig):
     finally:
         # (zq was typed into the file shown: saved, the editor closes unasked)
         rig.probe("Procedures.pane?.buffer?.doc.save()")
+        rig.ipc("editor", "close")
+
+
+def _throw(rig, rect, top, tip, prop):
+    """One of a search's keys clicked: what it stands for, before and after."""
+    key = "root.find(%s, 'tip', %r)" % (top, tip)
+    states = "[%s].concat(%s.on)" % (", ".join("%s.%s" % (top, p) for p in ("caseSensitive", "regex", "word")), key)
+    was = rig.probe(states)
+    at = rig.probe("root.spot(%s)" % key)
+    rig.click(rect[0] + round(at[0]), rect[1] + round(at[1]))
+    rig.wait_probe("%s.%s" % (top, prop), not was[-1], 3)
+    now = rig.probe(states)
+    assert now[-1] is (not was[-1]), "%s was thrown and its key is not lit by it" % tip
+    assert sum(a != b for a, b in zip(was[:-1], now[:-1])) == 1, "%s threw another key too: %s, then %s" % (tip, was, now)
+
+
+def check_the_keys_of_both_searches(rig):
+    """Aa, .* and \\b in the find bar and in the search panel: a click
+    throws the one clicked and lights it, a second one takes it back."""
+    path = os.path.join(rig.home, "keys", "k.txt")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write("Rod rod\n")
+    mark = rig.mark()
+    try:
+        rig.ipc("editor", "open", path)
+        rig.wait_probe("(%s?.path ?? '').endsWith('k.txt') && Procedures.windowOpen" % BUF, True, 8)
+        rect = _rect(rig)
+        rig.settle(1.0)
+        rig.click(rect[0] + rect[2] * 2 // 3, rect[1] + rect[3] // 2)
+        rig.settle(0.3)
+        for keys, top, up in (("ctrl+f", PANE + ".finder", PANE + ".finder.mode === 'find'"), ("ctrl+shift+f", SEARCH, PANE + ".side === 'search'")):
+            rig.key_until(keys, lambda: rig.probe(up), 3, what="the search out")
+            rig.settle(0.5)
+            for tip, prop in (("Match case", "caseSensitive"), ("Regular expression", "regex"), ("Whole words", "word")):
+                _throw(rig, rect, top, tip, prop)
+                _throw(rig, rect, top, tip, prop)
+            if top != SEARCH:
+                rig.probe(top + ".close()")
+                rig.settle(0.3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(%s.side = 'tree', 1)" % PANE)
         rig.ipc("editor", "close")

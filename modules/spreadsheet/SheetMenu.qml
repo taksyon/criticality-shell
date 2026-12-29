@@ -23,11 +23,6 @@ SetMenu {
         return n === 1 ? one : n + " " + one + "s";
     }
 
-    component Act: T.Action {
-        property string glyph: ""
-        property string keys: ""
-    }
-
     rowHeight: Tokens.t(28)
     glyphs: true
     implicitWidth: Tokens.t(280)

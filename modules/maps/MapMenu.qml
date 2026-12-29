@@ -13,11 +13,6 @@ SetMenu {
     required property var pane
     property point place: Qt.point(0, 0)
 
-    component Act: T.Action {
-        property string glyph: ""
-        property string keys: ""
-    }
-
     rowHeight: Tokens.t(28)
     glyphs: true
     implicitWidth: Tokens.t(250)

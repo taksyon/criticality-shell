@@ -244,23 +244,4 @@ Panel {
             }
         }
     }
-
-    component Stat: Column {
-        property string label
-        property var value
-
-        Layout.fillWidth: true
-        spacing: 1
-
-        Txt {
-            text: parent.label
-            label: true
-            color: Colours.engraving
-            font.pixelSize: Tokens.font.tiny - 1
-        }
-        Txt {
-            text: parent.value
-            font.pixelSize: Tokens.font.small
-        }
-    }
 }

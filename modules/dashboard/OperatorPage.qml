@@ -317,27 +317,6 @@ Item {
     ]
     readonly property bool supervisor: groups.includes("wheel")
 
-    component Field: Column {
-        property string name
-        property string value
-        property color colour: Colours.text
-
-        spacing: 2
-
-        Txt {
-            text: parent.name
-            label: true
-            color: Colours.engraving
-            font.pixelSize: Tokens.font.tiny
-        }
-        Txt {
-            text: parent.value
-            color: parent.colour
-            font.pixelSize: Tokens.font.body
-            font.weight: Font.Bold
-        }
-    }
-
     Column {
         id: column
 
@@ -374,49 +353,49 @@ Item {
                         columnSpacing: Tokens.s(18)
                         rowSpacing: Tokens.s(10)
 
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "BADGE NO."
                             value: "CR-" + (root.uid || "----") + "-" + String(root.seed % 1000).padStart(3, "0")
                             colour: Colours.coolant
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "CLEARANCE"
                             value: root.supervisor ? "LEVEL 3 · SRO" : "LEVEL 1 · RO"
                             colour: root.supervisor ? Colours.hazard : Colours.text
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "STATION"
                             value: Plant.hostName.toUpperCase()
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "SESSION"
                             value: ((Quickshell.env("XDG_SESSION_TYPE") ?? "") + " · " + (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "")).toUpperCase()
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "SHELL"
                             value: (Quickshell.env("SHELL") ?? "").replace(/.*\//, "")
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "KERNEL"
                             value: root.kernel
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "ON SHIFT SINCE"
                             value: Qt.formatTime(new Date(root.now.getTime() - Plant.monitor.uptime * 1000), Time.twentyFour ? "HH:mm" : "h:mm AP")
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "TIME ON SHIFT"
                             value: Time.duration(Plant.monitor.uptime)
                         }
-                        Field {
+                        NamedValue {
                             width: Tokens.s(165)
                             name: "CREW"
                             // a five-crew rotation, turning over weekly
@@ -562,7 +541,7 @@ Item {
                                 }
                             }
                         }
-                        Field {
+                        NamedValue {
                             name: "TLD SERIAL"
                             value: "TLD-" + String(root.seed % 100000).padStart(5, "0") + "-Q" + (root.quarter + 1)
                             colour: Colours.coolant
@@ -570,11 +549,11 @@ Item {
                         Row {
                             spacing: Tokens.s(18)
 
-                            Field {
+                            NamedValue {
                                 name: "ISSUED"
                                 value: Qt.formatDate(root.tldIssued, "dd MMM").toUpperCase()
                             }
-                            Field {
+                            NamedValue {
                                 name: "CHANGE BY"
                                 value: Qt.formatDate(root.tldDue, "dd MMM").toUpperCase()
                                 colour: root.dueColour(root.tldDays)
@@ -590,12 +569,12 @@ Item {
                         Row {
                             spacing: Tokens.s(24)
 
-                            Field {
+                            NamedValue {
                                 name: "SHIFT DOSE · EPD"
                                 value: Radiation.formatDose(root.shiftDose)
                                 colour: Colours.uranium
                             }
-                            Field {
+                            NamedValue {
                                 name: "AREA RATE"
                                 value: root.doseRate.toFixed(2) + " µSv/h"
                                 colour: [Colours.text, Colours.hazard, Colours.accent][root.doseLevel]

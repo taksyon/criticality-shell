@@ -188,10 +188,4 @@ SetMenu {
         enabled: menu.paths.length < 2
         onTriggered: menu.act(() => Files.terminal(menu.folder))
     }
-
-    component Act: T.Action {
-        property string keys: ""
-        property string glyph: ""
-        property var tone: undefined
-    }
 }

@@ -74,18 +74,6 @@ AppWindow {
         onTriggered: win.tick++
     }
 
-    component Field: Rectangle {
-        color: Colours.crust
-        border.color: Colours.edge
-        clip: true
-    }
-    component Legend: Txt {
-        label: true
-        color: Colours.label
-        font.pixelSize: Tokens.font.tiny
-        font.letterSpacing: Tokens.font.tracking
-    }
-
     Item {
         anchors.fill: parent
         focus: true
@@ -183,7 +171,7 @@ AppWindow {
                             width: parent.width
                             spacing: Tokens.s(8)
 
-                            Field {
+                            SunkBox {
                                 width: parent.width - fromBox.width - swap.width - toBox.width - Tokens.s(24)
                                 height: Tokens.s(36)
                                 border.color: amount.text !== "" && isNaN(win.value) ? Colours.red : Colours.edge
@@ -269,7 +257,7 @@ AppWindow {
                             text: "IN EVERY UNIT OF " + win.family.name
                         }
                     }
-                    Field {
+                    SunkBox {
                         visible: win.mode === "units"
                         width: parent.width
                         height: Math.max(Tokens.s(124), col.room - unitsPart.height - Tokens.s(42) - col.spacing * 2)
@@ -354,7 +342,7 @@ AppWindow {
                             width: parent.width
                             spacing: Tokens.s(8)
 
-                            Field {
+                            SunkBox {
                                 width: Tokens.s(300)
                                 height: Tokens.s(36)
                                 border.color: win.whenBad ? Colours.red : Colours.edge
@@ -423,7 +411,7 @@ AppWindow {
                             color: win.whenBad || me?.moved ? Colours.hazard : Colours.label
                         }
                     }
-                    Field {
+                    SunkBox {
                         visible: win.mode === "zones"
                         width: parent.width
                         height: Math.max(Tokens.s(124), col.room - zonesPart.height - adder.height - Tokens.s(42) - col.spacing * 3)

@@ -34,18 +34,6 @@ AppWindow {
             Sounds.play("toast-error");
     }
 
-    component Field: Rectangle {
-        color: Colours.crust
-        border.color: Colours.edge
-        clip: true
-    }
-    component Legend: Txt {
-        label: true
-        color: Colours.label
-        font.pixelSize: Tokens.font.tiny
-        font.letterSpacing: Tokens.font.tracking
-    }
-
     Item {
         anchors.fill: parent
         focus: true
@@ -70,7 +58,7 @@ AppWindow {
                 Legend {
                     text: "IN · " + input.length + " CHARS"
                 }
-                Field {
+                SunkBox {
                     width: parent.width
                     height: col.boxHeight
 
@@ -153,7 +141,7 @@ AppWindow {
                     width: parent.width
                     elide: Text.ElideRight
                 }
-                Field {
+                SunkBox {
                     width: parent.width
                     height: col.boxHeight
 

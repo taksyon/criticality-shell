@@ -34,27 +34,6 @@ Item {
 
     implicitHeight: column.implicitHeight
 
-    component Field: Column {
-        property string name
-        property string value
-        property color colour: Colours.text
-
-        spacing: 2
-
-        Txt {
-            text: parent.name
-            label: true
-            color: Colours.engraving
-            font.pixelSize: Tokens.font.tiny
-        }
-        Txt {
-            text: parent.value
-            color: parent.colour
-            font.pixelSize: Tokens.font.body
-            font.weight: Font.Bold
-        }
-    }
-
     Column {
         id: column
 
@@ -121,20 +100,20 @@ Item {
                         columnSpacing: Tokens.s(26)
                         rowSpacing: Tokens.s(8)
 
-                        Field {
+                        NamedValue {
                             name: "OPERATOR"
                             value: root.user
                             colour: Colours.coolant
                         }
-                        Field {
+                        NamedValue {
                             name: "STATION"
                             value: Plant.hostName.toUpperCase()
                         }
-                        Field {
+                        NamedValue {
                             name: "ON LINE"
                             value: Time.duration(Plant.monitor.uptime)
                         }
-                        Field {
+                        NamedValue {
                             name: "PROCESSES"
                             value: String(Plant.monitor.processes)
                         }
@@ -343,11 +322,11 @@ Item {
                             value: Plant.power
                             colour: Plant.regimeColour
                         }
-                        Field {
+                        NamedValue {
                             name: "THERMAL · OUTLET"
                             value: Math.round(Plant.power * 100) + " %  ·  " + (Plant.hasTemperature ? Math.round(Plant.temperature) + " °C" : "—")
                         }
-                        Field {
+                        NamedValue {
                             name: "PRIMARY PRESS."
                             value: Math.round(Plant.pressure * 100) + " %"
                         }

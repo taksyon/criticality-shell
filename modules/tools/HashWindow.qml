@@ -60,12 +60,6 @@ AppWindow {
         onTriggered: win.onFile ? Instruments.sumFile(pathLine.text) : Instruments.sumText(textBox.text)
     }
 
-    component Field: Rectangle {
-        color: Colours.crust
-        border.color: Colours.edge
-        clip: true
-    }
-
     Item {
         anchors.fill: parent
         focus: true
@@ -133,7 +127,7 @@ AppWindow {
                 }
 
                 // the text
-                Field {
+                SunkBox {
                     visible: !win.onFile
                     width: parent.width
                     height: Tokens.s(120)
@@ -191,7 +185,7 @@ AppWindow {
                 }
 
                 // the file's path
-                Field {
+                SunkBox {
                     visible: win.onFile
                     width: parent.width
                     height: pathLine.implicitHeight + Tokens.s(16)
@@ -270,7 +264,7 @@ AppWindow {
                             font.pixelSize: Tokens.font.small
                         }
 
-                        Field {
+                        SunkBox {
                             anchors.left: kind.right
                             anchors.right: copyKey.left
                             anchors.rightMargin: Tokens.s(8)
@@ -324,7 +318,7 @@ AppWindow {
                         font.pixelSize: Tokens.font.small
                     }
 
-                    Field {
+                    SunkBox {
                         anchors.left: wantLabel.right
                         anchors.right: verdict.left
                         anchors.rightMargin: Tokens.s(8)

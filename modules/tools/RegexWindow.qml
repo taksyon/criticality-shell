@@ -87,18 +87,6 @@ AppWindow {
         font: sample.font
     }
 
-    component Field: Rectangle {
-        color: Colours.crust
-        border.color: Colours.edge
-        clip: true
-    }
-    component Legend: Txt {
-        label: true
-        color: Colours.label
-        font.pixelSize: Tokens.font.tiny
-        font.letterSpacing: Tokens.font.tracking
-    }
-
     Item {
         anchors.fill: parent
         focus: true
@@ -125,7 +113,7 @@ AppWindow {
                     width: parent.width
                     height: Math.max(pattern.implicitHeight + Tokens.s(16), flagKeys.height)
 
-                    Field {
+                    SunkBox {
                         anchors.left: parent.left
                         anchors.right: flagKeys.left
                         anchors.rightMargin: Tokens.s(8)
@@ -203,7 +191,7 @@ AppWindow {
                 Legend {
                     text: "TRIED ON"
                 }
-                Field {
+                SunkBox {
                     width: parent.width
                     height: col.boxHeight
 
@@ -276,7 +264,7 @@ AppWindow {
                 Legend {
                     text: win.found.length > win.shown ? "THE FIRST " + win.shown + " OF " + win.found.length + (win.result.more ? "+" : "") : "MATCHES AND THEIR GROUPS"
                 }
-                Field {
+                SunkBox {
                     width: parent.width
                     height: col.boxHeight
 
