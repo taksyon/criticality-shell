@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-from rig import HERE, REPO, static
+from rig import HERE, REPO, on_rig, static
 
 SCRIPT = os.path.join(REPO, "services", "app-colours.py")
 INTERFACE = "/org/gnome/desktop/interface/"
@@ -237,6 +237,33 @@ def check_turned_off_while_the_shell_was_away(rig):
         rig.probe("Colours.setScheme(Colours.configured)")
 
 
+def check_a_file_left_alone_is_told_of_once(rig):
+    """The toast about the user's own gtk.css does not come again each time
+    the shell starts."""
+    said = "Toasts.toasts.filter(t => t.message.includes('gtk-4.0/gtk.css')).length"
+    _turn(rig, True)
+    rig.restart_shell()
+    rig.wait_probe("AppColours.report !== null", True, 15)
+    assert rig.probe("AppColours.report.refused.length") == 1
+    assert rig.probe(said) == 0
+
+
+@on_rig(lua=False, group="app-colours-late", files=RIG["files"])
+def check_hyprland_that_answers_late_is_told(rig):
+    """Turned off before Hyprland had said that it takes Lua: it is told as
+    soon as it has. (Here it never does, and the check says it for it.)"""
+    _turn(rig, True)
+    _turn(rig, False)
+    assert not _evals(rig)
+    rig.probe("(Reserved.compositor = true, Hypr.applyHeld())")
+    rig.wait_for(lambda: _evals(rig), 10, what="the eval that was owed")
+    assert "reload config-only" in _evals(rig)[-1], _evals(rig)[-1]
+    n = len(_evals(rig))
+    rig.probe("Hypr.applyHeld()")
+    rig.settle(1)
+    assert len(_evals(rig)) == n
+
+
 # ---- the script by itself ------------------------------------------------
 
 
@@ -245,6 +272,22 @@ def _script(d, *args):
     r = subprocess.run([sys.executable, SCRIPT, *args], env=e, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
+
+
+def _home():
+    """A scratch home with the stand-in dconf on its PATH."""
+    d = tempfile.mkdtemp(prefix="crit-app-colours-")
+    os.makedirs(os.path.join(d, "bin"))
+    with open(os.path.join(HERE, "stub.py")) as f:
+        text = f.read()
+    _put(os.path.join(d, "bin", "dconf"), "#!%s -I\n%s" % (sys.executable, text))
+    os.chmod(os.path.join(d, "bin", "dconf"), 0o755)
+    return d
+
+
+def _put(path, text):
+    with open(path, "w") as f:
+        f.write(text)
 
 
 def _roles(light):
@@ -259,15 +302,8 @@ def check_only_its_own_files_are_written_over():
     """app-colours.py leaves a file, a link and a gtk.css that are not the
     shell's as they are, mends an empty or half-written one of its own, and
     puts back only what it set in dconf."""
-    d = tempfile.mkdtemp(prefix="crit-app-colours-")
+    d = _home()
     try:
-        os.makedirs(os.path.join(d, "bin"))
-        shutil.copy(os.path.join(HERE, "stub.py"), os.path.join(d, "bin", "dconf"))
-        with open(os.path.join(d, "bin", "dconf")) as f:
-            text = f.read()
-        with open(os.path.join(d, "bin", "dconf"), "w") as f:
-            f.write("#!%s -I\n%s" % (sys.executable, text))
-        os.chmod(os.path.join(d, "bin", "dconf"), 0o755)
         state = os.path.join(d, ".local/state/criticality/app-colours")
         os.makedirs(state)
         lua, css, qt = (os.path.join(state, n) for n in ("hyprland.lua", "gtk.css", "qt.colors"))
@@ -302,6 +338,67 @@ def check_only_its_own_files_are_written_over():
         assert _text(qt) == whole and not os.path.exists(os.path.join(state, "state.json"))
         with open(os.path.join(d, "bin", "dconf.json")) as f:
             assert json.load(f) == {INTERFACE + "color-scheme": "'default'"}
+    finally:
+        shutil.rmtree(d)
+
+
+@static
+def check_a_gtk_css_added_to_is_its_owners():
+    """Lines added to a gtk.css the shell made, under its first line, are
+    neither written over by the next scheme nor taken away with `off`."""
+    d = _home()
+    try:
+        css = [os.path.join(d, ".config/gtk-%d.0/gtk.css" % n) for n in (3, 4)]
+        r = _script(d, "apply", _roles(True))
+        assert (r["gtk3"], r["gtk4"]) == ("made", "made"), r
+        mine = _text(css[0]) + "button { color: red; }\n"
+        _put(css[0], mine)
+        r = _script(d, "apply", _roles(False))
+        assert (r["gtk3"], r["gtk4"], r["refused"]) == ("reads it", "made", []), r
+        assert _text(css[0]) == mine
+        # adw-gtk3's own blue is over GTK 4's accent without this
+        assert "--accent-bg-color: @accent_bg_color" in _text(css[1])
+        _script(d, "off")
+        assert _text(css[0]) == mine and not os.path.exists(css[1])
+    finally:
+        shutil.rmtree(d)
+
+
+@static
+def check_one_thing_that_fails_does_not_stop_the_rest():
+    """A folder that can't be written in: said, once, and the rest is done. A
+    dconf that does nothing is not reported as set, and what was there before
+    is kept until it can be put back."""
+    d = _home()
+    try:
+        state = os.path.join(d, ".local/state/criticality/app-colours")
+        store, dconf = os.path.join(d, "bin", "dconf.json"), os.path.join(d, "bin", "dconf")
+        _put(store, json.dumps({INTERFACE + "color-scheme": "'prefer-dark'"}))
+        # (no folder but a file, so that it fails for root too)
+        os.makedirs(os.path.join(d, ".config"))
+        _put(os.path.join(d, ".config/gtk-3.0"), "")
+        css = os.path.join(d, ".config/gtk-3.0/gtk.css")
+        r = _script(d, "apply", _roles(True))
+        assert r["gtk3"] == "can't be made" and r["refused"] == r["news"] == [css], r
+        assert r["gtk4"] == "made" and "hyprland.lua" in r["changed"] and r["theme"]["color-scheme"] == "prefer-light", r
+        r = _script(d, "apply", _roles(True))
+        assert r["refused"] == [css] and r["news"] == [], r
+
+        works = _text(dconf)
+        _put(dconf, "#!/bin/sh\nexit 1\n")
+        _script(d, "off")
+        assert os.path.exists(os.path.join(state, "state.json"))
+        _put(dconf, works)
+        _script(d, "off")
+        assert not os.path.exists(os.path.join(state, "state.json"))
+        assert json.loads(_text(store)) == {INTERFACE + "color-scheme": "'prefer-dark'"}
+
+        # it reads and can't write, as with no dconf service on the bus
+        writes = '    if args[:1] == ["write"]'
+        assert writes in works
+        _put(dconf, works.replace(writes, writes + ":\n        return 1\n" + writes))
+        r = _script(d, "apply", _roles(True))
+        assert r["theme"] is None, r
     finally:
         shutil.rmtree(d)
 

@@ -243,7 +243,7 @@ QtObject {
                         {
                             title: "Other programs",
                             fields: [
-                                sw("colours.apps", "Colours of other programs", "GTK and Qt programs and Hyprland's window borders and shadow follow the colour scheme, light or dark. Hyprland and open Qt programs change at once, and so do GTK's light or dark theme and icons; an open GTK program takes the scheme's own colours when it is started again (Thunar: thunar -q). A file that isn't the shell's is left alone, and it says so. Off: the colours from before. Terminals keep their own.")
+                                sw("colours.apps", "Colours of other programs", "GTK and Qt programs and Hyprland's window borders and shadow follow the colour scheme, light or dark. Hyprland and open Qt programs change at once. An open GTK program has the new colours when it is started again (Thunar: thunar -q); only GTK 4 ones go from dark to light, or back, while they are open. A file that isn't the shell's is left alone, and it says so. Off: the colours from before. Terminals keep their own.")
                             ]
                         },
                         {

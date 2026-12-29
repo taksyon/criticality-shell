@@ -65,7 +65,7 @@ Singleton {
     function applyHeld(): void {
         applyBlur();
         applyBorders();
-        if (AppColours.on)
+        if (AppColours.on || coloursOwed)
             applyColours();
         applyScram();
         applyFocus();
@@ -153,8 +153,13 @@ Singleton {
             + (bordersWanted ? "; " + bordersLua : "");
     }
 
+    // They were turned off, or changed, before Hyprland had said that it
+    // takes Lua (as the shell starts): sent once it has, by applyHeld()
+    property bool coloursOwed: false
+
     function applyColours(): void {
-        if (!available || !takesLua())
+        coloursOwed = available && !takesLua();
+        if (!available || coloursOwed)
             return;
         Quickshell.execDetached(["hyprctl", "eval", coloursLua]);
     }

@@ -651,16 +651,19 @@ Not everything can change while it is open:
 |---|---|---|
 | Hyprland's borders and shadow | the colours, at once and with no config reload | |
 | Qt programs, through [qtengine](https://github.com/kossLAN/qtengine) | the colours | a program written in QML alone |
-| GTK 3 (Thunar) | light or dark, and the icons | the scheme's own colours |
+| GTK 3 (Thunar) | the icons | the colours, and light or dark |
 | GTK 4 and libadwaita | everything, when you go from a dark scheme to a light one or back | the colours, between two dark schemes or two light ones |
 
-GTK 3 reads its colours once, as a program starts. Some programs stay
-running with no window open: for Thunar, `thunar -q` ends it, and the next
-window has the new colours.
+GTK 3 reads its colours once, as a program starts, and they lie over the
+theme's: an open one stays dark when you go to a light scheme. Some programs
+stay running with no window open: for Thunar, `thunar -q` ends it, and the
+next window has the new colours.
 
 **Terminals are left out**: they keep the colours of their own settings. So
 does anything that draws itself with colours of its own, such as a browser's
-pages or an editor's theme.
+pages or an editor's theme. (Going to a light scheme or back does change the
+desktop's light or dark preference, and what goes by that follows: many
+programs, and web pages in a browser set to the system's theme.)
 
 `crit-shell ipc call colours apps` says how each of the four is hooked up on
 your machine, and which files were left alone.
@@ -682,7 +685,9 @@ sets three keys of `/org/gnome/desktop/interface/`: `color-scheme`, and
   do. Into one of your own (or Home Manager's) put this line, with your own
   home directory in it. GTK takes an `@import` anywhere in the file, and at
   the end it goes over the colours above it. With no such file yet, GTK
-  prints a warning and goes on:
+  prints a warning and goes on. (A line of your own added to one the shell
+  made makes the file yours: the shell leaves it alone from then on, and
+  does not take it away.)
 
   ```css
   @import url("file:///home/you/.local/state/criticality/app-colours/gtk.css");
@@ -690,7 +695,14 @@ sets three keys of `/org/gnome/desktop/interface/`: `color-scheme`, and
 
   GTK 3's stock theme uses few of these colours:
   [adw-gtk3](https://github.com/lassekongo83/adw-gtk3) as the theme uses
-  them all. Light or dark needs `dconf` (the Nix package brings its own;
+  them all. Its GTK 4 half keeps a blue accent, though, unless the
+  `gtk-4.0/gtk.css` also has this line (the shell's own has it):
+
+  ```css
+  :root { --accent-bg-color: @accent_bg_color; }
+  ```
+
+  Light or dark needs `dconf` (the Nix package brings its own;
   elsewhere install it), and GTK 4 is told of it by the desktop portal, so
   have `xdg-desktop-portal-gtk` running. Under X11 or XWayland GTK reads
   `settings.ini` instead, which the shell leaves alone, so such a program

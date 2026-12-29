@@ -10,14 +10,16 @@ What it writes, in $XDG_STATE_HOME/criticality/app-colours:
     gtk.css        GTK 3 and 4's named colours
     qt.colors      a KDE colour scheme, for qtengine
     hyprland.lua   a table of the scheme's colours, for a Hyprland Lua config
-    state.json     what dconf held before, and what was put there
+    state.json     what dconf held before, what was put there, and which
+                   files were told of as left alone
 
 and, for GTK's light or dark preference, its theme and the icon theme,
 three dconf keys. ~/.config/gtk-{3,4}.0/gtk.css is made only where there is
 none: it takes gtk.css in, and goes again with `off`.
 
 Every file it makes says so in its first line, and only such a file is ever
-written over or taken away. The one other it takes the place of is a file
+written over or taken away; a gtk.css of its own that has had lines added is
+its owner's from then on. The one other it takes the place of is a file
 that offers itself (SEED in its first line: qt.colors, put there by whoever
 set qtengine up so that the path is never empty): a copy is kept beside it
 and put back by `off`.
@@ -27,9 +29,10 @@ they say changes: qtengine has every open program read its colours again at
 each write.
 
 One line of JSON comes back: "changed" (the files written or taken away),
-"refused" (paths left alone, for they are not the shell's), "gtk3", "gtk4"
-and "qt" (how each is hooked up: "made", "reads it", "not the shell's",
-"none") and "theme" (what the three keys were set to; null with no dconf).
+"refused" (paths left alone, for they are not the shell's), "news" (those of
+them not told of before), "gtk3", "gtk4" and "qt" (how each is hooked up:
+"made", "reads it", "not the shell's", "can't be made", "none") and "theme"
+(what the three keys were set to; null where dconf did not do it).
 """
 
 import json
@@ -56,7 +59,7 @@ MARK = "criticality/app-colours/"
 
 INTERFACE = "/org/gnome/desktop/interface/"
 
-report = {"changed": [], "refused": [], "gtk3": "none", "gtk4": "none", "qt": "none", "theme": None}
+report = {"changed": [], "refused": [], "news": [], "gtk3": "none", "gtk4": "none", "qt": "none", "theme": None}
 
 
 # ---- files ---------------------------------------------------------------
@@ -123,17 +126,37 @@ def take_back(name):
         report["changed"].append(name)
 
 
+# adw-gtk3's GTK 4 half pins this to a blue of its own, whatever accent_bg_color
+# is. (Its own line, for GTK 3 has no such variables and would grumble.)
+ACCENT = ":root { --accent-bg-color: @accent_bg_color; }"
+
+
+def untouched(path):
+    """A gtk.css as hook() makes it. One with more in it has been taken over
+    by its owner, who left our first line standing."""
+    if not ours(path):
+        return False
+    lines = [n.strip() for n in text_of(path).split("\n")[1:]]
+    return all(n in ("", ACCENT) or re.fullmatch(r'@import url\("file://[^"]*%sgtk\.css"\);' % MARK, n) for n in lines)
+
+
 def hook(version):
     """~/.config/gtk-N.0/gtk.css, which a program reads as it starts."""
     path = os.path.join(CONFIG, "gtk-%d.0" % version, "gtk.css")
     text = (
         "/* %s (colours.apps): made because there was none, and taken away when that is turned off. "
-        "Put your own in its place and it is left alone; keep the import for the shell's colours. */\n"
+        "Add to it or put your own in its place, and it is yours; keep the import for the shell's colours. */\n"
         '@import url("file://%s");\n' % (MADE, os.path.join(DIR, "gtk.css"))
-    )
-    if ours(path) or not os.path.lexists(path):
-        if text_of(path) != text:
-            write(path, text)
+    ) + (ACCENT + "\n" if version == 4 else "")
+    if untouched(path) or not os.path.lexists(path):
+        try:
+            if text_of(path) != text:
+                write(path, text)
+        except OSError:
+            # a folder that can't be written in (one linked from the Nix
+            # store): the rest goes on without it
+            report["refused"].append(path)
+            return "can't be made"
         return "made"
     if MARK + "gtk.css" in (text_of(path) or ""):
         return "reads it"
@@ -339,7 +362,7 @@ def state():
 
 
 def keep(kept):
-    text = json.dumps({"made": MADE, "before": kept["before"], "put": kept["put"]}) + "\n"
+    text = json.dumps({"made": MADE, "before": kept["before"], "put": kept["put"], "told": kept.get("told", [])}) + "\n"
     if text_of(STATE) != text:
         write(STATE, text)
 
@@ -365,23 +388,25 @@ def set_theme(light):
             kept["before"][key] = now[key]
         kept["put"][key] = want.get(key, now[key])
     keep(kept)
-    for key, value in want.items():
-        if now[key] != value:
-            dconf("write", INTERFACE + key, value)
-    report["theme"] = {k: unquote(v) for k, v in kept["put"].items()}
+    # (it reads without its service, but cannot write)
+    done = [dconf("write", INTERFACE + k, v) for k, v in want.items() if now[k] != v]
+    if None not in done:
+        report["theme"] = {k: unquote(v) for k, v in kept["put"].items()}
 
 
 def restore_theme():
+    """False where dconf did not do it."""
     kept = state()
     if not kept:
-        return
+        return True
+    done = []
     for key, was in kept["before"].items():
+        now = dconf("read", INTERFACE + key)
+        done.append(now)
         # only what still says what the shell put there
-        if dconf("read", INTERFACE + key) == kept["put"].get(key) != was:
-            if was:
-                dconf("write", INTERFACE + key, was)
-            else:
-                dconf("reset", INTERFACE + key)
+        if now is not None and now == kept["put"].get(key) != was:
+            done.append(dconf("write", INTERFACE + key, was) if was else dconf("reset", INTERFACE + key))
+    return None not in done
 
 
 # --------------------------------------------------------------------------
@@ -398,17 +423,22 @@ def apply(c):
     report["gtk4"] = hook(4)
     report["qt"] = qt_hook()
     set_theme(bool(c["light"]))
+    kept = state()
+    report["news"] = [p for p in report["refused"] if p not in kept.get("told", [])]
+    keep({**kept, "told": report["refused"]})
 
 
 def off():
-    restore_theme()
+    restored = restore_theme()
     for version in (3, 4):
         path = os.path.join(CONFIG, "gtk-%d.0" % version, "gtk.css")
-        if ours(path):
+        if untouched(path):
             os.unlink(path)
     for name in ("gtk.css", "qt.colors", "hyprland.lua"):
         take_back(name)
-    if os.path.exists(STATE):
+    # what the three keys were is kept until they are that again: the shell
+    # tries once more at its next start
+    if restored and os.path.exists(STATE):
         os.unlink(STATE)
 
 

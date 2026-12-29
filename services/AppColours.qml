@@ -68,8 +68,6 @@ Singleton {
     property string failed: ""
     // the writes of this session, for the rig
     property int runs: 0
-    // left alone, and said so: each path once
-    property var told: []
 
     readonly property bool busy: writer.running || settle.running
 
@@ -138,8 +136,8 @@ Singleton {
         Logger.info("colours", `other programs' colours ${applied ? "set" : "taken back"}: ${r.changed.join(", ") || "nothing new"}`);
         if (r.changed.includes("hyprland.lua"))
             Hypr.applyColours();
-        const now = r.refused.filter(p => !told.includes(p));
-        told = applied ? told.concat(now) : [];
+        // (each once, and not again at every start: the script keeps count)
+        const now = r.news;
         for (const p of now)
             Logger.warn("colours", p + " is not the shell's: left alone (docs/manual.md, \"The colours of other programs\")");
         if (now.length > 0)
@@ -158,7 +156,8 @@ Singleton {
         const gtk = {
             "made": "set, by a gtk.css the shell made",
             "reads it": "set, by a gtk.css that takes the shell's in",
-            "not the shell's": "not set: gtk.css is your own, and does not take the shell's in"
+            "not the shell's": "not set: gtk.css is your own, and does not take the shell's in",
+            "can't be made": "not set: there is no gtk.css, and none can be made there"
         };
         const qt = {
             "reads it": "set, through qtengine",
