@@ -670,8 +670,12 @@ FocusScope {
         if (!v)
             return;
         const s = v.original;
-        if (keepView && s)
+        if (keepView && s) {
+            s.rendered = v.rendered;
+            if (v.paged)
+                s.sheet.goTo(v.sheet.share);
             s.lookLike(v);
+        }
         if (completing === v)
             closeCompletion();
         if (hoverBuffer === v)
@@ -989,6 +993,14 @@ FocusScope {
     function plain(): void {
         if (buffer?.rendered)
             buffer.rendered = false;
+    }
+    // (find goes by the text: it is put away as the page comes over it, by
+    // the key or with another tab)
+    readonly property bool paged: buffer?.paged ?? false
+    onPagedChanged: Qt.callLater(noFind)
+    function noFind(): void {
+        if (paged && findBar.mode !== "")
+            findBar.close();
     }
 
     // ---- the text's own menu: a right click in the text, or the Menu key ----
@@ -1662,6 +1674,7 @@ FocusScope {
         open(h.path, -1, 0);
         const b = buffer && buffer.path === h.path ? buffer : buffers.find(x => x.path === h.path);
         if (b) {
+            b.rendered = false;
             b.edit.cursorPosition = Math.min(h.pos, b.edit.length);
             Qt.callLater(b.centre);
         }
@@ -2084,8 +2097,10 @@ FocusScope {
         treeShown = !treeShown;
         if (treeShown)
             focusSide();
-        else if (buffer)
-            buffer.focusText();
+        else if (buffer || term || asking !== "")
+            focusEditor();
+        else
+            nobody.forceActiveFocus();
     }
     function toggleVty(): void {
         dock.open = !dock.open;
@@ -2824,8 +2839,9 @@ FocusScope {
 
         // the tree's width: as dragged, but never more than 45% of the body,
         // and on a narrow one (the bench on a small screen) it gives way so
-        // the text keeps t(520), down to t(140)
-        readonly property real treeRoom: Math.max(Tokens.t(140), Math.min(pane.treeWidth, width * 0.45, width - Tokens.t(520)))
+        // the text keeps t(520), down to t(150), what its tabs and the key
+        // to fold it take
+        readonly property real treeRoom: Math.max(Tokens.t(150), Math.min(pane.treeWidth, width * 0.45, width - Tokens.t(520)))
         // the tree out and at rest: only then is the text beside it laid
         // out narrow. While it slides (and with it away) the text keeps
         // the whole width and is only moved along, its far edge cut off:
@@ -3100,6 +3116,12 @@ FocusScope {
                 // a pane of the split, the gap between them its seam
                 readonly property real seam: Tokens.t(10)
                 readonly property size half: Qt.size(Math.floor((width - seam) / 2), Math.floor((height - seam) / 2))
+
+                // has the keys when nothing is open and the left column, folded
+                // away, may not keep them (Delete there trashes a file)
+                Item {
+                    id: nobody
+                }
 
                 // the split's seam, and a bar on the pane the tabs, find and
                 // saving go by, dimmed while the keys are not in the text (the

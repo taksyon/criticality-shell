@@ -134,7 +134,8 @@ FocusScope {
         let i = 0;
         while (i < was.length && was[i] === now[i])
             i++;
-        if (i < was.length)
+        // (a file only read keeps its text: the box goes back)
+        if (i < was.length && !buffer.edit.readOnly)
             buffer.doc.replaceRange(i, i + 1, now[i]);
         read();
         forceActiveFocus();

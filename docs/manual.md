@@ -5352,7 +5352,7 @@ ticks in the text (one step for Ctrl+Z, and SAVE still to come). The arrows,
 Page Up and Down, Space, Home and End scroll it. Escape, find and going to a
 line show the text. With this file in both panes of a [split](#split-view)
 (VIEW menu) one can be the page and the other its text: the page follows the
-typing. A file of a million letters or more has only its text.
+typing. A file of 200,000 letters or more has only its text (it would hold the editor up for seconds).
 
 **The line numbers.** A click on one selects its line, and a drag over more
 of them, down or up, all of those: whole lines, with the line break after the

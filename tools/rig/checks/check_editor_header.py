@@ -103,7 +103,8 @@ def check_menu_row_takes_and_gives_the_keys_back(rig):
 def check_the_tree_folds_away(rig):
     """The key at the end of the side's tabs puts the file tree away and
     the code has its room; one at the head of the file tabs brings it
-    back, and is there only then."""
+    back, and is there only then. With nothing open the keys do not stay
+    in the tree that is away (Delete there trashes a file)."""
     mark = rig.mark()
     with open(os.path.join(rig.home, "fold.txt"), "w") as f:
         f.write("one line\n")
@@ -125,6 +126,22 @@ def check_the_tree_folds_away(rig):
         rig.click(*_at(rig, "editorSideOut"))
         rig.wait_probe(PANE + ".treeShown", True, 3)
         rig.wait_for(lambda: abs(wide() - x) < 1 or None, 3, what="the code back in its place")
+        # the key clear of the tabs beside it at the narrowest
+        was = rig.probe(PANE + ".treeWidth")
+        rig.probe("(%s.treeWidth = 1, 1)" % PANE)
+        rig.settle(0.6)
+        a, b = (rig.probe("(function(i) { return [i.mapToItem(null, 0, 0).x, i.mapToItem(null, i.width, 0).x]; })(root.find(%s, 'objectName', '%s'))" % (PANE, n)) for n in ("editorSide-git", "editorSideFold"))
+        rig.probe("(%s.treeWidth = %r, 1)" % (PANE, was))
+        assert a[1] <= b[0], "the last tab ends at %.0f, the key to fold begins at %.0f" % (a[1], b[0])
+        rig.settle(0.5)
+        rig.probe("(function(p) { while (p.buffers.length > 0) p.closeBuffer(0, true); p.focusSide(); return 1; })(%s)" % PANE)
+        rig.wait_probe(PANE + ".keysIn", "side", 3)
+        rig.key("ctrl+b")
+        rig.wait_probe(PANE + ".treeShown", False, 3)
+        rig.settle(0.4)
+        assert rig.probe(PANE + ".keysIn") != "side", "the keys stayed in the tree that is away"
+        rig.key("ctrl+b")
+        rig.wait_probe("[%s.treeShown, %s.keysIn]" % (PANE, PANE), [True, "side"], 3)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("editor", "close")

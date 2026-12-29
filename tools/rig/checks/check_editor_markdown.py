@@ -34,8 +34,9 @@ def _at(rig, name):
 def _open(rig, name, text):
     path = os.path.join(rig.home, "md", name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(text)
+    if text is not None:
+        with open(path, "w") as f:
+            f.write(text)
     rig.ipc("editor", "open", path)
     rig.wait_probe("(%s?.path ?? '') === %s && Procedures.windowOpen" % (BUF, json.dumps(path)), True, 10)
     rig.settle(1.0)
@@ -88,7 +89,25 @@ def check_a_markdown_file_is_laid_out(rig):
             rig.settle(0.3)
             act()
             rig.wait_probe(BUF + ".paged", False, 5)
+        # find keeps the keys: what is looked for is not typed in the text
         rig.key("Escape")
+        rig.settle(0.3)
+        rig.key("ctrl+shift+v")
+        rig.wait_probe(BUF + ".sheet !== null", True, 3)
+        rig.settle(0.3)
+        rig.key("ctrl+f")
+        rig.settle(0.4)
+        rig.type("rods")
+        rig.settle(0.4)
+        assert rig.probe("%s.finder.mode" % PANE) == "find"
+        assert rig.probe(BUF + ".edit.text") == TEXT, "looked for, and typed into the text"
+        # and goes as the page comes over what it goes by
+        rig.probe("%s.toggleRendered()" % PANE)
+        rig.wait_probe("[%s.finder.mode, %s]" % (PANE, KEYS % (BUF + ".sheet")), ["", True], 4)
+        # a place gone back to is in the text
+        there = json.dumps({"path": rig.probe(BUF + ".path"), "pos": 40})
+        rig.probe("(%s.goPlace(%s), 1)" % (PANE, there))
+        rig.wait_probe("[%s.paged, %s.edit.cursorPosition]" % (BUF, BUF), [False, 40], 4)
         # and from the menu
         rig.click(*_at(rig, "editorMenuKey"))
         rig.wait_probe(PANE + ".menuOut", True, 3)
@@ -125,6 +144,17 @@ def check_a_box_is_ticked_in_the_text(rig):
         rig.wait_probe(KEYS % (BUF + ".edit"), True, 5)
         rig.key("ctrl+z")
         rig.wait_probe(BUF + ".edit.text === " + json.dumps(TEXT), True, 5)
+        # a file that is only read keeps its text, and its box
+        rig.probe("%s.closeBuffer(0, true)" % PANE)
+        os.chmod(path, 0o444)
+        _open(rig, "tasks.md", None)
+        assert rig.probe(BUF + ".edit.readOnly") is True
+        rig.key("ctrl+shift+v")
+        rig.wait_probe(BUF + ".sheet !== null", True, 5)
+        rig.settle(0.4)
+        rig.probe("root.find(%s.sheet, 'objectName', 'editorPage').tick(0, true)" % BUF)
+        rig.settle(0.4)
+        assert rig.probe(BUF + ".edit.text") == TEXT and rig.probe(BUF + ".dirty") is False, "a box ticked in a file only read"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _close(rig)
@@ -132,7 +162,8 @@ def check_a_box_is_ticked_in_the_text(rig):
 
 def check_the_page_follows_the_typing_beside_it(rig):
     """One file in both panes, one of them its page: what is typed in the
-    text is on the page a moment later, and the page is kept where it is."""
+    text is on the page a moment later, and the page is kept where it is.
+    One of them closed, the other is as it was, its page as far down."""
     mark = rig.mark()
     try:
         _open(rig, "both.md", TEXT)
@@ -151,6 +182,20 @@ def check_the_page_follows_the_typing_beside_it(rig):
         rig.wait_for(lambda: "Night shift # Pump log" in (rig.probe(SEEN % page) or "") or None, 5, what="what was typed, on the page")
         rig.shot("editor-md-split")
         assert rig.probe(KEYS % (text + ".edit")) is True, "the page took the keys"
+        # the text's pane closed, then (split again) the page's
+        far = 400
+        rig.probe("(function(b) { b.sheet.view.contentY = %d; return 1; })(%s)" % (far, page))
+        assert rig.probe("%s.paged" % BUF) is False
+        rig.probe("%s.closePane()" % PANE)
+        rig.wait_probe("[%s.splitShown, %s.paged]" % (PANE, BUF), [False, True], 4)
+        rig.wait_probe("%s.sheet?.view.contentY ?? 0" % BUF, lambda y: abs(y - far) < 30, 4)
+        rig.probe("%s.splitSame('beside', false)" % PANE)
+        rig.wait_probe("%s.splitShown && !!%s.view" % (PANE, PANE), True, 5)
+        rig.settle(0.6)
+        rig.probe("(%s.focusText(), 1)" % page)
+        rig.wait_probe("%s.paged" % BUF, True, 4)
+        rig.probe("%s.closePane()" % PANE)
+        rig.wait_probe("[%s.splitShown, %s.paged]" % (PANE, BUF), [False, False], 4)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _close(rig)

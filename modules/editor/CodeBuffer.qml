@@ -69,7 +69,7 @@ Item {
     // MarkdownPage.qml): each view of a file by itself, so that one pane of a
     // split can show the page of what is typed in the other. A file too long
     // to be laid out in a moment has none.
-    readonly property bool markdown: doc.languageId === "markdown" && edit.length < 1000000
+    readonly property bool markdown: doc.languageId === "markdown" && edit.length < 200000
     property bool rendered: false
     readonly property bool paged: rendered && markdown
     readonly property alias sheet: sheet.item
@@ -83,9 +83,13 @@ Item {
             flick.contentY = Math.round(Math.max(0, flick.contentHeight - flick.height) * sheet.item.share);
             sheet.active = false;
         }
-        // (after the bindings: the text is hidden until then, and takes none)
+        // (after the bindings: the text is hidden until then, and takes
+        // none; unless they were sent on meanwhile, to find's field say)
         if (had)
-            Qt.callLater(() => buffer.focusText());
+            Qt.callLater(() => {
+                if (!pane.keysLast || pane.within(buffer, pane.keysLast))
+                    buffer.focusText();
+            });
     }
     // a save is waiting for the format before it (editor.formatOnSave)
     property bool savePending: false
