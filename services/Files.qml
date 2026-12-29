@@ -325,15 +325,10 @@ Singleton {
         return p.slice(0, p.lastIndexOf("/")) || "/";
     }
 
-    // a size in bytes, for a readout
+    // a size in bytes, for a readout (give Format.disk, or diskShort, for it
+    // to be written as the rest of the shell writes a file's)
     function size(n: real): string {
-        const u = ["B", "K", "M", "G", "T"];
-        let i = 0;
-        while (n >= 1024 && i < u.length - 1) {
-            n /= 1024;
-            i++;
-        }
-        return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + " " + u[i];
+        return Format.size(n, Format.fuel);
     }
 
     function copy(paths: var, cut: bool): void {

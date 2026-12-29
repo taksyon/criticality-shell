@@ -94,17 +94,6 @@ Singleton {
         return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
     }
 
-    // a file's size as the lists show it: 3.2 MB
-    function humanSize(b: real): string {
-        const u = ["B", "KB", "MB", "GB"];
-        let i = 0;
-        while (b >= 1024 && i < u.length - 1) {
-            b /= 1024;
-            i++;
-        }
-        return (i ? b.toFixed(1) : b) + " " + u[i];
-    }
-
     // ---- they follow you ---------------------------------------------------
     // Open an instrument's window (`flag` says it is out), or follow you
     // with it, as the shell's apps do (WindowKeep.summon): one that is out

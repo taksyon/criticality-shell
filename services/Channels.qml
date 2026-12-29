@@ -50,8 +50,7 @@ Singleton {
     }
 
     function bytes(b: real): string {
-        const gib = 1024 * 1024 * 1024;
-        return b >= gib ? (b / gib).toFixed(b >= 10 * gib ? 0 : 1) + "G" : Math.round(b / (1024 * 1024)) + "M";
+        return Format.size(b, Format.memoryShort, "M");
     }
 
     readonly property alias reader: monitor

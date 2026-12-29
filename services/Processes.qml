@@ -102,8 +102,7 @@ Singleton {
     }
 
     function bytes(b: real): string {
-        const gib = 1024 * 1024 * 1024;
-        return b >= gib ? (b / gib).toFixed(b >= 10 * gib ? 0 : 1) + "G" : b >= 1024 * 1024 ? Math.round(b / (1024 * 1024)) + "M" : Math.round(b / 1024) + "K";
+        return Format.size(b, Format.memoryShort, "K");
     }
 
     // a sample from the monitor, already in the shape the pane draws

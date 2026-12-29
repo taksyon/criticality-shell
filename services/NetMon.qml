@@ -303,8 +303,7 @@ Singleton {
     // ---- reading ---------------------------------------------------------
 
     function bytes(b: real): string {
-        const k = 1024;
-        return b >= k * k * k ? (b / (k * k * k)).toFixed(1) + "G" : b >= k * k ? (b / (k * k)).toFixed(1) + "M" : b >= k ? Math.round(b / k) + "K" : Math.round(b) + "B";
+        return Format.size(b, Format.traffic);
     }
     function rate(b: real): string {
         return b < 1 ? "—" : bytes(b) + "/s";

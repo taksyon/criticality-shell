@@ -84,13 +84,7 @@ Item {
     }
 
     function bytes(n: real): string {
-        const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-        let i = 0;
-        while (n >= 1024 && i < units.length - 1) {
-            n /= 1024;
-            i++;
-        }
-        return (n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + units[i];
+        return Format.size(n, Format.memory);
     }
 
     Telemetry {

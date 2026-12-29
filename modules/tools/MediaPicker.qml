@@ -265,7 +265,7 @@ done | sort -u | sort -rn -t "$(printf '\\t')" -k1,1 | head -n 5000`, "media-lis
             active: root.picked === index
             text: modelData.name
             detail: modelData.dir
-            trailing: Qt.formatDateTime(modelData.time, "yyyy-MM-dd hh:mm") + " · " + Instruments.humanSize(modelData.size)
+            trailing: Qt.formatDateTime(modelData.time, "yyyy-MM-dd hh:mm") + " · " + Format.size(modelData.size)
             onClicked: {
                 if (root.picked === index)
                     root.opened(modelData.path);

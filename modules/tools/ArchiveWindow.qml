@@ -442,7 +442,7 @@ printf '#\\t%s\\t%s\\t%s\\0' "$pics" "$shots" "$recs"
                                         width: parent.width
                                         elide: Text.ElideRight
                                         label: true
-                                        text: Qt.formatDateTime(cell.modelData.time, "MM-dd hh:mm") + " · " + Instruments.humanSize(cell.modelData.size)
+                                        text: Qt.formatDateTime(cell.modelData.time, "MM-dd hh:mm") + " · " + Format.size(cell.modelData.size)
                                     }
                                 }
                             }
