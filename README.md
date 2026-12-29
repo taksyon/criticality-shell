@@ -221,7 +221,7 @@ flicker of bad signal before they lock on.
   restart of the shell. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))
-- **Level gauges**: volume and backlight as rod tracks.
+- **Level gauges**: volume and brightness (a backlight, or a desktop's monitors over DDC/CI) as rod tracks.
   ([manual](docs/manual.md#level-gauges))
 - **Notifications**: cards, an event log, and toasts for the shell's own
   news; a click on a toast opens the app or panel it came from.

@@ -199,7 +199,7 @@ Singleton {
     }
 
     IdleMonitor {
-        enabled: root.enabled && root.dimAt > 0 && Brightness.available
+        enabled: root.enabled && root.dimAt > 0 && Brightness.available && Brightness.backlit
         timeout: Math.max(1, root.dimAt)
         respectInhibitors: true
         onIsIdleChanged: {

@@ -6,13 +6,17 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 
-// The screen backlight, from /sys/class/backlight. Its brightness file is
+// The screens' brightness: the backlight, or a desktop's monitors.
+// The backlight is read from /sys/class/backlight. Its brightness file is
 // watched, so a change from anywhere (keys, a gesture, the idle dimmer,
 // wluma) shows up in the level. Only the shell's own changes (the keys'
 // shortcuts, `brightness` over IPC, a rod or slider) bring the level
 // panel out (`asked`): one from outside, wluma's above all, is quiet.
 // Changes go through brightnessctl, which asks logind, so the shell needs
-// no write access to sysfs. External monitors (DDC) aren't covered.
+// no write access to sysfs. On a machine with no backlight the monitors
+// that take DDC/CI stand in for it (Displays has them, and writes to
+// them): one level for all, a step moves each from where it is. With a
+// backlight they are left alone: each has its own in the displays window.
 Singleton {
     id: root
 
@@ -22,7 +26,10 @@ Singleton {
 
     property real max: 0
     property real raw: 0
-    readonly property bool available: device !== "" && max > 0
+    readonly property bool backlit: device !== ""
+    // each monitor's level, 0..1, where they stand in
+    readonly property list<real> monitors: backlit ? [] : Displays.ddcNames.map(n => Displays.ddc[n]).filter(d => !!d).map(d => d.value / d.max)
+    readonly property bool available: max > 0 && (backlit || monitors.length > 0)
     readonly property real value: available ? Math.max(0, Math.min(1, raw / max)) : 0
 
     readonly property real step: 0.05
@@ -33,18 +40,47 @@ Singleton {
             return;
         ask();
         v = Math.max(0.01, Math.min(1, v));
+        if (!backlit) {
+            for (const n of Displays.ddcNames)
+                Displays.setDdc(n, v);
+            return;
+        }
         raw = v * max; // show it now; the file catches up
         pending = Math.round(v * 100);
         coalesce.restart();
     }
 
+    // each monitor a step from where it is
+    function stepMonitors(by: real): void {
+        for (const n of Displays.ddcNames) {
+            const d = Displays.ddc[n];
+            if (d)
+                Displays.setDdc(n, Math.max(0.01, d.value / d.max + by));
+        }
+    }
+
+    onMonitorsChanged: {
+        if (backlit)
+            return;
+        max = monitors.length > 0 ? 100 : 0;
+        raw = monitors.length > 0 ? 100 * monitors.reduce((a, b) => a + b, 0) / monitors.length : 0;
+    }
+
     function increment(): void {
         ask();
+        if (!backlit) {
+            stepMonitors(step);
+            return;
+        }
         run(["brightnessctl", "-q", "-d", device, "set", Math.round(step * 100) + "%+"]);
     }
 
     function decrement(): void {
         ask();
+        if (!backlit) {
+            stepMonitors(-step);
+            return;
+        }
         run(["brightnessctl", "-q", "-d", device, "set", Math.round(step * 100) + "%-"]);
     }
 
@@ -52,6 +88,13 @@ Singleton {
         if (available)
             Quickshell.execDetached(cmd);
     }
+
+    // no backlight: ask the monitors, once, if a gauge is to show them
+    // (Displays asks again as screens come and go)
+    property bool looked: false
+    readonly property bool wantsMonitors: looked && !backlit && Config.osd.brightness
+    onWantsMonitorsChanged: if (wantsMonitors && Displays.ddcState === "")
+        Displays.probeDdc()
 
     property int pending: -1
 
@@ -108,7 +151,10 @@ Singleton {
         running: true
         command: ["sh", "-c", "ls -1 /sys/class/backlight 2>/dev/null"]
         stdout: StdioCollector {
-            onStreamFinished: root.devices = text.split("\n").map(s => s.trim()).filter(s => s.length > 0)
+            onStreamFinished: {
+                root.devices = text.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+                root.looked = true;
+            }
         }
     }
 

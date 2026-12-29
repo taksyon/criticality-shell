@@ -610,7 +610,7 @@ done
         interval: 2500
         onTriggered: {
             root.volumeStep = Math.round(Audio.volume * 20);
-            root.lightStep = Math.round(Brightness.value * 20);
+            root.lightStep = Brightness.available ? Math.round(Brightness.value * 20) : -1;
             root.armed = true;
         }
     }
@@ -652,8 +652,9 @@ done
         target: Brightness
 
         function onValueChanged(): void {
-            const step = Math.round(Brightness.value * 20);
-            if (step !== root.lightStep && root.lightStep >= 0)
+            // (none yet: a monitor is slow to say, and its first word is no step)
+            const step = Brightness.available ? Math.round(Brightness.value * 20) : -1;
+            if (step !== root.lightStep && root.lightStep >= 0 && step >= 0)
                 root.play("tick");
             root.lightStep = step;
         }

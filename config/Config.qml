@@ -1282,7 +1282,9 @@ Singleton {
                 property bool showOnHover: true
                 // How long, in ms, the gauges stay out after the last change.
                 property int hideDelay: 900
-                // A gauge for screen brightness, on machines with a backlight.
+                // A gauge for screen brightness: the backlight's or, on a
+                // machine with none, the monitors' that take it over DDC/CI,
+                // all of them together.
                 property bool brightness: true
                 // Which device under `/sys/class/backlight` to read. `""` takes
                 // the first one.

@@ -8,11 +8,13 @@ each name in RULES. A call is written to stubs.log beside the copy, a JSON
 line each ({"cmd": ..., "args": [...], "passed": true|false}). A call that
 only reads (systemctl status, loginctl list-sessions, brightnessctl get) is
 passed on to the real command further down PATH; the rest end here.
+ddcutil ends here even when it reads: see ddcutil() for its made-up monitors.
 """
 
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -55,8 +57,8 @@ def reads(name, args):
         return verb(args) in LOGINCTL_READS | {""}
     if name == "brightnessctl":
         return not {"set", "s"} & set(args)
-    if name == "ddcutil":
-        return "setvcp" not in args
+    # (ddcutil never: it would talk to the monitors of the real desk, and
+    # write to them. Its stand-ins are in ddcutil() below.)
     if name == "libinput":
         # (never the real touchpad: a hand on it is no part of a check)
         return "record" not in args
@@ -98,6 +100,35 @@ RULES = {
 NETWORK = ("curl", "wget")
 
 
+def ddcutil(args):
+    """The monitors a check has left beside the stand-in, in the file
+    `ddcutil-monitors` ({"DP-1": {"bus": 8, "value": 50}}): found by
+    `detect`, read by `getvcp`, set by `setvcp`, which takes the file's
+    "takes" seconds. With no such file, none."""
+    path = os.path.join(HERE, "ddcutil-monitors")
+    try:
+        with open(path) as f:
+            told = json.load(f)
+    except (OSError, ValueError):
+        return 0
+    screens = told["screens"]
+    if "detect" in args:
+        for name, m in screens.items():
+            print(f"Display\n   I2C bus:          /dev/i2c-{m['bus']}\n   DRM connector:    card1-{name}")
+        return 0
+    bus = args[args.index("--bus") + 1] if "--bus" in args else ""
+    mine = next((m for m in screens.values() if str(m["bus"]) == bus), None)
+    if mine is None or mine.get("asleep"):
+        return 1
+    if "getvcp" in args:
+        print(f"VCP 10 C {mine['value']} 100")
+    elif "setvcp" in args:
+        time.sleep(told.get("takes", 0))
+        with open(os.path.join(HERE, f"ddcutil-set-{bus}"), "a") as f:
+            f.write(args[-1] + "\n")
+    return 0
+
+
 def main():
     name = os.path.basename(sys.argv[0])
     args = sys.argv[1:]
@@ -109,6 +140,8 @@ def main():
         pass
     if active(name, args):
         return 0
+    if name == "ddcutil":
+        return ddcutil(args)
     if name == "libinput" and not passed:
         # a recording a check has left beside the stand-in
         try:

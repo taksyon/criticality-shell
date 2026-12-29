@@ -308,7 +308,7 @@ The default keys (`M.keys` in `hypr/criticality.lua`; override any in
 | Super+Alt+L | Restart the shell if it died, then lock |
 | Ctrl+Alt+Delete | Plant power control |
 | Ctrl+Super+Space, =, -, Backspace (and media keys) | Play/pause, next, previous, stop |
-| Brightness keys | Backlight |
+| Brightness keys | Backlight, or a desktop's monitors |
 | Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
 
 The control panel, settings, timer, stopwatch, terminal, recording a window
@@ -7074,8 +7074,15 @@ pointer has moved since the plate came out, so a scroll meant for the
 window under it never changes a level.
 
 The backlight is read from `/sys/class/backlight` and set with `brightnessctl`
-(through logind, so no udev rule is needed). External monitors over DDC
-aren't covered. For the brightness keys, bind the global shortcuts
+(through logind, so no udev rule is needed). A machine with no backlight
+sets its monitors instead, over DDC/CI (what that needs: [Displays](#displays)):
+the rod, the keys and the control panel's slide move all of them together,
+a key each from where it is, and a monitor's own level is in the displays
+window. They follow a little behind, a write a time to each (most of a
+second on some), and a change made with a monitor's own buttons is not
+seen until the shell asks again (a screen plugged in, the displays window
+opened). The idle dimmer dims backlights only. With a backlight, monitors
+beside it keep to the displays window. For the brightness keys, bind the global shortcuts
 `criticality:brightnessUp` and `criticality:brightnessDown`, or run
 `crit-shell ipc call brightness set +5` (or `-5`, or `40` for a level).
 Only the shell's own changes bring the level panel out: one made outside

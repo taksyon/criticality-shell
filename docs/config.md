@@ -403,7 +403,7 @@ ignored.
 
 ## osd
 
-The level gauges (volume, and brightness where there is a backlight) that slide
+The level gauges (volume, and brightness: a backlight or DDC/CI monitors) that slide
 out of the right side of the frame when a level changes.
 
 <!-- keys osd -->
@@ -412,7 +412,7 @@ out of the right side of the frame when a level changes.
 | `enabled` | `true` | `false` removes the gauges. |
 | `showOnHover` | `true` | Bring the gauges out when the pointer rests on the right edge of the screen for a moment (about a third of a second). |
 | `hideDelay` | `900` | How long, in ms, the gauges stay out after the last change. |
-| `brightness` | `true` | A gauge for screen brightness, on machines with a backlight. |
+| `brightness` | `true` | A gauge for screen brightness: the backlight's or, on a machine with none, the monitors' that take it over DDC/CI, all of them together. |
 | `backlight` | `""` | Which device under `/sys/class/backlight` to read. `""` takes the first one. |
 
 <!-- /keys -->

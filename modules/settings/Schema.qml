@@ -810,7 +810,7 @@ QtObject {
                                 sw("osd.enabled", "Gauges", "The level gauges out of the right side of the frame."),
                                 ck("osd.showOnHover", "Out at the right edge", "They come out when the pointer touches the right edge."),
                                 sp("osd.hideDelay", "Stay out for", "How long they stay out after the last change.", 100, 10000, 100, "ms"),
-                                ck("osd.brightness", "Backlight gauge", "A gauge for the screen backlight, where there is one."),
+                                ck("osd.brightness", "Brightness gauge", "The screen backlight or, on a machine with none, its monitors together (over DDC/CI)."),
                                 tx("osd.backlight", "Backlight device", "Which /sys/class/backlight device. Empty takes the first.", "the first one")
                             ]
                         },

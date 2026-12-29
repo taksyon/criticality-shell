@@ -47,6 +47,8 @@ Singleton {
     // "probing", "ok", "missing" (no ddcutil), "denied" (no I2C access)
     property var ddc: ({})
     property string ddcState: ""
+    // the monitors that answered, one name each: its writer is made by it
+    property list<string> ddcNames: []
 
     readonly property var internalNames: monitors.filter(m => isInternal(m.name)).map(m => m.name)
 
@@ -214,13 +216,33 @@ Singleton {
     // ---- DDC brightness -------------------------------------------------
 
     function probeDdc(): void {
+        ddcTries = 0;
+        lookDdc();
+    }
+    function lookDdc(): void {
         if (ddcProbe.running)
             return;
+        ddcAgain.stop();
         ddcState = "probing";
         ddcProbe.running = true;
     }
 
-    // 0..1, written a moment after the last change
+    // A monitor that is waking up doesn't answer at first: one that is on
+    // and has not is asked again, three times at most (it may have no
+    // DDC/CI, or have it turned off in its own menu).
+    property int ddcTries: 0
+
+    Timer {
+        id: ddcAgain
+
+        interval: 4000
+        onTriggered: {
+            root.ddcTries++;
+            root.lookDdc();
+        }
+    }
+
+    // 0..1; the monitor follows as fast as it takes it (DdcWriter below)
     function setDdc(name: string, v: real): void {
         const d = ddc[name];
         if (!d)
@@ -232,22 +254,55 @@ Singleton {
         });
         ddc = n;
         ddcPending[name] = value;
-        ddcWrite.restart();
+        if (!ddcWrite.running)
+            ddcWrite.start();
     }
+    // what the monitors have still to be told: output name -> value
     property var ddcPending: ({})
 
+    // a moment for a key held or a rod dragged to say more
     Timer {
         id: ddcWrite
 
-        interval: 300
+        interval: 60
         onTriggered: {
-            for (const name of Object.keys(root.ddcPending)) {
-                const d = root.ddc[name];
-                if (d)
-                    Quickshell.execDetached(["ddcutil", "--bus", String(d.bus), "setvcp", "10", String(root.ddcPending[name])]);
-            }
-            root.ddcPending = {};
+            for (const w of ddcWriters.instances)
+                w.next();
         }
+    }
+
+    // One write at a time to each monitor, the latest value next: a write
+    // takes a good part of a second, and two at once on one bus fail or
+    // land in the wrong order. The monitors go side by side.
+    Variants {
+        id: ddcWriters
+
+        model: root.ddcNames
+
+        Process {
+            id: writer
+
+            required property string modelData
+
+            function next(): void {
+                const d = root.ddc[modelData];
+                if (running || !d || !(modelData in root.ddcPending))
+                    return;
+                command = ["ddcutil", "--bus", String(d.bus), "--noverify", "setvcp", "10", String(root.ddcPending[modelData])];
+                delete root.ddcPending[modelData];
+                running = true;
+            }
+
+            onExited: code => {
+                if (code !== 0)
+                    Logger.warn("displays", `${modelData} did not take its brightness (ddcutil: ${code})`);
+                Qt.callLater(writer.next);
+            }
+        }
+    }
+
+    function ddcBusy(name: string): bool {
+        return name in ddcPending || ddcWriters.instances.some(w => w.modelData === name && w.running);
     }
 
     Process {
@@ -275,14 +330,29 @@ Singleton {
                     const [name, bus, reply] = l.split("\t");
                     // "VCP 10 C 50 100": continuous, now, most
                     const w = (reply || "").trim().split(/\s+/);
+                    const had = root.ddc[name];
                     if (w[0] === "VCP" && w[2] === "C")
                         found[name] = {
                             bus: Number(bus),
-                            value: Number(w[3]),
+                            // (one being changed: what it was just asked for)
+                            value: had && root.ddcBusy(name) ? had.value : Number(w[3]),
                             max: Number(w[4]) || 100
                         };
+                    else if (had)
+                        // still plugged in, and only not answering now
+                        found[name] = Object.assign({}, had, {
+                            bus: Number(bus)
+                        });
                 }
                 root.ddc = found;
+                for (const n of Object.keys(root.ddcPending))
+                    if (!found[n])
+                        delete root.ddcPending[n];
+                const names = Object.keys(found).sort();
+                if (names.join("\n") !== root.ddcNames.join("\n"))
+                    root.ddcNames = names;
+                if (root.ddcState === "ok" && root.ddcTries < 3 && root.monitors.some(m => !m.disabled && !root.isInternal(m.name) && !found[m.name]))
+                    ddcAgain.restart();
             }
         }
     }
@@ -378,7 +448,7 @@ Singleton {
         interval: 700
         onTriggered: {
             root.refresh();
-            if (root.ddcState !== "" && root.ddcState !== "probing")
+            if (root.ddcState !== "")
                 root.probeDdc();
         }
     }
