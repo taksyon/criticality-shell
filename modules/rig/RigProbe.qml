@@ -119,6 +119,8 @@ Scope {
 
     // state files of a check's own (services/StateFile.qml), by name
     property var stateFiles: ({})
+    // expressions coming in parts, by the name each was given (probePart)
+    property var parts: ({})
 
     // One, made the first time it is asked for by name, with `options`
     // (delay, follow, json, shape, indent, newline) set as it is made: it reads
@@ -186,6 +188,18 @@ Scope {
         // the same with the expression percent-encoded: the command line
         // takes an argument like "[1, 2]" for a list and splits it
         function probeEncoded(expr: string): string {
+            return root.evaluate(decodeURIComponent(expr));
+        }
+
+        // the same, sent in parts and then asked for by the name they were
+        // given: Quickshell loses a call of some 15 KB now and then, and it
+        // is never answered
+        function probePart(id: string, part: string): void {
+            root.parts[id] = (root.parts[id] ?? "") + part;
+        }
+        function probeParts(id: string): string {
+            const expr = root.parts[id] ?? "";
+            delete root.parts[id];
             return root.evaluate(decodeURIComponent(expr));
         }
     }

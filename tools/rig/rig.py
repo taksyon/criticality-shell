@@ -164,6 +164,8 @@ ERROR_ALLOW = [
     r"OperatorBadge\.qml\[\d+:\d+\]: Cannot open: file://\S*(/\.face|/AccountsService/icons/\S+)$",
 ]
 
+# the longest piece of an expression one call of the probe carries
+PROBE_PART = 4000
 IPC_FAILED = re.compile(r"(Target not found\.|Function not found\.|Too (few|many) arguments provided|Unable to parse argument \d+ as)")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
@@ -1437,7 +1439,15 @@ class Rig:
         if not self.probe_enabled:
             raise RigError("this rig runs without the probe")
         # percent-encoded: the command line would split "[1, 2]" as a list
-        raw = self.ipc("rig", "probeEncoded", urllib.parse.quote(expr, safe=""))
+        text = urllib.parse.quote(expr, safe="")
+        if len(text) <= PROBE_PART:
+            raw = self.ipc("rig", "probeEncoded", text)
+        else:
+            # (a long call is lost now and then: modules/rig/RigProbe.qml)
+            name = "p%d-%d" % (threading.get_ident(), time.monotonic_ns())
+            for i in range(0, len(text), PROBE_PART):
+                self.ipc("rig", "probePart", name, text[i:i + PROBE_PART])
+            raw = self.ipc("rig", "probeParts", name)
         try:
             answer = json.loads(raw)
         except ValueError:

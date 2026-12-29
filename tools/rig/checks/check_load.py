@@ -157,7 +157,8 @@ def check_ipc_targets(rig):
     undocumented = sorted(t for t in documented_targets() if t not in shown and t not in LAZY_TARGETS)
     assert not undocumented, "in docs/crit-shell.txt but not in ipc show: " + ", ".join(undocumented)
     # the probe is the rig's own, and a function that takes no argument answers
-    assert sorted(shown["rig"]) == ["function probe(expr: string): string", "function probeEncoded(expr: string): string"], shown["rig"]
+    assert sorted(shown["rig"]) == ["function probe(expr: string): string", "function probeEncoded(expr: string): string",
+                                    "function probePart(id: string, part: string): void", "function probeParts(id: string): string"], shown["rig"]
     assert rig.ipc("panels", "dismiss") in ("closed", "none")
 
 

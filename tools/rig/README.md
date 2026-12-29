@@ -813,7 +813,9 @@ Input and pictures:
 
 `modules/rig/RigProbe.qml` is the one piece of the shell that exists for
 the rig: an IPC target `rig` with `probe(expr)` and `probeEncoded(expr)`
-(the same, percent-encoded). It evaluates any expression with the shell's
+(the same, percent-encoded; a long one goes as several `probePart(id, part)`
+and one `probeParts(id)`, as Quickshell now and then loses a call of some
+15 KB). It evaluates any expression with the shell's
 rights, and it is in the installed package, so `shell.qml` loads it only
 when all three of these hold:
 
