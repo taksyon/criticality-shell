@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSocketNotifier>
 #include <QThreadPool>
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <fcntl.h>
 #include <libudev.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
@@ -264,6 +266,7 @@ void LaptopPorts::take(Read &&r)
     m_view = r.view;
     m_known = std::move(r.known);
     ++m_reads;
+    heedNeeds();
     show();
 }
 
@@ -469,8 +472,11 @@ QString LaptopPorts::dump() const
             out << QStringLiteral("  %1 = %2 | %3:%4 %5:%6 | %7%8").arg(p.address, p.path, p.vendor, p.device, p.subVendor, p.subDevice, p.dock ? QStringLiteral("on a dock") : p.onBoard ? QStringLiteral("on the board") : QStringLiteral("a card"), p.name.isEmpty() ? QString() : QStringLiteral(" | ") + p.name);
         out << QString() << QStringLiteral("keyboards to be counted on: %1, pointers: %2").arg(r.scan.keyboards.size()).arg(r.scan.pointers.size());
         for (auto it = r.scan.needs.cbegin(); it != r.scan.needs.cend(); ++it)
-            out << QStringLiteral("  %1:%2%3%4%5%6").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(), it->drive ? QStringLiteral(" drive") : QString(),
-                                                          it->link ? QStringLiteral(" network") : QString(), it->busy.isEmpty() ? QString() : QStringLiteral(", must stay in: ") + it->busy);
+            out << QStringLiteral("  %1:%2%3%4%5%6%7%8").arg(it.key(), it->keyboard ? QStringLiteral(" keyboard") : QString(), it->pointer ? QStringLiteral(" pointer") : QString(), it->drive ? QStringLiteral(" drive") : QString(),
+                                                              it->link ? QStringLiteral(" network") : QString(), it->input && !it->keyboard && !it->pointer ? QStringLiteral(" input") : QString(), it->radio ? QStringLiteral(" bluetooth") : QString(),
+                                                              !it->busy.isEmpty() ? QStringLiteral(", must stay in: ") + it->busy : it->known ? QStringLiteral(" known") : QStringLiteral(" not known through and through"));
+        for (const Net &n : r.scan.nets)
+            out << QStringLiteral("  %1:%2").arg(n.name, n.busy.isEmpty() ? QStringLiteral(" no network uses it") : QStringLiteral(" must stay in: ") + n.busy);
         out << QStringLiteral("the way out goes by: ") + (r.scan.routes.isEmpty() ? QStringLiteral("nothing") : r.scan.routes.join(QStringLiteral(", ")));
     }
     if (!folds && !(here.hidden + here.internal).isEmpty())
@@ -510,7 +516,16 @@ QString LaptopPorts::dump() const
                                 : QStringLiteral("no location"),
                         h.peer.isEmpty() ? QStringLiteral("none") : h.peer, h.occupied ? h.device : QStringLiteral("empty"), h.dock ? QStringLiteral(" | on a dock") : QString());
     }
-    return out.join(QLatin1Char('\n'));
+    // It is to be sent to somebody: no hardware address (udev names some
+    // network adapters by theirs, "enx" and twelve digits), and nobody's name
+    // by way of their home directory.
+    static const QRegularExpression named(QStringLiteral("\\b(en|wl|ww|sl|ib)x[0-9a-f]{12}(?![0-9a-f])"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression address(QStringLiteral("\\b[0-9a-f]{2}([:-][0-9a-f]{2}){5}\\b"), QRegularExpression::CaseInsensitiveOption);
+    QString text = out.join(QLatin1Char('\n'));
+    text.replace(named, QStringLiteral("\\1x…")).replace(address, QStringLiteral("…"));
+    if (const QString home = QDir::homePath(); home.size() > 1)
+        text.replace(home + QLatin1Char('/'), QStringLiteral("~/"));
+    return text;
 }
 
 // ---- hearing of changes ----------------------------------------------------
@@ -566,7 +581,8 @@ void LaptopPorts::setUserDir(const QString &d)
 void LaptopPorts::deafen()
 {
     m_routeHeard.reset();
-    for (int i = 0; i < 2; ++i) {
+    ignoreNeeds();
+    for (int i = 0; i < 3; ++i) {
         m_udevHeard[i].reset();
         if (m_monitors[i])
             udev_monitor_unref(m_monitors[i]);
@@ -581,6 +597,65 @@ void LaptopPorts::deafen()
     m_jacks->close();
 }
 
+// What a desktop's calibration goes by besides, as it changes: what is
+// mounted and what swap is on (the kernel marks both files at a change, and
+// udev says nothing of one), and the keyboards and the drives there are.
+// Only once it is known to be no laptop, which has no use for it.
+void LaptopPorts::heedNeeds()
+{
+    if (!m_running || laptop()) {
+        ignoreNeeds();
+        return;
+    }
+    if (m_needsHeard)
+        return;
+    m_needsHeard = true;
+    const char *const files[2] = {"/proc/self/mountinfo", "/proc/swaps"};
+    for (int i = 0; i < 2; ++i) {
+        m_held[i] = ::open(QFile::encodeName(m_root + QLatin1String(files[i])).constData(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+        if (m_held[i] < 0)
+            continue;
+        m_heldHeard[i] = std::make_unique<QSocketNotifier>(m_held[i], QSocketNotifier::Exception);
+        connect(m_heldHeard[i].get(), &QSocketNotifier::activated, this, [this] {
+            if (!m_soon.isActive())
+                m_soon.start();
+        });
+    }
+    if (m_udev)
+        hearUdev(2, "udev", {"block", "input"});
+    // (what changed since the reading that said it is no laptop)
+    if (m_root.isEmpty())
+        m_soon.start();
+}
+
+void LaptopPorts::ignoreNeeds()
+{
+    m_needsHeard = false;
+    for (int i = 0; i < 2; ++i) {
+        m_heldHeard[i].reset();
+        if (m_held[i] >= 0)
+            ::close(m_held[i]);
+        m_held[i] = -1;
+    }
+    m_udevHeard[2].reset();
+    if (m_monitors[2])
+        udev_monitor_unref(m_monitors[2]);
+    m_monitors[2] = nullptr;
+}
+
+void LaptopPorts::hearUdev(int which, const char *source, std::initializer_list<const char *> subsystems)
+{
+    udev_monitor *monitor = m_monitors[which] = udev_monitor_new_from_netlink(m_udev, source);
+    if (!monitor)
+        return;
+    for (const char *subsystem : subsystems)
+        udev_monitor_filter_add_match_subsystem_devtype(monitor, subsystem, nullptr);
+    if (udev_monitor_enable_receiving(monitor) >= 0) {
+        m_udevHeard[which] = std::make_unique<QSocketNotifier>(udev_monitor_get_fd(monitor), QSocketNotifier::Read);
+        connect(m_udevHeard[which].get(), &QSocketNotifier::activated, this, [this, which] { udevSaid(which); });
+    }
+}
+
 void LaptopPorts::listen()
 {
     deafen();
@@ -589,17 +664,8 @@ void LaptopPorts::listen()
     m_jacks->open();
 
     m_udev = udev_new();
-    for (int i = 0; m_udev && i < 2; ++i) {
-        udev_monitor *monitor = m_monitors[i] = udev_monitor_new_from_netlink(m_udev, i == 0 ? "kernel" : "udev");
-        if (!monitor)
-            continue;
-        for (const char *subsystem : {"usb", "typec", "drm", "power_supply", "mmc", "net", "sound", "thunderbolt"})
-            udev_monitor_filter_add_match_subsystem_devtype(monitor, subsystem, nullptr);
-        if (udev_monitor_enable_receiving(monitor) >= 0) {
-            m_udevHeard[i] = std::make_unique<QSocketNotifier>(udev_monitor_get_fd(monitor), QSocketNotifier::Read);
-            connect(m_udevHeard[i].get(), &QSocketNotifier::activated, this, [this, i] { udevSaid(i); });
-        }
-    }
+    for (int i = 0; m_udev && i < 2; ++i)
+        hearUdev(i, i == 0 ? "kernel" : "udev", {"usb", "typec", "drm", "power_supply", "mmc", "net", "sound", "thunderbolt"});
 
     // a network cable: udev says nothing of one, the routing socket does
     m_route = ::socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_ROUTE);

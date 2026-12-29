@@ -4,15 +4,17 @@ portleaders and DeskCalibration, modules/hardware/PortDesk and its wizard),
 on made-up ones, each a /sys and a /proc of files (check_ports.Machine):
 how one is drawn, its parts and which port is on which, a card taken out or
 put in, layouts that last and that others can use, what an older layout
-keeps, what is never asked to be unplugged, the round behind the machine,
+keeps, what is never asked to be unplugged (all but what is known to do no harm), the round behind the machine,
 the draft, the labels, and a whole calibration with the pointer."""
 
 import json
 import os
 import random
 import shutil
+import subprocess
+import sys
 
-from check_ports import A, MAP, PANE, Machine, _cross
+from check_ports import A, MAP, PANE, Machine, _cross, _good_machine
 from check_ports import _back as _laptop_back
 
 RIG = {"group": "ports", "timeout": 200, "split": 4}
@@ -23,6 +25,11 @@ BLANK = ("System manufacturer", "System Product Name", "System Version")
 SLOT1 = "0000:00:01.0/0000:01:00.0"
 SLOT2 = "0000:00:1c.0/0000:03:00.0"
 KEYS = "10000 0 0 0 0 0 1000000 0 0 fffffffffffffffe"
+# an input device's keys and ways to move: letters; a mouse; louder, softer, mute
+INPUTS = {"keyboard": (KEYS, "0"), "mouse": ("ff0000 0 0 0 0", "103"), "volume": ("e000000000000 0", "0")}
+# a USB interface's class, subclass and protocol
+FACES = {"hub": "09 00 00", "hid": "03 00 00", "storage": "08 06 50", "sound": "01 01 00", "video": "0e 01 00",
+         "bluetooth": "e0 01 01", "net": "ff ff 00", "own": "ff 00 00", "boot": "03 01 01"}
 
 
 class Desk(Machine):
@@ -68,15 +75,31 @@ class Desk(Machine):
         self.write(real + "/id", "rigcard")
         self.link("sys/class/sound/card0", self.path(real))
 
+    def plug(self, device, name, mbps=480, hub=False, fixed=False, kinds=()):
+        """`kinds`: what its interfaces are (FACES). With none, nothing says
+        what the thing is for."""
+        super().plug(device, name, mbps, hub, fixed)
+        for n, kind in enumerate(("hub",) if hub else kinds):
+            self.face(device, n, kind)
+
+    def face(self, device, n, kind, driver=None):
+        at = "sys/bus/usb/devices/%s/%s:1.%d" % (device, device, n)
+        for f, v in zip(("bInterfaceClass", "bInterfaceSubClass", "bInterfaceProtocol"), FACES[kind].split()):
+            self.write(at + "/" + f, v)
+        if driver:
+            self.link(at + "/driver", "../../../bus/usb/drivers/" + driver)
+
     def hand(self, device, *kinds, at=None, bus="0003", maker="1234"):
         """`device` on USB, or what is at `at`, is a keyboard, a mouse or
         both."""
         for kind in kinds:
             self.inputs += 1
+            if not at:
+                self.face(device, self.inputs, "hid")
             real = "%s/input/input%d" % (at or "sys/devices/pci0000:00/%s/usb1/%s/%s:1.%d" % (A, device, device, self.inputs), self.inputs)
             self.write(real + "/id/bustype", bus)
             self.write(real + "/id/vendor", maker)
-            for f, v in (("key", KEYS if kind == "keyboard" else "ff0000 0 0 0 0"), ("rel", "0" if kind == "keyboard" else "103"), ("abs", "0")):
+            for f, v in (("key", INPUTS[kind][0]), ("rel", INPUTS[kind][1]), ("abs", "0")):
                 self.write(real + "/capabilities/" + f, v)
             self.link("sys/class/input/input%d" % self.inputs, self.path(real))
 
@@ -84,6 +107,7 @@ class Desk(Machine):
         """What a USB device is of another class: ("bluetooth", "hci0")."""
         real = "sys/devices/pci0000:00/%s/usb1/%s/%s:1.0" % (A, device, device)
         os.makedirs(self.path(real, kind, name), exist_ok=True)
+        self.face(device, 0, kind)
         self.link("sys/class/%s/%s" % (kind, name), self.path(real, kind, name))
         return real
 
@@ -93,7 +117,9 @@ class Desk(Machine):
                                                + ["%s\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000" % n for n in names]))
 
     def drive(self, device, name, number, where=None, bus=1):
-        real = "sys/devices/pci0000:00/%s/usb%d/%s/host6/block/%s" % (A, bus, device, name)
+        leaf = device.split("/")[-1]
+        self.face(leaf, 0, "storage")
+        real = "sys/devices/pci0000:00/%s/usb%d/%s/%s:1.0/host6/block/%s" % (A, bus, device, leaf, name)
         self.write(real + "/dev", number)
         os.makedirs(self.path(real, "holders"), exist_ok=True)
         self.link("sys/class/block/" + name, self.path(real))
@@ -108,6 +134,11 @@ def _tower(rig, name="tower", gpu=True, **more):
     A keyboard, a mouse, a stick that is mounted, one that is not, a screen
     and the network cable are in."""
     m = Desk(rig, name, **more)
+    # (as on any machine: something is mounted, and there is a table of routes)
+    m.mounts = ["29 1 259:2 / / rw,relatime - ext4 /dev/nvme0n1p2 rw"]
+    m.write("sys/devices/pci0000:00/0000:00:06.0/nvme/nvme0/nvme0n1/nvme0n1p2/dev", "259:2")
+    m.link("sys/class/block/nvme0n1p2", m.path("sys/devices/pci0000:00/0000:00:06.0/nvme/nvme0/nvme0n1/nvme0n1p2"))
+    m.route()
     m.pci("0000:00:00.0", "8086", "4660", ("1849", "4660"), "060000")
     m.pci(A, "8086", "7ae0")
     m.usb(1, 2)
@@ -578,7 +609,7 @@ def check_nothing_needed_is_unplugged(rig):
     on), the only mouse, a drive that is mounted and a
     screen are linked by asking alone, each with its reason; a stick nothing
     is mounted from may be pulled out to see; the network says what goes
-    with it. A second keyboard frees the first."""
+    with it. A second keyboard frees none: it may be a security key."""
     try:
         m = _tower(rig, "needs")
         _begin(rig, m)
@@ -603,11 +634,12 @@ def check_nothing_needed_is_unplugged(rig):
         m.plug("1-5", "Second Keyboard", 12)
         m.hand("1-5", "keyboard")
         m.read()
-        assert {t["name"]: t["traces"] for t in _at(rig, "things")}["Rig Keyboard"] is True
+        why = {t["name"]: (t["traces"], t["why"]) for t in _at(rig, "things")}
+        assert why["Rig Keyboard"] == why["Second Keyboard"] == (False, "something may be typed or pointed with it"), why
         # out and in again, and told
         _w(rig, "ask('%s')" % things["Loose Stick"]["key"])
         _w(rig, "trace()")
-        assert _at(rig, "tracing") == "out"
+        rig.wait_probe(WIZ + ".tracing", "out")
         m.pull("1-4")
         m.read()
         rig.wait_probe(WIZ + ".tracing", "gone")
@@ -654,7 +686,7 @@ def check_what_else_is_needed(rig):
         things = {t["name"]: t for t in _at(rig, "things")}
         why = {n: (t["traces"], t["why"]) for n, t in things.items()}
         assert why["Rig Wireless"] == (False, "it may be the only keyboard"), why
-        assert why["Security Key"][0] is True, why
+        assert why["Security Key"] == (False, "something may be typed or pointed with it"), why
         assert why["Net Adapter"] == (False, "the network comes in by it") and why["Glass Box"] == (False, "a screen may be on it"), why
         assert why["Other Net"][0] is True and "network" in things["Other Net"]["warn"] and things["Security Key"]["warn"] == "", things
         assert why["Loose Stick"] == (False, "it is mounted at /mnt/backup"), why
@@ -684,6 +716,412 @@ def check_what_else_is_needed(rig):
         assert [w for n, w in why.items() if n.startswith("Screen Hub")] == [(False, "a screen stays where it is")], why
     finally:
         _back(rig)
+
+
+def _why(rig, m):
+    """What may be pulled out of `m` to see, and why the rest may not, by
+    name; and none of the rest can be asked for all the same."""
+    _begin(rig, m)
+    if _at(rig, "step") == "resume":
+        _w(rig, "startOver()")
+    _w(rig, "go('occupied')")
+    things = _at(rig, "things")
+    for t in things:
+        assert t["traces"] is (t["why"] == ""), t
+        if not t["traces"]:
+            _w(rig, "ask('%s')" % t["key"])
+            _w(rig, "trace()")
+            assert _at(rig, "tracing") == "", t
+    return {t["name"]: t["why"] for t in things}
+
+
+def _bare(rig, name, **more):
+    """A box with two USB controllers' halves, nothing in them, and nothing
+    the firmware pairs or links."""
+    m = Desk(rig, name, **more)
+    m.mounts = ["29 1 0:30 / / rw,relatime - tmpfs none rw"]
+    m.write("proc/self/mountinfo", m.mounts[0])
+    m.route()
+    m.pci(A, "8086", "7ae0")
+    m.usb(1, 2)
+    m.usb(2, 3)
+    for n in range(1, 7):
+        m.port("usb1-port%d" % n)
+        m.port("usb2-port%d" % n)
+    return m
+
+
+CANT = "what hangs on it can't be told"
+CABLE = "a screen or the power may come by the same cable"
+
+
+def check_a_usb_c_cable_nothing_links(rig):
+    """Where the kernel doesn't say which USB port a USB-C connector is on,
+    one cable is two things here: the drive the system runs from, or the only
+    keyboard on a Thunderbolt dock, is never offered as the other one. Nor is
+    the hub of a USB-C screen, whether or not there is a connector to see,
+    nor what may be on a dock's cable; a plain stick is, by the side of a
+    plain partner."""
+    try:
+        m = _bare(rig, "loose-root")
+        m.typec(0, "source")
+        m.plug("2-1", "Root SSD", 5000)
+        m.drive("2-1", "sda", "8:0", "/", bus=2)
+        m.plug("1-3", "Loose Stick")
+        m.drive("1-3", "sdb", "8:16")
+        why = _why(rig, m)
+        assert why == {"Root SSD": "the running system is on it", "USB-C device": CANT, "Loose Stick": ""}, why
+
+        # a dock: its own controller is behind a bridge that can be removed,
+        # and its USB 2 side is on a port of the machine
+        m = _bare(rig, "loose-dock")
+        m.typec(0, "source")
+        dock = "0000:00:07.0/0000:20:00.0"
+        m.pci(dock, "8086", "15ec")
+        m.write("sys/devices/pci0000:00/%s/removable" % dock, "removable")
+        m.usb(3, 2, dock)
+        m.port("usb3-port1")
+        m.plug("3-1", "Dock Keyboard", 12)
+        m.hand("3-1", "keyboard")
+        m.write("sys/bus/thunderbolt/devices/0-1/device_name", "Rig Dock")
+        m.plug("1-1", "Dock Sound", kinds=("sound",))
+        why = _why(rig, m)
+        assert why == {"USB-C device": CANT, "Dock Sound": "a dock may hang on the same cable"}, why
+        m.link("sys/bus/thunderbolt/devices/0-0/usb4_port1/connector", "../../../port0")
+        why = _why(rig, m)
+        assert why == {"Rig Dock": CANT, "Dock Sound": CABLE}, why
+
+        # a screen with a hub in it: with a connector, and with none to see
+        for seen in (True, False):
+            m = _bare(rig, "loose-screen-%d" % seen)
+            m.pci("0000:00:02.0", "8086", "4680", kind="030000")
+            m.screen("0000:00:02.0", 1, "DP-1", True, "Only Screen")
+            m.plug("1-1", "Screen Hub", hub=True)
+            if seen:
+                m.typec(0, "source")
+                mode = "sys/class/typec/port0/port0-partner/port0-partner.0"
+                m.write(mode + "/svid", "ff01")
+                m.write(mode + "/active", "yes")
+            why = _why(rig, m)
+            assert why["Screen Hub"] == CABLE and why["Only Screen"] == "a screen stays where it is", why
+            assert all(why.values()) and len(why) == 2 + seen, why
+    finally:
+        _back(rig)
+
+
+def check_a_card_in_its_slot(rig):
+    """A memory card in a slot that is not on USB may hold what is in use."""
+    try:
+        m = _tower(rig, "card", chassis=35)
+        real = "sys/devices/pci0000:00/0000:00:1a.0/mmc_host/mmc0"
+        m.write(real + "/mmc0:0001/type", "SD")
+        m.write(real + "/mmc0:0001/name", "RIGSD")
+        m.link("sys/class/mmc_host/mmc0", m.path(real))
+        m.write(real + "/mmc0:0001/block/mmcblk0/dev", "179:0")
+        m.link("sys/class/block/mmcblk0", m.path(real, "mmc0:0001/block/mmcblk0"))
+        m.mounts.append("31 1 179:0 / / rw,relatime - ext4 /dev/mmcblk0 rw")
+        m.write("proc/self/mountinfo", "\n".join(m.mounts))
+        why = _why(rig, m)
+        assert why["SD card RIGSD"] == "the card may be in use", why
+    finally:
+        _back(rig)
+
+
+def check_only_what_is_known_may_go(rig):
+    """Every part of a thing has to be known, and known to do no harm: a
+    stick, a sound box with a volume wheel, a camera and headphones may be
+    pulled out. What has an interface nothing names, what a program has to
+    itself, a receiver whose keyboard is asleep, a Bluetooth adapter with
+    nothing awake on it, a storage device with no drive to be seen, and a
+    drive while a mount can't be traced to its own may not."""
+    try:
+        m = _bare(rig, "known")
+        m.jack("Line Out Jack", True)
+        m.plug("1-1", "Sound Box", kinds=("sound", "sound"))
+        m.hand("1-1", "volume")
+        m.plug("1-2", "Camera", kinds=("video",))
+        m.plug("1-3", "Loose Stick")
+        m.drive("1-3", "sdb", "8:16")
+        why = _why(rig, m)
+        assert why == {"Sound Box": "", "Camera": "", "Loose Stick": "", "What is in the “Line Out” sound jack": ""}, why
+        m.face("1-1", 5, "own")
+        os.unlink(m.path("sys/class/block/sdb"))
+        m.face("1-2", 1, "video", driver="usbfs")
+        m.plug("1-4", "Mystery")
+        m.plug("1-5", "Receiver", kinds=("boot",))
+        m.plug("1-6", "Radio", kinds=("bluetooth",))
+        why = _why(rig, m)
+        assert {n: why[n] for n in ("Sound Box", "Camera", "Loose Stick", "Mystery", "Receiver", "Radio")} == {
+            "Sound Box": CANT, "Camera": CANT, "Loose Stick": CANT, "Mystery": CANT,
+            "Receiver": "something may be typed or pointed with it", "Radio": "a wireless keyboard or mouse may be on it"}, why
+        m = _bare(rig, "blind")
+        m.plug("1-3", "Loose Stick")
+        m.drive("1-3", "sdb", "8:16")
+        m.write("proc/self/mountinfo", "30 1 0:45 / /mnt/x rw - btrfs /dev/mapper/gone rw")
+        assert _why(rig, m) == {"Loose Stick": "whether it is mounted can't be told"}
+    finally:
+        _back(rig)
+
+
+def check_a_network_by_a_longer_way(rig):
+    """The cable of a bridge, of a VLAN on a bond, one some other route goes
+    by, and any cable under a tunnel stay in; one nothing uses may go, with
+    a word. The text of `ports dump` has no hardware address in it."""
+    try:
+        def made(name, *routes):
+            m = _bare(rig, name)
+            m.pci("0000:00:1f.6", "8086", "1a1c", kind="020000")
+            m.net("eno1", "0000:00:1f.6", True)
+            m.route(*routes)
+            return m
+
+        cable = "Cable (eno1)"
+        m = made("bridge", "br0", "enx001122334455")
+        m.write("sys/class/net/br0/lower_eno1/x", 1)
+        m.write("sys/class/net/enx001122334455/device/x", 1)
+        assert _why(rig, m)[cable] == "the network comes in by it"
+        text = rig.ipc("ports", "dump")
+        assert "the way out goes by: br0, enx…, eno1" in text and "001122334455" not in text, text
+        m = made("wire")
+        assert _why(rig, m)[cable] == ""
+        assert [t["warn"] for t in _at(rig, "things")] == ["A network goes with it until it is back in."]
+        with open(m.path("proc/net/route"), "a") as f:
+            f.write("eno1\t0000A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\n")
+        assert _why(rig, m)[cable] == "a network that is in use is on it"
+        m = made("vlan", "bond0.7")
+        m.write("sys/class/net/bond0.7/lower_bond0/x", 1)
+        m.write("sys/class/net/bond0/lower_eno1/x", 1)
+        assert _why(rig, m)[cable] == "the network comes in by it"
+        m = made("tunnel", "tun0")
+        m.write("sys/class/net/tun0/type", 65534)
+        assert _why(rig, m)[cable] == "the network may come in by it"
+        m = made("mute")
+        os.unlink(m.path("proc/net/route"))
+        assert _why(rig, m)[cable] == "whether the network comes in by it can't be told"
+    finally:
+        _back(rig)
+
+
+# A process with a table of mounts of its own (its own user and mount
+# namespaces, in an empty root): each name it is given on its stdin is
+# mounted, or taken off again. The kernel marks its /proc/PID/mountinfo at
+# each as it does the real one's; nothing of the machine is touched.
+MOUNTER = r"""
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+def ok(r, what):
+    if r != 0:
+        raise OSError(ctypes.get_errno(), what)
+uid, gid = os.getuid(), os.getgid()
+ok(libc.unshare(0x10000000 | 0x20000), "unshare")
+for f, v in (("setgroups", "deny"), ("uid_map", "0 %d 1" % uid), ("gid_map", "0 %d 1" % gid)):
+    with open("/proc/self/" + f, "w") as out:
+        out.write(v)
+ok(libc.mount(b"none", b"/", None, 0x4000 | 0x40000, None), "private")
+top = sys.argv[1]
+ok(libc.mount(b"none", top.encode(), b"tmpfs", 0, None), "root")
+os.chroot(top)
+os.chdir("/")
+os.mkdir("/late")
+print("up", flush=True)
+for line in sys.stdin:
+    if line.strip() == "off":
+        ok(libc.umount2(b"/late", 0), "umount")
+    else:
+        ok(libc.mount(line.strip().encode(), b"/late", b"tmpfs", 0, None), "mount")
+    print("done", flush=True)
+"""
+
+
+def check_a_drive_mounted_too_late(rig):
+    """With the window open a mount is heard of as it is made, by the
+    kernel's word on the list of mounts and no reading asked for: a stick
+    that might be pulled out no longer may, and one that was to be pulled out
+    at that moment is said to stay. Shut, the list is let go of; and a
+    laptop never has it open."""
+    def held():
+        fds = "/proc/%d/fd" % rig.shell_pid()
+        out = []
+        for fd in os.listdir(fds):
+            try:
+                out.append(os.readlink(os.path.join(fds, fd)))
+            except OSError:
+                pass
+        return [f for f in out if f.endswith("/mountinfo") or f.endswith("proc/swaps")]
+
+    m = _tower(rig, "late")
+    os.makedirs(m.path("root"))
+    os.unlink(m.path("proc/self/mountinfo"))
+    child = subprocess.Popen([sys.executable, "-c", MOUNTER, m.path("root")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def mount(what):
+        child.stdin.write(what + "\n")
+        child.stdin.flush()
+        assert child.stdout.readline() == "done\n"
+
+    def stick():
+        return [(t["traces"], t["why"]) for t in _at(rig, "things") if t["name"] == "Loose Stick"][0]
+
+    ear = "root.made.find(o => o.objectName === 'rigEar')"
+    try:
+        assert child.stdout.readline() == "up\n"
+        m.link("proc/self/mountinfo", "/proc/%d/mountinfo" % child.pid)
+        m.write("proc/swaps", "Filename\tType\tSize\tUsed\tPriority")
+        before = held()
+        rig.ipc("hardware", "open")
+        rig.wait_probe(MAP + ".running", True)
+        _begin(rig, m)
+        _w(rig, "go('occupied')")
+        rig.probe("(() => { root.make(%s); return true; })()" % json.dumps(
+            "import QtQuick\nimport qs.services\nItem { id: ear; objectName: 'rigEar'; property var said: [];"
+            " Connections { target: Ports.deskWizard; function onSaid(what) { ear.said = ear.said.concat([what]); } } }"))
+        assert stick() == (True, ""), stick()
+        mount("/dev/sdb")
+        rig.wait_for(lambda: stick() == (False, "it is mounted at /late"), 5, what="the mount heard of")
+        mount("off")
+        rig.wait_for(lambda: stick() == (True, ""), 5, what="the unmount heard of")
+        _w(rig, "ask('%s')" % [t["key"] for t in _at(rig, "things") if t["name"] == "Loose Stick"][0])
+        _w(rig, "trace()")
+        rig.wait_probe(WIZ + ".tracing", "out")
+        mount("/dev/sdb")
+        rig.wait_probe(WIZ + ".tracing", "", 5)
+        assert rig.probe(ear + ".said") == ["stays"] and stick() == (False, "it is mounted at /late"), rig.probe(ear + ".said")
+        assert len(held()) == len(before) + 2, held()
+        rig.ipc("hardware", "close")
+        rig.wait_probe(MAP + ".running", False)
+        assert len(held()) == len(before), held()
+        _good_machine(rig, "late-laptop").on()
+        rig.ipc("hardware", "open")
+        rig.wait_probe(MAP + ".running && " + MAP + ".laptop", True)
+        assert len(held()) == len(before), held()
+    finally:
+        child.stdin.close()
+        child.wait(10)
+        rig.probe("(() => { const o = %s; root.made = root.made.filter(m => m !== o); if (o) o.destroy(); return true; })()" % ear)
+        _back(rig)
+
+
+def check_the_last_look_before_unplugging(rig):
+    """UNPLUG IT AND SEE goes by what is so as it is pressed, not by what
+    was read before."""
+    try:
+        m = _tower(rig, "last-look")
+        _begin(rig, m)
+        _w(rig, "go('occupied')")
+        stick = [t for t in _at(rig, "things") if t["name"] == "Loose Stick"][0]
+        assert stick["traces"] is True, stick
+        m.write("proc/self/mountinfo", "\n".join(m.mounts + ["40 1 8:16 / /mnt/late rw - ext4 /dev/sdb rw"]))
+        _w(rig, "ask('%s')" % stick["key"])
+        reads = rig.probe(MAP + ".reads")
+        _w(rig, "trace()")
+        rig.wait_probe("%s.reads > %d" % (MAP, reads), True)
+        assert _at(rig, "tracing") == "", _at(rig, "tracing")
+        assert [t["why"] for t in _at(rig, "things") if t["name"] == "Loose Stick"] == ["it is mounted at /mnt/late"]
+    finally:
+        _back(rig)
+
+
+def check_full_ports_in_the_round(rig):
+    """Ports whose things were put off are among the numbers: it is said
+    before anybody goes behind the machine, with the way back; and no more
+    once they are told or left out."""
+    try:
+        m = _tower(rig, "full-ports")
+        _begin(rig, m)
+        _w(rig, "go('draw')")
+        keys = _draw(rig, "board", ["usb-a", "usb-a", "usb-a"])
+        rig.ipc("hardware", "open")
+        _w(rig, "go('empty')")
+        said = "root.find(%s, 'objectName', 'deskAmong')" % PANE
+        rig.wait_probe(said + ".visible", True)
+        text = rig.probe(said + ".text")
+        # (the screen and the cable go into none of them)
+        assert text.startswith("5 things that are plugged in have no port told: ") and "Rig Keyboard" in text and "Backup Disk" in text, text
+        assert "Rig Screen" not in text and "eno1" not in text, text
+        rig.settle(0.3)
+        rig.shot("desk-full-ports")
+        _press(rig, "Tell their ports first")
+        rig.wait_probe(WIZ + ".step", "occupied")
+        for name, port in (("Rig Keyboard", "USB-A"), ("Rig Mouse", "USB-A 2")):
+            _w(rig, "ask('%s')" % {t["name"]: t["key"] for t in _at(rig, "things")}[name])
+            _tell(rig, keys[port])
+        _w(rig, "go('empty')")
+        rig.wait_probe(said + ".text.startsWith('3 things')", True)
+        _w(rig, "leaveOut(%d)" % keys["USB-A 3"])
+        # (what is not on show is not found)
+        rig.wait_probe("%s === null" % said, True)
+    finally:
+        _back(rig)
+
+
+def check_a_round_left_alone(rig):
+    """Somebody who never comes back: once the reminders end the machine may
+    lock itself again, and the round still hears; the next thing put in
+    keeps it awake once more."""
+    def awake():
+        out = []
+
+        def walk(node):
+            out.append(node.get("idle_inhibitors", {}).get("application", "none") != "none")
+            for c in node.get("nodes", []) + node.get("floating_nodes", []):
+                walk(c)
+        walk(json.loads(rig.swaymsg("-t", "get_tree", "-r")))
+        return any(out)
+
+    try:
+        m = _tower(rig, "left")
+        _begin(rig, m)
+        _w(rig, "go('draw')")
+        _draw(rig, "board", ["usb-a", "usb-a"])
+        _w(rig, "go('empty')")
+        rig.ipc("hardware", "open")
+        rig.wait_for(lambda: _window(rig), 10, what="the window")
+        assert not awake()
+        rig.probe("(() => { %s.remindMs = 60; %s.listen(); return true; })()" % (WIZ, WIZ))
+        rig.wait_for(awake, 5, what="the screen held on")
+        rig.wait_probe(WIZ + ".quiet", True, 10)
+        rig.wait_for(lambda: not awake(), 5, what="the screen let go")
+        assert _at(rig, "listening") == "waiting"
+        rig.probe("(() => { %s.remindMs = 60000; return true; })()" % WIZ)
+        m.plug("1-6", "Dongle", 12)
+        m.read()
+        rig.wait_probe(WIZ + ".next", 2)
+        assert _at(rig, "quiet") is False
+        rig.wait_for(awake, 5, what="the screen held on again")
+    finally:
+        _back(rig)
+
+
+def check_no_automount_in_the_round(rig):
+    """The stick that is carried round is not mounted at each port, however
+    drives are mounted otherwise."""
+    def arrives(n):
+        """A stick in UDisks' words; whether it is being mounted."""
+        name = "/org/freedesktop/UDisks2/%s/rig" + str(n)
+        o = {name % "drives": {"org.freedesktop.UDisks2.Drive": {"Model": {"data": "Rig Stick"}}},
+             name % "block_devices": {"org.freedesktop.UDisks2.Block": {"Drive": {"data": name % "drives"}, "Device": {"data": list(b"/dev/rig%d\0" % n)}},
+                                      "org.freedesktop.UDisks2.Filesystem": {"MountPoints": {"data": []}}}}
+        return rig.probe("(() => { Drives.scanned = true; Drives.drives = []; Drives.take(%s); const on = Drives.busy['/dev/rig%d'] === 'mount'; Drives.drives = []; return on; })()"
+                         % (json.dumps(json.dumps({"data": [o]})), n))
+    try:
+        rig.write_config({"drives": {"automount": True}})
+        rig.wait_probe("Config.drives.automount", True, 15)
+        m = _tower(rig, "carried")
+        rig.ipc("hardware", "open")
+        rig.wait_probe(MAP + ".running", True)
+        _begin(rig, m)
+        assert arrives(1) is True
+        _w(rig, "go('draw')")
+        _draw(rig, "board", ["usb-a", "usb-a"])
+        _w(rig, "go('empty')")
+        _w(rig, "listen()")
+        assert _at(rig, "listening") == "waiting"
+        assert arrives(2) is False
+        _w(rig, "stop()")
+        assert arrives(3) is True
+    finally:
+        _back(rig)
+        rig.write_config({"drives": {"automount": False}})
 
 
 def check_the_wizard_on_a_tower_from_a_shop(rig):

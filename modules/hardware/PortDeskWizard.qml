@@ -31,6 +31,8 @@ Item {
     readonly property var things: wizard.things
     readonly property var thing: things.find(t => t.key === wizard.asking) ?? null
     readonly property var untold: things.filter(t => t.portKey === 0)
+    // of those, what may be in one of the ports that are numbered as empty
+    readonly property var among: untold.filter(t => t.among)
     readonly property var dead: wizard.placed.filter(p => !p.linked && !["power", "ps2", "serial", "optical"].includes(p.type))
     // what the kernel has on a part that is not drawn on it
     readonly property var owed: wizard.modules.filter(m => !m.absent && (Object.keys(m.knows).length > 0 || m.front > 0))
@@ -482,7 +484,7 @@ Item {
                         spacing: Tokens.t(8)
 
                         SetButton {
-                            visible: root.thing?.traces === true && root.wizard.tracing === ""
+                            visible: root.thing?.traces === true && ["", "looking"].includes(root.wizard.tracing)
                             glyph: "eject"
                             text: "Unplug it and see"
                             tip: root.thing?.warn ?? ""
@@ -491,7 +493,7 @@ Item {
                         SetButton {
                             // (a screen, a cable or a jack is never on a
                             // socket of the board)
-                            visible: root.wizard.tracing === "" && !root.thing?.screen && !/^(net|jack)-/.test(root.thing?.key ?? "")
+                            visible: ["", "looking"].includes(root.wizard.tracing) && !root.thing?.screen && !/^(net|jack)-/.test(root.thing?.key ?? "")
                             glyph: "visibility_off"
                             text: "It is inside the machine"
                             tip: root.thing?.hub ? "A hub on the board: what is plugged into it still counts" : "On a socket of the board, as lights and pumps are: it is left off the map"
@@ -504,14 +506,30 @@ Item {
                     }
 
                     // ---- 4: the empty ones ----
+                    // (somebody behind the machine would find them full)
+                    Said {
+                        objectName: "deskAmong"
+                        visible: root.step === "empty" && !root.away && root.among.length > 0
+                        color: Colours.hazard
+                        text: {
+                            const n = root.among.length, one = n === 1;
+                            return `${one ? "One thing that is plugged in has" : n + " things that are plugged in have"} no port told: ${root.among.map(t => t.name).join(", ")}. ${one ? "Its port is" : "Their ports are"} among these numbers, and nothing is to be pulled out for this. Tell ${one ? "it" : "them"} at step 3, or press ${one ? "that port" : "those ports"} on the drawing to leave ${one ? "it" : "them"} out.`;
+                        }
+                    }
+                    SetButton {
+                        visible: root.step === "empty" && !root.away && root.among.length > 0
+                        glyph: "arrow_back"
+                        text: root.among.length === 1 ? "Tell its port first" : "Tell their ports first"
+                        onClicked: root.wizard.go("occupied")
+                    }
                     Said {
                         visible: root.step === "empty" && !root.away
-                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a USB stick or a dongle, and headphones and a spare network cable if those ports are in the round. All that is plugged in now stays in. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
+                        text: root.wizard.sequence.length === 0 ? "No port is left to find." : root.wizard.heard.what ? "Was a port passed over? Drag what was heard to the port it was in: the rest moves with it. Start goes on from there." : "Take a dongle or a USB stick, and headphones and a spare network cable if those ports are in the round. All that is plugged in now stays in. Press Start and go behind the machine: put it into port 1, wait for the sound, take it out, then port 2, and so on by the numbers on the drawing. No need to look at the screen."
                     }
                     Said {
                         visible: root.step === "empty" && !root.away && root.wizard.sequence.length > 0
                         color: Colours.label
-                        text: "A port that nothing shows up on: go back to the one before, take the stick out and in twice within five seconds, and that port is left out." + (Sounds.on ? "" : " The shell's sounds are off, so nothing will be heard behind the machine: turn them on first (Settings, Sounds).")
+                        text: "A port that has something in it already, or that nothing shows up on: leave it as it is, go back to the one before, take the stick out and in twice within five seconds, and that port is left out." + (Sounds.on ? "" : " The shell's sounds are off, so nothing will be heard behind the machine: turn them on first (Settings, Sounds).")
                     }
                     Flow {
                         width: parent.width

@@ -357,7 +357,9 @@ void readTypeC(Scan &out, const QString &sys)
         t.partner = QFileInfo::exists(partner);
         t.charging = t.partner && chosenWord(attr(dir + QStringLiteral("/power_role"))) == QLatin1String("sink");
         if (t.partner) {
+            t.plain = chosenWord(attr(dir + QStringLiteral("/power_role"))) == QLatin1String("source");
             for (const QString &mode : namesIn(partner)) {
+                t.plain = t.plain && !mode.startsWith(name + QStringLiteral("-partner."));
                 if (mode.startsWith(name + QStringLiteral("-partner.")) && attr(partner + QLatin1Char('/') + mode + QStringLiteral("/svid")) == QLatin1String("ff01")
                     && yes(attr(partner + QLatin1Char('/') + mode + QStringLiteral("/active"))))
                     t.display = true;
@@ -639,6 +641,17 @@ QString usbIn(const QString &path)
     return out;
 }
 
+// which part of that USB device: "3-2.1:1.0"
+QString partIn(const QString &path, const QString &usb)
+{
+    const QStringList parts = path.split(QLatin1Char('/'));
+    for (qsizetype i = parts.size() - 1; i >= 0; --i) {
+        if (parts.at(i).startsWith(usb + QLatin1Char(':')))
+            return parts.at(i);
+    }
+    return {};
+}
+
 // the bits of one of an input device's capabilities, the lowest word first
 QList<quint64> bitsOf(const QString &file)
 {
@@ -669,6 +682,8 @@ void readInputs(Scan &s, const QString &sys)
         if (!usb.isEmpty() && !adapters.contains(usb))
             adapters << usb;
     }
+    for (const QString &adapter : std::as_const(adapters))
+        s.needs[adapter].radio = true;
     const QString base = sys + QStringLiteral("/class/input");
     for (const QString &name : namesIn(base)) {
         const QString dir = base + QLatin1Char('/') + name;
@@ -683,12 +698,23 @@ void readInputs(Scan &s, const QString &sys)
         const QList<quint64> keys = bitsOf(caps + QStringLiteral("/key"));
         const QList<quint64> rel = bitsOf(caps + QStringLiteral("/rel"));
         const QList<quint64> abs = bitsOf(caps + QStringLiteral("/abs"));
+        const QString usb = usbIn(real);
+        // (any key of a keyboard's main block or its number pad, any way to
+        // move a pointer: less than this is a headset's volume, or a gamepad)
+        if (!usb.isEmpty()) {
+            bool types = false;
+            for (int key = 1; key <= 96; ++key)
+                types = types || bitSet(keys, key);
+            const bool touched = bitSet(keys, 0x110) || bitSet(keys, 0x140) || bitSet(keys, 0x14a) || bitSet(keys, 0x14b);
+            Need &n = s.needs[usb];
+            n.input = n.input || types || bitSet(rel, 0) || bitSet(rel, 1) || (bitSet(abs, 0) && bitSet(abs, 1) && touched);
+            n.parts << partIn(real, usb);
+        }
         // letters and the space bar; a direction and a button (left, or touch)
         const bool keyboard = bitSet(keys, 16) && bitSet(keys, 30) && bitSet(keys, 44) && bitSet(keys, 57);
         const bool pointer = (bitSet(rel, 0) && bitSet(rel, 1) && bitSet(keys, 0x110)) || (bitSet(abs, 0) && bitSet(abs, 1) && bitSet(keys, 0x14a));
         if (!keyboard && !pointer)
             continue;
-        const QString usb = usbIn(real);
         if (usb.isEmpty() && attr(dir + QStringLiteral("/id/bustype")) == QLatin1String("0005") && !adapters.isEmpty()) {
             if (adapters.size() == 1) {
                 Hand &h = hands[adapters.first()];
@@ -742,10 +768,19 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
     }
     const auto blockOf = [&](const QString &source) {
         const QString last = source.section(QLatin1Char('/'), -1);
-        return source.startsWith(QLatin1String("/dev/mapper/")) ? mapped.value(last) : source.startsWith(QLatin1String("/dev/")) ? last : QString();
+        if (source.startsWith(QLatin1String("/dev/mapper/")))
+            return mapped.value(last);
+        if (!source.startsWith(QLatin1String("/dev/")))
+            return QString();
+        // ("/dev/disk/by-uuid/...")
+        return names.contains(last) ? last : QFileInfo(source).canonicalFilePath().section(QLatin1Char('/'), -1);
     };
     bool pools = false;
-    for (const QString &line : QString::fromUtf8(attrBytes(proc + QStringLiteral("/self/mountinfo"), 1024 * 1024)).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+    const QStringList mounts = QString::fromUtf8(attrBytes(proc + QStringLiteral("/self/mountinfo"), 1024 * 1024)).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    // (nothing read, or a mount of some drive that can't be told which: any
+    // of them may be the one)
+    bool blind = mounts.isEmpty();
+    for (const QString &line : mounts) {
         const QStringList cells = line.split(QLatin1Char(' '));
         const qsizetype dash = cells.indexOf(QStringLiteral("-"));
         if (cells.size() < 5 || dash < 0 || dash + 2 >= cells.size())
@@ -755,8 +790,10 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
         // (a btrfs has a number of its own, and is known by its source; a
         // bcachefs names every drive it is on)
         QStringList blocks{byNumber.value(cells.at(2))};
-        for (const QString &source : cells.at(dash + 2).split(QLatin1Char(':')))
+        for (const QString &source : cells.at(dash + 2).split(QLatin1Char(':'))) {
             blocks << blockOf(source);
+            blind = blind || (blocks.first().isEmpty() && !names.contains(blocks.last()) && source.startsWith(QLatin1String("/dev/")) && source != QLatin1String("/dev/fuse"));
+        }
         for (const QString &block : std::as_const(blocks)) {
             if (!block.isEmpty() && !mounted[block].contains(where))
                 mounted[block] << where;
@@ -783,11 +820,13 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
     static const QStringList system{QStringLiteral("/"), QStringLiteral("/nix"), QStringLiteral("/nix/store"), QStringLiteral("/usr"), QStringLiteral("/boot"),
                                     QStringLiteral("/boot/efi"), QStringLiteral("/efi"), QStringLiteral("/var"), QStringLiteral("/home")};
     for (const QString &name : names) {
-        const QString usb = usbIn(QFileInfo(base + QLatin1Char('/') + name).canonicalFilePath());
+        const QString real = QFileInfo(base + QLatin1Char('/') + name).canonicalFilePath();
+        const QString usb = usbIn(real);
         if (usb.isEmpty())
             continue;
         Need &need = s.needs[usb];
         need.drive = true;
+        need.parts << partIn(real, usb);
         // the drive's part and whatever is made of it (a crypt, a volume, an array)
         QStringList all{name};
         for (qsizetype i = 0; i < all.size() && all.size() < 64; ++i) {
@@ -811,40 +850,121 @@ void readDrives(Scan &s, const QString &sys, const QString &proc)
             why = QStringLiteral("a volume that is open is on it");
         if (why.isEmpty() && pools)
             why = QStringLiteral("it may be part of a storage pool");
+        if (why.isEmpty() && blind)
+            why = QStringLiteral("whether it is mounted can't be told");
         if (!why.isEmpty() && (need.busy.isEmpty() || why.startsWith(QLatin1String("the running"))))
             need.busy = why;
     }
 }
 
-// the network, where it comes in by USB or by a socket of its own
+// The network, where it comes in by USB or by a socket of its own. A cable
+// may go only if nothing at all is seen to use it.
 void readLinks(Scan &s, const QString &sys, const QString &proc)
 {
+    const QString base = sys + QStringLiteral("/class/net");
+    const QStringList names = namesIn(base);
     const auto lines = [&](const char *file) { return QString::fromUtf8(attrBytes(proc + QLatin1String(file), 1024 * 1024)).split(QLatin1Char('\n'), Qt::SkipEmptyParts); };
-    const auto by = [&](const QString &name) {
-        if (!name.isEmpty() && name != QLatin1String("lo") && !s.routes.contains(name))
-            s.routes << name;
+    QStringList used; // some way goes by these, if not the way out
+    const auto by = [](QStringList &list, const QString &name) {
+        if (!name.isEmpty() && name != QLatin1String("lo") && !list.contains(name))
+            list << name;
     };
-    for (const QString &line : lines("/net/route")) {
+    const QStringList four = lines("/net/route"); // (its first line is there with no route)
+    for (const QString &line : four) {
         const QStringList cells = line.split(QLatin1Char('\t'), Qt::SkipEmptyParts);
-        if (cells.size() > 7 && cells.at(1) == QLatin1String("00000000") && cells.at(7).trimmed() == QLatin1String("00000000"))
-            by(cells.at(0));
+        if (cells.size() <= 7 || cells.at(0) == QLatin1String("Iface"))
+            continue;
+        by(used, cells.at(0).trimmed());
+        if (cells.at(1) == QLatin1String("00000000") && cells.at(7).trimmed() == QLatin1String("00000000"))
+            by(s.routes, cells.at(0).trimmed());
     }
     for (const QString &line : lines("/net/ipv6_route")) {
         const QStringList cells = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        if (cells.size() > 9 && cells.at(0) == QString(32, QLatin1Char('0')) && cells.at(1) == QLatin1String("00"))
-            by(cells.at(9).trimmed());
+        // (every interface that is up has the link's own and the multicast)
+        if (cells.size() <= 9 || cells.at(0).startsWith(QLatin1String("fe80")) || cells.at(0).startsWith(QLatin1String("ff")))
+            continue;
+        by(used, cells.at(9).trimmed());
+        if (cells.at(0) == QString(32, QLatin1Char('0')) && cells.at(1) == QLatin1String("00"))
+            by(s.routes, cells.at(9).trimmed());
     }
-    const QString base = sys + QStringLiteral("/class/net");
-    for (const QString &name : namesIn(base)) {
+    // What a bridge, a bond or a VLAN is made of, and that in turn. A tunnel
+    // is made of nothing the kernel tells: any cable may be under it.
+    const auto entries = [&](const QString &name, const QString &begin) {
+        QStringList out;
+        for (const QString &e : QDir(base + QLatin1Char('/') + name).entryList({begin + QLatin1Char('*')}, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System))
+            out << e.mid(begin.size());
+        return out;
+    };
+    bool tunnel = false;
+    for (QStringList *list : {&s.routes, &used}) {
+        for (qsizetype i = 0; i < list->size() && i < 64; ++i) {
+            const QStringList under = entries(list->at(i), QStringLiteral("lower_"));
+            tunnel = tunnel || (list == &s.routes && under.isEmpty() && !QFileInfo::exists(base + QLatin1Char('/') + list->at(i) + QStringLiteral("/device")));
+            for (const QString &u : under)
+                by(*list, u);
+        }
+    }
+    const auto busy = [&](const QString &name) {
+        if (s.routes.contains(name))
+            return QStringLiteral("the network comes in by it");
+        if (used.contains(name) || !entries(name, QStringLiteral("upper_")).isEmpty())
+            return QStringLiteral("a network that is in use is on it");
+        if (tunnel)
+            return QStringLiteral("the network may come in by it");
+        return four.isEmpty() ? QStringLiteral("whether the network comes in by it can't be told") : QString();
+    };
+    for (Net &n : s.nets)
+        n.busy = busy(n.name);
+    for (const QString &name : names) {
         const QString dir = base + QLatin1Char('/') + name;
-        const QString usb = usbIn(QFileInfo(dir + QStringLiteral("/device")).canonicalFilePath());
-        // (carrier can't be read of one that is down)
-        if (usb.isEmpty() || attr(dir + QStringLiteral("/carrier")) != QLatin1String("1"))
+        const QString real = QFileInfo(dir + QStringLiteral("/device")).canonicalFilePath();
+        const QString usb = usbIn(real);
+        if (usb.isEmpty())
             continue;
         Need &need = s.needs[usb];
+        need.parts << partIn(real, usb);
+        // (carrier can't be read of one that is down)
+        if (attr(dir + QStringLiteral("/carrier")) != QLatin1String("1"))
+            continue;
         need.link = true;
-        if (s.routes.contains(name) && need.busy.isEmpty())
-            need.busy = QStringLiteral("the network comes in by it");
+        if (need.busy.isEmpty())
+            need.busy = busy(name);
+    }
+}
+
+// Whether each USB device is known through and through (Need::known), once
+// what is on it has been read: by its interfaces, each of which must be of a
+// kind that does no harm by going, or have the input, the drive or the
+// network on it that its kind promises.
+void readParts(Scan &s, const QString &sys)
+{
+    static const QRegularExpression deviceName(QStringLiteral("^\\d+-\\d+(\\.\\d+)*$"));
+    const QString devices = sys + QStringLiteral("/bus/usb/devices");
+    for (const QString &name : namesIn(devices)) {
+        if (!name.contains(deviceName))
+            continue;
+        Need &need = s.needs[name];
+        const QString dir = devices + QLatin1Char('/') + name;
+        QStringList faces = namesIn(dir);
+        faces.removeIf([&](const QString &f) { return !f.startsWith(name + QLatin1Char(':')); });
+        need.known = !faces.isEmpty();
+        for (const QString &face : std::as_const(faces)) {
+            const auto word = [&](const char *file) { return attr(dir + QLatin1Char('/') + face + QLatin1String(file)); };
+            const QString kind = word("/bInterfaceClass"), sub = word("/bInterfaceSubClass"), how = word("/bInterfaceProtocol");
+            const bool there = need.parts.contains(face);
+            // (a receiver whose keyboard is asleep, or not paired yet, still
+            // says that it is one)
+            if (kind == QLatin1String("03") && sub == QLatin1String("01") && (how == QLatin1String("01") || how == QLatin1String("02")))
+                need.input = true;
+            if (kind == QLatin1String("e0") && sub == QLatin1String("01") && how == QLatin1String("01"))
+                need.radio = true;
+            // sound, video, a hub's own; HID, storage and networks with what
+            // they are for (a network's second interface is mere data)
+            const bool fine = kind == QLatin1String("01") || kind == QLatin1String("0e") || kind == QLatin1String("09") || there
+                || (kind == QLatin1String("0a") && need.link);
+            // (a program or a virtual machine that has it to itself)
+            need.known = need.known && fine && linkName(dir + QLatin1Char('/') + face + QStringLiteral("/driver")) != QLatin1String("usbfs");
+        }
     }
 }
 
@@ -898,6 +1018,7 @@ void readNeeds(Scan &s, const QString &root)
     readDrives(s, sys, root + QStringLiteral("/proc"));
     readLinks(s, sys, root + QStringLiteral("/proc"));
     readScreensOnUsb(s, sys);
+    readParts(s, sys);
     nameTheNameless(s, sys);
 }
 

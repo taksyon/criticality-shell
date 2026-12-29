@@ -40,13 +40,15 @@ Singleton {
 
     // Somebody behind the machine has these alone to go by, over the usb-in
     // every plug makes: one for "found", one for "not that", one for "still
-    // waiting", one for "the next is left out".
+    // waiting", one for "the next is left out". ("stays": the thing they went
+    // to pull out must not be any more.)
     function cue(what: string): void {
         const by = {
             linked: "toast-ok",
             already: "toast-error",
             odd: "toast-error",
             several: "toast-error",
+            stays: "toast-error",
             remind: "advisory",
             skipped: "lap",
             done: "reset"

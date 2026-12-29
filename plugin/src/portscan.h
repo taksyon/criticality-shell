@@ -60,6 +60,9 @@ struct TypeC {
     bool partner = false;
     bool charging = false; // power comes in through it
     bool display = false;  // DisplayPort is on over it
+    // A partner known to be no more than USB: it takes its power from this
+    // machine, and has no other mode (a picture, Thunderbolt) to its name.
+    bool plain = false;
 };
 
 struct Jack {
@@ -85,6 +88,7 @@ struct Net {
     QString name;
     bool on = false;
     int mbps = 0;
+    QString busy; // why its cable must stay in (readNeeds)
 };
 
 struct CardSlot {
@@ -126,13 +130,21 @@ struct Pci {
 };
 
 // What something on USB is needed for, so that nobody is asked to pull it
-// out from under themselves (deskcalibration.h). By the halves' `dev`.
+// out from under themselves (deskcalibration.h). By the halves' `dev`; one
+// for every USB device there is.
 struct Need {
     bool keyboard = false;
     bool pointer = false;
+    bool input = false; // something is typed or pointed with it, or may be
+    bool radio = false; // Bluetooth: what sleeps at its other end isn't seen
     bool drive = false;
     bool link = false; // a network that is up comes in by it
     QString busy;      // it must stay in, whatever else there is: why, in words
+    // Every part of it (its USB interfaces) is something the kernel names and
+    // that can go without harm, but for what is said above. What isn't said
+    // to be so is not known to be.
+    bool known = false;
+    QStringList parts; // the interfaces an input, a drive or a network is on
 };
 
 struct Machine {
@@ -168,7 +180,8 @@ struct Scan {
     // another is taken out
     QStringList keyboards;
     QStringList pointers;
-    QStringList routes; // the network interfaces the way out goes by
+    QStringList routes; // the network interfaces the way out goes by, and
+                        // what those are made of (a bridge's cable)
 
     const Half *half(const QString &id) const;
     const TypeC *typec(const QString &id) const;

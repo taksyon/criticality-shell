@@ -39,7 +39,14 @@ DeskCalibration::DeskCalibration(QObject *parent)
             m_remind.stop();
         if (m_listening == QLatin1String("waiting"))
             Q_EMIT said(QStringLiteral("remind"));
+        if (quiet())
+            Q_EMIT changed();
     });
+}
+
+bool DeskCalibration::quiet() const
+{
+    return !m_listening.isEmpty() && m_reminders >= MostReminders;
 }
 
 DeskCalibration::~DeskCalibration()
@@ -86,7 +93,7 @@ void DeskCalibration::reset()
     m_later.clear();
     m_asked.clear();
     m_tracing.clear();
-    m_traced.clear();
+    m_traced = {};
     m_listening.clear();
     m_order.clear();
     m_at = 0;
@@ -852,39 +859,104 @@ QList<DeskCalibration::Thing> DeskCalibration::allThings() const
     return out;
 }
 
-QString DeskCalibration::mustStay(const Thing &t) const
+QString DeskCalibration::needed(const Thing &t) const
 {
     // (which screen is on which port is asked, whether or not it is the
     // only one: a picture that goes is no way to find anything)
     if (t.screen)
         return QStringLiteral("a screen stays where it is");
     const Scan &s = m_ports->scan();
-    const auto under = [&](const QString &dev) {
-        return !dev.isEmpty() && std::any_of(t.devs.begin(), t.devs.end(), [&](const QString &d) { return dev == d || dev.startsWith(d + QLatin1Char('.')); });
-    };
     Need all;
     for (auto it = s.needs.cbegin(); it != s.needs.cend(); ++it) {
-        if (!under(it.key()))
+        if (!t.holds(it.key()))
             continue;
         all.keyboard = all.keyboard || it->keyboard;
         all.pointer = all.pointer || it->pointer;
+        all.input = all.input || it->input;
+        all.radio = all.radio || it->radio;
         if (!it->busy.isEmpty())
             return it->busy;
     }
     // (a small machine can have its power that way)
     if (const TypeC *c = s.typec(t.ids.typec); c && c->charging)
         return QStringLiteral("the machine may have its power from it");
-    if (!t.link.isEmpty() && s.routes.contains(t.link))
-        return QStringLiteral("the network comes in by it");
-    const auto another = [&](const QStringList &list) { return std::any_of(list.begin(), list.end(), [&](const QString &dev) { return !under(dev); }); };
+    for (const Net &n : s.nets) {
+        if (n.id == t.ids.net && !n.busy.isEmpty())
+            return n.busy;
+    }
+    if (!t.ids.sd.isEmpty())
+        return QStringLiteral("the card may be in use");
+    const auto another = [&](const QStringList &list) { return std::any_of(list.begin(), list.end(), [&](const QString &dev) { return !t.holds(dev); }); };
     const bool keyboard = all.keyboard && !another(s.keyboards), pointer = all.pointer && !another(s.pointers);
-    if (!keyboard && !pointer)
+    if (keyboard || pointer) {
+        // (another that says it is one, but can't be counted on)
+        bool perhaps = false;
+        for (auto it = s.needs.cbegin(); it != s.needs.cend(); ++it)
+            perhaps = perhaps || (!t.holds(it.key()) && ((keyboard && it->keyboard) || (pointer && it->pointer)));
+        return QStringLiteral("it %1 the only %2").arg(perhaps ? QStringLiteral("may be") : QStringLiteral("is"), keyboard && pointer ? QStringLiteral("keyboard and mouse") : keyboard ? QStringLiteral("keyboard") : QStringLiteral("mouse"));
+    }
+    // (that another one works is no more than likely: a security key, a pad
+    // of a few keys and a scanner all call themselves keyboards)
+    if (all.input)
+        return QStringLiteral("something may be typed or pointed with it");
+    if (all.radio)
+        return QStringLiteral("a wireless keyboard or mouse may be on it");
+    return {};
+}
+
+QString DeskCalibration::unsure(const Thing &t) const
+{
+    const Scan &s = m_ports->scan();
+    const QString cable = QStringLiteral("a screen or the power may come by the same cable");
+    const QString nobody = QStringLiteral("what hangs on it can't be told");
+    // what is in a USB-C port and is known to be USB and no more
+    const auto plain = [&](const TypeC &c) { return c.plain && std::none_of(s.docks.begin(), s.docks.end(), [&](const Dock &d) { return d.typec == c.id; }); };
+    if (!t.ids.typec.isEmpty()) {
+        const TypeC *c = s.typec(t.ids.typec);
+        if (!c || !plain(*c) || t.devs.isEmpty())
+            return nobody;
+    }
+    if (!t.devs.isEmpty()) {
+        // One cable can be several things here: the kernel doesn't always
+        // say which USB port a USB-C connector or a dock's cable is on.
+        for (const TypeC &c : s.typecs) {
+            if (c.partner && c.id != t.ids.typec && !plain(c) && std::none_of(s.halves.begin(), s.halves.end(), [&](const Half &h) { return h.typec == c.id; }))
+                return cable;
+        }
+        if (std::any_of(s.docks.begin(), s.docks.end(), [](const Dock &d) { return d.typec.isEmpty(); })
+            || (s.docks.isEmpty() && std::any_of(s.halves.begin(), s.halves.end(), [](const Half &h) { return h.dock; })))
+            return QStringLiteral("a dock may hang on the same cable");
+        for (const QString &dev : t.devs) {
+            if (!s.needs.contains(dev))
+                return nobody;
+        }
+        for (auto it = s.needs.cbegin(); it != s.needs.cend(); ++it) {
+            if (t.holds(it.key()) && !it->known)
+                return nobody;
+        }
+        // (a hub is what a screen's or a dock's cable shows as, where no
+        // USB-C connector is told of at all)
+        if (t.hub && t.ids.typec.isEmpty())
+            return cable;
         return {};
-    // (another that says it is one, but can't be counted on)
-    bool perhaps = false;
-    for (auto it = s.needs.cbegin(); it != s.needs.cend(); ++it)
-        perhaps = perhaps || (!under(it.key()) && ((keyboard && it->keyboard) || (pointer && it->pointer)));
-    return QStringLiteral("it %1 the only %2").arg(perhaps ? QStringLiteral("may be") : QStringLiteral("is"), keyboard && pointer ? QStringLiteral("keyboard and mouse") : keyboard ? QStringLiteral("keyboard") : QStringLiteral("mouse"));
+    }
+    // a jack is sound, a cable that no network uses is only that
+    return !t.ids.jack.isEmpty() || !t.ids.net.isEmpty() ? QString() : nobody;
+}
+
+QString DeskCalibration::mustStay(const Thing &t) const
+{
+    const QString why = needed(t);
+    return why.isEmpty() ? unsure(t) : why;
+}
+
+DeskCalibration::Thing DeskCalibration::traced() const
+{
+    for (const Thing &t : allThings()) {
+        if (t.ids.shares(m_traced))
+            return t;
+    }
+    return {};
 }
 
 DeskCalibration::Thing DeskCalibration::asked() const
@@ -912,18 +984,18 @@ QString DeskCalibration::asking() const
 QVariantList DeskCalibration::things() const
 {
     QVariantList out;
-    if (m_step != QLatin1String("occupied") && m_step != QLatin1String("review"))
+    if (!QStringList{QStringLiteral("occupied"), QStringLiteral("empty"), QStringLiteral("review")}.contains(m_step))
         return out;
     for (const Thing &t : allThings()) {
         const Drawn *d = holder(t.ids);
         const QString why = mustStay(t);
-        const bool link = !t.link.isEmpty() || std::any_of(t.devs.begin(), t.devs.end(), [&](const QString &d) {
-            for (auto it = m_ports->scan().needs.cbegin(); it != m_ports->scan().needs.cend(); ++it) {
-                if (it->link && (it.key() == d || it.key().startsWith(d + QLatin1Char('.'))))
-                    return true;
-            }
-            return false;
-        });
+        bool link = !t.link.isEmpty(), drive = false;
+        for (auto it = m_ports->scan().needs.cbegin(); it != m_ports->scan().needs.cend(); ++it) {
+            link = link || (it->link && t.holds(it.key()));
+            drive = drive || (it->drive && t.holds(it.key()));
+        }
+        // (it is in one of the ports that are taken for empty ones)
+        const bool among = !d && std::any_of(m_drawn.begin(), m_drawn.end(), [&](const Drawn &o) { return numberable(o) && !o.passed && takes(o, t.ids); });
         out << QVariantMap{{QStringLiteral("key"), t.key},
                            {QStringLiteral("name"), t.name},
                            {QStringLiteral("port"), d ? d->port.label : QString()},
@@ -934,7 +1006,10 @@ QVariantList DeskCalibration::things() const
                            {QStringLiteral("later"), m_later.contains(t.key)},
                            {QStringLiteral("traces"), why.isEmpty()},
                            {QStringLiteral("why"), why},
-                           {QStringLiteral("warn"), link ? QStringLiteral("A network goes with it until it is back in.") : QString()}};
+                           {QStringLiteral("among"), among},
+                           // (who writes to a drive past its file systems is
+                           // not to be seen without root)
+                           {QStringLiteral("warn"), link ? QStringLiteral("A network goes with it until it is back in.") : drive ? QStringLiteral("Not while something is being copied onto it.") : QString()}};
     }
     return out;
 }
@@ -957,12 +1032,7 @@ void DeskCalibration::answer(int port)
     QString name = asked().name;
     // (still out, and told from memory)
     if (m_tracing == QLatin1String("gone") || (m_tracing == QLatin1String("back") && ids.ids().isEmpty())) {
-        for (const QString &id : std::as_const(m_traced)) {
-            const Half *h = m_ports->scan().half(id);
-            SavedPort one;
-            (h ? h->side == 2 ? one.usb2 : one.usb3 : id.startsWith(QLatin1String("net-")) ? one.net : id.startsWith(QLatin1String("jack-")) ? one.jack : one.typec) = id;
-            ids.fill(one);
-        }
+        ids.fill(m_traced);
         name.clear();
     }
     if (ids.ids().isEmpty())
@@ -1055,9 +1125,11 @@ void DeskCalibration::trace()
     if (m_step != QLatin1String("occupied") || t.key.isEmpty() || !mustStay(t).isEmpty())
         return;
     m_asked = t.key;
-    m_traced = t.ids.ids();
-    m_tracing = QStringLiteral("out");
+    m_traced = t.ids;
+    // (not by what was read some time ago: heardScan goes on from here)
+    m_tracing = QStringLiteral("looking");
     m_error.clear();
+    m_ports->rescan();
     Q_EMIT changed();
 }
 
@@ -1465,8 +1537,16 @@ void DeskCalibration::heardScan()
         hearkens();
     } else if (!m_tracing.isEmpty()) {
         const QSet<QString> now = on();
-        const bool there = std::any_of(m_traced.begin(), m_traced.end(), [&](const QString &id) { return now.contains(id); });
-        if (m_tracing == QLatin1String("out") && !there) {
+        const QStringList ids = m_traced.ids();
+        const bool there = std::any_of(ids.begin(), ids.end(), [&](const QString &id) { return now.contains(id); });
+        if (m_tracing == QLatin1String("looking")) {
+            m_tracing = there && mustStay(traced()).isEmpty() ? QStringLiteral("out") : QString();
+        } else if (m_tracing == QLatin1String("out") && there && !needed(traced()).isEmpty()) {
+            // Mounted since, or the way the network goes now. (Not for what
+            // merely can't be told: a thing half out is that for a moment.)
+            m_tracing.clear();
+            Q_EMIT said(QStringLiteral("stays"));
+        } else if (m_tracing == QLatin1String("out") && !there) {
             m_tracing = QStringLiteral("gone");
             Q_EMIT said(QStringLiteral("traced"));
         } else if (m_tracing == QLatin1String("gone") && there) {

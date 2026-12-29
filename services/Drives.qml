@@ -199,6 +199,12 @@ Singleton {
         }
         if (!Config.drives.automount)
             return;
+        // the stick somebody carries from port to port behind the machine is
+        // to be pulled out again at each (Ports.deskWizard)
+        if (Hardware.open && Ports.deskWizard.listening !== "") {
+            Logger.info("drives", "not mounted by itself: a calibration of the ports is listening");
+            return;
+        }
         for (const v of d.volumes)
             if (!v.encrypted && v.mountPoints.length === 0)
                 mount(v, false);

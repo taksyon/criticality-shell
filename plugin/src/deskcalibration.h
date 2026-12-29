@@ -14,6 +14,8 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <algorithm>
+
 // Finding where a desktop's sockets are (modules/hardware/PortDeskWizard.qml
 // asks). A laptop's way (PortCalibration) starts with everything unplugged;
 // here that would take the keyboard, the mouse and the screen away, so it
@@ -52,17 +54,23 @@ class DeskCalibration : public QObject
 
     // at "occupied": what is plugged in, { key, name, port (its label, or
     // ""), hub, screen (the connector it is on, for a screen), later,
-    // traces, why, warn }, and the one asked about
+    // traces, why, warn, among }, and the one asked about. `traces`: it may
+    // be pulled out to see which port it was in; `why` it may not; `among`:
+    // no port is told for it, and one of the empty ones may be its own. (At
+    // "empty" and "review" too.)
     Q_PROPERTY(QVariantList things READ things NOTIFY changed)
     Q_PROPERTY(QString asking READ asking NOTIFY changed)
-    // of the one that is being unplugged to find it: "", "out" (wanted
-    // out), "gone" (it went), "back"
+    // of the one that is being unplugged to find it: "", "looking" (whether
+    // it still may), "out" (wanted out), "gone" (it went), "back"
     Q_PROPERTY(QString tracing READ tracing NOTIFY changed)
     // what was said to be inside the machine and is on now: { id, name }
     Q_PROPERTY(QVariantList inside READ inside NOTIFY changed)
 
     // at "empty": "" (not listening), "waiting", "settling", "several"
     Q_PROPERTY(QString listening READ listening NOTIFY changed)
+    // nobody has come back to it for a long time: it listens on, but the
+    // reminders have stopped and the machine may lock itself again
+    Q_PROPERTY(bool quiet READ quiet NOTIFY changed)
     // the number whose turn it is (0: none is left)
     Q_PROPERTY(int next READ next NOTIFY changed)
     // the last that was heard: { what, name, number, label }; what: "linked",
@@ -97,6 +105,7 @@ public:
     QString tracing() const { return m_tracing; }
     QVariantList inside() const;
     QString listening() const { return m_listening; }
+    bool quiet() const;
     int next() const;
     QVariantMap lastHeard() const { return m_said; }
     QVariantList sequence() const;
@@ -160,7 +169,8 @@ public:
 Q_SIGNALS:
     void portsChanged();
     void changed();
-    // for what answers with a sound: `heard.what`, "remind", and "traced"
+    // for what answers with a sound: `heard.what`, "remind", "traced", and
+    // "stays" (it was to be pulled out, and must not be any more)
     void said(const QString &what);
     void saved();
 
@@ -180,6 +190,12 @@ private:
         QString connector; // of a screen: "DP-2"
         QString link;      // the network interface, of a cable of it
         QStringList devs;
+
+        // the USB device by that name is this, or is on it
+        bool holds(const QString &dev) const
+        {
+            return std::any_of(devs.begin(), devs.end(), [&](const QString &d) { return dev == d || dev.startsWith(d + QLatin1Char('.')); });
+        }
     };
 
     QString draftDir() const;
@@ -203,8 +219,15 @@ private:
     QSet<QString> onByHand() const;
     QList<Thing> allThings() const;
     Thing asked() const;
-    // why a thing must not be pulled out ("": it may), and what to say first
+    // Why a thing must not be pulled out ("": it may). It may only where all
+    // of it is known, and known to do no harm by going: what it is needed for
+    // comes first, then what can't be told of it. A wrong "it stays" costs a
+    // look at a cable, a wrong "it may go" somebody's work.
     QString mustStay(const Thing &t) const;
+    QString needed(const Thing &t) const;
+    QString unsure(const Thing &t) const;
+    // the one being unplugged, as it is now
+    Thing traced() const;
     bool takes(const Drawn &d, const portmap::SavedPort &ids) const;
     void link(Drawn &d, portmap::SavedPort ids);
     void deduce();
@@ -229,7 +252,7 @@ private:
     QSet<QString> m_later;
     QString m_asked;
     QString m_tracing;
-    QStringList m_traced;
+    portmap::SavedPort m_traced;
 
     QString m_listening;
     QList<int> m_order; // the numbered ports, as they were at listen()

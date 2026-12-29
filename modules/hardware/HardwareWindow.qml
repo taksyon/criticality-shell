@@ -16,10 +16,11 @@ AppWindow {
     minimumSize: Qt.size(Tokens.t(860), Tokens.t(380))
 
     // the screen stays on and unlocked while somebody goes from port to port
-    // behind the machine, away from the keyboard
+    // behind the machine, away from the keyboard (until nobody has been
+    // heard of for so long that they must have left it)
     IdleInhibitor {
         window: win
-        enabled: Ports.deskWizard.listening !== ""
+        enabled: Ports.deskWizard.listening !== "" && !Ports.deskWizard.quiet
     }
     HardwarePane {
         id: pane

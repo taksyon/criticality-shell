@@ -14,6 +14,7 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <initializer_list>
 #include <memory>
 
 class JackWatch;
@@ -27,7 +28,8 @@ struct udev_monitor;
 // layouts (portlayout.h, portresolve.h). While `running` it is read again
 // when something comes or goes: udev says so for USB, USB-C, screens and
 // cards, ALSA for the jacks, the kernel's routing socket for a network
-// cable. Nothing is polled, and shut it holds nothing open.
+// cable, and for a desktop the kernel for what is mounted and for swap.
+// Nothing is polled, and shut it holds nothing open.
 // (By its name for laptops, which came first: a desktop is shown by its
 // parts, `modules`, portdesk.h.)
 class LaptopPorts : public QAbstractListModel
@@ -182,7 +184,10 @@ private:
     void show();
     void listen();
     void deafen();
+    void hearUdev(int which, const char *source, std::initializer_list<const char *> subsystems);
     void udevSaid(int which);
+    void heedNeeds();
+    void ignoreNeeds();
 
     bool m_running = false;
     QString m_root;
@@ -208,9 +213,13 @@ private:
     udev *m_udev = nullptr;
     // the kernel's own events, which come at once, and udev's of the same,
     // which come when its rules are done (up to a second later) and are what
-    // a sound card's permissions wait for
-    udev_monitor *m_monitors[2] = {nullptr, nullptr};
-    std::unique_ptr<QSocketNotifier> m_udevHeard[2];
+    // a sound card's permissions wait for; the third is a desktop's alone
+    udev_monitor *m_monitors[3] = {nullptr, nullptr, nullptr};
+    std::unique_ptr<QSocketNotifier> m_udevHeard[3];
+    // /proc's own files of what is mounted and of swap, a desktop's alone
+    bool m_needsHeard = false;
+    int m_held[2] = {-1, -1};
+    std::unique_ptr<QSocketNotifier> m_heldHeard[2];
     int m_route = -1;
     std::unique_ptr<QSocketNotifier> m_routeHeard;
 };
