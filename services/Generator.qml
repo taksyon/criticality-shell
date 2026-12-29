@@ -48,7 +48,9 @@ Singleton {
     // Whether the battery had an answer: there is none for a moment after
     // the charger goes in or out, and then the figure on show is kept.
     function reckon(): bool {
-        pm.refresh();
+        // (each reading is a point on the traces too)
+        if (Date.now() - lastSample > 500)
+            pm.refresh();
         const rate = filling ? pm.chargeWatts : pm.source === "battery" ? pm.watts : 0;
         const wh = filling ? pm.energyFull - pm.energy : pm.energy;
         if (pm.charging !== filling || !(rate > 0) || !(wh > 0))

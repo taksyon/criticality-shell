@@ -339,6 +339,8 @@ def check_the_time_left_is_worked_out_again(rig):
 
     def press(says):
         at = rig.wait_for(lambda: rig.spot("objectName", "batteryAgain"), 5, what="the key")
+        # (it goes by a reading of the last half second, if there is one)
+        rig.settle(0.6)
         rig.click(*at)
         rig.wait_probe("root.find(null, 'objectName', 'batteryTime').text", says, 5)
 

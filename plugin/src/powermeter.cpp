@@ -134,8 +134,10 @@ void PowerMeter::refresh()
         double full = number(p + QStringLiteral("/energy_full")) / 1e6;
         if (held < 0) {
             const double volts = number(p + QStringLiteral("/voltage_now")) / 1e6;
-            held = number(p + QStringLiteral("/charge_now")) / 1e6 * volts;
-            full = number(p + QStringLiteral("/charge_full")) / 1e6 * volts;
+            const double amps = number(p + QStringLiteral("/charge_now")) / 1e6;
+            const double whole = number(p + QStringLiteral("/charge_full")) / 1e6;
+            held = volts > 0 && amps >= 0 ? amps * volts : -1;
+            full = volts > 0 && whole > 0 ? whole * volts : -1;
         }
         if (held >= 0)
             energy = std::max(0.0, energy) + held;
