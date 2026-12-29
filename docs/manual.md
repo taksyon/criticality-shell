@@ -3448,8 +3448,8 @@ A web link clicked anywhere in the shell (a notification, a reply, a note
 of the shift log, the editor's cards, a QR code read) and what the shell
 looks up on the web for you (the launcher's web search, LOOKUP on an
 address, a place on openstreetmap.org) opens in the default browser, or in
-the **link window**: [`links.open`](config.md#links), Settings, Drives and
-network, Web links. **Ctrl** held on the click, or on Enter in the
+the **link window**: [`links.open`](config.md#links), or Settings, Panels,
+Drives and network, Web links. **Ctrl** held on the click, or on Enter in the
 launcher, goes the other way for that link, and so do the row under
 **Open** in the menu of a link in the assistant and
 
@@ -3487,6 +3487,8 @@ It has a **profile of its own**, in
 - Tracking protection is on Strict and https is tried first. Nothing that
   keeps Firefox safe is turned off, its updates are your Firefox's own, and
   policies of your system (an ad blocker it installs, say) hold there too.
+  An extension installed so may open its own welcome page in the window, the
+  first time alone.
 - Its settings are the shell's (`assets/links/user.js`, `userChrome.css`),
   written again at each link: change one in `about:config` and it is back
   the next time that Firefox starts.
@@ -7375,7 +7377,8 @@ is typed): **open windows** whose title, class or workspace has every word
 from plocate's database or else fd (`launcher.files`; hidden folders only
 when a word names them, so `dotfiles todo` finds `~/.dotfiles/…/TODO.md`),
 Enter opens one and Shift+Enter its folder; and last, the words as a **web
-search** (`launcher.webSearch`). Apps marked `Terminal=true` run
+search** (`launcher.webSearch`), as any [web link](#web-links-and-the-link-window),
+the other way with Ctrl+Enter. Apps marked `Terminal=true` run
 in `launcher.terminal`. Launches are counted in
 `$XDG_STATE_HOME/criticality/launcher.json`, and the most used come first
 with nothing typed. The key in the header beside the count of programs

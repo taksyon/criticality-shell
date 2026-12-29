@@ -65,6 +65,7 @@ pkgbase = criticality-shell-git
 	optdepends = udisks2: the drive panel
 	optdepends = pciutils: the operator page hardware list
 	optdepends = poppler: the PDF reader (pdfinfo, pdftocairo, pdftotext)
+	optdepends = firefox: the link window (links.open)
 	optdepends = git: the update status
 	optdepends = networkmanager: the network panel
 	optdepends = suricata: the packet detector feed of the network monitor
