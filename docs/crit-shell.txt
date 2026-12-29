@@ -543,6 +543,10 @@ COMMANDS
                                 home unless it starts with /, or a
                                 file:// URL); not while what is typed is
                                 unsaved
+    links open <URL>            a web link, as a click on one opens it
+                                (links.open)
+    links other <URL>           the other way: the link window or the
+                                default browser
     spreadsheet toggle|open|close
                                 the spreadsheet's window
     spreadsheet file <path>     open it on a CSV or TSV file, or an

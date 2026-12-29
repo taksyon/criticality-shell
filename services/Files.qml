@@ -149,13 +149,13 @@ Singleton {
         }
     }
     // A link clicked (components/Markdown.qml), or OPEN on its menu: a web
-    // page in the browser; a folder where files.folders says; a path the
+    // page where links.open says (Links); a folder where files.folders says; a path the
     // desktop's application for it (or the editor's, with editor.openText:
     // open), and a text file given a line the shell's own editor at that
     // line. Any other link goes nowhere.
     function follow(link: string): void {
-        if (/^https?:\/\//i.test(link)) {
-            Qt.openUrlExternally(link);
+        if (Links.web(link)) {
+            Links.follow(link);
             return;
         }
         const to = PathLinks.target(link);

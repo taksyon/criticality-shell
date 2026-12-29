@@ -21,6 +21,7 @@
 #   InputMethod   the on-screen keyboard's input method and virtual keyboard
 #   SoundBoard    the panel sounds: WAV files mixed into one PipeWire stream
 #   KeyInfo       names for keysyms and Qt keys, for the key trace
+#   WebLink       a web address made safe to hand to a browser (services/Links.qml)
 #   Terminal      a shell on a pty, drawn from libvterm's screen (the dashboard's tray)
 #   CodeFiles     the text editor's file probe, language detection and project roots
 #   CodeDocument  one editor buffer: file IO, editing helpers, find, recovery copies
@@ -129,6 +130,7 @@ qt_add_qml_module(criticality
         src/inputmethod.h src/inputmethod.cpp
         src/soundboard.h src/soundboard.cpp
         src/keyinfo.h src/keyinfo.cpp
+        src/weblink.h src/weblink.cpp
         src/terminal.h src/terminal.cpp
         src/codefiles.h src/codefiles.cpp
         src/codefunctions.h src/codefunctions.cpp
@@ -217,13 +219,13 @@ qt6_generate_wayland_protocol_client_sources(criticality
 # another source uses too, and are compiled by themselves. A new source whose
 # helper's name is taken fails the package's build ("redefinition of", or
 # "ambiguous"): give it another name, or add the source here. (markdowntasks
-# has none: one more source in a run moves the rest along, and procmonitor and
-# systemmonitor, both with a Row, came to be in the same one.)
+# and weblink have none: one more source in a run moves the rest along, and
+# procmonitor and systemmonitor, both with a Row, came to be in the same one.)
 set_source_files_properties(
     src/codeassist.cpp src/codedocument.cpp src/codewithin.cpp src/laptopports.cpp
     src/markdownhtml.cpp src/markdowntasks.cpp src/portcalibration.cpp
     src/powermeter.cpp src/sysreadcpu.cpp src/sysreadio.cpp
-    src/sysreadpower.cpp src/textbox.cpp
+    src/sysreadpower.cpp src/textbox.cpp src/weblink.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 target_compile_features(criticality PRIVATE cxx_std_20)

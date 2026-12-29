@@ -838,7 +838,7 @@ Singleton {
     function lookup(ip: string): void {
         if (!v4(ip) && !v6(ip))
             return;
-        Quickshell.execDetached(["xdg-open", "https://bgp.he.net/ip/" + ip]);
+        Links.follow("https://bgp.he.net/ip/" + ip);
     }
 
     function canSignal(pid: int): bool {

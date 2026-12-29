@@ -1,0 +1,30 @@
+/* assets/links/userChrome.css */
+/* The link window's slim frame (services/Links.qml): one row with the
+ * address, the padlock, back, reload, the extensions and the menu. What is
+ * hidden is hidden for room alone; the address and the padlock never are. */
+
+/* Firefox holds itself to 500 px or more: let it be as narrow as a phone */
+:root {
+  --window-min-width: 340px !important;
+}
+
+/* the tabs, only once there are two */
+#TabsToolbar:not(:has(.tabbrowser-tab ~ .tabbrowser-tab)) {
+  visibility: collapse !important;
+}
+
+/* keys that are of no use in a window for one page */
+#sidebar-button,
+#firefox-view-button,
+#fxa-toolbar-menu-button,
+#alltabs-button {
+  display: none !important;
+}
+
+/* the address takes the room that leaves, and may be narrow */
+#urlbar-container {
+  min-width: 160px !important;
+}
+#nav-bar-customization-target > toolbarspring {
+  display: none !important;
+}

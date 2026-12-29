@@ -631,6 +631,22 @@ call maps toggle`), described in the [manual](manual.md#site-survey-maps).
 
 <!-- /keys -->
 
+## links
+
+Web links, wherever one is clicked in the shell, and the link window: a
+small portrait Firefox with a profile of its own (`crit-shell ipc call
+links open URL | other URL`), described in the
+[manual](manual.md#web-links-and-the-link-window).
+
+<!-- keys links -->
+| Key | Default | What it does |
+|---|---|---|
+| `open` | `"browser"` | Where a web link opens. `"browser"`: the default browser (`xdg-open`). `"window"`: the link window, a small portrait Firefox on a profile of its own. Ctrl held on the click goes the other way. With no `firefox` on PATH they open in the default browser. |
+| `width` | `480` | The link window's width in logical px, 360 at least. Pages lay themselves out as for a phone up to about 600. Held to nine tenths of the screen, as its height is. |
+| `height` | `860` | Its height in logical px, 400 at least. Both count from the next time it opens. |
+
+<!-- /keys -->
+
 ## polkit
 
 <!-- keys polkit -->

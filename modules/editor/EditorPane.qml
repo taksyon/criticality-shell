@@ -1496,14 +1496,14 @@ FocusScope {
             b.pointFault = faults[0];
         card.faults = faults.map(i => b.faults[i]).filter(d => !!d);
     }
-    // a link of the card's clicked: a web page in the browser, a place in
+    // a link of the card's clicked: a web page (Links), a place in
     // a file in the editor (jdtls names one so), a folder in the tree;
     // anything else is a server's own and leads nowhere. Nothing is run for
     // one: a file is read into a tab, never handed to an application.
     function followDoc(link: string): void {
-        if (/^https?:\/\//i.test(link)) {
+        if (Links.web(link)) {
             closeHover();
-            Qt.openUrlExternally(link);
+            Links.follow(link);
             return;
         }
         const m = /^file:\/\/(\/[^#?]*)(?:#L?(\d+))?/i.exec(link);
@@ -2470,7 +2470,7 @@ FocusScope {
     }
     function openManual(anchor: string): void {
         menuOut = false;
-        Quickshell.execDetached(["xdg-open", manualUrl + "#" + anchor]);
+        Links.follow(manualUrl + "#" + anchor);
     }
 
     // (the parts are PaneHeader's; the line under the name is the project

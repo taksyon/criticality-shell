@@ -11,7 +11,8 @@ import qs.modules.files
 import qs.modules.settings
 
 // The menu on a link in the assistant's conversation (a right click on it):
-// to open it as a click does, with an application picked from the list
+// to open it as a click does, a web link the other way too (the link window
+// or the default browser: Links), with an application picked from the list
 // (OpenWith), in the shell's own editor or reader where that suits it, to
 // show it in the file manager, and to copy the address or the path. Nothing
 // here runs a file: each row opens it in something that reads it. A link of
@@ -73,7 +74,13 @@ SetMenu {
                     run: () => menu.openWith(what, dir)
                 });
         if (/^https?:\/\//i.test(link))
-            return [open, other(link, false), "-", copy("Copy link", link)];
+            return [open,
+                {
+                    text: Links.inWindow ? "Open in the default browser" : "Open in the link window",
+                    glyph: Links.inWindow ? "public" : "smartphone",
+                    run: () => Links.open(link, true)
+                },
+                other(link, false), "-", copy("Copy link", link)];
         const to = PathLinks.target(link);
         if (!to.path)
             return [copy("Copy link", link)];

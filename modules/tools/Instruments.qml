@@ -785,7 +785,10 @@ done`, "hash", mode, path, root.runtimeDir]
     }
 
     function open(target: string): void {
-        Quickshell.execDetached(["xdg-open", target]);
+        if (Links.web(target))
+            Links.follow(target);
+        else
+            Quickshell.execDetached(["xdg-open", target]);
     }
 
     // the code made, kept beside the screenshots

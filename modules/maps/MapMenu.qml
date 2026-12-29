@@ -36,7 +36,7 @@ SetMenu {
         onTriggered: Maps.copy(menu.place.y, menu.place.x)
     }
     Act {
-        text: "Open in the browser"
+        text: "Open on openstreetmap.org"
         glyph: "open_in_new"
         onTriggered: Maps.browse(menu.place.y, menu.place.x, menu.pane.map.zoom)
     }

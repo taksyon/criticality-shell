@@ -467,6 +467,11 @@
     "maps": {
         "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     },
+    "links": {
+        "open": "browser",
+        "width": 480,
+        "height": 860
+    },
     "netmon": {
         "watch": false,
         "interval": 10,

@@ -100,6 +100,8 @@ CASES = [
     # the screenshot preview: its retouching desk's check and the
     # preview's row in the sweep of every window
     (["modules/shutter/Preview.qml"], ["check_darkroom.*", "check_windows.check_window_preview"], ["check_bay_edge.*"], False),
+    # what the link window's Firefox is told
+    (["assets/links/user.js"], ["check_links.*"], ["check_windows.*", "check_terminal.*"], False),
     # a sound: no sound in the rig, the static check of their names
     (["assets/sounds/peaking-boost.wav"], ["check_static.check_sounds_named_exist"], ["check_load.*"], False),
 ]

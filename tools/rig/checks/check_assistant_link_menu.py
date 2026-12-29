@@ -32,7 +32,7 @@ REPLY = ("See https://example.com/guide and ~/proj/notes.txt first.\n\nThen src/
          "Read ~/proj/README.md as well.\n\nThe paper is ~/proj/paper.pdf here.\n\nThe folder is ~/proj/src as before.\n\n"
          "The script is ~/proj/run.sh there.\n\nWrite to [the list](mailto:list@example.com) or so.")
 
-WEB = ["Open", "Open with…", "-", "Copy link"]
+WEB = ["Open", "Open in the link window", "Open with…", "-", "Copy link"]
 ENDS = ["-", "Show in the file manager", "Copy path"]
 KINDS = [("example.com/guide", WEB),
          ("notes.txt", ["Open", "Open with…", "Open in the shell's editor"] + ENDS),

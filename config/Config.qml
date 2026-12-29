@@ -44,6 +44,7 @@ Singleton {
     readonly property alias netmon: adapter.netmon
     readonly property alias sysmon: adapter.sysmon
     readonly property alias maps: adapter.maps
+    readonly property alias links: adapter.links
     readonly property alias dashboard: adapter.dashboard
     readonly property alias osd: adapter.osd
     readonly property alias launcher: adapter.launcher
@@ -2050,6 +2051,23 @@ Singleton {
                 // OpenStreetMap's own by default. Another has rules of its
                 // own, and may want a key in the address.
                 property string tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            }
+
+            // web links, wherever one is clicked (services/Links.qml)
+            property JsonObject links: JsonObject {
+                // Where a web link opens. `"browser"`: the default browser
+                // (`xdg-open`). `"window"`: the link window, a small portrait
+                // Firefox on a profile of its own. Ctrl held on the click goes
+                // the other way. With no `firefox` on PATH they open in the
+                // default browser.
+                property string open: "browser"
+                // The link window's width in logical px, 360 at least. Pages
+                // lay themselves out as for a phone up to about 600. Held to
+                // nine tenths of the screen, as its height is.
+                property int width: 480
+                // Its height in logical px, 400 at least. Both count from the
+                // next time it opens.
+                property int height: 860
             }
 
             // the effluent monitor: the network monitor's window and its

@@ -102,6 +102,8 @@ ShellRoot {
         // the on-screen keyboard's input method, bound from the start so it
         // hears of the first text field
         Osk.enabled;
+        // what opens a link over IPC
+        Links.inWindow;
         // the polkit agent registers from the start (polkit.enabled)
         Polkit.enabled;
         // the idle timeouts (idle.enabled), the lamps scripts lit, the

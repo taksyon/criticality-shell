@@ -110,6 +110,8 @@ RULES = {
     "xdg-open": 0,
     # (answered by dconf() above)
     "dconf": 0,
+    # the link window (services/Links.qml): never the machine's own Firefox
+    "firefox": 0,
     # `uwsm check is-active` must say no
     "uwsm": 1,
     # no unit of the real user manager, ever: the assistant's host

@@ -29,6 +29,7 @@ import qs.config
 //   zoom {factor}         the window's zoom, to keep
 //   toast {...}           a toast to raise
 //   open {app}            another app to open, by its key
+//   link {url, other}     a web link to open (services/Links.qml)
 //   pick {ticket, what}   a file to be picked (apps/common/FilePicker.qml)
 //   unpick {ticket}       nobody waits for that one any more
 //   opened {caller, path} a file opened, for the picker's recent files

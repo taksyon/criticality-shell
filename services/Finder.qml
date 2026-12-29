@@ -216,11 +216,17 @@ command -v fd >/dev/null && exec fd -i -F --max-results 400 --max-depth 8 --abso
 
     // ---- the web ------------------------------------------------------------
 
-    function web(text: string): void {
+    // (`other`: the other way than links.open says)
+    function web(text: string, other: bool): void {
         const t = Config.launcher.webSearch;
         if (!t || !text.trim())
             return;
-        Quickshell.execDetached(["xdg-open", t.includes("{}") ? t.split("{}").join(encodeURIComponent(text.trim())) : t + encodeURIComponent(text.trim())]);
+        const to = t.includes("{}") ? t.split("{}").join(encodeURIComponent(text.trim())) : t + encodeURIComponent(text.trim());
+        // (a search may be set to a scheme of some program's own)
+        if (Links.web(to))
+            Links.open(to, other);
+        else
+            Quickshell.execDetached(["xdg-open", to]);
     }
     // the site's name, for the row: duckduckgo.com
     readonly property string webName: (Config.launcher.webSearch.match(/^\w+:\/\/(?:www\.)?([^/?#]+)/) ?? [])[1] ?? ""

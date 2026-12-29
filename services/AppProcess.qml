@@ -212,6 +212,8 @@ Scope {
             FilePicker.opened(String(data.caller ?? ""), String(data.path ?? ""));
         else if (what === "open")
             ShellApps.find(String(data.app ?? ""))?.open();
+        else if (what === "link")
+            Links.open(String(data.url ?? ""), data.other === true);
         else if (app.hears)
             app.hears(what, data);
         else

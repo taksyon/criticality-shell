@@ -72,6 +72,7 @@ Singleton {
         applyPalm();
         applyShape();
         applyPointer();
+        applyLinks();
     }
 
     Connections {
@@ -440,6 +441,31 @@ Singleton {
             return;
         pointerSet = true;
         Quickshell.execDetached(["hyprctl", "eval", pointerLua]);
+    }
+
+    // The link window (services/Links.qml), a Firefox known by the app id
+    // the shell starts it with: it floats in the middle, at links.width by
+    // links.height, never more than nine tenths of the screen each way. The
+    // config's own rule (hypr/criticality.lua) has the first size, for a
+    // window that opens before this is sent. Made anew when the size
+    // changes, as a rule made again adds to what it did; a video taken out
+    // of the page keeps the size Firefox gives it.
+    readonly property string linksClass: "criticality-links"
+    readonly property string linksLua: {
+        const side = (n, least, first) => Math.max(least, Math.round(Number.isFinite(Number(n)) ? Number(n) : first));
+        return `if _G.criticalityLinks then _G.criticalityLinks:set_enabled(false) end; `
+            + `_G.criticalityLinks = hl.window_rule({ match = { class = "^(${linksClass})$", title = "negative:^(Picture.in.[Pp]icture)$" }, float = true, center = true, `
+            + `size = "min(${side(Config.links.width, 360, 480)},monitor_w*0.9) min(${side(Config.links.height, 400, 860)},monitor_h*0.9)" })`;
+    }
+
+    // (once for a width and a height written together: of two sent side by
+    // side either may be the last to arrive)
+    onLinksLuaChanged: Qt.callLater(applyLinks)
+
+    function applyLinks(): void {
+        if (!available || !takesLua())
+            return;
+        Quickshell.execDetached(["hyprctl", "eval", linksLua]);
     }
 
     // close a window (`selector` as the dispatchers take it, e.g.

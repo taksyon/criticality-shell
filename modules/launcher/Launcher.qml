@@ -583,7 +583,7 @@ Item {
             Finder.openFile(r.path, how === 1);
             break;
         case "web":
-            Finder.web(r.query);
+            Finder.web(r.query, how === 2);
             break;
         }
     }

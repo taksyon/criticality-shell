@@ -265,6 +265,10 @@ flicker of bad signal before they lock on.
   that plays the sound under it or opens it in a trimmer, and a name cut short shown whole as the pointer
   rests on it.
   ([manual](docs/manual.md#fuel-handling))
+- **Link window**: web links clicked in the shell open in the default
+  browser, or in a small portrait Firefox with a profile of its own, not
+  logged in anywhere, that forgets all it saw when it closes; Ctrl goes the
+  other way. ([manual](docs/manual.md#web-links-and-the-link-window))
 - **File picker**: opening and saving in a window made of the file
   manager's own parts, for the shell's editor, darkroom, trimmers, readers,
   settings and assistant: kinds of file to list, several at once, a new

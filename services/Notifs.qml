@@ -140,7 +140,9 @@ Singleton {
 
     // a link in a notification is opened only if it is one of these
     function openLink(link: string): void {
-        if (/^(https?|mailto):/i.test(link))
+        if (Links.web(link))
+            Links.follow(link);
+        else if (/^mailto:/i.test(link))
             Qt.openUrlExternally(link);
         else
             Logger.warn("notifs", `link not opened: ${link}`);

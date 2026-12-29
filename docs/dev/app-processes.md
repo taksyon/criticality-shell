@@ -166,6 +166,7 @@ ones behind it still go.
 | `unsaved {on}` | Shows it in `app-host status` |
 | `set {changes, along}` | `ShellJson.putAll`: only the core writes shell.json |
 | `zoom {factor}`, `toast {...}`, `open {app}` | `Zoom.set`, `Toasts.show`, another app opened |
+| `link {url, other}` | `Links.open`: only the core has the link window ([links.open](../config.md#links)) |
 | `pick {ticket, what}`, `unpick {ticket}` | Its file picker, asked for the app or cancelled ([below](#a-file-picked)) |
 | anything else | The entry's `hears(what, data)` |
 

@@ -2516,7 +2516,7 @@ sockets out, and the line under the table says UNREAD and why.
 - On the right: the busiest interface's traffic in and out as strip
   charts (pick another below them), then the picked socket: its program's
   file, both ends, every mark on it with its reason, and COPY, LOOKUP
-  (opens `bgp.he.net` for the address in the browser, only on a click),
+  (opens `bgp.he.net` for the address, as a [web link](#web-links-and-the-link-window), only on a click),
   TRUST HOST, TRUST PROGRAM, SIGNALS (the processes window on it) and
   TERMINATE (SIGTERM, held). A picked socket that closes stays on show
   as it last was, marked CLOSED, so it can still be looked up, copied and
@@ -3441,6 +3441,69 @@ portal installed (GTK's, KDE's, LXQt's, GNOME's or XApp's, in that order), and
 the shell takes over again as it comes up. A request on show when the shell
 stops is a failed dialog in the application: ask again. The picker is a
 window of its own, not fixed to the application's.
+
+### Web links and the link window
+
+A web link clicked anywhere in the shell (a notification, a reply, a note
+of the shift log, the editor's cards, a QR code read) and what the shell
+looks up on the web for you (the launcher's web search, LOOKUP on an
+address, a place on openstreetmap.org) opens in the default browser, or in
+the **link window**: [`links.open`](config.md#links), Settings, Drives and
+network, Web links. **Ctrl** held on the click, or on Enter in the
+launcher, goes the other way for that link, and so do the row under
+**Open** in the menu of a link in the assistant and
+
+```bash
+crit-shell ipc call links other https://example.com
+```
+
+(`links open URL` is a plain click.) The shell only hears of Ctrl while one
+of its windows or plates has the keyboard, so on a notification's popup it
+may count for nothing.
+
+The link window is the Firefox you have, in a window the shape of a phone
+(`links.width` by `links.height`, 480 by 860, and never more than nine
+tenths of the screen), so pages that can lay themselves out for a phone do.
+It floats in the middle of the workspace in front of you. The next link
+opens in the same window as a new tab, and brings the window to where you
+are. The frame is one row: the address with its padlock, back and reload,
+the extensions and the menu; the tabs show once there are two.
+
+It has a **profile of its own**, in
+`~/.local/state/criticality/links/firefox` (yours alone to read), so:
+
+- You are not logged in anywhere there, and none of your bookmarks,
+  history or passwords are in it. A link from a stranger cannot do anything
+  in your name.
+- Your own Firefox is never touched, running or not: Firefox tells the two
+  apart by the profile. It is a second Firefox all the same, with the
+  memory that takes, until its window is closed.
+- **Closed, it forgets**: cookies, site data, history and the cache are
+  cleared, so nothing follows you from one link to the next, and a login
+  you did make there does not lie in wait for the next link. What that
+  costs is the cookie banners, which ask anew. For a site to be remembered,
+  give it an exception there (Settings, Privacy and security, the
+  exceptions of "Delete cookies and site data when Firefox is closed").
+- Tracking protection is on Strict and https is tried first. Nothing that
+  keeps Firefox safe is turned off, its updates are your Firefox's own, and
+  policies of your system (an ad blocker it installs, say) hold there too.
+- Its settings are the shell's (`assets/links/user.js`, `userChrome.css`),
+  written again at each link: change one in `about:config` and it is back
+  the next time that Firefox starts.
+
+A page that wants more room, or your logins: copy its address, or open the
+link again with Ctrl. The window can be tiled, sized and moved like any
+other; its size there is the setting's the next time it opens.
+
+Only an address that begins with `http://` or `https://` and names a host
+is ever handed to a browser, as one argument of its own; anything else is
+refused, with a line in the shell's log. With no `firefox` on the PATH (a
+Flatpak is not, and could not read the profile) links open in the default
+browser, and a toast says so once.
+
+With a Lua config the shell's rule for the window comes with
+[`setup()`](#hyprland). With a `hyprland.conf`, write it yourself, for the
+class `criticality-links`: `float`, `center` and `size`.
 
 ### Night light
 
@@ -4376,7 +4439,7 @@ CLI has no way to take a reply back). There are no thumbs up or down:
 Claude Code has no documented way to rate one reply from outside its own
 terminal screen (its `/feedback` sends a report with the whole session,
 which is not a rating). Links open in the
-browser; pictures in a reply are shown as links and never fetched, and
+browser or the [link window](#web-links-and-the-link-window); pictures in a reply are shown as links and never fetched, and
 HTML in a reply is shown as written (Qt's own parser is asked what is a
 picture, and takes no HTML: a reply cannot talk its way round that).
 
@@ -4398,6 +4461,8 @@ kept a while: the same path again asks nothing. `assistant.fileLinks`
 turns this off.
 
 A right click on a link brings up its menu: **Open** (what a click does),
+for a web page **Open in the link window** (or **in the default browser**,
+where a click goes to the link window),
 **Open with…**, the same list as [Fuel handling](#fuel-handling)'s (for a
 web page the browsers first), and **Copy link** or **Copy path**. A path
 also has **Show in the file manager**, and, where it suits, **Open in the
@@ -4852,7 +4917,8 @@ gone back to.
 DOCUMENT CONTROL (MARKDOWN READER on the apparatus rack, `:md` in the launcher) is
 a bare reader for Markdown files. The page is laid out by the same
 renderer as the assistant's replies (`components/Markdown.qml`): headings,
-lists, emphasis, links (only http and https ones open, in the browser),
+lists, emphasis, links (only http and https ones open, as any
+[web link](#web-links-and-the-link-window)),
 and fenced code on the display glass in its language's colours, with a
 key to copy it.
 
@@ -5105,7 +5171,7 @@ heading puts the last one back.
 | M | mark the middle of the map |
 | S | save the mark, or the middle |
 | Y | copy its coordinates |
-| O | open it on openstreetmap.org in the browser |
+| O | open it on openstreetmap.org, as any [web link](#web-links-and-the-link-window) |
 | C | the map's own colours, or the scheme's |
 | Escape | take the mark off |
 | In a list | Up and Down, Enter to go there, F2 to rename, Delete to remove |
@@ -5125,7 +5191,7 @@ screen).
 - *Open-Meteo's geocoder* gets the name you look for, on Enter and never as
   you type. Home sends it the weather's place name, where the weather has
   not found it yet. Coordinates are sent to nobody.
-- The browser link is opened only when you ask for it.
+- The openstreetmap.org link is opened only when you ask for it.
 
 Pictures are kept in `~/.cache/criticality/maps` as long as the server says
 (a week where it doesn't), up to 200 MB, the longest unused going first.
@@ -5479,7 +5545,7 @@ onto the card; what is known without it shows meanwhile.
 
 The card never takes the keys. Move the pointer onto it to keep it and
 scroll it; Ctrl+I or `K` again turns a page of a long one. Links are clicked:
-a web address opens in the browser, whether it is a link in the words, only
+a web address opens [as any other](#web-links-and-the-link-window), whether it is a link in the words, only
 written there, in the code or in what a fault says; a file opens in a tab at
 its line, and a path in the words is a link once it is known to be there
 (relative ones are from the file's folder); a folder becomes the project
@@ -8994,6 +9060,7 @@ awkward at:
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
+| `WebLink` | A web address made safe to hand to a browser, or refused; and whether Ctrl is down, for a click on a link. |
 | `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`); for the document reader, takes its inline HTML and draws its local pictures (`markdownhtml.cpp`); for the assistant, makes the paths in a reply links (`pathlinks.cpp`). |
 | `PathLinks`, `PathLink` | Paths in a reply's words found and made links once they are there, asked on two threads of their own and kept a while; what such a link leads to (`target`), and a block of code that is nothing but a path, as a link. |
 | `PictureBudget` | The pictures one page of the document reader may draw between its paragraphs: 64 files and 8192 by 8192 pixels, taken by each `MarkdownInk` as it lays its paragraph out and given back when it does again. |

@@ -1022,6 +1022,25 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Web links",
+                            fields: [
+                                f("radio", "links.open", "Web links open in", "A web link clicked anywhere in the shell. The link window: a small portrait Firefox with a profile of its own, not logged in anywhere, which forgets what it was shown when it closes. Hold Ctrl on the click to go the other way.", {
+                                    opts: [
+                                        {
+                                            v: "browser",
+                                            l: "The default browser"
+                                        },
+                                        {
+                                            v: "window",
+                                            l: "The link window"
+                                        }
+                                    ]
+                                }),
+                                sp("links.width", "Link window width", "From the next time it opens. Pages lay themselves out as for a phone up to about 600.", 360, 2000, 20, "px"),
+                                sp("links.height", "Link window height", "From the next time it opens. Never more than nine tenths of the screen, as its width is.", 400, 2000, 20, "px")
+                            ]
+                        },
+                        {
                             title: "VPN",
                             fields: [
                                 sw("network.vpn.alarm", "VPN dropped alarm", "Trip the annunciator's VPN window when a VPN goes down without the shell's lever and stays down for 10 seconds.")

@@ -404,6 +404,20 @@ function M.setup(opts)
         no_shadow = true,
     })
 
+    -- The link window (services/Links.qml): a Firefox on a profile of its
+    -- own, by the app id the shell starts it with. It floats in the middle
+    -- of the workspace in view, portrait, so that pages lay themselves out
+    -- as for a phone. The shell puts a rule with its own size
+    -- (links.width, links.height) in this one's place, by its global. A
+    -- video taken out of the page is a window of the same app id, and none
+    -- of this.
+    _G.criticalityLinks = hl.window_rule({
+        match = { class = "^(criticality-links)$", title = "negative:^(Picture.in.[Pp]icture)$" },
+        float = true,
+        center = true,
+        size = "min(480,monitor_w*0.9) min(860,monitor_h*0.9)",
+    })
+
     if opts.autostart ~= false then
         hl.on("hyprland.start", function()
             hl.exec_cmd(command)

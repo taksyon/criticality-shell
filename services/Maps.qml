@@ -308,6 +308,6 @@ Singleton {
         visit(`https://www.openstreetmap.org/?mlat=${a}&mlon=${b}#map=${Math.round(zoom)}/${a}/${b}`);
     }
     function visit(url: string): void {
-        Quickshell.execDetached(["xdg-open", url]);
+        Links.follow(url);
     }
 }
