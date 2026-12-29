@@ -44,8 +44,10 @@ Singleton {
     readonly property bool confirming: undo !== null
     property string error: ""
 
-    // DDC: output name -> { bus, value, max }; ddcState "" (not looked),
-    // "probing", "ok", "missing" (no ddcutil), "denied" (no I2C access)
+    // DDC: output name -> { bus, value, max, stands }: `value` the level
+    // asked for, `stands` the last one it said it was at, or took.
+    // ddcState "" (not looked), "probing", "ok", "missing" (no ddcutil),
+    // "denied" (no I2C access)
     property var ddc: ({})
     property string ddcState: ""
     // the monitors that answered, one name each: its writer is made by it
@@ -292,21 +294,26 @@ Singleton {
             id: writer
 
             required property string modelData
+            property int telling: 0
 
             function next(): void {
                 const d = root.ddc[modelData];
                 if (running || !d || !(modelData in root.ddcPending))
                     return;
-                command = ["ddcutil", "--bus", String(d.bus), "--noverify", "setvcp", "10", String(root.ddcPending[modelData])];
+                telling = root.ddcPending[modelData];
+                command = ["ddcutil", "--bus", String(d.bus), "--noverify", "setvcp", "10", String(telling)];
                 delete root.ddcPending[modelData];
                 running = true;
             }
 
             onExited: code => {
+                const d = root.ddc[modelData];
+                if (code === 0 && d)
+                    d.stands = telling;
                 if (code !== 0)
                     Logger.warn("displays", `${modelData} did not take its brightness (ddcutil: ${code})`);
                 // refused, and nothing newer to say: what it really stands
-                // at. (Later: until then this one still counts as busy.)
+                // at
                 if (code !== 0 && !(modelData in root.ddcPending)) {
                     root.ddcDue = ddcProbe.running;
                     Qt.callLater(root.probeDdc);
@@ -356,13 +363,16 @@ Singleton {
                             bus: Number(bus),
                             // (one changed meanwhile: what it was asked for)
                             value: had && root.ddcTold.includes(name) ? had.value : Number(w[3]),
+                            stands: had && root.ddcTold.includes(name) ? had.stands ?? Number(w[3]) : Number(w[3]),
                             max: Number(w[4]) || 100
                         };
                     else if (had) {
                         // still plugged in, and only not answering now
                         silent.push(name);
                         found[name] = Object.assign({}, had, {
-                            bus: Number(bus)
+                            bus: Number(bus),
+                            // (a level it refused is not where it stands)
+                            value: root.ddcTold.includes(name) ? had.value : had.stands ?? had.value
                         });
                     }
                 }

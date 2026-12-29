@@ -13,6 +13,7 @@ down what it was given."""
 import json
 import os
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -148,9 +149,19 @@ def check_links_forget_what_an_ended_firefox_left(rig):
     lock = os.path.join(top, "lock")
     running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)", "--profile", top])
     other = subprocess.Popen(["sleep", "300"])
+    # One that restarted itself has no arguments, but holds its lock file.
+    # (Started by the shell, whose user namespace in the rig is its own: it
+    # can look at the open files of nothing outside.)
+    os.makedirs(top, exist_ok=True)
+    told = os.path.join(top, "again")
+    rig.probe("(Quickshell.execDetached(['sh', '-c', 'echo $$ >\"$1.new\"; mv \"$1.new\" \"$1\"; exec sleep 300 >\"$2\"', 'sh', %s, %s]), true)" % (json.dumps(told), json.dumps(os.path.join(top, ".parentlock"))))
+    rig.wait_for(lambda: os.path.exists(os.path.join(top, ".parentlock")), 5, what="the one that restarted itself")
+    with open(told) as f:
+        again = int(f.read())
     try:
         _set(rig, "window")
-        for what, prefs, pid, kept in (("one that runs", owed, running.pid, True), ("nothing owed", 'user_pref("privacy.sanitize.pending", "[]");\n', None, True),
+        for what, prefs, pid, kept in (("one that runs", owed, running.pid, True), ("one that restarted itself", owed, again, True),
+                                       ("nothing owed", 'user_pref("privacy.sanitize.pending", "[]");\n', None, True),
                                        ("ended", owed, None, False), ("ended, its number another program's now", owed, other.pid, False)):
             for d in (site, addon):
                 os.makedirs(d, exist_ok=True)
@@ -168,6 +179,7 @@ def check_links_forget_what_an_ended_firefox_left(rig):
             assert os.path.exists(cookies) is kept and os.path.exists(site) is kept, what
             assert os.path.exists(addon), "an extension's data went: " + what
     finally:
+        os.kill(again, signal.SIGKILL)
         for p in (running, other):
             p.kill()
             p.wait()

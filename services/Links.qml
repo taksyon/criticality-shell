@@ -79,11 +79,13 @@ Singleton {
     // but only while the link loads, which would still be given the old
     // cookies: so they go here first, if its prefs.js says that is owed and
     // no Firefox runs on the profile. (Its `lock` names one by its pid,
-    // which after a reboot may be some other program's.)
+    // which after a reboot may be some other program's: it is Firefox if it
+    // was started with this path, or, one that restarted itself, if it has
+    // the profile's lock file open.)
     Process {
         id: ready
 
-        command: ["sh", "-c", 'command -v "$1" >/dev/null || exit 127; umask 077; pid=$(readlink "$2/lock" 2>/dev/null | sed "s/.*+//"); if ! { [ -n "$pid" ] && grep -qaF -- "$2" "/proc/$pid/cmdline" 2>/dev/null; } && grep -q "sanitize\\.pending.*shutdown" "$2/prefs.js" 2>/dev/null; then rm -rf "$2"/cookies.sqlite* "$2"/storage/default/http*; fi; mkdir -p "$2/chrome" && chmod 700 "$2" && install -m 600 "$3/user.js" "$2/user.js" && install -m 600 "$3/userChrome.css" "$2/chrome/userChrome.css"', "links", root.firefox, root.profile, Quickshell.shellPath("assets/links")]
+        command: ["sh", "-c", 'command -v "$1" >/dev/null || exit 127; umask 077; pid=$(readlink "$2/lock" 2>/dev/null | sed "s/.*+//"); held=; if [ -n "$pid" ]; then grep -qaF -- "$2" "/proc/$pid/cmdline" 2>/dev/null && held=1; for f in "/proc/$pid/fd/"*; do [ "$f" -ef "$2/.parentlock" ] && held=1; done; fi; if [ -z "$held" ] && grep -q "sanitize\\.pending.*shutdown" "$2/prefs.js" 2>/dev/null; then rm -rf "$2"/cookies.sqlite* "$2"/storage/default/http*; fi; mkdir -p "$2/chrome" && chmod 700 "$2" && install -m 600 "$3/user.js" "$2/user.js" && install -m 600 "$3/userChrome.css" "$2/chrome/userChrome.css"', "links", root.firefox, root.profile, Quickshell.shellPath("assets/links")]
         // (one more clicked as the last was being seen to)
         onRunningChanged: if (!running && root.waiting.length > 0)
             Qt.callLater(() => running = running || root.waiting.length > 0)

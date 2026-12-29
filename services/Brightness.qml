@@ -43,7 +43,7 @@ Singleton {
         v = Math.max(0.01, Math.min(1, v));
         if (!backlit) {
             for (const n of Displays.ddcNames)
-                Displays.setDdc(n, v);
+                Displays.setDdc(n, Math.max(v, 1 / (Displays.ddc[n]?.max ?? 100)));
             return;
         }
         raw = v * max; // show it now; the file catches up
@@ -62,12 +62,13 @@ Singleton {
         stepMonitors(v);
     }
 
-    // each monitor a step from where it is, one of its own units at least
+    // each monitor a step from where it is, one of its own units at
+    // least, and never quite off
     function stepMonitors(by: real): void {
         for (const n of Displays.ddcNames) {
             const d = Displays.ddc[n];
             if (d)
-                Displays.setDdc(n, Math.max(1 / d.max, d.value / d.max + Math.sign(by) * Math.max(Math.abs(by), 1 / d.max)));
+                Displays.setDdc(n, Math.max(Math.min(1, d.value) / d.max, d.value / d.max + Math.sign(by) * Math.max(Math.abs(by), 1 / d.max)));
         }
     }
 

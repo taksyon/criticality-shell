@@ -137,6 +137,12 @@ def check_a_monitor_that_fails(rig):
     time.sleep(0.2)
     _monitors(rig, awake)
     rig.wait_for(lambda: _shown(rig) == {"DP-1": 60}, 10, what="the level it really stands at")
+    # one switched off at its own button: it doesn't even answer after it
+    rig.wait_probe("Displays.ddcState", "ok", 10)
+    _monitors(rig, asleep)
+    rig.ipc("brightness", "set", "20")
+    rig.wait_probe("Displays.ddc['DP-1'].value", 20, 3)
+    rig.wait_for(lambda: _shown(rig) == {"DP-1": 60}, 10, what="the level it last stood at, with no answer")
 
     # known, silent, then back at another level
     rig.wait_probe("Displays.ddcState", "ok", 10)
@@ -182,6 +188,13 @@ def check_steps_of_monitors(rig):
         for want in (5, 4, 3, 2, 1, 1):
             rig.ipc("brightness", "down")
             rig.wait_probe("Displays.ddc['DP-1'].value", want, 3)
+        rig.ipc("brightness", "set", "1")
+        rig.settle(0.3)
+        assert rig.probe("Displays.ddc['DP-1'].value") == 1, "a monitor with few levels went quite off"
+        rig.probe("(Displays.ddc = { 'DP-1': { bus: 14, value: 0, max: 10 } }, true)")
+        rig.ipc("brightness", "down")
+        rig.settle(0.3)
+        assert rig.probe("Displays.ddc['DP-1'].value") == 0, "a step down made it brighter"
         rig.wait_probe("Displays.ddcBusy('DP-1')", False, 5)
         rig.probe("(Config.osd.brightness = false, Displays.ddc = {}, Displays.ddcNames = [], Displays.ddcState = '', true)")
         rig.ipc("brightness", "up")
