@@ -139,18 +139,30 @@ Item {
         // (set again only for a change: each start would put it off to the
         // picture after)
         const due = Date.now() + left;
-        if (!turn.running || Math.abs(due - turn.due) > 40) {
-            turn.due = due;
-            turn.interval = left;
-            turn.restart();
-        }
+        if (!turn.running || Math.abs(due - turn.due) > 40)
+            turn.until(left);
     }
-    Timer {
-        id: turn
-
+    // (Qt's timers go by the clock of its animations, which after a stall,
+    // as when a player opens its decoder, leaps: one of a second and a half
+    // can be up in a quarter of one. So each is held to the real clock.)
+    component Wait: Timer {
         property double due: 0
 
-        onTriggered: root.advance()
+        function until(ms: real): void {
+            due = Date.now() + ms;
+            interval = Math.max(1, ms);
+            restart();
+        }
+        onTriggered: {
+            const left = due - Date.now();
+            if (left > 30)
+                until(left);
+            else
+                root.advance();
+        }
+    }
+    Wait {
+        id: turn
     }
     // A player says where it is only with a picture, and a recording of a
     // screen that stood still has none for a minute at a time: one that has
@@ -160,13 +172,10 @@ Item {
         const p = edit?.pieces[piece];
         if (!p || turn.running)
             return;
-        silent.interval = Math.max(1, (p.to - front.position) / p.speed);
-        silent.restart();
+        silent.until((p.to - front.position) / p.speed);
     }
-    Timer {
+    Wait {
         id: silent
-
-        onTriggered: root.advance()
     }
 
     // the edit changed under it: the same place, in the stretch it is in now

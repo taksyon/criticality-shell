@@ -346,12 +346,16 @@ Item {
         }
     }
 
+    // what the picture keeps of a window too low for all of it, where the
+    // bench scrolls
+    readonly property real leastPicture: Math.max(Tokens.s(96), Math.min(Tokens.s(120), height * 0.3))
+
     // ---- the picture, and the clip's sound beside it ----------------------
     Item {
         id: top
 
         width: parent.width
-        height: Math.max(Tokens.s(120), root.height - below.height - Tokens.s(10))
+        height: Math.max(root.leastPicture, root.height - below.height - Tokens.s(10))
 
         Rectangle {
             id: board
@@ -608,7 +612,7 @@ Item {
             }
 
             width: parent.width
-            height: Math.max(Tokens.s(60), Math.min(contentHeight, root.height - Tokens.s(120) - Tokens.s(64) - (shelf.visible ? shelf.height + parent.spacing : 0) - Tokens.s(10) * 2))
+            height: Math.max(Tokens.s(60), Math.min(contentHeight, root.height - root.leastPicture - Tokens.s(64) - (shelf.visible ? shelf.height + parent.spacing : 0) - Tokens.s(10) * 2))
             clip: contentHeight > height + 1
             boundsBehavior: Flickable.StopAtBounds
             contentHeight: bench.implicitHeight

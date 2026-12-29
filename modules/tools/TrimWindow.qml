@@ -32,7 +32,7 @@ AppWindow {
     app: "trim"
     shows: keys
     shapePlate: panel.plate
-    minimumSize: Qt.size(Tokens.t(760), Tokens.t(540))
+    minimumSize: Qt.size(Tokens.t(760), Tokens.t(380))
 
     // the panel's body: the window less its margins, header and padding
     // (from the stage, which the window's zoom lays out smaller)

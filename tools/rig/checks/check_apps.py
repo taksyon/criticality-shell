@@ -109,9 +109,11 @@ def _title(value):
 
 
 def _tool_windows():
-    """The tool rack's windows, which have no entry: their files."""
+    """The tool rack's windows, which have no entry of their own: their
+    files. (One that has become an app, as TRIM VIDEO, is an entry's.)"""
     folder = os.path.join(REPO, "modules", "tools")
-    return sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.endswith("Window.qml"))
+    apps = {_window_file(_text(a["window"])) for a in _entries() if _text(a.get("window"))}
+    return sorted(p for p in (os.path.join(folder, n) for n in os.listdir(folder) if n.endswith("Window.qml")) if p not in apps)
 
 
 @static

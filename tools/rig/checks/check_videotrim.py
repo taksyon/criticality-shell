@@ -805,21 +805,33 @@ def check_it_fits_at_its_least_size_and_large_text(rig):
     way and a size in MB, the picture, the rail, the strip and the bench
     lie one under another inside the window, the bench scrolling to its
     last line."""
+    _fits(rig, "videotrim-small-large-text")
+
+
+def check_it_fits_at_its_least_size(rig):
+    """The same at text 1, where the least size is the smallest there is."""
+    _fits(rig, "videotrim-small")
+
+
+def _fits(rig, name):
     with _Scene(rig):
         clips = [_video(rig, "a clip with a rather long name %d.mp4" % i, ["red", "blue"]) for i in range(3)]
         _open_on(rig, *clips)
-        w, h = rig.probe("[Math.round(Tokens.t(760)), Math.round(Tokens.t(540))]")
-        rig.swaymsg('[title="%s"] floating enable, resize set width %d px height %d px' % (TITLE, w, h))
+        w, h = rig.probe("[Math.round(Tokens.t(760)), Math.round(Tokens.t(380))]")
+        resize = '[title="%s"] floating enable, resize set width %d px height %d px'
+        rig.swaymsg(resize % (TITLE, w, h))
+        # (sway counts its title bar in)
+        rig.swaymsg(resize % (TITLE, w, h + h - _rect(rig)[3]))
         _do(rig, "x.setOut({fit: true})")
         _do(rig, "x.crop(); x.shape('9:16')", DECK)
         time.sleep(1.2)
-        rig.shot("videotrim-small")
+        rig.shot(name)
         wide, high = _rect(rig)[2:]
-        assert _about(wide, w, 4), (wide, w)
+        assert _about(wide, w, 4) and _about(high, h, 4), (wide, high, w, h)
         level, rail, strip, says = _overlaps(rig)
         order = [level[3], rail[1], rail[3], strip[1], strip[3]]
         assert order == sorted(order) and strip[3] < high, "the parts lie over each other: %r in %r" % ([level, rail, strip], (wide, high))
-        assert level[3] - level[1] >= rig.probe("Tokens.s(110)"), "the picture is %d high" % (level[3] - level[1])
+        assert level[3] - level[1] >= rig.probe("Tokens.s(94)"), "the picture is %d high" % (level[3] - level[1])
         for part in (level, rail, strip, says):
             assert part[0] >= 0 and part[2] <= wide, "a part goes over the side: %r of %d" % (part, wide)
         x, y = _rect(rig)[:2]
@@ -828,7 +840,9 @@ def check_it_fits_at_its_least_size_and_large_text(rig):
             rig.wheel(3)
         time.sleep(0.6)
         says = _overlaps(rig)[3]
-        assert strip[3] < says[1] and says[3] <= high, "the last lines can't be scrolled to: %r of %d" % (says, high)
+        # (in the smallest the keys' line under it fills the bench by itself,
+        # and it has gone up out of sight)
+        assert says[3] <= high, "the last lines can't be scrolled to: %r of %d" % (says, high)
 
 
 # ---- over a restart ------------------------------------------------------
