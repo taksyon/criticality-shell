@@ -335,30 +335,13 @@ AppWindow {
         }
     }
 
-    // a small key in a line's style strip
-    component Chip: Rectangle {
-        id: chip
-
-        property bool on: false
-        signal picked
-
+    // a small key in a line's style strip: a piece of the line on it
+    component StrokeKey: ChipKey {
         width: Tokens.t(30)
         height: Tokens.t(20)
-        color: chipMouse.containsMouse ? Colours.surface1 : Colours.base
-        border.width: 1
-        border.color: on ? Colours.coolant : Colours.edgeStrong
-
-        MouseArea {
-            id: chipMouse
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                Sounds.play("tick");
-                chip.picked();
-            }
-        }
+        square: true
+        color: hovered ? Colours.surface1 : Colours.base
+        borderColor: on ? Colours.coolant : Colours.edgeStrong
     }
     // a box for a number in it (a sum will do: 2pi)
     component Field: Rectangle {
@@ -770,36 +753,18 @@ AppWindow {
 
                             // not a SetButton: its legend is in capitals,
                             // and a is not A
-                            Rectangle {
-                                id: want
-
+                            ChipKey {
                                 required property string modelData
 
-                                width: Math.max(Tokens.t(30), name.implicitWidth + Tokens.t(14))
+                                width: Math.max(Tokens.t(30), word.implicitWidth + Tokens.t(14))
                                 height: Tokens.t(22)
-                                color: wantMouse.containsMouse ? Colours.surface1 : Colours.base
-                                border.width: 1
-                                border.color: wantMouse.containsMouse ? Colours.coolant : Colours.edgeStrong
-
-                                Txt {
-                                    id: name
-
-                                    anchors.centerIn: parent
-                                    text: want.modelData
-                                    color: Colours.text
-                                    font.pixelSize: Tokens.font.small
-                                }
-                                MouseArea {
-                                    id: wantMouse
-
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Sounds.play("tick");
-                                        win.add(row.index + 1, want.modelData + "=1");
-                                    }
-                                }
+                                text: modelData
+                                square: true
+                                word.font.pixelSize: Tokens.font.small
+                                color: hovered ? Colours.surface1 : Colours.base
+                                borderColor: hovered ? Colours.coolant : Colours.edgeStrong
+                                ink: Colours.text
+                                onClicked: win.add(row.index + 1, modelData + "=1")
                             }
                         }
                     }
@@ -883,14 +848,14 @@ AppWindow {
                         Repeater {
                             model: 3
 
-                            Chip {
+                            StrokeKey {
                                 id: heft
 
                                 required property int index
 
                                 on: row.weight === index
                                 visible: row.draws && row.kind !== "point"
-                                onPicked: win.tune(row.index, "weight", index)
+                                onClicked: win.tune(row.index, "weight", index)
 
                                 Rectangle {
                                     anchors.centerIn: parent
@@ -903,14 +868,14 @@ AppWindow {
                         Repeater {
                             model: 3
 
-                            Chip {
+                            StrokeKey {
                                 id: cut
 
                                 required property int index
 
                                 on: row.dash === index
                                 visible: row.draws && row.kind !== "point"
-                                onPicked: win.tune(row.index, "dash", index)
+                                onClicked: win.tune(row.index, "dash", index)
 
                                 Row {
                                     anchors.centerIn: parent

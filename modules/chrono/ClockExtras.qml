@@ -240,39 +240,25 @@ ColumnLayout {
                 Repeater {
                     model: 7
 
-                    Rectangle {
-                        id: day
-
+                    ChipKey {
                         required property int index
-                        readonly property bool on: row.modelData.days.length === 0 || row.modelData.days.includes(index)
 
                         // the letter's own size, at any font scale
-                        width: Math.max(Tokens.s(14), Math.ceil(dayLetter.implicitWidth) + Tokens.s(5))
-                        height: Math.max(Tokens.s(16), Math.ceil(dayLetter.implicitHeight) + 2)
+                        width: Math.max(Tokens.s(14), Math.ceil(word.implicitWidth) + Tokens.s(5))
+                        height: Math.max(Tokens.s(16), Math.ceil(word.implicitHeight) + 2)
+                        text: "MTWTFSS"[index]
+                        on: row.modelData.days.length === 0 || row.modelData.days.includes(index)
+                        square: true
                         color: on ? Colours.lampFill(Colours.accent) : "transparent"
-                        border.color: on ? Colours.accent : Colours.edgeStrong
-                        border.width: 1
-
-                        Txt {
-                            id: dayLetter
-
-                            anchors.centerIn: parent
-                            text: "MTWTFSS"[day.index]
-                            color: day.on ? Colours.bright : Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                let d = row.modelData.days.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : row.modelData.days.slice();
-                                d = day.on ? d.filter(x => x !== day.index) : [...d, day.index].sort();
-                                // none at all would never ring: back to every day
-                                WakeAlarms.update(row.modelData.id, {
-                                    days: d.length === 7 ? [] : d.length === 0 ? [] : d
-                                });
-                                Sounds.play("tick");
-                            }
+                        borderColor: on ? Colours.accent : Colours.edgeStrong
+                        ink: on ? Colours.bright : Colours.engraving
+                        onClicked: {
+                            let d = row.modelData.days.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : row.modelData.days.slice();
+                            d = on ? d.filter(x => x !== index) : [...d, index].sort();
+                            // none at all would never ring: back to every day
+                            WakeAlarms.update(row.modelData.id, {
+                                days: d.length === 7 ? [] : d.length === 0 ? [] : d
+                            });
                         }
                     }
                 }

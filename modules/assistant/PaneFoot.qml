@@ -79,7 +79,7 @@ Column {
         // A low pane's mode key is in its menu, and Claude acting by itself
         // must be seen with that shut: the mode, unless it is manual, on a
         // lamp of its colour. A press on it opens the menu on the modes.
-        Rectangle {
+        ChipKey {
             id: modeTag
 
             readonly property color hue: foot.pane.modeHue(foot.pane.talk.mode)
@@ -88,33 +88,16 @@ Column {
             visible: foot.pane.low && foot.pane.talk.tools && foot.pane.talk.mode !== "manual"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: modeWord.implicitWidth + Tokens.s(12)
-            height: modeWord.implicitHeight + Tokens.s(2)
-            color: Colours.alpha(hue, modeArea.containsMouse ? 0.4 : 0.22)
-            border.width: 1
-            border.color: hue
-
-            Txt {
-                id: modeWord
-
-                anchors.centerIn: parent
-                text: foot.pane.talk.mode
-                label: true
-                color: Qt.lighter(modeTag.hue, 1.2)
-                font.pixelSize: Tokens.font.tiny
-                font.weight: Font.Bold
-            }
-            MouseArea {
-                id: modeArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    Sounds.play("tick");
-                    foot.pane.toggleMenu("mode");
-                }
-            }
+            width: word.implicitWidth + Tokens.s(12)
+            height: word.implicitHeight + Tokens.s(2)
+            text: foot.pane.talk.mode
+            square: true
+            word.label: true
+            word.font.weight: Font.Bold
+            color: Colours.alpha(hue, hovered ? 0.4 : 0.22)
+            borderColor: hue
+            ink: Qt.lighter(hue, 1.2)
+            onClicked: foot.pane.toggleMenu("mode")
         }
     }
 

@@ -128,8 +128,9 @@ def check_alarm_board_list():
 
 def check_sounds_named_exist():
     """Every sound the QML plays by a name written out (Sounds.play("x"),
-    Sounds.move(on ? "x" : "y")) is in assets/sounds (gen-sounds.py made it): a name
-    with no file is a sound that never plays, and no error says so."""
+    Sounds.move(on ? "x" : "y"), or the `sound:` of a chip or a held key) is
+    in assets/sounds (gen-sounds.py made it): a name with no file is a sound
+    that never plays, and no error says so."""
     import re
     have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
     call = re.compile(r"\bSounds\.(?:play|over|move|loop|lead|leadMove)\((.*)")
@@ -142,10 +143,14 @@ def check_sounds_named_exist():
             one, two = first.match(args), either.search(args)
             yield from [one.group(1)] if one else two.groups() if two else []
 
+    # (a property of the part's: a Drive's `sound` is the start of two names)
+    given = re.compile(r"^( *)(?:ChipKey|HoldButton) \{\n(?:\1 .*\n|\n)*?\1    sound: \"([^\"]+)\"", re.M)
     missing = []
     for path in qml_files():
         with open(path, encoding="utf-8") as f:
-            for i, line in enumerate(f, 1):
+            text = f.read()
+            missing += ["%s: %s" % (os.path.relpath(path, REPO), m.group(2)) for m in given.finditer(text) if m.group(2) not in have]
+            for i, line in enumerate(text.splitlines(), 1):
                 missing += ["%s:%d %s" % (os.path.relpath(path, REPO), i, n) for n in named(line) if n not in have]
     assert not missing, "sounds with no file in assets/sounds:\n  " + "\n  ".join(missing)
 

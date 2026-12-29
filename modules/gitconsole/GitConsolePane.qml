@@ -348,40 +348,19 @@ Item {
                 Repeater {
                     model: GitConsole.recent
 
-                    Item {
-                        id: chip
-
+                    ChipKey {
                         required property string modelData
-                        readonly property bool here: modelData === GitConsole.repo
 
-                        width: chipText.implicitWidth + Tokens.t(20)
+                        width: word.implicitWidth + Tokens.t(20)
                         height: Tokens.t(26)
-
-                        CutBox {
-                            anchors.fill: parent
-                            tr: Tokens.t(6)
-                            color: chip.here ? Colours.plate : "transparent"
-                            borderColor: chip.here ? Colours.coolant : chipMouse.containsMouse ? Colours.label : Colours.edge
-                        }
-                        Txt {
-                            id: chipText
-
-                            anchors.centerIn: parent
-                            text: pane.base(chip.modelData)
-                            color: chip.here ? Colours.coolant : Colours.text
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        MouseArea {
-                            id: chipMouse
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                Sounds.play("tab");
-                                GitConsole.go(chip.modelData);
-                            }
-                        }
+                        text: pane.base(modelData)
+                        on: modelData === GitConsole.repo
+                        sound: "tab"
+                        box.tr: Tokens.t(6)
+                        color: on ? Colours.plate : "transparent"
+                        borderColor: on ? Colours.coolant : hovered ? Colours.label : Colours.edge
+                        ink: on ? Colours.coolant : Colours.text
+                        onClicked: GitConsole.go(modelData)
                     }
                 }
             }

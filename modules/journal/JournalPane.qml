@@ -133,40 +133,21 @@ Item {
                 Repeater {
                     model: 8
 
-                    Item {
-                        id: cell
-
+                    ChipKey {
                         required property int index
-                        readonly property bool lit: index <= pane.lines.priority
+                        readonly property color tone: pane.tone(index)
 
                         width: Tokens.t(58)
                         height: gauge.height
-
-                        CutBox {
-                            anchors.fill: parent
-                            tl: cell.index === 0 ? Tokens.t(5) : 0
-                            br: cell.index === 7 ? Tokens.t(5) : 0
-                            color: cell.lit ? Colours.alpha(pane.tone(cell.index), 0.22) : Colours.base
-                            borderColor: cellMouse.containsMouse ? Colours.edgeStrong : cell.lit ? pane.tone(cell.index) : Colours.edge
-                        }
-                        Txt {
-                            anchors.centerIn: parent
-                            text: pane.names[cell.index]
-                            label: true
-                            color: cell.lit ? pane.tone(cell.index) : Colours.engraving
-                            font.pixelSize: Tokens.font.tiny
-                        }
-                        MouseArea {
-                            id: cellMouse
-
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                Sounds.play("tick");
-                                pane.lines.priority = cell.index;
-                            }
-                        }
+                        text: pane.names[index]
+                        on: index <= pane.lines.priority
+                        box.tl: index === 0 ? Tokens.t(5) : 0
+                        box.br: index === 7 ? Tokens.t(5) : 0
+                        word.label: true
+                        color: on ? Colours.alpha(tone, 0.22) : Colours.base
+                        borderColor: hovered ? Colours.edgeStrong : on ? tone : Colours.edge
+                        ink: on ? tone : Colours.engraving
+                        onClicked: pane.lines.priority = index
                     }
                 }
             }

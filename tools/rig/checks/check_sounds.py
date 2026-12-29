@@ -654,6 +654,49 @@ def check_windows_presses(rig):
         rig.ipc("calendar", "close")
 
 
+def check_chips(rig):
+    """A chip (components/ChipKey.qml) has the hand and lights its rim
+    under the pointer, and a press on it plays its one sound and does its
+    work: a priority in the journal (a tick), a repository in the git
+    console (a tab, as it goes somewhere)."""
+    _ready(rig)
+    chip = "root.find(%s, 'text', %s)"
+    try:
+        rig.ipc("journal", "open")
+        rig.wait_probe("Journal.pane !== null", True, 10)
+        name = rig.probe("Journal.pane.names[3]")
+        it = chip % ("Journal.pane", json.dumps(name))
+        at = _spot(rig, "Sequence of events", "text", name, "Journal.pane")
+        rig.probe("(() => { Journal.lines.priority = 6; return true; })()")
+        rig.settle(0.7)
+        rest = rig.probe("[%s.hovered, String(%s.borderColor)]" % (it, it))
+        assert rest[0] is False and rig.probe(it + ".on") is True, rest
+        rig.move(*at)
+        rig.wait_probe(it + ".hovered", True, 5)
+        assert rig.probe("String(%s.borderColor)" % it) != rest[1], "nothing lit under the pointer: %s" % rest
+        assert rig.probe("%s.cursorShape === Qt.PointingHandCursor" % it), "no hand over a chip"
+        _clear(rig)
+        rig.click(*at)
+        rig.wait_probe("Journal.lines.priority", 3, 5)
+        _expect(rig, ["tick"], "a priority in the journal", 0.4)
+        assert rig.probe("[3, 4].map(i => root.find(Journal.pane, 'text', Journal.pane.names[i]).on)") == [True, False]
+    finally:
+        rig.ipc("journal", "close")
+    try:
+        rig.ipc("gitconsole", "open", rig.home)
+        rig.wait_probe("GitConsole.pane !== null", True, 10)
+        rig.probe("(() => { GitConsole.recent = ['/nowhere/turbine']; return true; })()")
+        at = _spot(rig, "Configuration control", "text", "turbine", "GitConsole.pane")
+        rig.settle(0.7)
+        rig.move(*at)
+        _clear(rig)
+        rig.click(*at)
+        _expect(rig, ["tab"], "a repository in the git console", 0.4)
+    finally:
+        rig.probe("(() => { GitConsole.recent = []; return true; })()")
+        rig.ipc("gitconsole", "close")
+
+
 def check_trays_and_sheets(rig):
     """What folds out of a plate or comes up over a window is heard going
     out and back, once: the calculator's f(x) keys, the audio panel's input

@@ -158,52 +158,6 @@ Item {
         e.accepted = true;
     }
 
-    component Toggle: Item {
-        id: toggle
-
-        property string legend
-        property bool on: false
-        property string tip
-        signal flipped
-
-        implicitWidth: Math.max(Tokens.t(30), face.implicitWidth + Tokens.t(12))
-        implicitHeight: Tokens.t(26)
-
-        CutBox {
-            anchors.fill: parent
-            tl: Tokens.t(4)
-            br: Tokens.t(4)
-            color: toggle.on ? Colours.alpha(Colours.coolant, 0.25) : flipHit.containsMouse ? Colours.surface0 : Colours.base
-            borderColor: toggle.on ? Colours.coolant : Colours.edge
-        }
-        Txt {
-            id: face
-
-            anchors.centerIn: parent
-            text: toggle.legend
-            font.pixelSize: Tokens.font.small
-            font.weight: Font.Bold
-            color: toggle.on ? Colours.bright : Colours.label
-        }
-        MouseArea {
-            id: flipHit
-
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: {
-                toggle.flipped();
-                Sounds.play("tick");
-            }
-        }
-        SetTip {
-            // (outside the zoom, as the menus: EditorPane)
-            scale: Zoom.factor("editor")
-            transformOrigin: Item.TopLeft
-            want: toggle.tip !== "" && flipHit.containsMouse
-            text: toggle.tip
-        }
-    }
-
     Column {
         id: head
 
@@ -254,29 +208,29 @@ Item {
             width: parent.width
             spacing: Tokens.t(6)
 
-            Toggle {
+            FindToggle {
                 id: caseKey
 
-                legend: "Aa"
+                text: "Aa"
                 tip: "Match case"
                 on: panel.caseSensitive
-                onFlipped: panel.caseSensitive = !panel.caseSensitive
+                onClicked: panel.caseSensitive = !panel.caseSensitive
             }
-            Toggle {
+            FindToggle {
                 id: regexKey
 
-                legend: ".*"
+                text: ".*"
                 tip: "Regular expression"
                 on: panel.regex
-                onFlipped: panel.regex = !panel.regex
+                onClicked: panel.regex = !panel.regex
             }
-            Toggle {
+            FindToggle {
                 id: wordKey
 
-                legend: "\\b"
+                text: "\\b"
                 tip: "Whole words"
                 on: panel.word
-                onFlipped: panel.word = !panel.word
+                onClicked: panel.word = !panel.word
             }
             // how many, in how many files; or why none
             Txt {

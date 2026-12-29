@@ -24,49 +24,32 @@ Item {
         Repeater {
             model: Procedures.folders
 
-            Item {
+            ChipKey {
                 id: chip
 
                 required property string modelData
-                readonly property bool lit: modelData === Procedures.root
 
                 objectName: "editorFolder-" + modelData
-                width: Math.min(chips.width, name.implicitWidth + Tokens.t(16))
-                height: name.implicitHeight + Tokens.t(8)
+                width: Math.min(chips.width, word.implicitWidth + Tokens.t(16))
+                height: word.implicitHeight + Tokens.t(8)
+                text: modelData.slice(modelData.lastIndexOf("/") + 1) || "/"
+                on: modelData === Procedures.root
+                sound: "tab"
+                box.tl: Tokens.t(4)
+                box.br: Tokens.t(4)
+                word.width: Math.min(word.implicitWidth, width - Tokens.t(12))
+                word.elide: Text.ElideMiddle
+                color: on ? Colours.alpha(Colours.coolant, 0.16) : hovered ? Colours.surface1 : "transparent"
+                borderColor: on ? Colours.alpha(Colours.coolant, 0.7) : Colours.edge
+                ink: on ? Colours.coolant : Colours.displayText
+                cursorShape: Qt.ArrowCursor
+                onClicked: Procedures.workIn(modelData)
 
-                CutBox {
-                    anchors.fill: parent
-                    tl: Tokens.t(4)
-                    br: Tokens.t(4)
-                    color: chip.lit ? Colours.alpha(Colours.coolant, 0.16) : hit.containsMouse ? Colours.surface1 : "transparent"
-                    borderColor: chip.lit ? Colours.alpha(Colours.coolant, 0.7) : Colours.edge
-                }
-                Txt {
-                    id: name
-
-                    anchors.centerIn: parent
-                    width: Math.min(implicitWidth, chip.width - Tokens.t(12))
-                    text: chip.modelData.slice(chip.modelData.lastIndexOf("/") + 1) || "/"
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
-                    font.pixelSize: Tokens.font.tiny
-                    color: chip.lit ? Colours.coolant : Colours.displayText
-                }
-                MouseArea {
-                    id: hit
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: {
-                        Sounds.play("tab");
-                        Procedures.workIn(chip.modelData);
-                    }
-                }
                 SetTip {
                     // (outside the zoom, as the menus: EditorPane)
                     scale: Zoom.factor("editor")
                     transformOrigin: Item.TopLeft
-                    want: hit.containsMouse
+                    want: chip.hovered
                     text: Procedures.tilde(chip.modelData)
                 }
             }
