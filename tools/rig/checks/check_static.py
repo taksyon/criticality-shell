@@ -157,9 +157,10 @@ def check_sounds_named_exist():
 
 def check_sounds_only_a_user_has():
     """The names Sounds.pick() looks for with no bundled file, the pairs a
-    Drive is given (`sound: "x"`: x-out and x-in) and those carry() loops
-    are the list in services/Sounds.qml (`optional`), which the settings
-    page shows, and none of the list is bundled or played by nothing."""
+    Drive or a SlotDrawer is given (`sound: "x"`: x-out and x-in) and
+    those carry() loops are the list in services/Sounds.qml (`optional`),
+    which the settings page shows, and none of the list is bundled or
+    played by nothing."""
     import re
     have = {f[:-4] for f in os.listdir(os.path.join(REPO, "assets", "sounds")) if f.endswith(".wav")}
     asked, listed = set(), None
@@ -167,7 +168,7 @@ def check_sounds_only_a_user_has():
         with open(path, encoding="utf-8") as f:
             text = f.read()
         asked.update(re.findall(r"\bSounds\.(?:pick|carry)\(\"([a-z0-9-]+)\"", text))
-        for block in re.findall(r"\bDrive \{\n(.*?)\n    \}", text, re.S):
+        for block in re.findall(r"\bDrive \{\n(.*?)\n    \}", text, re.S) + re.findall(r"^SlotDrawer \{\n(.*?)\n\}", text, re.M | re.S):
             for name in re.findall(r"^\s*sound: \"([a-z0-9-]+)\"", block, re.M):
                 asked.update((name + "-out", name + "-in"))
         if path.endswith("services/Sounds.qml"):

@@ -863,9 +863,9 @@ PanelWindow {
             calc.close(true);
             assistant.close();
             if (toggle && !up)
-                chrono.toggle(mode);
+                chrono.turn(mode);
             else
-                chrono.open(mode);
+                chrono.show(mode);
         }
 
         function onChronoCloseRequested(): void {

@@ -331,7 +331,8 @@ def check_stacking_names_are_the_registrys():
     """Every name the frame and the plates give Stacking is a stacked
     plate's; each stacked plate takes its z from its own name once, on its
     own item, with a Raise for its plate and for each tray, and raises
-    itself somewhere; a plate that doesn't stack does none of it."""
+    itself somewhere (a SlotDrawer by its `key`); a plate that doesn't stack
+    does none of it."""
     stacked, keys = _stacked(), _keys()
     trays = {_text(e["key"]): _tray_count(e) for e in _entries()}
     roster = dict(_roster())
@@ -347,12 +348,14 @@ def check_stacking_names_are_the_registrys():
     for name in re.findall(r'win\.layer\("(\w+)"\)', window):
         assert name in stacked, "win.layer(%r): no stacked plate of that name" % name
     told = {}
+    assert re.search(r"\bStacking\.raise\(key\)", _read(os.path.join(REPO, "components", "SlotDrawer.qml"))), "a SlotDrawer doesn't raise its key"
     for top in ("modules", "services"):
         for d, _, files in os.walk(os.path.join(REPO, top)):
             for f in files:
                 if f.endswith(".qml"):
                     path = os.path.join(d, f)
-                    for name in re.findall(r'\bStacking\.(?:raise|level)\("(\w+)"\)', _read(path)):
+                    text = _read(path)
+                    for name in re.findall(r'\bStacking\.(?:raise|level)\("(\w+)"\)', text) + re.findall(r'^SlotDrawer \{.*?^    key: "(\w+)"$', text, re.M | re.S):
                         assert name in stacked, "%s: Stacking is told %r, no stacked plate" % (os.path.relpath(path, REPO), name)
                         told[name] = told.get(name, 0) + 1
     for key in keys:
