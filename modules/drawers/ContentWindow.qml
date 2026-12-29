@@ -79,7 +79,7 @@ PanelWindow {
 
     // the bar is either pinned open, or tucked into the frame until hovered
     readonly property bool persistent: Config.bar.persistent && !ShellState.barHidden
-    readonly property bool barOpen: barEnabled && (persistent || barHover.hovered || popouts.isOpen || barTouched)
+    readonly property bool barOpen: barEnabled && (persistent || popouts.isOpen || barTouched || (drawerOut ? barKept || (barPointed && drawerStays) : barPointed))
     // A finger on the tucked bar: it stays out a while after the finger
     // lifts (a finger hovers only while it is down), and as long as what
     // the touch opened is out. See barTouch.
@@ -109,6 +109,68 @@ PanelWindow {
     property real barSnap: 0
     property bool barDropping: false
     property real barReveal: barOpen ? 1 : 0
+    // it is on its way out of the frame, or back in
+    readonly property bool barMoving: barStroke.running
+
+    // A tucked bar and the drawer on its edge (the dashboard at the top, the
+    // launcher at the bottom) are both brought out by the pointer on that
+    // edge, so they take turns. The drawer's own stretch of the bare frame
+    // brings the drawer alone, out of the frame where it would come with no
+    // bar there (`drawerFree`); the rest brings the bar. While the bar moves
+    // the strip in its pocket is off, and a drawer that came out of the bar
+    // keeps the bar out with it (`barKept`), as the pointer going onto the
+    // plate leaves the bar. A drawer out of the bare frame keeps its place
+    // whatever the bar does: one the pointer brought holds the bar in until
+    // it has gone, and under one that stays (`drawerStays`) the bar comes
+    // out with the plate lying over it.
+    readonly property Item edgeDrawer: barSide === "top" ? dash : barSide === "bottom" ? launcher : null
+    readonly property bool drawerStays: !!edgeDrawer && (edgeDrawer.pinned || edgeDrawer.locked)
+    property bool drawerOut: false
+    property bool drawerFree: false
+    property bool barKept: false
+    // no bar on its edge now, only the frame
+    readonly property bool barAway: barReveal === 0 && !barOpen
+    // the drawer goes by the frame, not by the bar or its pocket
+    readonly property bool drawerBare: drawerOut ? drawerFree : barAway
+    // its strip and slot wait
+    readonly property bool drawerWaits: barLifted || (barMoving && !drawerOut)
+
+    // (all told at once, so the bar is never asked about a drawer that is
+    // out and not yet known to be free of it)
+    function markDrawer(): void {
+        const out = !!edgeDrawer && (edgeDrawer.isOpen || edgeDrawer.reveal > 0);
+        if (out === drawerOut)
+            return;
+        if (out) {
+            drawerFree = barReveal < 0.99;
+            barKept = !drawerFree;
+        }
+        drawerOut = out;
+    }
+    onEdgeDrawerChanged: {
+        drawerOut = false;
+        markDrawer();
+    }
+    // the bar called out or sent away by its key while the drawer is out:
+    // the drawer goes along with it, as it stands on it
+    onPersistentChanged: {
+        barKept = persistent;
+        if (persistent)
+            drawerFree = false;
+    }
+    onBarAwayChanged: if (barAway && drawerOut)
+        drawerFree = true
+
+    // The pointer is on the bar, or on the drawer's strip in its pocket,
+    // which lies over the bar and takes the hover from it. Told once both
+    // have heard of a move from the one to the other, or the bar would
+    // start back in between.
+    property bool barPointed: false
+    readonly property bool barPointedNow: barHover.hovered || (barReveal > 0 && ((barSide === "top" && dash.triggerHovered) || (barSide === "bottom" && launcher.slotHovered)))
+    onBarPointedNowChanged: Qt.callLater(win.markPointed)
+    function markPointed(): void {
+        barPointed = barPointedNow;
+    }
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
     readonly property real barWidth: frameReveal * (Tokens.border.thickness + (Tokens.bar.width - Tokens.border.thickness) * barReveal)
@@ -381,6 +443,8 @@ PanelWindow {
 
     Behavior on barReveal {
         Anim {
+            id: barStroke
+
             duration: Tokens.anim.spatial
         }
     }
@@ -1184,7 +1248,10 @@ PanelWindow {
             onTouchingChanged: {
                 if (touching) {
                     spent = false;
-                    win.barTouched = true;
+                    // (a finger where the drawer comes out of the bare
+                    // frame is the drawer's: its zone lies over this one)
+                    if (!(win.barAway && (dashZone.touching || launcherZone.touching)))
+                        win.barTouched = true;
                     barRest.stop();
                     wasCurrent = popouts.current;
                     wasAnchor = popouts.anchorItem;
@@ -1418,14 +1485,16 @@ PanelWindow {
 
         anchors.fill: parent
         z: win.layer("dashboard")
-        // out of a top bar's pocket
-        centreAt: win.barSide === "top" && win.pocketed ? win.pocketCentre : -1
-        triggerLift: win.barSide === "top" ? win.topInset : 0
-        triggerRoom: win.barSide === "top" && win.pocketed ? win.pocketFloor : -1
-        stripless: win.barSide === "top" && !win.pocketed
-        quiet: win.barLifted
+        // out of a top bar's pocket, or the bare frame of one tucked away
+        // (see drawerBare)
+        readonly property bool underBar: win.barSide === "top" && !win.drawerBare
+        centreAt: underBar && win.pocketed ? win.pocketCentre : -1
+        triggerLift: underBar ? win.topInset : 0
+        triggerRoom: underBar && win.pocketed ? win.pocketFloor : -1
+        stripless: underBar && !win.pocketed
+        quiet: win.barSide === "top" ? win.drawerWaits : win.barLifted
         anchors.rightMargin: win.rightInset
-        anchors.topMargin: win.topInset
+        anchors.topMargin: win.barSide === "top" && !underBar ? 0 : win.topInset
         anchors.bottomMargin: win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
@@ -1434,7 +1503,9 @@ PanelWindow {
         // comes out: on a top bar it hangs where the dashboard comes down
         onTabChanged: if (isOpen || win.focused)
             ShellState.dashboardTab = tab
+        onRevealChanged: win.markDrawer()
         onIsOpenChanged: {
+            win.markDrawer();
             if (isOpen || win.focused)
                 ShellState.dashboardOpen = isOpen;
             if (isOpen)
@@ -1461,16 +1532,20 @@ PanelWindow {
         edgeAwake: bottomSense.awake
 
         anchors.fill: parent
-        // out of a bottom bar's pocket
-        centreAt: win.barSide === "bottom" && win.pocketed ? win.pocketCentre : -1
-        slotDrop: win.barSide === "bottom" ? win.bottomInset : 0
-        slotRoom: win.barSide === "bottom" && win.pocketed ? win.pocketFloor : -1
-        slotless: win.barSide === "bottom" && !win.pocketed
-        quiet: win.barLifted
+        // out of a bottom bar's pocket, or the bare frame of one tucked
+        // away (see drawerBare)
+        readonly property bool overBar: win.barSide === "bottom" && !win.drawerBare
+        centreAt: overBar && win.pocketed ? win.pocketCentre : -1
+        slotDrop: overBar ? win.bottomInset : 0
+        slotRoom: overBar && win.pocketed ? win.pocketFloor : -1
+        slotless: overBar && !win.pocketed
+        quiet: win.barSide === "bottom" ? win.drawerWaits : win.barLifted
         surfaced: () => win.surface("launcher", true)
         // out of a bottom bar's pocket, it puts the window panel away as
         // the dashboard does out of a top one's
+        onRevealChanged: win.markDrawer()
         onIsOpenChanged: {
+            win.markDrawer();
             if (isOpen || win.focused)
                 ShellState.launcherOpen = isOpen;
             if (isOpen && win.barSide === "bottom")
@@ -1478,7 +1553,7 @@ PanelWindow {
         }
         anchors.rightMargin: win.rightInset
         anchors.topMargin: win.topInset
-        anchors.bottomMargin: win.bottomInset
+        anchors.bottomMargin: win.barSide === "bottom" && !overBar ? 0 : win.bottomInset
         leftEdge: win.leftEdge
         thickness: win.thickness
 
@@ -2046,10 +2121,10 @@ PanelWindow {
     TouchSwipe {
         id: dashZone
 
-        readonly property bool on: dash.available && !(win.barSide === "top" && !win.pocketed)
+        readonly property bool on: dash.available && !dash.stripless
 
-        width: !on ? 0 : win.barSide === "top" ? win.pocketFloor : Math.max(Tokens.s(240), dash.bodyWidth * 0.5)
-        height: !on ? 0 : win.barSide === "top" ? win.topEdge : win.touchDepth
+        width: !on ? 0 : dash.underBar ? win.pocketFloor : Math.max(Tokens.s(240), dash.bodyWidth * 0.5)
+        height: !on ? 0 : dash.underBar ? win.topEdge : win.touchDepth
         x: dash.x + dash.slotCentre - width / 2
         direction: "any"
         onSwiped: openDash()
@@ -2078,10 +2153,10 @@ PanelWindow {
     TouchSwipe {
         id: launcherZone
 
-        readonly property bool on: Config.launcher.enabled && win.frameShown && !win.fullscreen && !(win.barSide === "bottom" && !win.pocketed)
+        readonly property bool on: Config.launcher.enabled && win.frameShown && !win.fullscreen && !launcher.slotless
 
-        width: !on ? 0 : win.barSide === "bottom" ? win.pocketFloor : Math.max(Tokens.s(240), launcher.bodyWidth * 0.6)
-        height: !on ? 0 : win.barSide === "bottom" ? win.bottomEdge : win.touchDepth
+        width: !on ? 0 : launcher.overBar ? win.pocketFloor : Math.max(Tokens.s(240), launcher.bodyWidth * 0.6)
+        height: !on ? 0 : launcher.overBar ? win.bottomEdge : win.touchDepth
         x: launcher.x + launcher.slotCentre - width / 2
         y: win.height - height
         direction: "any"

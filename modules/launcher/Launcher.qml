@@ -106,7 +106,8 @@ Item {
     property real slotDrop: 0
     property real slotRoom: -1
     property bool slotless: false
-    // no hover strip for now (the bar is being carried)
+    // no hover strip for now (the bar is being carried, or a tucked one is
+    // on its way out of the frame or back)
     property bool quiet: false
     // a finger is on its stretch of the edge: the window's touch zone
     // there has it, so the slot doesn't take the touch for a click

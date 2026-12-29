@@ -772,7 +772,9 @@ Singleton {
             property JsonObject bar: JsonObject {
                 // `true` keeps the bar out and reserves space for it. `false`
                 // hides it to a thin strip that slides out when the pointer
-                // touches its edge.
+                // touches its edge. On a top or bottom edge the stretch
+                // where the dashboard or the launcher comes out brings that
+                // alone.
                 property bool persistent: true
                 // Width of the bar, in px. The smallest allowed is 40. From
                 // about 90 the status lamps sit two abreast and tray icons side

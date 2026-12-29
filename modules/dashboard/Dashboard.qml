@@ -39,7 +39,8 @@ Item {
     property real triggerLift: 0
     property real triggerRoom: -1
     property bool stripless: false
-    // no hover strip for now (the bar is being carried)
+    // no hover strip for now (the bar is being carried, or a tucked one is
+    // on its way out of the frame or back)
     property bool quiet: false
     property bool available: true
 
@@ -82,6 +83,7 @@ Item {
     readonly property alias trayHitbox: trayClip
     readonly property alias channelsHitbox: chanClip
     readonly property alias trigger: trigger
+    readonly property bool triggerHovered: triggerHover.hovered
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
     // by itself, the middle of the screen, as the launcher is (and clear of

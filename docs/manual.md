@@ -105,6 +105,20 @@ name stays where it stands, on the bar meanwhile. The control panel and the appa
 live in [hot corners](#hot-corners) away from the bar, wherever it
 stands.
 
+With the bar tucked into the frame (`bar.persistent` `false`, or hidden by
+its key) the pointer on its edge brings it out. Along the top or bottom it
+shares that edge with the dashboard or the launcher, and they take turns.
+The middle of the edge, where that drawer comes out, brings the drawer
+alone, out of the bare frame (the launcher for the pointer with
+`launcher.showOnHover`; its slot there is clicked or dragged as ever). The
+rest of the edge brings the bar. Once the bar is out, the drawer comes
+out of its pocket as it does from one that is always there, and the bar
+stays until the drawer has gone. A drawer that came out of the bare frame
+stays where it is: one the pointer brought keeps the bar in until it has
+gone, and one opened to stay lets the bar out underneath it. Nothing else
+comes out of the bar's own edge, so a bar tucked up a side has it to
+itself.
+
 On a wide bar (`bar.width` where the status lamps go two abreast, about
 90 px at `appearance.ui` 1), workspaces and lamps form a two-column grid,
 the tray lies in one row and the battery on its side. Status lamps, tray,
@@ -8626,6 +8640,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_plates_move_along_their_edge` | the six plates that can be moved, the calculator and the chronometer out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |
 | `check_plates.check_a_moved_plate_is_still_sized` | a moved launcher and assistant sized by their edges, the edge across standing still, up to the end of the frame |
 | `check_plates.check_a_moved_plate_takes_its_parts_along` | the bench stays level with a moved assistant and is not laid out anew; the dashboard at the right end makes way for its fuel channels' tray, its terminal under its middle; the launcher's slot goes with it, and one the pointer brought up stays while the pointer is on what moves it or holds it |
+| `check_bar_tucked` | with the bar tucked into the top or bottom frame, the middle of that edge brings the dashboard or the launcher alone and the rest the bar, each once and neither moving the other, also swept along the edge and out of the bar's pocket; a drawer that stays lets the bar out under it; up a side the edge brings the bar alone |
 | `check_plates.check_plates_move_beside_other_bars` | the side's plates moved in the left frame, mirrored; the launcher and the dashboard moved along a bar, their strip left in its pocket |
 | `check_plates.check_bench_takes_its_time` | the editor's bench comes out of the assistant plate and goes back in at its own slower stroke, at the animation speed set; its sound waits for it, and is not begun if the bench is put away first; going in with the plate it is never further out than the plate |
 | `check_plates.check_bench_leaves_room` | the editor's bench is about two thirds of the room beside the assistant plate and three quarters of its height, against it and level with its middle; beside a plate dragged wide and low, it takes more of the room rather than be too small to work in |
