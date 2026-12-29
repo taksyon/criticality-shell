@@ -416,6 +416,18 @@ def check_several_reminders_on_an_entry(rig):
         got = rig.probe("""(function(at) { const e = Object.assign(Agenda.clean({title: 'x', date: '2027-06-01', time: '14:30', repeat: 'daily', remind: [1440, 0]}), {after: 1, fired: at - 86400000});
             return Agenda.fallen(e, at).say.map(s => (s.start - at) / 3600000); })(new Date(2027, 5, 9, 14, 30).getTime())""")
         assert got == [0, 24], got
+        # one given already is not given again as another is added, one gone
+        # by (30 minutes from now, told of as it is written)
+        soon = rig.probe("(function(d) { return [Agenda.key(d), Qt.formatTime(d, 'HH:mm')]; })(new Date(Date.now() + 1800000))")
+        entry = rig.probe("Agenda.add({title: %r, date: '%s', time: '%s', remind: [60]})" % (title, soon[0], soon[1]))
+        told = lambda: rig.ipc("log", "tail", "400").count("reminder: %s (" % title)
+        rig.wait_for(lambda: told() == 1, 5, what="the reminder")
+        assert rig.probe("Agenda.update('%s', {remind: [1440, 60]})" % entry) is True
+        rig.settle(0.6)
+        assert told() == 1, "told of %d times" % told()
+        # moved, it is told of at its new time
+        rig.probe("Agenda.update('%s', {date: Agenda.key(new Date(Date.now() + 1500000)), time: Qt.formatTime(new Date(Date.now() + 1500000), 'HH:mm')})" % entry)
+        rig.wait_for(lambda: told() == 2, 5, what="the reminder of the time it was moved to")
     finally:
         rig.probe("Agenda.entries.filter(e => e.title === %r).forEach(e => Agenda.remove(e.id))" % title)
         _shut(rig)

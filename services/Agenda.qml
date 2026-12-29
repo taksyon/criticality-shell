@@ -316,11 +316,13 @@ Singleton {
         }));
         if (!old || !e || !loaded)
             return false;
-        // moved, or reminded differently: its reminders start over
-        if (e.date !== old.date || e.time !== old.time || e.remind.join() !== old.remind.join() || e.repeat !== old.repeat) {
+        // moved: its reminders start over; reminded differently, they go on
+        // from the last one sent
+        const moved = e.date !== old.date || e.time !== old.time || e.repeat !== old.repeat;
+        if (moved || e.remind.join() !== old.remind.join())
             e.after = Date.now();
+        if (moved)
             e.fired = 0;
-        }
         entries = entries.map(x => x.id === id ? e : x);
         save();
         check();
