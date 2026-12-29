@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
+import "Spans.js" as Spans
 
 // The sound trimmer's deck (SoundTrimWindow.qml): a sound file's waveform
 // with a handle at each end. What lies between the handles is kept; the
@@ -46,9 +47,9 @@ Item {
     // the save go by the file's (inFile and shown go between the two).
     property var taken: []
     // the length of the sound closed up
-    readonly property real total: fileLength - taken.reduce((n, c) => n + c[1] - c[0], 0)
+    readonly property real total: fileLength - Spans.lengthOf(taken)
     // where two sides meet, in the sound closed up
-    readonly property var seams: taken.map(c => shown(c[0])).filter(t => t > 0 && t < total)
+    readonly property var seams: Spans.seams(taken, total)
     // `taken` as it was before each cut, and after each one undone
     property var undos: []
     property var redos: []
@@ -82,8 +83,8 @@ Item {
     // were drawn (in any order, over each other, past the handles)
     property var cuts: []
     // what of them is cut: inside the handles, in order, none touching
-    readonly property var spans: joined(cuts.map(c => [Math.max(inAt, Math.min(c[0], c[1])), Math.min(outAt, Math.max(c[0], c[1]))]))
-    readonly property real cutLength: spans.reduce((n, c) => n + c[1] - c[0], 0)
+    readonly property var spans: Spans.within(cuts, inAt, outAt)
+    readonly property real cutLength: Spans.lengthOf(spans)
     // what the copy will be, in milliseconds
     readonly property real keptLength: outAt - inAt - cutLength
     // the handles in the file
@@ -91,29 +92,7 @@ Item {
     readonly property real fileOut: inFile(outAt, true)
     // the stretches of the file that stay: between the handles, less the
     // spans marked and those taken out
-    readonly property var runs: {
-        const out = [];
-        const add = (a, b) => {
-            let from = inFile(a, false);
-            const to = inFile(b, true);
-            for (const c of taken)
-                if (c[0] > from && c[0] < to) {
-                    out.push([from, c[0]]);
-                    from = c[1];
-                }
-            if (to > from)
-                out.push([from, to]);
-        };
-        let at = inAt;
-        for (const c of spans) {
-            if (c[0] > at)
-                add(at, c[0]);
-            at = c[1];
-        }
-        if (outAt > at)
-            add(at, outAt);
-        return out;
-    }
+    readonly property var runs: Spans.runs(taken, spans, inAt, outAt)
     // and what playing goes over: from the start handle to the first of
     // them, and between them
     readonly property var gaps: {
@@ -133,7 +112,7 @@ Item {
     readonly property bool canUndo: ready && undos.length > 0 && still
     readonly property bool canRedo: ready && redos.length > 0 && still
     // (no cut under a mark being drawn, or a save being made)
-    readonly property bool still: !hand.pressed && !Instruments.soundTrimBusy
+    readonly property bool still: !strip.pressed && !Instruments.soundTrimBusy
     // something to save: the ends cut, a span cut out, a fade, or the
     // level turned down, and enough left
     readonly property bool changed: (trimmed || fade || level < 0 || spans.length > 0 || taken.length > 0) && keptLength >= least
@@ -196,63 +175,26 @@ Item {
     onInAtChanged: if (loop && playing && !retiming && at < inAt)
         begin()
 
-    // spans in order, those that touch as one, and none under 1 ms
-    function joined(list: var): var {
-        const out = [];
-        for (const c of list.filter(c => c[1] - c[0] >= 1).sort((a, b) => a[0] - b[0])) {
-            const last = out[out.length - 1];
-            if (last && c[0] <= last[1])
-                last[1] = Math.max(last[1], c[1]);
-            else
-                out.push([c[0], c[1]]);
-        }
-        return out;
-    }
-
-    // `ms` of the file in the sound closed up: what was taken out has no
-    // length there
+    // `ms` of the file in the sound closed up, and the other way: of the
+    // two places a seam is in the file the one after what was taken out
+    // there, or with `before` the one before it
     function shown(ms: real): real {
-        return taken.reduce((t, c) => t - Math.max(0, Math.min(ms, c[1]) - c[0]), ms);
+        return Spans.shown(taken, ms);
     }
 
-    // and the other way. A seam is two places in the file: the one after
-    // what was taken out there, or with `before` the one before it
     function inFile(ms: real, before: bool): real {
-        let t = ms;
-        for (const c of taken) {
-            if (before ? t <= c[0] : t < c[0])
-                break;
-            t += c[1] - c[0];
-        }
-        return t;
+        return Spans.inFile(taken, ms, before);
     }
 
-    // Another `taken`, the handles and marks staying where they are in the
-    // file. A handle at a seam goes to the outer side of what comes back
-    // there, so that one that was at an end is at that end again; what
-    // comes back is marked, as it was before it was cut.
+    // another `taken`, the handles and marks staying where they are in the
+    // file, and what comes back marked
     function retime(next: var): void {
-        const a = inFile(inAt, true), b = inFile(outAt, false);
-        const marks = cuts.map(c => [inFile(Math.min(c[0], c[1]), false), inFile(Math.max(c[0], c[1]), true)]);
-        for (const c of taken) {
-            let from = c[0];
-            for (const n of next)
-                if (n[1] > from && n[0] < c[1]) {
-                    marks.push([from, n[0]]);
-                    from = n[1];
-                }
-            marks.push([from, c[1]]);
-        }
+        const now = Spans.carried(taken, next, inAt, outAt, cuts, fileLength, least);
         retiming = true;
         taken = next;
-        inAt = shown(a);
-        outAt = shown(b);
-        // (a cut done again over the handles moved since)
-        if (outAt - inAt < least) {
-            inAt = 0;
-            outAt = total;
-        }
-        cuts = joined(marks.map(c => [shown(c[0]), shown(c[1])]));
+        inAt = now.inAt;
+        outAt = now.outAt;
+        cuts = now.cuts;
         retiming = false;
     }
 
@@ -260,7 +202,7 @@ Item {
     function cut(): void {
         if (!canCut)
             return;
-        const next = joined(taken.concat(spans.map(c => [inFile(c[0], false), inFile(c[1], true)])));
+        const next = Spans.cut(taken, spans);
         undos = undos.concat([taken]);
         redos = [];
         retime(next);
@@ -440,10 +382,13 @@ Item {
         return runs.map(r => [(r[0] - fileIn) / 1000, (r[1] - fileIn) / 1000]);
     }
 
+    // the spans there were before a drag that adds one
+    property var before: []
+
     // a span drawn by a drag, added to the others (`more`) or in place of
     // them
-    function mark(a: real, b: real, more: bool, base: var): void {
-        cuts = (more ? base : []).concat([[Math.round(Math.min(a, b)), Math.round(Math.max(a, b))]]);
+    function mark(a: real, b: real, more: bool): void {
+        cuts = (more ? before : []).concat([[Math.round(Math.min(a, b)), Math.round(Math.max(a, b))]]);
     }
 
     // the span at `ms` taken back out of the cut
@@ -730,18 +675,44 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
         spacing: Tokens.s(10)
 
         // ---- the waveform, its handles and the playhead ------------------
-        Item {
+        CutStrip {
             id: strip
 
-            // (the rig's check clicks it at a time)
-            objectName: "soundTrimStrip"
-            readonly property real grip: Tokens.s(14)
-            function at(ms: real): real {
-                return root.total > 0 ? ms / root.total * width : 0;
-            }
-
+            mark: "soundTrim"
+            ready: root.ready
+            live: !Instruments.soundTrimBusy
+            total: root.total
+            inAt: root.inAt
+            outAt: root.outAt
+            spans: root.spans
+            seams: root.seams
+            held: root.held
+            head: root.shown(root.head)
+            headShown: root.playing
             width: parent.width - slide.width - Tokens.s(12)
             height: Math.max(Tokens.s(120), root.height - below.height - parent.spacing)
+            onTaken: what => {
+                if (what === "span") {
+                    root.before = root.cuts;
+                    return;
+                }
+                root.held = what;
+                // (a loop plays on, and follows the handle)
+                if (!root.loop)
+                    root.stop();
+            }
+            onHandled: (which, ms) => {
+                if (which === "in")
+                    root.setIn(ms);
+                else
+                    root.setOut(ms);
+            }
+            onMarked: (from, to, more) => root.mark(from, to, more)
+            onUnmarked: ms => root.unmark(ms)
+            onReleased: what => {
+                if (what === "span")
+                    root.cuts = root.spans;
+            }
 
             Rectangle {
                 anchors.fill: parent
@@ -806,186 +777,6 @@ exec ffmpeg -v error -nostdin -i "$src" -map 0:a:0 -af "aformat=channel_layouts=
                 label: !root.note
                 color: root.note ? Colours.hazard : Colours.engraving
                 text: root.note || "READING THE SOUND"
-            }
-            // what goes
-            Rectangle {
-                visible: root.ready
-                width: strip.at(root.inAt)
-                height: parent.height
-                color: Colours.alpha(Colours.crust, 0.8)
-            }
-            Rectangle {
-                visible: root.ready
-                x: strip.at(root.outAt)
-                width: parent.width - x
-                height: parent.height
-                color: Colours.alpha(Colours.crust, 0.8)
-            }
-            // what stays
-            Rectangle {
-                visible: root.ready
-                x: strip.at(root.inAt)
-                width: strip.at(root.outAt) - x
-                height: parent.height
-                color: "transparent"
-                border.color: Colours.coolant
-                border.width: 2
-            }
-            // the seams, where a cut has closed the sound up
-            Repeater {
-                model: root.ready ? root.seams : []
-
-                Rectangle {
-                    required property real modelData
-
-                    objectName: "soundTrimSeam"
-                    x: Math.round(strip.at(modelData) - width / 2)
-                    y: Tokens.s(1)
-                    width: 2
-                    height: parent.height - y * 2
-                    color: Colours.hazard
-                }
-            }
-            // the spans to cut out: dimmed as what goes, and struck through
-            Repeater {
-                model: root.ready ? root.spans : []
-
-                Rectangle {
-                    required property var modelData
-
-                    x: strip.at(modelData[0])
-                    width: Math.max(1, strip.at(modelData[1]) - x)
-                    height: parent.height
-                    color: Colours.alpha(Colours.crust, 0.7)
-                    border.color: Colours.hazard
-                    border.width: 1
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Colours.alpha(Colours.hazard, 0.18)
-                    }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 2
-                        color: Colours.hazard
-                    }
-                }
-            }
-            // the handles: the one the arrows move is lit
-            Repeater {
-                model: ["in", "out"]
-
-                Rectangle {
-                    required property string modelData
-                    readonly property bool lit: root.held === modelData
-
-                    visible: root.ready
-                    x: strip.at(modelData === "out" ? root.outAt : root.inAt) - (modelData === "out" ? 0 : width)
-                    y: -Tokens.s(3)
-                    width: Tokens.s(lit ? 10 : 8)
-                    height: parent.height + Tokens.s(6)
-                    color: lit ? Colours.bright : Colours.coolant
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 2
-                        height: parent.height / 3
-                        color: Colours.crust
-                    }
-                }
-            }
-            // the playhead (between two pixels too: in a long sound it is
-            // a while on each)
-            Rectangle {
-                objectName: "soundTrimHead"
-                visible: root.ready && root.playing
-                antialiasing: true
-                x: strip.at(root.shown(root.head)) - 1
-                y: -Tokens.s(5)
-                width: 2
-                height: parent.height + Tokens.s(10)
-                color: Colours.bright
-            }
-
-            MouseArea {
-                id: hand
-
-                anchors.fill: parent
-                anchors.margins: -Tokens.s(6)
-                enabled: root.ready && !Instruments.soundTrimBusy
-                cursorShape: Qt.PointingHandCursor
-
-                // what the press does: "handle" (the nearer one comes to
-                // it, and follows), "" (between the handles, until it is a
-                // click or a drag), "span" (a drag marking a span)
-                property string doing: ""
-                property real pressX: 0
-                property bool more: false
-                // the spans there were before a drag that adds one
-                property var before: []
-
-                function ms(mx: real): real {
-                    return Math.max(0, Math.min(1, (mx + anchors.margins) / strip.width)) * root.total;
-                }
-                function drag(mx: real): void {
-                    if (root.held === "in")
-                        root.setIn(ms(mx));
-                    else
-                        root.setOut(ms(mx));
-                }
-                // the nearer handle takes the press, and comes to it
-                function grab(mx: real): void {
-                    doing = "handle";
-                    const x = mx + anchors.margins;
-                    const dIn = Math.abs(x - strip.at(root.inAt)), dOut = Math.abs(x - strip.at(root.outAt));
-                    root.held = dIn < dOut || (dIn === dOut && x < strip.at(root.inAt)) ? "in" : "out";
-                    // (a loop plays on, and follows the handle)
-                    if (!root.loop)
-                        root.stop();
-                    drag(mx);
-                }
-                function clamp(ms: real): real {
-                    return Math.max(root.inAt, Math.min(root.outAt, ms));
-                }
-                // on a handle's grip, or outside what is kept, a press is
-                // the handle's; between the handles it waits to see
-                onPressed: mouse => {
-                    Sounds.play("tick");
-                    const x = mouse.x + anchors.margins;
-                    if (x <= strip.at(root.inAt) + strip.grip / 2 || x >= strip.at(root.outAt) - strip.grip / 2) {
-                        grab(mouse.x);
-                        return;
-                    }
-                    doing = "";
-                    pressX = mouse.x;
-                    more = !!(mouse.modifiers & Qt.ShiftModifier);
-                    before = root.cuts;
-                }
-                onPositionChanged: mouse => {
-                    if (doing === "handle")
-                        drag(mouse.x);
-                    else if (doing === "span" || Math.abs(mouse.x - pressX) >= Tokens.s(4)) {
-                        doing = "span";
-                        root.mark(clamp(ms(pressX)), clamp(ms(mouse.x)), more, before);
-                    }
-                }
-                // a click between the handles takes a span there back
-                // out of the cut, or else brings the nearer handle there
-                onReleased: mouse => {
-                    if (doing === "span")
-                        root.cuts = root.spans;
-                    if (doing !== "") {
-                        doing = "";
-                        return;
-                    }
-                    const at = ms(mouse.x);
-                    if (root.spans.some(c => at >= c[0] && at <= c[1]))
-                        root.unmark(at);
-                    else
-                        grab(mouse.x);
-                    doing = "";
-                }
             }
 
             // ---- the level ---------------------------------------------
