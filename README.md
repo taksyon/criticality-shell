@@ -119,6 +119,9 @@ flicker of bad signal before they lock on.
 
 - **Core Monitor**: k<sub>eff</sub>, thermal power, pressure, neutron flux
   and a radiation monitor.
+- **Active window**: float, pin, move or close it, or hold to kill its
+  process; a window of the shell's own is only shut.
+  ([manual](docs/manual.md#the-window-panel))
 - **Annunciator alarm board (ISA 18.1)**: first-out flashing for failed
   units, full disks and worse, with an ACK key on each alarm's toast.
   ([manual](docs/manual.md#annunciator))

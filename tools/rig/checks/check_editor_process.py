@@ -30,6 +30,7 @@ import check_app_process as ground  # noqa: E402
 import check_drives_servers as drives  # noqa: E402
 import check_editor_trust as trust  # noqa: E402
 import check_picker as picker  # noqa: E402
+import check_window_panel as panel  # noqa: E402
 
 RIG = {"group": "editor_process", "timeout": 180, "config": {"editor": {"ownProcess": True, "openText": True}}}
 
@@ -323,6 +324,35 @@ def check_killed_it_comes_back_with_its_edits(rig):
         with open(path) as f:
             assert f.read().startswith("one")
     finally:
+        _end(rig)
+
+
+def check_the_held_key_kills_it_and_not_the_shell(rig):
+    """The window panel's HOLD TO KILL on its window: its process goes and
+    is not started again, the shell goes on and knows the editor is shut,
+    and opened again it has its unsaved edit."""
+    path = _file(rig, "held.txt")
+    core = rig.probe("Quickshell.processId")
+    address = None
+    try:
+        _, app = _open(rig, path)
+        app.probe(BUF + ".edit.insert(0, 'edit ')")
+        rig.wait_for(lambda: any(t.startswith("edit one") for t in _copies(rig)), 10, what="a recovery copy")
+        rig.wait_for(lambda: rig.read_state(SESSION, {}).get("files"), 10, what="the session")
+        pid = _pid(rig)
+        address = rig.ctl("client", 1, "org.quickshell", "Procedures", pid)
+        panel.hold(rig, address, "HOLD TO KILL", "SIGKILL · PID %d" % pid)
+        rig.wait_probe(KEEP + ".pid", 0, 10)
+        rig.settle(1.5)
+        assert [_pid(rig), _windows(rig)] == [0, []], "killed, it came back"
+        assert rig.probe("[Quickshell.processId, Procedures.windowOpen]") == [core, False]
+        rig.ipc("editor", "open", "")
+        _, app = _up(rig)
+        app.wait_probe("[%s?.path ?? '', %s?.edit?.text?.split('\\n')[0] ?? '']" % (BUF, BUF), [path, "edit one"], 10)
+    finally:
+        if address:
+            rig.ctl("shut", address)
+        rig.ipc("bar", "close")
         _end(rig)
 
 

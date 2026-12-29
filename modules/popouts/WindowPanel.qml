@@ -10,7 +10,9 @@ import qs.components
 // ACTIVE LOAD: what's on the focused window, and keys to act on it: float,
 // pin, fullscreen, move to a workspace, close. Every key names the window by
 // its address, the one shown here, not whatever has focus by the time the
-// key is pressed. CLOSE asks the window to go; holding it kills the process.
+// key is pressed. CLOSE asks the window to go; the key beside it, held, kills
+// the window's process, or shuts the window alone where that process is this
+// shell.
 Panel {
     id: root
 
@@ -22,6 +24,30 @@ Panel {
     readonly property bool pinned: !!ipc.pinned
     readonly property bool fullscreen: (ipc.fullscreen ?? 0) > 0
     property bool choosing: false
+    // a window of the shell's own process, which has everything else of the
+    // shell in it too: never to be signalled. (An app in a process of its
+    // own, Hypr.appPids, is one to kill as any other.)
+    readonly property bool inCore: ipc.pid === Quickshell.processId
+
+    // The held key. The shell's own window is shut from inside, through its
+    // app, as its own close does it (what is unsaved is kept or asked
+    // about, and the app knows it is shut); one with no entry in the
+    // registry (a file picker, the darkroom, a tool's) is asked to go. An
+    // app in its own process is let go first, or its keeper would start it
+    // again for the window it still wants.
+    function end(): void {
+        const pid = ipc.pid ?? 0;
+        if (!(pid > 0) || !target)
+            return;
+        const app = Hypr.ours(pid) ? ShellApps.titled(w?.title ?? "") : null;
+        if (app)
+            app.close();
+        if (pid !== Quickshell.processId)
+            Quickshell.execDetached(["kill", "-KILL", String(pid)]);
+        else if (!app)
+            Hypr.closeWindow(target);
+        refresh.restart();
+    }
 
     // a window dispatcher on the shown window: `lua` the hl.dsp call with
     // the window put in as WIN, `legacy` the old dispatcher's line
@@ -231,16 +257,17 @@ Panel {
                     }
                 }
             }
-            // for a window that won't close: SIGKILL to its process
+            // for a window that won't close: SIGKILL to its process, but
+            // never to the shell's own (`end`)
             HoldButton {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Tokens.s(40)
-                label: "HOLD TO KILL"
-                detail: root.ipc.pid ? "SIGKILL · PID " + root.ipc.pid : "NO PID"
-                icon: "dangerous"
-                accent: Colours.red
+                label: root.inCore ? "HOLD TO SHUT" : "HOLD TO KILL"
+                detail: root.inCore ? "THIS WINDOW ONLY" : root.ipc.pid ? "SIGKILL · PID " + root.ipc.pid : "NO PID"
+                icon: root.inCore ? "close" : "dangerous"
+                accent: root.inCore ? Colours.hazard : Colours.red
                 enabled: (root.ipc.pid ?? 0) > 0
-                onActivated: Quickshell.execDetached(["kill", "-KILL", String(root.ipc.pid)])
+                onActivated: root.end()
             }
         }
     }

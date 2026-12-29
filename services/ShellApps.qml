@@ -864,4 +864,8 @@ Singleton {
     function find(key: string): ShellApp {
         return all.find(a => a.key === key) ?? null;
     }
+    // the app whose window has that title, or null
+    function titled(title: string): ShellApp {
+        return title ? all.find(a => a.title === title) ?? null : null;
+    }
 }
