@@ -222,14 +222,14 @@ PanelWindow {
     readonly property real pocketAngle: barHorizontal ? 45 + 45 * Math.max(0, Math.min(1, (Config.bar.height - 44) / (120 - 44))) : 45
     readonly property real pocketRun: pocketAngle >= 90 ? 0 : 1 / Math.tan(pocketAngle * Math.PI / 180)
     readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * (pocketReach * pocketRun + pocketStep)
-    readonly property bool pocketed: barEnabled && Config.bar.entries.includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
+    readonly property bool pocketed: barEnabled && BarLayout.entries(win.screen?.name ?? "").includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
     readonly property real pocketCentre: (bar.pocketFrom + bar.pocketTo) / 2
     // Where the drawer on the bar's edge comes out, along it: the middle of
     // the pocket, with the bar tucked away too, or it would come out in one
     // place through the bar and in another through the bare frame. -1 (its
     // own place, the middle of the screen) where the bar, out, has none.
     readonly property real drawerAt: {
-        if (!barHorizontal || !barEnabled || !Config.bar.entries.includes("spacer"))
+        if (!barHorizontal || !barEnabled || !BarLayout.entries(win.screen?.name ?? "").includes("spacer"))
             return -1;
         const cut = 2 * ((Tokens.bar.width - Tokens.border.thickness) * pocketRun + pocketStep);
         return bar.gapTo - bar.gapFrom - cut >= Tokens.s(160) ? (bar.gapFrom + bar.gapTo) / 2 : -1;

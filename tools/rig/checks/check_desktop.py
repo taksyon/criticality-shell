@@ -430,49 +430,66 @@ def check_bar_menu(rig):
         rig.wait_probe("ShellState.settingsOpen", False)
 
 
+def _bar_edit(rig):
+    """The bar's menu opened on its spacer and turned to EDIT BAR."""
+    pop = "root.panel('popouts', '')"
+    at = rig.probe("root.spot(root.find(null, 'objectName', 'barMenuArea').parent.spacerItem)")
+    rig.click(at[0], at[1], button="right")
+    rig.wait_probe(pop + ".current", "barmenu")
+    rig.click(*_seen(rig, "barMenu-edit"))
+    _seen(rig, "barEdit-track")
+
+
+def _seen(rig, name):
+    rig.wait_for(lambda: rig.spot("objectName", name), 5, what=name)
+    return rig.at_rest(lambda: rig.spot("objectName", name))
+
+
+def _bar_saved(rig, key):
+    at = rig.read_config()["bar"]
+    for part in key.split("."):
+        at = at[part]
+    return at
+
+
+def _bar_back(rig, first):
+    rig.ipc("bar", "close")
+    rig.write_config({"bar": dict(first, screens={})})
+    rig.wait_probe("Config.bar.side + Config.bar.width + Config.bar.entries.join() + Object.keys(Config.bar.screens).length", first["side"] + str(first["width"]) + ",".join(first["entries"]) + "0")
+    rig.move(*REST)
+    rig.settle(1)
+
+
 def check_bar_edit(rig):
     """The menu's EDIT BAR row turns the plate to its second page and does
-    not shut it. There: the track sets the bar's width, taken only once
-    the hand is off it (the plate moves with the bar's edge); the plus key
-    a px more, a moment later; an entry is taken off the bar and put back,
-    and moved a place; a clock chip and a switch are written; the
-    header's key goes back to the rows; a side chip moves the bar and
-    shuts the plate. Every change is in shell.json."""
+    not shut it. On its BAR leaf: the track sets the bar's width, taken
+    only once the hand is off it (the plate moves with the bar's edge);
+    the plus key a px more, a moment later; the cells' keys, a clock chip
+    and a switch are written; the header's key goes back to the rows; a
+    side chip moves the bar and shuts the plate. Every change is in
+    shell.json."""
     pop = "root.panel('popouts', '')"
     first = rig.read_config()["bar"]
     rig.ipc("bar", "close")
     rig.wait_probe(pop + ".current", "")
-
-    def spot(name):
-        rig.wait_for(lambda: rig.spot("objectName", name), 5, what=name)
-        return rig.at_rest(lambda: rig.spot("objectName", name))
-
-    def saved(key):
-        at = rig.read_config()["bar"]
-        for part in key.split("."):
-            at = at[part]
-        return at
-
-    def menu():
-        at = rig.probe("root.spot(root.find(null, 'objectName', 'barMenuArea').parent.spacerItem)")
-        rig.click(at[0], at[1], button="right")
-        rig.wait_probe(pop + ".current", "barmenu")
-        rig.click(*spot("barMenu-edit"))
-        spot("barEdit-track")
-
+    spot = lambda name: _seen(rig, name)
+    saved = lambda key: _bar_saved(rig, key)
     try:
-        menu()
+        _bar_edit(rig)
         assert rig.probe(pop + ".current") == "barmenu", "EDIT BAR shut the menu"
         assert rig.spot("objectName", "barMenu-settings") is None, "the rows are still up under the page"
         rig.shot("bar-edit")
-        # at a large text size the page still fits its plate
+        page = "root.find(null, 'objectName', 'barEdit-page')"
+        # at a large text size every leaf still fits its plate
         rig.write_config({"appearance": {"fontScale": 1.35}})
         rig.wait_probe("Config.appearance.fontScale", 1.35)
-        rig.settle(0.8)
-        rig.shot("bar-edit-large")
-        page = "root.find(null, 'objectName', 'barEdit-page')"
-        fits = rig.probe("(p => [p.implicitWidth, p.width])(%s)" % page)
-        assert fits[0] <= fits[1] + 1, "the page wants %s px of its %s" % tuple(fits)
+        for leaf in ("entries", "lamps", "tray", "bar"):
+            rig.click(*spot("barEdit-leaf-" + leaf))
+            rig.wait_probe(page + ".leaf", leaf)
+            rig.settle(0.6)
+            rig.shot("bar-edit-large-" + leaf)
+            fits = rig.probe("(p => [p.implicitWidth, p.width])(%s)" % page)
+            assert fits[0] <= fits[1] + 1, "the %s leaf wants %s px of its %s" % (leaf, fits[0], fits[1])
         rig.write_config({"appearance": {"fontScale": 1}})
         rig.wait_probe("Config.appearance.fontScale", 1)
         rig.settle(0.8)
@@ -497,10 +514,80 @@ def check_bar_edit(rig):
         rig.settle(0.8)
         rig.shot("bar-edit-wide")
 
+        # the cells, a chip and two switches
+        cells = first["workspaces"]["shown"]
+        rig.click(*spot("barEdit-cells-less"))
+        rig.wait_probe("Config.bar.workspaces.shown", cells - 1)
+        rig.wait_for(lambda: saved("workspaces.shown") == cells - 1, 5, what="the cells in shell.json")
+        rig.click(*spot("barEdit-showEmpty"))
+        rig.wait_probe("Config.bar.workspaces.showEmpty", not first["workspaces"]["showEmpty"])
+        rig.click(*spot("barEdit-clock-showSeconds"))
+        rig.wait_probe("Config.bar.clock.showSeconds", not first["clock"]["showSeconds"])
+        rig.wait_for(lambda: saved("clock.showSeconds") != first["clock"]["showSeconds"], 5, what="the seconds in shell.json")
+        rig.click(*spot("barEdit-clickToOpen"))
+        rig.wait_probe("Config.bar.clickToOpen", not first["clickToOpen"])
+        rig.wait_for(lambda: saved("clickToOpen") != first["clickToOpen"], 5, what="the switch in shell.json")
+
+        # the screens with a bar: never the last one off; a second comes
+        # off and back (one screen here: the row is not shown)
+        only = rig.probe(page + ".screens")
+        assert len(only) == 1 and rig.spot("objectName", "barEdit-screen-" + only[0]) is None, only
+        rig.probe(page + ".setBarred('%s', false)" % only[0])
+        assert rig.probe("Config.bar.excludedScreens.length") == 0, "the only bar there is was taken away"
+        rig.probe(page + ".setBarred('DP-9', false)")
+        rig.wait_for(lambda: saved("excludedScreens") == ["DP-9"], 5, what="the screen in shell.json")
+        rig.probe(page + ".setBarred('DP-9', true)")
+        rig.wait_for(lambda: saved("excludedScreens") == [], 5, what="the screen out of shell.json")
+
+        # back to the rows by the header's key
+        rig.probe("(m => m.actionRequested())(root.find(null, 'objectName', 'barMenu-panel'))")
+        spot("barMenu-settings")
+        assert rig.spot("objectName", "barEdit-track") is None, "the page is still up over the rows"
+        assert rig.probe("BarLayout.editing") == "", "the bar still thinks it is being edited"
+
+        # a side chip: the bar goes there, the plate shuts
+        rig.click(*spot("barMenu-edit"))
+        rig.click(*spot("barEdit-side-top"))
+        rig.wait_probe("Config.bar.side", "top")
+        rig.wait_probe(pop + ".current", "")
+        rig.wait_for(lambda: saved("side") == "top", 5, what="the side in shell.json")
+        rig.settle(1)
+        _bar_edit(rig)
+        rig.shot("bar-edit-top")
+    finally:
+        _bar_back(rig, first)
+
+
+def check_bar_edit_leaves(rig):
+    """EDIT BAR's other leaves. ENTRIES: an entry is taken off the bar and
+    put back (last), and moved a place by its arrow; OWN LIST gives this
+    screen a list of its own (bar.screens), which is the one changed from
+    then on while bar.entries stands, and dropped again the bar shows
+    bar.entries. LAMPS: a lamp off and on. TRAY: a name left out that
+    nothing answers to is listed, and a click drops it."""
+    pop = "root.panel('popouts', '')"
+    bar = "root.find(null, 'objectName', 'barMenuArea').parent"
+    first = rig.read_config()["bar"]
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    spot = lambda name: _seen(rig, name)
+    saved = lambda key: _bar_saved(rig, key)
+    try:
+        rig.write_config({"bar": {"tray": {"hidden": ["no-such-applet"]}}})
+        rig.wait_probe("Config.bar.tray.hidden.length", 1)
+        _bar_edit(rig)
+        page = "root.find(null, 'objectName', 'barEdit-page')"
+        screen = rig.probe(page + ".screen")
+        assert screen, "the page does not know its screen"
+        assert rig.probe("BarLayout.editing") == screen
+        rig.click(*spot("barEdit-leaf-entries"))
+        rig.wait_probe(page + ".leaf", "entries")
+
         # an entry off and on again (it comes back last), and up a place
         rig.click(*spot("barEdit-entry-clock"))
         rig.wait_for(lambda: "clock" not in rig.probe("Config.bar.entries"), 5, what="the clock off the bar")
         assert "clock" not in saved("entries")
+        assert "clock" not in rig.probe(bar + ".shown")
         rig.settle(0.3)
         rig.click(*spot("barEdit-entry-clock"))
         rig.wait_for(lambda: rig.probe("Config.bar.entries")[-1] == "clock", 5, what="the clock back, last")
@@ -510,35 +597,93 @@ def check_bar_edit(rig):
         want = before[:-2] + ["clock", before[-2]]
         rig.wait_for(lambda: rig.probe("Config.bar.entries") == want, 5, what="the clock a place up")
         rig.wait_for(lambda: saved("entries") == want, 5, what="the order in shell.json")
+        rig.shot("bar-edit-entries")
 
-        # a chip and a switch
-        rig.click(*spot("barEdit-clock-showSeconds"))
-        rig.wait_probe("Config.bar.clock.showSeconds", not first["clock"]["showSeconds"])
-        rig.wait_for(lambda: saved("clock.showSeconds") != first["clock"]["showSeconds"], 5, what="the seconds in shell.json")
-        rig.click(*spot("barEdit-clickToOpen"))
-        rig.wait_probe("Config.bar.clickToOpen", not first["clickToOpen"])
-        rig.wait_for(lambda: saved("clickToOpen") != first["clickToOpen"], 5, what="the switch in shell.json")
+        # a list of this screen's own: begun as a copy, then the one changed
+        rig.click(*spot("barEdit-own"))
+        rig.wait_for(lambda: saved("screens") == {screen: {"entries": want}}, 5, what="the screen's own list in shell.json")
+        rig.settle(0.3)
+        rig.click(*spot("barEdit-entry-tray"))
+        mine = [e for e in want if e != "tray"]
+        rig.wait_for(lambda: saved("screens") == {screen: {"entries": mine}}, 5, what="the tray off this screen's list")
+        assert saved("entries") == want, "everyone's list changed with this screen's"
+        rig.wait_for(lambda: "tray" not in rig.probe(bar + ".listed"), 5, what="the bar on its own list")
+        # another screen would still show everyone's
+        assert rig.probe("BarLayout.entries('DP-9')") == want
+        rig.click(*spot("barEdit-own"))
+        rig.wait_for(lambda: saved("screens") == {}, 5, what="the own list dropped")
+        rig.wait_for(lambda: rig.probe(bar + ".listed") == want, 5, what="the bar on everyone's list again")
 
-        # back to the rows by the header's key
-        rig.probe("(m => m.actionRequested())(root.find(null, 'objectName', 'barMenu-panel'))")
-        spot("barMenu-settings")
-        assert rig.spot("objectName", "barEdit-track") is None, "the page is still up over the rows"
+        # a lamp off and on
+        rig.click(*spot("barEdit-leaf-lamps"))
+        rig.click(*spot("barEdit-lamp-notifications"))
+        rig.wait_probe("Config.bar.status.notifications", not first["status"]["notifications"])
+        rig.wait_for(lambda: saved("status.notifications") != first["status"]["notifications"], 5, what="the lamp in shell.json")
+        rig.shot("bar-edit-lamps")
+        rig.click(*spot("barEdit-lamp-notifications"))
+        rig.wait_probe("Config.bar.status.notifications", first["status"]["notifications"])
 
-        # a side chip: the bar goes there, the plate shuts
-        rig.click(*spot("barMenu-edit"))
-        rig.click(*spot("barEdit-side-top"))
-        rig.wait_probe("Config.bar.side", "top")
-        rig.wait_probe(pop + ".current", "")
-        rig.wait_for(lambda: saved("side") == "top", 5, what="the side in shell.json")
-        rig.settle(1)
-        menu()
-        rig.shot("bar-edit-top")
+        # a name left out that nothing in the tray answers to
+        rig.click(*spot("barEdit-leaf-tray"))
+        rig.shot("bar-edit-tray")
+        rig.click(*spot("barEdit-tray-no-such-applet"))
+        rig.wait_for(lambda: saved("tray.hidden") == [], 5, what="the name out of shell.json")
+        # what is in the tray: left out by its id, put back by whatever hides it
+        row = page + ".trayToggle({name: 'Blueman', here: true, on: true})"
+        rig.probe(row)
+        rig.wait_for(lambda: saved("tray.hidden") == ["blueman"], 5, what="an item's name in shell.json")
     finally:
-        rig.ipc("bar", "close")
-        rig.write_config({"bar": first})
-        rig.wait_probe("Config.bar.side + Config.bar.width + Config.bar.entries.join()", first["side"] + str(first["width"]) + ",".join(first["entries"]))
-        rig.move(*REST)
-        rig.settle(1)
+        rig.write_config({"bar": {"tray": {"hidden": first["tray"]["hidden"]}}})
+        _bar_back(rig, first)
+
+
+def check_bar_entries_dragged(rig):
+    """While EDIT BAR is up every entry on the bar wears an outline and
+    is dragged along the bar: the clock taken above the status lamps is
+    written before them, a line marking the place on the way; a press
+    without a drag changes nothing and opens no panel; with the page put
+    away the outlines are gone and the entries take their clicks again.
+    Along the top the same, sideways."""
+    pop = "root.panel('popouts', '')"
+    bar = "root.find(null, 'objectName', 'barMenuArea').parent"
+    first = rig.read_config()["bar"]
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    spot = lambda name: _seen(rig, name)
+    try:
+        assert rig.spot("objectName", "barHold-clock") is None, "outlines with no page up"
+        for side in ("left", "top"):
+            rig.write_config({"bar": {"side": side, "entries": first["entries"]}})
+            rig.wait_probe("Config.bar.side + Config.bar.entries.join()", side + ",".join(first["entries"]))
+            rig.settle(1)
+            _bar_edit(rig)
+            was = rig.probe(bar + ".shown")
+            clock, status = spot("barHold-clock"), spot("barHold-status")
+            # a press and no more: nothing moves, and no panel in the page's place
+            rig.click(*clock)
+            rig.settle(0.4)
+            assert rig.probe(pop + ".current") == "barmenu", "a click on an entry took the page away"
+            assert rig.probe(bar + ".shown") == was
+            # the clock to just before the status lamps
+            length = rig.probe("(r => [r.width, r.height])(root.find(null, 'objectName', 'barHold-status'))")
+            to = (status[0] - length[0] // 2 + 2, status[1]) if side == "top" else (status[0], status[1] - length[1] // 2 + 2)
+            rig.drag(clock, to)
+            want = [e for e in was if e != "clock"]
+            want.insert(want.index("status"), "clock")
+            rig.wait_for(lambda: rig.probe(bar + ".shown") == want, 5, what="the clock before the lamps, bar %s" % side)
+            # (as written: up a side the core is drawn under the workspaces
+            # it is written before, and stays written so)
+            kept = [e for e in first["entries"] if e != "clock"]
+            kept.insert(kept.index("status"), "clock")
+            rig.wait_for(lambda: _bar_saved(rig, "entries") == kept, 5, what="the order in shell.json, bar %s" % side)
+            rig.settle(0.5)
+            rig.shot("bar-drag-" + side)
+            rig.ipc("bar", "close")
+            rig.wait_probe(pop + ".current", "")
+            rig.wait_probe("BarLayout.editing", "")
+            assert rig.spot("objectName", "barHold-clock") is None, "outlines left on the bar"
+    finally:
+        _bar_back(rig, first)
 
 
 def check_summon_plan(rig):

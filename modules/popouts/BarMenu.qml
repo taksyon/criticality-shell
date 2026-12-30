@@ -18,8 +18,22 @@ Panel {
     // a row was picked: the plate shuts
     signal done
 
-    // the second page is up
+    // the screen whose bar this is the menu of
+    property string screen
+    // the second page is up: the bar on that screen is told, and lets its
+    // entries be dragged (services/BarLayout.qml)
     property bool editing: false
+
+    onEditingChanged: {
+        if (editing)
+            BarLayout.editing = screen;
+        else if (BarLayout.editing === screen)
+            BarLayout.editing = "";
+    }
+    Component.onDestruction: {
+        if (editing && BarLayout.editing === screen)
+            BarLayout.editing = "";
+    }
 
     // the rows: a name for its item, what it says, its glyph, what it does
     // (`stays`: the menu is not done with)
@@ -51,6 +65,7 @@ Panel {
         active: root.editing
         visible: active
         sourceComponent: BarEdit {
+            screen: root.screen
             onMoved: root.done()
         }
     }

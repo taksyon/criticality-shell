@@ -854,6 +854,7 @@ Item {
         id: barMenuComp
 
         BarMenu {
+            screen: root.screen?.name ?? ""
             onDone: root.close()
         }
     }

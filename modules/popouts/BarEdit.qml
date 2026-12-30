@@ -3,21 +3,33 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.SystemTray
 import qs.config
 import qs.services
 import qs.components
 
-// EDIT BAR, the second page of the bar's menu (BarMenu.qml): the bar's
-// size across its edge, the edge it stands on, its two switches, what
-// stands on it and in what order, and the clock's options. Each change
-// shows on the bar at once and is written to shell.json (ShellJson); the
-// settings window's Bar tab has the rest.
+// EDIT BAR, the second page of the bar's menu (BarMenu.qml), in four
+// leaves picked by the chips at its head. BAR: the size across its edge,
+// the edge it stands on, its switches, the workspace cells, the clock and
+// the screens that have a bar. ENTRIES: what stands on it and in what
+// order, for every screen or this one alone. LAMPS: the status lamps.
+// TRAY: the tray items left out. Each change shows on the bar at once and
+// is written to shell.json (services/BarLayout.qml); the settings
+// window's Bar tab has the rest.
 ColumnLayout {
     id: root
 
     // the bar went to another edge: the menu's place on it means nothing
     // there, so the plate shuts
     signal moved
+
+    // the screen whose bar the page came out of
+    property string screen
+    // the leaf up: "bar", "entries", "lamps" or "tray"
+    property string leaf: "bar"
+    // the list this screen's bar shows, as written
+    readonly property var listed: BarLayout.entries(screen)
 
     readonly property bool upright: Config.bar.side !== "top" && Config.bar.side !== "bottom"
     // the size across the edge: `width` up a side, `height` lying
@@ -47,19 +59,12 @@ ColumnLayout {
     // the list as written, less the two names kept from older files
     // ("launcher", "dashboard": Bar.qml), then those that are off
     readonly property var rows: {
-        const on = Config.bar.entries.filter(e => names[e] !== undefined);
+        const on = listed.filter(e => names[e] !== undefined);
         return on.concat(Object.keys(names).filter(e => !on.includes(e)));
     }
 
-    // one key under `bar`, on the bar at once and into the file
     function put(key: string, value: var): void {
-        const path = key.split(".");
-        let at = Config.bar;
-        for (const part of path.slice(0, -1))
-            at = at[part];
-        at[path[path.length - 1]] = value;
-        // (a write that fails is said by ShellJson, in a toast of its own)
-        ShellJson.put("bar." + key, value);
+        BarLayout.put(key, value);
     }
 
     function ask(to: int): void {
@@ -87,18 +92,18 @@ ColumnLayout {
 
     // an entry put on the bar (at the end) or taken off it
     function toggle(name: string): void {
-        const list = Array.from(Config.bar.entries);
+        const list = Array.from(listed);
         const at = list.indexOf(name);
         if (at >= 0)
             list.splice(at, 1);
         else
             list.push(name);
-        put("entries", list);
+        BarLayout.setEntries(screen, list);
     }
     // an entry a place towards the start (-1) or the end (1), past the
     // names the page does not show
     function shift(name: string, by: int): void {
-        const list = Array.from(Config.bar.entries);
+        const list = Array.from(listed);
         const at = list.indexOf(name);
         let to = at + by;
         while (to >= 0 && to < list.length && names[list[to]] === undefined)
@@ -107,7 +112,157 @@ ColumnLayout {
             return;
         list[at] = list[to];
         list[to] = name;
-        put("entries", list);
+        BarLayout.setEntries(screen, list);
+    }
+
+    // the status lamps (bar.status), as the bar lays them
+    readonly property var lamps: [["alarms", "MASTER ALARM"], ["lockKeys", "LOCK KEYS"], ["audio", "AUDIO"], ["microphone", "MIC MUTE"], ["kbLayout", "KEYBOARD LAYOUT"], ["submap", "SUBMAP"], ["network", "NETWORK"], ["vpn", "VPN"], ["bluetooth", "BLUETOOTH"], ["battery", "BATTERY"], ["notifications", "NOTIFICATIONS"], ["updates", "UPDATES"], ["drives", "DRIVES"], ["lamps", "SCRIPT LAMPS"]]
+
+    // The tray: what is in it now, shown or left out (bar.tray.hidden names
+    // a part of an item's id or title), then the names left out that
+    // nothing in it answers to just now (a program not running).
+    readonly property var hidden: Array.from(Config.bar.tray.hidden).filter(h => h.length > 0)
+    function hides(h: string, item: var): bool {
+        const part = h.toLowerCase();
+        return (item.id ?? "").toLowerCase().includes(part) || (item.title ?? "").toLowerCase().includes(part);
+    }
+    readonly property var tray: {
+        const items = SystemTray.items.values;
+        const out = items.map(i => ({
+                    name: i.id || i.title || "",
+                    text: i.title || i.id || "",
+                    here: true,
+                    on: !hidden.some(h => root.hides(h, i))
+                })).filter(r => r.name !== "");
+        for (const h of hidden)
+            if (!items.some(i => root.hides(h, i)))
+                out.push({
+                    name: h,
+                    text: h + " (not running)",
+                    here: false,
+                    on: false
+                });
+        return out;
+    }
+    // an item left out or put back; a name nothing answers to is dropped
+    function trayToggle(row: var): void {
+        let list = Array.from(Config.bar.tray.hidden);
+        if (!row.here)
+            list = list.filter(h => h !== row.name);
+        else if (row.on)
+            list.push(row.name.toLowerCase());
+        else {
+            const item = SystemTray.items.values.find(i => (i.id || i.title || "") === row.name);
+            list = list.filter(h => h.length > 0 && !(item && hides(h, item)));
+        }
+        put("tray.hidden", list);
+    }
+
+    // the screens there are, and whether each has a bar
+    readonly property var screens: Quickshell.screens.map(s => s.name)
+    function barred(name: string): bool {
+        return !Config.bar.excludedScreens.includes(name);
+    }
+    // (never the last bar there is: the menu to bring one back is on it)
+    function mayUnbar(name: string): bool {
+        return screens.some(s => s !== name && barred(s));
+    }
+    function setBarred(name: string, on: bool): void {
+        if (on === barred(name) || (!on && !mayUnbar(name)))
+            return;
+        const list = Array.from(Config.bar.excludedScreens).filter(s => s !== name);
+        if (!on)
+            list.push(name);
+        put("excludedScreens", list);
+    }
+
+    function setCells(to: int): void {
+        put("workspaces.shown", Math.max(1, Math.min(20, to)));
+    }
+
+    // a row of a list of things that are on or off: a lamp, lit while it
+    // is on, and its name; a click on the row flips it
+    component LampRow: Item {
+        id: lampRow
+
+        property bool lit: false
+        property string text
+        default property alias extra: tail.data
+
+        signal picked
+
+        Layout.fillWidth: true
+        implicitHeight: Tokens.s(26)
+
+        Rectangle {
+            anchors.fill: parent
+            color: pick.containsMouse ? Colours.plateRaised : "transparent"
+            border.color: pick.containsMouse ? Colours.edgeStrong : "transparent"
+        }
+        MouseArea {
+            id: pick
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Sounds.play("tick");
+                lampRow.picked();
+            }
+        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Tokens.s(8)
+            anchors.rightMargin: Tokens.s(4)
+            spacing: Tokens.s(8)
+
+            Rectangle {
+                Layout.preferredWidth: Tokens.s(8)
+                Layout.preferredHeight: Tokens.s(8)
+                color: lampRow.lit ? Colours.hazard : Colours.crust
+                border.width: 1
+                border.color: lampRow.lit ? Colours.hazard : Colours.edgeStrong
+            }
+            Txt {
+                Layout.fillWidth: true
+                text: lampRow.text
+                elide: Text.ElideRight
+                color: lampRow.lit ? Colours.text : Colours.engraving
+            }
+            RowLayout {
+                id: tail
+
+                Layout.fillHeight: true
+                spacing: 0
+            }
+        }
+    }
+    // a switch with what it switches written before it
+    component FlagRow: RowLayout {
+        id: flagRow
+
+        property string text
+        property alias checked: flagKey.checked
+        property alias name: flagKey.objectName
+
+        signal flipped(bool on)
+
+        Layout.fillWidth: true
+        spacing: Tokens.s(8)
+
+        Txt {
+            Layout.fillWidth: true
+            text: flagRow.text
+            label: true
+            elide: Text.ElideRight
+            color: Colours.label
+        }
+        KeySwitch {
+            id: flagKey
+
+            colour: Colours.hazard
+            onToggled: c => flagRow.flipped(c)
+        }
     }
 
     objectName: "barEdit-page"
@@ -123,307 +278,454 @@ ColumnLayout {
     // (the page put away within that moment: the size is still taken)
     Component.onDestruction: take()
 
-    // ---- the size ----
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Tokens.s(8)
-
-        Txt {
-            text: root.upright ? "WIDTH" : "HEIGHT"
-            label: true
-            color: Colours.label
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-        Txt {
-            objectName: "barEdit-size"
-            text: root.size + " PX"
-            // amber while the bar has not taken it yet
-            color: root.pending >= 0 ? Colours.hazard : Colours.text
-        }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Tokens.s(6)
-
-        ChipKey {
-            objectName: "barEdit-less"
-            text: "−"
-            onClicked: root.nudge(-1)
-        }
-        RodBar {
-            id: track
-
-            objectName: "barEdit-track"
-            Layout.fillWidth: true
-            // (as long as the row leaves it: its own length is not asked for)
-            implicitWidth: 1
-            implicitHeight: Tokens.s(14)
-            cells: 24
-            marker: true
-            colour: Colours.hazard
-            value: (root.size - root.least) / (root.most - root.least)
-
-            // the bar's own, not RodBar's: it has to know when the hand
-            // lets go
-            MouseArea {
-                id: hand
-
-                property real owed: 0
-
-                function sizeAt(m): int {
-                    const f = Math.max(0, Math.min(1, m.x / track.width));
-                    return Math.round(root.least + f * (root.most - root.least));
-                }
-
-                anchors.fill: parent
-                anchors.topMargin: -Tokens.s(6)
-                anchors.bottomMargin: -Tokens.s(6)
-                cursorShape: Qt.PointingHandCursor
-                onPressed: m => {
-                    takeSoon.stop();
-                    root.ask(sizeAt(m));
-                }
-                onPositionChanged: m => {
-                    if (pressed) {
-                        const was = root.size;
-                        root.ask(sizeAt(m));
-                        if (Math.round(was / 6) !== Math.round(root.size / 6))
-                            Sounds.play("tick");
-                    }
-                }
-                onReleased: root.take()
-                onCanceled: root.take()
-                onWheel: w => {
-                    const n = Scroll.notches(hand, w, false);
-                    if (n !== 0)
-                        root.nudge(n * 2);
-                }
-            }
-        }
-        ChipKey {
-            objectName: "barEdit-more"
-            text: "+"
-            onClicked: root.nudge(1)
-        }
-    }
-
-    // ---- the edge ----
+    // ---- the leaves ----
     RowLayout {
         Layout.fillWidth: true
         spacing: Tokens.s(4)
 
-        Txt {
-            Layout.fillWidth: true
-            text: "SIDE"
-            label: true
-            color: Colours.label
-        }
         Repeater {
-            model: ["left", "top", "bottom", "right"]
+            model: ["bar", "entries", "lamps", "tray"]
 
             ChipKey {
                 required property string modelData
 
-                objectName: "barEdit-side-" + modelData
+                objectName: "barEdit-leaf-" + modelData
+                Layout.fillWidth: true
                 text: modelData.toUpperCase()
-                on: Config.bar.side === modelData
-                word.font.pixelSize: Tokens.font.tiny
-                onClicked: root.setSide(modelData)
+                on: root.leaf === modelData
+                sound: "tab"
+                onClicked: root.leaf = modelData
             }
         }
     }
-
     Divider {
         Layout.fillWidth: true
     }
 
-    // ---- the switches ----
-    Repeater {
-        model: [
-            {
-                key: "persistent",
-                text: "ALWAYS SHOWN"
-            },
-            {
-                key: "clickToOpen",
-                text: "CLICK TO OPEN"
-            }
-        ]
+    // ======== BAR ========
+    ColumnLayout {
+        visible: root.leaf === "bar"
+        Layout.fillWidth: true
+        spacing: root.spacing
 
+        // ---- the size ----
         RowLayout {
-            id: flag
-
-            required property var modelData
-
             Layout.fillWidth: true
             spacing: Tokens.s(8)
 
             Txt {
+                text: root.upright ? "WIDTH" : "HEIGHT"
+                label: true
+                color: Colours.label
+            }
+            Item {
                 Layout.fillWidth: true
-                text: flag.modelData.text
+            }
+            Txt {
+                objectName: "barEdit-size"
+                text: root.size + " PX"
+                // amber while the bar has not taken it yet
+                color: root.pending >= 0 ? Colours.hazard : Colours.text
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(6)
+
+            ChipKey {
+                objectName: "barEdit-less"
+                text: "−"
+                onClicked: root.nudge(-1)
+            }
+            RodBar {
+                id: track
+
+                objectName: "barEdit-track"
+                Layout.fillWidth: true
+                // (as long as the row leaves it: its own length is not asked for)
+                implicitWidth: 1
+                implicitHeight: Tokens.s(14)
+                cells: 24
+                marker: true
+                colour: Colours.hazard
+                value: (root.size - root.least) / (root.most - root.least)
+
+                // the bar's own, not RodBar's: it has to know when the hand
+                // lets go
+                MouseArea {
+                    id: hand
+
+                    property real owed: 0
+
+                    function sizeAt(m): int {
+                        const f = Math.max(0, Math.min(1, m.x / track.width));
+                        return Math.round(root.least + f * (root.most - root.least));
+                    }
+
+                    anchors.fill: parent
+                    anchors.topMargin: -Tokens.s(6)
+                    anchors.bottomMargin: -Tokens.s(6)
+                    cursorShape: Qt.PointingHandCursor
+                    onPressed: m => {
+                        takeSoon.stop();
+                        root.ask(sizeAt(m));
+                    }
+                    onPositionChanged: m => {
+                        if (pressed) {
+                            const was = root.size;
+                            root.ask(sizeAt(m));
+                            if (Math.round(was / 6) !== Math.round(root.size / 6))
+                                Sounds.play("tick");
+                        }
+                    }
+                    onReleased: root.take()
+                    onCanceled: root.take()
+                    onWheel: w => {
+                        const n = Scroll.notches(hand, w, false);
+                        if (n !== 0)
+                            root.nudge(n * 2);
+                    }
+                }
+            }
+            ChipKey {
+                objectName: "barEdit-more"
+                text: "+"
+                onClicked: root.nudge(1)
+            }
+        }
+
+        // ---- the edge ----
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(4)
+
+            Txt {
+                Layout.fillWidth: true
+                text: "SIDE"
+                label: true
+                color: Colours.label
+            }
+            Repeater {
+                model: ["left", "top", "bottom", "right"]
+
+                ChipKey {
+                    required property string modelData
+
+                    objectName: "barEdit-side-" + modelData
+                    text: modelData.toUpperCase()
+                    on: Config.bar.side === modelData
+                    word.font.pixelSize: Tokens.font.tiny
+                    onClicked: root.setSide(modelData)
+                }
+            }
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
+        // ---- the switches ----
+        FlagRow {
+            name: "barEdit-persistent"
+            text: "ALWAYS SHOWN"
+            checked: Config.bar.persistent
+            onFlipped: on => root.put("persistent", on)
+        }
+        FlagRow {
+            name: "barEdit-clickToOpen"
+            text: "CLICK TO OPEN"
+            checked: Config.bar.clickToOpen
+            onFlipped: on => root.put("clickToOpen", on)
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
+        // ---- the workspace cells ----
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(6)
+
+            Txt {
+                Layout.fillWidth: true
+                text: "WORKSPACE CELLS"
                 label: true
                 elide: Text.ElideRight
                 color: Colours.label
             }
-            KeySwitch {
-                objectName: "barEdit-" + flag.modelData.key
-                checked: Config.bar[flag.modelData.key]
-                colour: Colours.hazard
-                onToggled: c => root.put(flag.modelData.key, c)
+            ChipKey {
+                objectName: "barEdit-cells-less"
+                text: "−"
+                onClicked: root.setCells(Config.bar.workspaces.shown - 1)
+            }
+            Txt {
+                objectName: "barEdit-cells"
+                Layout.minimumWidth: Tokens.s(20)
+                horizontalAlignment: Text.AlignHCenter
+                text: Config.bar.workspaces.shown
+                color: Colours.text
+            }
+            ChipKey {
+                objectName: "barEdit-cells-more"
+                text: "+"
+                onClicked: root.setCells(Config.bar.workspaces.shown + 1)
+            }
+        }
+        FlagRow {
+            name: "barEdit-showEmpty"
+            text: "EMPTY CELLS"
+            checked: Config.bar.workspaces.showEmpty
+            onFlipped: on => root.put("workspaces.showEmpty", on)
+        }
+
+        Divider {
+            Layout.fillWidth: true
+        }
+
+        // ---- the clock ----
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(4)
+
+            Txt {
+                Layout.fillWidth: true
+                text: "CLOCK"
+                label: true
+                color: Colours.label
+            }
+            Repeater {
+                model: [
+                    {
+                        key: "twentyFourHour",
+                        text: "24 H"
+                    },
+                    {
+                        key: "showSeconds",
+                        text: "SECONDS"
+                    },
+                    {
+                        key: "showDate",
+                        text: "DATE"
+                    }
+                ]
+
+                ChipKey {
+                    required property var modelData
+
+                    objectName: "barEdit-clock-" + modelData.key
+                    text: modelData.text
+                    on: Config.bar.clock[modelData.key]
+                    word.font.pixelSize: Tokens.font.tiny
+                    onClicked: root.put("clock." + modelData.key, !Config.bar.clock[modelData.key])
+                }
+            }
+        }
+
+        // ---- the screens with a bar (where there is more than one) ----
+        Divider {
+            visible: root.screens.length > 1
+            Layout.fillWidth: true
+        }
+        Txt {
+            visible: root.screens.length > 1
+            text: "A BAR ON"
+            label: true
+            color: Colours.label
+        }
+        Flow {
+            visible: root.screens.length > 1
+            Layout.fillWidth: true
+            spacing: Tokens.s(4)
+
+            Repeater {
+                model: root.screens
+
+                ChipKey {
+                    required property string modelData
+
+                    objectName: "barEdit-screen-" + modelData
+                    text: modelData
+                    on: root.barred(modelData)
+                    word.font.pixelSize: Tokens.font.tiny
+                    onClicked: root.setBarred(modelData, !root.barred(modelData))
+                }
             }
         }
     }
 
-    Divider {
-        Layout.fillWidth: true
-    }
-
-    // ---- what stands on it ----
-    Txt {
-        text: root.upright ? "ENTRIES, TOP TO BOTTOM" : "ENTRIES, LEFT TO RIGHT"
-        label: true
-        color: Colours.engraving
-        font.pixelSize: Tokens.font.tiny
-    }
+    // ======== ENTRIES ========
     ColumnLayout {
+        visible: root.leaf === "entries"
         Layout.fillWidth: true
-        spacing: 1
+        spacing: root.spacing
 
-        Repeater {
-            model: root.rows
+        FlagRow {
+            name: "barEdit-own"
+            visible: root.screen !== ""
+            text: "OWN LIST"
+            checked: BarLayout.own(root.screen)
+            onFlipped: on => BarLayout.setOwn(root.screen, on)
+        }
 
-            Item {
-                id: entry
+        // ---- what stands on it ----
+        Txt {
+            text: root.upright ? "ENTRIES, TOP TO BOTTOM" : "ENTRIES, LEFT TO RIGHT"
+            label: true
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 1
 
-                required property string modelData
-                required property int index
-                readonly property bool on: Config.bar.entries.includes(modelData)
-                readonly property int count: root.rows.filter(e => Config.bar.entries.includes(e)).length
+            Repeater {
+                model: root.rows
 
-                objectName: "barEdit-entry-" + modelData
-                Layout.fillWidth: true
-                implicitHeight: Tokens.s(26)
+                Item {
+                    id: entry
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: pick.containsMouse ? Colours.plateRaised : "transparent"
-                    border.color: pick.containsMouse ? Colours.edgeStrong : "transparent"
-                }
-                MouseArea {
-                    id: pick
+                    required property string modelData
+                    required property int index
+                    readonly property bool on: root.listed.includes(modelData)
+                    readonly property int count: root.rows.filter(e => root.listed.includes(e)).length
 
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        Sounds.play("tick");
-                        root.toggle(entry.modelData);
-                    }
-                }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Tokens.s(8)
-                    anchors.rightMargin: Tokens.s(4)
-                    spacing: Tokens.s(8)
+                    objectName: "barEdit-entry-" + modelData
+                    Layout.fillWidth: true
+                    implicitHeight: Tokens.s(26)
 
-                    // a lamp: lit while the entry is on the bar
                     Rectangle {
-                        Layout.preferredWidth: Tokens.s(8)
-                        Layout.preferredHeight: Tokens.s(8)
-                        color: entry.on ? Colours.hazard : Colours.crust
-                        border.width: 1
-                        border.color: entry.on ? Colours.hazard : Colours.edgeStrong
+                        anchors.fill: parent
+                        color: pick.containsMouse ? Colours.plateRaised : "transparent"
+                        border.color: pick.containsMouse ? Colours.edgeStrong : "transparent"
                     }
-                    Txt {
-                        Layout.fillWidth: true
-                        text: root.names[entry.modelData]
-                        elide: Text.ElideRight
-                        color: entry.on ? Colours.text : Colours.engraving
+                    MouseArea {
+                        id: pick
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Sounds.play("tick");
+                            root.toggle(entry.modelData);
+                        }
                     }
-                    Repeater {
-                        model: [-1, 1]
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Tokens.s(8)
+                        anchors.rightMargin: Tokens.s(4)
+                        spacing: Tokens.s(8)
 
-                        Item {
-                            id: arrow
+                        // a lamp: lit while the entry is on the bar
+                        Rectangle {
+                            Layout.preferredWidth: Tokens.s(8)
+                            Layout.preferredHeight: Tokens.s(8)
+                            color: entry.on ? Colours.hazard : Colours.crust
+                            border.width: 1
+                            border.color: entry.on ? Colours.hazard : Colours.edgeStrong
+                        }
+                        Txt {
+                            Layout.fillWidth: true
+                            text: root.names[entry.modelData]
+                            elide: Text.ElideRight
+                            color: entry.on ? Colours.text : Colours.engraving
+                        }
+                        Repeater {
+                            model: [-1, 1]
 
-                            required property int modelData
-                            readonly property bool can: entry.on && (modelData < 0 ? entry.index > 0 : entry.index < entry.count - 1)
+                            Item {
+                                id: arrow
 
-                            objectName: "barEdit-" + (modelData < 0 ? "up-" : "down-") + entry.modelData
-                            visible: entry.on
-                            Layout.preferredWidth: Tokens.s(22)
-                            Layout.fillHeight: true
+                                required property int modelData
+                                readonly property bool can: entry.on && (modelData < 0 ? entry.index > 0 : entry.index < entry.count - 1)
 
-                            Icon {
-                                anchors.centerIn: parent
-                                text: arrow.modelData < 0 ? "keyboard_arrow_up" : "keyboard_arrow_down"
-                                size: 18
-                                color: !arrow.can ? Colours.edgeStrong : step.containsMouse ? Colours.bright : Colours.label
-                            }
-                            MouseArea {
-                                id: step
+                                objectName: "barEdit-" + (modelData < 0 ? "up-" : "down-") + entry.modelData
+                                visible: entry.on
+                                Layout.preferredWidth: Tokens.s(22)
+                                Layout.fillHeight: true
 
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: arrow.can
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Sounds.play("tick");
-                                    root.shift(entry.modelData, arrow.modelData);
+                                Icon {
+                                    anchors.centerIn: parent
+                                    text: arrow.modelData < 0 ? "keyboard_arrow_up" : "keyboard_arrow_down"
+                                    size: 18
+                                    color: !arrow.can ? Colours.edgeStrong : step.containsMouse ? Colours.bright : Colours.label
                                 }
-                            }
-                            SetTip {
-                                want: step.containsMouse && !step.pressed
-                                text: arrow.modelData < 0 ? "A place towards the start of the bar" : "A place towards the end of the bar"
+                                MouseArea {
+                                    id: step
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: arrow.can
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        Sounds.play("tick");
+                                        root.shift(entry.modelData, arrow.modelData);
+                                    }
+                                }
+                                SetTip {
+                                    want: step.containsMouse && !step.pressed
+                                    text: arrow.modelData < 0 ? "A place towards the start of the bar" : "A place towards the end of the bar"
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
-
-    Divider {
-        Layout.fillWidth: true
-    }
-
-    // ---- the clock ----
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Tokens.s(4)
 
         Txt {
             Layout.fillWidth: true
-            text: "CLOCK"
-            label: true
-            color: Colours.label
+            // (as wide as the leaf, on as many lines as that takes)
+            Layout.preferredWidth: 1
+            text: (BarLayout.own(root.screen) ? root.screen + " has a list of its own." : "Every screen shows this list.") + " Drag the entries along the bar itself too, while this page is up."
+            wrapMode: Text.WordWrap
+            color: Colours.engraving
+            font.pixelSize: Tokens.font.tiny
         }
-        Repeater {
-            model: [
-                {
-                    key: "twentyFourHour",
-                    text: "24 H"
-                },
-                {
-                    key: "showSeconds",
-                    text: "SECONDS"
-                },
-                {
-                    key: "showDate",
-                    text: "DATE"
-                }
-            ]
+    }
 
-            ChipKey {
+    // ======== LAMPS ========
+    ColumnLayout {
+        visible: root.leaf === "lamps"
+        Layout.fillWidth: true
+        spacing: 1
+
+        Repeater {
+            model: root.lamps
+
+            LampRow {
                 required property var modelData
 
-                objectName: "barEdit-clock-" + modelData.key
+                objectName: "barEdit-lamp-" + modelData[0]
+                text: modelData[1]
+                lit: Config.bar.status[modelData[0]]
+                onPicked: root.put("status." + modelData[0], !Config.bar.status[modelData[0]])
+            }
+        }
+    }
+
+    // ======== TRAY ========
+    ColumnLayout {
+        visible: root.leaf === "tray"
+        Layout.fillWidth: true
+        spacing: 1
+
+        Txt {
+            visible: root.tray.length === 0
+            text: "NOTHING IN THE TRAY"
+            label: true
+            color: Colours.engraving
+        }
+        Repeater {
+            model: root.tray
+
+            LampRow {
+                required property var modelData
+
+                objectName: "barEdit-tray-" + modelData.name
                 text: modelData.text
-                on: Config.bar.clock[modelData.key]
-                word.font.pixelSize: Tokens.font.tiny
-                onClicked: root.put("clock." + modelData.key, !Config.bar.clock[modelData.key])
+                lit: modelData.on
+                onPicked: root.trayToggle(modelData)
             }
         }
     }

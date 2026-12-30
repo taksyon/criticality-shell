@@ -142,7 +142,10 @@ status lamp (a tray item opens its own menu, and the lamps keep the right
 button for the switches above), opens the bar's menu at the pointer. It
 has two rows. **BAR SETTINGS** opens the settings window on its Bar tab.
 **EDIT BAR** turns the menu to a page for the changes made most often,
-each seen on the bar at once and written to `shell.json`:
+each seen on the bar at once and written to `shell.json`. The chips at its
+head pick one of four leaves.
+
+**BAR**
 
 - **WIDTH** (HEIGHT along the top or bottom): drag the track, turn the
   wheel over it (2 px a step), or press − and + (1 px). The reading turns
@@ -152,10 +155,36 @@ each seen on the bar at once and written to `shell.json`:
 - **SIDE**: the edge the bar stands on. The page shuts as the bar moves.
 - **ALWAYS SHOWN** and **CLICK TO OPEN** (`bar.persistent`,
   `bar.clickToOpen`).
-- **ENTRIES**: everything the bar can hold, in the bar's order. A click on
-  a name takes it off the bar or puts it back (at the end); the arrows
-  move it a place. WATTMETER is the `output` entry, POCKET the `spacer`.
+- **WORKSPACE CELLS**: how many are shown (1 to 20), and **EMPTY CELLS**
+  on or off.
 - **CLOCK**: 24 hours, seconds, the date.
+- **A BAR ON**, with more than one screen: a chip for each, lit where
+  there is a bar (`bar.excludedScreens`). The last bar there is stays:
+  the menu that would bring one back is on it.
+
+**ENTRIES**
+
+- Everything the bar can hold, in the bar's order. A click on a name
+  takes it off the bar or puts it back (at the end); the arrows move it a
+  place. WATTMETER is the `output` entry, POCKET the `spacer`.
+- While the page is up, every entry on the bar itself wears an amber
+  outline: take hold of one and drag it along the bar, a bright line
+  marking where it would stand, and let go. (The entries open no panels
+  meanwhile.) Up a side the core stays under the workspaces wherever it
+  is dropped beside them.
+- **OWN LIST** gives the screen the menu was opened on a list of its own
+  (`bar.screens`), begun as a copy of what it shows; from then on the
+  page and the dragging change that list and the other screens keep
+  theirs. Off again, the screen's list is dropped and it shows
+  everyone's. Only the entries can differ between screens: the bar's
+  side and size are the same on all of them.
+
+**LAMPS**: each status lamp on or off (`bar.status`).
+
+**TRAY**: what is in the tray now, lit where it is shown; a click leaves
+an item out by its id, or puts it back (`bar.tray.hidden`). Names left
+out that nothing in the tray answers to just now are listed as *not
+running*: a click drops the name.
 
 The arrow in the page's header goes back to the two rows. A second right
 click on the bar puts the menu away.

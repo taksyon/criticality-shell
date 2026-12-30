@@ -835,6 +835,13 @@ Singleton {
                 // Outputs that get no bar, by name, such as `"HDMI-A-1"`.
                 // `hyprctl monitors` lists the names.
                 property list<string> excludedScreens: []
+                // A screen's own bar, by output name: `{ "HDMI-A-1": { "entries":
+                // ["workspaces", "spacer", "clock"] } }` gives that screen a
+                // list of its own in place of `entries`; the others keep
+                // `entries`. The bar's size, side and the rest are the same
+                // on every screen. EDIT BAR in the bar's menu writes this
+                // (OWN LIST, on its ENTRIES page).
+                property var screens: ({})
 
                 property JsonObject workspaces: JsonObject {
                     // How many workspace cells show at a time. Past that, the

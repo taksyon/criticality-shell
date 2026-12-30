@@ -10,7 +10,8 @@ import qs.config
 import qs.services
 import qs.components
 
-// The bar. Entries come from Config.bar.entries, top to bottom; "spacer"
+// The bar. Entries come from Config.bar.entries (or the screen's own list,
+// bar.screens: services/BarLayout.qml), top to bottom; "spacer"
 // takes up the slack. Each entry reports hover to the popouts with the name
 // of the panel it opens (or "" for none). Along the top or bottom of the
 // screen (`horizontal`, bar.side) the same entries run left to right, each
@@ -52,8 +53,10 @@ Item {
     // passed over (both were keys once). Up a side the core never stands
     // right over the workspaces but right under them: they are at the
     // corner then, where the wheel turns them (`cornerCells`).
+    // the list as written, for this screen
+    readonly property var listed: BarLayout.entries(screen?.name ?? "")
     readonly property var shown: {
-        const all = Config.bar.entries.filter(e => e !== "dashboard");
+        const all = listed.filter(e => e !== "dashboard");
         const out = all.filter(e => e !== "launcher");
         if (horizontal)
             return out;
@@ -107,7 +110,7 @@ Item {
     // keeps its pocket: ContentWindow cuts one into a spacer with a floor
     // 160 px long between its slants along the bar, and into any 64 px of
     // spacer up a side (the slants made shallower to fit)
-    readonly property real pocketRoom: !Config.bar.entries.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
+    readonly property real pocketRoom: !listed.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
 
     // The pocket as the window cuts it (ContentWindow, Frame), handed in:
     // whether there is one, how far it has closed over for the drawer
@@ -159,7 +162,7 @@ Item {
         font.pixelSize: Tokens.font.small
         font.weight: Font.Bold
     }
-    readonly property bool legendInPocket: Config.bar.entries.includes("spacer") && Config.bar.entries.includes("activeWindow") && (horizontal || (wide && recess >= nameLine.height + Tokens.s(4)))
+    readonly property bool legendInPocket: listed.includes("spacer") && listed.includes("activeWindow") && (horizontal || (wide && recess >= nameLine.height + Tokens.s(4)))
     // how long the legend is, hanging in the pocket along the top or bottom
     readonly property real legendLength: horizontal && legendInPocket ? pocketLegend.item?.anchor?.width ?? 0 : 0
     // and up a side, whether it is drawn there now (a short pocket may
@@ -389,6 +392,140 @@ Item {
             side: root.side
             wide: root.wide
             clicks: root.clicks
+        }
+    }
+
+    // EDIT BAR is up on this screen (the bar's menu, BarEdit.qml): every
+    // entry wears an outline, and one taken hold of is dragged along the
+    // bar to its new place, marked by a line as it goes; let go, the list
+    // is written. Over the entries, so none of them takes the press, nor
+    // opens a panel in the page's place under the pointer.
+    readonly property bool editing: enabled && BarLayout.editing !== "" && BarLayout.editing === (screen?.name ?? "")
+
+    Item {
+        id: hold
+
+        // the entry in hand (its name), and the entry it would stand
+        // before ("" for the end of the bar)
+        property string held: ""
+        property string before: ""
+        property bool moved: false
+
+        // the entries that are drawn, in order: name, start and end along
+        // the bar
+        function spots(): var {
+            const out = [];
+            for (let i = 0; i < entries.count; i++) {
+                const e = entries.itemAt(i);
+                if (e?.fitted)
+                    out.push({
+                        name: e.modelData,
+                        from: root.horizontal ? e.x : e.y,
+                        to: root.horizontal ? e.x + e.width : e.y + e.height
+                    });
+            }
+            return out;
+        }
+        function at(along: real): string {
+            return spots().find(s => along >= s.from && along <= s.to)?.name ?? "";
+        }
+        function aim(along: real): void {
+            const rest = spots().filter(s => s.name !== held);
+            const next = rest.find(s => along < (s.from + s.to) / 2)?.name ?? "";
+            if (next !== before) {
+                before = next;
+                Sounds.play("tick");
+            }
+            moved = true;
+        }
+        // where the line stands, along the bar: in the gap before `before`
+        readonly property real mark: {
+            if (held === "")
+                return 0;
+            const all = spots();
+            const rest = all.filter(s => s.name !== held);
+            const half = grid.spacing / 2;
+            if (rest.length === 0)
+                return 0;
+            if (before === "")
+                return rest[rest.length - 1].to + half;
+            return rest.find(s => s.name === before).from - half;
+        }
+        function drop(): void {
+            const name = held;
+            held = "";
+            if (!moved || name === "")
+                return;
+            // what is drawn, with the one in hand at its new place
+            const order = root.shown.filter(e => e !== name);
+            const to = before === "" ? -1 : order.indexOf(before);
+            // (the end of the drawn ones: after the last of them, before
+            // any that is not drawn just now)
+            const last = spots().filter(s => s.name !== name).pop()?.name ?? "";
+            order.splice(to >= 0 ? to : order.indexOf(last) + 1, 0, name);
+            if (order.join() === root.shown.join())
+                return;
+            // Up a side the core is drawn under the workspaces it is
+            // written before (`shown`): written back as it was, unless one
+            // of the two was the one moved.
+            const core = order.indexOf("logo");
+            if (!root.horizontal && name !== "logo" && name !== "workspaces" && core > 0 && order[core - 1] === "workspaces" && root.listed.indexOf("logo") < root.listed.indexOf("workspaces"))
+                order.splice(core - 1, 2, "logo", "workspaces");
+            Sounds.play("key-down", 0.7);
+            BarLayout.setEntries(root.screen?.name ?? "", order);
+        }
+
+        anchors.fill: grid
+        visible: root.editing
+        z: 5
+
+        Repeater {
+            model: root.editing ? root.shown : []
+
+            Rectangle {
+                id: ring
+
+                required property string modelData
+                required property int index
+                // (looked up again as the entries are made)
+                readonly property Item of: entries.count > index ? entries.itemAt(index) : null
+
+                objectName: "barHold-" + modelData
+                visible: !!of?.fitted
+                x: (of?.x ?? 0) - Tokens.s(2)
+                y: (of?.y ?? 0) - Tokens.s(2)
+                width: (of?.width ?? 0) + Tokens.s(4)
+                height: (of?.height ?? 0) + Tokens.s(4)
+                color: hold.held === modelData ? Colours.alpha(Colours.hazard, 0.18) : "transparent"
+                border.width: 1
+                border.color: hold.held === modelData ? Colours.hazard : Colours.alpha(Colours.hazard, 0.45)
+            }
+        }
+        Rectangle {
+            objectName: "barHoldMark"
+            visible: hold.held !== "" && hold.moved
+            color: Colours.bright
+            x: root.horizontal ? Math.round(hold.mark) - 1 : 0
+            y: root.horizontal ? 0 : Math.round(hold.mark) - 1
+            width: root.horizontal ? 2 : parent.width
+            height: root.horizontal ? parent.height : 2
+        }
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.editing
+            acceptedButtons: Qt.LeftButton
+            cursorShape: hold.held !== "" ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: m => {
+                hold.moved = false;
+                hold.before = "";
+                hold.held = hold.at(root.horizontal ? m.x : m.y);
+            }
+            onPositionChanged: m => {
+                if (pressed && hold.held !== "")
+                    hold.aim(root.horizontal ? m.x : m.y);
+            }
+            onReleased: hold.drop()
+            onCanceled: hold.held = ""
         }
     }
 

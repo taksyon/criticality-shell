@@ -221,6 +221,7 @@ The bar down the left (or right) side of the screen.
 | `clickToOpen` | `false` | `true`: the entries open their panels on a click only, never on hover, as on a wide bar. A lamp's own click (mute, the radio, the event log) moves to the middle or right button. |
 | `entries` | `["logo", "workspaces", "activeWindow", "spacer", "tray", "status", "clock", "power"]` | What the bar shows, from top to bottom. Leave an entry out to remove it. Up a side, `"logo"` right before `"workspaces"` stands right after it. See the table after this one. |
 | `excludedScreens` | `[]` | Outputs that get no bar, by name, such as `"HDMI-A-1"`. `hyprctl monitors` lists the names. |
+| `screens` | `{}` | A screen's own bar, by output name: `{ "HDMI-A-1": { "entries": ["workspaces", "spacer", "clock"] } }` gives that screen a list of its own in place of `entries`; the others keep `entries`. The bar's size, side and the rest are the same on every screen. EDIT BAR in the bar's menu writes this (OWN LIST, on its ENTRIES page). |
 
 <!-- /keys -->
 

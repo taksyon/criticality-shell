@@ -409,6 +409,11 @@ QtObject {
                                 ls("bar.excludedScreens", "Screens without a bar", "Outputs that get no bar, by name (DP-3, eDP-1).", {
                                     ordered: false,
                                     hint: "output name"
+                                }),
+                                f("map", "bar.screens", "A screen's own entries", "A screen's own list in place of Entries, by output name, as JSON: { \"entries\": [\"workspaces\", \"spacer\", \"clock\"] }. EDIT BAR in the bar's right-click menu writes it.", {
+                                    keyLabel: "Output name",
+                                    valueLabel: "Its bar (JSON)",
+                                    json: true
                                 })
                             ]
                         },
