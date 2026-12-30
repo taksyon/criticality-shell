@@ -63,6 +63,7 @@
   ddcutil,
   systemd,
   libinput,
+  openssh,
   alsa-lib,
   runtimeShell,
 }:
@@ -264,6 +265,14 @@ stdenv.mkDerivation (finalAttrs: {
           gnugrep
         ]
       }
+
+    # the assistant of a shell on another machine, in a terminal
+    # (services/assistant-remote.py); over ssh, this is also its far end.
+    # The session's own ssh comes first
+    makeWrapper ${python3.withPackages (ps: [ ps.prompt-toolkit ])}/bin/python3 $out/bin/crit-remote \
+      --add-flags $out/share/criticality-shell/services/assistant-remote.py \
+      --set-default CRITICALITY_COMMAND $out/bin/crit-shell \
+      --suffix PATH : ${lib.makeBinPath [ openssh ]}
 
     # the screen-share portal's picker for recording one window
     # (hypr/share-picker.sh): xdg-desktop-portal-hyprland's

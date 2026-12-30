@@ -9,6 +9,7 @@ SYNOPSIS
     crit-shell soundtrim <file>
     crit-shell app <name> [arguments...]
     crit-shell-restart [command...]
+    crit-remote [--host <host>] [--tabs | <tab>]
     crit-shell help | --help | -h
 
 DESCRIPTION
@@ -60,6 +61,19 @@ APPS IN A PROCESS OF THEIR OWN
         to end one). The text editor is one, with editor.ownProcess on
         ("crit-shell app editor log" is its log), and only the shell can
         start it: by hand it says so and ends.
+
+THE ASSISTANT OF ANOTHER MACHINE
+    crit-remote [--host <host>] [<tab>]
+        The assistant of the shell running on another machine, in this
+        terminal, over ssh: what is said on the tab as it comes, what
+        you type sent to it, and leave given or refused (/yes, /no,
+        /always; /help lists the rest). The host is as ssh knows it, and
+        assistant.remoteHost in shell.json when none is given; the tab
+        is a key as "assistant tabs" lists them, and the one that wants
+        you when none is given. Both machines need this command.
+
+    crit-remote [--host <host>] --tabs
+        The tabs open there, and what each is doing.
 
 THE STAND-INS
     crit-shell standins
@@ -190,6 +204,18 @@ COMMANDS
                                 folder when a code tab's is gone
     assistant askTab <key> <text>
                                 the same, to the tab of that key
+    assistant askFile <key> <path>
+                                the same with the words in a text file,
+                                and nothing brought out on the screen
+    assistant follow <key> <from> <open>
+                                a tab as crit-remote reads it, in JSON:
+                                its rows from that number on, how the
+                                calls of the rows in open ("12,15" or
+                                "") stand, and the leave being asked
+    assistant answer <key> <id> <how>
+                                your answer to the leave asked there, by
+                                the id follow gives it: allow, always or
+                                refuse; says allowed, refused or why not
     assistant attach <path>     a file to go with the next message
                                 (attachCode: on the Claude Code tab)
     assistant dictate           start dictating; again to stop and have

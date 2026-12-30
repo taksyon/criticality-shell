@@ -1637,6 +1637,12 @@ Singleton {
                 // See [a turn outlives the
                 // shell](manual.md#a-turn-outlives-the-shell).
                 property bool detached: true // services/assistant-host.py
+                // The machine `crit-remote` goes to when it is not told one: a host
+                // as `ssh` knows it (a name in `~/.ssh/config`, `user@host`), with
+                // this shell running on it. Its assistant is then had in a terminal
+                // here: read, written to, and given leave. Empty: it asks to be told.
+                // See [from another machine](manual.md#from-another-machine).
+                property string remoteHost: "" // services/assistant-remote.py
                 // The command that writes out what was dictated: the recording
                 // (a 16 kHz WAV file) is added to the end, and what it prints
                 // is typed in. `~` is the home directory. The default is

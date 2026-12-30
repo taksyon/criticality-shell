@@ -688,6 +688,21 @@ Singleton {
             root.assistantWanted(key);
             return root.askedOf(Assistant.channel(key), text);
         }
+        // the same with the words in a text file, and nothing brought out
+        // on the screen
+        function askFile(key: string, path: string): string {
+            return Assistant.askFile(key, path);
+        }
+        // a tab as `crit-remote` reads it, in JSON (Assistant.follow): its
+        // rows from number `from` on, how the calls of the rows `open` stand
+        function follow(key: string, from: int, open: string): string {
+            return Assistant.follow(key, from, open);
+        }
+        // answer the leave asked on a tab, by the id `follow` gives it:
+        // allow, always or refuse; says allowed, refused, or why not
+        function answer(key: string, id: string, how: string): string {
+            return Assistant.answerLeave(key, id, how);
+        }
         // who answers on the tab of that key: claude, codex or local (an
         // open model). Another than the one on it begins a new
         // conversation there, the one on it put away: set, busy, or no

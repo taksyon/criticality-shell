@@ -318,6 +318,7 @@
         "notify": true,
         "focus": false,
         "detached": true,
+        "remoteHost": "",
         "dictation": [
             "whisper-cli",
             "-nt",

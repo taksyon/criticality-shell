@@ -38,6 +38,8 @@ optdepends=(
   'dconf: light or dark, theme and icons of GTK programs, with their colours following the scheme'
   'otf-stix: STIX Two Math for the graphing calculator (AUR)'
   'python-pillow: colour schemes drawn from the wallpaper'
+  'python-prompt_toolkit: crit-remote, the assistant of another machine in a terminal'
+  'openssh: crit-remote'
   'cliphist: clipboard history in the tool rack'
   'hyprpicker: the colour pick'
   'tesseract: the text grab (with tesseract-data-eng or your languages)'
@@ -124,6 +126,13 @@ EOF
 exec /bin/sh $share/hypr/restart.sh "\$@"
 EOF
   chmod 755 "$pkgdir/usr/bin/crit-shell-restart"
+
+  # the assistant of a shell on another machine, in a terminal
+  cat > "$pkgdir/usr/bin/crit-remote" <<EOF
+#!/bin/sh
+exec /usr/bin/python3 $share/services/assistant-remote.py "\$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/crit-remote"
 
   # the screen-share portal's picker, for recording one window and for the
   # shell's own plate (recording.sharePicker): set it as

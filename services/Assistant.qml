@@ -851,6 +851,129 @@ Singleton {
         return channels.filter(c => c.opened).map(c => c.key + "  " + c.title + "  " + c.doing + (c.tools ? "  " + tilde(c.directory) : "") + (c.engine === "claude" ? "" : "  " + c.engine)).join("\n");
     }
 
+    // What one who follows a tab from outside the shell reads, over and
+    // over (`crit-remote`, services/assistant-remote.py), as JSON:
+    //   tabs     the tabs open: [{key, title, doing, dir, engine}]
+    //   wanted   the tab that wants you ("": none); last, the one shown last
+    //   key      the tab this is about ("": no such tab, and nothing below)
+    //   began    which conversation: rows are numbered within it
+    //   end      the number of the row after the last one there is to read
+    //   rows     those from `from` on, a few dozen at most (ask again from
+    //            the last one's number and one): {n, role, body, tag,
+    //            outcome, why}, and `cut`, how long the body was, where
+    //            only its beginning is here
+    //   outcomes how the tool calls of the rows in `open` ("12,15") stand
+    //   status, queued  the status line; messages not taken up yet
+    //   ask      the leave being asked, whole: {id, tool, summary, why,
+    //            input}, or null
+    // A reply still being written is not among the rows until it is whole.
+    function follow(key: string, from: int, open: string): string {
+        const out = {
+            tabs: channels.filter(c => c.opened).map(c => ({
+                        key: c.key,
+                        title: c.title,
+                        doing: c.doing,
+                        dir: c.tools ? tilde(c.directory) : "",
+                        engine: c.engine
+                    })),
+            wanted: wanted,
+            last: lastTab,
+            key: openTabs.includes(key) ? key : ""
+        };
+        if (out.key === "")
+            return JSON.stringify(out);
+        const c = channel(key);
+        // (while a journal is read again the rows are taken off and put back)
+        const end = c.replaying ? 0 : c.live >= 0 ? Math.min(c.live, c.log.count) : c.log.count;
+        const rows = [];
+        let room = 60000;
+        for (let i = Math.max(0, from - c.origin); i < end && rows.length < 40 && room > 0; i++) {
+            const r = c.log.get(i);
+            const row = {
+                n: c.origin + i,
+                role: r.role,
+                body: r.body.slice(0, 20000),
+                tag: r.tag,
+                outcome: r.outcome,
+                why: r.why
+            };
+            if (r.body.length > row.body.length)
+                row.cut = r.body.length;
+            room -= row.body.length;
+            rows.push(row);
+        }
+        const outcomes = {};
+        for (const n of open.split(",")) {
+            const i = Number(n) - c.origin;
+            if (n !== "" && i >= 0 && i < end)
+                outcomes[n] = c.log.get(i).outcome;
+        }
+        return JSON.stringify(Object.assign(out, {
+            began: c.began,
+            replaying: c.replaying,
+            end: c.origin + end,
+            rows: rows,
+            outcomes: outcomes,
+            status: c.status,
+            queued: c.queue.length + c.later.length,
+            ask: c.ask ? {
+                id: c.ask.id,
+                tool: c.ask.tool,
+                summary: c.ask.summary,
+                why: c.ask.why,
+                input: c.ask.input
+            } : null
+        }));
+    }
+
+    // The leave asked on a tab answered from outside the shell: `how` is
+    // allow, always (this tool from now on, in this conversation) or
+    // refuse. By the id of what was asked, so that an answer on its way
+    // while another thing comes to be asked is not taken for that one's.
+    function answerLeave(key: string, id: string, how: string): string {
+        if (!openTabs.includes(key))
+            return "no such tab: " + key;
+        if (!["allow", "always", "refuse"].includes(how))
+            return "no such answer: " + how + " (allow always refuse)";
+        const c = channel(key);
+        if (!c.ask)
+            return "nothing is asked there now";
+        if (c.ask.id !== id)
+            return "something else is asked there now";
+        c.respond(how !== "refuse", how === "always");
+        return how === "refuse" ? "refused" : "allowed";
+    }
+
+    // What the file at `path` says, put to a tab as a message (a file and
+    // not an argument: Quickshell's command line splits one with brackets
+    // and loses a long one now and then). Nothing on the screen moves, and
+    // what is attached on the tab stays for the message it is for.
+    function askFile(key: string, path: string): string {
+        if (!openTabs.includes(key))
+            return "no such tab: " + key;
+        const file = messageReader.createObject(root, {
+            path: path
+        });
+        const said = file.text();
+        file.destroy();
+        if (said.trim() === "")
+            return "nothing to send: " + path + " is empty or not there";
+        const c = channel(key);
+        if (c.receive(said))
+            return "sent";
+        const lost = c.goneFolder();
+        return lost !== "" ? "no folder: " + lost + " is not there" : "busy";
+    }
+
+    Component {
+        id: messageReader
+
+        FileView {
+            blockLoading: true
+            printErrors: false
+        }
+    }
+
     // there, and a folder
     function isFolder(path: string): bool {
         return path !== "" && CodeFiles.probe(path).dir === true;
@@ -1698,7 +1821,16 @@ Singleton {
         //   ref    a tool use's id
         // (a Transcript, C++: a ListModel's calls, and a change to one
         // field of one row tells the view only that)
-        readonly property Transcript log: Transcript {}
+        readonly property Transcript log: Transcript {
+            onCountChanged: {
+                if (count === 0)
+                    ch.began = Date.now();
+            }
+        }
+        // when the log was last empty, epoch ms: another conversation (or
+        // another shell) has another, so one who follows it from outside
+        // (root.follow) knows the row numbers they have are of no use
+        property real began: Date.now()
         property string session: ""
         // where the session was made: it can only be resumed from there
         property string sessionDir: ""

@@ -218,7 +218,8 @@ flicker of bad signal before they lock on.
   keeps itself: a terminal's, or the other laptop's through a synced
   `~/.claude`, opened with what was said and carried on in their folder;
   a tab carried on elsewhere is filled in with what was said there. Its turns carry on through a
-  restart of the shell. The header reads how much of the plan's week
+  restart of the shell. `crit-remote` has the assistant of another machine
+  in a terminal, over ssh: read it, write to it, give it leave. The header reads how much of the plan's week
   (and five hours) is used, coloured by whether it will last at your pace.
   ([manual](docs/manual.md#assistant))
 - **Level gauges**: volume and brightness (a backlight, or a desktop's monitors over DDC/CI) as rod tracks.

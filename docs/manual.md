@@ -4903,6 +4903,48 @@ plate and about two thirds of the way across the rest of the screen;
 The bench goes back in with the plate, and a click on the plate gives the
 keys back to the box to type in.
 
+### From another machine
+
+`crit-remote` is the assistant of the shell on another machine, in a
+terminal here, over ssh. Name the machine once, as `ssh` knows it:
+
+```json
+{ "assistant": { "remoteHost": "desktop" } }
+```
+
+```sh
+crit-remote                   # the tab there that wants you, or the one shown last
+crit-remote codeb             # that tab
+crit-remote --tabs            # the tabs open there and what each is doing
+crit-remote --host laptop     # another machine than the setting's
+```
+
+The last few rows of the conversation come first, then the rest as it is
+said: a reply once it is whole, a tool's call as a line, and a word more if
+it fails. What you type is sent to the tab, and while a turn is under way
+Claude takes it up at its next step, as on the plate; Alt+Enter makes a new
+line. The line at the bottom says which tab it is and what it is doing, and
+which others want you. The screen over there stays as it is: no plate comes
+out.
+
+When leave is asked, all that it is asked for is shown (a long part cut
+after 24 lines, with a word on how much more there is; `/ask` shows it
+whole). `/yes` and `/no` answer it, `/always` gives leave for that tool from
+then on in that conversation. An answer goes to what you were shown: if that
+was answered over there meanwhile and something else is being asked, nothing
+is given and it says so.
+
+`/tabs` lists the tabs, `/tab codeb` goes to one, `/help` has the list,
+`/quit` or Ctrl+D leaves; whatever runs there carries on. Any other word
+with a slash is a command for Claude.
+
+Both machines need this version of the shell, running (after a rebuild,
+`crit-shell-restart` there; a turn outlives it), and ssh has to let you in
+from here. If your key has a passphrase it is asked for first. Whoever can
+log in there as you can answer for you: the calls it uses, `assistant
+follow`, `askFile` and `answer`, are open to every program of yours, as the
+rest of the shell's IPC is.
+
 ### In a window of its own
 
 The assistant also stands in a window, for a conversation you want beside
@@ -8263,6 +8305,7 @@ crit-shell ipc call emoji toggle        # the emoji picker
 crit-shell ipc call calc toggle         # the calculator; or open, close
 crit-shell ipc call assistant toggle    # the assistant (Claude); or open, close, chat, code, ask "…", askCode "…", attach FILE, attachCode FILE, dictate
 crit-shell ipc call assistant tabs      # the tabs open; or newTab, tab KEY, askTab KEY "…", folder KEY PATH, rename KEY NAME, engine KEY claude|codex|local, closeTab KEY
+crit-shell ipc call assistant askFile KEY PATH   # a message out of a text file, the plate left where it is; follow KEY FROM OPEN and answer KEY ID allow|always|refuse are what crit-remote uses
 crit-shell ipc call assistant jobs      # the claudes kept running apart from the shell; stopJob TAB|NAME|all ends one
 crit-shell ipc call assistant-window toggle   # the assistant in a window of its own; or open, close, chat, code
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
