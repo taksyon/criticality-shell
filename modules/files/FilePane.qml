@@ -27,7 +27,8 @@ import qs.modules.settings
 //
 // Pointer: a click picks (Ctrl toggles, Shift takes the range), a double
 // click opens, the right button opens the menu, a drag carries what is
-// picked to the other pane or a place. A finger scrolls; a tap moves the
+// picked into a folder of either pane (moved, or copied with Ctrl), to the
+// other pane or to a place (copied, or moved with Shift). A finger scrolls; a tap moves the
 // cursor (and picks, once anything is picked), a double tap opens, a long
 // press picks the row and opens the menu. Two fingers across the touchpad go
 // back and forward (SwipeNav.qml).
@@ -107,6 +108,8 @@ Item {
             roomy: 40
         })[Config.files.rows] ?? 30)
     readonly property Item view: grid ? gridView : listView
+    // contentY with the last of it on show
+    readonly property real scrollEnd: view.originY + Math.max(0, view.contentHeight - view.height)
     readonly property alias model: dir
     readonly property alias stackItem: stack
     readonly property alias hits: hits
@@ -599,6 +602,29 @@ Item {
             pane.ticket = 0;
             pane.searching = false;
         }
+        // a result that was moved (or whose move was undone) is shown where
+        // it is now: nothing watches the folders of what was found
+        function onFinished(id: int, kind: string, words: string, cmd: var, code: int, failures: var, result: var): void {
+            if (!pane.finding || !["move", "unmove"].includes(kind))
+                return;
+            const from = result.from ?? [], to = result.to ?? [];
+            for (let i = 0; i < found.count; i++) {
+                const p = found.get(i).path;
+                const k = from.findIndex(f => p === f || p.startsWith(f + "/"));
+                if (k < 0)
+                    continue;
+                const now = to[k] + p.slice(from[k].length);
+                if (pane.currentPath === p)
+                    pane.currentPath = now;
+                found.set(i, {
+                    path: now,
+                    name: Files.base(now),
+                    raw: Files.base(now),
+                    origin: Files.dirOf(now)
+                });
+            }
+            pane.settle();
+        }
     }
     Connections {
         target: Files
@@ -1054,7 +1080,14 @@ Item {
         // not in makes it the active one as it is clicked, and a binding
         // here would take the keys off the field again. Whoever makes a
         // pane active says where in it the keys go: focusView().)
-        Keys.onPressed: event => pane.keys(event)
+        Keys.onPressed: event => {
+            mouseDrag.hear(event.key, true);
+            pane.keys(event);
+        }
+        Keys.onReleased: event => {
+            mouseDrag.hear(event.key, false);
+            event.accepted = false;
+        }
         onActiveFocusChanged: if (activeFocus)
             pane.activated()
 
@@ -1101,6 +1134,8 @@ Item {
                 required property var deleted
                 required property bool odd
                 readonly property bool isChosen: pane.chosen[path] === true
+                // what is dragged would go into it
+                readonly property bool isAimed: drops.into === path
                 // (or on its way to the trash)
                 readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path) || Files.leaving[path] !== undefined
 
@@ -1118,14 +1153,14 @@ Item {
                 }
                 Rectangle {
                     anchors.fill: parent
-                    color: row.isChosen ? Colours.alpha(Colours.coolant, 0.18) : rowHover.hovered ? Colours.surface1 : row.index % 2 ? Colours.alpha(Colours.surface0, 0.5) : "transparent"
+                    color: row.isAimed ? Colours.alpha(Colours.coolant, 0.3) : row.isChosen ? Colours.alpha(Colours.coolant, 0.18) : rowHover.hovered ? Colours.surface1 : row.index % 2 ? Colours.alpha(Colours.surface0, 0.5) : "transparent"
                 }
                 Rectangle {
-                    visible: row.index === pane.current && pane.active
+                    visible: row.isAimed || (row.index === pane.current && pane.active)
                     anchors.fill: parent
                     color: "transparent"
                     border.color: Colours.coolant
-                    border.width: 1
+                    border.width: row.isAimed ? 2 : 1
                 }
                 Glyph {
                     x: Tokens.t(8)
@@ -1226,6 +1261,7 @@ Item {
                 required property bool hidden
                 required property bool special
                 readonly property bool isChosen: pane.chosen[path] === true
+                readonly property bool isAimed: drops.into === path
                 readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path) || Files.leaving[path] !== undefined
 
                 width: GridView.view.cellWidth
@@ -1244,8 +1280,8 @@ Item {
                     anchors.margins: Tokens.t(3)
                     tl: Tokens.t(5)
                     br: Tokens.t(5)
-                    color: cell.isChosen ? Colours.alpha(Colours.coolant, 0.18) : cellHover.hovered ? Colours.surface1 : "transparent"
-                    borderColor: cell.index === pane.current && pane.active ? Colours.coolant : "transparent"
+                    color: cell.isAimed ? Colours.alpha(Colours.coolant, 0.3) : cell.isChosen ? Colours.alpha(Colours.coolant, 0.18) : cellHover.hovered ? Colours.surface1 : "transparent"
+                    borderColor: cell.isAimed || (cell.index === pane.current && pane.active) ? Colours.coolant : "transparent"
                 }
                 Glyph {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -1393,6 +1429,15 @@ Item {
             enabled: !pane.picker
             target: null
             dragThreshold: Tokens.t(8)
+            // Shift and Ctrl as they are held now: said by each movement, and
+            // by the keys themselves with the pointer still. (By the time it
+            // ends, the centroid has forgotten them.)
+            property int mods: 0
+            function hear(key: int, down: bool): void {
+                const m = key === Qt.Key_Shift ? Qt.ShiftModifier : key === Qt.Key_Control ? Qt.ControlModifier : 0;
+                if (active && m)
+                    mods = down ? mods | m : mods & ~m;
+            }
             onActiveChanged: {
                 mouseTap.lastPath = "";
                 if (active) {
@@ -1402,13 +1447,16 @@ Item {
                     ghost.place(centroid.position);
                     pane.dragOn = true;
                 } else if (pane.dragOn) {
-                    ghost.move = (centroid.modifiers & Qt.ShiftModifier) !== 0;
                     ghost.Drag.drop();
                     pane.dragOn = false;
                 }
             }
-            onCentroidChanged: if (pane.dragOn)
-                ghost.place(centroid.position)
+            onCentroidChanged: {
+                if (active)
+                    mods = centroid.modifiers;
+                if (pane.dragOn)
+                    ghost.place(centroid.position);
+            }
         }
         // a finger: it scrolls (the views take the movement); a tap moves
         // the cursor, or picks once anything is picked; a long press picks
@@ -1446,8 +1494,7 @@ Item {
                     if (!active)
                         return;
                     const v = pane.view;
-                    const top = v.originY, bottom = Math.max(top, v.originY + v.contentHeight - v.height);
-                    v.contentY = Math.max(top, Math.min(bottom, y0 - activeTranslation.y));
+                    v.contentY = Math.max(v.originY, Math.min(pane.scrollEnd, y0 - activeTranslation.y));
                 }
             }
             TapHandler {
@@ -1580,7 +1627,32 @@ Item {
 
             function onContentYChanged(): void {
                 scrollQuiet.restart();
+                drops.aim();
             }
+        }
+        // Something held at the top or the bottom edge of a longer list
+        // scrolls it, faster the nearer the edge. In a pane the drag began
+        // in, only once it has gone that way: a pull from the last row on
+        // show is not one yet.
+        FrameAnimation {
+            id: edgeScroll
+
+            readonly property real zone: Tokens.t(28)
+            readonly property bool own: pane.dragOn
+            readonly property real at: drops.at.y
+            readonly property real pull: {
+                if (!drops.containsDrag)
+                    return 0;
+                if (at < zone && (!own || at < mouseTap.downAt.y))
+                    return Math.max(-1, (at - zone) / zone);
+                if (at > stack.height - zone && (!own || at > mouseTap.downAt.y))
+                    return Math.min(1, (at - stack.height + zone) / zone);
+                return 0;
+            }
+            readonly property bool room: pull < 0 ? pane.view.contentY > pane.view.originY + 0.5 : pane.view.contentY < pane.scrollEnd - 0.5
+
+            running: pull !== 0 && room
+            onTriggered: pane.view.contentY = Math.max(pane.view.originY, Math.min(pane.scrollEnd, pane.view.contentY + pull * Tokens.t(900) * Math.min(frameTime, 0.05)))
         }
 
         // what the field at the foot is for
@@ -1650,29 +1722,72 @@ Item {
             }
         }
 
-        // a drop from the other pane lands here: copied, or moved with Shift
+        // What is dragged lands here. On a folder's row, of this pane's own
+        // too: moved into it, or copied with Ctrl. Elsewhere, from the other
+        // pane: copied into the folder shown, or moved with Shift.
         DropArea {
+            id: drops
+
+            // where the drag is over it, and what carries it (the ghost)
+            property point at: Qt.point(0, 0)
+            property var carrier: null
+            // the folder it is on that would take it, or ""
+            property string into: ""
+            // on a folder that would not: one of those carried, one inside
+            // them, or the one they are in already
+            property bool refused: false
+            readonly property bool fromOther: containsDrag && !!carrier && carrier.from !== pane
+
+            objectName: "filesDrops"
+            function aim(): void {
+                if (!carrier)
+                    return;
+                const over = pane.rowAt(pane.indexAtPoint(at.x, at.y));
+                const paths = carrier.paths;
+                refused = !!over && (paths.some(p => over.path === p || over.path.startsWith(p + "/")) || (over.dir && paths.every(p => Files.dirOf(p) === over.path)));
+                into = over && over.dir && !refused ? over.path : "";
+                carrier.into = into;
+            }
+            function leave(): void {
+                if (carrier)
+                    carrier.into = "";
+                carrier = null;
+                into = "";
+                refused = false;
+            }
+
             anchors.fill: parent
             keys: ["crit-files"]
             onEntered: drag => {
-                if (drag.source?.from === pane || pane.inTrash)
+                if (pane.inTrash) {
                     drag.accepted = false;
+                    return;
+                }
+                carrier = drag.source;
+                at = Qt.point(drag.x, drag.y);
+                aim();
             }
+            onPositionChanged: drag => {
+                at = Qt.point(drag.x, drag.y);
+                aim();
+            }
+            onExited: leave()
             onDropped: drop => {
                 const src = drop.source;
-                if (!src || src.from === pane || pane.inTrash || pane.finding)
+                at = Qt.point(drop.x, drop.y);
+                aim();
+                const dest = into, no = refused;
+                leave();
+                if (!src || no || (dest === "" && (src.from === pane || pane.finding)))
                     return;
-                // onto a directory: into it
-                const over = pane.rowAt(pane.indexAtPoint(drop.x, drop.y));
-                const dest = over && over.dir && !src.paths.includes(over.path) ? over.path : pane.path;
-                Files.transfer(src.paths, dest, src.move);
+                Files.transfer(src.paths, dest || pane.path, dest !== "" ? !src.copy : src.move);
                 Sounds.play("drop");
                 drop.accept(Qt.CopyAction);
             }
 
             Rectangle {
                 anchors.fill: parent
-                visible: parent.containsDrag
+                visible: drops.fromOther && drops.into === "" && !drops.refused && !pane.finding
                 color: Colours.alpha(Colours.coolant, 0.08)
                 border.color: Colours.coolant
                 border.width: 1
@@ -1688,23 +1803,29 @@ Item {
         id: ghost
 
         property var paths: []
-        // Shift held as it was let go: move, not copy
-        property bool move: false
+        // Shift held as it is let go: move, where a drop would copy
+        readonly property bool move: (mouseDrag.mods & Qt.ShiftModifier) !== 0
+        // and Ctrl: copy, where a drop would move
+        readonly property bool copy: (mouseDrag.mods & Qt.ControlModifier) !== 0
+        // the folder's row it is over (set by the DropArea there), or ""
+        property string into: ""
         readonly property Item from: pane
+        // (beside the pointer: the row it is over is to be read)
+        readonly property real off: Tokens.t(14)
 
         function place(p: point): void {
-            x = stack.x + p.x - width / 2;
-            y = stack.y + p.y - height / 2;
+            x = stack.x + p.x + off;
+            y = stack.y + p.y + off;
         }
 
         z: 10
-        width: Tokens.t(200)
+        width: Math.max(Tokens.t(200), ghostTxt.implicitWidth + Tokens.t(20))
         height: Tokens.t(26)
         visible: pane.dragOn
         Drag.active: pane.dragOn
         Drag.keys: ["crit-files"]
-        Drag.hotSpot.x: width / 2
-        Drag.hotSpot.y: height / 2
+        Drag.hotSpot.x: -off
+        Drag.hotSpot.y: -off
 
         CutBox {
             anchors.fill: parent
@@ -1714,11 +1835,15 @@ Item {
             borderColor: Colours.coolant
         }
         Txt {
+            id: ghostTxt
+
+            readonly property string many: ghost.paths.length === 1 ? "1 item" : ghost.paths.length + " items"
+
             anchors.centerIn: parent
             label: true
             font.pixelSize: Tokens.font.tiny
             color: Colours.coolant
-            text: (ghost.paths.length === 1 ? "1 item" : ghost.paths.length + " items") + " · Shift moves"
+            text: ghost.into !== "" ? (ghost.copy ? "Copies " + many : "Moves " + many + " · Ctrl copies") : ghost.move ? "Moves " + many : many + " · Shift moves"
         }
     }
 

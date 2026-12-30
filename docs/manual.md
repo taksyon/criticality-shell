@@ -3325,9 +3325,15 @@ stayed in for most of a second; the docked terminal follows only one you use
 (a press, a key, a place opened). A press anywhere in a pane
 (its path bar, a column's head, the foot, the bare part) gives it the keys too,
 whatever else it does. A double click opens, as the second press goes down; a middle click on a
-folder opens a terminal there; drag what is picked onto the other pane, a
-folder in it or a place to copy it (Shift as you let go moves it; onto
-Spent fuel trashes it). A finger scrolls the list (it never drags files),
+folder opens a terminal there. Drag what is picked, or the row pressed, onto
+a folder in either pane to move it into that folder (Ctrl as you let go
+copies it); the folder lights as it is come over, and the list scrolls while
+the drag is held at its top or bottom edge. A folder does not light for
+itself, for one inside it, or for what it has already. Dragged onto the bare
+part of the other pane, or onto a place, it is copied there (Shift as you let
+go moves it; onto Spent fuel trashes it). Ctrl+Z takes a move back, and a name
+that is taken is asked about (see Jobs and Undo below). A finger scrolls the
+list (it never drags files),
 a tap moves the cursor (or picks, once something is picked), a double tap
 opens, a long press picks the row and opens the menu. On a touchpad, two
 fingers to the right go back and to the left forward, a step a swipe, as they

@@ -258,8 +258,8 @@ flicker of bad signal before they lock on.
   on all your machines, by themselves and with their pictures through a
   folder Syncthing shares, or on a SYNC key through a file in a git repo
   you keep ([manual](docs/manual.md#shift-log-sync)).
-- **Fuel handling**: a dual-pane file manager with vim keys, undo, the
-  trash, a menu bar, a terminal docked below (Open VTY here, in the menu,
+- **Fuel handling**: a dual-pane file manager with vim keys, files dragged
+  into the folder they are dropped on, undo, the trash, a menu bar, a terminal docked below (Open VTY here, in the menu,
   puts it in that folder), a preview of the picture,
   video or PDF (page by page) under the cursor, a search inside files that opens each
   match in the editor at its line, places of your own choice in a side bar
