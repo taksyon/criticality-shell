@@ -118,7 +118,8 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
   window managers are: the pointer coming into a part of an app window (a
   pane, a tree, a terminal, a section) gives it the keys, and its edge
   glows cyan. `HoverFocus` in the part, `FocusEdge` last in it
-  (`docs/dev/components.md`, "Focus").
+  (`docs/dev/components.md`, "Focus"). A new app window goes in one of
+  the three lists of `check_static.py` (`KEYS_BY_POINTER`, `ONE_PART`).
 - What has text on it and comes out of a key or a panel slides out: the
   text travels with the edge that opens. Never a clip opening over text
   that stands still (`docs/dev/components.md`, "Motion").

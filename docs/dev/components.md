@@ -85,6 +85,7 @@ right: fix the line in the same change.
 - `when` is false while the keys must stay: something half typed in another part (a rename, a path, a prompt), a menu or a sheet over the window. A held button never moves the focus.
 - The light: `FocusEdge { on: part.hasKeys }` last in the part (`tone: Colours.displayCoolant` on a `Display`); a part with cut corners lights its `CutBox`'s border in `Colours.coolant`. One part lit at a time. In a window with nothing to type in it goes with the hover alone, as in the settings' groups (`SetGroup` lights itself, wherever it is used).
 - A click works as before, and the keys that move between parts stay.
+- Every app window says which it is, in three lists in `tools/rig/checks/check_static.py`: `KEYS_BY_POINTER` (of several parts; the files its `HoverFocus` is in), `ONE_PART` (and why: one list, a form, a pane that has every key), `KEYS_OWED` (of several parts that still wait for a click). `static.check_an_app_window_says_how_its_keys_go` fails for a new window in none of them. A part here is where the same keys would do something else: a list the arrows walk beside an editor, not two fields of a form.
 - The plugin's `Terminal` takes the hover for itself, so a `HoverFocus` round a `TerminalTray` hears only its strip: the tray says `pointed` (while `pointable`), and is lit by `lit`.
 - A part that lies on the way to one with no keys of its own (fuel handling's left pane, before the places) gives them back when it was only crossed: `FilesPane.workSide`.
 

@@ -244,6 +244,108 @@ def check_a_part_that_zooms_has_its_own_pinch():
     assert not bare, "a pinch the window would take too (use OwnPinch):\n  " + "\n  ".join(bare)
 
 
+# The app windows, each said to be one of three things
+# (docs/dev/components.md, "Focus"). A new one goes in the list that is true
+# of it.
+#
+# Of several parts, and the keys go with the pointer: the files its
+# HoverFocus is in.
+KEYS_BY_POINTER = {
+    "modules/editor/EditorWindow.qml": ["modules/editor/EditorPane.qml"],
+    "modules/files/FilesWindow.qml": ["modules/files/FilePane.qml"],
+    "modules/maps/MapsWindow.qml": ["modules/maps/MapsPane.qml"],
+    "modules/planner/PlannerWindow.qml": ["modules/planner/PlannerPane.qml"],
+    "modules/spreadsheet/SpreadsheetWindow.qml": ["modules/spreadsheet/SpreadsheetPane.qml"],
+}
+# Of several parts, and the keys still wait for a click (found 2026-12-30):
+# the files a HoverFocus would go in, and the parts. One that gets it moves
+# to the list above.
+KEYS_OWED = {
+    # (EditorPane's keysHeld keeps them in Claude's box until a press, by a
+    # choice written there: the user's to change)
+    "modules/assistant/AssistantWindow.qml": (["modules/assistant/AssistantWindow.qml"],
+                                              "the conversation, the editor's bay beside it"),
+    # (SetGroup lights under the pointer, and moves no keys; a field there
+    # takes what is typed in it when the keys leave)
+    "modules/settings/SettingsWindow.qml": (["modules/settings/SettingsWindow.qml", "modules/settings/OutlineTree.qml",
+                                             "modules/settings/AllTable.qml"],
+                                            "the outline's tree, the ALL table, the pages"),
+    "modules/units/UnitsWindow.qml": (["modules/units/UnitsPane.qml"], "the search line, the list of units"),
+}
+# Of one part, and why.
+ONE_PART = {
+    "modules/annunciator/AlarmHistory.qml": "one list, its search line sends the arrows on to it; the report is read only",
+    "modules/diff/DiffWindow.qml": "one view with the keys, under a row of fields",
+    "modules/displays/DisplaysWindow.qml": "a form; the map of screens is the pointer's",
+    "modules/gitconsole/GitConsoleWindow.qml": "a form; no list takes a key",
+    "modules/grapher/Grapher.qml": "a column of fields; the paper takes no key",
+    "modules/hardware/HardwareWindow.qml": "the pane has every key",
+    "modules/journal/JournalWindow.qml": "one list and its filter",
+    "modules/netmon/NetMonWindow.qml": "one search line; the list is the pointer's",
+    # (a way back from its fields to the pages is wanting: only Enter in
+    # the page field is one)
+    "modules/pdf/PdfWindow.qml": "the pages have the keys; the header's fields are a form",
+    # (FilePane turns its own HoverFocus off in a picker: a name may be
+    # half typed under the pointer)
+    "modules/picker/PickerWindow.qml": "one directory, and a name under it reached by Tab",
+    "modules/plantroom/PlantRoom.qml": "the pane has every key",
+    "modules/processes/ProcessesWindow.qml": "one search line; the list is the pointer's",
+    "modules/radios/BluetoothWindow.qml": "a form",
+    "modules/radios/NetworkWindow.qml": "a form; the list of profiles is the pointer's",
+    "modules/reader/ReaderWindow.qml": "the page and the box to edit it in take each other's place",
+    "modules/shiftlog/ShiftLogWindow.qml": "three pages, each a form or one editor",
+    "modules/storage/StorageWindow.qml": "the pane has every key",
+    "modules/sysmon/SysmonWindow.qml": "the pane has every key",
+    "modules/tools/ArchiveWindow.qml": "the grid and the viewer take each other's place",
+    "modules/tools/ConverterWindow.qml": "a form",
+    "modules/tools/HashWindow.qml": "a form",
+    "modules/tools/QrWindow.qml": "nothing to type in",
+    # (the pattern and the sample: two fields that both only take typing)
+    "modules/tools/RegexWindow.qml": "a form of two fields",
+    "modules/tools/ScratchWindow.qml": "one editor; the result is read only",
+    "modules/tools/SoundTrimWindow.qml": "the deck has every key",
+    "modules/tools/TrimWindow.qml": "the deck has every key",
+}
+
+
+def check_an_app_window_says_how_its_keys_go():
+    """Every app window (a file under modules/ with an AppWindow) is in one
+    of the three lists above: its keys go with the pointer (and the files
+    named have a HoverFocus), they are owed that (and the files named have
+    none yet), or it is of one part. So a new window cannot leave
+    hover-to-focus out unsaid."""
+    import re
+
+    def bare(name):
+        with open(os.path.join(REPO, name), encoding="utf-8") as f:
+            return re.sub(r"//[^\n]*", "", f.read())
+
+    def hovers(name):
+        return re.search(r"\bHoverFocus\s*\{", bare(name)) is not None
+
+    windows = set()
+    for path in qml_files():
+        name = os.path.relpath(path, REPO)
+        if name.startswith("modules" + os.sep) and re.search(r"\bAppWindow\s*\{", bare(name)):
+            windows.add(name)
+    assert len(windows) > 20, "only %d app windows found: has AppWindow changed its name?" % len(windows)
+    lists = (KEYS_BY_POINTER, KEYS_OWED, ONE_PART)
+    said = [name for names in lists for name in names]
+    twice = sorted(set(name for name in said if said.count(name) > 1))
+    assert not twice, "in two of the lists: %s" % twice
+    unsaid = sorted(windows - set(said))
+    assert not unsaid, ("an app window in none of the lists of check_static.py (KEYS_BY_POINTER if it has parts, "
+                        "each with a HoverFocus; ONE_PART if it has one; docs/dev/components.md, \"Focus\"):\n  "
+                        + "\n  ".join(unsaid))
+    gone = sorted(set(said) - windows)
+    assert not gone, "listed, and no app window now: %s" % gone
+    without = ["%s: %s" % (name, part) for name, parts in sorted(KEYS_BY_POINTER.items())
+               for part in parts if not hovers(part)]
+    assert not without, "said to have a HoverFocus, and has none:\n  " + "\n  ".join(without)
+    paid = [name for name, (parts, _) in sorted(KEYS_OWED.items()) if any(hovers(part) for part in parts)]
+    assert not paid, "has a HoverFocus now: move it from KEYS_OWED to KEYS_BY_POINTER: %s" % paid
+
+
 def check_buttons_without_words_have_a_hint():
     """A button that shows only an icon says what it does to a pointer
     resting on it: `tip:` on a Key, SetButton, SetToolButton or HeadKey, a
