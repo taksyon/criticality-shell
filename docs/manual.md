@@ -3598,7 +3598,11 @@ tenths of the screen), so pages that can lay themselves out for a phone do.
 It floats in the middle of the workspace in front of you. The next link
 opens in the same window as a new tab, and brings the window to where you
 are. The frame is one row: the address with its padlock, back and reload,
-the extensions and the menu; the tabs show once there are two.
+the extensions and the menu; the tabs show once there are two. The frame, its
+menus and the empty page are in the colours of the shell's
+[scheme](config.md#appearance), and pages that have a dark and a light dress
+wear the one that goes with it. A Firefox reads its colours as it starts, so
+after a change of scheme an open window has the new ones once it was closed.
 
 It has a **profile of its own**, in
 `~/.local/state/criticality/links/firefox` (yours alone to read), so:
@@ -3623,8 +3627,8 @@ It has a **profile of its own**, in
   policies of your system (an ad blocker it installs, say) hold there too.
   An extension installed so may open its own welcome page in the window, the
   first time alone.
-- Its settings are the shell's (`assets/links/user.js`, `userChrome.css`),
-  written again at each link: change one in `about:config` and it is back
+- Its settings are the shell's (`assets/links/user.js`, `userChrome.css`,
+  `userContent.css`, and the scheme's colours beside them), written again at each link: change one in `about:config` and it is back
   the next time that Firefox starts.
 
 A page that wants more room, or your logins: copy its address, or open the

@@ -1,0 +1,11 @@
+/* assets/links/userContent.css */
+/* The link window's own pages (services/Links.qml): the empty one, which is
+ * there until the link has come, is the colour of the shell's frame and not
+ * a white flash. A page of the web is never touched. */
+@import url("colours.css");
+
+@-moz-document url("about:blank") {
+  :root {
+    background-color: var(--crit-frame) !important;
+  }
+}

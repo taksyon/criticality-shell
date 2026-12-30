@@ -71,6 +71,27 @@ Singleton {
     // there is no Firefox: said once
     property bool said: false
 
+    // The scheme on, for the window's frame (assets/links/userChrome.css is
+    // drawn in these alone) and for the pages that have a dark and a light
+    // dress. Written with the profile at each link; Firefox reads it as it
+    // starts, so an open window keeps the colours it opened in.
+    readonly property string colours: {
+        const roles = {
+            frame: Colours.crust,
+            bar: Colours.base,
+            field: Colours.surface0,
+            raised: Colours.surface1,
+            edge: Colours.surface2,
+            text: Colours.text,
+            bright: Colours.bright,
+            label: Colours.label,
+            coolant: Colours.coolant
+        };
+        // (whole colours: a scheme file may give one an alpha)
+        const hex = c => String(Qt.rgba(c.r, c.g, c.b, 1));
+        return `/* the shell's scheme, written by services/Links.qml */\n:root {\n  color-scheme: ${Colours.isLight ? "light" : "dark"} !important;\n${Object.keys(roles).map(k => `  --crit-${k}: ${hex(roles[k])};\n`).join("")}}\n`;
+    }
+
     // The profile made ready, for you alone to read, each time: the shell's
     // settings for it (assets/links) may be newer than the ones there. The
     // running Firefox reads them as it next starts.
@@ -85,7 +106,7 @@ Singleton {
     Process {
         id: ready
 
-        command: ["sh", "-c", 'command -v "$1" >/dev/null || exit 127; umask 077; pid=$(readlink "$2/lock" 2>/dev/null | sed "s/.*+//"); held=; if [ -n "$pid" ]; then grep -qaF -- "$2" "/proc/$pid/cmdline" 2>/dev/null && held=1; for f in "/proc/$pid/fd/"*; do [ "$f" -ef "$2/.parentlock" ] && held=1; done; fi; if [ -z "$held" ] && grep -q "sanitize\\.pending.*shutdown" "$2/prefs.js" 2>/dev/null; then rm -rf "$2"/cookies.sqlite* "$2"/storage/default/http*; fi; mkdir -p "$2/chrome" && chmod 700 "$2" && install -m 600 "$3/user.js" "$2/user.js" && install -m 600 "$3/userChrome.css" "$2/chrome/userChrome.css"', "links", root.firefox, root.profile, Quickshell.shellPath("assets/links")]
+        command: ["sh", "-c", 'command -v "$1" >/dev/null || exit 127; umask 077; pid=$(readlink "$2/lock" 2>/dev/null | sed "s/.*+//"); held=; if [ -n "$pid" ]; then grep -qaF -- "$2" "/proc/$pid/cmdline" 2>/dev/null && held=1; for f in "/proc/$pid/fd/"*; do [ "$f" -ef "$2/.parentlock" ] && held=1; done; fi; if [ -z "$held" ] && grep -q "sanitize\\.pending.*shutdown" "$2/prefs.js" 2>/dev/null; then rm -rf "$2"/cookies.sqlite* "$2"/storage/default/http*; fi; mkdir -p "$2/chrome" && chmod 700 "$2" && install -m 600 "$3/user.js" "$2/user.js" && printf "\\n// the scheme on is a dark one (0) or a light one (1), whatever a theme put into every profile says\\nuser_pref(\\\"layout.css.prefers-color-scheme.content-override\\\", %s);\\n" "$5" >>"$2/user.js" && install -m 600 "$3/userChrome.css" "$3/userContent.css" "$2/chrome/" && printf %s "$4" >"$2/chrome/colours.css"', "links", root.firefox, root.profile, Quickshell.shellPath("assets/links"), root.colours, Colours.isLight ? "1" : "0"]
         // (one more clicked as the last was being seen to)
         onRunningChanged: if (!running && root.waiting.length > 0)
             Qt.callLater(() => running = running || root.waiting.length > 0)

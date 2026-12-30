@@ -105,11 +105,13 @@ def check_links_both_settings_and_the_other_way(rig):
         # the profile: yours alone, with the shell's settings in it
         top = _profile(rig)
         for path, mode in ((top, 0o700), (os.path.dirname(top), 0o700), (os.path.join(top, "user.js"), 0o600),
-                           (os.path.join(top, "chrome", "userChrome.css"), 0o600)):
+                           (os.path.join(top, "chrome", "userChrome.css"), 0o600), (os.path.join(top, "chrome", "colours.css"), 0o600)):
             assert stat.S_IMODE(os.stat(path).st_mode) == mode, (path, oct(os.stat(path).st_mode))
-        for name, at in (("user.js", "user.js"), ("userChrome.css", "chrome/userChrome.css")):
+        # (and after user.js's own a line on the scheme)
+        for name, at in (("user.js", "user.js"), ("userChrome.css", "chrome/userChrome.css"), ("userContent.css", "chrome/userContent.css")):
             with open(os.path.join(REPO, "assets", "links", name)) as a, open(os.path.join(top, at)) as b:
-                assert a.read() == b.read(), name
+                own, there = a.read(), b.read()
+                assert there.startswith(own) and (there == own or name == "user.js"), name
         # settings of an older shell there: written anew, and the rest left
         with open(os.path.join(top, "user.js"), "w") as f:
             f.write("// old\n")
@@ -133,6 +135,34 @@ def check_links_both_settings_and_the_other_way(rig):
         rig.wait_for(lambda: sorted(_calls(rig, n)) == _firefox(rig, *many) or None, 10, what="five links: %r" % _calls(rig, n))
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        _set(rig, "browser")
+
+
+def check_links_window_in_the_schemes_colours(rig):
+    """The window's profile is told the scheme on, each colour the frame is
+    drawn in, and whether it is a light one; another scheme by the next link."""
+    top = _profile(rig)
+    try:
+        _set(rig, "window")
+        for scheme, light in (("dark", False), ("light", True)):
+            rig.write_config({"appearance": {"scheme": scheme}})
+            rig.wait_probe("Colours.isLight", light, 10)
+            n = len(rig.stub_calls())
+            rig.ipc("links", "open", URL)
+            _goes(rig, n, _firefox(rig, URL), scheme)
+            with open(os.path.join(top, "chrome", "colours.css")) as f:
+                told = f.read()
+            with open(os.path.join(REPO, "assets", "links", "userChrome.css")) as f:
+                used = set(re.findall(r"var\(--crit-([\w-]+)\)", f.read()))
+            has = dict(re.findall(r"--crit-([\w-]+): (#[0-9a-f]{6});", told))
+            assert used and used <= set(has), "a colour that is not told: %r" % (used - set(has))
+            for name, role in (("frame", "crust"), ("bar", "base"), ("text", "text"), ("coolant", "coolant")):
+                assert rig.probe("Qt.colorEqual(Colours.%s, '%s')" % (role, has[name])), (scheme, name, has[name])
+            assert "color-scheme: %s " % scheme in told, told
+            with open(os.path.join(top, "user.js")) as f:
+                assert f.read().rstrip().endswith('user_pref("layout.css.prefers-color-scheme.content-override", %d);' % light), scheme
+    finally:
+        rig.write_config({"appearance": {"scheme": "dark"}})
         _set(rig, "browser")
 
 

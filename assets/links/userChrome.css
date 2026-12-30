@@ -1,7 +1,10 @@
 /* assets/links/userChrome.css */
 /* The link window's slim frame (services/Links.qml): one row with the
  * address, the padlock, back, reload, the extensions and the menu. What is
- * hidden is hidden for room alone; the address and the padlock never are. */
+ * hidden is hidden for room alone; the address and the padlock never are.
+ * It is in the colours of the shell's scheme, which the shell writes beside
+ * this file at each link. */
+@import url("colours.css");
 
 /* Firefox holds itself to 500 px or more: let it be as narrow as a phone */
 :root {
@@ -27,4 +30,46 @@
 }
 #nav-bar-customization-target > toolbarspring {
   display: none !important;
+}
+
+/* The colours. Firefox draws its frame from these names, and a theme that is
+ * put into every profile (a policy's) sets some of them on the element
+ * itself, which only !important is over. The padlock keeps its own signs: a
+ * page with no safe connection is still struck through. */
+:root {
+  --toolbox-background-color: var(--crit-frame) !important;
+  --toolbox-background-color-inactive: var(--crit-frame) !important;
+  --toolbox-text-color: var(--crit-label) !important;
+  --toolbox-text-color-inactive: var(--crit-label) !important;
+  --toolbar-background-color: var(--crit-bar) !important;
+  --toolbar-text-color: var(--crit-text) !important;
+  --toolbar-field-background-color: var(--crit-field) !important;
+  --toolbar-field-background-color-focus: var(--crit-field) !important;
+  --toolbar-field-border-color: var(--crit-edge) !important;
+  --toolbar-field-border-color-focus: var(--crit-coolant) !important;
+  --toolbar-field-text-color: var(--crit-text) !important;
+  --toolbar-field-text-color-focus: var(--crit-bright) !important;
+  --toolbarbutton-icon-fill: var(--crit-text) !important;
+  --toolbarbutton-icon-fill-attention: var(--crit-coolant) !important;
+  --chrome-content-separator-color: var(--crit-edge) !important;
+  --tabs-navbar-separator-color: var(--crit-edge) !important;
+
+  --tab-background-color-selected: var(--crit-field) !important;
+  --tab-text-color-selected: var(--crit-bright) !important;
+  --tab-border-color-selected: var(--crit-edge) !important;
+
+  --panel-background-color: var(--crit-bar) !important;
+  --panel-text-color: var(--crit-text) !important;
+  --panel-border-color: var(--crit-edge) !important;
+  --panel-separator-color: var(--crit-edge) !important;
+  --urlbarview-background-color-selected: var(--crit-raised) !important;
+  --urlbarview-text-color-selected: var(--crit-bright) !important;
+  --urlbarview-separator-color: var(--crit-edge) !important;
+
+  --color-accent-primary: var(--crit-coolant) !important;
+  --focus-outline-color: var(--crit-coolant) !important;
+  --link-color: var(--crit-coolant) !important;
+}
+#navigator-toolbox {
+  background-image: none !important;
 }
