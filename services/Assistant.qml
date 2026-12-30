@@ -366,9 +366,10 @@ Singleton {
     property real used5h: -1
     property real used7d: -1
     // A weekly limit of its own that some requests count toward as well
-    // (a model's), the fullest of them while it is fuller than the whole
-    // week's: it may run out first, and the web's figure does not say so.
-    // -1 none. Its time to start over and its `since` as the week's.
+    // (a model's), the fullest of them: it may run out first, and the web's
+    // figure does not say so. One that nothing names is here only while it
+    // is fuller than the whole week's; a named one always, at 0 too. -1
+    // none. Its time to start over and its `since` as the week's.
     property real usedOwn: -1
     property real resetsOwn: 0
     property real sinceOwn: 0
@@ -380,6 +381,10 @@ Singleton {
     // it again.
     property string ownName: ""
     property var scopeNames: ({})
+    // the names of the weekly limits of their own there are, as the CLI
+    // listed them when it was asked (checkUsage): with a single one, a
+    // limit an event tells by an id alone is that one
+    property var ownNames: []
     // a name learned while save() could not write (before the state file
     // was read): written once it can
     property bool scopesUnsaved: false
@@ -496,18 +501,53 @@ Singleton {
             since7d = began(week.used, week.resets, used7d, resets7d, since7d, now);
             used7d = week.used;
             resets7d = week.resets;
-            if (own && own !== week && own.used > week.used) {
-                sinceOwn = began(own.used, own.resets, usedOwn, resetsOwn, sinceOwn, now);
-                usedOwn = own.used;
-                resetsOwn = own.resets;
-                ownName = own.name;
-            } else {
-                usedOwn = -1;
-                resetsOwn = 0;
-                sinceOwn = 0;
-                ownName = "";
-            }
+            if (own && own !== week && own.name === "" && ownNames.length === 1)
+                own.name = ownNames[0];
+            if (own && own !== week && (own.name !== "" || own.used > week.used))
+                ownIs(own, now);
+            else if (ownName === "" || Math.abs(resetsOwn - week.resets) > 60)
+                // (a named one this event says nothing of stands while the
+                // week it is of does)
+                ownIs(null, now);
         }
+        usedAt = Date.now();
+    }
+    // the weekly limit of its own to show: {used, resets, name}, or none
+    function ownIs(own: var, now: real): void {
+        sinceOwn = own ? began(own.used, own.resets, ownName === own.name ? usedOwn : -1, resetsOwn, sinceOwn, now) : 0;
+        usedOwn = own ? own.used : -1;
+        resetsOwn = own ? own.resets : 0;
+        ownName = own ? own.name : "";
+    }
+    // The same as the CLI tells it when it is asked (checkUsage: its
+    // get_usage, what its own /usage shows): per cent, and times written
+    // out. It has every limit there is, used or not, with its name.
+    function toldUsage(said: var): void {
+        const r = said?.rate_limits;
+        if (said?.rate_limits_available !== true || !r)
+            return;
+        const now = Date.now() / 1000;
+        const read = (percent, resets, name) => ({
+                    used: Number(percent) / 100,
+                    resets: Math.round((Date.parse(resets ?? "") || 0) / 1000),
+                    name: name
+                });
+        const five = r.five_hour ? read(r.five_hour.utilization, r.five_hour.resets_at, "") : null;
+        if (five && five.used >= 0) {
+            since5h = began(five.used, five.resets, used5h, resets5h, since5h, now);
+            used5h = five.used;
+            resets5h = five.resets;
+        }
+        const week = r.seven_day ? read(r.seven_day.utilization, r.seven_day.resets_at, "") : null;
+        if (week && week.used >= 0) {
+            since7d = began(week.used, week.resets, used7d, resets7d, since7d, now);
+            used7d = week.used;
+            resets7d = week.resets;
+        }
+        const own = (Array.isArray(r.limits) ? r.limits : []).filter(l => l?.group === "weekly" && l.scope?.model?.display_name).map(l => read(l.percent, l.resets_at, String(l.scope.model.display_name).toUpperCase())).filter(l => l.used >= 0);
+        ownNames = own.map(l => l.name);
+        // (as full as each other: the first the CLI lists)
+        ownIs(own.reduce((a, l) => !a || l.used > a.used ? l : a, null), now);
         usedAt = Date.now();
     }
     // from when a window's use counts, on a new word of it: its own
@@ -1582,6 +1622,77 @@ Singleton {
         interval: 20000
         onTriggered: if (ultraProbe.running)
             ultraProbe.running = false
+    }
+
+    // Ask the CLI how much of the plan is used: a control request with no
+    // message, as checkUltracode's, so no turn and nothing spent. Events
+    // tell of it only while Claude replies; this is for the panel at rest.
+    // Asked when a pane comes on show with the last word older than a
+    // minute, and every ten minutes while one stays.
+    readonly property bool usageWanted: panes.length > 0 && signedIn && channels.some(c => c.opened && c.engine === "claude")
+    // when it was last asked, epoch ms (a CLI too old to say is not asked
+    // at every opening)
+    property real usageAsked: 0
+    onUsageWantedChanged: if (usageWanted && Date.now() - Math.max(usedAt, usageAsked) > 60000)
+        Qt.callLater(checkUsage)
+
+    function checkUsage(): void {
+        if (usageProbe.running)
+            return;
+        usageAsked = Date.now();
+        // (from a directory of the shell's own and with none of your
+        // settings, so no hook or server of a project is started for it)
+        usageProbe.command = ["sh", "-c", 'mkdir -p "$0" && cd "$0" || exit 126; command -v "$1" >/dev/null 2>&1 || exit 127; exec "$@"', root.cacheDir + "/usage", root.command, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"];
+        usageProbe.stdinEnabled = true;
+        usageProbe.running = true;
+        usageGiveUp.restart();
+    }
+
+    Timer {
+        interval: 600000
+        repeat: true
+        running: root.usageWanted
+        // (a turn has just told it: that is as good)
+        onTriggered: if (Date.now() - root.usedAt > interval / 2)
+            root.checkUsage()
+    }
+
+    Process {
+        id: usageProbe
+
+        onStarted: write(JSON.stringify({
+            type: "control_request",
+            request_id: "usage-check",
+            request: {
+                subtype: "get_usage"
+            }
+        }) + "\n")
+        stdout: SplitParser {
+            onRead: line => {
+                let m;
+                try {
+                    m = JSON.parse(line);
+                } catch (err) {
+                    return;
+                }
+                if (m.type !== "control_response" || m.response?.request_id !== "usage-check")
+                    return;
+                // (an older CLI answers with an error: the events go on
+                // telling it)
+                root.toldUsage(m.response?.response);
+                // stdin shut: the CLI leaves
+                usageProbe.stdinEnabled = false;
+            }
+        }
+        onExited: usageGiveUp.stop()
+    }
+
+    Timer {
+        id: usageGiveUp
+
+        interval: 20000
+        onTriggered: if (usageProbe.running)
+            usageProbe.running = false
     }
 
     // what a tool is being used on, in a line

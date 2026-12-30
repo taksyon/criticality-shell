@@ -76,6 +76,8 @@ A change of the model, the permission mode or ultracode asked of it on its
 stdin (set_model, set_permission_mode, apply_flag_settings) is answered at
 once, whatever the turn does: done, or an error with "refuses" in the
 prompt.
+Asked how much of the plan is used (get_usage) it says what the file
+claude-usage.json in $XDG_RUNTIME_DIR holds, or an error without one.
 With `--output-format text` (a one-off turn, as a conversation's naming
 is) it reads the prompt from stdin and prints one line: "Fake name: "
 and the prompt's first user line ("fail" in it: no name, status 1;
@@ -344,7 +346,18 @@ def main():
         eof.wait(10)
         return 0
     if message.get("type") != "user":
-        # a control request with no message (get_settings): answer and leave
+        # a control request with no message: answer and leave. How much of
+        # the plan is used (get_usage) is what claude-usage.json in the
+        # runtime directory says; without one it is not known, as to a CLI
+        # that has no such request
+        if (message.get("request") or {}).get("subtype") == "get_usage":
+            try:
+                with open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "claude-usage.json")) as f:
+                    told = {"subtype": "success", "response": json.load(f)}
+            except OSError:
+                told = {"subtype": "error", "error": "Unsupported control request subtype: get_usage"}
+            out({"type": "control_response", "response": dict(told, request_id=message.get("request_id"))})
+            return 0
         out({"type": "control_response", "response": {"subtype": "success", "request_id": message.get("request_id"), "response": {"applied": {"ultracodeAvailable": True}}}})
         return 0
     text = words_of(message)

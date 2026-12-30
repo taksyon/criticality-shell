@@ -791,6 +791,56 @@ def check_usage_is_read_by_its_pace(rig):
         rig.probe(USAGE_RESET)
 
 
+def check_usage_is_asked_for_at_rest(rig):
+    """With nothing said to Claude, the plate coming out has the plan's use on it: the CLI is asked (get_usage, no turn), and a model's own limit is there by its name with nothing of it used yet. An event that leaves it out, or tells it by an id alone, leaves it standing; and it is asked again only once its word is old."""
+    import datetime
+    import time
+    when = int(time.time() + 3.5 * 86400)
+    iso = datetime.datetime.fromtimestamp(when, datetime.timezone.utc).isoformat()
+    told = {"rate_limits_available": True, "rate_limits": {
+        "five_hour": None, "seven_day": {"utilization": 41, "resets_at": iso}, "seven_day_opus": None,
+        "limits": [{"kind": "weekly_all", "group": "weekly", "percent": 41, "resets_at": iso, "scope": None},
+                   {"kind": "weekly_scoped", "group": "weekly", "percent": 0, "resets_at": iso, "scope": {"model": {"display_name": "Fable", "id": None}, "surface": None}}]}}
+    path = os.path.join(rig.run_dir, "claude-usage.json")
+
+    def asked():
+        return len([x for x in stdin_lines(rig) if x.get("request", {}).get("subtype") == "get_usage"])
+
+    with scene(rig):
+        try:
+            with open(path, "w") as f:
+                json.dump(told, f)
+            rig.probe(USAGE_RESET)
+            rig.probe("(Assistant.usedAt = 0, Assistant.usageAsked = 0)")
+            turns, before = len(rig.claude_calls()), asked()
+            open_plate(rig, "code")
+            want = [None, ["7D 41%", "uranium"], ["FABLE 0%", "coolant"]]
+            rig.wait_for(lambda: rig.probe(USAGE) == want, 10, what="%r with nothing said (it reads %r)" % (want, rig.probe(USAGE)))
+            assert len(rig.claude_calls()) == turns, "a turn was spent on it"
+            assert asked() == before + 1, asked() - before
+            # events of requests that did not count toward it
+            for more, fable in (({}, "FABLE 0%"), ({"others": {"f4b1": {"utilization": 0.02, "resets_at": when}}}, "FABLE 2%")):
+                info = {"status": "allowed", "unifiedWindows": {"seven_day": {"utilization": 0.42, "resetsAt": when}}, "usageScopes": more}
+                assert rig.probe("Assistant.code.send(%s)" % json.dumps("quota " + json.dumps(info))) is True
+                rig.wait_for(lambda: rig.probe(USAGE)[1:] == [["7D 42%", "uranium"], [fable, "coolant"]], 10, what="%s beside the week's (it reads %r)" % (fable, rig.probe(USAGE)))
+                rig.wait_probe("Assistant.code.busy", False, 10)
+            # out again at once: its word is fresh
+            shut_plate(rig)
+            open_plate(rig, "code")
+            rig.settle(1)
+            assert asked() == before + 1, "asked again within the minute"
+            shut_plate(rig)
+            rig.probe("(Assistant.usedAt -= 120000, Assistant.usageAsked -= 120000)")
+            open_plate(rig, "code")
+            rig.wait_for(lambda: asked() == before + 2, 10, what="the second question")
+            rig.wait_for(lambda: rig.probe(USAGE)[1] == ["7D 41%", "uranium"], 10, what="its answer")
+        finally:
+            with contextlib.suppress(OSError):
+                os.remove(path)
+            rig.probe("(function() { Assistant.ownNames = []; })()")
+            rig.probe(USAGE_RESET)
+
+
 def check_own_limit_keeps_its_model_name(rig):
     """A model's own weekly limit reads that model's name (FABLE 95%), and LIMIT only while nothing names it: a scope a request on Fable claimed keeps its name in the state file, so after a restart, with the next events from Opus listing it only by its id, it still reads FABLE; a window kept for a model (seven_day_sonnet) is named at once."""
     import time

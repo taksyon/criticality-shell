@@ -3979,16 +3979,18 @@ plate and the window share it. It goes through the
 installed) and whatever account that is signed in to, so there is no API
 key to set: sign in once with `claude auth login` in a terminal. What it
 uses comes out of that account's allowance, the same as Claude Code in a
-terminal does. The header shows how much of it is used, as the CLI last
-told it: `7D` the whole week's (the figure the plan's page on the web
-shows), `5H` the five hours', when the plan has such a limit, and, when
-a model has a weekly limit of its own that is fuller than the whole
-week's, that one too, which may run out first: `FABLE 80%`, named after
-the model once a request on it has counted toward it (`LIMIT` until
-then; the CLI names such a limit only by an id, and the name learned for
-it is kept with the conversations, so it holds after a restart), or at
-once where the CLI's own name for the limit says the model
-(`seven_day_sonnet`). Each is in the colour of whether it will last
+terminal does. The header shows how much of it is used, whether or not
+Claude is at work: `7D` the whole week's (the figure the plan's page on
+the web shows), `5H` the five hours', when the plan has such a limit and
+its five hours have begun, and, when a model has a weekly limit of its
+own, that one too, which may run out first: `FABLE 80%` (the fullest, if
+there are more). The CLI tells it with each reply; and it is asked, which
+is no message to Claude and uses nothing, when the assistant comes on
+show and every ten minutes while it stays there. (A CLI too old to be
+asked tells it only with a reply, and names a model's limit only by an
+id: it then reads `LIMIT`, and only while it is fuller than the week's,
+until a request on that model has counted toward it. The name learned is
+kept with the conversations.) Each is in the colour of whether it will last
 until it starts over, at the pace it has been used at since it last did:
 teal when there is no way it runs out, green when it should last, amber
 when it more likely than not runs out first, red when it very likely
@@ -3996,8 +3998,7 @@ does, or is out. Hover one for when it starts over and what the pace
 comes to by then. (A limit that has only just started over is not judged
 by its first few per cent; one that was set back with its week still
 running is paced from then; and a figure whose time to start over has
-passed is taken off, since nothing is known of the new one until Claude
-is next used.) Nothing is read from a browser's claude.ai session. The
+passed is taken off until the CLI has told of the new one.) Nothing is read from a browser's claude.ai session. The
 same assistant also stands in
 [a window of its own](#in-a-window-of-its-own). Claude is who answers
 unless you pick another: [Codex, or an open model of your

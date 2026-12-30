@@ -138,9 +138,7 @@ Item {
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
         }
-        // a weekly limit of a model's own, fuller than the whole
-        // week's: named after the model once a request on it counted
-        // toward it
+        // a weekly limit of a model's own, by the model's name
         Txt {
             id: usageOwn
 

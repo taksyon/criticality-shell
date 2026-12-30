@@ -4,7 +4,7 @@ import qs.services
 
 // How much of the plan is used, as the assistant's pane says it (its header,
 // and the foot of the desk's left column): the five hours, the week, and a
-// weekly limit of a model's own that is fuller than the whole week's, each
+// weekly limit of a model's own, each
 // with its words, its share, the colour of whether it will last at this
 // pace (Assistant.pace: teal, green, amber, red) and a tip that says so.
 // One whose time to start over is past is not `on`: nothing is known of the
