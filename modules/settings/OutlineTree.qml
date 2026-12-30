@@ -21,6 +21,13 @@ Item {
     // the branches that are open, by path
     property var open: ({})
 
+    // the keys: whether the tree has them, and given to it (the window's
+    // HoverFocus does, as the pointer comes in)
+    readonly property bool hasKeys: list.activeFocus
+    function takeKeys(): void {
+        list.forceActiveFocus();
+    }
+
     function toggle(path: string, to: var): void {
         const next = Object.assign({}, open);
         const now = to ?? !next[path];
@@ -219,5 +226,11 @@ Item {
         Coast {
             target: list
         }
+    }
+
+    FocusEdge {
+        objectName: "treeEdge"
+        on: root.hasKeys
+        tone: Colours.displayCoolant
     }
 }

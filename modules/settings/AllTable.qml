@@ -24,6 +24,13 @@ Item {
     property bool changedOnly: false
     signal chosen(string key)
 
+    // the keys: whether the table has them, and given to it (the window's
+    // HoverFocus does, as the pointer comes in)
+    readonly property bool hasKeys: table.activeFocus
+    function takeKeys(): void {
+        table.forceActiveFocus();
+    }
+
     property int sortColumn: 0
     property bool descending: false
     property int current: -1
@@ -212,5 +219,13 @@ Item {
         Coast {
             target: table
         }
+    }
+
+    FocusEdge {
+        objectName: "tableEdge"
+        anchors.fill: table
+        anchors.margins: -1
+        on: root.hasKeys
+        tone: Colours.displayCoolant
     }
 }

@@ -1019,3 +1019,111 @@ def check_a_right_click_in_a_field_is_the_fields(rig):
         assert rig.probe(TOP + " !== null") and rig.read_config() == before
     finally:
         _shut(rig)
+
+
+def check_the_keys_go_with_the_pointer(rig):
+    """Between the outline's tree and what is beside it the keys go with
+    the pointer, with no click, and the part that has them is lit: the
+    table of everything, whose arrows walk it, or the pages, which only
+    take them off the tree. A line to filter by lets them go; a setting
+    half typed keeps them, and is not taken as it stands."""
+    import subprocess
+    from rig import tool
+    mark = rig.mark()
+    tree, table = _item("settingsTree"), _item("settingsTable")
+    # (an edge that is out is not found: root.find passes over what is not on show)
+    state = "[%s.hasKeys, %s?.hasKeys ?? false, %s?.on ?? false, %s?.on ?? false]" % (tree, table, _item("treeEdge"), _item("tableEdge"))
+    # (a keyboard that stays: wtype's goes as it ends, and nothing in the
+    # window has the keys then)
+    held = subprocess.Popen([tool("wtype"), "-s", "170000"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def to(rect, name, at=(0.5, 0.5)):
+        x, y, w, h = rig.wait_for(lambda: _box(rig, name), 5, what=name)
+        x, y = round(rect[0] + x + w * at[0]), round(rect[1] + y + h * at[1])
+        rig.move(x - 5, y)
+        rig.move(x, y)
+
+    try:
+        rect = _open(rig, "all", (1500, 900), 1.35)
+        _out(rig, True)
+        _trays(rig, 1, 1)
+        rig.settle(0.4)
+        rig.move(*REST)
+        # the table, and its arrows
+        to(rect, "settingsTable")
+        rig.wait_probe(state, [False, True, False, True], 5)
+        rig.key_until("Down", lambda: rig.probe(table + ".current") == 0, what="the table's first row, by its arrow")
+        # the tree, and its arrows
+        to(rect, "settingsTree")
+        rig.wait_probe(state, [True, False, True, False], 5)
+        row = "root.find(%s, 'keyNavigationEnabled', true).currentIndex" % tree
+        was = rig.probe(row)
+        rig.key_until("Down", lambda: rig.probe(row) == was + 1, what="the tree's next row, by its arrow")
+        assert rig.probe(table + ".current") == 0
+        # the line to filter by has them by a click, and lets them go
+        _press(rig, "tableFilter")
+        rig.wait_probe(_item("tableFilter") + ".activeFocus", True, 5)
+        rig.type("bar")
+        to(rect, "settingsTable")
+        rig.wait_probe(state, [False, True, False, True], 5)
+        assert rig.probe(_item("tableFilter") + ".text") == "bar"
+        _shut(rig)
+
+        # the pages take them off the tree, and no more
+        rect = _open(rig, "editor", (1500, 900), 1.35)
+        _out(rig, True)
+        _trays(rig, 1, 1)
+        rig.settle(0.4)
+        rig.move(*REST)
+        to(rect, "settingsTree")
+        rig.wait_probe(state, [True, False, True, False], 5)
+        vim = """(rows => { for (const k of Object.keys(rows)) {
+            const v = root.find(rows[k], 'objectName', 'vimField');
+            if (v && v.visible && v.width > 80 && v.mapToItem(null, 0, 0).y < 700 && v.mapToItem(null, 0, 0).y > 100) return v;
+        } return null; })(%s.shows.rows)""" % WIN
+        at = rig.wait_for(lambda: rig.probe("root.spot(%s)" % vim), 5, what="a text field among the settings")
+        at = round(rect[0] + at[0]), round(rect[1] + at[1])
+        rig.move(at[0] - 5, at[1])
+        rig.move(*at)
+        rig.wait_probe(state, [False, False, False, False], 5)
+        # a setting half typed keeps them, and is not taken as it stands
+        field = "(%s).parent" % vim
+        before = rig.read_config()
+        rig.click(*at)
+        rig.wait_probe(field + ".activeFocus", True, 5)
+        rig.type("zz")
+        rig.wait_for(lambda: rig.probe(field + ".text").endswith("zz"), 5, what="the field typed in")
+        to(rect, "settingsTree")
+        rig.settle(0.5)
+        assert rig.probe(state) == [False, False, False, False] and rig.probe(field + ".activeFocus") is True, rig.probe(state)
+        assert rig.read_config() == before, "the half typed setting was taken"
+        # put back, the keys go with the pointer again
+        rig.key_until("Escape", lambda: not rig.probe(field + ".text").endswith("zz"), what="the field put back")
+        rig.settle(0.3)
+        assert rig.read_config() == before
+        rig.move(*at)
+        to(rect, "settingsTree")
+        rig.wait_probe(state, [True, False, True, False], 5)
+        assert rig.read_config() == before
+        # the field's menu up over the window: they stay
+        rig.move(at[0] + 3, at[1])
+        rig.wait_probe(state, [False, False, False, False], 5)
+        rig.click(*at, button="right")
+        rig.wait_probe("(%s).fieldMenu.up" % vim, True, 4)
+        to(rect, "settingsTree")
+        rig.settle(0.5)
+        assert rig.probe(state) == [False, False, False, False] and rig.probe("(%s).fieldMenu.up" % vim) is True, rig.probe(state)
+        rig.key("Escape")
+        rig.wait_probe("(%s).fieldMenu.up" % vim, False, 4)
+        # and go with the pointer once it is down
+        rig.move(*at)
+        to(rect, "settingsTree")
+        rig.wait_probe(state, [True, False, True, False], 5)
+        assert rig.read_config() == before
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        held.terminate()
+        held.wait()
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)

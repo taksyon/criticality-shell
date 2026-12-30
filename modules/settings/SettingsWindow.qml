@@ -70,6 +70,30 @@ AppWindow {
 
         anchors.fill: parent
 
+        // The keys go with the pointer between the outline's tree and
+        // what is beside it (the table of everything, or the pages, which
+        // only take them off the tree). Not while a setting is half typed:
+        // its field takes what is in it when the keys leave (a line to
+        // search or filter by takes nothing, and lets go). Nor while they
+        // are in a menu, a list or a sheet up over the window.
+        readonly property bool keysHeld: {
+            // (whatever pops up is the overlay's while it is up, wherever
+            // the keys are meanwhile: a field's own menu leaves them in it)
+            if ((T.Overlay.overlay?.visibleChildren.length ?? 0) > 0)
+                return true;
+            const i = Window.activeFocusItem;
+            if (!i)
+                return false;
+            // (a SetField says what it holds, `value`; a box of another
+            // kind is taken to be half typed)
+            if ((i instanceof TextInput || i instanceof TextEdit) && i.scratch !== true)
+                return i.value === undefined || i.text !== i.value;
+            for (let p = i; p; p = p.parent)
+                if (p === desk || p === win.zoomStage)
+                    return false;
+            return true;
+        }
+
         // which tab: a section of the schema, or one past them for the
         // table of everything
         property int section: 0
@@ -1039,9 +1063,22 @@ AppWindow {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: Tokens.s(14)
 
+                    // (the pages have no keys of their own to take: a
+                    // field has them by a click or Tab, as before)
+                    HoverFocus {
+                        when: !desk.keysHeld
+                        onEntered: {
+                            if (desk.all)
+                                table.takeKeys();
+                            else if (tree.hasKeys)
+                                desk.forceActiveFocus();
+                        }
+                    }
+
                     AllTable {
                         id: table
 
+                        objectName: "settingsTable"
                         visible: desk.all
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
@@ -1454,6 +1491,11 @@ AppWindow {
                         store: book
                         schema: plan
                         onChosen: key => desk.reveal(key)
+
+                        HoverFocus {
+                            when: !desk.keysHeld
+                            onEntered: tree.takeKeys()
+                        }
                     }
                 }
             }

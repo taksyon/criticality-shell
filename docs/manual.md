@@ -2057,7 +2057,11 @@ crit-shell ipc call displays reset    # forget the kept layouts
   the picked unit's status and its journal followed live; RESTART, START,
   RESET FAILED, and STOP held to confirm. System units ask polkit through
   the shell's agent. A failed unit on the SAFETY SYSTEM FAULT or AUX
-  SYSTEM FAULT window opens here from the alarm panel.
+  SYSTEM FAULT window opens here from the alarm panel. The keys go with
+  the pointer: over the list they are the list's (its edge lights), and
+  Up and Down step from the unit picked; over the line to narrow by they
+  are that line's. Down from the line goes into the list, Up from the
+  first unit back to the line.
 - **Spent fuel pool** (`crit-shell ipc call storage toggle | open [path] |
   close`): each mounted filesystem with how full it is, and a squarified
   treemap of what fills it (`du -x` one level at a time, niced and
@@ -2116,7 +2120,9 @@ brings the line back over the pages.
   is made.
 - **PAGE** shows the page in view and takes a number (Enter goes there);
   the arrow keys beside it step. PgUp, PgDn, Space, Home, End and the
-  arrow keys move through the document.
+  arrow keys move through the document. While you type in PAGE or SEARCH
+  those keys are the field's: Escape, or a press on a page, gives them
+  back to the pages.
 - **Zoom**: the magnifier keys, Ctrl+plus and Ctrl+minus, Ctrl and the
   wheel, or a two-finger pinch anywhere on the window (which zooms the
   pages about the pointer, and never the window as a pinch does elsewhere,
@@ -7059,6 +7065,14 @@ where the search and the table of everything list it.
 - **The magnifier** at the top right sends the search box out to its left
   (Ctrl+F, too). Escape clears it, and again puts it away; its cross does
   both.
+- **The keys go with the pointer** between the tree in the right panel and
+  what is on the screen, with no click, and the one that has them is lit
+  along its edge: the tree (Up and Down, Right and Left to open and shut a
+  branch, Enter to go to the setting), or the table of every setting (Up
+  and Down, Enter). Over a page of settings the tree only loses them; a
+  control there has them by a click or Tab, as before. They stay where
+  they are while a setting is half typed, so it is not taken as it stands
+  (Enter takes it, Escape puts it back), and while a menu or a list is up.
 - Between the two is the section's name, which gives way to the menus and
   the search where they need its room, and under it the section's pages in
   a row. Beside the key in the foot is whether the file is live, saved or
@@ -8742,6 +8756,8 @@ What is checked of the apps' windows, and where:
 | `check_network.check_panel_leads_to_the_saved_network` | a saved network's key in the panel opens the window on its profile, its line in view |
 | `check_apps.check_new_short_panes_scroll` | at text scale 1.2 and their window's least size the channel check, records room and sequence of events end their view inside the pane; the configuration control keeps three rows of changes over its commit box, its branch page and DELETE BRANCH stay in their place; the converter's page scrolls |
 | `check_apps.check_units_journal_keeps_room_in_a_short_window` | at that least size, with a unit picked whose status is long, the status gives way and the journal keeps room for several lines |
+| `check_units.check_the_keys_go_with_the_pointer` | the units window's keys go with the pointer between the list (lit, its arrows stepping from the unit picked) and the search line; a click on a unit gives the list the keys; units read again pick nothing; Up from the first unit is the search line |
+| `check_pdf.check_pdf_keys_come_back_to_the_pages` | from the PDF reader's search line Escape, or a press on a page, gives the keys back to the pages, and what was searched for stays |
 | `check_desktop.check_grapher_takes_the_keyboard` | the grapher's window takes the keyboard as it comes up, and only the shell's own |
 | `check_windows.check_window_opens_at_its_size` | a window with no size kept opens at the frame's or its own first size |
 | `check_windows.check_window_keeps_the_size_you_gave` | a resized window opens at that size, after a restart too |
@@ -9172,6 +9188,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_settings_window.check_the_details_fit_the_lowest_window` | at the least height, text scale 1 and 1.2, the file's tree ends over the line of what is off its default, inside the panel |
 | `check_settings_window.check_the_details_wait_for_the_pointer` | the details stay for the pointer to reach their keys, past other settings; a click on a setting holds them, and it again, another, Escape or the tag lets go; the setting's own control still works; a long description scrolls; with both panels out and in a narrow window |
 | `check_settings_window.check_the_group_under_the_pointer_is_lit` | a bordered group lights its frame while the pointer is in it, name, margins and controls alike, and only that one; the same in a page that is another window's pane |
+| `check_settings_window.check_the_keys_go_with_the_pointer` | the keys go with the pointer between the outline's tree and the table of everything, each lit and walked by its arrows; the pages only take them off the tree; a filter line lets go; a setting half typed, or a field's menu up, keeps them, and nothing is written |
 | `check_settings_window.check_table_tools_reflow` | on All settings the tick, the filter and the count stand clear of each other and inside the window from a wide one to the narrowest, at text scale 1 and 1.2 |
 | `check_settings_window.check_tip_stays_while_the_pointer_rests` | a tip is up 14 s after it came and goes as the pointer leaves |
 | `check_settings_window.check_your_sounds_*` | every sound is listed with its file; a file or a key changed is asked about first, with what else plays it, and is one undo; a row fits a narrow window |

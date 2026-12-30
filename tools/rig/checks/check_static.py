@@ -244,7 +244,7 @@ def check_a_part_that_zooms_has_its_own_pinch():
     assert not bare, "a pinch the window would take too (use OwnPinch):\n  " + "\n  ".join(bare)
 
 
-# The app windows, each said to be one of three things
+# The app windows, each said to be one of four things
 # (docs/dev/components.md, "Focus"). A new one goes in the list that is true
 # of it.
 #
@@ -255,23 +255,22 @@ KEYS_BY_POINTER = {
     "modules/files/FilesWindow.qml": ["modules/files/FilePane.qml"],
     "modules/maps/MapsWindow.qml": ["modules/maps/MapsPane.qml"],
     "modules/planner/PlannerWindow.qml": ["modules/planner/PlannerPane.qml"],
+    # (the outline's tree and what is beside it: the ALL table, or the
+    # pages, which only take the keys off the tree)
+    "modules/settings/SettingsWindow.qml": ["modules/settings/SettingsWindow.qml"],
     "modules/spreadsheet/SpreadsheetWindow.qml": ["modules/spreadsheet/SpreadsheetPane.qml"],
+    "modules/units/UnitsWindow.qml": ["modules/units/UnitsPane.qml"],
 }
-# Of several parts, and the keys still wait for a click (found 2026-12-30):
-# the files a HoverFocus would go in, and the parts. One that gets it moves
-# to the list above.
-KEYS_OWED = {
-    # (EditorPane's keysHeld keeps them in Claude's box until a press, by a
-    # choice written there: the user's to change)
-    "modules/assistant/AssistantWindow.qml": (["modules/assistant/AssistantWindow.qml"],
-                                              "the conversation, the editor's bay beside it"),
-    # (SetGroup lights under the pointer, and moves no keys; a field there
-    # takes what is typed in it when the keys leave)
-    "modules/settings/SettingsWindow.qml": (["modules/settings/SettingsWindow.qml", "modules/settings/OutlineTree.qml",
-                                             "modules/settings/AllTable.qml"],
-                                            "the outline's tree, the ALL table, the pages"),
-    "modules/units/UnitsWindow.qml": (["modules/units/UnitsPane.qml"], "the search line, the list of units"),
+# Of several parts, and the keys wait for a press by a choice made: why.
+KEYS_BY_PRESS = {
+    # (EditorPane's keysHeld; the user, 2026-12-30: "i think assistant
+    # should stay press only, not totally sure though. we will see")
+    "modules/assistant/AssistantWindow.qml": "a message half written to Claude keeps the keys from the editor's bay beside it",
 }
+# Of several parts, and the keys still wait for a click: the files a
+# HoverFocus would go in, and the parts. One that gets it moves to the first
+# list. (None is owed now.)
+KEYS_OWED = {}
 # Of one part, and why.
 ONE_PART = {
     "modules/annunciator/AlarmHistory.qml": "one list, its search line sends the arrows on to it; the report is read only",
@@ -282,8 +281,7 @@ ONE_PART = {
     "modules/hardware/HardwareWindow.qml": "the pane has every key",
     "modules/journal/JournalWindow.qml": "one list and its filter",
     "modules/netmon/NetMonWindow.qml": "one search line; the list is the pointer's",
-    # (a way back from its fields to the pages is wanting: only Enter in
-    # the page field is one)
+    # (Escape in a field and a press on a page are the way back to them)
     "modules/pdf/PdfWindow.qml": "the pages have the keys; the header's fields are a form",
     # (FilePane turns its own HoverFocus off in a picker: a name may be
     # half typed under the pointer)
@@ -310,9 +308,10 @@ ONE_PART = {
 
 def check_an_app_window_says_how_its_keys_go():
     """Every app window (a file under modules/ with an AppWindow) is in one
-    of the three lists above: its keys go with the pointer (and the files
-    named have a HoverFocus), they are owed that (and the files named have
-    none yet), or it is of one part. So a new window cannot leave
+    of the four lists above: its keys go with the pointer (and the files
+    named have a HoverFocus), they wait for a press by a choice made, they
+    are owed the pointer (and the files named have no HoverFocus yet), or
+    it is of one part. So a new window cannot leave
     hover-to-focus out unsaid."""
     import re
 
@@ -329,7 +328,7 @@ def check_an_app_window_says_how_its_keys_go():
         if name.startswith("modules" + os.sep) and re.search(r"\bAppWindow\s*\{", bare(name)):
             windows.add(name)
     assert len(windows) > 20, "only %d app windows found: has AppWindow changed its name?" % len(windows)
-    lists = (KEYS_BY_POINTER, KEYS_OWED, ONE_PART)
+    lists = (KEYS_BY_POINTER, KEYS_BY_PRESS, KEYS_OWED, ONE_PART)
     said = [name for names in lists for name in names]
     twice = sorted(set(name for name in said if said.count(name) > 1))
     assert not twice, "in two of the lists: %s" % twice
