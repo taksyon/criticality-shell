@@ -330,7 +330,7 @@ QtObject {
                                 sp("border.thickness", "Thickness", "The screen frame's width.", 0, 40, 1, "px"),
                                 sp("border.rounding", "Rounding", "The radius of the frame's inner corners.", 0, 60, 1, "px"),
                                 ck("border.brackets", "Corner brackets", "Corner brackets with a red pip, as on the boot screens."),
-                                f("combo", "border.tools", "Tools in the frame", "How the event log, assistant, level gauges, calculator and timer show in the frame. Slots: a lit slot each. Dark: the same slots, unlit until the pointer is against their edge or one wants looking at. Bay: no slots, one rail of labelled keys out of the middle of the tool edge.", {
+                                f("combo", "border.tools", "Tools in the frame", "How the event log, assistant, level gauges, calculator, timer and checklist show in the frame. Slots: a lit slot each. Dark: the same slots, unlit until the pointer is against their edge or one wants looking at. Bay: no slots, one rail of labelled keys out of the middle of the tool edge.", {
                                     opts: [
                                         {
                                             v: "slots",

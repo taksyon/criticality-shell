@@ -747,7 +747,8 @@ Singleton {
                 // Corner brackets with a red pip, as on the boot screens.
                 property bool brackets: true
                 // How the tools in the frame (event log, assistant, level
-                // gauges, calculator, timer, and the launcher's slot) show
+                // gauges, calculator, timer, checklist, and the launcher's
+                // slot) show
                 // themselves. `"slots"`: a lit slot for each, shining softly at
                 // rest. `"dark"`: the same slots unlit at rest; the pointer
                 // resting against an edge wakes the slots in it, and a slot
