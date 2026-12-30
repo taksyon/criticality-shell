@@ -147,6 +147,17 @@ Singleton {
             placing: p => p.isOpen ? p.placing : null
             ipc: "timer"
         },
+        ShellPlate {
+            key: "checklist"
+            about: "the checklist"
+            wantsKeys: p => p.wantsKeyboard
+            dismissable: p => p.isOpen && !p.locked
+            dismiss: p => p.close()
+            clickedAway: p => p.close()
+            fullscreenAway: p => p.close(true)
+            placing: p => p.isOpen ? p.placing : null
+            ipc: "checklist"
+        },
         // (out from under the assistant plate, with its z; `editor bench`
         // brings it out, which is no open)
         ShellPlate {

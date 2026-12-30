@@ -248,6 +248,24 @@ COMMANDS
                                 as its keys do; lap says the lap and its
                                 split, status whether it runs, the time
                                 and how many laps
+    checklist toggle|open|close the checklist's plate
+    checklist add <text> <group>
+                                put an item on the list and print its
+                                id; under a heading if `group` names
+                                one, "" for none: add "the bar's menu
+                                opens" "After the rebuild". (A text that
+                                starts with two dashes wants a bare pair
+                                of them written straight after `call`.)
+    checklist list              the items, a line each: its id, [x]
+                                ticked or [ ] not, its group and its
+                                text
+    checklist tick <which>      tick an item off, named by its id or by
+                                words only it holds
+    checklist untick <which>    take the tick off one again
+    checklist remove <which>    take one item off the list, ticked or
+                                not
+    checklist clear             take every ticked item off the list
+    checklist clearAll          empty the list, ticked or not
     cheatsheet toggle|open|close
                                 the keybind cheatsheet
     switcher toggle|open|close  the window switcher (Alt+Tab)

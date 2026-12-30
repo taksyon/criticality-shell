@@ -64,6 +64,7 @@ M.keys = {
     assistantWindow  = false,             -- the assistant in a window of its own
     timer            = false,             -- the timer and stopwatch plate
     stopwatch        = false,
+    checklist        = false,             -- the checklist plate
     terminal         = false,             -- the dashboard's terminal tray
     editor           = false,             -- PROCEDURES, the text editor (its window)
     editorBench      = false,             -- the editor out of the assistant plate (the bench)

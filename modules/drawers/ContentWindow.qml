@@ -13,6 +13,7 @@ import qs.modules.assistant
 import qs.modules.editor
 import qs.modules.bay
 import qs.modules.calculator
+import qs.modules.checklist
 import qs.modules.chrono
 import qs.modules.popouts
 import qs.modules.dashboard
@@ -177,8 +178,8 @@ PanelWindow {
     // The bar stands on one edge of the screen (bar.side): left, right,
     // top or bottom; `barWidth` is how far it reaches in from that edge.
     // The drawers are laid out in an area cut short by the insets, so those
-    // hanging from the bar's edge (the gauges, log, calculator and timer on
-    // the right; the dashboard at the top; the launcher, apparatus rack and
+    // hanging from the bar's edge (the gauges, log, calculator, timer and
+    // checklist on the right; the dashboard at the top; the launcher, apparatus rack and
     // control panel at the bottom) come out from under it as they would
     // from the frame; on the other edges nothing moves. Those on the left
     // take `leftEdge`.
@@ -408,6 +409,12 @@ PanelWindow {
             item: chronoHandle
         }
         Region {
+            item: checklistHitbox
+        }
+        Region {
+            item: checklistHandle
+        }
+        Region {
             item: assistHitbox
         }
         Region {
@@ -565,6 +572,7 @@ PanelWindow {
             tools: tools,
             calc: calc,
             chrono: chrono,
+            checklist: checklist,
             bench: bench,
             assistant: assistant,
             bay: bay,
@@ -889,6 +897,7 @@ PanelWindow {
             apps.close();
             calc.close();
             chrono.close();
+            checklist.close();
             assistant.close();
             if (toggle && !up)
                 log.toggle();
@@ -927,6 +936,7 @@ PanelWindow {
             log.close();
             tools.close();
             chrono.close(true);
+            checklist.close();
             assistant.close();
             if (toggle && !up)
                 calc.toggle();
@@ -950,6 +960,7 @@ PanelWindow {
             log.close();
             tools.close();
             calc.close(true);
+            checklist.close();
             assistant.close();
             if (toggle && !up)
                 chrono.turn(mode);
@@ -959,6 +970,33 @@ PanelWindow {
 
         function onChronoCloseRequested(): void {
             chrono.close(true);
+        }
+
+        // (the other tools' plates go as it comes, but one that is locked
+        // only gives up the keyboard, and a locked checklist stays out as
+        // they come: it is read beside what is being tried)
+        function onChecklistRequested(toggle: bool): void {
+            if (!win.focused || win.fullscreen) {
+                checklist.close(true);
+                return;
+            }
+            const up = win.surface("checklist", toggle);
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            log.close();
+            tools.close();
+            calc.close();
+            chrono.close();
+            assistant.close();
+            if (toggle && !up)
+                checklist.toggle();
+            else
+                checklist.open();
+        }
+
+        function onChecklistCloseRequested(): void {
+            checklist.close(true);
         }
 
         function onAssistantRequested(toggle: bool, tab: string): void {
@@ -974,6 +1012,7 @@ PanelWindow {
             tools.close();
             calc.close();
             chrono.close();
+            checklist.close();
             if (toggle && !up)
                 assistant.toggle(tab);
             else
@@ -1000,6 +1039,7 @@ PanelWindow {
             tools.close();
             calc.close();
             chrono.close();
+            checklist.close();
             if (!assistant.isOpen)
                 assistant.open("");
             if (!assistant.isOpen)
@@ -1110,7 +1150,7 @@ PanelWindow {
         pocketLip: Tokens.s(6)
         pocketGrille: !win.barHorizontal
         pocketGrilleBeside: bar.legendStands
-        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, assistHitbox, logTag, calcTag, chronoTag, assistTag, bayHitbox, bayFlagbox]
+        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, checklistHitbox, assistHitbox, logTag, calcTag, chronoTag, checklistTag, assistTag, bayHitbox, bayFlagbox]
     }
 
     // The frame unlit at rest (border.tools "dark", "bay"): the pointer
@@ -1168,7 +1208,7 @@ PanelWindow {
 
         z: -2
         live: FrameTools.mode === "dark" && win.frameShown && !win.fullscreen && win.thickness > 2
-        also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || calc.handle.hovered || chrono.handle.hovered
+        also: log.handle.hovered || assistant.handle.hovered || osd.triggerHovered || calc.handle.hovered || chrono.handle.hovered || checklist.handle.hovered
         x: win.barRight ? 0 : parent.width - width
         y: win.topEdge
         // zero-sized when off, so the input mask lets the edge through
@@ -1730,6 +1770,31 @@ PanelWindow {
         }
     }
 
+    // the checklist: its slot under the timer's
+    ChecklistPlate {
+        id: checklist
+
+        anchors.fill: parent
+        z: win.layer("checklist")
+        anchors.rightMargin: win.barRight ? 0 : win.rightInset
+        mirrored: win.barRight
+        transform: Scale {
+            origin.x: checklist.width / 2
+            xScale: win.barRight ? -1 : 1
+        }
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        thickness: win.thickness
+        handleY: FrameTools.bay ? bay.centreOf("checklist") : chrono.handle.y + chrono.handle.height + Tokens.s(10)
+        edgeAwake: toolEdgeSense.awake
+        atTop: calc.atTop
+        slotX: chrono.handle.x + chrono.handle.width + Tokens.s(14)
+
+        Raise {
+            name: "checklist"
+        }
+    }
+
     // the editor's bench, out from under the assistant's plate: laid out
     // and mirrored as the plate is, and declared just before it, so it
     // lies under the plate and over what came before (with the plate's
@@ -1934,7 +1999,8 @@ PanelWindow {
                 assistant: assistant.isOpen,
                 levels: osd.isOpen,
                 calc: calc.isOpen,
-                timer: chrono.isOpen
+                timer: chrono.isOpen,
+                checklist: checklist.isOpen
             })
         // (the gauges' key, as every bay key: out but under another plate,
         // they come up; out and on top, they go)
@@ -2020,6 +2086,21 @@ PanelWindow {
             id: chronoTag
 
             of: chrono.tag
+        }
+        Flipped {
+            id: checklistHitbox
+
+            of: checklist.hitbox
+        }
+        Flipped {
+            id: checklistHandle
+
+            of: checklist.handle
+        }
+        Flipped {
+            id: checklistTag
+
+            of: checklist.tag
         }
         Flipped {
             id: assistHitbox
@@ -2363,6 +2444,26 @@ PanelWindow {
         direction: chrono.atTop ? "up" : win.barRight ? "left" : "right"
         distance: Tokens.s(60)
         onSwiped: chrono.close(true)
+    }
+    TouchSwipe {
+        x: checklist.atTop ? checklist.handle.x : win.barRight ? checklistHandle.x : checklist.handle.x - width + checklist.handle.width
+        y: win.topInset + checklist.handle.y
+        width: checklist.atTop ? checklist.handle.width : Math.max(checklist.handle.width, Tokens.s(12))
+        height: checklist.atTop ? Math.max(checklist.handle.height, Tokens.s(12)) : checklist.handle.height
+        visible: checklist.handle.width > 0
+        direction: checklist.atTop ? "down" : win.barRight ? "right" : "left"
+        onSwiped: if (!checklist.isOpen)
+            ShellState.checklistRequested(false)
+    }
+    TouchSwipe {
+        x: checklistHitbox.x
+        y: win.topInset + checklist.hitbox.y
+        width: checklist.hitbox.width
+        height: checklist.hitbox.height
+        visible: checklist.hitbox.visible
+        direction: checklist.atTop ? "up" : win.barRight ? "left" : "right"
+        distance: Tokens.s(60)
+        onSwiped: checklist.close(true)
     }
     TouchSwipe {
         x: win.barRight ? assistHandle.x : assistant.handle.x - width + assistant.handle.width

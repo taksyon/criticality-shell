@@ -8,12 +8,13 @@ import qs.components
 
 // The service bay (border.tools "bay"): the tools that otherwise each have
 // a lit slot in the right frame (event log, assistant, level gauges,
-// calculator, timer) behind one stretch of it at mid-height, marked at
+// calculator, timer, checklist) behind one stretch of it at mid-height, marked at
 // rest by two seam ticks and nothing lit.
 //
 // Resting the pointer on that stretch (border.toolsDwell) puts out the
 // rail: a plate of keys, one per tool, each with its legend and what the
-// tool has to say (work orders open, time left, the volume, Claude busy). A
+// tool has to say (work orders open, time left, the volume, Claude busy,
+// how much of the checklist is left). A
 // key brings its tool's plate out, at that key's height, and the rail goes
 // back in. The rail has a fixed place and a fixed order, so each key lines
 // up with its own stretch of frame: a click on the frame there, without
@@ -57,7 +58,7 @@ Item {
     // stand latched, and their flags stay in
     property var opened: ({})
 
-    readonly property var tools: ["log", "assistant", "levels", "calc", "timer"].filter(k => root.has(k))
+    readonly property var tools: ["log", "assistant", "levels", "calc", "timer", "checklist"].filter(k => root.has(k))
     readonly property bool on: FrameTools.bay && !suppressed && thickness > 2 && tools.length > 0
 
     // the gauges put away (they have no closing request of their own)
@@ -175,6 +176,8 @@ Item {
             return Config.calculator.enabled && Config.calculator.handle;
         case "timer":
             return Config.timer.enabled && Config.timer.handle;
+        case "checklist":
+            return true;
         }
         return false;
     }
@@ -185,7 +188,8 @@ Item {
                 assistant: "ASSISTANT",
                 levels: "LEVELS",
                 calc: "CALC",
-                timer: "TIMER"
+                timer: "TIMER",
+                checklist: "CHECKLIST"
             })[k] ?? k;
     }
 
@@ -201,6 +205,8 @@ Item {
             return "calculate";
         case "timer":
             return Chrono.swRunning && !Chrono.running && !Chrono.ringing ? "timer" : "hourglass_top";
+        case "checklist":
+            return "checklist";
         }
         return "";
     }
@@ -222,6 +228,8 @@ Item {
             if (Chrono.swRunning)
                 return Chrono.format(Chrono.elapsed, false);
             return "";
+        case "checklist":
+            return Checklist.total === 0 ? "" : Checklist.left === 0 ? "ALL DONE" : Checklist.left + " LEFT";
         }
         return "";
     }
@@ -333,6 +341,9 @@ Item {
                 Chrono.quiet();
             else
                 ShellState.chronoRequested(true, Chrono.ringing ? "timer" : "");
+            break;
+        case "checklist":
+            ShellState.checklistRequested(true);
             break;
         }
     }

@@ -264,8 +264,8 @@ def check_the_touchpad_is_asked_as_the_user(rig):
 
 
 def check_the_legends_are_read_whole(rig):
-    """The keys are named LOG, ASSISTANT, LEVELS, CALC and TIMER, none cut
-    short at the usual text size or a large one."""
+    """The keys are named LOG, ASSISTANT, LEVELS, CALC, TIMER and CHECKLIST,
+    none cut short at the usual text size or a large one."""
     try:
         for scale in (1.0, 1.1, 1.35):
             rig.probe("Config.appearance.fontScale = %s" % scale)
@@ -276,7 +276,7 @@ def check_the_legends_are_read_whole(rig):
             got = rig.probe("""(function(b) { const o = []; (function w(i) { if (!i || !i.visible) return;
                 if (i.objectName === 'bayLegend') o.push([i.text, i.truncated]);
                 for (const k of (i.children || [])) w(k); })(b); return o; })(%s)""" % BAY)
-            assert got == [[k, False] for k in ("LOG", "ASSISTANT", "LEVELS", "CALC", "TIMER")], (scale, got)
+            assert got == [[k, False] for k in ("LOG", "ASSISTANT", "LEVELS", "CALC", "TIMER", "CHECKLIST")], (scale, got)
             rig.ipc("bay", "close")
             rig.wait_probe(BAY + ".shown", False, 5)
     finally:

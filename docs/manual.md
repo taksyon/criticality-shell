@@ -50,7 +50,7 @@ click on a bar item is still a click: the bar only lifts once the press
 has left it. Nothing opens on hover while the bar is carried.
 
 With the bar on the right (`bar.side`), the level gauges, the event log,
-the calculator and the timer come out of the left frame instead of the
+the calculator, the timer and the checklist come out of the left frame instead of the
 right, mirrored, and the window's name reads downwards on the bar. The
 gauges come out over the event log when both are out.
 
@@ -358,7 +358,7 @@ The default keys (`M.keys` in `hypr/criticality.lua`; override any in
 | Brightness keys | Backlight, or a desktop's monitors |
 | Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
 
-The control panel, settings, timer, stopwatch, terminal, recording a window
+The control panel, settings, timer, stopwatch, checklist, terminal, recording a window
 (`criticality:recordWindow`) and a few others have shortcuts with no key by
 default.
 
@@ -822,8 +822,8 @@ you have changed that from its default, else in your system's own sans.
 
 ## Frame tools
 
-The event log, the assistant, the level gauges, the calculator and the
-timer come out of the right frame (the left, along a bar on the right),
+The event log, the assistant, the level gauges, the calculator, the
+timer and the checklist come out of the right frame (the left, along a bar on the right),
 and the launcher out of the bottom. `border.tools` sets how they show
 there while they are put away:
 
@@ -842,13 +842,14 @@ there while they are put away:
   events and a running timer light nothing (the bar's lamps say those).
   The gauges' mark shows only while they are out.
 - `"bay"`: no slots at all. One service bay at mid-height of the tool edge,
-  marked by two seam ticks in the frame's own line, holds all five. Rest
+  marked by two seam ticks in the frame's own line, holds all six. Rest
   the pointer on that stretch of frame and a rail of keys comes out: LOG,
-  ASSISTANT, LEVELS, CALC, TIMER, each with what its tool has to say (work
-  orders open, Claude busy, asking, with a NEW MESSAGE or with agents AT
-  WORK after the reply, the volume, time left). A key brings its
+  ASSISTANT, LEVELS, CALC, TIMER, CHECKLIST, each with what its tool has to
+  say (work orders open, Claude busy, asking, with a NEW MESSAGE or with
+  agents AT WORK after the reply, the volume, time left, how many items
+  are left). A key brings its
   tool's plate out and the rail goes back in: the assistant, the
-  calculator and the timer level with their keys (under a bottom bar too,
+  calculator, the timer and the checklist level with their keys (under a bottom bar too,
   where their slots would otherwise move to the top frame) and the gauges
   at mid-height, as ever. LOG is the shift log's key: it opens the logbook
   and the work orders in their window, on today's page (the event log
@@ -896,7 +897,7 @@ there while they are put away:
 
   Which tools have a key follows their own `handle` settings
   (`notifications.handle`, `assistant.handle`, `calculator.handle`,
-  `timer.handle`) and `osd.enabled`.
+  `timer.handle`) and `osd.enabled`; the checklist always has one.
 
 In `"dark"` and `"bay"` the launcher's slot in the bottom frame (it has
 one up a side bar) is unlit at rest too, wakes with the pointer against
@@ -959,10 +960,10 @@ one you drag where it is, as a window does, rather than moving both.
 
 ### Moving a plate
 
-Six plates can be dragged along the edge of the frame they come out of,
+Seven plates can be dragged along the edge of the frame they come out of,
 to where you need them: the launcher and the emoji picker along the
-bottom, the dashboard along the top, and the assistant, the calculator
-and the chronometer up and down their side.
+bottom, the dashboard along the top, and the assistant, the calculator,
+the chronometer and the checklist up and down their side.
 
 Take a plate by what joins it to the frame: either of the two gussets
 that brace it, or the strip of bare steel between them. The cursor there
@@ -975,8 +976,8 @@ back there from anywhere.
 - The place is kept in `plates.json` beside the size, as a part of the
   room there is along that edge, so it holds on another screen, at
   another UI scale and for a plate of another size, and after a restart.
-  The calculator and the chronometer keep one place for the side and
-  another for the top frame.
+  The calculator, the chronometer and the checklist keep one place for
+  the side and another for the top frame.
 - The launcher's slot, and the strips of frame that bring the launcher
   and the dashboard out for the pointer, go along with the plate. Out of
   a bar's pocket they stay in the pocket, and only the plate moves; the
@@ -2140,7 +2141,7 @@ crit-shell ipc call displays reset    # forget the kept layouts
   pocket of a bottom bar), the control panel's and the apparatus rack's
   their corners, and the service bay's the tool edge (`border.tools`
   `"bay"`). With the tools in slots, a stroke in from a slot brings out
-  the event log, the calculator, the timer or the assistant. A stroke back
+  the event log, the calculator, the timer, the checklist or the assistant. A stroke back
   to the edge on the dashboard's, the launcher's, the control panel's or
   the apparatus rack's plate puts it away (on the panel and the rack, once
   their rows have no further to scroll that way), and so does one on the
@@ -6411,6 +6412,55 @@ crit-shell ipc call timer status        # or pause, resume, reset, stop (the bel
 crit-shell ipc call stopwatch toggle    # the plate on the stopwatch; or start, stop, lap, reset, status
 ```
 
+## Checklist
+
+A list of things to do or to try, each ticked off when it is done, on a
+plate out of the right side of the frame, from a lit slot below the
+timer's (the CHECKLIST key of the service bay, where its legend says how
+many items are left): click the slot or the key, use the global shortcut
+`criticality:checklist` (no key by default), or run
+`crit-shell ipc call checklist toggle`. Anybody can fill it: you, on the
+line at its foot, or a script or the assistant over IPC. That is what it is
+first of all for: what is to be tried by hand after a change waits on the
+frame, not in a chat.
+
+- A click on a line ticks it: its box is checked and its words struck
+  out. A click again takes the tick off. The header says how many are
+  ticked of how many, the foot how many are left.
+- With the pointer on a line, the mark at its end takes it off the list.
+  CLEAR TICKED at the foot takes off every ticked one.
+- Type on the line at the foot and press Enter to add an item. Written
+  `group: the item`, it goes under that group's heading if there is such
+  a group already (whatever its case); otherwise the colon is part of the
+  item. Escape empties the line, then puts the plate away.
+- An item may belong to a group, which is the heading it stands under.
+  Items of no group come first, then the groups in the order their first
+  items were added. A heading goes with its last item.
+- A long item is wrapped, never cut, and a list longer than the plate
+  scrolls on it.
+
+The lock key in its header keeps it out, as on the calculator: a click
+elsewhere then only takes the keyboard from it. Locked, it also stays out
+while another tool's plate is brought out (unlocked, it goes as they
+come), so it can be read beside what is being tried; drag it along the
+frame by its gussets to where it is out of the way
+([Moving a plate](#moving-a-plate)).
+
+```bash
+crit-shell ipc call checklist add "the bar's menu opens" "After the rebuild"   # prints the item's id; "" for no group
+crit-shell ipc call checklist list             # a line each: id, [x] or [ ], group, text
+crit-shell ipc call checklist tick k3fq        # by id, or by words only one item holds: tick "menu opens"
+crit-shell ipc call checklist untick k3fq      # or remove k3fq
+crit-shell ipc call checklist clear            # takes off the ticked ones; clearAll empties the list
+```
+
+The list is kept in `$XDG_STATE_HOME/criticality/checklist.json`
+(`{"items": [{"id", "text", "group", "done", "created"}]}`), through a
+restart of the shell, and the file is read again when another program
+changes it: an item written there with no `id` is given one. (A file
+first made while the shell runs is seen at its next start, or at the next
+change made through the shell.)
+
 ## Emoji picker
 
 The glyph register comes up out of the bottom frame where the launcher does,
@@ -6978,7 +7028,7 @@ down, which costs a little battery.
 
 Some panels share a sound in the bundled set but look for one of their own
 in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
-`calculator-`, `chrono-` (the timer and stopwatch) and `osd-` (the volume
+`calculator-`, `chrono-` (the timer and stopwatch), `checklist-` and `osd-` (the volume
 and brightness gauges) are played in place of the shared `servo`,
 `panel-out`, `panel-in` and `drawer-in` where that directory has them.
 The service bay's rail of keys plays `bay-out` and `bay-in` from there,
@@ -8402,6 +8452,7 @@ crit-shell ipc call assistant-window toggle   # the assistant in a window of its
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
+crit-shell ipc call checklist toggle    # the checklist; or open, close, add "text" "group", list, tick <id or words>, untick, remove, clear, clearAll
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the calendar's window; or open, close, add <day> <time> <title>
 crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then panels, tool rack, screenshot preview), but not a locked plate; says closed or none
@@ -9260,7 +9311,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_tools.check_the_typed_colour_fits_large_text` | at text size 1.35 on a 1440x900 screen the longest RGB fits the field and the trays the window |
 | `check_darkroom_tools.check_the_picker_has_a_lens` | with the colour picker a lens is round the pointer: the shot's own pixels, larger, the one under the pointer in its middle, its colour in figures and the one a click takes; it follows a drag, also to the shot's edge, and goes with the tool |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
-| `check_plates.check_plates_move_along_their_edge` | the six plates that can be moved, the calculator and the chronometer out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |
+| `check_plates.check_plates_move_along_their_edge` | the seven plates that can be moved, the calculator, the chronometer and the checklist out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |
 | `check_plates.check_a_moved_plate_is_still_sized` | a moved launcher and assistant sized by their edges, the edge across standing still, up to the end of the frame |
 | `check_plates.check_a_moved_plate_takes_its_parts_along` | the bench stays level with a moved assistant and is not laid out anew; the dashboard at the right end makes way for its fuel channels' tray, its terminal under its middle; the launcher's slot goes with it, and one the pointer brought up stays while the pointer is on what moves it or holds it |
 | `check_bar_tucked` | with the bar tucked into the top or bottom frame, the drawer's stretch of that edge brings the dashboard or the launcher alone and the rest the bar, each once and neither moving the other, also swept along the edge and out of the bar's pocket; the drawer comes out at the pocket's place with the bar in too; a drawer that stays lets the bar out under it; up a side the edge brings the bar alone |

@@ -23,6 +23,7 @@ import qs.config
 //   qs -c criticality ipc call assistant toggle      (or open, close, chat, code, tab <key>)
 //   qs -c criticality ipc call assistant-window toggle   (or open, close, chat, code)
 //   qs -c criticality ipc call timer toggle          (or open, close, start 5m; services/Chrono.qml)
+//   qs -c criticality ipc call checklist toggle      (or open, close, add <text> <group>; services/Checklist.qml)
 //   qs -c criticality ipc call terminal toggle       (or open, close)
 //   qs -c criticality ipc call calendar toggle       (or open, close, add)
 //   qs -c criticality ipc call cheatsheet toggle     (or open, close)
@@ -299,6 +300,10 @@ Singleton {
     // "stopwatch", or "" for the one shown last (Chrono has their IPC)
     signal chronoRequested(bool toggle, string mode)
     signal chronoCloseRequested
+    // the checklist on the focused monitor (services/Checklist.qml has its
+    // IPC)
+    signal checklistRequested(bool toggle)
+    signal checklistCloseRequested
     // the tool rack on the focused monitor; page "tools" or "clipboard"
     signal toolsRequested(bool toggle, string page)
     signal toolsCloseRequested
@@ -821,6 +826,14 @@ Singleton {
         name: "stopwatch"
         description: "Toggle the stopwatch"
         onPressed: root.chronoRequested(true, "stopwatch")
+    }
+
+    // bind with hl.dsp.global("criticality:checklist")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "checklist"
+        description: "Toggle the checklist"
+        onPressed: root.checklistRequested(true)
     }
 
     IpcHandler {

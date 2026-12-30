@@ -48,6 +48,7 @@ OPEN = {
     "tools": ("tools", "open"),
     "calc": ("calc", "open"),
     "chrono": ("timer", "open"),
+    "checklist": ("checklist", "open"),
     # it comes out only with the assistant plate (`editor bench`), and
     # meets a known binding loop there: check_windows.check_panel_editor_bench
     "bench": None,
@@ -69,6 +70,7 @@ KEYS = {
     "tools": True,
     "calc": True,
     "chrono": True,
+    "checklist": True,
     "bench": None,
     "assistant": True,
     # (the bay holds the focus grab while held, but asks for no keys)
@@ -89,6 +91,7 @@ CLICK = {
     "tools": "away",
     "calc": "away",
     "chrono": "away",
+    "checklist": "away",
     "bench": "lets go",
     "assistant": "away",
     "bay": "away",
@@ -110,6 +113,7 @@ FULLSCREEN = {
     "tools": "away",
     "calc": "away",
     "chrono": "away",
+    "checklist": "away",
     "bench": None,
     "assistant": "away",
     "bay": "away",
@@ -132,6 +136,7 @@ LOCKED = {
     "tools": None,
     "calc": ".locked = true",
     "chrono": ".locked = true",
+    "checklist": ".locked = true",
     "bench": None,
     "assistant": ".locked = true",
     "bay": None,
@@ -1171,8 +1176,8 @@ def check_more_plates_size_by_their_edges(rig):
 
 # The plates that can be dragged along the edge they come out of: how each
 # is brought out, the axis its place is kept under and the edge it comes
-# out of (the calculator and the chronometer are in the top frame while
-# their `atTop` is set, which keeps a place of its own). Not read from the
+# out of (the calculator, the chronometer and the checklist are in the top
+# frame while their `atTop` is set, which keeps a place of its own). Not read from the
 # registry: a plate given `placing` fails here until it is written here.
 MOVES = [
     ("launcher", "x", "bottom"),
@@ -1181,8 +1186,10 @@ MOVES = [
     ("assistant", "y", "right"),
     ("calc", "y", "right"),
     ("chrono", "y", "right"),
+    ("checklist", "y", "right"),
     ("calc", "x", "top"),
     ("chrono", "x", "top"),
+    ("checklist", "x", "top"),
 ]
 
 
@@ -1235,7 +1242,7 @@ def _stands(rig, key, want, what, off=1.5):
 
 
 def _out(rig, key, edge):
-    if key in ("calc", "chrono"):
+    if key in ("calc", "chrono", "checklist"):
         rig.probe("(%s.atTop = %s, true)" % (_plate("calc"), "true" if edge == "top" else "false"))
     rig.ipc(*OPEN[key])
     _reveal(rig, key, ">= 1")
@@ -1257,8 +1264,8 @@ def _twice(rig, x, y):
 @on_rig(group="plate-places")
 def check_plates_move_along_their_edge(rig):
     """The launcher, the emoji picker, the dashboard, the assistant, the
-    calculator and the chronometer (those two out of the side and out of
-    the top) are dragged along the edge of the frame they come out of by a
+    calculator, the chronometer and the checklist (those three out of the
+    side and out of the top) are dragged along the edge of the frame they come out of by a
     gusset or the bare strip by the frame: a click moves none, each goes
     with the pointer px for px, stops at both ends of its run and holds
     still there with the pointer gone further, and drops back into its own

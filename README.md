@@ -100,7 +100,7 @@ Each area links to its section of the [manual](docs/manual.md).
   ([manual](docs/manual.md#sizing-a-plate))
 - **Drag a plate along the frame to where you need it** (the launcher, the
   emoji picker, the dashboard, the assistant, the calculator, the
-  chronometer) by what braces it into the frame; a double click puts it back.
+  chronometer, the checklist) by what braces it into the frame; a double click puts it back.
   ([manual](docs/manual.md#moving-a-plate))
 - **Live reactor core logo** that spins up with CPU load, and SCRAMs when
   the machine runs hot.
@@ -181,6 +181,9 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#launcher))
 - **Calculator** and **chronometer**.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
+- **Checklist** on a plate out of the frame: things to try, in groups,
+  ticked off by a click, filled by you or by a script or the assistant
+  over IPC. ([manual](docs/manual.md#checklist))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI; or, picked for all tabs in the settings or for one in its model
   menu, OpenAI's Codex, or an open model on a server of your own

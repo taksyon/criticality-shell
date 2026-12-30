@@ -88,6 +88,9 @@ ShellRoot {
         Safety.days;
         // a timer left running before a restart goes off from here
         Chrono.armed;
+        // the checklist's IPC, for a script that fills it before its
+        // plate was ever out
+        Checklist.armed;
         // the night light warms the screen from the start, and the
         // touchpad's scroll factors are read from Hyprland
         NightLight.enabled;

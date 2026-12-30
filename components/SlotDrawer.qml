@@ -4,14 +4,15 @@ import qs.config
 import qs.services
 
 // A tool's plate driven out of the tool edge of the frame from a lit slot
-// of its own: the calculator and the chronometer. It has all that is the
-// same for both: the slot and its tag, where the plate stands and how far
-// it can be dragged, the way out and in, the top-left corner, the lock and
-// the keyboard. The tool gives its size (`bodyWidth`; the height follows),
-// what is in its header beside the lock (`header`) and what lies under
-// that (`body`), one below the other. Its keys are taken with Keys.onPressed
-// on the drawer itself. It is a plate of the frame: `key` is its key in
-// services/ShellPlates.qml.
+// of its own: the calculator, the chronometer and the checklist. It has
+// all that is the same for them: the slot and its tag, where the plate
+// stands and how far it can be dragged, the way out and in, the top-left
+// corner, the lock and the keyboard. The tool gives its size (`bodyWidth`;
+// the height follows), what is in its header beside the lock (`header`)
+// and what lies under that (`body`), one below the other. Its keys are
+// taken with Keys.onPressed on the drawer itself (`keysTo` names a field
+// of the tool's that is typed in, which then has them first). It is a
+// plate of the frame: `key` is its key in services/ShellPlates.qml.
 Item {
     id: root
 
@@ -56,6 +57,9 @@ Item {
     // a click elsewhere
     property bool engaged: true
     readonly property bool wantsKeyboard: isOpen && (!locked || engaged)
+    // a field of the tool's that is typed in: it has the keyboard while
+    // the plate does (what it leaves alone still comes to the drawer)
+    property Item keysTo: null
     // border.tools "dark": the pointer is against this edge of the frame
     // (the window says), which wakes the slot
     property bool edgeAwake: false
@@ -144,7 +148,7 @@ Item {
 
     function engage(): void {
         engaged = true;
-        keys.forceActiveFocus();
+        (keysTo ?? keys).forceActiveFocus();
     }
 
     // taken hold of to be moved: as a press on its plate
