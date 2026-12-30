@@ -520,7 +520,7 @@ def out(key):
 def _away(rig):
     """Every plate put away, locked or not."""
     for call in (("bar", "close"), ("dashboard", "close"), ("launcher", "close"), ("apps", "close"), ("calc", "close"),
-                 ("timer", "close"), ("assistant", "close"), ("bay", "close")):
+                 ("timer", "close"), ("checklist", "close"), ("assistant", "close"), ("bay", "close")):
         rig.ipc(*call)
     rig.probe(item("levels") + ".hide()")
     rig.wait_for(lambda: rig.ipc("panels", "dismiss") == "none", 10, what="nothing left out")

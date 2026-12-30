@@ -6,8 +6,9 @@ group's heading, those of no group first; the mark at a line's end and
 `checklist remove` take one off, CLEAR TICKED and `checklist clear` the
 ticked ones; a line typed at the foot and Enter adds one; the list is back
 after a restart of the shell, and follows a file changed by another hand;
-and at a large text size a long list stays on its plate and scrolls
-there."""
+at a large text size a long list stays on its plate and scrolls there;
+and it comes out from its key on the service bay's rail, and of the left
+frame along a bar on the right."""
 
 import re
 
@@ -337,4 +338,45 @@ def check_a_long_list_fits_its_plate_at_a_large_text_size(rig):
         rig.shot("checklist-large-text-end")
     finally:
         rig.probe("Config.appearance.fontScale = %s" % was)
+        _empty(rig)
+
+
+BAY = ("(function walk(i) { if (!i) return null; if (i.edge !== undefined && i.bodyTop !== undefined && i.fingered !== undefined) return i;"
+       " for (const k of (i.children || [])) { const f = walk(k); if (f) return f; } return null; })(root.frame('').contentItem)")
+
+
+def check_it_comes_out_of_the_bay_and_of_the_left_frame(rig):
+    """With the tools in the service bay (border.tools "bay") and the bar on
+    the right, the rail has a CHECKLIST key that says how many items are
+    left; a click on it brings the plate out of the left frame, where a
+    click on a line still ticks it and what is on it reads the right way
+    round."""
+    _empty(rig)
+    side, tools = rig.probe("[Config.bar.side, Config.border.tools]")
+    try:
+        rig.write_config({"bar": {"side": "right"}, "border": {"tools": "bay"}})
+        rig.wait_probe("[%s.mirrored, FrameTools.bay]" % P, [True, True])
+        ident = rig.ipc("checklist", "add", "read from the left frame", "")
+        rig.ipc("bay", "open")
+        rig.wait_probe(BAY + ".shown", True, 5)
+        assert "checklist" in rig.probe(BAY + ".tools"), rig.probe(BAY + ".tools")
+        assert rig.probe("(b => [b.legend('checklist'), b.readout('checklist')])(%s)" % BAY) == ["CHECKLIST", "1 LEFT"]
+        rig.settle(0.4)
+        y = rig.probe("(b => b.y + b.zoneY(b.tools.indexOf('checklist')) + b.keyH / 2)(%s)" % BAY)
+        rig.click(50, round(y))
+        rig.wait_probe(P + ".reveal >= 1", True)
+        rig.wait_probe(BAY + ".shown", False, 5)
+        x, _, w, _ = rig.probe("(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))(%s.hitbox)" % P)
+        assert x < 40 and w > 200, "the plate is not out of the left frame: %s" % [x, w]
+        rig.shot("checklist-left-frame")
+        # the title starts left of the count: not read backwards
+        ends = rig.probe("[root.spot(root.find(%s.hitbox, 'text', 'CHECKLIST'))[0], root.spot(%s)[0]]" % (P, _named("checklistCount")))
+        assert ends[0] < ends[1], "the header reads backwards: %s" % ends
+        rig.click(*_at(rig, ident))
+        _until(rig, lambda: _items(rig), [["read from the left frame", "", True]], "the line ticked in the left frame")
+        assert rig.probe("%s.readout('checklist')" % BAY) == "ALL DONE"
+    finally:
+        rig.write_config({"bar": {"side": side}, "border": {"tools": tools}})
+        rig.wait_probe("[%s.mirrored, FrameTools.bay]" % P, [side == "right", tools == "bay"])
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
         _empty(rig)
