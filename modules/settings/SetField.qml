@@ -24,6 +24,8 @@ T.TextField {
     // a field to type into, not one that shows a setting: nothing is
     // pending in it
     property bool scratch: false
+    // its Vim keys, for a user of it with a word to say in them (reset())
+    property alias vim: fieldVim
     signal picked(string text)
 
     function sync(): void {

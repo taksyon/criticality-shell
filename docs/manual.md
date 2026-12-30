@@ -8181,7 +8181,7 @@ end of a line or arrow. Shift keeps a box's proportions and turns a line's end
 in 15° steps; a text or a number has only corners, and grows or shrinks whole.
 
 **Restyling a mark.** With a mark picked up, a colour (a swatch, `1`–`0`, a
-kept colour or the wheel) recolours it: a line, an arrow, a pen
+kept colour, the wheel or one typed) recolours it: a line, an arrow, a pen
 stroke or an outline its stroke, a filled shape its fill, a text its letters,
 a number its disc, a highlight its wash. The same colour as the one in hand
 does it too. A weight key (or `[` `]`) gives it that weight, a text or a
@@ -8198,7 +8198,16 @@ colour, a weight or `F` is only for the marks drawn next.
 
 `1`–`9` and `0` pick one of the scheme's colours. Under them is a wheel for one
 of your own (hue round it, paler towards the middle, with the bar below for how
-bright) and six places to keep colours in: a click on an empty place keeps the
+bright). Under the bar the colour in hand is written, as hex or as RGB (the two
+keys over it, HEX and RGB; the choice is kept), to read off, copy or type over:
+`#rrggbb` or `rrggbb`, `#rgb`, `r, g, b`, `r g b` or `rgb(r, g, b)`, whichever
+of the two is lit. Enter takes it, and so does leaving the field: the wheel
+turns to it and a mark picked up is recoloured, one change for Ctrl+Z. What is
+no colour turns red and changes nothing; that goes for a fourth value too,
+since the inks are not see-through. Escape gives it up and leaves the desk out (with
+`windows.vimFields` on the first Escape is Vim's, the second gives it up). The
+desk's letters are only letters while you type there. Then come
+six places to keep colours in: a click on an empty place keeps the
 colour in hand there, a click on a filled one takes it up, and a right click or
 a held press replaces it. They are kept in
 `$XDG_STATE_HOME/criticality/inks.json`. `[` and `]` set the weight (the text's
@@ -9166,6 +9175,9 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_darkroom_tools.check_the_dashed_and_dotted_keys_tell_apart` | the dashed line's key has a level line in dashes, the dotted one's a row of smaller dots, whole inside their caps, small and at large text |
 | `check_darkroom_tools.check_the_zoom_tool` | one zoom key: a click with it in hand zooms in about the point clicked, a right click out, a drag moves the shot and is no click; no mark and no menu comes of them |
 | `check_darkroom_tools.check_the_pixel_eraser` | a stroke through a line or a blur leaves the shot as it was there and the rest of the mark; one undo a stroke; the hole moves with the mark; nothing drawn there, no change; a mark all rubbed out is gone; the ring keeps to the pointer |
+| `check_darkroom_tools.check_a_colour_is_typed` | the field under the wheel says the colour in hand as hex or RGB and takes either: one change for a mark picked up, the wheel turned to it; what is no colour is marked wrong and changes nothing; Escape leaves the desk out; the desk's letters are only letters there; its menu is in the window's shape |
+| `check_darkroom_tools.check_a_colour_is_typed_with_vims_keys` | with `windows.vimFields` on the first Escape there is Vim's, the second gives the field up, and it types at once when come back to |
+| `check_darkroom_tools.check_the_typed_colour_fits_large_text` | at text size 1.35 on a 1440x900 screen the longest RGB fits the field and the trays the window |
 | `check_darkroom_tools.check_the_picker_has_a_lens` | with the colour picker a lens is round the pointer: the shot's own pixels, larger, the one under the pointer in its middle, its colour in figures and the one a click takes; it follows a drag, also to the shot's edge, and goes with the tool |
 | `check_vim_fields.check_a_form_control_shows_the_value_it_has` | a number box cleared, or holding a lone minus sign, sets nothing; one out of range sets its limit; the box then shows the value it has, as do a list's rows and a box with a list |
 | `check_plates.check_plates_move_along_their_edge` | the six plates that can be moved, the calculator and the chronometer out of the side and the top: a click moves none, a drag by a gusset or the strip takes each px for px and stops at both ends, near its own place it drops into it; kept over a restart, and a double click gives its own place back |

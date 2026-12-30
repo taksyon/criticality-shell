@@ -1,9 +1,11 @@
 # tools/rig/checks/check_darkroom_tools.py
 """The darkroom's tools (modules/shutter/Preview.qml and its Retouch item in
 the plugin), those with no file of their own: what Delete takes off,
-the signs on the line keys, the zoom, the pixel eraser and the picker's
-lens."""
+the signs on the line keys, the zoom, the pixel eraser, the picker's
+lens, and a colour typed under the wheel."""
 
+import colorsys
+import json
 import os
 import struct
 import sys
@@ -378,4 +380,202 @@ def check_the_picker_has_a_lens(rig):
         assert rig.probe("String(%s.ink)" % PREVIEW) == hexed(_under(px)), "the lens showed one colour and another was taken"
         rig.wait_for(lambda: lens() is None, 5, what="the lens to go with the picker")
     finally:
+        box._end(rig, mark, path)
+
+
+# ---- a colour typed ----------------------------------------------------
+
+INK = "String(%s.ink)" % PREVIEW
+FIELD = "root.find(%s, 'objectName', 'inkField')" % TOP
+FIELD_STATE = "(f => [f.text, f.wrong])(%s)" % FIELD
+
+# what is typed, and the colour it is ("" for what is none)
+TYPED = [
+    ("#1A2b3c", "#1a2b3c"),
+    ("40c0ff", "#40c0ff"),
+    ("#0f8", "#00ff88"),
+    ("12, 200, 7", "#0cc807"),
+    ("12 200 7", "#0cc807"),
+    ("12,200,7", "#0cc807"),
+    (" rgb(255, 71, 76) ", "#ff474c"),
+    ("rgb (0 0 0)", "#000000"),
+    ("", ""),
+    ("#12345", ""),
+    ("#1a2b3cff", ""),
+    ("red", ""),
+    ("255", ""),
+    ("256, 0, 0", ""),
+    ("1, 2, 3, 4", ""),
+    ("1, 2", ""),
+    ("rgb(1, 2, 3", ""),
+    ("rgb(#0f8)", ""),
+    ("#ggg", ""),
+]
+
+
+def _fill_in(rig, desk, words, want, enter=True):
+    """A click into the field, which takes all of it, and the words typed
+    over what was there, with Enter or without, until the field says
+    `want`: its text, and whether that is marked as wrong. (A key can be
+    lost on the way: then again. The rig's keyboard is gone from the window
+    after each run of keys, which leaves the field as another window
+    coming to the front does: what was typed is taken by then, Enter or
+    not.)"""
+    for attempt in range(3):
+        if attempt == 0:
+            desk.press("inkField")
+        else:
+            rig.probe(FIELD + ".selectAll()")
+        rig.wait_probe("(f => f.focus && f.selectedText === f.text)(%s)" % FIELD, True, 5)
+        rig.type(words, enter=enter)
+        try:
+            rig.wait_probe(FIELD_STATE, want, 3)
+            return
+        except Exception:
+            if attempt == 2:
+                raise
+
+
+def _ink_typed(rig, desk):
+    """The whole of check_a_colour_is_typed but the opening and the end."""
+    red, _, _, green, _, blue = dark._palette(rig)[:6]
+    hexed = lambda c: "#%02x%02x%02x" % c  # noqa: E731
+    state = lambda: dark._state(rig)  # noqa: E731
+    assert rig.probe(FIELD_STATE) == [hexed(red), False], rig.probe(FIELD_STATE)
+    got = [[t, rig.probe("%s.readInk(%s)" % (PREVIEW, json.dumps(t)))] for t, _ in TYPED]
+    assert got == [list(t) for t in TYPED], [(g, w) for g, w in zip(got, TYPED) if g != list(w)]
+
+    # it follows what is in hand, as hex or as RGB
+    desk.press("swatch5")
+    rig.wait_probe(FIELD + ".text", hexed(blue), 5)
+    desk.press("inkAsrgb")
+    rig.wait_probe(FIELD + ".text", "%d,%d,%d" % blue, 5)
+    rig.wait_for(lambda: (rig.read_state("inks.json") or {}).get("writtenAs") == "rgb", 5, what="RGB kept for the next time")
+
+    # a rectangle picked up takes what is typed, as one change; the keys
+    # are the desk's again after
+    rig.probe("%s.setInk(%s.palette[0])" % (PREVIEW, PREVIEW))
+    box._take(rig, "r", "rect")
+    rig.drag(desk.at(dark.RECT[0]), desk.at(dark.RECT[1]))
+    dark._wait_colour(desk, dark.RECT, red, 300, "a red rectangle")
+    box._take(rig, "v", "select")
+    rig.click(*desk.at((dark.RECT[0][0], 150)))
+    rig.wait_probe(DESK + ".selected", True)
+    before = state()
+    typed = (18, 171, 52)
+    _fill_in(rig, desk, "#12AB34", ["18,171,52", False])
+    dark._wait_colour(desk, dark.RECT, typed, 300, "the rectangle in the colour typed")
+    after = state()
+    assert after["ink"] == "#12ab34" and after["selected"] and after["revision"] == before["revision"] + 1, (before, after)
+    assert rig.probe(FIELD + ".focus") is False, "Enter left the keys in the field"
+    wheel = rig.probe("(p => [p.hue, p.sat, p.val])(%s)" % PREVIEW)
+    want = colorsys.rgb_to_hsv(*(v / 255 for v in typed))
+    assert all(abs(a - b) < 0.01 for a, b in zip(wheel, want)), "the wheel is not turned to it: %r, not %r" % (wheel, want)
+    dark._step(rig, "ctrl+z", lambda: desk.count(dark.RECT, red) >= 300, "one Ctrl+Z to the red")
+
+    # letters that are the desk's keys, typed in the field, are only typed;
+    # what is no colour is said to be none, and changes nothing
+    before, tool = state(), rig.probe(PREVIEW + ".tool")
+    _fill_in(rig, desk, "wrpfec12", ["wrpfec12", True])
+    assert rig.probe(FIELD + ".focus") is True, "the field let go of what it could not read"
+    after = state()
+    assert after == before and rig.probe(PREVIEW + ".tool") == tool, (before, after)
+    assert rig.probe("[%s.editing, %s.showing, %s.copied]" % (PREVIEW, PREVIEW, PREVIEW)) == [True, True, False], "Enter in the field did what it does on the desk"
+
+    # Escape gives it up, and leaves the desk out; so does the next letter
+    # go to the desk
+    rig.key("Escape")
+    rig.wait_probe(FIELD_STATE, ["%d,%d,%d" % dark._hex(before["ink"]), False], 5)
+    assert rig.probe("[%s.editing, %s.showing]" % (PREVIEW, PREVIEW)) == [True, True], "Escape in the field put the desk away"
+    box._take(rig, "p", "pen")
+
+    # left without an Enter it is taken too; a press on the desk is the
+    # desk's, and so are the keys after
+    box._take(rig, "l", "line")
+    revision = state()["revision"]
+    _fill_in(rig, desk, "0 200 250", ["0,200,250", False], enter=False)
+    assert rig.probe(FIELD + ".focus") is True
+    rig.drag(desk.at(dark.LINE[0]), desk.at(dark.LINE[1]))
+    dark._wait_colour(desk, dark.LINE, (0, 200, 250), 200, "a line in the colour typed")
+    assert state()["ink"] == "#00c8fa" and state()["revision"] == revision + 1, state()
+    assert rig.probe(FIELD + ".focus") is False, "a press on the desk left the keys in the field"
+    # and left with no colour in it: as it was, until one is taken
+    _fill_in(rig, desk, "zz", ["zz", True], enter=False)
+    desk.press("weight1")
+    rig.wait_probe(FIELD_STATE, ["zz", True], 5)
+    assert state()["ink"] == "#00c8fa", state()
+    rig.probe("%s.setInk('#00c8fa')" % PREVIEW)
+    rig.wait_probe(FIELD_STATE, ["0,200,250", False], 5)
+
+    # the field's own menu is part of the window's shape, or its rows
+    # could not be pressed where it stands past the tray
+    rig.click(*desk.key_at("inkField"), button="right")
+    twin = rig.wait_for(lambda: rig.probe("(t => t.width > 100 ? [t.x, t.y, t.width, t.height] : null)(root.find(%s, 'objectName', 'fieldMenuHit'))" % TOP), 5, what="the menu in the window's shape")
+    menu = rig.probe("(m => [m.x, m.y, m.width, m.height])(%s.menuBox)" % (PREVIEW + ".window"))
+    assert twin[0] <= menu[0] and twin[1] <= menu[1] and twin[0] + twin[2] >= menu[0] + menu[2] and twin[1] + twin[3] >= menu[1] + menu[3], (twin, menu)
+    rig.key("Escape")
+    rig.wait_probe(PREVIEW + ".window.menuBox.width", 0, 5)
+    rig.key_until("Escape", lambda: rig.probe(FIELD + ".focus") is False or rig.probe(PREVIEW + ".editing") is False, what="the field left")
+    assert rig.probe(PREVIEW + ".editing") is True
+
+
+def check_a_colour_is_typed(rig):
+    """The field under the wheel shows the colour in hand, as hex or RGB,
+    and takes either: Enter, or the field left, gives it to the mark picked
+    up as one change and turns the wheel to it. What is no colour is said
+    to be wrong and changes nothing; Escape gives it up with the desk still
+    out; the desk's letters are only letters there, and its keys again
+    after."""
+    mark = rig.mark()
+    path, desk = box._open(rig)
+    try:
+        _ink_typed(rig, desk)
+    finally:
+        rig.probe("%s.writeInkAs?.('hex')" % PREVIEW)
+        box._end(rig, mark, path)
+
+
+@on_rig(config={"windows": {"vimFields": True}})
+def check_a_colour_is_typed_with_vims_keys(rig):
+    """With windows.vimFields on, the first Escape is Vim's and the second
+    gives the field up, the desk still out; come back to, the field types
+    at once, not in normal mode."""
+    mark = rig.mark()
+    path, desk = box._open(rig)
+    try:
+        desk.press("inkField")
+        rig.wait_probe(FIELD + ".focus", True, 5)
+        rig.key_until("Escape", lambda: rig.probe(FIELD + ".vim.mode") == "normal", what="Vim's normal mode")
+        rig.key_until("Escape", lambda: rig.probe(FIELD + ".focus") is False, what="the field given up")
+        assert rig.probe(PREVIEW + ".editing") is True, "the desk went with the field"
+        _fill_in(rig, desk, "#0f8", ["#00ff88", False])
+        assert rig.probe(INK) == "#00ff88"
+    finally:
+        box._end(rig, mark, path)
+
+
+@on_rig(config={"appearance": {"fontScale": 1.35}}, size=(1440, 900))
+def check_the_typed_colour_fits_large_text(rig):
+    """At text size 1.35 on a small screen the whole of the inks' tray is
+    in the window, and the widest colour fits the field."""
+    mark = rig.mark()
+    path = os.path.join(rig.work_dir, "rig-darkroom-ink.png")
+    dark._png(path, dark.SIZE, dark.GROUND)
+    try:
+        rig.ipc("screenshot", "open", path)
+        dark._window(rig)
+        rig.wait_probe("%s !== null && %s.showing" % (DESK, PREVIEW), True, 10)
+        rig.probe("[%s.setEditing(true), %s.writeInkAs('rgb'), %s.setInk('#ffffff')]" % (PREVIEW, PREVIEW, PREVIEW))
+        rig.wait_probe(PREVIEW + ".window.trayOut", 1, 5)
+        rig.settle(0.5)
+        if os.environ.get("RIG_KEEP_SHOTS") == "1":
+            rig.shot("darkroom-ink")
+        text, needs, has = rig.probe("(f => [f.text, f.contentWidth + f.leftPadding + f.rightPadding, f.width])(%s)" % FIELD)
+        assert text == "255,255,255" and needs <= has, "%r needs %d px of the field's %d" % (text, needs, has)
+        trays = rig.probe(dark.TRAYS_JS)
+        high = rig.probe(PREVIEW + ".window.height")
+        for name in ("tray", "clear", "fill"):
+            assert trays[name][1] >= 0 and trays[name][1] + trays[name][3] <= high, "the %s runs out of the window (%d high): %r" % (name, high, trays[name])
+    finally:
+        rig.probe("%s.writeInkAs?.('hex')" % PREVIEW)
         box._end(rig, mark, path)

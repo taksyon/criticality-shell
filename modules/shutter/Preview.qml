@@ -47,9 +47,10 @@ import qs.modules.settings
 // folders to go through, from screenshot.directory (or the last one saved
 // to by it), and the name to give it; nothing is written over.
 //
-// The ink is one of the scheme's ten colours, one mixed on the wheel, or
-// one picked off the shot; six of your own are kept between sessions in
-// $XDG_STATE_HOME/criticality/inks.json. With a mark picked up (the select
+// The ink is one of the scheme's ten colours, one mixed on the wheel, one
+// typed under it as hex or RGB, or one picked off the shot; six of your
+// own are kept between sessions in $XDG_STATE_HOME/criticality/inks.json,
+// with which way the typed one is written. With a mark picked up (the select
 // tool) a colour, a weight or FILL goes to that mark too, one change each
 // for undo (Retouch's tint(), weigh() and refill()). A right click on a
 // mark opens the house context menu (a SetMenu) on it: duplicate, copy,
@@ -103,6 +104,15 @@ Scope {
     property real val: 1
     // the six kept colours, "#rrggbb" each; "" for a place not yet filled
     property var inks: ["", "", "", "", "", ""]
+    // the colour in hand is written under the wheel as "hex" or as "rgb"
+    // (either is read there, whichever this is)
+    property string inkAs: "hex"
+    readonly property string inkText: {
+        const c = [ink.r, ink.g, ink.b].map(v => Math.round(v * 255));
+        return inkAs === "rgb" ? c.join(",") : "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+    }
+    // a colour was taken into hand, also the one that was there already
+    signal inkTaken
 
     // in the tray's groups, in order
     readonly property var groups: [
@@ -629,6 +639,24 @@ Scope {
         val = ink.hsvValue;
         if (desk)
             desk.tint();
+        inkTaken();
+    }
+
+    // A colour as it is typed: #rrggbb (the # can be left out), #rgb, or
+    // red, green and blue up to 255, with commas or spaces between, in
+    // rgb() or not. "#rrggbb", or "" for anything else; a fourth value too,
+    // since no ink here is see-through.
+    function readInk(typed: string): string {
+        const t = typed.trim().toLowerCase();
+        if (/^#?[0-9a-f]{6}$/.test(t))
+            return "#" + t.slice(-6);
+        if (/^#[0-9a-f]{3}$/.test(t))
+            return t.replace(/[0-9a-f]/g, "$&$&");
+        const between = /^rgb\s*\((.*)\)$/.exec(t);
+        const parts = /^(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})$/.exec((between ? between[1] : t).trim());
+        if (!parts || parts.slice(1).some(n => Number(n) > 255))
+            return "";
+        return "#" + parts.slice(1).map(n => Number(n).toString(16).padStart(2, "0")).join("");
     }
 
     // a weight into hand (1 to 3), and to a mark picked up, the same way
@@ -655,6 +683,7 @@ Scope {
         sat = s;
         val = v;
         ink = Qt.hsva(h, s, v, 1);
+        inkTaken();
     }
 
     // the wheel or its bar held, or let go: while held, what it does to a
@@ -670,8 +699,18 @@ Scope {
         const kept = inks.slice();
         kept[i] = ink.toString().toLowerCase();
         inks = kept;
+        saveInks();
+    }
+
+    function writeInkAs(how: string): void {
+        inkAs = how;
+        saveInks();
+    }
+
+    function saveInks(): void {
         inkStore.save({
-            inks: kept
+            inks: inks,
+            writtenAs: inkAs
         });
     }
 
@@ -746,6 +785,8 @@ Scope {
             const kept = value?.inks;
             if (Array.isArray(kept))
                 root.inks = root.inks.map((none, i) => typeof kept[i] === "string" && /^#[0-9a-f]{6}$/i.test(kept[i]) ? kept[i].toLowerCase() : "");
+            if (value?.writtenAs === "rgb")
+                root.inkAs = "rgb";
         }
     }
 
@@ -927,6 +968,24 @@ Scope {
                 objectName: "menuHit"
                 of: markMenu.contentItem?.parent ?? null
             }
+            // (and the menu of the field a colour is typed in, which says
+            // where it is by `menuBox`: FieldMenu)
+            property rect menuBox: Qt.rect(0, 0, 0, 0)
+            Item {
+                id: fieldMenuBox
+
+                x: win.menuBox.x
+                y: win.menuBox.y
+                width: win.menuBox.width
+                height: win.menuBox.height
+                visible: width > 0
+            }
+            Twin {
+                id: fieldMenuHit
+
+                objectName: "fieldMenuHit"
+                of: fieldMenuBox
+            }
             Region {
                 id: outline
 
@@ -947,6 +1006,9 @@ Scope {
                 }
                 Region {
                     item: menuHit
+                }
+                Region {
+                    item: fieldMenuHit
                 }
             }
 
@@ -970,7 +1032,7 @@ Scope {
             }
             // everything the outline is made from, so it is made again
             // when any of it moves (at most every 30 ms while trays slide)
-            readonly property var outlineFrom: [plate.x, plate.y, plate.width, plate.height, height, trayY, toolClip.x, toolClip.width, toolTray.width, toolTray.height, inkClip.x, inkClip.width, inkTray.width, inkTray.height, arrive.active, plateFace.tl, plateFace.tr, plateFace.br, plateFace.bl, tipHit.x, tipHit.y, tipHit.width, tipHit.height, keysHit.x, keysHit.y, keysHit.width, keysHit.height, menuHit.x, menuHit.y, menuHit.width, menuHit.height]
+            readonly property var outlineFrom: [plate.x, plate.y, plate.width, plate.height, height, trayY, toolClip.x, toolClip.width, toolTray.width, toolTray.height, inkClip.x, inkClip.width, inkTray.width, inkTray.height, arrive.active, plateFace.tl, plateFace.tr, plateFace.br, plateFace.bl, tipHit.x, tipHit.y, tipHit.width, tipHit.height, keysHit.x, keysHit.y, keysHit.width, keysHit.height, menuHit.x, menuHit.y, menuHit.width, menuHit.height, fieldMenuHit.x, fieldMenuHit.y, fieldMenuHit.width, fieldMenuHit.height]
             // what it is made from, for the test rig (ids are not properties)
             readonly property var outlineParts: ({
                     plate: plate,
@@ -1036,7 +1098,7 @@ Scope {
                 if (!pts || pts.length > 64)
                     return fallback;
 
-                // the key's name, the keys card and the menu: inside the
+                // the key's name, the keys card and the menus: inside the
                 // plate they need nothing; clear of the polygon's bounds a
                 // rectangle each (the plugin keeps a polygon's bounds clear
                 // of other parts); otherwise the input region it is
@@ -1044,7 +1106,7 @@ Scope {
                 const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
                 const n = v => String(Math.round(v * 100) / 100);
                 const rects = [];
-                for (const h of [tipHit, keysHit, menuHit]) {
+                for (const h of [tipHit, keysHit, menuHit, fieldMenuHit]) {
                     if (h.width <= 0 || h.height <= 0)
                         continue;
                     if (h.x >= px && h.y >= py && h.x + h.width <= px + pw && h.y + h.height <= py + ph)
@@ -1566,6 +1628,104 @@ Scope {
                             }
                         }
 
+                        // or typed: what is in hand, written as hex or as
+                        // RGB, and read as either
+                        Column {
+                            width: parent.width
+                            spacing: Tokens.s(4)
+
+                            Row {
+                                spacing: Tokens.s(4)
+
+                                Repeater {
+                                    model: ["hex", "rgb"]
+
+                                    ChipKey {
+                                        required property string modelData
+
+                                        objectName: "inkAs" + modelData
+                                        width: Math.floor((inkColumn.width - Tokens.s(4)) / 2)
+                                        height: Math.max(Tokens.s(18), word.implicitHeight + 2)
+                                        text: modelData.toUpperCase()
+                                        word.label: true
+                                        on: root.inkAs === modelData
+                                        onClicked: root.writeInkAs(modelData)
+                                    }
+                                }
+                            }
+                            SetField {
+                                id: inkField
+
+                                // Enter on, or left with, what is no colour
+                                property bool wrong: false
+
+                                // The colour typed into hand, as a swatch
+                                // is; one that can't be read stays, in red,
+                                // until it is changed or another is taken
+                                function take(): bool {
+                                    const c = root.readInk(text);
+                                    wrong = c === "";
+                                    if (wrong)
+                                        return false;
+                                    root.setInk(c);
+                                    Sounds.play("tab");
+                                    return true;
+                                }
+
+                                objectName: "inkField"
+                                width: inkColumn.width
+                                height: Math.max(Tokens.s(24), contentHeight + Tokens.s(6))
+                                leftPadding: Tokens.s(5)
+                                rightPadding: Tokens.s(4)
+                                font.pixelSize: Tokens.font.tiny
+                                color: wrong ? Colours.displayAccent : Colours.displayText
+                                value: root.inkText
+                                hint: "#rrggbb"
+                                onTextChanged: wrong = false
+                                // (all of it chosen, to be typed over: a
+                                // moment after the press, which puts the
+                                // cursor where it was; and Vim's keys from
+                                // the start each time, not in normal mode.
+                                // `focus`, not activeFocus: the window left
+                                // and come back to changes nothing here)
+                                onFocusChanged: {
+                                    if (focus) {
+                                        Qt.callLater(selectAll);
+                                        win.hint(inkField, "", "", 1, false);
+                                    } else {
+                                        vim.reset();
+                                    }
+                                }
+                                // Enter: also the colour in hand already,
+                                // for the mark picked up (`picked`, which is
+                                // Enter's and the field left's, only says
+                                // what was changed)
+                                onAccepted: if (take())
+                                    plate.forceActiveFocus()
+                                onPicked: take()
+                                Keys.onEscapePressed: {
+                                    sync();
+                                    plate.forceActiveFocus();
+                                }
+                                onHoveredChanged: win.hint(inkField, "Type a colour", root.inkAs === "rgb" ? "R,G,B" : "#RRGGBB", 1, hovered && !focus)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: inkField.wrong
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Colours.error
+                                }
+                                Connections {
+                                    target: root
+
+                                    function onInkTaken(): void {
+                                        inkField.sync();
+                                    }
+                                }
+                            }
+                        }
+
                         // six kept: a click takes one into hand (or fills
                         // an empty place); a right click, or a held press,
                         // keeps the colour in hand there
@@ -1743,6 +1903,12 @@ Scope {
                     }
                     // a text being typed takes the keys first
                     if (root.desk && root.desk.typing && root.desk.type(k, event.text, event.modifiers)) {
+                        event.accepted = true;
+                        return;
+                    }
+                    // (an Enter still held from the colour typed: not to
+                    // copy the shot and close it)
+                    if (event.isAutoRepeat && (k === Qt.Key_Return || k === Qt.Key_Enter)) {
                         event.accepted = true;
                         return;
                     }
@@ -2242,6 +2408,21 @@ Scope {
                 }
 
                 Component.onCompleted: arrive.hit()
+            }
+
+            // A press anywhere but in the field a colour is typed in leaves
+            // it, and the keys are the darkroom's again. The press goes on
+            // to what it is on.
+            MouseArea {
+                anchors.fill: parent
+                enabled: inkField.focus
+                acceptedButtons: Qt.AllButtons
+                cursorShape: undefined
+                onPressed: mouse => {
+                    if (!inkField.contains(mapToItem(inkField, mouse.x, mouse.y)))
+                        plate.forceActiveFocus();
+                    mouse.accepted = false;
+                }
             }
 
             // the name of the key under the pointer: beside its tray,
