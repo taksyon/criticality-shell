@@ -9,15 +9,28 @@ import qs.components
 
 // The bar's own menu: a right click on the bar, anywhere but on a tray
 // item or a status lamp, opens it at the pointer. Rows in the tray menu's
-// style; a click on one does its thing and shuts the menu.
+// style; a click on one does its thing and shuts the menu, but for EDIT
+// BAR, which turns the plate to its second page (BarEdit.qml): the header's
+// key goes back to the rows.
 Panel {
     id: root
 
     // a row was picked: the plate shuts
     signal done
 
+    // the second page is up
+    property bool editing: false
+
     // the rows: a name for its item, what it says, its glyph, what it does
+    // (`stays`: the menu is not done with)
     readonly property var rows: [
+        {
+            name: "edit",
+            text: "EDIT BAR",
+            glyph: "edit",
+            stays: true,
+            run: () => root.editing = true
+        },
         {
             name: "settings",
             text: "BAR SETTINGS",
@@ -26,11 +39,23 @@ Panel {
         }
     ]
 
-    title: "Bar"
+    objectName: "barMenu-panel"
+    title: editing ? "Edit bar" : "Bar"
     tag: "AUX"
     accent: Colours.hazard
+    action: editing ? "arrow_back" : ""
+    actionTip: "Back to the bar's menu"
+    onActionRequested: editing = false
 
+    Loader {
+        active: root.editing
+        visible: active
+        sourceComponent: BarEdit {
+            onMoved: root.done()
+        }
+    }
     ColumnLayout {
+        visible: !root.editing
         width: Tokens.s(220)
         spacing: 1
 
@@ -80,7 +105,8 @@ Panel {
                     onClicked: {
                         Sounds.play("key-down", 0.7);
                         row.modelData.run();
-                        root.done();
+                        if (!row.modelData.stays)
+                            root.done();
                     }
                 }
             }

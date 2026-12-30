@@ -582,6 +582,7 @@ What is on screen, a directory to a panel, window or part of the frame.
 
 - `AlarmPanel.qml`: ANNUNCIATOR: the alarm board (services/Alarms.qml)
 - `AudioPanel.qml`: AUDIO: output and input levels as rod tracks (drag, click or scroll), live peak meters, mute switches, a switch for the shell's own sounds, and a ...
+- `BarEdit.qml`: EDIT BAR, the second page of the bar's menu (BarMenu.qml): the bar's size across its edge, the edge it stands on, its two switches, what stands on it ...
 - `BarMenu.qml`: The bar's own menu: a right click on the bar, anywhere but on a tray item or a status lamp, opens it at the pointer
 - `BatteryPanel.qml`: POWER SUPPLY: the battery and the generator on one panel
 - `BluetoothPanel.qml`: BLUETOOTH: adapter power, a scan switch, and devices (connected first, then paired, then the rest)

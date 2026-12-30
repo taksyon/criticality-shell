@@ -430,6 +430,117 @@ def check_bar_menu(rig):
         rig.wait_probe("ShellState.settingsOpen", False)
 
 
+def check_bar_edit(rig):
+    """The menu's EDIT BAR row turns the plate to its second page and does
+    not shut it. There: the track sets the bar's width, taken only once
+    the hand is off it (the plate moves with the bar's edge); the plus key
+    a px more, a moment later; an entry is taken off the bar and put back,
+    and moved a place; a clock chip and a switch are written; the
+    header's key goes back to the rows; a side chip moves the bar and
+    shuts the plate. Every change is in shell.json."""
+    pop = "root.panel('popouts', '')"
+    first = rig.read_config()["bar"]
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+
+    def spot(name):
+        rig.wait_for(lambda: rig.spot("objectName", name), 5, what=name)
+        return rig.at_rest(lambda: rig.spot("objectName", name))
+
+    def saved(key):
+        at = rig.read_config()["bar"]
+        for part in key.split("."):
+            at = at[part]
+        return at
+
+    def menu():
+        at = rig.probe("root.spot(root.find(null, 'objectName', 'barMenuArea').parent.spacerItem)")
+        rig.click(at[0], at[1], button="right")
+        rig.wait_probe(pop + ".current", "barmenu")
+        rig.click(*spot("barMenu-edit"))
+        spot("barEdit-track")
+
+    try:
+        menu()
+        assert rig.probe(pop + ".current") == "barmenu", "EDIT BAR shut the menu"
+        assert rig.spot("objectName", "barMenu-settings") is None, "the rows are still up under the page"
+        rig.shot("bar-edit")
+        # at a large text size the page still fits its plate
+        rig.write_config({"appearance": {"fontScale": 1.35}})
+        rig.wait_probe("Config.appearance.fontScale", 1.35)
+        rig.settle(0.8)
+        rig.shot("bar-edit-large")
+        page = "root.find(null, 'objectName', 'barEdit-page')"
+        fits = rig.probe("(p => [p.implicitWidth, p.width])(%s)" % page)
+        assert fits[0] <= fits[1] + 1, "the page wants %s px of its %s" % tuple(fits)
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1)
+        rig.settle(0.8)
+
+        # the track: nothing moves until the hand lets go
+        was = rig.probe("Config.bar.width")
+        x, y = spot("barEdit-track")
+        reach = rig.probe("root.find(null, 'objectName', 'barEdit-track').width")
+        rig.drag((x - reach // 2 + 2, y), (x + reach // 4, y))
+        rig.wait_for(lambda: rig.probe("Config.bar.width") != was, 5, what="the bar's new width")
+        wide = rig.probe("Config.bar.width")
+        assert 120 <= wide <= 140, "three quarters along the track is %s px" % wide
+        rig.wait_for(lambda: saved("width") == wide, 5, what="the width in shell.json")
+        rig.settle(0.8)
+        # the plus key: a px, once the presses have stopped
+        at = spot("barEdit-more")
+        rig.click(*at)
+        rig.click(*at)
+        assert rig.probe("Config.bar.width") == wide, "the bar followed the key at once"
+        rig.wait_probe("Config.bar.width", wide + 2, 5)
+        rig.wait_for(lambda: saved("width") == wide + 2, 5, what="the width in shell.json")
+        rig.settle(0.8)
+        rig.shot("bar-edit-wide")
+
+        # an entry off and on again (it comes back last), and up a place
+        rig.click(*spot("barEdit-entry-clock"))
+        rig.wait_for(lambda: "clock" not in rig.probe("Config.bar.entries"), 5, what="the clock off the bar")
+        assert "clock" not in saved("entries")
+        rig.settle(0.3)
+        rig.click(*spot("barEdit-entry-clock"))
+        rig.wait_for(lambda: rig.probe("Config.bar.entries")[-1] == "clock", 5, what="the clock back, last")
+        rig.settle(0.3)
+        before = rig.probe("Config.bar.entries")
+        rig.click(*spot("barEdit-up-clock"))
+        want = before[:-2] + ["clock", before[-2]]
+        rig.wait_for(lambda: rig.probe("Config.bar.entries") == want, 5, what="the clock a place up")
+        rig.wait_for(lambda: saved("entries") == want, 5, what="the order in shell.json")
+
+        # a chip and a switch
+        rig.click(*spot("barEdit-clock-showSeconds"))
+        rig.wait_probe("Config.bar.clock.showSeconds", not first["clock"]["showSeconds"])
+        rig.wait_for(lambda: saved("clock.showSeconds") != first["clock"]["showSeconds"], 5, what="the seconds in shell.json")
+        rig.click(*spot("barEdit-clickToOpen"))
+        rig.wait_probe("Config.bar.clickToOpen", not first["clickToOpen"])
+        rig.wait_for(lambda: saved("clickToOpen") != first["clickToOpen"], 5, what="the switch in shell.json")
+
+        # back to the rows by the header's key
+        rig.probe("(m => m.actionRequested())(root.find(null, 'objectName', 'barMenu-panel'))")
+        spot("barMenu-settings")
+        assert rig.spot("objectName", "barEdit-track") is None, "the page is still up over the rows"
+
+        # a side chip: the bar goes there, the plate shuts
+        rig.click(*spot("barMenu-edit"))
+        rig.click(*spot("barEdit-side-top"))
+        rig.wait_probe("Config.bar.side", "top")
+        rig.wait_probe(pop + ".current", "")
+        rig.wait_for(lambda: saved("side") == "top", 5, what="the side in shell.json")
+        rig.settle(1)
+        menu()
+        rig.shot("bar-edit-top")
+    finally:
+        rig.ipc("bar", "close")
+        rig.write_config({"bar": first})
+        rig.wait_probe("Config.bar.side + Config.bar.width + Config.bar.entries.join()", first["side"] + str(first["width"]) + ",".join(first["entries"]))
+        rig.move(*REST)
+        rig.settle(1)
+
+
 def check_summon_plan(rig):
     """Hypr.summonPlan and bringRequest answer as their comments say."""
     plan = "Hypr.summonPlan(%s, %s, %s, %s)"

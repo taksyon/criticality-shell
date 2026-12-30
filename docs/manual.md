@@ -140,8 +140,25 @@ the pointing hand.
 A **right click on the bar** itself, anywhere but on a tray item or a
 status lamp (a tray item opens its own menu, and the lamps keep the right
 button for the switches above), opens the bar's menu at the pointer. It
-has one row for now, **BAR SETTINGS**, which opens the settings window on
-its Bar tab. A second right click on the bar puts the menu away.
+has two rows. **BAR SETTINGS** opens the settings window on its Bar tab.
+**EDIT BAR** turns the menu to a page for the changes made most often,
+each seen on the bar at once and written to `shell.json`:
+
+- **WIDTH** (HEIGHT along the top or bottom): drag the track, turn the
+  wheel over it (2 px a step), or press − and + (1 px). The reading turns
+  amber and the bar takes the size when you let go, or a moment after the
+  last press: the page stands against the bar and would otherwise move
+  under the pointer.
+- **SIDE**: the edge the bar stands on. The page shuts as the bar moves.
+- **ALWAYS SHOWN** and **CLICK TO OPEN** (`bar.persistent`,
+  `bar.clickToOpen`).
+- **ENTRIES**: everything the bar can hold, in the bar's order. A click on
+  a name takes it off the bar or puts it back (at the end); the arrows
+  move it a place. WATTMETER is the `output` entry, POCKET the `spacer`.
+- **CLOCK**: 24 hours, seconds, the date.
+
+The arrow in the page's header goes back to the two rows. A second right
+click on the bar puts the menu away.
 
 A panel that comes out of the bar goes back in when the pointer leaves, or,
 if you clicked for it, on Escape or a click elsewhere. The lock key in its
