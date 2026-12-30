@@ -699,11 +699,11 @@ def check_chips(rig):
 
 def check_trays_and_sheets(rig):
     """What folds out of a plate or comes up over a window is heard going
-    out and back, once: the calculator's f(x) keys, the audio panel's input
-    devices, an alarm's report (another one in its place is a tick), the
-    dashboard's terminal (as its tray goes, not as the plate does), the rack
-    turned from its grid to its list, the shift log's archive, and the
-    shutter put away with nothing taken."""
+    out and back, once: the calculator's f(x) keys, an alarm's report
+    (another one in its place is a tick), the dashboard's terminal (as its
+    tray goes, not as the plate does), the rack turned from its grid to its
+    list, the shift log's archive, and the shutter put away with nothing
+    taken. (The audio panel's devices: check_audio_panel.py.)"""
     _ready(rig)
     plate = WIN + ".panels."
     try:
@@ -728,19 +728,6 @@ def check_trays_and_sheets(rig):
     finally:
         rig.ipc("apps", "close")
         rig.wait_plate("apps", out=False)
-    try:
-        rig.ipc("bar", "open", "audio")
-        rig.wait_plate("audio")
-        rig.settle(0.6)
-        for want in ("tray-out", "tray-in"):
-            at = rig.wait_for(lambda: rig.spot("objectName", "audioInputs", top=plate + "popouts"), 5, what="the inputs' key")
-            rig.move(*at)
-            rig.settle(0.3)
-            _clear(rig)
-            rig.click(*at)
-            _expect(rig, [want], "the input devices", 0.5)
-    finally:
-        rig.ipc("bar", "close")
     try:
         rig.ipc("bar", "open", "alarms")
         rig.wait_plate("alarms")

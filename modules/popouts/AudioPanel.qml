@@ -10,94 +10,70 @@ import qs.services
 import qs.components
 
 // AUDIO: output and input levels as rod tracks (drag, click or scroll),
-// live peak meters, mute switches, a switch for the shell's own sounds, a
-// mixer with a rod for each app playing sound, the output devices, and the
-// input devices on a plate that folds out from behind it (the chevron,
-// bottom right).
+// live peak meters, mute switches, a switch for the shell's own sounds, and
+// a mixer with a rod for each app playing sound. The devices to pick from
+// are on two plates that slide out from behind it, the outputs' and the
+// inputs', each by the chevron under its own level meter; one at a time.
 Item {
     id: root
 
-    // the input devices fold out to the right, from the chevron
-    property bool inputsOpen: false
-    // how far the fold-out stands clear of the panel. The drawer is given
-    // the new width at once and grows to it on its own animation; the
-    // fold-out (`shown`) follows on the same one, so the two keep step
-    readonly property real reach: inputsOpen ? fold.width - fold.tuck : 0
-    property real shown: reach
+    // whose devices are out: "output", "input", or "" for neither
+    property string devices: ""
+    // (every device of a plate that is out can go, unplugged: so does it)
+    readonly property string showing: devices === "output" && Audio.sinks.length > 0 || devices === "input" && Audio.sources.length > 0 ? devices : ""
 
-    Behavior on shown {
-        Anim {
-            duration: Tokens.anim.normal
-        }
-    }
+    // A plate's width, how much of that stays tucked under the panel, and
+    // so how far one out stands clear of it. The drawer is given the new
+    // width at once and grows to it on its own animation; the plate
+    // (`shown`) follows on the same one, so the two keep step. From one
+    // plate to the other the width stays as it is: the one goes in as the
+    // other comes out.
+    readonly property real plateWidth: Tokens.s(300)
+    readonly property real tuck: Tokens.s(10)
+    readonly property real reach: showing !== "" ? plateWidth - tuck : 0
 
     readonly property color accent: Colours.coolant
 
+    // The chevron's press: its plate out, in the other's place if that is
+    // out, or back in. (One sound for a change of plates: the one coming.)
+    function toggleDevices(of: string): void {
+        devices = showing === of ? "" : of;
+        Sounds.move(devices !== "" ? "tray-out" : "tray-in");
+    }
+
     implicitWidth: main.implicitWidth + reach
-    implicitHeight: Math.max(main.implicitHeight, fold.y + fold.height)
+    // (a plate with more on it than the panel is tall keeps the drawer that
+    // tall until it is in: it would hang out of the drawer's foot)
+    implicitHeight: Math.max(main.implicitHeight, outputs.foot, inputs.foot)
 
-    // The fold-out: a plate of its own, a level further into the screen.
-    // It sits behind the panel, smaller and darker, and slides out from
-    // under its right edge, which keeps its own border.
+    // Behind the panel, from its right edge on: a plate shows nowhere but
+    // where it has come out, also one that goes further down than the panel
     Item {
-        id: fold
+        x: main.width - root.tuck
+        width: root.plateWidth
+        height: root.implicitHeight
+        clip: true
+        visible: outputs.shown > 0 || inputs.shown > 0
 
-        // how far it stays tucked under the panel
-        readonly property real tuck: Tokens.s(10)
+        DevicePlate {
+            id: outputs
 
-        x: main.width - width + root.shown
-        y: Tokens.s(14)
-        width: Tokens.s(300)
-        height: Math.max(main.height - Tokens.s(28), foldList.implicitHeight + Tokens.s(32))
-        visible: root.shown > 0
-
-        CutBox {
-            anchors.fill: parent
-            tr: Tokens.s(10)
-            bl: Tokens.s(6)
-            color: Colours.mantle
-            borderColor: Colours.edge
+            objectName: "outputPlate"
+            of: "output"
+            heading: "OUTPUT DEVICE"
+            icon: "speaker"
+            nodes: Audio.sinks
+            level: outputChannel.y + outputChannel.keyLevel
         }
+        DevicePlate {
+            id: inputs
 
-        // the panel's shadow across its tucked edge
-        Rectangle {
-            x: fold.tuck
-            width: Tokens.s(14)
-            height: parent.height
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop {
-                    position: 0
-                    color: Colours.alpha(Colours.shadow, 0.6)
-                }
-                GradientStop {
-                    position: 1
-                    color: "transparent"
-                }
-            }
-        }
-
-        ColumnLayout {
-            id: foldList
-
-            x: fold.tuck + Tokens.s(14)
-            y: Tokens.s(14)
-            width: fold.width - x - Tokens.s(14)
-            spacing: Tokens.s(10)
-
-            Txt {
-                text: "INPUT DEVICE"
-                label: true
-                font.pixelSize: Tokens.font.tiny
-            }
-
-            Repeater {
-                model: Audio.sources
-
-                Device {
-                    icon: "mic"
-                }
-            }
+            objectName: "inputPlate"
+            of: "input"
+            heading: "INPUT DEVICE"
+            icon: "mic"
+            nodes: Audio.sources
+            level: inputChannel.y + inputChannel.keyLevel
         }
     }
 
@@ -182,8 +158,12 @@ Item {
             spacing: Tokens.s(12)
 
             Channel {
+                id: outputChannel
+
                 Layout.fillWidth: true
+                of: "output"
                 heading: "OUTPUT"
+                choices: Audio.sinks.length
                 node: Audio.sink
                 volume: Audio.volume
                 muted: Audio.muted
@@ -192,10 +172,16 @@ Item {
                 onToggleMute: Audio.toggleMute()
             }
 
+            // (with inputs to pick from and none in use, only its chevron)
             Channel {
+                id: inputChannel
+
                 Layout.fillWidth: true
-                visible: !!Audio.source
+                visible: metered || choices > 0
+                of: "input"
+                metered: !!Audio.source
                 heading: "INPUT"
+                choices: Audio.sources.length
                 node: Audio.source
                 volume: Audio.sourceVolume
                 muted: Audio.sourceMuted
@@ -264,87 +250,101 @@ Item {
 
                 AppStream {}
             }
+        }
+    }
 
-            Divider {
-                Layout.fillWidth: true
-                visible: Audio.sinks.length > 1
+    // The devices of one way, on a plate of its own a level further into the
+    // screen: smaller and darker than the panel, it slides out from under its
+    // right edge, which keeps its own border. Its heading is level with the
+    // chevron that brings it out, or higher where the list needs the room to
+    // end within the panel (a drawer grown taller for it would move under the
+    // pointer); a lit tab on its edge is level with the chevron either way.
+    component DevicePlate: Item {
+        id: plate
+
+        property string of
+        property string heading
+        property string icon
+        property list<PwNode> nodes
+        // the middle of its chevron, down the panel's column, and down here
+        property real level
+        readonly property real middle: main.headerHeight + main.padding + level
+
+        readonly property bool out: root.showing === of
+        property real shown: out ? root.reach : 0
+        // how far down it reaches while any of it is out (or about to be)
+        readonly property real foot: out || shown > 0 ? y + height : 0
+
+        x: shown + root.tuck - width
+        y: Math.max(Tokens.s(14), Math.min(main.height - Tokens.s(14) - height, Math.round(middle - list.y - title.height / 2)))
+        // (the one that goes in is over the one that comes out)
+        z: out ? 0 : 1
+        width: root.plateWidth
+        height: list.implicitHeight + Tokens.s(28)
+        visible: shown > 0
+
+        Behavior on shown {
+            Anim {
+                duration: Tokens.anim.normal
             }
+        }
+
+        CutBox {
+            anchors.fill: parent
+            tr: Tokens.s(10)
+            bl: Tokens.s(6)
+            color: Colours.mantle
+            borderColor: Colours.edge
+        }
+
+        // the panel's shadow across its tucked edge
+        Rectangle {
+            x: root.tuck
+            width: Tokens.s(14)
+            height: parent.height
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: Colours.alpha(Colours.shadow, 0.6)
+                }
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
+            }
+        }
+
+        // which chevron it belongs to
+        Rectangle {
+            x: root.tuck
+            y: Math.round(plate.middle - plate.y - height / 2)
+            width: Tokens.s(3)
+            height: Tokens.s(24)
+            color: Colours.coolant
+        }
+
+        ColumnLayout {
+            id: list
+
+            x: root.tuck + Tokens.s(14)
+            y: Tokens.s(14)
+            width: plate.width - x - Tokens.s(14)
+            spacing: Tokens.s(10)
 
             Txt {
-                visible: Audio.sinks.length > 1
-                text: "OUTPUT DEVICE"
+                id: title
+
+                text: plate.heading
                 label: true
                 font.pixelSize: Tokens.font.tiny
             }
 
             Repeater {
-                model: Audio.sinks.length > 1 ? Audio.sinks : []
+                model: plate.nodes
 
                 Device {
-                    icon: "speaker"
-                }
-            }
-
-            // the chevron: input devices out to the right, and back
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Tokens.s(24)
-
-                Txt {
-                    anchors.right: chevron.left
-                    anchors.rightMargin: Tokens.s(8)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "INPUT DEVICE" + (Audio.sources.length === 1 ? "" : "S")
-                    label: true
-                    color: chevron.hovered || root.inputsOpen ? Colours.coolant : Colours.engraving
-                    font.pixelSize: Tokens.font.tiny
-                }
-
-                Item {
-                    id: chevron
-
-                    readonly property bool hovered: chevronMouse.containsMouse
-
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Tokens.s(24)
-                    height: Tokens.s(24)
-
-                    CutBox {
-                        anchors.fill: parent
-                        tl: Tokens.s(5)
-                        br: Tokens.s(5)
-                        color: chevron.hovered ? Colours.plateRaised : "transparent"
-                        borderColor: root.inputsOpen || chevron.hovered ? Colours.coolant : Colours.edgeStrong
-                    }
-                    Icon {
-                        anchors.centerIn: parent
-                        text: "chevron_right"
-                        size: 18
-                        color: root.inputsOpen || chevron.hovered ? Colours.coolant : Colours.label
-                        rotation: root.inputsOpen ? 180 : 0
-
-                        Behavior on rotation {
-                            Anim {}
-                        }
-                    }
-                    MouseArea {
-                        id: chevronMouse
-
-                        objectName: "audioInputs"
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.inputsOpen = !root.inputsOpen;
-                            Sounds.move(root.inputsOpen ? "tray-out" : "tray-in");
-                        }
-
-                        SetTip {
-                            want: chevron.hovered
-                            text: root.inputsOpen ? "Put the microphones away" : "The microphones to pick from"
-                        }
-                    }
+                    icon: plate.icon
                 }
             }
         }
@@ -482,6 +482,14 @@ Item {
     component Channel: ColumnLayout {
         id: ch
 
+        // "output" or "input": whose devices its chevron brings out, and
+        // how many there are to pick from
+        property string of
+        property int choices
+        // a device in use, to read and set
+        property bool metered: true
+        // the middle of the chevron, down the channel
+        readonly property real keyLevel: chevronRow.y + chevronRow.height / 2
         property string heading
         property PwNode node
         property real volume
@@ -496,6 +504,7 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
+            visible: ch.metered
             spacing: Tokens.s(8)
 
             Icon {
@@ -535,6 +544,7 @@ Item {
 
         RodBar {
             Layout.fillWidth: true
+            visible: ch.metered
             Layout.preferredHeight: Tokens.s(12)
             cells: 30
             interactive: true
@@ -549,6 +559,7 @@ Item {
         Item {
             Layout.fillWidth: true
             Layout.preferredHeight: Tokens.s(3)
+            visible: ch.metered
 
             PwNodePeakMonitor {
                 id: peaks
@@ -569,6 +580,74 @@ Item {
                 Behavior on width {
                     NumberAnimation {
                         duration: 60
+                    }
+                }
+            }
+        }
+
+        // the chevron: the devices to pick from out to the right, and back
+        Item {
+            id: chevronRow
+
+            readonly property bool out: root.showing === ch.of
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(chevron.height, chevronWord.implicitHeight)
+            visible: ch.choices > 0
+
+            Txt {
+                id: chevronWord
+
+                anchors.right: chevron.left
+                anchors.rightMargin: Tokens.s(8)
+                anchors.verticalCenter: parent.verticalCenter
+                text: ch.heading + " DEVICE" + (ch.choices === 1 ? "" : "S")
+                label: true
+                color: chevron.hovered || chevronRow.out ? Colours.coolant : Colours.engraving
+                font.pixelSize: Tokens.font.tiny
+            }
+
+            Item {
+                id: chevron
+
+                readonly property bool hovered: chevronMouse.containsMouse
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Tokens.s(24)
+                height: Tokens.s(24)
+
+                CutBox {
+                    anchors.fill: parent
+                    tl: Tokens.s(5)
+                    br: Tokens.s(5)
+                    color: chevron.hovered ? Colours.plateRaised : "transparent"
+                    borderColor: chevronRow.out || chevron.hovered ? Colours.coolant : Colours.edgeStrong
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    text: "chevron_right"
+                    size: 18
+                    color: chevronRow.out || chevron.hovered ? Colours.coolant : Colours.label
+                    rotation: chevronRow.out ? 180 : 0
+
+                    Behavior on rotation {
+                        Anim {}
+                    }
+                }
+                MouseArea {
+                    id: chevronMouse
+
+                    objectName: ch.of === "output" ? "audioOutputs" : "audioInputs"
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.toggleDevices(ch.of)
+
+                    // (not while its plate is out: it would lie over that)
+                    SetTip {
+                        want: chevron.hovered && !chevronRow.out
+                        text: ch.of === "output" ? "The outputs to pick from" : "The microphones to pick from"
                     }
                 }
             }
