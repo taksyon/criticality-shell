@@ -93,11 +93,17 @@ Item {
             SetField {
                 id: search
 
+                objectName: "unitsSearch"
                 width: parent.width
                 scratch: true
                 hint: "Narrow by name or description"
                 onTextChanged: win.filter = text.trim()
                 Keys.onDownPressed: list.forceActiveFocus()
+
+                // the keys go with the pointer, between this and the list
+                HoverFocus {
+                    onEntered: search.forceActiveFocus()
+                }
             }
 
             // (a Flow: in a narrow window at a large text size the four
@@ -154,9 +160,13 @@ Item {
                 border.color: Colours.displayEdge
                 border.width: 1
 
+                HoverFocus {
+                    onEntered: list.forceActiveFocus()
+                }
                 ListView {
                     id: list
 
+                    objectName: "unitsList"
                     Coast {
                         target: list
                     }
@@ -166,7 +176,24 @@ Item {
                     clip: true
                     model: win.shown
                     boundsBehavior: Flickable.StopAtBounds
-                    keyNavigationEnabled: true
+                    // (the arrows go from the unit picked, by step(): the
+                    // view's own row is put back at the first one each time
+                    // the units are read again, and would pick that)
+                    keyNavigationEnabled: false
+                    function step(by: int): void {
+                        if (win.shown.length === 0)
+                            return;
+                        const at = win.shown.findIndex(u => u.name === Units.picked && u.user === Units.pickedUser);
+                        if (at === 0 && by < 0) {
+                            search.forceActiveFocus();
+                            return;
+                        }
+                        const to = at < 0 ? 0 : Math.min(win.shown.length - 1, at + by);
+                        Units.pick(win.shown[to].name, win.shown[to].user);
+                        positionViewAtIndex(to, ListView.Contain);
+                    }
+                    Keys.onUpPressed: step(-1)
+                    Keys.onDownPressed: step(1)
                     T.ScrollBar.vertical: T.ScrollBar {
                         width: Tokens.t(6)
                         contentItem: Rectangle {
@@ -246,14 +273,11 @@ Item {
                             hoverEnabled: true
                             onClicked: {
                                 Units.pick(row.modelData.name, row.modelData.user);
-                                list.currentIndex = row.index;
+                                list.forceActiveFocus();
                                 Sounds.play("tick");
                             }
                         }
                     }
-                    onCurrentIndexChanged: if (activeFocus && currentIndex >= 0 && currentIndex < win.shown.length)
-                        Units.pick(win.shown[currentIndex].name, win.shown[currentIndex].user)
-
                     Txt {
                         anchors.centerIn: parent
                         visible: list.count === 0
@@ -262,6 +286,11 @@ Item {
                         color: Colours.label
                         font.pixelSize: Tokens.font.tiny
                     }
+                }
+                FocusEdge {
+                    objectName: "unitsListEdge"
+                    on: list.activeFocus
+                    tone: Colours.displayCoolant
                 }
             }
         }
