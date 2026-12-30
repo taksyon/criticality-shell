@@ -411,6 +411,8 @@ Item {
                     pane.go(Number(text));
                     pane.back();
                 }
+                // (with nothing of its own to back out of: the pages' keys again)
+                Keys.onEscapePressed: pane.back()
             }
             Txt {
                 anchors.verticalCenter: parent.verticalCenter
@@ -488,12 +490,16 @@ Item {
             SetField {
                 id: search
 
+                objectName: "pdfSearch"
                 anchors.verticalCenter: parent.verticalCenter
                 // (as wide as the row leaves it, within reason)
                 width: Math.max(Tokens.t(120), Math.min(Tokens.t(260), bar.width - (bar.stacked ? 0 : nav.width) - Tokens.t(200)))
                 scratch: true
                 hint: "search"
                 onTextChanged: searchLater.restart()
+                // the way back to the pages, whose keys turn them (the
+                // matches stay marked)
+                Keys.onEscapePressed: pane.back()
                 Keys.onReturnPressed: e => {
                     PdfReader.search(text);
                     pane.nextHit(e.modifiers & Qt.ShiftModifier ? -1 : 1);
@@ -667,6 +673,19 @@ Item {
                         color: Colours.coolant
                     }
                 }
+            }
+        }
+
+        // a press on the pages gives them the keys back from a field of
+        // the header; only watching, so the press still lands (over the
+        // view, whose own areas would keep it from a handler under them)
+        Item {
+            anchors.fill: parent
+
+            PointHandler {
+                acceptedButtons: Qt.AllButtons
+                onActiveChanged: if (active && !asker.visible)
+                    pane.back()
             }
         }
 

@@ -372,3 +372,49 @@ def check_pdf_zoom_keeps_what_you_look_at(rig):
     finally:
         rig.ipc("pdf", "close")
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+def check_pdf_keys_come_back_to_the_pages(rig):
+    """From the header's search line the keys go back to the pages, which
+    they turn, by Escape or by a press on a page (there was no way back
+    but Enter in the page field), and what was searched for stays marked."""
+    import subprocess
+    from rig import tool
+    mark = rig.mark()
+    path = _document(rig)
+    pane = "PdfReader.pane"
+    search = "root.find(%s, 'objectName', 'pdfSearch')" % pane
+    rig.ipc("pdf", "open", path)
+    # (a keyboard that stays: wtype's goes as it ends, and nothing in the
+    # window has the keys then)
+    held = subprocess.Popen([tool("wtype"), "-s", "110000"], env=rig.env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        rig.wait_probe("PdfReader.phase", "ready", 20)
+        rig.probe(pane + ".fitTo('width')")
+        rig.wait_probe(pane + ".current", 1)
+        rig.settle(0.5)
+
+        def into_search():
+            wx, wy = _window_rect(rig)[:2]
+            x, y = rig.probe("root.spot(%s)" % search)
+            rig.click(round(wx + x), round(wy + y))
+            rig.wait_probe(search + ".activeFocus", True, 5)
+
+        into_search()
+        rig.type("uranium")
+        rig.wait_for(lambda: rig.probe("PdfReader.hits.length") > 0, 20, what="the word found")
+        rig.key_until("Escape", lambda: rig.probe(search + ".activeFocus") is False, what="the keys out of the search line")
+        assert rig.probe("PdfReader.hits.length") > 0 and rig.probe(search + ".text") == "uranium"
+        rig.key_until("End", lambda: rig.probe(pane + ".current") == PAGES, what="the last page, by the pages' key")
+        # and by a press on a page
+        into_search()
+        wx, wy, ww, wh = _window_rect(rig)
+        rig.click(round(wx + ww / 2), round(wy + wh * 0.7))
+        rig.wait_probe(search + ".activeFocus", False, 5)
+        rig.key_until("Home", lambda: rig.probe(pane + ".current") == 1, what="the first page, by the pages' key")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        held.terminate()
+        held.wait()
+        rig.move(5, 5)
+        rig.ipc("pdf", "close")
