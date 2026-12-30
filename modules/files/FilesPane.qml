@@ -54,8 +54,9 @@ Item {
 
     // ---- the keys go with the pointer (HoverFocus) ----------------------------
     // not while something is up over the panes, half typed in one of them, or
-    // pulled out of one (its keys say copy or move until it is let go)
-    readonly property bool held: menu.visible || menuBar.open || asking !== "" || sheet !== "" || legendOpen || jobsOpen || props.open || chooser.visible || clash.open || leftPane.halfTyped || rightPane.halfTyped || leftPane.dragOn || rightPane.dragOn
+    // pulled out of one (its keys say copy or move until it is let go; the
+    // selection box may be pulled out of its pane as well)
+    readonly property bool held: menu.visible || menuBar.open || asking !== "" || sheet !== "" || legendOpen || jobsOpen || props.open || chooser.visible || clash.open || leftPane.halfTyped || rightPane.halfTyped || leftPane.dragOn || rightPane.dragOn || leftPane.boxOn || rightPane.boxOn
     // The pane last put to use (a press, a key), or that the pointer stayed
     // in: what the preview, the deck and the disks go by. The way from the
     // right pane to the places is over the left one: a pane only crossed

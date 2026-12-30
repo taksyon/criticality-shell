@@ -116,8 +116,8 @@ def folder(rig):
 def check_picker_open_one_and_several(rig):
     """Only the kinds wanted are listed (by ending whatever the case, or by
     MIME type, a file with no ending by what is in it); Enter takes the file
-    under the cursor; with several wanted Space marks and Enter takes them
-    all; "Any file" lists the rest; the path of a file can be typed."""
+    under the cursor; with several wanted Space or a box marks and Enter takes
+    them all; "Any file" lists the rest; the path of a file can be typed."""
     mark = rig.mark()
     d = folder(rig)
     asker = Asker(rig)
@@ -133,6 +133,13 @@ def check_picker_open_one_and_several(rig):
     asker.ask(caller="rig-open", folder=d, mode="many", kinds=["png"])
     assert rig.probe(PANE + ".nChosen") == 0
     rig.click(*row(rig, os.path.join(d, "a.png")))
+    rig.wait_probe(PANE + ".nChosen", 1, 5)
+    # or by a box, drawn from the margin beside one to the other
+    one, other = row(rig, os.path.join(d, "a.png")), row(rig, os.path.join(d, "B.PNG"))
+    margin = rig.probe("(p => Math.round(p.view.itemAtIndex(0).width / 2 + p.gapL / 2))(%s)" % PANE)
+    rig.drag((one[0] - margin, one[1]), other)
+    rig.wait_probe("Object.keys(%s.chosen).sort()" % PANE, [os.path.join(d, "B.PNG"), os.path.join(d, "a.png")], 5)
+    rig.click(*one)
     rig.wait_probe(PANE + ".nChosen", 1, 5)
     rig.key("ctrl+a")
     rig.wait_probe(item("pickerSummary") + ".text", "2 files", 5)

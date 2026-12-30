@@ -3217,8 +3217,9 @@ there, each row with its key:
   folder and Add to the station;
 - on several picked: what applies to all, with the count ("Move 5 to
   trash"), and with exactly two picked, Compare the two;
-- on the folder's empty space: Open VTY here, Terminal here, Paste (grey
-  when there is nothing to paste), Copy path, New (file, folder), Undo,
+- on the folder's empty space or the margins round its entries: Open VTY
+  here, Terminal here, Paste (grey when there is nothing to paste), Copy
+  path, New (file, folder), Undo,
   Select all, Invert the selection, Search subfolders, Sort by (name, size,
   changed, type, reversed, folders first), View (grid, hidden files), Read
   again, Bookmark, Add to the station, Properties;
@@ -3269,7 +3270,8 @@ The settings window has the same ones, under Panels, Drives and network.
   a folder, Alt+Left/Right back and forward, Tab the other pane, Ctrl+L the
   path, Alt+PgDn/PgUp the pages of a PDF's preview.
 - Picking: a click picks a row, Ctrl+click adds one, Shift+click or
-  Shift+arrows take exactly the rows from where it started; Space picks the
+  Shift+arrows take exactly the rows from where it started, a box drawn from
+  the margins what it touches; Space picks the
   row under the cursor, Ctrl+A all, Ctrl+I the others. With nothing picked,
   a key acts on the row under the cursor.
 - Files: Ctrl+C/X/V (Ctrl+Shift+C copies the path as text), F5/F6 copy or
@@ -3332,8 +3334,17 @@ the drag is held at its top or bottom edge. A folder does not light for
 itself, for one inside it, or for what it has already. Dragged onto the bare
 part of the other pane, or onto a place, it is copied there (Shift as you let
 go moves it; onto Spent fuel trashes it). Ctrl+Z takes a move back, and a name
-that is taken is asked about (see Jobs and Undo below). A finger scrolls the
-list (it never drags files),
+that is taken is asked about (see Jobs and Undo below).
+
+The entries have a margin round them that is the folder's own: at both sides,
+between the grid's cells and under the last row, in a list longer than the
+pane too. Drag from there to draw a box, which picks every entry it touches
+(with Ctrl or Shift held, as well as what was picked), and held at the top or
+bottom edge scrolls the list; a click there clears what is picked, and a right
+click opens the folder's menu (Paste, New, and the rest). A pull on an entry
+drags it.
+
+A finger scrolls the list (it never drags files),
 a tap moves the cursor (or picks, once something is picked), a double tap
 opens, a long press picks the row and opens the menu. On a touchpad, two
 fingers to the right go back and to the left forward, a step a swipe, as they
@@ -3497,7 +3508,7 @@ typed in each of their fields.
 
 - **To open**: Enter or a double click takes the file under the cursor, and
   goes into a folder. Where several may be taken, mark them as in the file
-  manager (Space, Shift, Ctrl+A). The line at the foot says what will be taken.
+  manager (Space, Shift, Ctrl+A, a box). The line at the foot says what will be taken.
 - **A folder**: only folders are listed. Enter goes into one; Ctrl+Enter, or
   PICK, takes the one marked, or the one on show.
 - **To save**: the name is in the field at the foot, picked up to its ending.

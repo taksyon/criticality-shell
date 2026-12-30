@@ -28,10 +28,13 @@ import qs.modules.settings
 // Pointer: a click picks (Ctrl toggles, Shift takes the range), a double
 // click opens, the right button opens the menu, a drag carries what is
 // picked into a folder of either pane (moved, or copied with Ctrl), to the
-// other pane or to a place (copied, or moved with Shift). A finger scrolls; a tap moves the
-// cursor (and picks, once anything is picked), a double tap opens, a long
-// press picks the row and opens the menu. Two fingers across the touchpad go
-// back and forward (SwipeNav.qml).
+// other pane or to a place (copied, or moved with Shift). The margins round
+// the entries (the sides, between the grid's cells, under the last row) are
+// the folder's: a click there clears what is picked, a drag draws a box that
+// picks what it touches, the right button opens the folder's menu. A finger
+// scrolls; a tap moves the cursor (and picks, once anything is picked), a
+// double tap opens, a long press picks the row and opens the menu. Two
+// fingers across the touchpad go back and forward (SwipeNav.qml).
 // Nothing here runs while the window is closed: the window, and so the
 // model and its watch, is not made.
 Item {
@@ -51,7 +54,8 @@ Item {
     // a click marks its row, nothing is dragged, what is opened goes to
     // picker.take(path), only what picker.kinds (and foldersOnly) names is
     // listed, one row at a time is marked with picker.one, and how it is
-    // shown is the picker's to remember (picker.remember).
+    // shown is the picker's to remember (picker.remember). The box marks there
+    // too, where more than one may be.
     property var picker: null
 
     property string path: Files.home
@@ -107,6 +111,13 @@ Item {
             compact: 24,
             roomy: 40
         })[Config.files.rows] ?? 30)
+    // The margins that are the folder's and no entry's: at the left; at the
+    // right (the scrollbar runs in it, with some left beside it); under the
+    // last row; round a cell of the grid.
+    readonly property real gapL: Tokens.t(14)
+    readonly property real gapR: Tokens.t(20)
+    readonly property real gapUnder: Tokens.t(32)
+    readonly property real gapCell: Tokens.t(4)
     readonly property Item view: grid ? gridView : listView
     // contentY with the last of it on show
     readonly property real scrollEnd: view.originY + Math.max(0, view.contentHeight - view.height)
@@ -202,6 +213,15 @@ Item {
             else
                 tally.restart();
         }
+        if (boxOn) {
+            const keep = {};
+            for (const p in boxKeep)
+                if (indexOfPath(p) >= 0)
+                    keep[p] = true;
+            boxKeep = keep;
+            readBoxPaths();
+            moveBox(boxAt);
+        }
     }
     // the picker: the row marked was only clicked, so the cursor moving on
     // takes the mark off it
@@ -242,6 +262,7 @@ Item {
     function go(p: string, keepHistory: bool, cursorOn: string): void {
         p = tidy(p);
         landing = "";
+        boxOn = false;
         if (p === "" || (picker && p === "trash:"))
             return;
         if (p === path && !finding) {
@@ -428,7 +449,7 @@ Item {
             selectRange(anchor, current);
         }
     }
-    readonly property int cols: grid ? Math.max(1, Math.floor(gridView.width / gridView.cellWidth)) : 1
+    readonly property int cols: grid ? Math.max(1, Math.floor((gridView.width - gapL - gapR) / Tokens.t(104))) : 1
     function step(n: int, extend: bool): void {
         setCurrent(current + n * (Math.abs(n) === 1 && grid ? cols : 1));
         if (extend || ranging)
@@ -694,6 +715,7 @@ Item {
         hidden: showHidden
     })
     onGridChanged: {
+        boxOn = false;
         remember({
             grid: grid
         });
@@ -780,10 +802,97 @@ Item {
             nameTip.parent = stack;
         }
     }
+    // the entry at a point of `stack`; -1 on the folder's own ground
     function indexAtPoint(x: real, y: real): int {
-        if (grid)
-            return gridView.indexAt(x - gridView.x + gridView.contentX, y - gridView.y + gridView.contentY);
-        return listView.indexAt(x + listView.contentX, y + listView.contentY);
+        const cx = x + view.contentX, cy = y + view.contentY;
+        const i = view.indexAt(cx, cy);
+        if (i < 0 || !grid)
+            return i;
+        const inX = cx - i % cols * gridView.cellWidth, inY = cy - gridView.originY - Math.floor(i / cols) * gridView.cellHeight;
+        return inX < gapCell || inX > gridView.cellWidth - gapCell || inY < gapCell || inY > gridView.cellHeight - gapCell ? -1 : i;
+    }
+
+    // ---- the box --------------------------------------------------------------
+    // Pulled from the folder's own ground, it picks the entries it touches: in
+    // place of what was picked, or with Ctrl or Shift as well as it. Its
+    // corners are in the content's own px, so it holds to the rows while the
+    // list scrolls under it.
+    property bool boxOn: false
+    property rect box: Qt.rect(0, 0, 0, 0)
+    property point boxFrom: Qt.point(0, 0)
+    // where the pointer is, in `stack`
+    property point boxAt: Qt.point(0, 0)
+    // what stays picked beside what it touches, and every path of the folder
+    // in its order
+    property var boxKeep: ({})
+    // that is only the row the cursor was on, never picked: it stays while
+    // the box touches something
+    property bool boxLone: false
+    property var boxPaths: []
+    // the rows it touches, as they were read last
+    property string boxHas: ""
+    function startBox(from: point, at: point, adds: bool): void {
+        boxLone = adds && nChosen === 0;
+        boxKeep = !adds ? {} : nChosen > 0 ? chosen : currentPath !== "" ? {
+            [currentPath]: true
+        } : {};
+        boxFrom = Qt.point(from.x + view.contentX, from.y + view.contentY - view.originY);
+        readBoxPaths();
+        boxOn = true;
+        moveBox(at);
+    }
+    function readBoxPaths(): void {
+        const all = [];
+        if (finding)
+            for (let i = 0; i < found.count; i++)
+                all.push(found.get(i).path);
+        boxPaths = finding ? all : dir.paths();
+        boxHas = "";
+    }
+    function moveBox(at: point): void {
+        boxAt = at;
+        // (the pointer may be out of the pane: the box stays in it)
+        const x = Math.max(0, Math.min(view.width, at.x)) + view.contentX;
+        const y = Math.max(0, Math.min(view.height, at.y)) + view.contentY - view.originY;
+        box = Qt.rect(Math.min(x, boxFrom.x), Math.min(y, boxFrom.y), Math.abs(x - boxFrom.x), Math.abs(y - boxFrom.y));
+        const span = boxSpan();
+        const has = span.join();
+        if (has === boxHas)
+            return;
+        boxHas = has;
+        const hit = boxRows(span);
+        const c = hit.length > 0 || !boxLone ? Object.assign({}, boxKeep) : {};
+        for (const i of hit)
+            c[boxPaths[i]] = true;
+        setChosen(c);
+    }
+    // [the first row its drawn part touches, the last, and the columns]
+    function boxSpan(): var {
+        const h = grid ? gridView.cellHeight : rowH, gap = grid ? gapCell : 0;
+        const w = grid ? gridView.cellWidth : listView.width - gapL - gapR;
+        const first = (at, size) => Math.max(0, Math.floor((at + gap) / size));
+        const last = (at, size, n) => Math.min(n - 1, Math.floor((at - gap) / size));
+        return [first(box.y, h), last(box.y + box.height, h, Math.ceil(boxPaths.length / cols)), first(box.x, w), last(box.x + box.width, w, cols)];
+    }
+    function boxRows(span: var): var {
+        const out = [];
+        for (let r = span[0]; r <= span[1]; r++)
+            for (let c = span[2]; c <= span[3]; c++)
+                if (r * cols + c < boxPaths.length)
+                    out.push(r * cols + c);
+        return out;
+    }
+    // let go: the cursor to the end of it the pointer was at, and Shift+click
+    // goes on from the other
+    function endBox(): void {
+        const hit = boxRows(boxSpan());
+        boxOn = false;
+        if (hit.length === 0)
+            return;
+        const up = boxAt.y + view.contentY - view.originY < boxFrom.y;
+        anchor = up ? hit[hit.length - 1] : hit[0];
+        current = up ? hit[0] : hit[hit.length - 1];
+        sync();
     }
 
     // ---- a name typed in place: rename, new file, new folder, an archive ------
@@ -966,9 +1075,10 @@ Item {
     Item {
         id: heads
 
-        x: Tokens.t(1)
+        // (over the rows, so between their margins)
+        x: Tokens.t(1) + pane.gapL
         y: bar.y + bar.height + Tokens.t(6)
-        width: parent.width - Tokens.t(2)
+        width: parent.width - Tokens.t(2) - pane.gapL - pane.gapR
         height: pane.grid ? 0 : Tokens.t(22)
         visible: !pane.grid
         Head {
@@ -999,7 +1109,8 @@ Item {
         }
         Rectangle {
             anchors.bottom: parent.bottom
-            width: parent.width
+            x: -pane.gapL
+            width: parent.width + pane.gapL + pane.gapR
             height: 1
             color: Colours.displayEdge
         }
@@ -1106,6 +1217,11 @@ Item {
             acceptedButtons: Qt.NoButton
             reuseItems: true
             currentIndex: -1
+            leftMargin: pane.gapL
+            footer: Item {
+                width: 1
+                height: pane.gapUnder
+            }
             T.ScrollBar.vertical: T.ScrollBar {
                 width: Tokens.t(12)
                 visible: size < 1
@@ -1139,7 +1255,7 @@ Item {
                 // (or on its way to the trash)
                 readonly property bool isCut: Files.clip.cut && Files.clip.paths.includes(path) || Files.leaving[path] !== undefined
 
-                width: ListView.view.width
+                width: ListView.view.width - pane.gapL - pane.gapR
                 height: pane.rowH
 
                 // (a row put aside or gone never hears the pointer leave)
@@ -1212,7 +1328,7 @@ Item {
                 }
                 Txt {
                     x: parent.width - pane.timeW
-                    width: pane.timeW - Tokens.t(8) - Tokens.t(6)
+                    width: pane.timeW - Tokens.t(8)
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignRight
                     text: pane.when(pane.inTrash ? row.deleted : row.time)
@@ -1230,14 +1346,19 @@ Item {
             }
 
             anchors.fill: parent
-            anchors.margins: Tokens.t(4)
             visible: pane.grid
             model: pane.grid ? (pane.finding ? found : dir) : null
             boundsBehavior: Flickable.StopAtBounds
             acceptedButtons: Qt.NoButton
             reuseItems: true
-            cellWidth: Tokens.t(104)
+            // (what is left over goes round the cells)
+            cellWidth: Math.max(Tokens.t(40), Math.floor((width - pane.gapL - pane.gapR) / pane.cols))
             cellHeight: Tokens.t(52) + 2 * Tokens.font.tiny * 1.35
+            leftMargin: pane.gapL
+            footer: Item {
+                width: 1
+                height: pane.gapUnder
+            }
             currentIndex: -1
             T.ScrollBar.vertical: T.ScrollBar {
                 width: Tokens.t(12)
@@ -1270,18 +1391,19 @@ Item {
                 GridView.onPooled: pane.hoverName(cellName, false)
                 Component.onDestruction: pane.hoverName(cellName, false)
 
-                HoverHandler {
-                    id: cellHover
-
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                }
                 CutBox {
                     anchors.fill: parent
-                    anchors.margins: Tokens.t(3)
+                    anchors.margins: pane.gapCell
                     tl: Tokens.t(5)
                     br: Tokens.t(5)
                     color: cell.isAimed ? Colours.alpha(Colours.coolant, 0.3) : cell.isChosen ? Colours.alpha(Colours.coolant, 0.18) : cellHover.hovered ? Colours.surface1 : "transparent"
                     borderColor: cell.isAimed || (cell.index === pane.current && pane.active) ? Colours.coolant : "transparent"
+
+                    HoverHandler {
+                        id: cellHover
+
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    }
                 }
                 Glyph {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -1334,6 +1456,8 @@ Item {
             property bool wasChosen: false
             property point downAt: Qt.point(0, 0)
             property int downMods: 0
+            // the left button on the folder's own ground
+            property bool bare: false
             // The row last pressed with the bare left button, and when: the
             // press after it on the same row opens it. At the press, as
             // everywhere: TapHandler's own double tap waits for the button to
@@ -1353,6 +1477,7 @@ Item {
                 downOn = i;
                 const r = pane.rowAt(i);
                 wasChosen = !!r && pane.chosen[r.path] === true;
+                bare = !r && point.pressedButtons === Qt.LeftButton;
                 if (point.pressedButtons !== Qt.LeftButton)
                     return;
                 const m = downMods;
@@ -1420,13 +1545,14 @@ Item {
             onLongPressed: if (point.pressedButtons & Qt.RightButton)
                 pane.menuAt(downOn, downAt.x, downAt.y, false, false)
         }
-        // a pull with the mouse: what is picked, carried
+        // a pull with the mouse: what is picked, carried; from the folder's
+        // own ground, the box
         DragHandler {
             id: mouseDrag
 
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             acceptedButtons: Qt.LeftButton
-            enabled: !pane.picker
+            enabled: !pane.picker?.one
             target: null
             dragThreshold: Tokens.t(8)
             // Shift and Ctrl as they are held now: said by each movement, and
@@ -1441,12 +1567,18 @@ Item {
             onActiveChanged: {
                 mouseTap.lastPath = "";
                 if (active) {
-                    if (mouseTap.downOn < 0 || pane.inTrash || pane.picked.length === 0)
+                    if (mouseTap.bare) {
+                        pane.startBox(mouseTap.downAt, centroid.position, (mouseTap.downMods & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0);
+                        return;
+                    }
+                    if (pane.picker || mouseTap.downOn < 0 || pane.inTrash || pane.picked.length === 0)
                         return;
                     ghost.paths = pane.picked;
                     ghost.place(centroid.position);
                     pane.dragOn = true;
-                } else if (pane.dragOn) {
+                } else if (pane.boxOn)
+                    pane.endBox();
+                else if (pane.dragOn) {
                     ghost.Drag.drop();
                     pane.dragOn = false;
                 }
@@ -1454,6 +1586,8 @@ Item {
             onCentroidChanged: {
                 if (active)
                     mods = centroid.modifiers;
+                if (active && pane.boxOn)
+                    pane.moveBox(centroid.position);
                 if (pane.dragOn)
                     ghost.place(centroid.position);
             }
@@ -1544,6 +1678,20 @@ Item {
             on: Config.files.swipe && pane.editing === "" && !(pane.win?.menu?.visible ?? false)
         }
 
+        // the box, over what it picks
+        Rectangle {
+            objectName: "filesBox"
+            visible: pane.boxOn
+            z: 14
+            x: pane.box.x - pane.view.contentX
+            y: pane.box.y + pane.view.originY - pane.view.contentY
+            width: pane.box.width
+            height: pane.box.height
+            color: Colours.alpha(Colours.coolant, 0.12)
+            border.color: Colours.coolant
+            border.width: 1
+        }
+
         // the name being typed: over its row for a rename, along the foot
         // of the list for something new
         SetField {
@@ -1554,9 +1702,9 @@ Item {
             visible: pane.editing !== ""
             parent: overRow ? pane.view.contentItem : stack
             z: 20
-            x: !overRow ? Tokens.t(120) : pane.grid ? Math.max(0, Math.min(gridView.width - width, (pane.current % pane.cols) * gridView.cellWidth - Tokens.t(20))) : Tokens.t(30)
+            x: !overRow ? Tokens.t(120) : pane.grid ? Math.max(0, Math.min(gridView.width - pane.gapL - pane.gapR - width, (pane.current % pane.cols) * gridView.cellWidth - Tokens.t(20))) : Tokens.t(30)
             y: !overRow ? stack.height - height - (pane.editFault !== "" ? Tokens.t(26) : Tokens.t(4)) : pane.grid ? Math.floor(pane.current / pane.cols) * gridView.cellHeight + Tokens.t(46) : pane.current * pane.rowH + Math.round((pane.rowH - height) / 2)
-            width: !overRow ? stack.width - x - Tokens.t(8) : pane.grid ? gridView.cellWidth + Tokens.t(40) : listView.width - x - pane.whereW - pane.sizeW - pane.timeW
+            width: !overRow ? stack.width - x - Tokens.t(8) : pane.grid ? gridView.cellWidth + Tokens.t(40) : listView.width - pane.gapL - pane.gapR - x - pane.whereW - pane.sizeW - pane.timeW
             implicitHeight: Tokens.t(28)
             scratch: true
             hint: pane.editing === "newdir" ? "A name for the folder" : pane.editing === "newfile" ? "A name for the file" : pane.editing === "compress" ? "name.tar.zst or name.zip" : ""
@@ -1612,7 +1760,7 @@ Item {
             // a time (a tip has no focus, so it does not see the key today:
             // this keeps it so)
             closePolicy: T.Popup.CloseOnPressOutsideParent | T.Popup.CloseOnReleaseOutsideParent
-            want: over !== null && over.truncated && !mouseTap.pressed && !pane.dragOn && pane.editing !== "rename" && !(pane.win?.menu?.visible ?? false) && !scrollQuiet.running
+            want: over !== null && over.truncated && !mouseTap.pressed && !pane.dragOn && !pane.boxOn && pane.editing !== "rename" && !(pane.win?.menu?.visible ?? false) && !scrollQuiet.running
             text: over?.text ?? ""
         }
         // a scroll moves the rows under a pointer held still: the tip goes,
@@ -1628,20 +1776,22 @@ Item {
             function onContentYChanged(): void {
                 scrollQuiet.restart();
                 drops.aim();
+                if (pane.boxOn)
+                    pane.moveBox(pane.boxAt);
             }
         }
-        // Something held at the top or the bottom edge of a longer list
-        // scrolls it, faster the nearer the edge. In a pane the drag began
-        // in, only once it has gone that way: a pull from the last row on
-        // show is not one yet.
+        // Something held at the top or the bottom edge of a longer list, or
+        // the box pulled there, scrolls it, faster the nearer the edge. In a
+        // pane the drag began in, only once it has gone that way: a pull from
+        // the last row on show is not one yet.
         FrameAnimation {
             id: edgeScroll
 
             readonly property real zone: Tokens.t(28)
-            readonly property bool own: pane.dragOn
-            readonly property real at: drops.at.y
+            readonly property bool own: pane.dragOn || pane.boxOn
+            readonly property real at: pane.boxOn ? pane.boxAt.y : drops.at.y
             readonly property real pull: {
-                if (!drops.containsDrag)
+                if (!drops.containsDrag && !pane.boxOn)
                     return 0;
                 if (at < zone && (!own || at < mouseTap.downAt.y))
                     return Math.max(-1, (at - zone) / zone);
