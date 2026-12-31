@@ -673,9 +673,8 @@ PaneWords {
             }
         }
     }
-    // the file list's directory, and what is in it (directories end in /)
+    // the folder the files to attach are picked from
     property string browseDir: ""
-    property var browseList: []
 
     // the side question's card is up (/btw, AsidePlate)
     readonly property bool asideOut: root.talk.aside.shown && sheet === ""
@@ -831,19 +830,9 @@ PaneWords {
     readonly property var workflows: root.talk.workflowsRunning
     onWorkflowsChanged: now = Date.now()
 
+    // the folder the files to attach are picked from (FileSheet shows it)
     function browse(dir: string): void {
         browseDir = dir.replace(/\/+$/, "") || "/";
-        lister.running = false;
-        lister.command = ["ls", "-1pL", "--group-directories-first", "--", browseDir];
-        lister.running = true;
-    }
-
-    Process {
-        id: lister
-
-        stdout: StdioCollector {
-            onStreamFinished: root.browseList = text.split("\n").filter(n => n !== "")
-        }
     }
 
     function openShot(shot: var): void {

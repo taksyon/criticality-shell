@@ -1147,38 +1147,7 @@ Item {
     }
 
     // ---- the directory ---------------------------------------------------
-    // a row's icon: the kind of file, with a link's mark over its corner
-    component Glyph: Item {
-        id: gl
-
-        required property bool isDir
-        required property string suffix
-        required property bool isLink
-        required property bool isBroken
-        required property bool isSpecial
-        property real px: 16
-
-        width: icon.width
-        height: icon.height
-
-        Icon {
-            id: icon
-
-            size: gl.px
-            fill: gl.isDir ? 1 : 0
-            text: gl.isBroken ? "link_off" : gl.isSpecial ? "settings_input_component" : Files.glyph(gl.suffix, gl.isDir, false)
-            color: gl.isBroken ? Colours.accent : gl.isDir ? Colours.hazard : Colours.displayLabel
-        }
-        Icon {
-            visible: gl.isLink && !gl.isBroken
-            x: parent.width - width * 0.55
-            y: parent.height - height * 0.6
-            size: Math.round(gl.px * 0.6)
-            text: "link"
-            color: Colours.coolant
-        }
-    }
-
+    // (a row's icon is components/Glyph.qml)
     Item {
         id: stack
 

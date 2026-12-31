@@ -29,7 +29,8 @@ Item {
     readonly property string page: lowMenu.pane.keysPage
     readonly property bool first: page === ""
     // (a list, read or picked from; the rest are keys)
-    readonly property Sheet list: page === "files" ? files : page === "agents" ? agents : null
+    // (a Sheet, or the files' picker, which takes the keys the same way)
+    readonly property Item list: page === "files" ? files : page === "agents" ? agents : null
     // the keys of the page, and the one the keyboard is on
     readonly property var entries: lowMenu.visible && list === null ? (first ? firstPage() : options.itemsOf(page)) : []
     property int current: 0

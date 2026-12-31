@@ -4612,10 +4612,15 @@ Under the conversation is a row of keys (in a window [wide enough to be a
 desk](#in-a-window-of-its-own) they are inside the box, and in a
 [low one](#in-a-window-of-its-own) in a menu behind a chevron):
 
-- **Attach** (the paperclip) lists the files of the working directory on
-  the plate: click through the folders and pick one, or press FILE
-  PICKER… at the top for the [file picker](#file-picker), which takes
-  several from anywhere. Pictures (PNG, JPEG,
+- **Attach** (the paperclip) puts a small file picker in the
+  conversation's place, on the tab's working directory: the folder named
+  along the top with a key to go up, then its folders first and its files,
+  each with the file manager's icon for its kind (hidden ones are left
+  out). Click a folder to go into it, `..` to come out, a file to attach
+  it; in a low pane's menu the arrow keys step through the rows, from the
+  one the pointer is on, and Enter takes one. FILE PICKER… at the top
+  opens the [file picker](#file-picker) itself, which takes several from
+  anywhere. Pictures (PNG, JPEG,
   GIF, WebP, up to 4.5 MB) and PDFs go to Claude as they are, and so do
   text files on the CLAUDE tab (up to 300 kB); on the CLAUDE CODE tab any
   other file is named by its path, for Claude Code to read itself. What is
