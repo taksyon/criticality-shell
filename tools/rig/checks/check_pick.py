@@ -8,7 +8,8 @@ a bar entry, a plate's key and a row of an app's window, and neither the
 hover nor a press reaches what is under it; a press holds the thing and the
 card says it; a line of the card steps out to what it lies in; COPY puts
 all of it on the clipboard; ORDER hangs a work order with it written in and
-opens the shift log on it; Escape, a right press and the card's key leave."""
+opens the shift log on it; Escape, a right press and the card's key leave;
+with tools.pickKeys the card is worked from the keyboard."""
 
 import os
 import re
@@ -144,6 +145,7 @@ def check_hover_and_press_stay_with_the_picker(rig):
         rig.wait_probe("PickMode.held !== null", True)
         rig.settle(0.4)
         assert rig.probe("%s.lit" % LOCK) is False, "the press reached the key under the picker"
+        assert rig.probe("%s.pressed" % LOCK) is False, "the press reached the key under the picker, without its release"
         assert rig.plates()["checklist"] is True
         held = rig.ipc("pick", "held")
         assert "Key id lockKey (components/SlotDrawer.qml:" in held and held.strip().splitlines()[0].endswith("> ContentWindow"), held
@@ -211,6 +213,38 @@ def check_card_steps_out_and_copies(rig):
         rig.wait_probe("PickMode.eye === null && PickMode.panes.length === 0", True)
     finally:
         _off(rig)
+        rig.move(*REST)
+        rig.ipc("checklist", "close")
+        rig.wait_plate("checklist", False)
+    assert not rig.log_errors(since=mark)
+
+
+def check_keys_when_the_keyboard_is_taken(rig):
+    """tools.pickKeys: the picker's window takes the keyboard while the
+    mode is on, and the card is worked by its keys. Up steps out and Down
+    back in, C copies, Escape leaves; the plate under it all stays out."""
+    mark = rig.mark()
+    rig.write_config({"tools": {"pickKeys": True}})
+    rig.wait_probe("Config.tools.pickKeys", True)
+    at = _plate(rig)
+    _on(rig)
+    try:
+        _over(rig, at, "Key id lockKey")
+        rig.click(round(at[0]), round(at[1]))
+        rig.wait_probe("PickMode.held !== null", True)
+        was = rig.probe("PickMode.line(PickMode.facts)")
+        outer = rig.probe("PickMode.chain.map(c => PickMode.line(c.facts))")
+        rig.key_until("Up", lambda: rig.probe("PickMode.line(PickMode.facts)") == outer[0], what="Up to step out")
+        rig.key_until("Down", lambda: rig.probe("PickMode.line(PickMode.facts)") == was, what="Down to step back in")
+        want = rig.ipc("pick", "held").strip()
+        rig.key_until("c", lambda: (rig.probe("Quickshell.clipboardText") or "").strip() == want, what="C to copy")
+        rig.key_until("Escape", lambda: rig.probe("PickMode.on") is False, what="Escape to leave")
+        rig.wait_probe("PickMode.eye === null && PickMode.panes.length === 0", True)
+        assert rig.plates()["checklist"] is True, "Escape went on to the plate"
+    finally:
+        _off(rig)
+        rig.write_config({"tools": {"pickKeys": False}})
+        rig.wait_probe("Config.tools.pickKeys", False)
         rig.move(*REST)
         rig.ipc("checklist", "close")
         rig.wait_plate("checklist", False)

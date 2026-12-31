@@ -25,8 +25,8 @@
 // wheel or a touch on one of them is taken here and never reaches what is
 // under it. `under` is then what the pointer is on, looked for once a frame
 // at the most, however fast the moves come in. Escape pressed in one of
-// those windows is taken too (`escaped`); every other key goes where it
-// was going. Not watching, it has no filter in and looks at nothing.
+// those windows is taken too (`keyed`); every other key goes where it was
+// going, unless `allKeys` has them all taken. Not watching, it has no filter in and looks at nothing.
 //
 // What counts as being under the pointer: the topmost item there that
 // draws something itself (a rectangle with a colour or a rim, words, a
@@ -60,6 +60,8 @@ class ItemNamer : public QObject
     Q_PROPERTY(QString tree READ tree WRITE setTree NOTIFY treeChanged)
     // the pointer is taken from the windows, and `under` follows it
     Q_PROPERTY(bool watching READ watching WRITE setWatching NOTIFY watchingChanged)
+    // every key pressed in those windows is taken, not Escape alone
+    Q_PROPERTY(bool allKeys MEMBER m_allKeys NOTIFY allKeysChanged)
     // what the pointer is on (null: nothing that draws, or no window of ours)
     Q_PROPERTY(QQuickItem *under READ under NOTIFY underChanged)
     // the window the pointer was last in
@@ -112,8 +114,10 @@ signals:
     // a press landed on `item` (null: on nothing that draws). `button` is
     // Qt's, and a finger's touch is the left one.
     void pressed(QQuickItem *item, int button);
-    // Escape, in a window that is not spared
-    void escaped();
+    void allKeysChanged();
+    // a key taken from a window that is not spared (Qt's number for it):
+    // Escape, or any key with `allKeys`
+    void keyed(int key);
 
 private:
     void look();
@@ -124,6 +128,7 @@ private:
 
     QString m_root;
     bool m_watching = false;
+    bool m_allKeys = false;
     QPointer<QQuickItem> m_under;
     QPointer<QQuickWindow> m_window;
     QList<QPointer<QQuickWindow>> m_spared;

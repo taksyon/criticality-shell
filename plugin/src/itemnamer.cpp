@@ -543,11 +543,13 @@ bool ItemNamer::eventFilter(QObject *watched, QEvent *event)
     case QEvent::KeyPress:
     case QEvent::KeyRelease:
     case QEvent::ShortcutOverride: {
-        // Escape alone: what is typed goes on to where it was going
-        if (static_cast<QKeyEvent *>(event)->key() != Qt::Key_Escape)
+        // Escape alone, unless all are asked for: what is typed goes on to
+        // where it was going
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        if (key != Qt::Key_Escape && !m_allKeys)
             return false;
         if (event->type() == QEvent::KeyPress)
-            emit escaped();
+            emit keyed(key);
         event->accept();
         return true;
     }

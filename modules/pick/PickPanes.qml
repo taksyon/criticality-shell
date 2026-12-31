@@ -65,21 +65,7 @@ Scope {
                 Component.onCompleted: PickMode.eye?.spare(body)
                 Window.onWindowChanged: PickMode.eye?.spare(body)
 
-                Keys.onPressed: event => {
-                    event.accepted = true;
-                    if (event.key === Qt.Key_Escape)
-                        PickMode.on = false;
-                    else if (event.key === Qt.Key_C)
-                        PickMode.copy();
-                    else if (event.key === Qt.Key_W)
-                        PickMode.order();
-                    else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backspace)
-                        PickMode.stepOut(0);
-                    else if (event.key === Qt.Key_Down)
-                        PickMode.stepIn();
-                    else
-                        event.accepted = false;
-                }
+                Keys.onPressed: event => event.accepted = PickMode.key(event.key)
 
                 PickMark {
                     visible: pane.here(PickMode.underSpot) && PickMode.marked !== PickMode.held

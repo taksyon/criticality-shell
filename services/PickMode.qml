@@ -154,6 +154,26 @@ Singleton {
         inner = rest;
     }
 
+    // A key pressed while the mode is on: Escape leaves, and with the
+    // keyboard taken (tools.pickKeys) C copies, W hangs the order, Up or
+    // Backspace steps out and Down back in. Says whether it was one of
+    // them.
+    function key(key: int): bool {
+        if (key === Qt.Key_Escape)
+            on = false;
+        else if (key === Qt.Key_C)
+            copy();
+        else if (key === Qt.Key_W)
+            order();
+        else if (key === Qt.Key_Up || key === Qt.Key_Backspace)
+            stepOut(0);
+        else if (key === Qt.Key_Down)
+            stepIn();
+        else
+            return false;
+        return true;
+    }
+
     // a thing's line: `Key id reset (modules/x/X.qml:42)`
     function line(f: var): string {
         if (!f)
@@ -261,7 +281,9 @@ Singleton {
                     Sounds.play("tick");
                 }
             }
-            onEscaped: root.on = false
+            // (a panel or window of the shell's had the keyboard)
+            allKeys: Config.tools.pickKeys
+            onKeyed: key => root.key(key)
         }
     }
 
