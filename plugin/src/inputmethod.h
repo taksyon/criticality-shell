@@ -3,12 +3,15 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include <memory>
 
+class QQuickItem;
+class QQuickWindow;
 struct xkb_context;
 struct xkb_keymap;
 
@@ -27,6 +30,13 @@ class VirtualKeyboardObject;
 //                              can't type (accents, symbols)
 //   virtual-keyboard-unstable-v1  types: key presses from a keymap of its
 //                              own (`layout`), so apps see a keyboard
+//
+// It also says when the keyboard is asked for by a finger, from what is
+// known already and nothing more: `spoke` each time the focused field
+// sends its state again (which a tap in it makes it do), and `fieldTapped`
+// for a finger lifted from a focused text field of the shell's own, whose
+// touches come to this process (services/Osk.qml puts the two together
+// with the gesture daemon's word that the screen was tapped).
 //
 // Only one input method can hold a seat. If another holds it (squeekboard,
 // fcitx5), `available` stays false and it tries again every few seconds.
@@ -75,6 +85,13 @@ public:
     // Presses and releases one key by its XKB keysym name (BackSpace,
     // Return, Tab, Escape, Left, Delete, Home, F5...), with `modifiers`.
     Q_INVOKABLE bool key(const QString &name, int modifiers = 0);
+    // A finger tapped `item` at x, y (the item's own): true, with
+    // `fieldTapped`, if the item is a text field that has the keys and
+    // takes typing, and the point is on it. What a touch let go in one of
+    // the shell's windows is put to (and a check, which has no finger).
+    Q_INVOKABLE bool tapped(QQuickItem *item, qreal x, qreal y);
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
     // from the protocol objects
     void imActivate();
@@ -90,6 +107,13 @@ signals:
     void typingChanged();
     void activeChanged();
     void contentChanged();
+    // The field that has focus sent its state again: its cursor moved, its
+    // text changed, or its toolkit asked for the keyboard once more (GTK
+    // does on a tap in a field that has focus already). Not as it takes
+    // focus: that is `active`.
+    void spoke();
+    // a finger tapped a text field of the shell's own that has focus
+    void fieldTapped();
 
 private:
     struct Stroke {
@@ -99,6 +123,7 @@ private:
 
     void connectAll();
     void disconnectAll();
+    void touchedAt(QQuickWindow *window, const QPointF &scene);
     bool loadKeymap();
     void press(uint32_t code, uint32_t mods);
     uint32_t modMask(int modifiers) const;
@@ -107,6 +132,7 @@ private:
     void setTyping(bool on);
 
     bool m_enabled = false;
+    bool m_filtering = false;
     QString m_layout = QStringLiteral("us");
     bool m_available = false;
     bool m_typing = false;

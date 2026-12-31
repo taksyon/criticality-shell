@@ -444,7 +444,8 @@ flicker of bad signal before they lock on.
 - **Night light** on the sun's real timetable.
   ([manual](docs/manual.md#night-light))
 - **Tablet mode and touch**: rotation, edge swipes and an on-screen
-  keyboard with swipe typing.
+  keyboard with swipe typing, which comes up for a tap in a text field and
+  not for a stray finger on the screen.
   ([manual](docs/manual.md#tablet), [keyboard](docs/manual.md#on-screen-keyboard))
 - **Palm rejection**: a resting hand never reaches an app.
   ([manual](docs/manual.md#palm-rejection))

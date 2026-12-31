@@ -1133,13 +1133,17 @@ Singleton {
                 // Run it. It becomes the seat's input method, so nothing else
                 // may be one: not squeekboard, fcitx5 or ibus.
                 property bool enabled: false
-                // When a text field taking focus brings it up: `"touch"` if the
-                // touchscreen was the last thing used (see `inputFile`),
-                // `"always"` for every field, `"never"` only by hand.
+                // What brings it up by itself: `"touch"` a tap on the
+                // touchscreen in a text field (a tap anywhere else brings
+                // nothing, whether a field has focus or not; see `inputFile`),
+                // `"always"` every field that takes focus, `"never"` only by
+                // hand.
                 property string show: "touch"
-                // The file a gesture daemon writes `touch` or `keys` to, for
-                // `"touch"`: whichever was used last. A hardware key puts the
-                // keyboard away. `""` is `$XDG_RUNTIME_DIR/criticality-input`.
+                // The file a gesture daemon writes `touch` to at every tap on
+                // the screen and `keys` at a hardware key or the pointer, for
+                // `"touch"`. A tap brings the keyboard up if a text field takes
+                // focus or moves its cursor at that moment; a hardware key puts
+                // it away. `""` is `$XDG_RUNTIME_DIR/criticality-input`.
                 // `crit-shell ipc call osk input touch` does the same.
                 property string inputFile: ""
                 // How wide it is, as a share of the screen (at least 480

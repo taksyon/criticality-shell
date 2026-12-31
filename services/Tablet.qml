@@ -99,7 +99,7 @@ Singleton {
         if (!tabletMode && !hasAccel && !locked && output !== "" && Displays.rotation[output] !== undefined)
             Displays.rotate(output, -1);
         if (enabled && Config.tablet.keyboard)
-            Osk.noteInput(tabletMode ? "touch" : "keys");
+            Osk.folded(tabletMode);
     }
 
     // ---- the hinge switch ------------------------------------------------

@@ -7086,14 +7086,32 @@ protocols, so no other program is needed, in apps that use text-input
 (GTK, Qt 6, Firefox, foot, ...). XWayland apps don't ask for it: bring it up by
 hand there.
 
-- **Coming up.** When a text field takes focus, if the touchscreen was the
-  last thing you used; a hardware key, the touchpad or a mouse puts it away
-  again (as the daemon reports them: the one in these dotfiles does). The shell
-  doesn't watch the touchscreen itself: a gesture daemon writes `touch` or
-  `keys` to `$XDG_RUNTIME_DIR/criticality-input` (`osk.inputFile`), or calls
-  `ipc call osk input touch`. `osk.show` set to `"always"` brings it up for
-  every field, and `"never"` only by hand. Opened by hand, it stays until you
-  close it.
+- **Coming up.** For a tap on the touchscreen in a text field, and for
+  nothing else: a finger anywhere else on the screen brings nothing,
+  whether a field has focus already or not. A hardware key, the touchpad
+  or a mouse puts it away again. Nothing new listens for this. The shell
+  puts together two things it is told anyway, and wants them at the same
+  moment (under a second apart):
+  - the screen was tapped: a gesture daemon writes `touch` to
+    `$XDG_RUNTIME_DIR/criticality-input` (`osk.inputFile`) at every tap,
+    and `keys` at a hardware key or the pointer (the one in the author's
+    dotfiles does), or calls `ipc call osk input touch`;
+  - the field spoke: the compositor's input method says a field took
+    focus, or that the one with focus sent its state again, which a tap
+    in it makes it do (its cursor moves there; GTK asks for the keyboard
+    anew).
+
+  A text field of the shell's own needs no daemon: its touches come to the
+  shell, which knows the field under the finger. What is not told apart: a
+  field of another program that has focus already, is tapped and says
+  nothing (an empty Qt field, where the cursor has nowhere to go) brings
+  no keyboard: tap out of it and in again, or use the keyboard's key; and a
+  stray tap at the very moment a field speaks by itself (a terminal
+  printing) brings it. A daemon that writes `touch` only at the first tap
+  after a key still works: a field taking focus while touch was last then
+  counts as tapped, as before, until the daemon is seen to say every tap.
+  `osk.show` set to `"always"` brings it up for every field, and `"never"`
+  only by hand. Opened by hand, it stays until you close it.
 - **Typing.** A key types when your finger lifts; a preview shows it above
   your finger (`osk.preview`, never in a password field). Backspace, Space,
   Return and the arrows repeat when held; the arrows run ← ↓ ↑ →, as h j k l
@@ -7136,7 +7154,7 @@ hand there.
 
 ```bash
 crit-shell ipc call osk toggle          # or open, close
-crit-shell ipc call osk input touch     # the touchscreen was used last; or keys
+crit-shell ipc call osk input touch     # the screen was tapped just now; or keys
 crit-shell ipc call osk state           # what it knows, as JSON
 ```
 
@@ -9777,7 +9795,7 @@ awkward at:
 | `ProcessMonitor` | The busiest processes by CPU or memory, from `/proc`, and SIGTERM or SIGKILL for one of the user's own. |
 | `NetSockets` | The effluent monitor's reading: every TCP and UDP socket from the kernel's socket diagnostics (netlink `sock_diag`, as `ss` reads them), with TCP's byte counts, the owner of each of the user's own through `/proc/<pid>/fd`, and `/proc/net/dev`, read on a worker thread. |
 | `PowerMeter` | Watts drawn: a discharging battery, RAPL's zones where they can be read, a GPU's power sensor. |
-| `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. |
+| `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. It says when the field with focus sends its state again (`spoke`), and when a finger taps a focused text field of the shell's own (`fieldTapped`). |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
 | `WebLink` | A web address made safe to hand to a browser, or refused; and whether Ctrl is down, for a click on a link. |

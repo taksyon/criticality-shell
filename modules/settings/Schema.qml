@@ -1663,11 +1663,11 @@ QtObject {
                             title: "On-screen keyboard",
                             fields: [
                                 sw("osk.enabled", "On-screen keyboard", "It floats over the windows and types through the Wayland input method. While on it holds the seat's input method, so leave it off to use fcitx5 or ibus."),
-                                f("radio", "osk.show", "Opens", "When a text field takes focus: after a touch (if the screen was touched since the last hardware key), always, or only by hand (ipc call osk toggle).", {
+                                f("radio", "osk.show", "Opens", "What brings it up by itself: a tap on the touchscreen in a text field (a tap anywhere else brings nothing), every field that takes focus, or nothing: only by hand (ipc call osk toggle).", {
                                     opts: [
                                         {
                                             v: "touch",
-                                            l: "After a touch"
+                                            l: "A tap in a field"
                                         },
                                         {
                                             v: "always",
@@ -1684,7 +1684,7 @@ QtObject {
                                 ck("osk.preview", "Key preview", "A magnified key over the finger while it's down (never in a password field)."),
                                 ck("osk.swipe", "Swipe typing", "Draw a finger across a word's letters without lifting: the word goes in when the finger lifts, with the runners-up in the keyboard's header. Never in a password field."),
                                 tx("osk.words", "Swipe word list", "A file of words for swipe typing, one a line as \"word frequency\" (the frequency optional), commonest first. Empty: the English list the package builds.", "assets/words/en.txt", root.aFile),
-                                tx("osk.inputFile", "Input file", "A file holding \"touch\" or \"keys\", whichever was used last, written by a touchscreen gesture daemon. Empty: $XDG_RUNTIME_DIR/criticality-input.", "$XDG_RUNTIME_DIR/criticality-input")
+                                tx("osk.inputFile", "Input file", "A file a touchscreen gesture daemon writes \"touch\" to at every tap on the screen, and \"keys\" at a hardware key or the pointer. Empty: $XDG_RUNTIME_DIR/criticality-input.", "$XDG_RUNTIME_DIR/criticality-input")
                             ]
                         }
                     ]

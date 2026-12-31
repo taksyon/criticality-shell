@@ -4,6 +4,11 @@
 #include <QDebug>
 #include <QDateTime>
 #include <QGuiApplication>
+#include <QInputMethodQueryEvent>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTouchEvent>
 #include <QtGui/qguiapplication_platform.h>
 #include <QtWaylandClient/qwaylandclientextension.h>
 
@@ -89,6 +94,9 @@ const char *const kPurposes[] = {
 };
 constexpr uint32_t kHintHidden = 0x40, kHintSensitive = 0x80, kHintMultiline = 0x200;
 constexpr uint32_t kKeymapFormatXkbV1 = 1; // wl_keyboard.keymap_format.xkb_v1
+// how far a finger may wander between landing and lifting and still have
+// tapped (px in the window; past it, it dragged or scrolled)
+constexpr qreal kTapSlop = 16;
 
 ::wl_seat *seat()
 {
@@ -128,7 +136,62 @@ void InputMethod::setEnabled(bool on)
         connectAll();
     else
         disconnectAll();
+    // the shell's own touches, only while there is a keyboard to bring up
+    if (qGuiApp && on != m_filtering) {
+        m_filtering = on;
+        if (on)
+            qGuiApp->installEventFilter(this);
+        else
+            qGuiApp->removeEventFilter(this);
+    }
     emit enabledChanged();
+}
+
+// Every event of the shell passes here while the keyboard is enabled: one
+// comparison for all but the end of a touch.
+bool InputMethod::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() != QEvent::TouchEnd)
+        return false;
+    auto *window = qobject_cast<QQuickWindow *>(watched);
+    const auto *touch = static_cast<QTouchEvent *>(event);
+    if (!window || touch->pointCount() != 1)
+        return false;
+    const QEventPoint &point = touch->points().first();
+    if ((point.scenePosition() - point.scenePressPosition()).manhattanLength() > kTapSlop)
+        return false;
+    // once the window has had the touch: the field under it may take
+    // focus only as the finger lifts
+    const QPointF scene = point.scenePosition();
+    QTimer::singleShot(0, this, [this, scene, held = QPointer<QQuickWindow>(window)] {
+        if (held)
+            touchedAt(held, scene);
+    });
+    return false;
+}
+
+void InputMethod::touchedAt(QQuickWindow *window, const QPointF &scene)
+{
+    QQuickItem *item = window->activeFocusItem();
+    if (!item)
+        return;
+    const QPointF at = item->mapFromScene(scene);
+    tapped(item, at.x(), at.y());
+}
+
+bool InputMethod::tapped(QQuickItem *item, qreal x, qreal y)
+{
+    if (!m_enabled || !item || !item->hasActiveFocus() || !(item->flags() & QQuickItem::ItemAcceptsInputMethod))
+        return false;
+    if (!item->contains(QPointF(x, y)))
+        return false;
+    // (a field that only shows its text, or one switched off, takes none)
+    QInputMethodQueryEvent query(Qt::ImEnabled);
+    QCoreApplication::sendEvent(item, &query);
+    if (!query.value(Qt::ImEnabled).toBool())
+        return false;
+    emit fieldTapped();
+    return true;
 }
 
 void InputMethod::setLayout(const QString &layout)
@@ -367,6 +430,8 @@ void InputMethod::imDone()
     if (m_pendingActive != m_active) {
         m_active = m_pendingActive;
         emit activeChanged();
+    } else if (m_active) {
+        emit spoke();
     }
 }
 
