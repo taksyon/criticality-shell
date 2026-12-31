@@ -3996,7 +3996,9 @@ running system is behind its flake. Hover it for the panel:
   from and how long ago they were updated: amber past half of
   `alarms.flakeDays`, red past it (as FUEL BURNUP HI on the annunciator).
 - **REBUILD** and **UPDATE INPUTS** slide a terminal out of the panel's
-  far side, a quarter of the screen wide with long lines wrapping, and run
+  far side, 110 letters wide, so that a line of a rebuild (a store path
+  being built or fetched) is read whole, or as wide as the screen leaves
+  room for beside the panel where that is less (longer lines wrap), and run
   `updates.rebuild` (`sudo nixos-rebuild switch --flake {flake}`) or
   `updates.update` (`nix flake update --flake {flake}`) in it: type the
   sudo password there. The panel takes the keyboard while it runs, and goes
@@ -9695,6 +9697,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_registry_reads_what_it_should` | each plate with a lock has `!p.locked` in its `dismissable`, and no other entry reads a lock |
 | `check_plates.check_stacking_names_are_the_registrys` | only stacked plates' names reach `Stacking`, each from one `z:` on its own item, with a `Raise` for its plate and each tray |
 | `check_plates.check_no_plate_lets_a_press_through` | each stacked plate, out: a press (of any button) and a wheel anywhere on its hitbox and trays stop there, and none reaches what lies under the plates |
+| `check_plates.check_the_rebuilds_terminal_is_wide` | at a large text size on a laptop's screen, off a bar on each edge: the update panel's terminal is 100 letters wide or more and whole on the screen; with letters too large for that, as wide as the room beside the panel |
 | `check_plates.check_every_plate_is_in_the_mask` | every plate and tray (or its flipped twin) is in the input mask |
 | `check_plates.check_rig_covers_every_plate` | every plate has a rig check that opens it over its IPC target and watches its mirror, and a row in the tables below |
 | `check_plates.check_plates_where_the_registry_says` | in the shell: `plateItems`, `panels` and `root.plates()` agree with the registry, and every function answers a boolean for its real item, at rest and with each plate out; every property an entry reads is its item's |

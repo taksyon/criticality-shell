@@ -414,6 +414,16 @@ Item {
     readonly property real ride: horizontal ? 0 : trayExtra
     readonly property real haul: 1 + 0.5 * Math.min(1, ride / Math.max(1, bodyWidth))
     readonly property real trayExtra: overhang.width <= 0 ? 0 : trayLeft ? Math.max(0, -overhang.x - gap) : Math.max(0, overhang.x + overhang.width - contentWidth - gap)
+    // How far a tray may stand past the plate on its side and still be on
+    // the screen, inside the frame, with a little air: for a panel whose
+    // tray takes what room there is (the update panel's terminal). By
+    // where the plate comes to rest, so it does not change as it glides.
+    readonly property real trayRoom: {
+        const air = Tokens.s(12);
+        if (!horizontal)
+            return width - barWidth - bodyWidth - thickness - air;
+        return trayLeft ? bodyX - thickness - air : width - thickness - air - (bodyX + bodyWidth);
+    }
 
     // the visible window of the drawer; everything outside is clipped away,
     // which is what makes it look like it slides out from under the bar
@@ -757,6 +767,7 @@ Item {
             screenWidth: root.screen?.width ?? Tokens.s(1600)
             barRight: root.trayLeft
             rim: root.gap
+            room: root.trayRoom
             session: root.run
             onRunRequested: (name, script) => root.startRun(name, script)
             onDone: root.close(true)

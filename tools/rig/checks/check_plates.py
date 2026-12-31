@@ -1108,6 +1108,66 @@ def check_the_terminal_goes_in_with_the_panel(rig):
     _errors(rig, mark)
 
 
+@on_rig(group="plates-tray-wide", size=(1920, 1200), config={"appearance": {"fontScale": 1.35}, "bar": {"side": "bottom"}, "updates": {"rebuild": REBUILD}})
+def check_the_rebuilds_terminal_is_wide(rig):
+    """On a laptop's screen at a large text size, off a bar on each edge:
+    the update panel's terminal is wide enough for a line of a rebuild (100
+    letters and more, where a quarter of the screen gave it under 40) and
+    is on the screen, inside the frame, whole. With letters so large that
+    such a line has no room, it takes the room there is and no more."""
+    mark = rig.mark()
+    P = item("popouts")
+    go = os.path.join(rig.run_dir, "rig-rebuild-go")
+    before = rig.read_config().get("terminal", {}).get("fontSize", 13)
+    box = "(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))(%s.overhangHitbox)" % P
+
+    def run(what):
+        """A rebuild started from the panel: [columns, the tray's box]."""
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(go)
+        rig.ipc("bar", "open", "updates")
+        rig.wait_probe("%s.current === 'updates' && %s.reveal > 0.99" % (P, P), True, 5)
+        rig.click(*rig.wait_for(lambda: rig.spot("text", "REBUILD"), 5, what="the REBUILD key (%s)" % what))
+        rig.wait_probe("!!%s.run && %s.run.running && %s.overhang.width > 0" % (P, P, P), True, 8)
+        at = rig.at_rest(lambda: rig.probe(box))
+        return rig.probe(P + ".run.columns"), at
+
+    def end():
+        open(go, "w").close()
+        rig.click(*rig.wait_for(lambda: rig.spot("name", "nixos-rebuild"), 5, what="the rebuild's terminal"))
+        rig.key_until("Return", lambda: rig.probe(out("popouts")) is False)
+        rig.wait_probe("%s.run === null && !Updates.panelRun" % P, True, 5)
+
+    def inside(at, what):
+        edge = rig.probe("Tokens.border.thickness")
+        assert at[0] >= edge and at[0] + at[2] <= rig.size[0] - edge, "the terminal runs off the screen or under the frame (%s): %r" % (what, at)
+
+    try:
+        for side in ("bottom", "left", "right", "top"):
+            rig.write_config({"bar": {"side": side}})
+            rig.wait_probe("Config.bar.side", side, 10)
+            rig.settle(0.6)
+            columns, at = run("bar %s" % side)
+            assert columns >= 100, "the rebuild's terminal is %d letters wide (bar %s): %r" % (columns, side, at)
+            inside(at, "bar %s" % side)
+            end()
+        # letters too large for such a line: what room there is
+        rig.write_config({"bar": {"side": "bottom"}, "terminal": {"fontSize": 30}})
+        rig.wait_probe("Config.terminal.fontSize", 30, 10)
+        rig.settle(0.6)
+        columns, at = run("large letters")
+        room = rig.probe(P + ".trayRoom")
+        assert 20 <= columns < 100, columns
+        inside(at, "large letters")
+        assert at[2] <= room + rig.probe(P + ".gap") + 1, "the terminal is wider than the room it has: %r, room %r" % (at, room)
+        assert at[2] >= room - 2, "the terminal does not take the room there is: %r, room %r" % (at, room)
+        end()
+    finally:
+        open(go, "w").close()
+        rig.write_config({"bar": {"side": "bottom"}, "terminal": {"fontSize": before}})
+    _errors(rig, mark)
+
+
 # ---- sizing a plate by its edges ---------------------------------------
 
 def _box(rig, key):

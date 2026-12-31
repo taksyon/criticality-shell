@@ -12,8 +12,9 @@ import qs.components
 // rebuild or a restart is pending, in a readout that keeps its height
 // whatever a check finds, so nothing on the panel moves under the pointer; the inputs run oldest first, amber past
 // half of alarms.flakeDays and red past it. REBUILD and UPDATE INPUTS
-// slide a terminal out of the panel's far side (a quarter of the screen
-// wide, lines wrapping) and run updates.rebuild or updates.update in it:
+// slide a terminal out of the panel's far side (wide enough for a line of
+// a rebuild, `columns` of them, or as wide as the screen leaves it; longer
+// lines wrap) and run updates.rebuild or updates.update in it:
 // type the sudo password there. The terminal is the popout drawer's
 // (Popouts' `run`), lent to the panel while it is out: the panel goes as
 // any other does (a click elsewhere, Escape, another panel) while the
@@ -39,12 +40,36 @@ Item {
     property alias locked: main.locked
     readonly property color accent: main.accent
 
-    // from Popouts: the screen's width (the terminal takes a quarter), the
-    // bar's side (the terminal leaves by the other), and the plate's rim
-    // past the panel, which the terminal's plate tucks under
+    // from Popouts: the screen's width (the terminal takes a quarter where
+    // nothing says how much room there is), the bar's side (the terminal
+    // leaves by the other), the plate's rim past the panel, which the
+    // terminal's plate tucks under, and how far past the drawer's edge the
+    // screen leaves room on that side (0: not said)
     property real screenWidth: Tokens.s(1600)
     property bool barRight: false
     property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
+    property real room: 0
+
+    // How wide the terminal is: a line of a rebuild as nix writes them (a
+    // store path being built or fetched, with the words round it) is about
+    // this many letters, so most are read whole and few wrap. Narrower
+    // where the screen has no room for it, never less than the least.
+    readonly property int columns: 110
+    readonly property real least: Tokens.s(320)
+    readonly property real termWidth: {
+        const wanted = Math.ceil(columns * cell.advanceWidth) + Tokens.s(16) + fold.pad * 2;
+        const most = room > 0 ? Math.max(least, Math.floor(room)) : Math.max(least, Math.round(screenWidth * 0.25));
+        return Math.min(wanted, most);
+    }
+
+    // a letter of the terminal's screen (TerminalTray's face and size)
+    TextMetrics {
+        id: cell
+
+        font.family: Tokens.font.fixed
+        font.pixelSize: Math.max(6, Math.round(Config.terminal.fontSize * Tokens.font.scale))
+        text: "M"
+    }
 
     // from Popouts: the run's terminal, null while there is none; it is
     // put in `termSlot` while the panel is out
@@ -101,7 +126,7 @@ Item {
             cutStart: Tokens.s(14)
             cutEnd: Tokens.s(8)
             along: Math.max(Tokens.s(200), main.height - gusset * 2)
-            out: Math.max(Tokens.s(320), Math.round(root.screenWidth * 0.25)) + root.rim
+            out: root.termWidth + root.rim
             accent: main.tone
 
             // where the run's terminal goes (Popouts puts it in)
