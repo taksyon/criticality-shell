@@ -3,6 +3,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.config
 
 // What stands on each screen's bar, and the bar's settings changed from the
@@ -15,6 +16,12 @@ import qs.config
 // last twenty of them, for as long as the page is up; the bar as it stood
 // when the page opened is kept beside them (reset), and the shell's own
 // bar is one step away (toDefaults), itself a step like any other.
+//
+// Profiles (bar.profiles) are named copies of some of those settings: one
+// is saved from the bar as it stands, and put back on it by name, from
+// the page, over IPC (`bar profile`), or by itself when the outputs
+// connected come to be the ones it names. Nothing switches by itself
+// until a profile names outputs.
 Singleton {
     id: root
 
@@ -153,12 +160,240 @@ Singleton {
     function reset(): bool {
         return opened !== null && putAll(opened, "reset");
     }
-    // the shell's own bar
-    function toDefaults(): bool {
+    // the shell's own bar: every setting but the profiles, which are
+    // the user's own work, and which of them is in force
+    function shellsOwn(): var {
         const all = {};
         for (const key of leaves)
-            all[key] = Config.defaultOf("bar." + key);
-        return putAll(all, "defaults");
+            if (key !== "profiles" && key !== "profile")
+                all[key] = Config.defaultOf("bar." + key);
+        return all;
+    }
+    function toDefaults(): bool {
+        return putAll(shellsOwn(), "defaults");
+    }
+
+    // ---- profiles ----
+
+    // (touched from shell.qml, so a screen plugged in is seen from the start)
+    readonly property bool armed: true
+
+    // bar.profiles as written, less what is not a profile: { name: {...} }
+    readonly property var profiles: {
+        const all = Config.bar.profiles, out = {};
+        if (all === null || typeof all !== "object" || Array.isArray(all))
+            return out;
+        for (const name of Object.keys(all).sort())
+            if (all[name] !== null && typeof all[name] === "object" && !Array.isArray(all[name]))
+                out[name] = all[name];
+        return out;
+    }
+    readonly property var profileNames: Object.keys(profiles)
+    // What SAVE puts in a profile: where the bar stands and how big, what
+    // is on it (each screen's own list too) and its lamps. One written by
+    // hand may hold any other key of `bar` as well, or fewer.
+    readonly property var profileKeys: leaves.filter(k => ["side", "width", "height", "persistent", "entries", "screens"].includes(k) || k.startsWith("status."))
+
+    // a profile's settings as { dotted key: value }: every key of the
+    // bar's it holds (`outputs` is not one)
+    function flat(profile: var): var {
+        const out = {};
+        for (const key of leaves) {
+            if (key === "profiles" || key === "profile")
+                continue;
+            let at = profile;
+            for (const part of key.split("."))
+                at = at !== null && typeof at === "object" ? at[part] : undefined;
+            if (at !== undefined)
+                out[key] = at;
+        }
+        return out;
+    }
+    // the profile in force no longer says what the bar holds
+    function strayed(name: string): bool {
+        return profiles[name] !== undefined && differs(flat(profiles[name]));
+    }
+    function copyOf(v: var): var {
+        return JSON.parse(JSON.stringify(v));
+    }
+
+    // The profile put on the bar: the keys it holds, in one step. False
+    // when there is none by that name.
+    function applyProfile(name: string): bool {
+        const profile = profiles[name];
+        if (profile === undefined)
+            return false;
+        const changes = flat(copyOf(profile));
+        changes.profile = name;
+        putAll(changes, "profile " + name);
+        return true;
+    }
+    // The bar as it stands kept under `name`: a new profile, or that one
+    // written over (its outputs stay, and so does any other key of the
+    // bar's it held, brought up to date). "" or why not.
+    function saveProfile(name: string): string {
+        name = name.trim();
+        if (name === "")
+            return "A profile needs a name";
+        const had = profiles[name];
+        const keys = Array.from(profileKeys);
+        if (had !== undefined)
+            for (const key of Object.keys(flat(had)))
+                if (!keys.includes(key))
+                    keys.push(key);
+        const body = {};
+        if (Array.isArray(had?.outputs))
+            body.outputs = copyOf(had.outputs);
+        for (const key of keys) {
+            const path = key.split(".");
+            let at = body;
+            for (const part of path.slice(0, -1))
+                at = at[part] ?? (at[part] = {});
+            at[path[path.length - 1]] = read(key);
+        }
+        const all = copyOf(profiles);
+        all[name] = body;
+        putAll({
+            profiles: all,
+            profile: name
+        }, "save " + name);
+        return "";
+    }
+    function renameProfile(from: string, to: string): string {
+        to = to.trim();
+        if (profiles[from] === undefined || to === from)
+            return "";
+        if (to === "")
+            return "A profile needs a name";
+        if (profiles[to] !== undefined)
+            return "There is a profile " + to + " already";
+        const all = {};
+        for (const name of profileNames)
+            all[name === from ? to : name] = copyOf(profiles[name]);
+        const changes = {
+            profiles: all
+        };
+        if (Config.bar.profile === from)
+            changes.profile = to;
+        putAll(changes, "rename " + from);
+        return "";
+    }
+    function removeProfile(name: string): void {
+        if (profiles[name] === undefined)
+            return;
+        const all = copyOf(profiles);
+        delete all[name];
+        const changes = {
+            profiles: all
+        };
+        if (Config.bar.profile === name)
+            changes.profile = "";
+        putAll(changes, "remove " + name);
+    }
+
+    // ---- a profile by the outputs connected ----
+
+    // The outputs connected: the connector's name (DP-1), and what
+    // Hyprland says the monitor is (make, model, serial: the same
+    // whichever socket it is in, and what the displays window keeps a
+    // layout by), or the name again where nothing says.
+    readonly property var outputs: Quickshell.screens.map(s => ({
+                name: s.name,
+                id: (Hyprland.monitors.values.find(m => m.name === s.name)?.description ?? "").trim() || s.name
+            }))
+    // one of `outs` answers to the name a profile gives: its connector,
+    // or what the monitor is, in any case
+    function among(outs: var, named: string): bool {
+        const want = String(named).trim().toLowerCase();
+        return want !== "" && outs.some(o => o.name.toLowerCase() === want || o.id.toLowerCase() === want);
+    }
+    function outputsOf(name: string): var {
+        const list = profiles[name]?.outputs;
+        return Array.isArray(list) ? list.filter(o => typeof o === "string" && o.trim() !== "") : [];
+    }
+    // The profile for these outputs: one whose every output is among
+    // them; of several, the one that names the most, then the first by
+    // name. "" with none.
+    function profileFor(outs: var): string {
+        let best = "", most = 0;
+        for (const name of profileNames) {
+            const named = outputsOf(name);
+            if (named.length > most && named.every(o => among(outs, o))) {
+                best = name;
+                most = named.length;
+            }
+        }
+        return best;
+    }
+    // A profile for the outputs connected now (by what the monitors are),
+    // or for none: from then on it is put on the bar whenever they are.
+    function setOutputs(name: string, on: bool): void {
+        if (profiles[name] === undefined)
+            return;
+        const all = copyOf(profiles);
+        // (first in it, for a file read by eye)
+        const body = on ? {
+            outputs: outputs.map(o => o.id)
+        } : {};
+        for (const key of Object.keys(all[name]))
+            if (key !== "outputs")
+                body[key] = all[name][key];
+        all[name] = body;
+        putAll({
+            profiles: all
+        }, "outputs of " + name);
+    }
+
+    // The set of outputs last looked at (as text), or null before the
+    // first look: a profile is put on only as the set changes, so one
+    // picked by hand since stands until a screen comes or goes, over a
+    // restart of the shell too (bar.json keeps the set).
+    property var judged: null
+    function setOf(outs: var): string {
+        return outs.map(o => o.name + "\t" + o.id).sort().join("\n");
+    }
+    // The outputs have changed, perhaps: the profile for them goes on
+    // the bar, unless it is the one in force already (what was changed on
+    // it since stays). Returns the profile put on, or "".
+    function judge(outs: var): string {
+        const set = setOf(outs);
+        if (set === judged)
+            return "";
+        judged = set;
+        store.save({
+            outputs: set
+        });
+        const name = profileFor(outs);
+        if (name === "" || name === Config.bar.profile)
+            return "";
+        applyProfile(name);
+        Toasts.show("Bar profile " + name.toUpperCase(), "For the screens connected now", "monitor", "info", -1);
+        return name;
+    }
+
+    // a dock brings its screens one by one, and Hyprland says what a new
+    // one is a moment after it is there: one look, once they have settled
+    Timer {
+        id: settle
+
+        interval: 800
+        onTriggered: if (store.ready)
+            root.judge(root.outputs)
+    }
+    onOutputsChanged: settle.restart()
+
+    StateFile {
+        id: store
+
+        name: "bar.json"
+        tag: "bar"
+        // (the shell's own note: nobody else writes it)
+        follow: false
+        onTaken: value => {
+            if (typeof value?.outputs === "string")
+                root.judged = value.outputs;
+            settle.restart();
+        }
     }
 
     // the screen has a list of its own

@@ -747,6 +747,137 @@ def check_bar_edit_steps_back(rig):
         _bar_back(rig, first)
 
 
+def check_bar_profiles(rig):
+    """The bar's profiles (bar.profiles). On EDIT BAR's PROFILES leaf the
+    bar as it stands is saved under a name typed there; changed since, the
+    profile in force reads CHANGED; a click on a saved one puts it back on
+    the bar in one step, which UNDO takes back; its keys rename it, remove
+    it and tie it to the screens connected. A profile that names outputs
+    is put on when the set of outputs changes to one that holds them all,
+    the one naming the most first, and not while the set stays as it was
+    (one picked by hand stands); one written by hand with a single key
+    changes that key alone. `bar profile` picks one over IPC. With no
+    outputs named nothing switches by itself."""
+    pop = "root.panel('popouts', '')"
+    first = rig.read_config()["bar"]
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    spot = lambda name: _seen(rig, name)
+    saved = lambda key: _bar_saved(rig, key)
+    page = "root.find(null, 'objectName', 'barEdit-page')"
+    entries = lambda: rig.probe("Config.bar.entries")
+    try:
+        _bar_edit(rig)
+        assert rig.probe(page + ".profile") == "" and rig.probe("BarLayout.profileNames") == []
+        rig.click(*spot("barEdit-leaf-profiles"))
+        rig.wait_probe(page + ".leaf", "profiles")
+
+        # the bar as it stands, saved under a name typed
+        rig.click(*spot("barEdit-profile-name"))
+        rig.type("docked", enter=True)
+        rig.wait_for(lambda: saved("profile") == "docked", 5, what="the profile in force in shell.json")
+        kept = saved("profiles")["docked"]
+        assert sorted(kept) == ["entries", "height", "persistent", "screens", "side", "status", "width"], sorted(kept)
+        assert (kept["side"], kept["width"], kept["entries"], kept["status"]) == (first["side"], first["width"], first["entries"], first["status"]), kept
+        spot("barEdit-profile-docked")
+        assert rig.probe(page + ".strayed") is False
+
+        # the bar changed: the profile says so; saved as another
+        rig.click(*spot("barEdit-leaf-entries"))
+        rig.click(*spot("barEdit-entry-clock"))
+        rig.wait_for(lambda: "clock" not in entries(), 5, what="the clock off the bar")
+        rig.wait_probe(page + ".strayed", True)
+        rig.click(*spot("barEdit-leaf-profiles"))
+        rig.click(*spot("barEdit-profile-name"))
+        rig.type("travel")
+        rig.click(*spot("barEdit-profile-go"))
+        rig.wait_for(lambda: saved("profile") == "travel", 5, what="the second profile in shell.json")
+        assert "clock" not in saved("profiles")["travel"]["entries"] and "clock" in saved("profiles")["docked"]["entries"]
+        rig.settle(0.4)
+        rig.shot("bar-edit-profiles")
+        # at a large text size the leaf still fits its plate
+        rig.write_config({"appearance": {"fontScale": 1.35}})
+        rig.wait_probe("Config.appearance.fontScale", 1.35)
+        rig.settle(0.6)
+        rig.shot("bar-edit-large-profiles")
+        fits = rig.probe("(p => [p.implicitWidth, p.width])(%s)" % page)
+        assert fits[0] <= fits[1] + 1, "the profiles leaf wants %s px of its %s" % (fits[0], fits[1])
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1)
+        rig.settle(0.8)
+
+        # a click puts one on the bar, in one step that UNDO takes back
+        had = rig.probe("BarLayout.steps.length")
+        rig.click(*spot("barEdit-profile-docked"))
+        rig.wait_for(lambda: "clock" in entries() and rig.probe("Config.bar.profile") == "docked", 5, what="docked on the bar")
+        rig.wait_for(lambda: saved("entries") == first["entries"] and saved("profile") == "docked", 5, what="docked in shell.json")
+        assert rig.probe("BarLayout.steps.length") == had + 1
+        rig.click(*spot("barEdit-undo"))
+        rig.wait_for(lambda: "clock" not in entries() and rig.probe("Config.bar.profile") == "travel", 5, what="the profile taken back")
+
+        # tied to the screens connected: put on as the set comes to hold
+        # them, not while it stays as it is
+        here = rig.probe("BarLayout.outputs")
+        assert len(here) == 1 and here[0]["name"], here
+        rig.click(*spot("barEdit-profile-outputs-docked"))
+        rig.wait_for(lambda: saved("profiles")["docked"].get("outputs") == [here[0]["id"]], 5, what="the outputs in shell.json")
+        assert rig.probe("BarLayout.profileFor(BarLayout.outputs)") == "docked"
+        assert rig.probe("BarLayout.judge(BarLayout.outputs)") == "", "a profile put on with no screen come or gone"
+        assert rig.probe("Config.bar.profile") == "travel"
+        other = "[{ name: 'DP-9', id: 'Some Maker 27Q 1234' }]"
+        assert rig.probe("BarLayout.judge(%s)" % other) == "", "a profile for outputs that are not there"
+        assert rig.probe("BarLayout.judge(BarLayout.outputs)") == "docked"
+        rig.wait_for(lambda: "clock" in entries() and saved("profile") == "docked", 5, what="docked put on for its screens")
+        # (the same set again: the one in force, nothing done)
+        assert rig.probe("BarLayout.judge(%s)" % other) == ""
+        rig.ipc("bar", "close")
+        rig.wait_probe(pop + ".current", "")
+
+        # one written by hand: a single key and two outputs, named by
+        # connector and by what the monitor is, in any case. It names more
+        # than docked, so it is the one for both screens; only its key goes
+        both = "BarLayout.outputs.concat(%s)" % other
+        rig.probe("BarLayout.putAll({ profiles: Object.assign({}, BarLayout.profiles, { wide: { outputs: ['%s', 'some maker 27q 1234'], width: 88 } }) }, '', false)" % here[0]["name"])
+        rig.wait_for(lambda: "wide" in saved("profiles"), 5, what="the hand-written profile")
+        assert rig.probe("BarLayout.judge(%s)" % both) == "wide"
+        rig.wait_probe("Config.bar.width", 88)
+        assert "clock" in entries() and rig.probe("Config.bar.side") == first["side"]
+        assert rig.probe("BarLayout.judge(BarLayout.outputs)") == "docked"
+        rig.wait_for(lambda: saved("width") == first["width"], 5, what="docked's width back")
+
+        # over IPC
+        assert rig.ipc("bar", "profile", "travel").strip() == "ok"
+        rig.wait_for(lambda: "clock" not in entries() and saved("profile") == "travel", 5, what="travel by IPC")
+        assert rig.ipc("bar", "profile", "nowhere").startswith("no profile nowhere")
+        listed = rig.ipc("bar", "profiles").splitlines()
+        assert [l[:2] + l[2:].split("\t")[0] for l in listed] == ["  docked", "* travel", "  wide"], listed
+
+        # renamed (a name taken is refused) and removed, from the page
+        _bar_edit(rig)
+        rig.click(*spot("barEdit-leaf-profiles"))
+        rig.click(*spot("barEdit-profile-rename-travel"))
+        rig.wait_probe(page + ".renaming", "travel")
+        assert rig.probe(page + ".nameGiven('docked')") is False and "already" in rig.probe(page + ".said")
+        assert rig.probe(page + ".nameGiven('train')") is True
+        rig.wait_for(lambda: sorted(saved("profiles")) == ["docked", "train", "wide"] and saved("profile") == "train", 5, what="the new name in shell.json")
+        rig.click(*spot("barEdit-profile-remove-train"))
+        rig.wait_for(lambda: sorted(saved("profiles")) == ["docked", "wide"] and saved("profile") == "", 5, what="the profile out of shell.json")
+        rig.click(*spot("barEdit-profile-outputs-docked"))
+        rig.wait_for(lambda: "outputs" not in saved("profiles")["docked"], 5, what="docked's outputs dropped")
+        rig.click(*spot("barEdit-profile-remove-wide"))
+        rig.wait_for(lambda: sorted(saved("profiles")) == ["docked"], 5, what="wide out of shell.json")
+        # no outputs named anywhere: nothing switches by itself
+        assert rig.probe("BarLayout.judge(%s)" % both) == ""
+        assert rig.probe("BarLayout.judge(BarLayout.outputs)") == ""
+    finally:
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.ipc("bar", "close")
+        rig.probe("BarLayout.putAll({ profiles: {}, profile: '' }, '', false)")
+        rig.wait_probe("BarLayout.profileNames.length", 0)
+        rig.probe("BarLayout.judge(BarLayout.outputs)")
+        _bar_back(rig, first)
+
+
 def check_bar_entries_dragged(rig):
     """While EDIT BAR is up every entry on the bar wears an outline and
     is dragged along the bar: the clock taken above the status lamps is

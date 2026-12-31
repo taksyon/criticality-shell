@@ -847,6 +847,27 @@ Singleton {
                 // on every screen. EDIT BAR in the bar's menu writes this
                 // (OWN LIST, on its ENTRIES page).
                 property var screens: ({})
+                // Named layouts of the bar, each a copy of some of the keys
+                // of `bar`, written as they are here: `{ "docked": { "outputs":
+                // ["DP-1"], "side": "left", "width": 90, "entries": ["logo",
+                // "workspaces", "spacer", "clock"], "status": { "battery":
+                // false } } }`. Putting a profile on the bar copies the keys
+                // it holds over the bar's own and leaves the rest; PROFILE
+                // on the EDIT BAR page of the bar's menu saves, picks,
+                // renames and removes them (saved there, one holds `side`,
+                // `width`, `height`, `persistent`, `entries`, `screens` and
+                // `status`), and `crit-shell ipc call bar profile <name>`
+                // picks one. `outputs` is optional: the profile is put on by
+                // itself when every output it names is connected (the
+                // connector, `"DP-1"`, or what `hyprctl monitors` calls the
+                // monitor's `description`); of several such, the one that
+                // names the most, then the first by name. With no `outputs`
+                // anywhere nothing switches by itself. See [Bar
+                // profiles](manual.md#bar-profiles).
+                property var profiles: ({})
+                // The profile last put on the bar, `""` for none. The shell
+                // writes this; the bar can have been changed since.
+                property string profile: ""
 
                 property JsonObject workspaces: JsonObject {
                     // How many workspace cells show at a time. Past that, the

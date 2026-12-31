@@ -465,7 +465,13 @@ QtObject {
                                     keyLabel: "Output name",
                                     valueLabel: "Its bar (JSON)",
                                     json: true
-                                })
+                                }),
+                                f("map", "bar.profiles", "Profiles", "Named layouts of the bar, as JSON: the keys of the bar a profile holds ({ \"side\": \"bottom\", \"height\": 60 }), and \"outputs\" for the screens it is put on by itself for. PROFILE on the EDIT BAR page of the bar's right-click menu saves and picks them.", {
+                                    keyLabel: "Name",
+                                    valueLabel: "Its bar (JSON)",
+                                    json: true
+                                }),
+                                tx("bar.profile", "Profile in force", "The profile last put on the bar. The shell writes this as one is picked.", "none")
                             ]
                         },
                         {

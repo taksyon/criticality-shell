@@ -16,7 +16,11 @@ import qs.components
 // order, for every screen or this one alone. LAMPS: the status lamps.
 // TRAY: the tray items left out. Each change shows on the bar at once and
 // is written to shell.json (services/BarLayout.qml); the settings
-// window's Bar tab has the rest.
+// window's Bar tab has the rest. Over the chips, the profile in force
+// (bar.profiles): its key turns the page to a fifth leaf, PROFILES, where
+// the bar as it stands is saved under a name, and a saved one is put back
+// on, renamed, removed, or tied to the screens connected. Under every
+// leaf, the keys that take changes back.
 ColumnLayout {
     id: root
 
@@ -68,11 +72,31 @@ ColumnLayout {
     }
 
     // the bar is not the shell's own
-    readonly property bool offDefaults: {
-        const all = {};
-        for (const key of BarLayout.leaves)
-            all[key] = Config.defaultOf("bar." + key);
-        return BarLayout.differs(all);
+    readonly property bool offDefaults: BarLayout.differs(BarLayout.shellsOwn())
+
+    // ---- profiles ----
+
+    // the profile in force, if there still is one by that name
+    readonly property string profile: BarLayout.profiles[Config.bar.profile] !== undefined ? Config.bar.profile : ""
+    // the bar has been changed since it was put on
+    readonly property bool strayed: profile !== "" && BarLayout.strayed(profile)
+    // the profile the name field is renaming, or "" (it names a new one)
+    property string renaming: ""
+    // why the name typed was not taken, or ""
+    property string said: ""
+
+    function applyProfile(name: string): void {
+        take();
+        BarLayout.applyProfile(name);
+    }
+    // the name typed, taken: the bar saved under it, or a profile renamed
+    function nameGiven(text: string): bool {
+        take();
+        said = renaming !== "" ? BarLayout.renameProfile(renaming, text) : BarLayout.saveProfile(text);
+        if (said !== "")
+            return false;
+        renaming = "";
+        return true;
     }
 
     function ask(to: int): void {
@@ -260,6 +284,41 @@ ColumnLayout {
             }
         }
     }
+    // a small key at the end of a row: a symbol, and what it does in a tip
+    component RowKey: Item {
+        id: rowKey
+
+        property string glyph
+        property string tip
+        property bool lit: false
+
+        signal pressed
+
+        Layout.preferredWidth: Tokens.s(22)
+        Layout.fillHeight: true
+
+        Icon {
+            anchors.centerIn: parent
+            text: rowKey.glyph
+            size: 16
+            color: rowKeyArea.containsMouse ? Colours.bright : rowKey.lit ? Colours.hazard : Colours.label
+        }
+        MouseArea {
+            id: rowKeyArea
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Sounds.play("tick");
+                rowKey.pressed();
+            }
+        }
+        SetTip {
+            want: rowKeyArea.containsMouse && !rowKeyArea.pressed
+            text: rowKey.tip
+        }
+    }
     // a switch with what it switches written before it
     component FlagRow: RowLayout {
         id: flagRow
@@ -319,6 +378,28 @@ ColumnLayout {
             if (BarLayout.steps.length > 0)
                 Sounds.play("tick");
             root.undo();
+        }
+    }
+
+    // ---- the profile in force: its key is the way to the fifth leaf ----
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Tokens.s(8)
+
+        Txt {
+            text: "PROFILE"
+            label: true
+            color: Colours.label
+        }
+        ChipKey {
+            objectName: "barEdit-leaf-profiles"
+            Layout.fillWidth: true
+            text: root.profile === "" ? "NONE" : root.profile + (root.strayed ? " · CHANGED" : "")
+            on: root.leaf === "profiles"
+            sound: "tab"
+            word.width: Math.min(word.implicitWidth, width - Tokens.s(12))
+            word.elide: Text.ElideRight
+            onClicked: root.leaf = root.leaf === "profiles" ? "bar" : "profiles"
         }
     }
 
@@ -771,6 +852,151 @@ ColumnLayout {
                 lit: modelData.on
                 onPicked: root.trayToggle(modelData)
             }
+        }
+    }
+
+    // ======== PROFILES ========
+    ColumnLayout {
+        visible: root.leaf === "profiles"
+        Layout.fillWidth: true
+        spacing: root.spacing
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 1
+
+            Txt {
+                visible: BarLayout.profileNames.length === 0
+                text: "NO PROFILES YET"
+                label: true
+                color: Colours.engraving
+            }
+            Repeater {
+                model: BarLayout.profileNames
+
+                LampRow {
+                    id: saved
+
+                    required property string modelData
+                    readonly property bool inForce: root.profile === modelData
+                    readonly property var outputs: BarLayout.outputsOf(modelData)
+
+                    objectName: "barEdit-profile-" + modelData
+                    text: modelData + (inForce && root.strayed ? " · CHANGED" : "")
+                    lit: inForce
+                    onPicked: root.applyProfile(modelData)
+
+                    RowKey {
+                        objectName: "barEdit-profile-save-" + saved.modelData
+                        glyph: "save"
+                        tip: "Keep the bar as it stands now under this name"
+                        onPressed: {
+                            root.take();
+                            BarLayout.saveProfile(saved.modelData);
+                        }
+                    }
+                    RowKey {
+                        objectName: "barEdit-profile-outputs-" + saved.modelData
+                        glyph: "monitor"
+                        lit: saved.outputs.length > 0
+                        tip: lit ? "Put on by itself with " + saved.outputs.join(" and ") + ". A click stops that" : "Put this on by itself whenever the screens connected are the ones now"
+                        onPressed: BarLayout.setOutputs(saved.modelData, !lit)
+                    }
+                    RowKey {
+                        objectName: "barEdit-profile-rename-" + saved.modelData
+                        glyph: "edit"
+                        lit: root.renaming === saved.modelData
+                        tip: "Rename"
+                        onPressed: {
+                            root.renaming = lit ? "" : saved.modelData;
+                            root.said = "";
+                            profileName.text = root.renaming;
+                            profileName.forceActiveFocus();
+                        }
+                    }
+                    RowKey {
+                        objectName: "barEdit-profile-remove-" + saved.modelData
+                        glyph: "delete"
+                        tip: "Remove this profile (UNDO brings it back)"
+                        onPressed: {
+                            if (root.renaming === saved.modelData)
+                                root.renaming = "";
+                            BarLayout.removeProfile(saved.modelData);
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- a name: for the bar as it stands, or a new one for a profile ----
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.s(6)
+
+            Display {
+                id: nameGlass
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: Tokens.s(28)
+                padY: 0
+                field: profileName
+
+                Item {
+                    width: nameGlass.width - nameGlass.padX * 2
+                    height: Tokens.s(28)
+
+                    TextInput {
+                        id: profileName
+
+                        Keys.forwardTo: [profileVim]
+
+                        TextScroll {}
+                        VimField {
+                            id: profileVim
+                        }
+
+                        function go(): void {
+                            if (root.nameGiven(text))
+                                text = "";
+                        }
+
+                        objectName: "barEdit-profile-name"
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Colours.displayText
+                        selectionColor: Colours.alpha(Colours.coolant, 0.4)
+                        font.family: Tokens.font.mono
+                        font.pixelSize: Tokens.font.small
+                        clip: true
+                        onAccepted: go()
+                        onTextEdited: root.said = ""
+
+                        Txt {
+                            visible: profileName.text.length === 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.renaming !== "" ? "NEW NAME" : "NAME"
+                            color: Colours.displayLabel
+                            font.pixelSize: Tokens.font.tiny
+                            font.letterSpacing: Tokens.font.tracking
+                        }
+                    }
+                }
+            }
+            ChipKey {
+                objectName: "barEdit-profile-go"
+                text: root.renaming !== "" ? "RENAME" : "SAVE AS"
+                onClicked: profileName.go()
+            }
+        }
+        Txt {
+            Layout.fillWidth: true
+            // (as wide as the leaf, on as many lines as that takes)
+            Layout.preferredWidth: 1
+            text: root.said !== "" ? root.said : "A profile keeps the bar's side, size, entries and lamps. A click on one puts it on the bar; the screen key has it put on by itself for the screens connected now."
+            wrapMode: Text.WordWrap
+            color: root.said !== "" ? Colours.accent : Colours.engraving
+            font.pixelSize: Tokens.font.tiny
         }
     }
 

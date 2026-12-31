@@ -98,6 +98,12 @@ COMMANDS
                                 session, window, kblayout, updates,
                                 drives
     bar close                   close the open panel
+    bar profile <name>          put a profile on the bar (bar.profiles),
+                                by name: for a key, or a script that
+                                knows where the machine is
+    bar profiles                the bar's profiles, a line each, the one
+                                in force marked *, and the outputs one
+                                is put on for by itself
     dashboard toggle|close      the dashboard
     dashboard open <tab>        open it on a tab: dashboard, media,
                                 performance, weather, operator,

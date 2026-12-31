@@ -143,7 +143,8 @@ button for the switches above), opens the bar's menu at the pointer. It
 has two rows. **BAR SETTINGS** opens the settings window on its Bar tab.
 **EDIT BAR** turns the menu to a page for the changes made most often,
 each seen on the bar at once and written to `shell.json`. The chips at its
-head pick one of four leaves, and three keys stand under every leaf:
+head pick one of four leaves, the PROFILE key over them a fifth ([Bar
+profiles](#bar-profiles)), and three keys stand under every leaf:
 
 - **UNDO** takes the last change back, and the one before it at the next
   press, up to twenty. **Ctrl+Z** does the same while the page is up. A
@@ -151,15 +152,17 @@ head pick one of four leaves, and three keys stand under every leaf:
 - **RESET** puts the bar back as it was when the page opened.
 - **DEFAULTS** makes it the shell's own bar: every setting under `bar`,
   the lamps, the tray's hidden names and a screen's own list with them
-  (the sizes kept for each edge, `bar.sideSizes`, stay). RESET and
-  DEFAULTS are changes too: UNDO takes either back whole.
+  (the sizes kept for each edge, `bar.sideSizes`, and the profiles
+  stay). RESET and DEFAULTS are changes too: UNDO takes either back
+  whole.
 
 A key with nothing to do is dark. The changes are counted from when the
 page opened and forgotten when it is put away. A change that moves the
 bar to another edge shuts the page as SIDE does; opened again within two
 minutes it is the same sitting, with its changes to take back and the
 same bar to reset to. They cover what the page and the dragging change,
-not what the settings window or an editor writes meanwhile.
+not what the settings window or an editor writes meanwhile. A profile
+put on the bar, saved, renamed or removed is a change like the others.
 
 **BAR**
 
@@ -220,6 +223,68 @@ it does: a flashing lamp, the clock's digits, the battery while it charges
 or runs low, an urgent workspace, the ring round the armed SCRAM. The bar
 is part of one screen-sized window, and a flash there would have the whole
 screen put together again each time; this way only those few pixels are.
+
+### Bar profiles
+
+A profile is a named copy of the bar's layout: one for the desk with its
+big screens, one for the road. Over the chips of EDIT BAR the **PROFILE**
+key names the one in force (NONE at first; `· CHANGED` once the bar is no
+longer what it holds) and turns the page to the PROFILES leaf:
+
+- Type a name and press Enter or **SAVE AS**: the bar as it stands is
+  kept under it. A profile saved here holds the bar's side, its width and
+  height, whether it is always shown, its entries (and each screen's own
+  list) and the status lamps.
+- A click on a profile puts it on the bar: the settings it holds are
+  copied over the bar's, in one change that UNDO takes back. The rest of
+  the bar stays as it is.
+- The keys at the end of its row: the disk keeps the bar as it stands
+  now under that name (a profile changes only when you save it); the
+  screen ties it to the screens connected now, or unties it (lit while
+  tied); the pencil puts its name in the field to be changed; the bin
+  removes it.
+
+A profile tied to screens is put on by itself: when a screen is plugged
+in or taken out, the shell waits a moment for them to settle and looks
+for a profile whose every output is connected. Of several, the one that
+names the most outputs is taken, then the first by name; a toast says
+which went on. It looks only when the set of screens changes: a profile
+you pick by hand stands until then, over a restart of the shell too. The
+profile already in force is not put on again, so what you changed on it
+since stays; but changes not saved into a profile are lost when another
+one takes its place, by hand or by a screen. With no profile tied to any
+screen nothing ever switches by itself.
+
+In `shell.json` a profile is the keys of `bar` it holds, written as they
+are there, and an optional `outputs`:
+
+```json
+"bar": {
+    "profiles": {
+        "docked": {
+            "outputs": ["Dell Inc. DELL U2720Q 7XKJ123", "eDP-1"],
+            "side": "left", "width": 90,
+            "entries": ["logo", "workspaces", "spacer", "tray", "status", "clock"]
+        },
+        "travel": { "outputs": ["eDP-1"], "side": "bottom", "height": 44, "persistent": false }
+    }
+}
+```
+
+An output is named by its connector (`eDP-1`) or by what the monitor is
+(`description` in `hyprctl monitors`: the same whichever socket it is
+in, and what the screen key writes), in any case. One written by hand
+may hold any key of `bar` (`"clock": { "showSeconds": false }`) or a
+single one: only what it holds is changed. With the two above, the
+laptop alone gets `travel`, and with the Dell plugged in `docked`, which
+names more. `bar.profile` is the name last put on; the shell writes it,
+and it rewrites `profiles` with the names and keys in alphabetical order
+when the page changes one.
+
+```bash
+crit-shell ipc call bar profile travel   # put one on by name
+crit-shell ipc call bar profiles         # list them, the one in force marked *
+```
 
 ### The window panel
 
@@ -8490,6 +8555,10 @@ crit-shell ipc call bar open session    # open a panel
 
 ```bash
 crit-shell ipc call bar close
+```
+
+```bash
+crit-shell ipc call bar profile docked  # a bar profile, by name (bar.profiles)
 ```
 
 ```bash

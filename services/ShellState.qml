@@ -335,6 +335,18 @@ Singleton {
         function close(): void {
             root.closeRequested();
         }
+
+        // put a profile on the bar (bar.profiles), by name: for a key,
+        // or a script that knows where the machine is
+        function profile(name: string): string {
+            return BarLayout.applyProfile(name) ? "ok" : "no profile " + name + " (there are: " + (BarLayout.profileNames.join(", ") || "none") + ")";
+        }
+
+        // the bar's profiles, a line each, the one in force marked *, and
+        // the outputs one is put on for by itself
+        function profiles(): string {
+            return BarLayout.profileNames.map(n => (n === Config.bar.profile ? "* " : "  ") + n + (BarLayout.outputsOf(n).length > 0 ? "\t" + BarLayout.outputsOf(n).join(", ") : "")).join("\n");
+        }
     }
 
     IpcHandler {
