@@ -25,7 +25,8 @@ import qs.modules.settings
 // Alt+Up to go up, Alt+Left/Right back and forward, Space to pick, Shift
 // with the arrows for a range, Ctrl+A all, Ctrl+I the others, Ctrl+C/X/V,
 // Ctrl+Shift+C the path, F2 rename, Ctrl+N a new file, Ctrl+Shift+N a new
-// folder, Delete to the trash, Shift+Delete for good (held), Ctrl+Z undo,
+// folder, Delete for good (asked first, DeletePrompt.qml), Shift+Delete to
+// the trash, Ctrl+Z undo,
 // Ctrl+H hidden files, Ctrl+G grid, Ctrl+L the path, Ctrl+F or just typing
 // to search, Ctrl+Shift+F to search the folders under this one, Shift+Enter
 // to choose what opens a file, Alt+PgDown/PgUp the pages of a PDF's preview,
@@ -149,17 +150,32 @@ Item {
         menu.openFor(actions.placeContext(pane, place), item, x, y, touch, false);
     }
 
-    // ---- the prompt along the foot ------------------------------------------
-    // "" | "delete" (held) | "empty" (the trash, held) | "notrash" (a volume
-    // refused the trash: delete instead, held) | "run" (an executable)
+    // ---- the prompts: along the foot, and the one before a delete ------------
+    // "" | "delete" (asked over the panes, DeletePrompt.qml) | "empty" (the
+    // trash, held) | "notrash" (a volume refused the trash: delete instead,
+    // held) | "run" (an executable)
     property string asking: ""
     property var askPaths: []
+    // what a delete would take, for its question: [{ name, dir }], and where
+    property var askRows: []
+    property string askWhere: ""
     property var askSum: null
     property int askTicket: 0
     function ask(what: string, paths: var): void {
         askPaths = paths ?? [];
         if ((what === "delete" || what === "notrash" || what === "run") && askPaths.length === 0)
             return;
+        if (what === "delete") {
+            askRows = askPaths.map(p => {
+                const r = here.rowOf(p);
+                return {
+                    name: r?.name ?? p.slice(p.lastIndexOf("/") + 1),
+                    dir: !!r?.dir
+                };
+            });
+            const dirs = askPaths.map(p => Files.dirOf(p));
+            askWhere = here.inTrash ? "in the trash" : dirs.every(d => d === dirs[0]) ? "in " + here.shortDir(dirs[0]) : "";
+        }
         asking = what;
         askSum = null;
         if (askTicket !== 0)
@@ -169,6 +185,8 @@ Item {
             askTicket = Files.ops.measure(askPaths);
         if (what === "run")
             runKey.forceActiveFocus();
+        else if (what === "delete")
+            deletePrompt.takeKeys();
         else
             deleteHold.forceActiveFocus();
         Sounds.play("tick");
@@ -317,6 +335,9 @@ Item {
             if (root.asking !== "") {
                 if (k === Qt.Key_Escape || k === Qt.Key_N)
                     root.unask();
+                else if (root.asking === "delete")
+                    // (its own keys, once it has them back)
+                    deletePrompt.takeKeys();
                 else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
                     const keys = [cancelKey, deleteHold, runKey, runTermKey, runEditKey].filter(b => b.visible);
                     const at = keys.findIndex(b => b.activeFocus);
@@ -631,6 +652,26 @@ Item {
             fmt: leftPane
             onAnswered: root.here.focusView()
         }
+        // before anything is deleted for good: asked over the whole window
+        DeletePrompt {
+            id: deletePrompt
+
+            anchors.fill: parent
+            z: 9
+            open: root.asking === "delete"
+            rows: root.askRows
+            where: root.askWhere
+            sum: root.askSum
+            fmt: leftPane
+            onCancelled: root.unask()
+            onConfirmed: {
+                if (root.here.inTrash)
+                    Files.purge(root.askPaths);
+                else
+                    Files.remove(root.askPaths);
+                root.unask();
+            }
+        }
         OpenWith {
             id: chooser
 
@@ -679,7 +720,7 @@ Item {
             onActivated: root.toggleTerminal()
         }
 
-        // ---- the prompt: a delete to hold, or what to do with a program ------
+        // ---- the prompt: the trash emptied (held), or what to do with a program ----
         Item {
             id: prompt
 
@@ -687,11 +728,13 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.margin
             width: parent.width - root.margin * 2
-            height: root.asking === "" ? 0 : Math.max(Tokens.t(48), promptText.implicitHeight + Tokens.t(8))
-            visible: root.asking !== ""
+            height: !asked ? 0 : Math.max(Tokens.t(48), promptText.implicitHeight + Tokens.t(8))
+            visible: asked
             clip: true
 
-            readonly property bool holding: root.asking === "delete" || root.asking === "empty" || root.asking === "notrash"
+            // (a delete is asked over the panes, not here)
+            readonly property bool asked: root.asking !== "" && root.asking !== "delete"
+            readonly property bool holding: root.asking === "empty" || root.asking === "notrash"
 
             Column {
                 id: promptText
@@ -706,7 +749,7 @@ Item {
                     color: root.asking === "run" ? Colours.coolant : Colours.accent
                     font.pixelSize: Tokens.font.small
                     elide: Text.ElideRight
-                    text: root.asking === "delete" ? "Delete for good · cannot be undone" : root.asking === "empty" ? "Empty the trash · cannot be undone" : root.asking === "notrash" ? "This volume has no trash · delete for good instead? · cannot be undone" : root.asking === "run" ? "A program · run it?" : ""
+                    text: root.asking === "empty" ? "Empty the trash · cannot be undone" : root.asking === "notrash" ? "This volume has no trash · delete for good instead? · cannot be undone" : root.asking === "run" ? "A program · run it?" : ""
                 }
                 Txt {
                     width: parent.width
@@ -802,8 +845,6 @@ Item {
                     onActivated: {
                         if (root.asking === "empty")
                             Files.emptyTrash();
-                        else if (root.here.inTrash && root.asking === "delete")
-                            Files.purge(root.askPaths);
                         else
                             Files.remove(root.askPaths);
                         root.unask();

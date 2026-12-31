@@ -3331,8 +3331,9 @@ The settings window has the same ones, under Panels, Drives and network.
   move to the other pane, F2 renames in place (the name without its ending
   is picked, `.tar.gz` kept whole), Ctrl+N a new file, Ctrl+Shift+N a new
   folder; the field says as you type why a name will not do (taken, empty,
-  a `/`, over 255 bytes) and Enter waits until it will. Delete to the
-  trash, Shift+Delete for good, Ctrl+Z undo, Shift+Enter open with, Alt+Enter
+  a `/`, over 255 bytes) and Enter waits until it will. Delete deletes
+  for good, after asking (below); Shift+Delete moves to the trash, Ctrl+Z
+  undo, Shift+Enter open with, Alt+Enter
   properties, Ctrl+E the editor, Ctrl+Shift+T a terminal window there,
   Ctrl+T (or F4, Ctrl+`) the docked terminal, Ctrl+D bookmark the folder
   (with vim keys Ctrl+D is half a page down; the menu still bookmarks),
@@ -3457,15 +3458,26 @@ move, trash, or new file or folder that is still empty, through the same
 questions if the old name has been taken since. Copies that replaced
 something and deletions are not undone.
 
-**The trash.** Delete moves things to the freedesktop.org trash (the home
+**Deleting.** The Delete key (Delete permanently in the menu) deletes what
+is picked for good, one thing or many, and asks first: a box over the window
+names what would go (the first six by name, the rest counted), where it is,
+how many things and how much ("12 items · 3.4 GB", counted as you read), and
+says that none of it goes to the trash and that it cannot be undone. CANCEL
+is the key that is lit when it comes up, so Enter, Space, Escape, `n` or
+Delete pressed again all leave everything where it is. To delete, press Tab
+(or an arrow) to light DELETE FOR GOOD and then Enter, or click it. Nothing
+else in the window takes a key or the pointer while it asks.
+
+**The trash.** Shift+Delete (Move to trash in the menu, `D` with vim keys, or
+a drag onto Spent fuel) moves things to the freedesktop.org trash (the home
 one, or a `.Trash-<uid>` at the top of another volume), so the desktop's
-own trash can give them back too. Spent fuel lists everything in the trash
-of home and of every mounted volume, with where each thing was and when it
-went: Enter (`u`) restores to where it was, Shift+Delete deletes for good,
-and EMPTY THE TRASH empties every one. A volume that cannot hold a trash
-offers to delete for good instead. Delete permanently, emptying the trash
-and that offer are a held key (hold the button, or Enter or Space on it):
-the prompt counts what goes and how much ("12 items · 3.4 GB") and says it
+own trash can give them back too, and Ctrl+Z does. Spent fuel lists
+everything in the trash of home and of every mounted volume, with where each
+thing was and when it went: Enter (`u`) restores to where it was, Delete
+deletes for good (asked as above), and EMPTY THE TRASH empties every one. A
+volume that cannot hold a trash offers to delete for good instead. Emptying
+the trash and that offer are a held key along the foot (hold the button, or
+Enter or Space on it): the prompt counts what goes and how much and says it
 cannot be undone; Escape or `n` backs out.
 
 **Properties** (Alt+Enter, `i`): kind and type, where a link points, the
@@ -3587,7 +3599,8 @@ typed in each of their fields.
   to clear the list; the files stay where they are. `files.recent` says how
   many are shown (8; 0 keeps none).
 - **NEW FOLDER** (Ctrl+Shift+N) makes one where you are.
-- **Move to trash**, in the right-click menu (or Delete), sends what is picked
+- **Move to trash**, in the right-click menu (or Delete: the picker deletes
+  nothing for good, so the key is the trash's here), sends what is picked
   to the trash as the file manager does. **UNDO** (Ctrl+Z) fetches it back as
   long as nothing else has been done with files since, and asks if the name has
   been taken. A file on its way to the trash is faint and out of what is

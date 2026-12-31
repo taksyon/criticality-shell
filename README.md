@@ -267,7 +267,8 @@ flicker of bad signal before they lock on.
 - **Fuel handling**: a dual-pane file manager with vim keys, files dragged
   into the folder they are dropped on (a folder of the path along the top
   too), a box drawn round several, undo, the
-  trash, a menu bar, a terminal docked below (Open VTY here, in the menu,
+  trash, a question that names what would go before Delete deletes for
+  good, a menu bar, a terminal docked below (Open VTY here, in the menu,
   puts it in that folder), a preview of the picture,
   video or PDF (page by page) under the cursor, a search inside files that opens each
   match in the editor at its line, places of your own choice in a side bar
