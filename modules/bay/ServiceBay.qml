@@ -95,6 +95,9 @@ Item {
     readonly property alias editbox: page
     readonly property alias flagbox: flagbox
     readonly property alias edge: edge
+    readonly property alias replyTip: replyTip
+    // the tool whose flag the pointer is on, "" for none
+    property string flagHover: ""
 
     readonly property real keyH: Tokens.s(54)
     // (as wide as the longest legend needs, at any text size)
@@ -903,8 +906,16 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.pick(flag.modelData)
 
+                    // (a reply to read has its own tip: the reply)
+                    onContainsMouseChanged: {
+                        if (containsMouse)
+                            root.flagHover = flag.modelData;
+                        else if (root.flagHover === flag.modelData)
+                            root.flagHover = "";
+                    }
+
                     SetTip {
-                        want: flagHit.containsMouse
+                        want: flagHit.containsMouse && flag.cond !== "new"
                         text: root.told(flag.modelData)
                     }
                 }
@@ -942,5 +953,16 @@ Item {
         // zero-sized when off, so the input mask lets the window through
         width: visible ? root.flagOut + 1 : 0
         height: visible ? root.keyH : 0
+    }
+
+    // the reply itself, read beside its flag while the pointer rests there
+    // (it stays new, and the flag out, until its tab is opened)
+    ReplyTip {
+        id: replyTip
+
+        parent: flagbox
+        want: root.flagHover !== "" && root.condition(root.flagHover) === "new" && flagbox.visible
+        flipped: root.mirrored
+        room: root.height
     }
 }

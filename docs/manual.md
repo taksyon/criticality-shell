@@ -991,7 +991,12 @@ still come out as the volume changes.
   reply of Claude's that finished while you weren't looking (the ASSISTANT
   key reads NEW MESSAGE, in orange, until you open the plate on that tab),
   flashing red for a timer ringing (a critical notification flashes the
-  bar's lamp, not a flag here). A click on it opens the tool, on the tab that wants you. One flag is out at a time,
+  bar's lamp, not a flag here). A click on it opens the tool, on the tab that wants you. The pointer resting on the
+  orange flag brings the reply itself up beside it: the tab it is from,
+  then its words, plain, up to about 1,200 characters or sixteen lines,
+  with MORE ON THE TAB under them where it was cut. Reading it there
+  leaves it a new message and the flag out; the pointer gone, so is the
+  tip. One flag is out at a time,
   the most pressing; any other, and every one while some tool's plate is
   out, keeps to the frame as a lamp lit in it at the same place. Colour on
   the rail says condition only (teal: going on, orange: a reply to read,
@@ -4569,7 +4574,9 @@ frame lights orange and stays lit (in `"dark"` too), the bay's ASSISTANT key
 turns orange and reads NEW MESSAGE, and on the plate that tab's lamp
 is orange (for another code tab than the one on show, the code key's
 caret). Opening the plate on that tab, which the slot, the key, the
-shortcut and `assistant toggle` / `open` go straight to, clears it. Leave being asked comes first; a new turn
+shortcut and `assistant toggle` / `open` go straight to, clears it. The
+bay's flag shows the reply itself under a resting pointer, and that does
+not clear it (the service bay, above). Leave being asked comes first; a new turn
 on that tab clears it too. It is kept across a restart of the shell: a
 reply you had not read is still a new message afterwards, and is notified
 once more (the first notification went with the shell that posted it).
