@@ -1956,12 +1956,15 @@ FocusScope {
     }
     // asked of the file picker (services/FilePicker.qml): files or the
     // project folder to open, and the name to save a file under
-    function pickOpen(folder: bool): void {
+    // (`from`: the folder the picker opens on whatever it opened on last;
+    // without it that one, or the folder the tree's keys are on)
+    function pickOpen(folder: bool, from = ""): void {
         FilePicker.ask({
             caller: folder ? "editor:folder" : "editor",
             owner: pane,
             mode: folder ? "folder" : "many",
             title: folder ? "Open a folder" : "Open files",
+            folder: from,
             start: tree.here
         }, answer => {
             for (const p of answer.ok ? answer.paths : [])

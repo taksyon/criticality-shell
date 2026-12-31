@@ -28,8 +28,9 @@ import "VimKeys.js" as VimKeys
 // A click puts the keys' row (the cyan frame) on a row; a double click, or
 // a click with editor.treeSingleClick, opens a file or opens and shuts a
 // folder, and a click on a folder's chevron does that either way. The keys
-// at the head's right shut every folder at once and go up a folder, and a
-// click on the folder's name there types another (Ctrl+L). A right
+// at the head's right shut every folder at once and go up a folder, a
+// click on the folder's name there types another (Ctrl+L), and one on the
+// icon before the name picks another in the file picker. A right
 // click, the Menu key or Shift+F10 opens the menu (TreeMenu.qml). Names
 // longer than the tree is wide are cut off at its edge, and it scrolls
 // sideways to them: two fingers, a wheel with Shift, or the bar under it.
@@ -850,7 +851,38 @@ FocusScope {
             size: tree.sizedIcon(15)
             // (the tree stands on the glass: the glass's own colours, which
             // read on it in a light scheme too, where the plate's are dark)
-            color: tree.many ? Colours.displayCoolant : Colours.displayHazard
+            color: rootPick.containsMouse ? Colours.displayBright : tree.many ? Colours.displayCoolant : Colours.displayHazard
+        }
+        // the icon is a key: the file picker asks which folder the tree is
+        // to show (the name beside it is typed over, as it was)
+        MouseArea {
+            id: rootPick
+
+            // (for the rig)
+            readonly property alias tip: pickTip
+
+            objectName: "treeRootPick"
+            width: rootGlyph.x + rootGlyph.width + Tokens.t(3)
+            height: parent.height
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                Sounds.play("tick");
+                if (tree.many)
+                    tree.pane.pickFolder();
+                else
+                    tree.pane.pickOpen(true, tree.root);
+            }
+
+            SetTip {
+                id: pickTip
+
+                // (outside the zoom, as the menus: EditorPane)
+                scale: Zoom.factor("editor")
+                transformOrigin: Item.TopLeft
+                want: rootPick.containsMouse
+                text: tree.many ? "Click to pick a folder to add" : "Click to pick another folder"
+            }
         }
         Txt {
             id: rootName
@@ -871,7 +903,7 @@ FocusScope {
             id: rootHit
 
             objectName: "treeRoot"
-            anchors.left: parent.left
+            anchors.left: rootPick.right
             anchors.right: foldKey.left
             height: parent.height
             visible: rootName.visible

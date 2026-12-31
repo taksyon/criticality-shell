@@ -316,7 +316,7 @@ flicker of bad signal before they lock on.
   their own (an SVG as text or drawn), Vim's keys or
   your own nvim, in a window, on a bench beside the assistant plate or
   beside the conversation in the assistant's window, right-click menus
-  on the text and the file tree (which folds away), F12 or Ctrl+click to a definition and
+  on the text and the file tree (which folds away, and whose folder icon picks another folder), F12 or Ctrl+click to a definition and
   Alt+Left back, a search across the folder's files, a git tab (stage,
   commit, and a sync that only ever fast-forwards), workspaces of several
   folders and a

@@ -1,11 +1,13 @@
 # tools/rig/checks/check_editor_tree.py
 """The editor's file tree (modules/editor/FileTree.qml): the key at its head
 that collapses every open folder at once, its menu, its scrolling
-sideways, the size of its names, the path typed at its head, and its
-names read on the glass in a light scheme as in a dark one."""
+sideways, the size of its names, the path typed at its head, the icon
+there that asks the file picker for a folder, and its names read on the
+glass in a light scheme as in a dark one."""
 
 import json
 import os
+import sys
 import threading
 import time
 
@@ -427,4 +429,85 @@ def check_the_folders_name_is_typed_over(rig):
         assert rig.probe("Procedures.root") == proj + "/box", "a folder that isn't there became the root"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
+        rig.ipc("editor", "close")
+
+
+PICK = "root.find(%s, 'objectName', 'treeRootPick')" % TREE
+
+
+def check_the_folders_icon_asks_the_picker(rig):
+    """The icon before the folder's name at the head is a key: the pointer
+    resting on it says so, a click brings the file picker up for a folder,
+    on the folder the tree shows, and the one picked is the tree's from
+    then on. The name beside it is typed over still. At the default text
+    size and at 1.35. In a workspace the folder picked is added to it."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_picker as picker
+    mark = rig.mark()
+    try:
+        proj, _ = _open_long(rig)
+        for scale in (1, 1.35):
+            rig.write_config({"appearance": {"fontScale": scale}})
+            rig.wait_probe("Config.appearance.fontScale", scale, 5)
+            rig.ipc("editor", "open", proj)
+            rig.wait_probe("Procedures.root", proj, 5)
+            rig.settle(1)
+            assert rig.probe(PICK + " !== null"), "the icon is no key"
+            at = rig.spot("objectName", "treeRootPick", top=TREE)
+            name = rig.spot("objectName", "treeRoot", top=TREE)
+            # (the two do not lie over each other)
+            edges = rig.probe("[%s.width, root.find(%s, 'objectName', 'treeRoot').x]" % (PICK, TREE))
+            assert edges[0] <= edges[1], edges
+            rect = _rect(rig)
+            rig.move(round(rect[0] + at[0]), round(rect[1] + at[1]))
+            rig.wait_probe(PICK + ".tip.visible", True, 4)
+            assert rig.probe(PICK + ".tip.text") == "Click to pick another folder", rig.probe(PICK + ".tip.text")
+            if os.environ.get("RIG_KEEP_SHOTS") == "1":
+                rig.shot("tree-pick-%s" % scale)
+            _click(rig, at)
+            picker.up(rig)
+            assert rig.probe("FilePicker.requests[0].mode") == "folder"
+            assert rig.probe(picker.PANE + ".path") == proj, rig.probe(picker.PANE + ".path")
+            assert rig.probe("Procedures.root") == proj, "the tree went before anything was picked"
+            rig.click(*picker.row(rig, os.path.join(proj, "box")))
+            picker.press(rig, "pickerAccept")
+            picker.gone(rig)
+            rig.wait_probe("Procedures.root", proj + "/box", 5)
+            # (a check before this one may have left a file in it)
+            rig.wait_for(lambda: sorted(_names(rig)) == sorted(os.listdir(proj + "/box")), 5, what="box's rows")
+
+            # shut without a pick: the tree is left as it was
+            _click(rig, rig.spot("objectName", "treeRootPick", top=TREE))
+            picker.up(rig)
+            rig.probe("FilePicker.requests[0].cancel()")
+            picker.gone(rig)
+            assert rig.probe("Procedures.root") == proj + "/box"
+
+            # the name is a field still
+            _click(rig, rig.spot("objectName", "treeRoot", top=TREE))
+            rig.wait_probe(FIELD + "?.selectedText ?? ''", "~/side/box", 3)
+            rig.key("Escape")
+            rig.wait_probe(FIELD + " === null", True, 5)
+
+        # in a workspace the folder picked is added to it, and the workspace kept
+        book = os.path.join(rig.home, "picked.procedure")
+        rig.probe("Procedures.newWorkspace(%s, true)" % json.dumps(book))
+        rig.wait_probe("Procedures.workspace", book, 5)
+        rig.settle(0.6)
+        at = rig.spot("objectName", "treeRootPick", top=TREE)
+        rect = _rect(rig)
+        rig.move(round(rect[0] + at[0]), round(rect[1] + at[1]))
+        rig.wait_probe(PICK + ".tip.visible", True, 4)
+        assert rig.probe(PICK + ".tip.text") == "Click to pick a folder to add", rig.probe(PICK + ".tip.text")
+        _click(rig, at)
+        picker.up(rig)
+        assert rig.probe("FilePicker.requests[0].mode") == "folder"
+        rig.probe("FilePicker.requests[0].take([%s], false, [])" % json.dumps(proj))
+        picker.gone(rig)
+        rig.wait_probe("Procedures.folders", [proj], 5)
+        assert rig.probe("Procedures.workspace") == book, "the workspace was left"
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Procedures.leaveWorkspace()")
+        rig.write_config({"appearance": {"fontScale": 1}})
         rig.ipc("editor", "close")

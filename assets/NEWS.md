@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 editor-tree-pick: The file tree's folder icon picks the project folder
+
+The folder icon at the head of the editor's file tree is a key now: a click
+brings the file picker up for a folder, and the one picked is the tree's.
+The name beside it is typed over as before.
+
+- Click the folder icon at the top of the editor's file tree, pick another folder, and see the tree show it.
+- Rest the pointer on that icon and read the hint; click the name beside it and type a path as before.
+- In a workspace, click the icon at the tree's head and pick a folder: it is added to the workspace.
+
 ## 2026-12-31 editor-long-files: Long files no longer hold the editor; folder names read in light schemes
 
 A long file is coloured in view first and the rest in short slices, so a

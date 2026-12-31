@@ -5814,7 +5814,8 @@ menu asks where to keep it and under what name (`NAME.procedure`), and
 opens it blank: no folders, and the files you had open still in their
 tabs. Put folders in it with *Add a folder to it…*, the key at the right of
 the tree's head (where UP is without a workspace), or the workspace's name
-at the head: click it (or Ctrl+L) and type the folder's path. Each is a root
+at the head: click it (or Ctrl+L) and type the folder's path, or click the
+icon before it and pick the folder in the file picker. Each is a root
 in the tree, in bold, and opens and shuts like any folder. *Take it out of
 the workspace* in a root's right-click menu, or *Take NAME out of it* in the
 FILE menu for the folder worked in, only takes it off the list: the folder
@@ -6274,7 +6275,10 @@ copies the path; Ctrl+H shows dot files. Click the folder's name at the head
 (or Ctrl+L) and it is a field with its path, to type another over: Tab puts in
 the folders that begin with what is typed, one after another, Enter goes there
 and Escape leaves it. `~` works, and a path with no `/` before it starts from
-the folder shown; one that isn't there stays in the field, marked. Drag
+the folder shown; one that isn't there stays in the field, marked. Click the
+folder icon before the name and the file picker asks which folder the tree is
+to show instead (it opens on the one shown; the pointer resting on the icon
+says so). Drag
 files onto a folder to copy them (Shift to move), as in Fuel handling. A tab follows its file when the tree (or Fuel handling) renames
 or moves it, and is marked gone when it is trashed or deleted.
 
