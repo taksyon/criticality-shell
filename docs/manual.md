@@ -1023,7 +1023,10 @@ IPC. Its shortcut, slot or bay key, pressed while the plate is out but
 partly under another, brings it up instead of putting it away; pressed
 again, it goes. A click anywhere on a plate, or on a tray it puts out
 (the dashboard's terminal and fuel channels, a bar panel's tray menu),
-brings it up too, as a click does a window. The level gauges come up on
+brings it up too, as a click does a window. A plate is solid: a click or
+a turn of the wheel on a bare part of the one on top (its rim, the room
+between two rows) stops there, and does nothing to the plate under it.
+The level gauges come up on
 top each time they come out or a level changes. The bar and the frame
 stay under every plate, and the service bay's rail, toasts and
 notification cards over every one. The shell's screen-wide layers (the
@@ -9593,7 +9596,9 @@ item (`p`) on the screen in question:
 - `key`: its name in `services/Stacking.qml`, in the frame's
   `plateItems` and for the rig (`root.panel("logbook")`).
 - `stacks` (true by default): it takes its z from `Stacking`, a press on
-  it brings it up, and it is one of the frame's `panels`, so it needs
+  it brings it up and goes no further down (its `Raise` lays a floor
+  under all its parts, over its hitbox and each tray, that takes what
+  none of them took), and it is one of the frame's `panels`, so it needs
   `isOpen` and a `hitbox` (its plate). `trays: p => [p.trayHitbox]` for
   what it puts out past its plate.
 - `wantsKeys`: the frame takes the keyboard while it says true (and holds
@@ -9689,6 +9694,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_plates.check_frame_names_every_plate` | `plateItems` names the registry's keys in its order; every object of the frame is in it, of a type that is never a plate, or one of the objects the check gives a reason for |
 | `check_plates.check_registry_reads_what_it_should` | each plate with a lock has `!p.locked` in its `dismissable`, and no other entry reads a lock |
 | `check_plates.check_stacking_names_are_the_registrys` | only stacked plates' names reach `Stacking`, each from one `z:` on its own item, with a `Raise` for its plate and each tray |
+| `check_plates.check_no_plate_lets_a_press_through` | each stacked plate, out: a press (of any button) and a wheel anywhere on its hitbox and trays stop there, and none reaches what lies under the plates |
 | `check_plates.check_every_plate_is_in_the_mask` | every plate and tray (or its flipped twin) is in the input mask |
 | `check_plates.check_rig_covers_every_plate` | every plate has a rig check that opens it over its IPC target and watches its mirror, and a row in the tables below |
 | `check_plates.check_plates_where_the_registry_says` | in the shell: `plateItems`, `panels` and `root.plates()` agree with the registry, and every function answers a boolean for its real item, at rest and with each plate out; every property an entry reads is its item's |

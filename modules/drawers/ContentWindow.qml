@@ -1572,6 +1572,27 @@ PanelWindow {
             onActiveChanged: if (active)
                 Stacking.raise(raise.name)
         }
+
+        // A plate is solid: a press or a wheel on a bare part of it (its
+        // rim, the room between two rows, a gusset) stops there, and does
+        // not go on to the plate lying under it, which took it as its own
+        // (a line of the checklist ticked through the audio panel). Under
+        // everything on the plate, so each part of it still gets its own
+        // first; over the same box as the watcher above. The hover it lets
+        // through: the strips that wake the frame's edges lie under the
+        // plates and go by it.
+        MouseArea {
+            objectName: "plateFloor"
+            parent: raise.parent
+            x: raise.x
+            y: raise.y
+            z: -1000
+            width: raise.width
+            height: raise.height
+            visible: raise.visible
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => wheel.accepted = true
+        }
     }
 
     // The window panel (the bar's active-window legend's, pinned or not)

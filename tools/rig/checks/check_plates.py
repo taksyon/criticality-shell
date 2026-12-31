@@ -725,6 +725,105 @@ def check_fullscreen_puts_plates_away(rig):
     _errors(rig, mark)
 
 
+# ---- a plate is solid ---------------------------------------------------
+
+# Laid in the frame under every plate and over the bar and the frame's own
+# parts: what a plate lets through of a press or a wheel lands here, as it
+# would on a plate lying under it.
+UNDER = """import QtQuick
+MouseArea {
+    objectName: "underThePlates"
+    property var got: []
+    function note(what, x, y) {
+        const all = got;
+        all.push([what, Math.round(x), Math.round(y)]);
+        got = all;
+    }
+    anchors.fill: parent
+    z: -1.5
+    acceptedButtons: Qt.AllButtons
+    onPressed: mouse => note("press", mouse.x, mouse.y)
+    onWheel: wheel => note("wheel", wheel.x, wheel.y)
+}"""
+GOT = "root.made.filter(m => m.objectName === 'underThePlates').map(m => m.got)[0]"
+
+
+def _boxes(rig, key):
+    """Where the plate takes the pointer, on the screen: its hitbox and
+    each of its trays that is out, [[x, y, w, h]]."""
+    rect = "(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))"
+    boxes = rig.probe("(p => [p.hitbox].concat((ShellPlates.all.find(e => e.key === %s).trays ?? (() => []))(p)).filter(b => b.visible).map(b => %s(b)))(%s)"
+                      % (json.dumps(key), rect, _plate(key)))
+    return [b for b in boxes if b[2] > 12 and b[3] > 12]
+
+
+def through(rig, box, across=4, down=4, wheel=True):
+    """Press all over a box of the screen, with the middle button (which
+    no key of a plate answers to, so nothing is set off), and turn the
+    wheel at each place: what came through to under the plates."""
+    x0, y0, w, h = box
+    rig.probe("(m => { m.got = []; return true; })(root.made.find(m => m.objectName === 'underThePlates'))")
+    for j in range(down):
+        for i in range(across):
+            x, y = round(x0 + 4 + (w - 8) * i / (across - 1)), round(y0 + 4 + (h - 8) * j / (down - 1))
+            rig.click(x, y, button="middle")
+            if wheel:
+                rig.wheel(1)
+    rig.settle(0.2)
+    return rig.probe(GOT)
+
+
+def lay_under(rig):
+    """Lay the catcher under the frame's plates (once a shell)."""
+    if not rig.probe("root.made.some(m => m.objectName === 'underThePlates')"):
+        rig.probe("(m => { m.parent = %s.parent; return true; })(root.make(%s))" % (_plate("popouts"), json.dumps(UNDER)))
+
+
+def _catches(rig, box):
+    """The catcher does catch: lifted over the plates for one press on a
+    plate that is out (beside the plates the frame's window takes no
+    press at all), it has it. Or the check would prove nothing."""
+    under = "root.made.find(m => m.objectName === 'underThePlates')"
+    x, y = round(box[0] + box[2] / 2), round(box[1] + box[3] / 2)
+    rig.probe("(m => { m.got = []; m.z = 10; return true; })(%s)" % under)
+    try:
+        rig.click(x, y, button="middle")
+        rig.wait_for(lambda: rig.probe(GOT) == [["press", x, y]], 5, what="a press to land on the catcher")
+    finally:
+        rig.probe("(m => { m.z = -1.5; return true; })(%s)" % under)
+
+
+@on_rig(group="plates-solid")
+def check_no_plate_lets_a_press_through(rig):
+    """Each plate that stacks, out: a press anywhere on it (its rim, its
+    gussets, the room between its parts) and a wheel there stop at the
+    plate. Nothing comes through to what lies under it, where another
+    plate took it as its own (a line of the checklist ticked through the
+    audio panel)."""
+    mark = rig.mark()
+    _away(rig)
+    lay_under(rig)
+    leaks = {}
+    try:
+        for key in _stacked():
+            _bring(rig, key)
+            rig.settle(0.8)
+            boxes = _boxes(rig, key)
+            assert boxes, "%s is out and takes the pointer nowhere" % key
+            if key == "popouts":
+                _catches(rig, boxes[0])
+            for box in boxes:
+                came = through(rig, box)
+                if came:
+                    leaks[key] = came
+            _away(rig)
+    finally:
+        _away(rig)
+    assert not leaks, "plates that let a press or a wheel through: %s" % json.dumps(leaks)
+    _errors(rig, mark)
+
+
+
 # ---- the update panel, while its rebuild runs ---------------------------
 
 # The update panel's REBUILD (updates.rebuild), a stand-in for the check:
