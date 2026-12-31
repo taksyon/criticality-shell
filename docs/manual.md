@@ -991,7 +991,8 @@ still come out as the volume changes.
   A tool that wants looking at puts a flag out of the frame at its key's
   place: steady amber for Claude waiting for leave, steady orange for a
   reply of Claude's that finished while you weren't looking (the ASSISTANT
-  key reads NEW MESSAGE, in orange, until you open the plate on that tab),
+  key reads NEW MESSAGE, in orange, until you open the plate on that tab;
+  the short stripe on that flag's outer edge is cyan),
   flashing red for a timer ringing (a critical notification flashes the
   bar's lamp, not a flag here). A click on it opens the tool, on the tab that wants you. The pointer resting on the
   orange flag brings the reply itself up beside it: the tab it is from,

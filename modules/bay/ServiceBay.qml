@@ -32,7 +32,8 @@ import qs.components
 // rail and lights nothing in the frame. A tool that wants looking at puts
 // a flag out of the frame at its key's place: steady amber for Claude
 // waiting for leave, steady orange for a reply of Claude's not yet read
-// (its key reads NEW MESSAGE), flashing red for a timer ringing. A click
+// (its key reads NEW MESSAGE; the stripe on that flag's outer edge is
+// cyan), flashing red for a timer ringing. A click
 // on the flag opens the tool. One flag is
 // out at a time, the most pressing; any other, and every one while some
 // tool's plate is out, keeps to the frame as a lamp lit in it at the same
@@ -310,6 +311,11 @@ Item {
     // (a reply to read is the assistant's own orange)
     function tint(c: string): color {
         return c === "alarm" ? Colours.accent : c === "wait" ? Colours.hazard : c === "new" ? Colours.peach : c === "run" ? Colours.coolant : Colours.label;
+    }
+    // the stripe on a flag's outer edge: the condition's colour too, but
+    // cyan on a reply to read, so that the flag is not all one orange
+    function stripe(c: string): color {
+        return c === "new" ? Colours.cyan : tint(c);
     }
 
     function zoneY(i: int): real {
@@ -875,13 +881,15 @@ Item {
                 height: parent.height
 
                 MachinedPlate {
+                    // (the rig reads its stripe by this)
+                    objectName: "bayFlagPlate"
                     edge: "right"
                     along: root.keyH - flag.fg * 2
                     out: root.flagOut
                     gusset: flag.fg
                     cutStart: Tokens.s(6)
                     cutEnd: Tokens.s(6)
-                    accent: root.tint(flag.cond)
+                    accent: root.stripe(flag.cond)
                 }
                 Icon {
                     id: flagSymbol

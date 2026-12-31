@@ -1,8 +1,9 @@
 # tools/rig/checks/check_reply_tip.py
 """The reply read from its flag (modules/bay/ReplyTip.qml): with a reply of
 the assistant's not yet read, the pointer resting on the service bay's
-orange flag brings up the reply itself beside it (which tab, then its
-words), and neither that nor the pointer going again makes the reply read
+orange flag (the stripe on its outer edge cyan) brings up the reply itself
+beside it (which tab, then its words), and neither that nor the pointer
+going again makes the reply read
 or takes the flag in; a long reply is cut, with a mark that there is more;
 the tip is on the screen and clear of its flag along a bar on each of the
 four sides, at a large text size; and nothing of it is there while it is
@@ -71,6 +72,11 @@ def check_reply_read_from_its_flag(rig):
         assert words["replyTipTab"][0] == said["tab"] and words["replyTipWords"][0] == said["text"], words
         assert words["replyTipMore"][1] is False, "a short reply marked as cut: %r" % (words,)
         rig.shot("reply-tip")
+        # the flag: its symbol in the assistant's orange, the stripe on
+        # its outer edge cyan
+        plate = "root.find(%s, 'objectName', 'bayFlagPlate')" % BAY
+        assert rig.probe("%s !== null && Qt.colorEqual(%s.accent, Colours.cyan)" % (plate, plate)) is True, "the stripe on the flag of a reply to read is not cyan: %r" % rig.probe("String(%s.accent)" % plate)
+        assert rig.probe("Qt.colorEqual(%s.tint('new'), Colours.peach) && Qt.colorEqual(%s.stripe('wait'), Colours.hazard) && Qt.colorEqual(%s.stripe('alarm'), Colours.accent)" % (BAY, BAY, BAY)) is True, "the other colours of the flags changed"
         # read here, it is as new as it was
         rig.settle(1.5)
         assert rig.probe("[Assistant.chat.unseen, Assistant.wanted, %s.flagAt >= 0, %s.visible]" % (BAY, TIP)) == [True, "chat", True, True]

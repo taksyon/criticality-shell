@@ -24,6 +24,14 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 reply-flag-stripe: The stripe on the new-message flag is cyan
+
+The short stripe on the outer edge of the flag the service bay puts out
+for a reply not yet read is cyan now; the flag's symbol and its lamp in
+the frame stay orange.
+
+- Let the assistant finish a reply with its plate put away: the flag that comes out of the frame has a short cyan stripe on the end that points into the screen.
+
 ## 2026-12-31 month-swipe: Two fingers across a calendar's month go to the next or the one before
 
 Over the month on the bar clock's panel and in the shift calendar's
