@@ -386,6 +386,9 @@ flicker of bad signal before they lock on.
   floating steel tablet whose hand grips slide out with a panel behind
   each.
   ([manual](docs/manual.md#settings))
+- **To try**: the features that are switched off until you have tried
+  them, on one page of the settings window, each with its switch and what
+  to try. ([manual](docs/manual.md#settings))
 - **Per-machine settings**: one `shell.json` shared by several machines,
   each with keys of its own, marked HOST in the settings window.
   ([manual](docs/manual.md#one-file-several-machines))

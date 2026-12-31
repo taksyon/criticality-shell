@@ -34,6 +34,11 @@ import qs.services
 //                       ([{ k, l: heading, hint, kind: "colour", pick }])
 //   json                anything else (a list of objects), typed as JSON:
 //                       hint
+//
+// A setting merged switched off until it has been tried on the real thing
+// has a line in `trials` below, by its key: what to try. That is its mark:
+// the window lists every such setting on one page, To try, and tags it
+// TRIAL where it lives.
 QtObject {
     id: root
 
@@ -95,6 +100,20 @@ QtObject {
     }
 
     readonly property var alarmKeys: ["outlet", "pressure", "load", "battery", "units", "userUnits", "journal", "trip", "volume", "drive", "burnup", "restart", "charger", "dispatch", "netmon", "ids", "firewall"]
+
+    // Settings that were merged switched off because they could not be
+    // tried where they were made (a real finger, a real portal, a real
+    // Hyprland): the key, and a line on what to try once it is on. One
+    // line here is all a new one needs. Taken out again when it has been
+    // tried and its default settled.
+    readonly property var trials: ({
+            "border.toolsRelease": "With the bay rail as the frame's tools: run a finger on the touchpad to the rail and on to a key, and lift. The key it was lifted from should open, with no tap.",
+            "recording.sharePicker": "Restart xdg-desktop-portal-hyprland, then share the screen from a browser or a call: the shell's own plate should ask what to share, not Hyprland's window.",
+            "tools.soundTrimDefault": "Open a sound file from a file manager or with xdg-open: it should come up in TRIM SOUND. Turned off again, what opened it before should be back.",
+            "editor.ownProcess": "Restart the shell, then open the editor and work in it for a while: the bar should stay live whatever the editor does, and its files, keys and windows behave as before.",
+            "colours.apps": "Change the scheme with a GTK and a Qt program open: both should follow, and Hyprland's borders too. Turned off, the colours from before should come back.",
+            "files.portal": "Open or save a file from a browser or a Flatpak program: the dialog should be the shell's file picker. It needs the portal set up as well (filePortal.enable)."
+        })
 
     // The first section, Common: the settings most often wanted, on one
     // page. Each is a field of one of the `parts` below, by its key, and
@@ -190,7 +209,25 @@ QtObject {
                 }
             ]
         }
-    ].concat(parts)
+    ].concat(parts).concat([
+        {
+            // every setting of `trials`, each in a box of its own with
+            // what to try under it
+            id: "trials",
+            title: "To try",
+            icon: "science",
+            pages: [
+                {
+                    title: "To try",
+                    groups: fields.filter(fd => fd.trial).map(fd => ({
+                                title: parts[fd.section - 1].title + " · " + fd.label,
+                                fields: [fd],
+                                note: fd.trial
+                            }))
+                }
+            ]
+        }
+    ])
 
     // the parts of the shell, and every setting in its place
     readonly property var parts: [
@@ -1672,6 +1709,7 @@ QtObject {
             fd.section = si + 1;
             fd.page = pi;
             fd.group = g.title;
+            fd.trial = trials[fd.k] ?? "";
             out.push(fd);
         }))));
         return out;

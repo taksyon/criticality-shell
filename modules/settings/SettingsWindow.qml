@@ -262,7 +262,7 @@ AppWindow {
             for (const sec of plan.parts) {
                 for (const p of sec.pages) {
                     for (const g of p.groups) {
-                        const hits = g.fields.filter(fd => (fd.k + " " + fd.label + " " + fd.tip + " " + g.title).toLowerCase().includes(q));
+                        const hits = g.fields.filter(fd => (fd.k + " " + fd.label + " " + fd.tip + " " + g.title + " " + fd.trial).toLowerCase().includes(q));
                         if (hits.length > 0)
                             out.push({
                                 title: sec.title + " · " + g.title,
@@ -1093,9 +1093,9 @@ AppWindow {
                     }
 
                     Txt {
-                        visible: desk.searching && desk.groups.length === 0
+                        visible: desk.groups.length === 0 && (desk.searching || desk.here?.id === "trials")
                         anchors.centerIn: pane
-                        text: "No setting matches \"" + desk.query.trim() + "\""
+                        text: desk.searching ? "No setting matches \"" + desk.query.trim() + "\"" : "Nothing is waiting to be tried"
                         color: Colours.label
                         font.pixelSize: Tokens.font.small
                     }
@@ -1170,33 +1170,52 @@ AppWindow {
                                     title: modelData.title + (off > 0 ? "  ·  " + off + " changed" : "")
                                     tone: off > 0 ? Colours.hazard : Colours.label
 
-                                    Flow {
-                                        id: flow
-
+                                    Column {
                                         width: group.availableWidth
                                         spacing: Tokens.t(6)
 
-                                        Repeater {
-                                            model: group.modelData.fields
+                                        Flow {
+                                            id: flow
 
-                                            FieldRow {
-                                                id: fieldRow
+                                            width: parent.width
+                                            spacing: Tokens.t(6)
 
-                                                required property var modelData
+                                            Repeater {
+                                                model: group.modelData.fields
 
-                                                fd: modelData
-                                                store: book
-                                                ui: desk
-                                                tappable: desk.infoOut
-                                                held: desk.heldKey === fd.k
-                                                onTapped: desk.hold(fd.k)
-                                                // tick boxes two to a line, where there is room
-                                                width: fd.kind === "check" && flow.width > Tokens.t(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
+                                                FieldRow {
+                                                    id: fieldRow
 
-                                                Component.onCompleted: desk.rows[fd.k] = fieldRow
-                                                Component.onDestruction: if (desk.rows[fd.k] === fieldRow)
-                                                    delete desk.rows[fd.k]
+                                                    required property var modelData
+
+                                                    fd: modelData
+                                                    store: book
+                                                    ui: desk
+                                                    tappable: desk.infoOut
+                                                    held: desk.heldKey === fd.k
+                                                    trialTagged: !group.modelData.note
+                                                    onTapped: desk.hold(fd.k)
+                                                    // tick boxes two to a line, where there is room
+                                                    width: fd.kind === "check" && flow.width > Tokens.t(520) ? Math.floor((flow.width - flow.spacing) / 2) : flow.width
+
+                                                    Component.onCompleted: desk.rows[fd.k] = fieldRow
+                                                    Component.onDestruction: if (desk.rows[fd.k] === fieldRow)
+                                                        delete desk.rows[fd.k]
+                                                }
                                             }
+                                        }
+                                        // (the To try page: what to try, under
+                                        // the setting)
+                                        Txt {
+                                            objectName: "trialNote"
+                                            visible: text !== ""
+                                            x: Tokens.t(14)
+                                            width: parent.width - x
+                                            text: group.modelData.note ?? ""
+                                            color: Colours.label
+                                            font.pixelSize: Tokens.font.small
+                                            wrapMode: Text.Wrap
+                                            lineHeight: 1.15
                                         }
                                     }
                                 }
@@ -1425,6 +1444,16 @@ AppWindow {
                             font.pixelSize: Tokens.font.small
                             wrapMode: Text.Wrap
                             lineHeight: 1.15
+                        }
+                        // merged switched off until tried: what to try
+                        Txt {
+                            objectName: "settingsTrial"
+                            width: parent.width
+                            visible: !!sheet.fd?.trial
+                            text: sheet.fd?.trial ? "TRIAL  Off until it has been tried. " + sheet.fd.trial : ""
+                            color: Colours.uranium
+                            font.pixelSize: Tokens.font.tiny
+                            wrapMode: Text.Wrap
                         }
                         Txt {
                             width: parent.width

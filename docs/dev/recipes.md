@@ -17,6 +17,7 @@ right: fix the line in the same change.
 - `config/Config.qml`: `property <type> <name>: <default>` in its `JsonObject` inside the `JsonAdapter`, with `//` lines right over it (no blank line). That comment, in Markdown, is the key's row in `docs/config.md`. The default must be a JSON literal.
 - `modules/settings/Schema.qml`: one field (`sw`, `ck`, `sp`, `sl`, `tx`, `ls` or `f("kind", ...)`), of a kind that fits the type (`KINDS` in `tools/check-settings.py`). A field holds no default.
 - `tools/check-settings.py --write`. A new section also needs `readonly property alias <s>: adapter.<s>` at the top of Config.qml, and in `docs/config.md` a heading with `<!-- keys <s> -->` and `<!-- /keys -->`.
+- Merged switched off until it has been tried on the real thing (what the rig can't show): one more line, `"<section>.<key>": "<what to try, once it is on>",` in `trials` at the top of `Schema.qml`. Nothing else: the To try page lists it and its field is tagged TRIAL. A key there with no field fails `check_settings_window.check_the_trials_have_one_page`. Take the line out when the setting has been tried.
 - Trap: a key with no comment over it, or no Schema field, fails the static check. A comment at the end of the key's own line is not its doc.
 
 ## 2. IPC function, IPC target

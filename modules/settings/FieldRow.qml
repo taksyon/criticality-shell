@@ -10,8 +10,9 @@ import qs.components
 // One setting: its name at the left, the control that sets it at the right
 // (which control is the field's `kind`: see Schema). A diamond marks one
 // that is off its default, a HOST tag one this machine has a value of its
-// own for (its entry of `hosts`); right-click for the menu that puts it
-// back, or makes it this machine's or shared again.
+// own for (its entry of `hosts`), a TRIAL tag one that was merged switched
+// off until it has been tried (Schema's `trials`); right-click for the menu
+// that puts it back, or makes it this machine's or shared again.
 FocusScope {
     id: root
 
@@ -28,6 +29,10 @@ FocusScope {
     }
     // this machine's own value (hosts.<name>.<key>), not the shared one
     readonly property bool hosted: store.hosted(key)
+    // merged switched off until tried: what to try, or ""
+    readonly property string trial: fd.trial ?? ""
+    // (not on the page that lists them, where the line itself is under it)
+    property bool trialTagged: true
     readonly property bool locked: store.readOnly || store.broken !== ""
     // where the window has a panel with a setting's details: a click on the
     // row, beside its control, is `tapped` while it is `tappable`, and the
@@ -140,7 +145,7 @@ FocusScope {
 
         visible: !root.selfNamed
         x: root.gutter
-        width: root.nameWidth - Tokens.t(6) - (root.hosted ? hostTag.width + Tokens.t(6) : 0)
+        width: root.nameWidth - Tokens.t(6) - (tags.width > 0 ? tags.width + Tokens.t(6) : 0)
         height: root.tall ? Tokens.t(28) : root.height
         text: root.fd.label
         color: root.held ? Colours.coolant : nameHover.hovered ? Colours.bright : Colours.text
@@ -154,29 +159,26 @@ FocusScope {
         }
     }
 
-    // a value of this machine's own: after the name, or a tick box's text
-    Rectangle {
-        id: hostTag
+    // after the name, or a tick box's text: a value of this machine's own,
+    // and a setting that waits to be tried
+    Row {
+        id: tags
 
-        visible: root.hosted
         x: root.selfNamed ? control.x + (control.item?.implicitWidth ?? 0) + Tokens.t(8) : name.x + Math.min(name.implicitWidth, name.width) + Tokens.t(6)
         y: Math.round((root.tall ? Tokens.t(28) : root.height) / 2 - height / 2)
-        width: hostText.implicitWidth + Tokens.t(8)
-        height: hostText.implicitHeight + Tokens.t(2)
-        radius: Tokens.t(2)
-        color: "transparent"
-        border.width: 1
-        border.color: Colours.coolant
+        spacing: Tokens.t(4)
 
-        Txt {
-            id: hostText
-
-            anchors.centerIn: parent
+        Tag {
+            objectName: "hostTag"
+            visible: root.hosted
             text: "HOST"
-            color: Colours.coolant
-            font.pixelSize: Tokens.font.tiny
-            font.weight: Font.Bold
-            font.letterSpacing: Tokens.font.tracking
+            tone: Colours.coolant
+        }
+        Tag {
+            objectName: "trialTag"
+            visible: root.trial !== "" && root.trialTagged
+            text: "TRIAL"
+            tone: Colours.uranium
         }
     }
 
@@ -549,6 +551,28 @@ FocusScope {
                 locked: root.locked
                 onPicked: records => root.set(records)
             }
+        }
+    }
+
+    component Tag: Rectangle {
+        property alias text: word.text
+        property color tone: Colours.coolant
+
+        width: word.implicitWidth + Tokens.t(8)
+        height: word.implicitHeight + Tokens.t(2)
+        radius: Tokens.t(2)
+        color: "transparent"
+        border.width: 1
+        border.color: tone
+
+        Txt {
+            id: word
+
+            anchors.centerIn: parent
+            color: parent.tone
+            font.pixelSize: Tokens.font.tiny
+            font.weight: Font.Bold
+            font.letterSpacing: Tokens.font.tracking
         }
     }
 }

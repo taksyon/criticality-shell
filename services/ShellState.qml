@@ -852,7 +852,8 @@ Singleton {
         }
         // open it on a tab: common, appearance, bar, plant, alarms, sounds,
         // panels, launcher, fuelmap, terminal, editor, lock, capture, screens,
-        // network, bluetooth, osk, logging, nixos (the plant room), all
+        // network, bluetooth, osk, logging, nixos (the plant room), trials
+        // (what is switched off until tried), all
         function section(id: string): void {
             root.showSettings(id);
         }

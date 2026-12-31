@@ -7,7 +7,8 @@ tick, its filter and its title apart at any width; a tip stays up for as
 long as the pointer rests; the Your sounds page, every sound with the
 file it plays, where either is changed only after it is said what that does;
 and the Panel sounds page, whose table has every sound too and whose muted
-list offers them."""
+list offers them; and the To try page, every setting that was merged
+switched off until tried with what to try."""
 
 import json
 import os
@@ -1126,4 +1127,80 @@ def check_the_keys_go_with_the_pointer(rig):
         held.wait()
         _shut(rig) if rig.probe(TOP + " !== null") else None
         rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
+# ---- the settings switched off until tried -------------------------------
+
+def _tag(rig, key, name):
+    """The box of a tag on a setting's row (hostTag, trialTag), or None."""
+    return rig.probe("(i => { if (!i || !i.visible) return null; const p = i.mapToItem(null, 0, 0); return [p.x, p.y, i.width, i.height]; })"
+                     "(root.find(%s.shows.rows[%s] ?? null, 'objectName', %s))" % (WIN, json.dumps(key), json.dumps(name)))
+
+
+def check_the_trials_have_one_page(rig):
+    """Every setting with a line in Schema's `trials` (merged switched off
+    until tried) is a setting there is, and stands on one page, To try: a
+    box each, with its own control, which sets it, and under it what to
+    try, all of it inside the box at the user's text size too. Where it
+    lives it carries a TRIAL tag, clear of its control, and its details say
+    what to try; a setting without a line has neither."""
+    mark = rig.mark()
+    shows = WIN + ".shows"
+    plan = "%s.rows[%s].store.schema" % (shows, "%s")
+    key = "border.toolsRelease"
+    try:
+        for size, scale in (((1300, 900), 1), ((900, 800), 1.35)):
+            what = "at %s, text scale %s" % (size, scale)
+            rect = _open(rig, "trials", size, scale)
+            rig.wait_probe("%s.here?.id ?? ''" % shows, "trials", 10)
+            rig.wait_probe("%s.rows[%s] !== undefined" % (shows, json.dumps(key)), True, 10)
+            schema = plan % json.dumps(key)
+            trials = rig.probe("%s.trials" % schema)
+            assert len(trials) >= 2 and key in trials and "recording.sharePicker" in trials, trials
+            unknown = rig.probe("Object.keys(%s.trials).filter(k => !%s.byKey[k])" % (schema, schema))
+            assert not unknown, "trials names settings there are not: %s" % unknown
+            groups = rig.probe("%s.groups.map(g => [g.fields.map(fd => fd.k), g.note])" % shows)
+            assert sorted(g[0][0] for g in groups) == sorted(trials), "the page lists %s, not every trial" % groups
+            assert all(len(g[0]) == 1 and g[1] == trials[g[0][0]] for g in groups), groups
+            rig.wait_probe("Object.keys(%s.rows).length" % shows, len(trials), 10)
+            # what to try, under each, inside its box and the window
+            notes = rig.probe("""(d => Object.keys(d.rows).map(k => { const row = d.rows[k]; let g = row; while (g && g.title === undefined) g = g.parent;
+                const n = root.find(g, 'objectName', 'trialNote'), p = n.mapToItem(null, 0, 0), q = g.mapToItem(null, 0, 0), r = row.mapToItem(null, 0, 0);
+                return {k: k, text: n.text, shown: n.visible, lines: n.lineCount, cut: n.truncated, note: [p.x, p.y, n.width, n.height], box: [q.x, q.y, g.width, g.height], row: [r.x, r.y, row.width, row.height]}; }))(%s)""" % shows)
+            for n in notes:
+                assert n["shown"] and n["text"] == trials[n["k"]] and not n["cut"], (what, n)
+                assert n["note"][1] >= n["row"][1] + n["row"][3] - 0.5, "%s: the line lies over its setting: %s" % (what, n)
+                assert n["note"][1] + n["note"][3] <= n["box"][1] + n["box"][3] + 0.5, "%s: the line runs out of its box: %s" % (what, n)
+                assert n["note"][0] >= n["box"][0] and n["note"][0] + n["note"][2] <= n["box"][0] + n["box"][2] + 0.5, "%s: the line is wider than its box: %s" % (what, n)
+                assert n["box"][0] + n["box"][2] <= rect[2] + 0.5, (what, n)
+            # its own control sets it
+            assert rig.probe("Config.border.toolsRelease") is False
+            at = rig.probe("(c => { const p = c.mapToItem(null, 0, 0); return [p.x + Math.min(c.item.width, c.item.implicitWidth) / 2, p.y + c.height / 2]; })"
+                           "(root.find(%s.rows[%s], 'objectName', 'fieldControl'))" % (shows, json.dumps(key)))
+            rig.click(round(rect[0] + at[0]), round(rect[1] + at[1]))
+            rig.wait_probe("Config.border.toolsRelease", True, 5)
+            assert rig.read_config()["border"]["toolsRelease"] is True
+            assert _tag(rig, key, "trialTag") is None, "the page of trials tags each of them too"
+            # where it lives: the tag, clear of the control, and the details
+            rig.probe("(%s.reveal(%s), true)" % (shows, json.dumps(key)))
+            rig.wait_probe("%s.here?.id ?? ''" % shows, "border", 5)
+            rig.wait_for(lambda: _tag(rig, key, "trialTag"), 5, what="the TRIAL tag at home")
+            tag = _tag(rig, key, "trialTag")
+            ctl = rig.probe("(c => { const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.width, c.height]; })(root.find(%s.rows[%s], 'objectName', 'fieldControl'))" % (shows, json.dumps(key)))
+            row = _setting(rig, key)
+            assert tag[0] + tag[2] <= ctl[0] + 0.5, "%s: the tag lies over the control: %s, %s" % (what, tag, ctl)
+            assert tag[0] >= row[0] and tag[1] >= row[1] - 0.5 and tag[1] + tag[3] <= row[1] + row[3] + 0.5, (what, tag, row)
+            assert rig.probe("%s.shownField?.k ?? ''" % shows) == key
+            assert trials[key] in rig.probe(_item("settingsTrial") + ".text")
+            other = rig.probe("Object.keys(%s.rows).find(k => k !== %s)" % (shows, json.dumps(key)))
+            assert other and other not in trials and _tag(rig, other, "trialTag") is None, other
+            _keep(rig, "settings-trials-%s" % scale)
+            rig.write_config({"border": {"toolsRelease": False}})
+            rig.wait_probe("Config.border.toolsRelease", False, 5)
+            _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"border": {"toolsRelease": False}, "appearance": {"fontScale": 1}})
         rig.wait_probe("Config.appearance.fontScale", 1, 15)

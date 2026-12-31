@@ -7239,6 +7239,14 @@ it is centred there; on the same screen it keeps where you left it.
   A number typed in is set on Enter or as you leave the box. One out of
   range becomes the nearest there is, and a box left empty keeps the value
   it had.
+- **To try**, the last tab before the table, is one page of the settings
+  that were merged switched off until they had been tried on a real
+  desktop (a real finger on the touchpad, a real screen-share portal):
+  each in a box of its own with its switch and, under it, what to try once
+  it is on. The tab counts the ones you have turned on. Where such a
+  setting lives it carries a green **TRIAL** tag, and its details say what
+  to try; the search finds it by those words too.
+  `crit-shell ipc call settings section trials` opens the page.
 - A teal **HOST** tag marks a setting this machine has a value of its own
   for ([one file, several machines](#one-file-several-machines)): a change
   to it is written for this machine alone. Right-click a setting (or use
@@ -9358,6 +9366,11 @@ A setting is written in two places, and the rest is made from them:
 2. `modules/settings/Schema.qml`: its field in the settings window, the
    control, label and help. A field has no default of its own: it takes
    the key's.
+
+A setting that goes in switched off until it has been tried on the real
+thing gets one more line: its key and what to try, in `trials` at the top
+of Schema.qml. That puts it on the settings window's To try page and tags
+it TRIAL where it lives; the line comes out again once it has been tried.
 
 Then `tools/check-settings.py --write` makes `assets/shell.default.json`
 and the tables of docs/config.md. Without `--write` it fails on anything
