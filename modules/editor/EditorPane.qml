@@ -395,7 +395,9 @@ FocusScope {
             fill(buffers[current]);
             if (twin)
                 fill(twin);
-            if (Procedures.seat)
+            // (not where the keys are someone else's: beside a conversation
+            // whose box has them, the text come late would take them away)
+            if (Procedures.seat && keysOn)
                 Qt.callLater(focusEditor);
             fillTimer.interval = 60;
             fillTimer.restart();
