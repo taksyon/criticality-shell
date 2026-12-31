@@ -403,6 +403,9 @@ SlotDrawer {
                                             border.width: 1
                                             border.color: noteIn.activeFocus ? Colours.displayHazard : Colours.displayGrid
 
+                                            TextReach {
+                                                field: noteIn
+                                            }
                                             TextEdit {
                                                 id: noteIn
 
