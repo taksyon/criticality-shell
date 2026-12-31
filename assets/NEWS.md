@@ -24,6 +24,23 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 pick-mode: A pick mode that names what is under the pointer in the code
+
+Point at anything the shell draws and a card says what it is called in the
+code: its type, the file and line it is written at, its id, and the named
+things it lies in. For work orders that call a thing by its name.
+
+- Run `crit-shell ipc call pick toggle` (or bind `criticality:pick`, as
+  the manual's "The pick mode" shows): the pointer becomes a cross and a
+  cyan outline follows it over the bar, a plate and a shell window.
+- Press on a key of a plate: the key is not pushed, and a card names it.
+  Press a line under INSIDE to step out to the plate.
+- Press COPY and paste somewhere: the type, file and line are there.
+- Press ORDER: the shift log opens on a new order with it written in,
+  its title waiting to be finished.
+- Leave with a right press on nothing held, or the card's LEAVE key, and
+  see that keys and hover work as before.
+
 ## 2026-12-31 notes-tab-spaces: Tab in the shift log's notes puts in spaces
 
 In the NOTES page being edited, Tab puts in spaces to the next stop of the

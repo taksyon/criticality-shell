@@ -41,6 +41,7 @@ import qs.modules.processes
 import qs.modules.radios
 import qs.modules.reader
 import qs.modules.pdf
+import qs.modules.pick
 import qs.modules.picker
 import qs.modules.settings
 import qs.modules.shiftlog
@@ -135,6 +136,8 @@ ShellRoot {
         ShellJson.armed;
         SettingsSnapshots.armed;
         BarLayout.armed;
+        // the pick mode's key and its IPC answer from the start
+        PickMode.on;
         // the keepers of the apps' windows (services/Windows.qml): the
         // sizes you gave, and a window left open is put up again
         Windows.begin();
@@ -321,6 +324,13 @@ ShellRoot {
         active: Config.lock.enabled
 
         Lock {}
+    }
+
+    // the pick mode's outlines and card (services/PickMode.qml)
+    LazyLoader {
+        active: PickMode.on
+
+        PickPanes {}
     }
 
     // the doors shut on the way out (Session.depart)

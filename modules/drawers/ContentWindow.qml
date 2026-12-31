@@ -552,7 +552,8 @@ PanelWindow {
     readonly property bool grabbing: (wantsKeyboard && !Assistant.docking) || bay.held || wheelAway.swallowing
     HyprlandFocusGrab {
         active: win.grabbing
-        windows: [win, Osk.window, ShellState.cheatsheetWindow].filter(w => w)
+        // (and the pick mode's panes: a press on its card is no click away)
+        windows: [win, Osk.window, ShellState.cheatsheetWindow, ...PickMode.panes].filter(w => w)
         // (each plate as its entry's `clickedAway` says: the bench lets
         // go of the keyboard)
         onCleared: win.everyPlate("clickedAway")

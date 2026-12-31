@@ -2061,6 +2061,16 @@ Singleton {
                 // writes `~/.config/hyprland-mimeapps.list`, never
                 // `mimeapps.list`.
                 property bool soundTrimDefault: false
+                // The pick mode (`ipc call pick toggle`) takes the keyboard
+                // while it is on, so that Escape leaves it wherever the
+                // keyboard was, and its card's keys work (C, W, the arrows):
+                // nothing can be typed anywhere meanwhile. `false`: the keys
+                // go where they went, Escape leaves the mode only while a
+                // panel or window of the shell has the keyboard (its key
+                // again and a right press always do), and the card is
+                // worked with the pointer. See [the
+                // manual](manual.md#the-pick-mode).
+                property bool pickKeys: false
             }
 
             // the settings window (criticality:settings)

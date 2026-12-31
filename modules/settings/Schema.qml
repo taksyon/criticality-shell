@@ -110,6 +110,7 @@ QtObject {
     readonly property var trials: ({
             "border.toolsRelease": "With the bay rail as the frame's tools: run a finger on the touchpad to the rail and on to a key, and lift. The key it was lifted from should open, with no tap.",
             "recording.sharePicker": "Restart xdg-desktop-portal-hyprland, then share the screen from a browser or a call: the shell's own plate should ask what to share, not Hyprland's window.",
+            "tools.pickKeys": "Turn the pick mode on with another program's window focused and press Escape: it should leave. Then open the launcher and turn the mode on: the launcher should stay out, with the outline following the pointer over it.",
             "tools.soundTrimDefault": "Open a sound file from a file manager or with xdg-open: it should come up in TRIM SOUND. Turned off again, what opened it before should be back.",
             "editor.ownProcess": "Restart the shell, then open the editor and work in it for a while: the bar should stay live whatever the editor does, and its files, keys and windows behave as before.",
             "colours.apps": "Change the scheme with a GTK and a Qt program open: both should follow, and Hyprland's borders too. Turned off, the colours from before should come back.",
@@ -1284,7 +1285,8 @@ QtObject {
                                 ls("tools.zones", "Converter time zones", "The zones the converter shows a time in, by their IANA names (Asia/Tokyo), in that order.", {
                                     hint: "zone name"
                                 }),
-                                ck("tools.soundTrimDefault", "Open sound files in Trim sound", "WAV, MP3, FLAC, Ogg, M4A and the like open in TRIM SOUND from anywhere on the desktop (a file manager's double click, xdg-open). Off: in whatever opened them before.")
+                                ck("tools.soundTrimDefault", "Open sound files in Trim sound", "WAV, MP3, FLAC, Ogg, M4A and the like open in TRIM SOUND from anywhere on the desktop (a file manager's double click, xdg-open). Off: in whatever opened them before."),
+                                ck("tools.pickKeys", "Pick mode takes the keyboard", "While the pick mode is on (what a thing on the screen is called in the code) the shell takes the keyboard, so Escape leaves it wherever the keyboard was and its card's keys work; nothing can be typed elsewhere meanwhile. Off: the keys go where they went, and Escape leaves it only while a panel or window of the shell has the keyboard.")
                             ]
                         },
                         {

@@ -92,6 +92,9 @@
 #   VideoExport   an edit of TRIM VIDEO made into a file by ffmpeg: progress,
 #                 cancel, a name nothing has (videoplan: the edit made into
 #                 ffmpeg's arguments, with nothing run)
+#   ItemNamer     what an item on the screen is called in the code (its type,
+#                 file, line and id), and the pointer kept from what is under
+#                 it meanwhile: the pick mode
 #   (fileutil: file names as bytes, and the trash, which those two share)
 #   FolderTrust   the folders the user trusted the editor's servers and formatters in
 #   (plainfile: reading only regular files, capped, never blocking on a pipe)
@@ -203,6 +206,7 @@ qt_add_qml_module(criticality
         src/videoplan.h src/videoplan.cpp
         src/videofacts.h src/videofacts.cpp
         src/videoexport.h src/videoexport.cpp
+        src/itemnamer.h src/itemnamer.cpp
 )
 
 find_package(PkgConfig REQUIRED)
@@ -244,6 +248,31 @@ set_source_files_properties(
     src/powermeter.cpp src/shotstore.cpp src/sysreadcpu.cpp src/sysreadio.cpp
     src/sysreadpower.cpp src/textbox.cpp src/weblink.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+
+# The pick mode reads two private parts of Qt: the line an object is written
+# at (QQmlData, where Qt's debugger keeps it) and the outline of a Shape's
+# paths (QQuickPath). Where the private headers are not installed it is built
+# without: a file is named with no line, and a shape counts for its whole
+# box. (Compiled by itself: a private header is not for every source of a
+# run.)
+find_package(Qt6 QUIET COMPONENTS QmlPrivate QuickPrivate)
+set_source_files_properties(src/itemnamer.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+set(ITEMNAMER_PRIVATE "")
+if(TARGET Qt6::QmlPrivate)
+    list(APPEND ITEMNAMER_PRIVATE CRITICALITY_QML_PRIVATE)
+    target_link_libraries(criticality PRIVATE Qt6::QmlPrivate)
+else()
+    message(STATUS "Qt6::QmlPrivate not found: the pick mode names files without lines")
+endif()
+if(TARGET Qt6::QuickPrivate)
+    list(APPEND ITEMNAMER_PRIVATE CRITICALITY_QUICK_PRIVATE)
+    target_link_libraries(criticality PRIVATE Qt6::QuickPrivate)
+else()
+    message(STATUS "Qt6::QuickPrivate not found: the pick mode takes a shape for its whole box")
+endif()
+if(ITEMNAMER_PRIVATE)
+    set_source_files_properties(src/itemnamer.cpp PROPERTIES COMPILE_DEFINITIONS "${ITEMNAMER_PRIVATE}")
+endif()
 
 target_compile_features(criticality PRIVATE cxx_std_20)
 target_include_directories(criticality PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")

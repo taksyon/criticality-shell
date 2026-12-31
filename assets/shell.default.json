@@ -458,7 +458,8 @@
             "Europe/London",
             "Asia/Tokyo"
         ],
-        "soundTrimDefault": false
+        "soundTrimDefault": false,
+        "pickKeys": false
     },
     "settings": {
         "size": 0.25,

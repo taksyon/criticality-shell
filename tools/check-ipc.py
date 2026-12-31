@@ -103,7 +103,7 @@ GROUPS = [
     ("Panels", ["bar", "dashboard", "terminal", "controls", "apps", "notifs", "osd", "media", "panels"]),
     ("Launcher and tools", ["launcher", "tools", "bay", "emoji", "calc", "assistant", "assistant-window", "timer",
                             "stopwatch", "checklist", "handover", "cheatsheet", "switcher", "fuelmap", "settings", "network-window",
-                            "bluetooth-window", "alarm-history", "grapher", "osk"]),
+                            "bluetooth-window", "alarm-history", "grapher", "osk", "pick"]),
     ("Screen", ["screenshot", "record", "sharePicker", "brightness", "wallpaper", "colours"]),
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
                  "scroll"]),

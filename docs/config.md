@@ -1149,6 +1149,7 @@ run `wl-paste --watch cliphist store`.
 | `keyNames` | `{}` | Names the key trace shows for keys, by XKB key code (the code the trace reads out), for keys that have no name of their own: `{ "248": "MODE" }`. A key the kernel doesn't know arrives as key code 248 and reads UNKNOWN. |
 | `zones` | `["UTC", "America/New_York", "Europe/London", "Asia/Tokyo"]` | The time zones the converter shows a time in, by their IANA names (`"Asia/Tokyo"`), in that order. |
 | `soundTrimDefault` | `false` | WAV, MP3, FLAC, Ogg, Opus, M4A, AAC, AIFF, WavPack and MKA files open in TRIM SOUND from anywhere on the desktop (`xdg-open`, a file manager's double click). `false` gives them back to whatever opened them before. It writes `~/.config/hyprland-mimeapps.list`, never `mimeapps.list`. |
+| `pickKeys` | `false` | The pick mode (`ipc call pick toggle`) takes the keyboard while it is on, so that Escape leaves it wherever the keyboard was, and its card's keys work (C, W, the arrows): nothing can be typed anywhere meanwhile. `false`: the keys go where they went, Escape leaves the mode only while a panel or window of the shell has the keyboard (its key again and a right press always do), and the card is worked with the pointer. See [the manual](manual.md#the-pick-mode). |
 
 <!-- /keys -->
 

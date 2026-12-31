@@ -40,6 +40,8 @@ CASES = [
     # a singleton that only shared files read (the bar's logo, the
     # background's core): the check that names it, not the whole suite
     (["services/Pulse.qml"], ["check_unseen_ticks.check_pulse_stops_unseen"], ["check_assistant_sure.*"], False),
+    # the pick mode: the check that names it
+    (["services/PickMode.qml", "modules/pick/PickCard.qml"], ["check_pick.*"], [], False),
     # a picture nothing names: "corner" in a check's "hot corner" does not
     # say where it is used
     (["assets/corner.png"], [], [], True),

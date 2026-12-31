@@ -440,8 +440,8 @@ The default keys (`M.keys` in `hypr/criticality.lua`; override any in
 | Ctrl+Super+Shift+R / Ctrl+Super+Alt+R | Kill / restart the shell (on release) |
 
 The control panel, settings, timer, stopwatch, checklist, terminal, recording a window
-(`criticality:recordWindow`) and a few others have shortcuts with no key by
-default.
+(`criticality:recordWindow`), the pick mode (`criticality:pick`) and a few
+others have shortcuts with no key by default.
 
 Two Hyprland plugins go with the shell, and it runs without either. Its
 own, `criticality-scram`, has the SCRAM close ([SCRAM close](#scram-close)),
@@ -8876,6 +8876,100 @@ the desk away.
 | `criticality:screenshotClip` | `screenshot clip` | what you pick | clipboard only |
 | `criticality:screenshotText` | `screenshot text` | what you pick | its text (OCR) on the clipboard |
 
+## The pick mode
+
+Point at anything the shell draws and read what it is called in the code:
+for writing a work order that names the thing, not a description of it.
+
+Turn it on with `crit-shell ipc call pick toggle` (or `on`, `off`), or
+with its shortcut, `criticality:pick`, which has no key by default. To
+give it one in Hyprland's Lua config (Super+Shift+I is free in the shell
+and in Hyprland's own defaults):
+
+```lua
+require("criticality").setup({ keys = { pick = "SUPER + SHIFT + I" } })
+```
+
+While it is on the pointer is a cross, and:
+
+- A thin cyan outline follows the pointer over the shell's own surfaces:
+  the bar, the frame, every plate and popout, and the windows of the
+  shell's apps. Nothing under the pointer is pressed, hovered or scrolled
+  meanwhile: a key is not pushed, a bar entry does not bring its panel out,
+  a panel that goes when the pointer leaves it stays.
+- A press holds the thing: its outline gets heavier, with ticks at its
+  corners, and a card comes up beside the plate it is part of (at the
+  screen's edge for a thing in an app's window; a press on the card's
+  header moves it to the other edge). Another press holds another thing.
+- A right press lets go of what is held, and with nothing held leaves the
+  mode. So does the shortcut again, the card's LEAVE key, and Escape while
+  a panel or window of the shell has the keyboard.
+
+What the card says:
+
+| | |
+|---|---|
+| Its first line | The thing's type as it is written in QML (`Key`, `Txt`, `Rectangle`), and its `id` if it has one |
+| Written at | The file and line where this one is written, from the shell's root: `modules/checklist/ChecklistPlate.qml:599` |
+| Its type | For a type of the shell's own, the file that type is: `components/Key.qml` |
+| Name | Its `objectName`, if it has one (the checks find things by these) |
+| Says | Its words, if it has any |
+| Size | Its width and height, and where it is in its window |
+| Inside | The named things it lies in, the nearest first, out to its window: a press on a line steps out to that thing, and the outline goes with it |
+
+The card's keys: OUT steps out to the nearest thing it lies in, COPY puts
+all of it on the clipboard as plain text, ORDER hangs a work order with
+that text as its description and opens the shift log on the new card with
+its title open, to be finished (the mode ends there), LEAVE ends the mode.
+What COPY gives:
+
+```text
+Txt id legend (components/Key.qml:161) > Item id cap (components/Key.qml:98) > Key id clearKey (modules/checklist/ChecklistPlate.qml:599) > Item id foot (modules/checklist/ChecklistPlate.qml:583) > Column id content (components/SlotDrawer.qml:238) > Item id drawer (components/SlotDrawer.qml:187) > Item id clipper (components/SlotDrawer.qml:175) > ChecklistPlate id checklist (modules/drawers/ContentWindow.qml:1855) > ContentWindow
+type: Txt (components/Txt.qml)
+id: legend
+objectName: keyLegend
+says: "CLEAR TICKED"
+size: 106 x 13 at 1664, 948 in ContentWindow
+```
+
+`crit-shell ipc call pick at <x> <y> <window>` prints the same for a point
+without turning the mode on (`""` for the frame, where a point is the
+screen's; else a window's title, as `"Shift Log"`), and `pick held` what
+the mode holds.
+
+What is picked is the topmost thing at the pointer that draws something
+itself: a rectangle with a colour or a rim, words, an icon, a picture, a
+shape. What only lays other things out or takes the pointer (an `Item`, a
+`Row`, a `MouseArea`, a `Loader`) draws nothing and is looked through, so
+the legend of a key is found under the area that takes its press. A
+rectangle that is only a rim counts on its rim, a shape inside its
+outline. On the bare ground of an app's window, where nothing draws, it is
+the nearest named thing that holds others. The things under INSIDE are the
+ones with a name of their own: a type from one of the shell's files, an
+`id` or an `objectName`; unnamed layout between them is left out.
+
+By default the keyboard is left alone, so you can go on typing in whatever
+had it, and the card is worked with the pointer. With `tools.pickKeys` the
+mode takes the keyboard: Escape then leaves it wherever the keyboard was,
+C copies, W hangs the order, Up or Backspace steps out and Down back in,
+and nothing can be typed elsewhere meanwhile. It is off until tried: on
+Hyprland a layer that takes the keyboard ends the frame's hold on it, which
+may shut a plate that had the keys (the launcher) as the mode comes on.
+
+Not covered: other programs' windows, and an app of the shell's that runs
+as a process of its own (the editor with `editor.ownProcess`), which this
+process cannot look into. No tree to browse and no property to change
+either: it names things.
+
+Off, it costs nothing: the part that reads the names and takes the pointer
+(`ItemNamer`, in the plugin) and the picker's windows are made as the mode
+comes on and go with it. On, what the pointer is on is looked for once a
+frame at the most, and the outline over the frame is drawn in a window of
+the picker's own, so the frame is not drawn again as the pointer moves.
+The line numbers come from a private part of Qt (where its debugger keeps
+them): a build without Qt's private headers, or run on another version of
+Qt than it was built for, names the file alone.
+
 ## Keybinds (IPC)
 
 The Nix package's `crit-shell` command forwards to Quickshell, so it
@@ -10031,6 +10125,7 @@ awkward at:
 | `InputMethod` | The on-screen keyboard's link to the compositor: input-method-v2 for the focused field and text, virtual-keyboard-v1 and an XKB keymap for key presses. It says when the field with focus sends its state again (`spoke`), and when a finger taps a focused text field of the shell's own (`fieldTapped`). |
 | `SoundBoard` | The panel sounds: WAV files read once and mixed into a single PipeWire playback stream, which is paused while nothing sounds. |
 | `KeyInfo` | Names for XKB keysyms and Qt key codes, for the key trace. |
+| `ItemNamer` | What an item on the screen is called in the code (type, file, line, id, what it lies in), and the pointer kept from what is under it meanwhile: [the pick mode](#the-pick-mode). |
 | `WebLink` | A web address made safe to hand to a browser, or refused; and whether Ctrl is down, for a click on a link. |
 | `MarkdownInk` | Colours a Markdown TextEdit's headings, lists, links, code, quotes and tables (`assistant.markdown`); for the document reader, takes its inline HTML and draws its local pictures (`markdownhtml.cpp`); for the assistant, makes the paths in a reply links (`pathlinks.cpp`). |
 | `PathLinks`, `PathLink` | Paths in a reply's words found and made links once they are there, asked on two threads of their own and kept a while; what such a link leads to (`target`), and a block of code that is nothing but a path, as a link. |

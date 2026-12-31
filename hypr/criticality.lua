@@ -78,6 +78,7 @@ M.keys = {
     recordSound      = "SUPER + ALT + R",
     recordRegion     = "SUPER + SHIFT + ALT + R",
     recordWindow     = false,             -- a window picked in the switcher (gpu-screen-recorder)
+    pick             = false,             -- the pick mode: what a thing is called in the code
     brightnessUp     = "XF86MonBrightnessUp",
     brightnessDown   = "XF86MonBrightnessDown",
     mediaToggle      = { "CTRL + SUPER + Space", "XF86AudioPlay", "XF86AudioPause" },
@@ -352,7 +353,7 @@ function M.setup(opts)
     -- AmbientWindow.qml) made each time the dashboard comes down, as soon as
     -- it is up: faded in, the core would be dim and brighten again.
     hl.layer_rule({ match = { namespace = "^criticality-(shell|ambient|wallpaper|cheatsheet|preview|switcher|polkit)$" }, animation = "fade" })
-    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap|core)$" }, no_anim = true })
+    hl.layer_rule({ match = { namespace = "^criticality-(shutter|exclusion|osk|doors|fuelmap|core|pick)$" }, no_anim = true })
 
     -- The shell's windows (settings, the apps) are windows like any other.
     -- Until the shell says otherwise they float, centred, at the size they

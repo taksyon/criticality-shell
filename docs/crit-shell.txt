@@ -333,6 +333,20 @@ COMMANDS
                                 if the tap was in a text field), or that
                                 a key was: it goes away
     osk state                   whether it is up, and why, as JSON
+    pick toggle|on|off          the pick mode: an outline follows the
+                                pointer over the shell's own surfaces,
+                                and a press says what the thing is
+                                called in the code (Escape, a right
+                                press or this again leaves it)
+    pick at <x> <y> <window>    what is drawn at a point of a window of
+                                the shell's, as the card would say it:
+                                its type, file and line, the things it
+                                lies in, id and size. The window by its
+                                title ("SHIFT LOG"), or "" for the frame
+                                (the bar and every plate), where a point
+                                is the screen's: pick at 40 300 ""
+    pick held                   what the pick mode holds, as its card
+                                says it
 
   Screen
     screenshot freeze           freeze the screen and pick a region or a
