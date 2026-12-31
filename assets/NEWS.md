@@ -24,6 +24,19 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 editor-long-files: Long files no longer hold the editor; folder names read in light schemes
+
+A long file is coloured in view first and the rest in short slices, so a
+scheme change with a big file open no longer freezes the shell. The file
+tree's names are readable in light schemes. Rust's hover links lead to
+pages that exist. The assistant's attach list is a small file picker with
+icons.
+
+- Open a long file (docs/manual.md) and change the editor's scheme with it open: no freeze. Type straight after opening.
+- In a light scheme, read the folder names in the editor's file tree.
+- Hover `derive` in `#[derive(Debug)]` in a Rust file and click the link.
+- Press the paperclip in the assistant: go into a folder and back out, pick a file.
+
 ## 2026-12-31 plates-solid: Plates take every press, audio device plates, a wider rebuild
 
 A press or the wheel on a plate's bare parts no longer reaches the plate
