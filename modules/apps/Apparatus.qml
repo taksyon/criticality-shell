@@ -60,7 +60,15 @@ Item {
             text: key.icon
             size: 16
             fill: key.lit ? 1 : 0
-            color: key.lit ? Colours.hazard : keyMouse.containsMouse ? Colours.bright : Colours.label
+            color: key.lit ? Colours.hazard : crossHot ? Colours.accent : keyMouse.containsMouse ? Colours.bright : Colours.label
+
+            // a ✕ (the search put away) glows red under the pointer
+            readonly property bool crossHot: key.icon === "close" && keyMouse.containsMouse
+
+            CrossGlow {
+                mark: inner
+                on: inner.crossHot
+            }
         }
         MouseArea {
             id: keyMouse

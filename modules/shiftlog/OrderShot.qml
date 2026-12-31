@@ -82,16 +82,16 @@ Item {
         border.width: 1
         border.color: remover.pressed ? Colours.accent : Colours.edge
 
-        Icon {
+        Cross {
             anchors.centerIn: parent
-            text: "close"
             size: 13
-            color: remover.pressed ? Colours.accent : Colours.label
+            hot: remover.containsMouse
         }
         MouseArea {
             id: remover
 
             anchors.fill: parent
+            hoverEnabled: true
             pressAndHoldInterval: 600
             onPressAndHold: root.removed()
         }

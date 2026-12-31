@@ -85,11 +85,10 @@ Item {
         width: root.u(26)
         height: parent.height
 
-        Icon {
+        Cross {
             anchors.centerIn: parent
-            text: "close"
             size: root.form ? Tokens.ti(13) : 13
-            color: remover.containsMouse ? Colours.accent : Colours.label
+            hot: remover.containsMouse
         }
         MouseArea {
             id: remover

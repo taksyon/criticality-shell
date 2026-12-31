@@ -1126,11 +1126,11 @@ Item {
             height: Tokens.s(24)
             visible: row.current || rowMouse.containsMouse || eraseMouse.containsMouse
 
-            Icon {
+            Cross {
                 anchors.centerIn: parent
-                text: "close"
                 size: 16
-                color: eraseMouse.containsMouse ? Colours.accent : Colours.engraving
+                hot: eraseMouse.containsMouse
+                ink: Colours.engraving
             }
             MouseArea {
                 id: eraseMouse

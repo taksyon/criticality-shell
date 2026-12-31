@@ -412,3 +412,59 @@ def check_buttons_without_words_have_a_hint():
                 bare.append("%s:%d" % (os.path.relpath(path, REPO), text.count("\n", 0, b.start) + 1))
     assert some > 60, "only %d buttons without words found: has the way they are written changed?" % some
     assert not bare, "only an icon, and nothing says what it does:\n  " + "\n  ".join(sorted(set(bare)))
+
+
+# The keys that take their glyph by name and lay a CrossGlow behind a ✕
+# (the file each is written in), and the rows of a menu, which light whole.
+CROSS_KEYS = {
+    "Key": "components/Key.qml",
+    "SquareKey": "components/Key.qml",
+    "HoldButton": "components/HoldButton.qml",
+    "SetButton": "modules/settings/SetButton.qml",
+    "StepKey": "modules/settings/SetButton.qml",
+    "SetToolButton": "modules/settings/SetToolButton.qml",
+    "HeadKey": "modules/apps/Apparatus.qml",
+}
+CROSS_ROWS = ("Act", "MenuAct")
+
+
+def check_every_cross_glows():
+    """A ✕ (the glyph "close") is never a bare Icon: it is a Cross, which
+    glows red under the pointer, or the glyph of a key that lays a
+    CrossGlow behind it (CROSS_KEYS), or of a menu's row. So a new one
+    glows as the rest do."""
+    import re
+    for name, path in CROSS_KEYS.items():
+        with open(os.path.join(REPO, path), encoding="utf-8") as f:
+            assert "CrossGlow {" in f.read(), "%s takes a ✕ by name and %s lays no CrossGlow behind it" % (name, path)
+    with open(os.path.join(REPO, "components", "Cross.qml"), encoding="utf-8") as f:
+        assert "CrossGlow {" in f.read(), "components/Cross.qml has no CrossGlow"
+    bare, some = [], 0
+    for path in qml_files():
+        rel = os.path.relpath(path, REPO)
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        for n, line in enumerate(lines):
+            m = re.match(r"(\s*)(text|icon|glyph): .*\"close\"", line)
+            if not m or rel == "components/Cross.qml":
+                continue
+            # the object the line is written in: the nearest line above,
+            # less indented, that opens one
+            kind = ""
+            for above in reversed(lines[:n]):
+                o = re.match(r"(\s*)(?:[\w.]+: )?([A-Z]\w*) \{$", above)
+                if o and len(o.group(1)) < len(m.group(1)):
+                    kind = o.group(2)
+                    break
+            some += 1
+            if m.group(2) == "text" and kind == "Icon":
+                bare.append("%s:%d: a ✕ written as a bare Icon: make it a Cross" % (rel, n + 1))
+            elif m.group(2) != "text" and kind not in CROSS_KEYS and kind not in CROSS_ROWS:
+                bare.append("%s:%d: a ✕ on a %s, which lays no CrossGlow behind its glyph (CROSS_KEYS)" % (rel, n + 1, kind or "?"))
+    assert some >= 10, "only %d ✕ found: the pattern has gone stale" % some
+    assert not bare, "\n".join(bare)
+    uses = 0
+    for path in qml_files():
+        with open(path, encoding="utf-8") as f:
+            uses += len(re.findall(r"^\s*Cross \{$", f.read(), re.M))
+    assert uses >= 10, "only %d Cross marks in the tree" % uses

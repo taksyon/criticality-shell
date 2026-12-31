@@ -270,9 +270,9 @@ ColumnLayout {
                 color: Colours.text
                 font.pixelSize: Tokens.font.small
             }
-            Icon {
-                text: "close"
-                color: closeMouse.containsMouse ? Colours.hazard : Colours.engraving
+            Cross {
+                hot: closeMouse.containsMouse
+                ink: Colours.engraving
 
                 MouseArea {
                     id: closeMouse

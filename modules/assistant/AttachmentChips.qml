@@ -143,11 +143,10 @@ Flow {
                         }
                     }
                 }
-                Icon {
+                Cross {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "close"
                     size: 12
-                    color: chipShut.containsMouse ? Colours.accent : Colours.label
+                    hot: chipShut.containsMouse
 
                     MouseArea {
                         id: chipShut

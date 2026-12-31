@@ -117,15 +117,15 @@ Item {
                 interval: 1200
             }
         }
-        Icon {
+        Cross {
             id: closeKey
 
             objectName: "asideClose"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: "close"
             size: 16
-            color: closeArea.containsMouse ? Colours.bright : Colours.text
+            hot: closeArea.containsMouse
+            ink: Colours.text
 
             MouseArea {
                 id: closeArea

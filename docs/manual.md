@@ -7668,6 +7668,22 @@ With the shell not running, copy one back yourself:
 `cp ~/.local/state/criticality/shell-snapshots/shell-<time>.json ~/.config/criticality/shell.json`
 (or to wherever that file is a link to).
 
+## Keys that shut or remove
+
+Every ✕ in the shell's windows and plates, the mark of a key that shuts,
+removes or dismisses something (an editor tab's, a line of the checklist, a
+notification's card, a file on a work order, a search put away, a sheet of
+the assistant's), glows alarm red while the pointer is on its key, and is
+its plain colour again as the pointer leaves. Nothing else about the keys
+changes: what was pressed and held to remove is still held. The rows of a
+menu light whole, as they did, and a window still has no ✕ of its own.
+
+| check | what it holds |
+| --- | --- |
+| `check_static.check_every_cross_glows` | no ✕ is a bare `Icon`: each is a `Cross`, or the glyph of a key that lays a `CrossGlow` behind it |
+| `check_cross.check_a_keys_cross_glows` | the mark at the end of a checklist line: no light with the pointer on the line, lit and red with it on the key, dark again after |
+| `check_cross.check_a_cross_glows` | the same for a notification card's ✕ in the event log |
+
 ## The menu on a text field
 
 A right click in any text field of the shell's windows and panels, or

@@ -1252,14 +1252,13 @@ Item {
                                 }
                             }
                             // strike it out
-                            Icon {
+                            Cross {
                                 anchors.right: parent.right
                                 anchors.rightMargin: Tokens.t(14)
                                 y: Tokens.t(8)
-                                text: "close"
                                 size: 18
                                 visible: hit.containsMouse || strike.containsMouse || pencil.containsMouse || note.changing
-                                color: strike.containsMouse ? Colours.accent : Colours.label
+                                hot: strike.containsMouse
 
                                 MouseArea {
                                     id: strike

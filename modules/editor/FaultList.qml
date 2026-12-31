@@ -57,13 +57,13 @@ Item {
             color: Colours.displayLabel
             text: !list.buffer ? "FAULTS" : "FAULTS IN " + (list.buffer.name || "UNTITLED") + " · " + list.buffer.assist.errors + " ✕  " + list.buffer.assist.warnings + " ⚠"
         }
-        Icon {
+        Cross {
             anchors.right: parent.right
             anchors.rightMargin: Tokens.t(8)
             anchors.verticalCenter: parent.verticalCenter
-            text: "close"
             size: Tokens.ti(14)
-            color: shutHit.containsMouse ? Colours.accent : Colours.displayLabel
+            hot: shutHit.containsMouse
+            ink: Colours.displayLabel
 
             MouseArea {
                 id: shutHit

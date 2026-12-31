@@ -32,6 +32,10 @@ Item {
     property bool strong: false
     readonly property bool pressed: mouse.pressed
     readonly property bool hovered: mouse.containsMouse
+    // its glyph is a ✕ (it shuts, removes or dismisses), and the pointer
+    // is on it: the ✕ glows red
+    readonly property bool crossed: icon === "close"
+    readonly property bool crossHot: crossed && hovered && enabled && !lit
     // how far the cap stands off its skirt, and so how far it can go down
     readonly property real skirt: Tokens.s(3)
     readonly property real travel: !enabled ? 0 : pressed ? skirt : (latch && lit) ? Math.round(skirt * 2 / 3) : 0
@@ -142,7 +146,16 @@ Item {
             text: root.icon
             size: root.iconSize
             fill: root.lit ? 1 : 0
-            color: root.lit ? Qt.lighter(root.lamp, 1.15) : root.hovered ? Colours.bright : Colours.text
+            color: root.lit ? Qt.lighter(root.lamp, 1.15) : root.crossHot ? Colours.accent : root.hovered ? Colours.bright : Colours.text
+
+            // a ✕ glows red under the pointer (CrossGlow)
+            Loader {
+                active: root.crossed
+                sourceComponent: CrossGlow {
+                    mark: glyph
+                    on: root.crossHot
+                }
+            }
         }
 
         Txt {

@@ -257,16 +257,16 @@ Item {
                                 strip.picked(tab.index);
                         }
                     }
-                    Icon {
+                    Cross {
                         id: shut
 
                         objectName: "editorTabShut"
                         anchors.right: parent.right
                         anchors.rightMargin: Tokens.t(6)
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "close"
                         size: Tokens.ti(13)
-                        color: shutHit.containsMouse ? Colours.accent : tab.lit || hit.containsMouse ? Colours.label : "transparent"
+                        hot: shutHit.containsMouse
+                        ink: tab.lit || hit.containsMouse ? Colours.label : "transparent"
 
                         MouseArea {
                             id: shutHit

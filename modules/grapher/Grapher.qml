@@ -951,15 +951,15 @@ AppWindow {
                     }
                 }
                 // takes the line away
-                Icon {
+                Cross {
                     id: cross
 
                     anchors.right: parent.right
                     anchors.rightMargin: Tokens.t(8)
                     y: Tokens.t(13)
-                    text: "close"
                     size: Tokens.ti(16)
-                    color: crossMouse.containsMouse ? Colours.accent : Colours.engraving
+                    hot: crossMouse.containsMouse
+                    ink: Colours.engraving
 
                     MouseArea {
                         id: crossMouse

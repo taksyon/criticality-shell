@@ -523,14 +523,19 @@ Scope {
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny - 1
                     }
-                    Icon {
+                    Cross {
                         id: closeIcon
 
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "close"
                         size: 18
-                        color: closeTap.pressed ? Colours.accent : Colours.label
+                        // (a finger has no hover: lit while it is down too)
+                        hot: closeTap.pressed || closeOver.hovered
 
+                        HoverHandler {
+                            id: closeOver
+
+                            margin: Tokens.s(10)
+                        }
                         TapHandler {
                             id: closeTap
 

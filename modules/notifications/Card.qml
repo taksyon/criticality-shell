@@ -222,14 +222,14 @@ Item {
             color: Colours.engraving
             font.pixelSize: Tokens.font.tiny
         }
-        Icon {
+        Cross {
             id: cross
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: "close"
             size: 16
-            color: crossMouse.containsMouse ? Colours.accent : Colours.engraving
+            hot: crossMouse.containsMouse
+            ink: Colours.engraving
 
             MouseArea {
                 id: crossMouse

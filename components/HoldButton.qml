@@ -130,12 +130,26 @@ Item {
     }
 
     Icon {
+        id: sign
+
+        readonly property bool crossHot: root.icon === "close" && mouse.containsMouse && root.enabled
+
         anchors.right: parent.right
         anchors.rightMargin: Tokens.s(14)
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         size: 20
-        color: root.progress > 0 || mouse.containsMouse ? root.accent : Colours.engraving
+        color: crossHot ? Colours.accent : root.progress > 0 || mouse.containsMouse ? root.accent : Colours.engraving
+
+        // a ✕ glows red under the pointer (CrossGlow)
+        Loader {
+            active: root.icon === "close"
+            sourceComponent: CrossGlow {
+                // (`mark` in there is the glow's own: the glyph has another name)
+                mark: sign
+                on: sign.crossHot
+            }
+        }
     }
 
     MouseArea {

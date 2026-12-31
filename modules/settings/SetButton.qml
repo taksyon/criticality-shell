@@ -12,6 +12,9 @@ T.Button {
     property string glyph: ""
     property color tone: Colours.coolant
     property string tip: ""
+    // its glyph is a ✕ (it shuts, removes or dismisses), and the pointer
+    // is on it: the ✕ glows red
+    readonly property bool crossHot: glyph === "close" && hovered && enabled
 
     implicitHeight: Tokens.t(26)
     implicitWidth: Math.max(Tokens.t(64), face.implicitWidth + Tokens.t(11) * 2)
@@ -40,11 +43,23 @@ T.Button {
             spacing: Tokens.t(6)
 
             Icon {
+                id: sign
+
                 visible: root.glyph !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.glyph
                 size: Tokens.ti(15)
-                color: root.tone
+                color: root.crossHot ? Colours.accent : root.tone
+
+                // a ✕ glows red under the pointer (CrossGlow)
+                Loader {
+                    active: root.glyph === "close"
+                    sourceComponent: CrossGlow {
+                        // (`mark` in there is the glow's own: the glyph has another name)
+                        mark: sign
+                        on: root.crossHot
+                    }
+                }
             }
             Txt {
                 // (an icon alone sits in the middle)

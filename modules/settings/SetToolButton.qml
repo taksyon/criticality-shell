@@ -12,6 +12,9 @@ T.ToolButton {
     property string glyph: ""
     property color tone: Colours.coolant
     property string tip: ""
+    // its glyph is a ✕ (it shuts, removes or dismisses), and the pointer
+    // is on it: the ✕ glows red
+    readonly property bool crossHot: glyph === "close" && hovered && enabled
     property int size: Tokens.ti(17)
 
     implicitWidth: Tokens.t(28)
@@ -33,10 +36,22 @@ T.ToolButton {
         }
     }
     contentItem: Icon {
+        id: sign
+
         text: root.glyph
         size: root.size
         fill: root.checked ? 1 : 0
-        color: root.checked || root.down ? root.tone : root.hovered ? Colours.text : Colours.label
+        color: root.crossHot ? Colours.accent : root.checked || root.down ? root.tone : root.hovered ? Colours.text : Colours.label
+
+        // a ✕ glows red under the pointer (CrossGlow)
+        Loader {
+            active: root.glyph === "close"
+            sourceComponent: CrossGlow {
+                // (`mark` in there is the glow's own: the glyph has another name)
+                mark: sign
+                on: root.crossHot
+            }
+        }
     }
 
     SetTip {
