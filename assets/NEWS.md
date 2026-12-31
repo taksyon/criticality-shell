@@ -24,6 +24,19 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 ipc-reference: The shell's IPC calls on the cheatsheet's second page
+
+The cheatsheet card has a second page that lists every `crit-shell ipc
+call` line the running shell takes, a panel for each target, with the same
+filter and zoom as the keys.
+
+- Open the cheatsheet (Super+/) and press Tab: the card turns to REMOTE
+  OPERATIONS, the IPC calls. Tab again is the keys.
+- Type a word there (shiftlog, toggle, wallpaper) and see only the calls
+  that have it.
+- Run `crit-shell ipc call ipcref toggle` and see the card come up on the
+  calls at once.
+
 ## 2026-12-31 pick-mode: A pick mode that names what is under the pointer in the code
 
 Point at anything the shell draws and a card says what it is called in the

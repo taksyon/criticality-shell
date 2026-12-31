@@ -55,9 +55,14 @@ comments and strings) must name a target and a function the QML has, and a
 function of R6 must be written with "ipc call --".
 
   check-ipc.py           exit 1 on a stale page or any problem
-  check-ipc.py --write   write docs/crit-shell.txt first (only when there
-                         are no problems), then check
+The same list goes into assets/ipc.json as data (a section for each
+target), which the shell shows on the second page of its cheatsheet.
+
+  check-ipc.py --write   write docs/crit-shell.txt and assets/ipc.json
+                         first (only when there are no problems), then
+                         check
 """
+import json
 import re
 import sys
 import textwrap
@@ -65,6 +70,9 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 PAGE = root / "docs/crit-shell.txt"
+# the same list as data, for the shell's own card of it (the cheatsheet's
+# second page, modules/cheatsheet/Cheatsheet.qml): made with the page
+LIST = root / "assets/ipc.json"
 # every .qml file under these
 SOURCES = ("shell.qml", "services", "modules", "components", "config")
 APPS = "services/ShellApps.qml"
@@ -102,7 +110,7 @@ EXAMPLE_TARGETS = {"logbook"}
 GROUPS = [
     ("Panels", ["bar", "dashboard", "terminal", "controls", "apps", "notifs", "osd", "media", "panels"]),
     ("Launcher and tools", ["launcher", "tools", "bay", "emoji", "calc", "assistant", "assistant-window", "timer",
-                            "stopwatch", "checklist", "handover", "cheatsheet", "switcher", "fuelmap", "settings", "network-window",
+                            "stopwatch", "checklist", "handover", "cheatsheet", "ipcref", "switcher", "fuelmap", "settings", "network-window",
                             "bluetooth-window", "alarm-history", "grapher", "osk", "pick"]),
     ("Screen", ["screenshot", "record", "sharePicker", "brightness", "wallpaper", "colours"]),
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
@@ -472,6 +480,36 @@ def make_page(text, handlers):
     return "\n".join(lines[:first] + body + lines[end:]), count
 
 
+def make_list(page):
+    """assets/ipc.json from the made part of the page: a section for each
+    target, in the page's order, with its group and the group's number (the
+    colour of its tab), and an item for each line: the call and its text."""
+    lines = page.split("\n")
+    span = region(lines)
+    if span is None:
+        return ""
+    sections, group, tab = [], "", -1
+    for line in lines[span[0]:span[1]]:
+        if not line.strip():
+            continue
+        if not line.startswith(" " * INDENT):
+            group, tab = line.strip(), tab + 1
+        elif line.startswith(" " * (INDENT + 1)):
+            item = sections[-1]["items"][-1]
+            item["desc"] = (item["desc"] + " " + line.strip()).strip()
+        else:
+            # (the text starts at COLUMN, after one space at least; a call
+            # too long for that has its text on the lines under it)
+            call, desc = line.strip(), ""
+            if len(line) > COLUMN and line[COLUMN - 1] == " ":
+                call, desc = line[INDENT:COLUMN].strip(), line[COLUMN:]
+            target = call.split(" ")[0]
+            if not sections or sections[-1]["title"] != target:
+                sections.append({"title": target, "group": group, "tab": tab, "kind": "ipc", "items": []})
+            sections[-1]["items"].append({"call": call, "desc": desc.strip()})
+    return json.dumps({"sections": sections}, indent=1, ensure_ascii=False) + "\n"
+
+
 def check_refs(handlers, page):
     """Every "ipc call <target> <function>" in DOCS_REFS names a real one."""
     fns = {h.target: {fn.name for fn in h.fns} for h in handlers}
@@ -528,9 +566,15 @@ def main():
         # made again from what was written, it must come out the same
         text = PAGE.read_text()
         made, count = make_page(text, handlers)
+        if not LIST.exists() or LIST.read_text() != make_list(made):
+            LIST.write_text(make_list(made))
+            print(f"wrote {LIST.relative_to(root)}")
     stale = 0
     if made != text:
         print(f"{PAGE.relative_to(root)} is not made from the QML's IpcHandlers: run tools/check-ipc.py --write")
+        stale = 1
+    elif not LIST.exists() or LIST.read_text() != make_list(made):
+        print(f"{LIST.relative_to(root)} is not made from {PAGE.relative_to(root)}: run tools/check-ipc.py --write")
         stale = 1
     check_refs(handlers, text)
     check_width(text)

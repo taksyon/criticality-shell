@@ -43,6 +43,25 @@ Singleton {
     property real cheatsheetZoom: 1
     // its window while it's up, for the drawers' focus grab to let through
     property var cheatsheetWindow: null
+    // the page it is on: "keys", or "ipc" for the list of the shell's IPC
+    // calls (assets/ipc.json). It opens on the keys unless asked for the
+    // other (`ipcref`).
+    property string cheatsheetPage: "keys"
+    onCheatsheetOpenChanged: {
+        if (!cheatsheetOpen)
+            cheatsheetPage = "keys";
+    }
+
+    // the cheatsheet on its page of IPC calls: up on the keys it turns the
+    // page, up on the calls it goes away
+    function toggleIpcRef(): void {
+        if (cheatsheetOpen && cheatsheetPage === "ipc") {
+            cheatsheetOpen = false;
+            return;
+        }
+        cheatsheetPage = "ipc";
+        cheatsheetOpen = true;
+    }
     // the settings window (modules/settings): a window of its own. Open
     // it with summonSettings(), which brings it to you when it is open on
     // another workspace
@@ -895,6 +914,32 @@ Singleton {
         name: "cheatsheet"
         description: "Toggle the keybind cheatsheet"
         onPressed: root.cheatsheetOpen = !root.cheatsheetOpen
+    }
+
+    // bind with hl.dsp.global("criticality:ipcref")
+    GlobalShortcut {
+        appid: "criticality"
+        name: "ipcref"
+        description: "Toggle the list of the shell's IPC calls (the cheatsheet's second page)"
+        onPressed: root.toggleIpcRef()
+    }
+
+    IpcHandler {
+        target: "ipcref"
+
+        // the list of these calls on a card: the cheatsheet's second page
+        // (Tab on the card turns to it too)
+        function toggle(): void {
+            root.toggleIpcRef();
+        }
+        function open(): void {
+            root.cheatsheetPage = "ipc";
+            root.cheatsheetOpen = true;
+        }
+        function close(): void {
+            if (root.cheatsheetPage === "ipc")
+                root.cheatsheetOpen = false;
+        }
     }
 
     // bind with hl.dsp.global("criticality:switcher") and ...:switcherBack

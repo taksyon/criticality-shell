@@ -419,7 +419,8 @@ flicker of bad signal before they lock on.
   where the two differ), and a tab lists what this machine overrides.
   ([manual](docs/manual.md#one-file-several-machines))
 - **Alarm history**: the annunciator's past and the journal behind it.
-- **Operating procedures cheatsheet** (Super+/): keys as keycaps.
+- **Operating procedures cheatsheet** (Super+/): keys as keycaps, and
+  on its second page (Tab) every IPC call the shell takes.
   ([manual](docs/manual.md#cheatsheet))
 - **Pick mode**: point at anything the shell draws and read what it is
   called in the code (its QML type, file and line, id, and what it lies

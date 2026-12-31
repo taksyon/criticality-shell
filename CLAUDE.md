@@ -130,15 +130,16 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
 
 ## Every change
 
-1. Made files are never edited by hand: `assets/shell.default.json` and
-   `docs/map.md` whole, the key tables of `docs/config.md` and the
+1. Made files are never edited by hand: `assets/shell.default.json`,
+   `assets/ipc.json` and `docs/map.md` whole, the key tables of `docs/config.md` and the
    COMMANDS list of `docs/crit-shell.txt` (the rest of those two pages is
    yours). After the change, run the ones it touches with `--write`:
    - `tools/check-settings.py`: a setting (`config/Config.qml` and its
      field in `modules/settings/Schema.qml`) makes `docs/config.md` and
      `assets/shell.default.json`.
    - `tools/check-ipc.py`: an IPC function or its comment makes
-     `docs/crit-shell.txt`.
+     `docs/crit-shell.txt` and `assets/ipc.json` (the same list as data,
+     for the cheatsheet's second page).
    - `tools/check-map.py`: a file added, removed or re-described, or an
      IPC target added, makes `docs/map.md`.
 2. A feature updates `docs/manual.md` (its section) and the README's

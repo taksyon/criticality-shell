@@ -306,6 +306,9 @@ COMMANDS
                                 lists.
     cheatsheet toggle|open|close
                                 the keybind cheatsheet
+    ipcref toggle|open|close    the list of these calls on a card: the
+                                cheatsheet's second page (Tab on the
+                                card turns to it too)
     switcher toggle|open|close  the window switcher (Alt+Tab)
     switcher next|prev          open it, or step on or back in it
     fuelmap toggle|open|close   the fuel map: the line of workspaces

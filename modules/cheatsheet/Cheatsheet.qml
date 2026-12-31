@@ -35,10 +35,23 @@ import qs.components
 // `keys` is a list of alternative combos, each a list of key names. A
 // Hyprland config can write it on every reload, so the card follows your
 // binds (see the README).
+//
+// The card has a second page, the shell's own IPC calls ("crit-shell ipc
+// call" and one of its lines): a panel for each target, tabbed in the
+// colour of its group on the crit-shell page, the call in the display's
+// type over what it does. Tab turns the page; `ipcref` over IPC, or its
+// shortcut, opens the card on it. The list is assets/ipc.json, which
+// tools/check-ipc.py makes with docs/crit-shell.txt, so it is the list of
+// the build that is running.
 OverlayWindow {
     id: root
 
     property var sections: []
+    // the second page's: a section for each IPC target
+    property var ipcSections: []
+    readonly property bool ipc: ShellState.cheatsheetPage === "ipc"
+    // those of the page that is up
+    readonly property var pageSections: ipc ? ipcSections : sections
     property string query: ""
     readonly property string file: (Quickshell.env("XDG_RUNTIME_DIR") ?? "/tmp") + "/hypr-cheatsheet.json"
     // a tab colour per section, round the lamps
@@ -84,6 +97,8 @@ OverlayWindow {
 
     function itemText(sec: var, it: var): string {
         let s = sec.title + " " + it.desc;
+        if (it.call)
+            s += " " + it.call + " " + sec.group;
         if (it.keys)
             s += " " + it.keys.map(c => c.join(" ")).join(" ");
         if (it.mods)
@@ -94,14 +109,16 @@ OverlayWindow {
     readonly property var filtered: {
         const words = query.toLowerCase().split(/\s+/).filter(w => w.length);
         const out = [];
-        sections.forEach((sec, i) => {
+        pageSections.forEach((sec, i) => {
             const items = (sec.items ?? []).filter(it => words.every(w => itemText(sec, it).includes(w)));
             if (items.length)
                 out.push({
                     title: sec.title,
                     kind: sec.kind,
+                    group: sec.group ?? "",
                     items: items,
-                    tab: tabs[i % tabs.length]
+                    // (an IPC target's is its group's)
+                    tab: tabs[(sec.tab ?? i) % tabs.length]
                 });
         });
         return out;
@@ -121,7 +138,8 @@ OverlayWindow {
                 if (heights[i] < heights[best])
                     best = i;
             cols[best].push(s);
-            heights[best] += s.items.reduce((n, it) => n + Math.max(1, it.keys?.length ?? 1), 0) + 3;
+            // (a call is two lines at least: itself, and what it does)
+            heights[best] += s.items.reduce((n, it) => n + (it.call ? 2 + Math.floor(it.desc.length / 40) : Math.max(1, it.keys?.length ?? 1)), 0) + 3;
         }
         return cols;
     }
@@ -139,6 +157,28 @@ OverlayWindow {
             }
         }
         onLoadFailed: root.sections = []
+    }
+
+    FileView {
+        path: Assets.dir + "/ipc.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                root.ipcSections = JSON.parse(text()).sections ?? [];
+            } catch (e) {
+                Logger.warn("cheatsheet", `can't parse ${path}: ${e}`);
+            }
+        }
+    }
+
+    // a page starts at its top
+    Connections {
+        target: ShellState
+
+        function onCheatsheetPageChanged(): void {
+            body.contentX = 0;
+            body.contentY = 0;
+        }
     }
 
     WlrLayershell.namespace: "criticality-cheatsheet"
@@ -211,7 +251,7 @@ OverlayWindow {
                 spacing: Tokens.s(4)
 
                 Txt {
-                    text: "OPERATING PROCEDURES"
+                    text: root.ipc ? "REMOTE OPERATIONS" : "OPERATING PROCEDURES"
                     color: Colours.bright
                     font.pixelSize: Tokens.font.large + 3
                     font.weight: Font.Bold
@@ -230,7 +270,7 @@ OverlayWindow {
                         // gives way to the filter on a narrow card
                         width: Math.min(implicitWidth, header.width - headRight.width - Tokens.s(16) - Tokens.s(54) - Tokens.s(10))
                         elide: Text.ElideRight
-                        text: "SOP-" + String(Quickshell.env("USER") ?? "").toUpperCase() + "-01  ·  KEY CONTROLS & HAND SIGNALS  ·  KEEP AT DESK"
+                        text: "SOP-" + String(Quickshell.env("USER") ?? "").toUpperCase() + (root.ipc ? "-02  ·  CRIT-SHELL IPC CALL, THEN A LINE  ·  KEEP AT DESK" : "-01  ·  KEY CONTROLS & HAND SIGNALS  ·  KEEP AT DESK")
                         label: true
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
@@ -303,7 +343,10 @@ OverlayWindow {
                         onTextChanged: root.query = text
                         Keys.onEscapePressed: text.length ? text = "" : root.close()
                         Keys.onPressed: event => {
-                            if (event.modifiers & Qt.ControlModifier) {
+                            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                                ShellState.cheatsheetPage = root.ipc ? "keys" : "ipc";
+                                event.accepted = true;
+                            } else if (event.modifiers & Qt.ControlModifier) {
                                 if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)
                                     root.zoomBy(0.1);
                                 else if (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore)
@@ -346,6 +389,20 @@ OverlayWindow {
                         text: "ZOOM " + Math.round(root.zoom * 100) + "%"
                         label: true
                         color: Colours.hazard
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Keycap {
+                        zoomed: false
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Tab"
+                    }
+                    Txt {
+                        objectName: "cheatsheetOtherPage"
+                        anchors.verticalCenter: parent.verticalCenter
+                        rightPadding: Tokens.s(6)
+                        text: root.ipc ? "KEYS" : "IPC CALLS"
+                        label: true
+                        color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
                     Keycap {
@@ -427,10 +484,10 @@ OverlayWindow {
                 visible: root.filtered.length === 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 topPadding: Tokens.s(40)
-                text: root.sections.length ? "NO PROCEDURE MATCHES “" + root.query + "”" : "NO PROCEDURES ON FILE: RELOAD HYPRLAND TO WRITE " + root.file
+                text: root.pageSections.length ? "NO PROCEDURE MATCHES “" + root.query + "”" : root.ipc ? "NO LIST OF IPC CALLS ON FILE" : "NO PROCEDURES ON FILE: RELOAD HYPRLAND TO WRITE " + root.file
                 label: true
                 font.capitalization: Font.MixedCase
-                color: root.sections.length ? Colours.hazard : Colours.accent
+                color: root.pageSections.length ? Colours.hazard : Colours.accent
             }
 
             Coast {
@@ -524,7 +581,7 @@ OverlayWindow {
                     renderType: root.textRender
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: sec.modelData.items.length + (sec.modelData.kind === "gestures" ? " SIGNAL" : " CONTROL") + (sec.modelData.items.length === 1 ? "" : "S")
+                    text: (sec.modelData.kind === "ipc" ? sec.modelData.group + "  ·  " : "") + sec.modelData.items.length + (sec.modelData.kind === "gestures" ? " SIGNAL" : sec.modelData.kind === "ipc" ? " CALL" : " CONTROL") + (sec.modelData.items.length === 1 ? "" : "S")
                     label: true
                     color: Colours.engraving
                     font.pixelSize: root.fz(Tokens.font.tiny - 1)
@@ -544,13 +601,45 @@ OverlayWindow {
 
                     required property var modelData
 
+                    readonly property bool isCall: modelData.call !== undefined
+
                     width: secCol.width
-                    height: Math.max(chips.implicitHeight, desc.implicitHeight)
+                    height: isCall ? callCol.implicitHeight : Math.max(chips.implicitHeight, desc.implicitHeight)
+
+                    // an IPC call: its line as it is typed, over what it does
+                    Column {
+                        id: callCol
+
+                        visible: row.isCall
+                        width: parent.width
+                        spacing: root.sz(2)
+
+                        Txt {
+                            renderType: root.textRender
+                            width: parent.width
+                            text: row.modelData.call ?? ""
+                            color: Colours.bright
+                            font.family: Tokens.font.mono
+                            font.pixelSize: root.fz(Tokens.font.small)
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        Txt {
+                            renderType: root.textRender
+                            width: parent.width
+                            leftPadding: root.sz(12)
+                            bottomPadding: root.sz(3)
+                            text: row.isCall ? row.modelData.desc : ""
+                            color: Colours.text
+                            font.pixelSize: root.fz(Tokens.font.small)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
 
                     // the keys: one combo per line; or the gesture
                     Column {
                         id: chips
 
+                        visible: !row.isCall
                         width: parent.width * 0.5
                         spacing: root.sz(4)
 
@@ -606,6 +695,7 @@ OverlayWindow {
                     Txt {
                         id: desc
 
+                        visible: !row.isCall
                         renderType: root.textRender
 
                         anchors.left: chips.right

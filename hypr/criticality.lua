@@ -51,6 +51,7 @@ M.keys = {
     calendar         = "SUPER + SHIFT + K", -- the full calendar
     controls         = false,
     cheatsheet       = "SUPER + Slash",
+    ipcref           = false,             -- the shell's IPC calls (the cheatsheet's second page)
     switcher         = "ALT + Tab",       -- the window switcher; let go of Alt to go
     switcherBack     = "ALT + SHIFT + Tab",
     mimic            = "SUPER + Tab",     -- every workspace at once (the mimic panel)

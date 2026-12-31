@@ -1,0 +1,1808 @@
+{
+ "sections": [
+  {
+   "title": "bar",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "bar toggle",
+     "desc": "hide or show the bar"
+    },
+    {
+     "call": "bar open <panel>",
+     "desc": "open one of the bar's panels: core, channels, alarms, audio, network, bluetooth, battery, notifs, clock, session, window, kblayout, updates, drives"
+    },
+    {
+     "call": "bar close",
+     "desc": "close the open panel"
+    },
+    {
+     "call": "bar profile <name>",
+     "desc": "put a profile on the bar (bar.profiles), by name: for a key, or a script that knows where the machine is"
+    },
+    {
+     "call": "bar profiles",
+     "desc": "the bar's profiles, a line each, the one in force marked *, and the outputs one is put on for by itself"
+    }
+   ]
+  },
+  {
+   "title": "dashboard",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "dashboard toggle|close",
+     "desc": "the dashboard"
+    },
+    {
+     "call": "dashboard open <tab>",
+     "desc": "open it on a tab: dashboard, media, performance, weather, operator, simulator (or 0-5)"
+    },
+    {
+     "call": "dashboard next|prev",
+     "desc": "the next or previous tab"
+    }
+   ]
+  },
+  {
+   "title": "terminal",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "terminal toggle|open|close",
+     "desc": "the dashboard's terminal tray"
+    }
+   ]
+  },
+  {
+   "title": "controls",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "controls toggle|open|close",
+     "desc": "the control panel"
+    }
+   ]
+  },
+  {
+   "title": "apps",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "apps toggle|open|close",
+     "desc": "the apparatus rack: the shell's own apps"
+    },
+    {
+     "call": "apps view grid|list",
+     "desc": "its keys as a grid or a list"
+    },
+    {
+     "call": "apps sort <order>",
+     "desc": "the order its keys stand in: rack, az, za, used or recent"
+    }
+   ]
+  },
+  {
+   "title": "notifs",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "notifs toggle|open|close",
+     "desc": "the event log"
+    },
+    {
+     "call": "notifs clear",
+     "desc": "dismiss every notification"
+    },
+    {
+     "call": "notifs silence",
+     "desc": "hold popups, or let them through again"
+    }
+   ]
+  },
+  {
+   "title": "osd",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "osd open",
+     "desc": "the level gauges (volume, backlight)"
+    }
+   ]
+  },
+  {
+   "title": "media",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "media sources",
+     "desc": "the tape deck's sources, the one on the deck marked *"
+    },
+    {
+     "call": "media source <name>",
+     "desc": "put a player on the deck, or start the app and put it on"
+    },
+    {
+     "call": "media playlists",
+     "desc": "the playlists of the source on the deck"
+    },
+    {
+     "call": "media playlist <name>",
+     "desc": "play one of them, by its name"
+    },
+    {
+     "call": "media next|prev",
+     "desc": "the next or previous source"
+    },
+    {
+     "call": "media toggle",
+     "desc": "play or pause what's on the deck"
+    }
+   ]
+  },
+  {
+   "title": "panels",
+   "group": "Panels",
+   "tab": 0,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "panels dismiss",
+     "desc": "put away what is out: the window switcher first, then the cheatsheet, else the panels out on the focused screen (the bar's, the dashboard, the launcher, the tool rack and the like) and the screenshot picker, but not a locked plate; says closed, or none when nothing was out"
+    }
+   ]
+  },
+  {
+   "title": "launcher",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "launcher toggle|open|close",
+     "desc": "the launcher"
+    },
+    {
+     "call": "launcher sort <order>",
+     "desc": "the order its programs stand in with nothing typed: used, recent, az or za"
+    },
+    {
+     "call": "launcher launched <command>",
+     "desc": "an app started outside the launcher (a key of Hyprland's, say) counts toward its \"most used\" as a launch from it does: the command line it was started with, or its desktop id. Says the id it counted for, or \"\" when no installed app starts that."
+    },
+    {
+     "call": "launcher command <text>",
+     "desc": "open it with that text typed, such as \":term\" or \":scheme\" (the colon may be left off); \"wallpaper colour\" is the wallpaper's colour selector, \"nix ripgrep\" searches nixpkgs and \"pass\" lists your passwords"
+    }
+   ]
+  },
+  {
+   "title": "tools",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "tools toggle|open|close",
+     "desc": "the tool rack"
+    },
+    {
+     "call": "tools clipboard",
+     "desc": "the clipboard history; again to close it"
+    },
+    {
+     "call": "tools run <key>",
+     "desc": "one tool by itself: shot, text, colour, emoji, clipboard, cheatsheet, calc, timer, stopwatch, keys; term, the dashboard's terminal; or any app of the apparatus rack by its key: files, settings, grapher, units, ..."
+    }
+   ]
+  },
+  {
+   "title": "bay",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "bay toggle|open|close",
+     "desc": "the service bay's rail on the focused screen (border.tools \"bay\")"
+    },
+    {
+     "call": "bay edit",
+     "desc": "EDIT RAIL beside it (a right click on the rail): which tools have a key and in what order; again puts the page back"
+    }
+   ]
+  },
+  {
+   "title": "emoji",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "emoji toggle|open|close",
+     "desc": "the emoji picker"
+    },
+    {
+     "call": "emoji symbols",
+     "desc": "the picker, on the Unicode symbols; again to close it"
+    },
+    {
+     "call": "emoji nerd",
+     "desc": "the picker, on the Nerd Fonts glyphs; again to close it"
+    }
+   ]
+  },
+  {
+   "title": "calc",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "calc toggle|open|close",
+     "desc": "the calculator"
+    }
+   ]
+  },
+  {
+   "title": "assistant",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "assistant toggle|open|close",
+     "desc": "the assistant (Claude) on its plate, on the tab that wants you"
+    },
+    {
+     "call": "assistant chat|code",
+     "desc": "the plate, on that tab"
+    },
+    {
+     "call": "assistant tab <key>",
+     "desc": "the plate on a tab open, by its key: chat, code, codeb ... codee"
+    },
+    {
+     "call": "assistant tabs",
+     "desc": "the tabs open, a line each: key, name, what it is doing, a code tab's folder, who answers where that is not claude"
+    },
+    {
+     "call": "assistant newTab",
+     "desc": "another Claude Code tab (five at most), with the plate out on it; says its key"
+    },
+    {
+     "call": "assistant closeTab <key>",
+     "desc": "close a Claude Code tab while it is idle, its conversation put away in the history (chat and code stay); says closed or why not"
+    },
+    {
+     "call": "assistant folder <key> <path>",
+     "desc": "the folder a Claude Code tab works in from its next message (\"\" for assistant.directory); says set (and which tabs work there too) or why not"
+    },
+    {
+     "call": "assistant engine <key> <name>",
+     "desc": "who answers on that tab: claude, codex or local (an open model); another than the one on it begins a new conversation, the one there put away; says set or why not"
+    },
+    {
+     "call": "assistant rename <key> <name>",
+     "desc": "a name of your own for a Claude Code tab, in place of CLAUDE CODE n (\"\" for its number again); says named, unnamed or why not"
+    },
+    {
+     "call": "assistant resume <key> <id>",
+     "desc": "take up a Claude Code session made elsewhere (a terminal, another machine) on a code tab, by its id; only one made in the tab's folder; says resumed or why not"
+    },
+    {
+     "call": "assistant ask <text>",
+     "desc": "put a question to Claude (askCode: to Claude Code); says sent or busy, or no folder when a code tab's is gone"
+    },
+    {
+     "call": "assistant askTab <key> <text>",
+     "desc": "the same, to the tab of that key"
+    },
+    {
+     "call": "assistant askFile <key> <path>",
+     "desc": "the same with the words in a text file, and nothing brought out on the screen"
+    },
+    {
+     "call": "assistant follow <key> <from> <open>",
+     "desc": "a tab as crit-remote reads it, in JSON: its rows from that number on, how the calls of the rows in open (\"12,15\" or \"\") stand, and the leave being asked"
+    },
+    {
+     "call": "assistant answer <key> <id>",
+     "desc": "<how> your answer to the leave asked there, by the id follow gives it: allow, always or refuse; says allowed, refused or why not"
+    },
+    {
+     "call": "assistant attach <path>",
+     "desc": "a file to go with the next message (attachCode: on the Claude Code tab)"
+    },
+    {
+     "call": "assistant dictate",
+     "desc": "start dictating; again to stop and have it typed in (ask, attach and dictate go to the assistant's window when that is open)"
+    },
+    {
+     "call": "assistant jobs",
+     "desc": "the claudes kept running apart from the shell (assistant.detached), a line each: name, state, since when, whose (a systemd scope can stay listed after its job: this says whether a job runs)"
+    },
+    {
+     "call": "assistant stopJob <which>",
+     "desc": "end one for good: a tab's key (that tab's), a name from the list, or all"
+    }
+   ]
+  },
+  {
+   "title": "assistant-window",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "assistant-window toggle|open|close",
+     "desc": "the assistant in a window of its own (open on another workspace: brought to yours)"
+    },
+    {
+     "call": "assistant-window chat|code",
+     "desc": "the window, on that tab"
+    }
+   ]
+  },
+  {
+   "title": "timer",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "timer toggle|open|close",
+     "desc": "the timer and stopwatch plate, on the timer"
+    },
+    {
+     "call": "timer start <duration>",
+     "desc": "set it and start it: 90s, 5m, 1h30m, 1:30, or minutes; \"\" starts it as set"
+    },
+    {
+     "call": "timer pause|resume|reset",
+     "desc": "as its keys do"
+    },
+    {
+     "call": "timer stop",
+     "desc": "stop the bell, and hold the timer where it is"
+    },
+    {
+     "call": "timer status",
+     "desc": "running, paused, stopped or ringing, and how long is left of how long"
+    }
+   ]
+  },
+  {
+   "title": "stopwatch",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "stopwatch toggle|open",
+     "desc": "the plate, on the stopwatch"
+    },
+    {
+     "call": "stopwatch start|stop|lap|reset|status",
+     "desc": "as its keys do; lap says the lap and its split, status whether it runs, the time and how many laps"
+    }
+   ]
+  },
+  {
+   "title": "checklist",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "checklist toggle|open|close",
+     "desc": "the checklist's plate"
+    },
+    {
+     "call": "checklist add <text> <group>",
+     "desc": "put an item on the list and print its id; under a heading if `group` names one, \"\" for none: add \"the bar's menu opens\" \"After the rebuild\". (A text that starts with two dashes wants a bare pair of them written straight after `call`.)"
+    },
+    {
+     "call": "checklist list",
+     "desc": "the items, a line each: its id, [x] ticked or [ ] not, its group and its text; under one with a discrepancy written on it, that"
+    },
+    {
+     "call": "checklist tick <which>",
+     "desc": "tick an item off, named by its id or by words only it holds"
+    },
+    {
+     "call": "checklist untick <which>",
+     "desc": "take the tick off one again"
+    },
+    {
+     "call": "checklist remove <which>",
+     "desc": "take one item off the list, ticked or not"
+    },
+    {
+     "call": "checklist discrepancy <which> <text>",
+     "desc": "write a discrepancy on an item (what went wrong when it was tried), named as for tick; \"\" for `text` takes it off"
+    },
+    {
+     "call": "checklist discrepancies",
+     "desc": "every item with a discrepancy written on it, in full: its id, [x] or [ ], its group and its text, and the discrepancy under it"
+    },
+    {
+     "call": "checklist clear",
+     "desc": "take every ticked item off the list"
+    },
+    {
+     "call": "checklist clearAll",
+     "desc": "empty the list, ticked or not"
+    }
+   ]
+  },
+  {
+   "title": "handover",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "handover toggle",
+     "desc": "Put the shift handover's plate out, or away."
+    },
+    {
+     "call": "handover open|close",
+     "desc": "Put the shift handover's plate out: open work orders, what is left on the checklist, the alarms since the login before."
+    },
+    {
+     "call": "handover status",
+     "desc": "What the shift handover says, a line each: the work orders open, the checklist, the alarms since the login before."
+    },
+    {
+     "call": "handover news",
+     "desc": "What is new in the shell since the build that ran before (the entries of NEWS.md not shown yet), a paragraph each: date, id, heading, what it is about, what to try. With nothing new it says so and gives the last five."
+    },
+    {
+     "call": "handover tryOut <id>",
+     "desc": "Put an entry's lines on the checklist as things to try, under its heading: by its id, or \"all\" for every entry the plate lists."
+    }
+   ]
+  },
+  {
+   "title": "cheatsheet",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "cheatsheet toggle|open|close",
+     "desc": "the keybind cheatsheet"
+    }
+   ]
+  },
+  {
+   "title": "ipcref",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "ipcref toggle|open|close",
+     "desc": "the list of these calls on a card: the cheatsheet's second page (Tab on the card turns to it too)"
+    }
+   ]
+  },
+  {
+   "title": "switcher",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "switcher toggle|open|close",
+     "desc": "the window switcher (Alt+Tab)"
+    },
+    {
+     "call": "switcher next|prev",
+     "desc": "open it, or step on or back in it"
+    }
+   ]
+  },
+  {
+   "title": "fuelmap",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "fuelmap toggle|open|close",
+     "desc": "the fuel map: the line of workspaces"
+    }
+   ]
+  },
+  {
+   "title": "settings",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "settings toggle|open|close",
+     "desc": "the settings window (open on another workspace: brought to yours)"
+    },
+    {
+     "call": "settings section <id>",
+     "desc": "open it on a tab: common, appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos (the plant room), machine (what this machine has of its own), trials (what is switched off until tried), all"
+    }
+   ]
+  },
+  {
+   "title": "network-window",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "network-window toggle|open|close",
+     "desc": "network settings"
+    }
+   ]
+  },
+  {
+   "title": "bluetooth-window",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "bluetooth-window toggle|open|close",
+     "desc": "Bluetooth settings"
+    }
+   ]
+  },
+  {
+   "title": "alarm-history",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "alarm-history toggle|open|close",
+     "desc": "the alarm history: the annunciator's record, the journal's errors and the shell's log"
+    }
+   ]
+  },
+  {
+   "title": "grapher",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "grapher toggle|open|close",
+     "desc": "the graphing calculator"
+    }
+   ]
+  },
+  {
+   "title": "osk",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "osk toggle|open|close",
+     "desc": "the on-screen keyboard"
+    },
+    {
+     "call": "osk input touch|keys",
+     "desc": "say the screen was tapped (it comes up if the tap was in a text field), or that a key was: it goes away"
+    },
+    {
+     "call": "osk state",
+     "desc": "whether it is up, and why, as JSON"
+    }
+   ]
+  },
+  {
+   "title": "pick",
+   "group": "Launcher and tools",
+   "tab": 1,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "pick toggle|on|off",
+     "desc": "the pick mode: an outline follows the pointer over the shell's own surfaces, and a press says what the thing is called in the code (Escape, a right press or this again leaves it)"
+    },
+    {
+     "call": "pick at <x> <y> <window>",
+     "desc": "what is drawn at a point of a window of the shell's, as the card would say it: its type, file and line, the things it lies in, id and size. The window by its title (\"SHIFT LOG\"), or \"\" for the frame (the bar and every plate), where a point is the screen's: pick at 40 300 \"\""
+    },
+    {
+     "call": "pick held",
+     "desc": "what the pick mode holds, as its card says it"
+    }
+   ]
+  },
+  {
+   "title": "screenshot",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "screenshot freeze",
+     "desc": "freeze the screen and pick a region or a window; then the preview"
+    },
+    {
+     "call": "screenshot screen",
+     "desc": "the focused screen, then the preview"
+    },
+    {
+     "call": "screenshot window",
+     "desc": "the active window, then the preview"
+    },
+    {
+     "call": "screenshot clip",
+     "desc": "pick, straight to the clipboard"
+    },
+    {
+     "call": "screenshot text",
+     "desc": "pick, and read the text in it (OCR)"
+    },
+    {
+     "call": "screenshot close",
+     "desc": "put the picker and the preview away"
+    },
+    {
+     "call": "screenshot open <file>",
+     "desc": "hold a picture file up in the preview, to mark it up; the file is left where it is"
+    }
+   ]
+  },
+  {
+   "title": "record",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "record toggle|start|stop",
+     "desc": "a screen recording"
+    },
+    {
+     "call": "record window",
+     "desc": "pick a window in the switcher and record it alone (through the screen-share portal), or stop the recording running"
+    }
+   ]
+  },
+  {
+   "title": "sharePicker",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "sharePicker ask <request>",
+     "desc": "for crit-share-picker, the screen-share portal's picker: the request in a directory of its own, asked in the shell's plate (up), or why it is not (off: recording.sharePicker)"
+    },
+    {
+     "call": "sharePicker waiting <request>",
+     "desc": "whether that request is still up (yes or no)"
+    },
+    {
+     "call": "sharePicker cancel",
+     "desc": "refuse the request that is up, as CANCEL does"
+    }
+   ]
+  },
+  {
+   "title": "brightness",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "brightness up|down",
+     "desc": "a step of backlight"
+    },
+    {
+     "call": "brightness set <percent>",
+     "desc": "the backlight, 0-100, or a step from where it is: +5, -3"
+    }
+   ]
+  },
+  {
+   "title": "wallpaper",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "wallpaper get",
+     "desc": "the wallpaper's path, or its colour when it is one"
+    },
+    {
+     "call": "wallpaper set <path>",
+     "desc": "change it to that picture"
+    },
+    {
+     "call": "wallpaper colour <colour>",
+     "desc": "one flat colour instead: \"#1a1b26\", or scheme for the scheme's background"
+    }
+   ]
+  },
+  {
+   "title": "colours",
+   "group": "Screen",
+   "tab": 2,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "colours apps",
+     "desc": "whether other programs' colours follow the scheme (colours.apps), and how each kind is hooked up"
+    }
+   ]
+  },
+  {
+   "title": "lock",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "lock lock",
+     "desc": "lock the screen"
+    },
+    {
+     "call": "lock isLocked",
+     "desc": "true or false"
+    }
+   ]
+  },
+  {
+   "title": "keepAwake",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "keepAwake set <minutes>",
+     "desc": "hold off the idle timeouts for that many minutes; -1 until turned off, 0 off"
+    },
+    {
+     "call": "keepAwake off",
+     "desc": "let them run again (as set 0)"
+    }
+   ]
+  },
+  {
+   "title": "idle",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "idle status",
+     "desc": "the shell's idle timeouts (idle.enabled): what is armed, and when"
+    },
+    {
+     "call": "idle test",
+     "desc": "the VIGILANCE count, with no lock at the end"
+    },
+    {
+     "call": "idle cancel",
+     "desc": "stop the count"
+    }
+   ]
+  },
+  {
+   "title": "nightlight",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "nightlight status",
+     "desc": "the night light: its mode, the temperature, the sun's times"
+    },
+    {
+     "call": "nightlight on|off|auto|toggle",
+     "desc": "hold it warm (on) or neutral (off) until the sun next turns, follow the schedule again (auto), or swap (toggle)"
+    },
+    {
+     "call": "nightlight warmth <kelvin>",
+     "desc": "the night's colour temperature, in kelvin (from 1500 up to the day's, in steps of 50)"
+    }
+   ]
+  },
+  {
+   "title": "updates",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "updates status",
+     "desc": "NixOS: whether a rebuild is pending (the files changed, a submodule's new commits by their titles), and the flake's inputs' ages"
+    },
+    {
+     "call": "updates check|rebuild|update",
+     "desc": "check again, or open a terminal on the rebuild or the flake update"
+    },
+    {
+     "call": "updates edit",
+     "desc": "open the flake file (updates.flakeFile) in the default editor"
+    }
+   ]
+  },
+  {
+   "title": "plant-room",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "plant-room toggle|open|close",
+     "desc": "the plant room: generations, flake inputs, garbage collection"
+    }
+   ]
+  },
+  {
+   "title": "nix",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "nix generations",
+     "desc": "the system's generations: * the one running, b the one booted"
+    },
+    {
+     "call": "nix survey",
+     "desc": "what a garbage collection would free"
+    },
+    {
+     "call": "nix diff <from> <to>",
+     "desc": "compare two generations (in the plant room)"
+    },
+    {
+     "call": "nix search <words>",
+     "desc": "search nixpkgs (for :nix)"
+    }
+   ]
+  },
+  {
+   "title": "drives",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "drives list",
+     "desc": "removable drives and their volumes"
+    },
+    {
+     "call": "drives mount|unmount <device>",
+     "desc": "mount or unmount a volume, as /dev/sdb1 or sdb1"
+    },
+    {
+     "call": "drives eject <device>",
+     "desc": "a drive, by it or one of its volumes"
+    },
+    {
+     "call": "drives yes <device>",
+     "desc": "what a drive on its way out waits for: do what its panel offers (save the files, close what uses it, or try again)"
+    },
+    {
+     "call": "drives cancel <device>",
+     "desc": "or leave the drive in"
+    },
+    {
+     "call": "drives refresh",
+     "desc": "read the drives again"
+    }
+   ]
+  },
+  {
+   "title": "polkit",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "polkit status",
+     "desc": "whether the shell is the polkit agent, and what is asking"
+    },
+    {
+     "call": "polkit cancel",
+     "desc": "refuse what is asking"
+    }
+   ]
+  },
+  {
+   "title": "scroll",
+   "group": "Session",
+   "tab": 3,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "scroll status",
+     "desc": "Hyprland's touchpad scroll factors, as the shell reads and undoes them"
+    },
+    {
+     "call": "scroll refresh",
+     "desc": "read the factors from Hyprland again"
+    }
+   ]
+  },
+  {
+   "title": "displays",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "displays toggle|open|close",
+     "desc": "the displays window"
+    },
+    {
+     "call": "displays list",
+     "desc": "each screen, a line apiece: its name, mode, place, scale, rotation, what it mirrors, and whether a layout is kept for it"
+    },
+    {
+     "call": "displays set <output> <field> <value>",
+     "desc": "change one thing about a screen, as the window would: mode (2560x1440@144), position (1920x0), scale, transform (0-7), vrr (0-2), mirror (another output, or \"\" for none) or disabled (true or false). It waits to be kept like any change: the window opens with the strip that asks, and displays keep answers it"
+    },
+    {
+     "call": "displays keep|revert",
+     "desc": "keep the change, or put it back"
+    },
+    {
+     "call": "displays reset",
+     "desc": "forget the kept layouts and reload Hyprland's config (its monitor rules again)"
+    }
+   ]
+  },
+  {
+   "title": "units",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "units toggle|open|close",
+     "desc": "the units window: systemd units, system and user, failed first; status, journal, restart, stop, start, reset-failed"
+    },
+    {
+     "call": "units unit <unit>",
+     "desc": "open it on a unit (\"nginx\" means nginx.service; \"user:foo.service\" for a user unit, \"system:...\" for the system's)"
+    }
+   ]
+  },
+  {
+   "title": "calendar",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "calendar toggle|open|close",
+     "desc": "the shift calendar's window: the month, its entries and the subscribed calendars"
+    },
+    {
+     "call": "calendar add <day> <time> <title>",
+     "desc": "log an entry: day 2026-12-18, today or tomorrow; time 14:30, 2pm, or \"\" for all day; reminded ten minutes ahead"
+    }
+   ]
+  },
+  {
+   "title": "storage",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "storage toggle|close",
+     "desc": "the spent fuel pool window: what fills a filesystem, as a du treemap of a mount"
+    },
+    {
+     "call": "storage open <path>",
+     "desc": "open it, straight to a mount or a directory (\"\" as it was)"
+    }
+   ]
+  },
+  {
+   "title": "hardware",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "hardware toggle|open|close",
+     "desc": "the penetrations: each port and adapter of the machine and what it can do"
+    }
+   ]
+  },
+  {
+   "title": "ports",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "ports dump",
+     "desc": "the machine's ports as the kernel, the firmware and the layouts give them, as text"
+    },
+    {
+     "call": "ports view <how>",
+     "desc": "draw the machine as laptop, tower or compact (a small box), or auto: as its firmware says it is built"
+    },
+    {
+     "call": "ports calibrate",
+     "desc": "open the port map and start placing the ports"
+    },
+    {
+     "call": "ports exportTo <path>",
+     "desc": "write the calibrated layout to a file or a directory (a whole path), to share with others who have this model"
+    },
+    {
+     "call": "ports exportPart <part> <path>",
+     "desc": "the same for one part of a desktop (board, card-1, as dump names them), for others who have that part"
+    }
+   ]
+  },
+  {
+   "title": "sysmon",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "sysmon toggle",
+     "desc": "the parameter display: the system monitor, a tab a kind of hardware"
+    },
+    {
+     "call": "sysmon open <tab>",
+     "desc": "open it on a tab: overview, cpu, memory, gpu, disks, network, power or sensors (\"\" as it was)"
+    },
+    {
+     "call": "sysmon close",
+     "desc": "shut it: nothing is read any more, and what was is let go"
+    }
+   ]
+  },
+  {
+   "title": "pdf",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "pdf toggle|close",
+     "desc": "records room, the PDF reader: pages drawn as you scroll, zoom, fit, search, and dark, sepia and high-contrast modes"
+    },
+    {
+     "call": "pdf open <path>",
+     "desc": "open it, with a PDF (\"\" as it was)"
+    }
+   ]
+  },
+  {
+   "title": "gitconsole",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "gitconsole toggle|close",
+     "desc": "configuration control, the git console: status, staging, commits, branches and history of one repository"
+    },
+    {
+     "call": "gitconsole open <path>",
+     "desc": "open it on a repository (a folder in it; \"\" the one it had)"
+    }
+   ]
+  },
+  {
+   "title": "journal",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "journal toggle|open|close",
+     "desc": "the sequence of events: the journal, live"
+    }
+   ]
+  },
+  {
+   "title": "processes",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "processes toggle|open|close",
+     "desc": "the processes window: search, sort by CPU, memory, name or PID, tree by parent, signals to your own processes (KILL is held); also the FUEL CHANNELS panel's key"
+    }
+   ]
+  },
+  {
+   "title": "netmon",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "netmon toggle|open|close",
+     "desc": "the effluent monitor: connections, ports and programs on the network, with marks on suspicious traffic and why"
+    },
+    {
+     "call": "netmon status",
+     "desc": "the counts and every mark, red first, a line apiece"
+    }
+   ]
+  },
+  {
+   "title": "perimeter",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "perimeter status",
+     "desc": "the effluent monitor's perimeter feeds, the intrusion detector and the firewall's log: their state, and what is ringing on each"
+    }
+   ]
+  },
+  {
+   "title": "shiftlog",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "shiftlog toggle|open|close",
+     "desc": "the shift log window (today's page)"
+    },
+    {
+     "call": "shiftlog today",
+     "desc": "open it on today's page of the log"
+    },
+    {
+     "call": "shiftlog day <day>",
+     "desc": "open it on a day of the log, as YYYY-MM-DD"
+    },
+    {
+     "call": "shiftlog show <day>",
+     "desc": "the same as day: Quickshell takes a bare \"show\" for its own ipc show, so this one is crit-shell ipc call -- shiftlog show <day>"
+    },
+    {
+     "call": "shiftlog notes",
+     "desc": "open it on the free-form notes page"
+    },
+    {
+     "call": "shiftlog add <text>",
+     "desc": "a note on today's page, stamped now (12,000 characters at most, as for every text these calls take)"
+    },
+    {
+     "call": "shiftlog wo <text>",
+     "desc": "hang a work order: routine, or with --low, --routine, --priority or --urgent as its last word (or a leading ! for priority, !! for urgent): wo \"replace the fan --urgent\". What follows --desc or -d is its description: wo \"fan rattles -d only under load\""
+    },
+    {
+     "call": "shiftlog orders",
+     "desc": "the open work orders: id, priority, title"
+    },
+    {
+     "call": "shiftlog search <words>",
+     "desc": "the open orders that hold every word in the title or description, or as their id or its first four characters or more; a cleared one too (CLEARED) when a word is its id or the id's start"
+    },
+    {
+     "call": "shiftlog clear <which>",
+     "desc": "clear an open order's tag, named by its id (or the id's first four characters or more), its title, or words only one title holds"
+    },
+    {
+     "call": "shiftlog done <which> <summary>",
+     "desc": "clear an open order's tag (named as for clear) with a summary of what was done, shown on its cleared card's report"
+    },
+    {
+     "call": "shiftlog toTry <which> <text>",
+     "desc": "what is left to try by hand for an order, onto the checklist under the order's title, each line of `text` an item of its own; prints the new items' ids. For a cleared order too (named as for summary), so it follows `done`: done 4f2a \"what was built\", then toTry 4f2a \"the menu opens under the bar\""
+    },
+    {
+     "call": "shiftlog summary <which> <text>",
+     "desc": "an order's summary of what was done, a cleared one's too (named by its id or the id's start, its title or words only one title holds); \"\" takes it off"
+    },
+    {
+     "call": "shiftlog spent <which> <time>",
+     "desc": "an order's time to clear, how long the work itself took, as free text (\"40 min\", \"2 h\"; \"\" takes it off), shown on its cleared card's report; named as for summary"
+    },
+    {
+     "call": "shiftlog timer <which> <what>",
+     "desc": "An open order's timer: `what` is start (the one that runs is stopped) or stop, which adds its whole minutes to the order's time to clear; \"\" says how it stands. The order is named as for clear; \"\" for `which` is the one being timed."
+    },
+    {
+     "call": "shiftlog hand <which>",
+     "desc": "hand an order (named as for summary) to the assistant: its window comes up on a new Claude Code tab with the order written out on its line and its pictures attached; nothing is sent until you press Enter there"
+    },
+    {
+     "call": "shiftlog report <which>",
+     "desc": "an order's report: its line, when it was hung and cleared, how long it hung for, its time to clear, how long its timer has run, its files' names and its summary (a cleared one is named as for summary)"
+    },
+    {
+     "call": "shiftlog retitle <which> <title>",
+     "desc": "give an open order a new title"
+    },
+    {
+     "call": "shiftlog describe <which> <text>",
+     "desc": "an open order's description (\"\" takes it off)"
+    },
+    {
+     "call": "shiftlog estimate <which> <time>",
+     "desc": "how long an open order should take, as free text (\"2 h\", \"half a day\"; \"\" takes it off), shown on its card"
+    },
+    {
+     "call": "shiftlog priority <which> <level>",
+     "desc": "an open order's priority: low, routine, priority or urgent"
+    },
+    {
+     "call": "shiftlog scrap <which>",
+     "desc": "an open order out of the log for good: its words go to the archive"
+    },
+    {
+     "call": "shiftlog archive",
+     "desc": "the window with the archive over it: every scrapped order's words as a page to read, newest first, by day"
+    },
+    {
+     "call": "shiftlog takeIn <file>",
+     "desc": "the orders of a file into the archive, but for those still in the log: an older copy of shiftlog.json, or another machine's shiftlog-archive.json (a full path; the file is only read)"
+    },
+    {
+     "call": "shiftlog attach <which> <file>",
+     "desc": "a file onto an open order, by its full path: a copy, 100 MB at most; a picture (png, jpg, webp, gif) goes among its pictures"
+    },
+    {
+     "call": "shiftlog sync",
+     "desc": "merge the work orders with the other machines' files in the folder shiftlog.syncFolder names (done by itself too, whenever one changes); without one, with the file shiftlog.sync names, in a git checkout (pulled when nothing else there has changed), and commit and push that file alone; the result comes after, from shiftlog synced"
+    },
+    {
+     "call": "shiftlog synced",
+     "desc": "how the last sync went: SYNCED, UP TO DATE, SYNCING, or NOT SYNCED and why not"
+    },
+    {
+     "call": "shiftlog shots <which>",
+     "desc": "an order's pictures, a path to a line; one put on it at another machine and not here yet is said to be so"
+    },
+    {
+     "call": "shiftlog files <which>",
+     "desc": "an order's other files, a path to a line (a cleared one is named as for summary)"
+    }
+   ]
+  },
+  {
+   "title": "files",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "files toggle|close",
+     "desc": "the Fuel handling file manager"
+    },
+    {
+     "call": "files open <path>",
+     "desc": "open it, on that directory (\"\" as it opens by itself)"
+    }
+   ]
+  },
+  {
+   "title": "editor",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "editor toggle|close",
+     "desc": "PROCEDURES, the text editor, in its window"
+    },
+    {
+     "call": "editor open <path>",
+     "desc": "open it, on a folder (the tree's root) or a file (\"\" as it was). For open, openAt and bench a path starts from / or ~ (\"$PWD/x\" for here)"
+    },
+    {
+     "call": "editor openAt <path> <line>",
+     "desc": "open a file at a line (from 1)"
+    },
+    {
+     "call": "editor bench <path>",
+     "desc": "the editor on the bench out of the assistant plate on the focused screen (the plate comes out too), or beside the conversation in the assistant's window while that is where the assistant is, on that file or folder; \"\" brings it out or puts it back (the editor's window, with assistant.enabled off)"
+    },
+    {
+     "call": "editor unsaved",
+     "desc": "paths with unsaved edits, one per line"
+    }
+   ]
+  },
+  {
+   "title": "diff",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "diff toggle",
+     "desc": "the channel check: two files, or a file and a git revision of it, side by side with what changed lit"
+    },
+    {
+     "call": "diff open <a> <b>",
+     "desc": "compare a with b (\"\" for a against git HEAD)"
+    },
+    {
+     "call": "diff revision <file> <rev>",
+     "desc": "compare a file with what it was at a git revision"
+    },
+    {
+     "call": "diff close",
+     "desc": "close the window"
+    }
+   ]
+  },
+  {
+   "title": "reader",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "reader toggle|open|close",
+     "desc": "the Markdown reader's window"
+    },
+    {
+     "call": "reader file <path>",
+     "desc": "open it on a Markdown file (a path, from home unless it starts with /, or a file:// URL); not while what is typed is unsaved"
+    }
+   ]
+  },
+  {
+   "title": "links",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "links open <URL>",
+     "desc": "a web link, as a click on one opens it (links.open)"
+    },
+    {
+     "call": "links other <URL>",
+     "desc": "the other way: the link window or the default browser"
+    }
+   ]
+  },
+  {
+   "title": "spreadsheet",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "spreadsheet toggle|open|close",
+     "desc": "the spreadsheet's window"
+    },
+    {
+     "call": "spreadsheet file <path>",
+     "desc": "open it on a CSV or TSV file, or an Excel file to look at (a path, from home unless it starts with /, or a file:// URL); not while there are unsaved changes"
+    }
+   ]
+  },
+  {
+   "title": "maps",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "maps toggle|open|close",
+     "desc": "the maps' window"
+    }
+   ]
+  },
+  {
+   "title": "mimic",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "mimic toggle|open|close",
+     "desc": "the mimic panel: every workspace at once"
+    }
+   ]
+  },
+  {
+   "title": "instruments",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "instruments qrread",
+     "desc": "pick a region of the screen and read the QR code in it, onto the clipboard"
+    },
+    {
+     "call": "instruments qrmake",
+     "desc": "a QR code of the text on the clipboard"
+    },
+    {
+     "call": "instruments ruler",
+     "desc": "the ruler, on or off"
+    },
+    {
+     "call": "instruments magnifier",
+     "desc": "the magnifier, on or off"
+    },
+    {
+     "call": "instruments archive",
+     "desc": "the archive window, open or shut"
+    },
+    {
+     "call": "instruments hash",
+     "desc": "the checksum window, open or shut"
+    },
+    {
+     "call": "instruments hashfile <path>",
+     "desc": "the checksum window, on that file. A path starts from / or ~, and a relative one from ~ (\"$PWD/x\" for here)"
+    },
+    {
+     "call": "instruments hashtext <text>",
+     "desc": "the same, on a text"
+    },
+    {
+     "call": "instruments sums",
+     "desc": "the sums worked out, a line each (\"sha256 <sum>\"), or why not"
+    },
+    {
+     "call": "instruments scratch",
+     "desc": "the scratch pad, open or shut"
+    },
+    {
+     "call": "instruments convert <op> <text>",
+     "desc": "b64enc, b64dec, urlenc, urldec, pretty or minify: the scratch pad's turns, on that text, printed"
+    },
+    {
+     "call": "instruments regex",
+     "desc": "the regex tester, open or shut"
+    },
+    {
+     "call": "instruments converter",
+     "desc": "the unit and time zone converter, open or shut"
+    },
+    {
+     "call": "instruments unitconvert <value> <from> <to>",
+     "desc": "a value from one unit to another, printed: unitconvert 3 mi km. The units by their short names (the converter lists them)"
+    },
+    {
+     "call": "instruments trim",
+     "desc": "TRIM VIDEO, the video trimmer, open or shut: cut and join videos"
+    },
+    {
+     "call": "instruments trimfile <path>",
+     "desc": "TRIM VIDEO, on that video. A path starts from / or ~, and a relative one from ~ (\"$PWD/x\" for here)"
+    },
+    {
+     "call": "instruments soundtrim",
+     "desc": "the sound trimmer, open or shut"
+    },
+    {
+     "call": "instruments soundtrimfile <path>",
+     "desc": "the sound trimmer, on that sound file (or a video's sound). A path starts from / or ~, and a relative one from ~ (\"$PWD/x\" for here)"
+    },
+    {
+     "call": "instruments close",
+     "desc": "put every instrument (the tool rack's later rows) away"
+    }
+   ]
+  },
+  {
+   "title": "alarm",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "alarm add <time> <days> <label>",
+     "desc": "a wake alarm at HH:MM, on days mon-fri, sat,sun, weekdays, weekends or daily (\"\" for every day; a word that is no days starts the label)"
+    },
+    {
+     "call": "alarm list|stop|snooze",
+     "desc": "the wake alarms; stop or snooze a ringing one"
+    },
+    {
+     "call": "alarm remove|enable|disable",
+     "desc": "<which> one of them, by its id or its HH:MM"
+    }
+   ]
+  },
+  {
+   "title": "session",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "session scramTest",
+     "desc": "the SCRAM sequence (trip alarm, doors) without powering off; the doors open again after about 1.5 s"
+    }
+   ]
+  },
+  {
+   "title": "vpn",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "vpn up <which>",
+     "desc": "bring up a VPN profile, by its uuid or its name (\"\" for the one picked last, else the one used last)"
+    },
+    {
+     "call": "vpn down",
+     "desc": "take the VPN that is up down"
+    },
+    {
+     "call": "vpn toggle",
+     "desc": "up or down"
+    },
+    {
+     "call": "vpn status",
+     "desc": "the VPN profiles: state, type, device, name"
+    }
+   ]
+  },
+  {
+   "title": "tablet",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "tablet status",
+     "desc": "tablet mode, the sensor's orientation, the rotation lock"
+    },
+    {
+     "call": "tablet lock|unlock",
+     "desc": "the rotation lock"
+    },
+    {
+     "call": "tablet rotate left|right|normal|0-3",
+     "desc": "turn the built-in screen by hand: a quarter turn left or right, back to normal, or to transform 0-3"
+    },
+    {
+     "call": "tablet mode on|off",
+     "desc": "pretend the hinge moved (for a machine with no switch to try it with)"
+    }
+   ]
+  },
+  {
+   "title": "touchtest",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "touchtest toggle|open|close",
+     "desc": "the touch test page: each finger, the daemon's gestures, the frame's touch zones and the keyboard's cue"
+    }
+   ]
+  },
+  {
+   "title": "touch",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "touch gesture <kind> <fingers> <direction>",
+     "desc": "a gesture was made (swipe 3 up, pinch 4 in, tap 1 -), for the touch test page: from a daemon that does not write touch.gestureFile, or to try the page. Nothing while the page is shut"
+    },
+    {
+     "call": "touch state",
+     "desc": "what the touch test page shows, as JSON"
+    }
+   ]
+  },
+  {
+   "title": "charge",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "charge status",
+     "desc": "the charge limit and what sets it"
+    },
+    {
+     "call": "charge conservation on|off",
+     "desc": "Lenovo's conservation mode"
+    },
+    {
+     "call": "charge limit <percent>",
+     "desc": "the battery's end threshold (20-100)"
+    }
+   ]
+  },
+  {
+   "title": "power",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "power status",
+     "desc": "always-on USB and turbo as last read (read again for the next call), and the auto saver"
+    },
+    {
+     "call": "power usb on|off",
+     "desc": "keep the always-on USB port powered while the machine sleeps or is off"
+    },
+    {
+     "call": "power turbo on|off",
+     "desc": "the processor's turbo boost"
+    },
+    {
+     "call": "power saver on|off",
+     "desc": "power saver on battery (battery.autoSaver)"
+    }
+   ]
+  },
+  {
+   "title": "alarms",
+   "group": "Alarms, messages and sounds",
+   "tab": 5,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "alarms list",
+     "desc": "every annunciator window and its state"
+    },
+    {
+     "call": "alarms ack",
+     "desc": "acknowledge what is flashing"
+    },
+    {
+     "call": "alarms reset",
+     "desc": "clear what has been acknowledged and is over"
+    },
+    {
+     "call": "alarms test",
+     "desc": "the lamp test"
+    },
+    {
+     "call": "alarms history <count>",
+     "desc": "the last turns of the windows (trips, ACK, clears, RESET), oldest first"
+    },
+    {
+     "call": "alarms trip <key> <legend> <text>",
+     "desc": "light a spare window for a script: key its own name, legend's two lines split at | (\"BACKUP|FAILED\"), text what it says"
+    },
+    {
+     "call": "alarms warn <key> <legend> <text>",
+     "desc": "the same, amber"
+    },
+    {
+     "call": "alarms clear <key>",
+     "desc": "the script's cause is gone"
+    }
+   ]
+  },
+  {
+   "title": "lamps",
+   "group": "Alarms, messages and sounds",
+   "tab": 5,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "lamps set <key> <icon> <level> <text>",
+     "desc": "light a lamp on the bar for a script; icon a Material Symbols name, level info, ok, warn or error"
+    },
+    {
+     "call": "lamps clear <key>",
+     "desc": "put it out"
+    },
+    {
+     "call": "lamps list",
+     "desc": "the lamps lit"
+    }
+   ]
+  },
+  {
+   "title": "toast",
+   "group": "Alarms, messages and sounds",
+   "tab": 5,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "toast post <title> <message> <icon> <level>",
+     "desc": "raise a toast; icon is a Material Symbols name, level one of info, ok, warn, error"
+    },
+    {
+     "call": "toast clear",
+     "desc": "put every toast away"
+    }
+   ]
+  },
+  {
+   "title": "sounds",
+   "group": "Alarms, messages and sounds",
+   "tab": 5,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "sounds recent",
+     "desc": "the last 30 sounds and when each was (keys and panel strokes left out); kept through a restart of the shell"
+    },
+    {
+     "call": "sounds last <count>",
+     "desc": "the same, as many as you ask for (up to 80)"
+    }
+   ]
+  },
+  {
+   "title": "log",
+   "group": "The log and the app processes",
+   "tab": 6,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "log path",
+     "desc": "where the log file is"
+    },
+    {
+     "call": "log tail <lines>",
+     "desc": "its last lines"
+    },
+    {
+     "call": "log mark <text>",
+     "desc": "write a line of your own into it"
+    },
+    {
+     "call": "log level <name>",
+     "desc": "how much is logged, such as debug or info"
+    }
+   ]
+  },
+  {
+   "title": "app-host",
+   "group": "The log and the app processes",
+   "tab": 6,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "app-host status",
+     "desc": "the apps that run as a process of their own, a line each: running or not, on show or hidden, and with unsaved work"
+    },
+    {
+     "call": "app-host stop <name>",
+     "desc": "end one (editor), but not with unsaved work; it is started again if its window is open"
+    },
+    {
+     "call": "app-host kill <name>",
+     "desc": "end one whatever it holds, or if it does not answer"
+    }
+   ]
+  }
+ ]
+}

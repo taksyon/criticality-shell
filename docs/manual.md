@@ -8159,6 +8159,18 @@ size. The zoom lasts until the shell restarts.
 Over an open launcher or panel the card goes first: a click outside it, or
 `panels dismiss`, puts only the card away, and the next one the rest.
 
+Tab turns the card to its second page, REMOTE OPERATIONS: every line
+that `crit-shell ipc call` takes, as `crit-shell help` lists them. Each
+target is a panel, tabbed in the colour of its group on that page, with
+each call as it is typed and what it does under it. The filter, the
+scrolling and the zoom work as on the keys, and Tab turns back.
+`crit-shell ipc call ipcref toggle` (or `open`, `close`) and the global
+shortcut `criticality:ipcref`, which has no key until you give it one,
+bring the card up on that page at once; on a card that is up on the keys
+they turn the page. Put away, the card is on its keys again. The list is
+`assets/ipc.json`, made from the shell's own source with the `crit-shell`
+page, so it is always the list of the build that is running.
+
 It reads `$XDG_RUNTIME_DIR/hypr-cheatsheet.json`, and re-reads it whenever
 it changes, so a Hyprland config that writes it on every reload keeps the
 card in step with your binds:
@@ -9052,6 +9064,7 @@ crit-shell ipc call panels dismiss      # put away what's out (the window switch
 crit-shell ipc call emoji symbols       # the picker, on the Unicode symbols
 crit-shell ipc call emoji nerd          # the picker, on the Nerd Fonts glyphs
 crit-shell ipc call cheatsheet toggle   # the keybind cheatsheet; or open, close
+crit-shell ipc call ipcref toggle       # the cheatsheet on its page of IPC calls; or open, close
 crit-shell ipc call switcher toggle     # the window switcher; or open, close, next, prev
 crit-shell ipc call settings toggle     # the settings window; or open, close, section <id>
 crit-shell ipc call network-window toggle    # network settings; or open, close
