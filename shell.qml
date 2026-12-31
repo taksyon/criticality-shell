@@ -60,6 +60,7 @@ import qs.modules.rig
 import qs.modules.shutter
 import qs.modules.sharepicker
 import qs.modules.switcher
+import qs.modules.touchtest
 import qs.modules.fuelmap
 
 ShellRoot {
@@ -107,6 +108,8 @@ ShellRoot {
         Osk.enabled;
         // what opens a link over IPC
         Links.inWindow;
+        // the touch test page hears a gesture said over IPC
+        TouchTest.open;
         // the polkit agent registers from the start (polkit.enabled)
         Polkit.enabled;
         // the idle timeouts (idle.enabled), the lamps scripts lit, the

@@ -2559,6 +2559,13 @@ Singleton {
                 // together, and an app that loses the second finger pans
                 // instead of zooming.
                 property bool clusterApps: false
+                // The file a gesture daemon writes each gesture to, for the
+                // touch test page (`ipc call touchtest open`): one line, written in place,
+                // `<n> <kind> <fingers> <direction>` with `n` counted up
+                // (`17 swipe 3 up`, `18 tap 1 -`). Read only while that page
+                // is open. `""` is `$XDG_RUNTIME_DIR/criticality-gestures`.
+                // `crit-shell ipc call touch gesture swipe 3 up` says one too.
+                property string gestureFile: ""
             }
 
             property JsonObject pointer: JsonObject {

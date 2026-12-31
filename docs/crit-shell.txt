@@ -720,6 +720,16 @@ COMMANDS
                                 normal, or to transform 0-3
     tablet mode on|off          pretend the hinge moved (for a machine
                                 with no switch to try it with)
+    touchtest toggle|open|close the touch test page: each finger, the
+                                daemon's gestures, the frame's touch
+                                zones and the keyboard's cue
+    touch gesture <kind> <fingers> <direction>
+                                a gesture was made (swipe 3 up, pinch 4
+                                in, tap 1 -), for the touch test page:
+                                from a daemon that does not write
+                                touch.gestureFile, or to try the page.
+                                Nothing while the page is shut
+    touch state                 what the touch test page shows, as JSON
     charge status               the charge limit and what sets it
     charge conservation on|off  Lenovo's conservation mode
     charge limit <percent>      the battery's end threshold (20-100)

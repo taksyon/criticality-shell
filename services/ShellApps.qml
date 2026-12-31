@@ -824,6 +824,26 @@ Singleton {
             command: "maps"
             commandIcon: "map"
             detail: "Site survey: maps, and the places you keep"
+        },
+        ShellApp {
+            key: "touchtest"
+            name: "TOUCH TEST"
+            icon: "touch_app"
+            words: "touchscreen touch fingers gesture daemon swipe pinch tap zones palm on-screen keyboard osk test"
+            about: "What each touch and gesture on the screen registered"
+            lamp: Colours.cyan
+            holder: TouchTest
+            flag: "open"
+            window: "qs.modules.touchtest.TouchTestWindow"
+            title: "Touch test"
+            // (a page to try things on: what it lists is of the moment)
+            comesBack: false
+            // the touch test page: each finger, the daemon's gestures, the
+            // frame's touch zones and the keyboard's cue
+            ipc: "touchtest"
+            command: "touch"
+            commandIcon: "touch_app"
+            detail: "Touch test: what each touch and gesture registered"
         }
     ]
 

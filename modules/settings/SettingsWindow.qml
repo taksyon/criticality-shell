@@ -1234,7 +1234,7 @@ AppWindow {
 
                                     Column {
                                         width: group.availableWidth
-                                        spacing: Tokens.t(6)
+                                        spacing: Tokens.t(10)
 
                                         Flow {
                                             id: flow
@@ -1278,6 +1278,15 @@ AppWindow {
                                             font.pixelSize: Tokens.font.small
                                             wrapMode: Text.Wrap
                                             lineHeight: 1.15
+                                        }
+                                        // a group that goes with an app has the key that
+                                        // opens it (`tool` in Schema.qml)
+                                        SetButton {
+                                            objectName: group.modelData.tool ? "groupTool-" + group.modelData.tool.key : ""
+                                            visible: !!group.modelData.tool
+                                            text: group.modelData.tool?.label ?? ""
+                                            tip: group.modelData.tool?.tip ?? ""
+                                            onClicked: ShellApps.find(group.modelData.tool.key)?.open()
                                         }
                                     }
                                 }

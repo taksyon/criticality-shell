@@ -145,6 +145,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `Time.qml`: The clock: `now`, to the minute, its hours, minutes and seconds as the bar shows them (bar.clock.twentyFourHour), and durations as text
 - `Toasts.qml`: Toasts: short status messages, plates that come up out of the bottom frame edge beside the bar and go back down in a few seconds
 - `Touchpad.qml`: When a finger leaves the touchpad
+- `TouchTest.qml`: The touch test page's state (modules/touchtest): what the gesture daemon last reported, what the frame's touch zones made of a finger, and whether ...
 - `Units.qml`: The systemd units, for the units window (modules/units): every unit the system's manager and the user's own know of, the one picked, its status and ...
 - `Updates.qml`: Update status, for a NixOS system built from a flake: how old the flake's inputs are, and whether the system is behind its own source
 - `Vault.qml`: The password manager the launcher's :pass looks in: rbw (Bitwarden), pass, gopass or op (1Password's CLI), as launcher.passwords says, else the first ...
@@ -761,6 +762,11 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `TrimRail.qml`: The clips of TRIM VIDEO's edit (TrimDeck.qml), end to end in the order they come out, each as wide as the time it takes there
 - `TrimWindow.qml`: TRIM VIDEO, the video trimmer: videos cut, joined and saved smaller
 
+### modules/touchtest
+
+- `TouchTestPane.qml`: TOUCH TEST: what a touchscreen's touches come to, for trying the panel, the gesture daemon and the on-screen keyboard without guessing
+- `TouchTestWindow.qml`: The touch test page in a window of its own (TouchTestPane.qml is what it shows): each finger on the screen, the gesture daemon's last gestures, the ...
+
 ### modules/units
 
 - `UnitsPane.qml`: THE UNITS: systemd's units, the system's and the user's own (services/Units), so a SAFETY SYSTEM FAULT can be seen to from where it is named
@@ -1202,6 +1208,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_text_cursor.py`: The pointer over a text box is the text cursor (an I-beam), all over the box and not only on the line of text in it (components/TextReach.qml), and a ...
 - `check_text_slides.py`: What has text on it and comes out of a key or a panel slides out: the text travels with the edge that opens, and is never uncovered by a clip that ...
 - `check_toast_ack.py`: The ACK key on an annunciator window's toast: it acknowledges that window alone, with the board's bookkeeping, and sends the toast away; it goes when ...
+- `check_touchtest.py`: The touch test page (modules/touchtest, services/TouchTest.qml): its window, the gesture daemon's gestures read from touch.gestureFile and said over ...
 - `check_units.py`: The units window's keys go with the pointer: over the list they are the list's, lit along its edge, and the arrows step from the unit picked; over ...
 - `check_unseen_ticks.py`: What the services do while nobody looks: the shared ambient tick stops with the bar hidden, the screens off or no reader; the radiation monitor steps ...
 - `check_untrusted_text.py`: Text the shell did not write (a model's reply, a Markdown file, a notification's body, a language server's hover) is never taken as HTML and never ...
@@ -1270,7 +1277,7 @@ function. Where each target is handled:
 - `services/Scroll.qml`: scroll
 - `services/Session.qml`: session
 - `services/SharePicker.qml`: sharePicker
-- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, journal, maps, network-window, plant-room
+- `services/ShellApps.qml`: alarm-history, bluetooth-window, cheatsheet, grapher, hardware, journal, maps, network-window, plant-room, touchtest
 - `services/ShellState.qml`: apps, assistant, assistant-window, bar, bay, brightness, calc, calendar, controls, dashboard, emoji, launcher, osd, panels, settings, switcher, terminal, tools
 - `services/ShiftLog.qml`: shiftlog
 - `services/Sounds.qml`: sounds
@@ -1279,6 +1286,7 @@ function. Where each target is handled:
 - `services/Sysmon.qml`: sysmon
 - `services/Tablet.qml`: tablet
 - `services/Toasts.qml`: toast
+- `services/TouchTest.qml`: touch
 - `services/Units.qml`: units
 - `services/Updates.qml`: updates
 - `services/WakeAlarms.qml`: alarm

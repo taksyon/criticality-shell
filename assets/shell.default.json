@@ -619,7 +619,8 @@
         "holdTime": 500,
         "clusterDistance": 10,
         "clusterTime": 150,
-        "clusterApps": false
+        "clusterApps": false,
+        "gestureFile": ""
     },
     "pointer": {
         "setSpeed": false,

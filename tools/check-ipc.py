@@ -109,7 +109,7 @@ GROUPS = [
                  "scroll"]),
     ("Screens and power", ["displays", "units", "calendar", "storage", "hardware", "ports", "sysmon", "pdf", "gitconsole", "journal", "processes", "netmon", "perimeter",
                            "shiftlog", "files", "editor", "diff", "reader", "links", "spreadsheet", "maps", "mimic", "instruments", "alarm", "session", "vpn",
-                           "tablet", "charge", "power"]),
+                           "tablet", "touchtest", "touch", "charge", "power"]),
     ("Alarms, messages and sounds", ["alarms", "lamps", "toast", "sounds"]),
     ("The log and the app processes", ["log", "app-host"]),
 ]

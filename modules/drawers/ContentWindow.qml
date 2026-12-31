@@ -2259,6 +2259,60 @@ PanelWindow {
     // dashboard and the launcher away.
     readonly property real touchDepth: thickness + Tokens.s(10)
 
+    // A zone shown and heard by the touch test page (services/TouchTest),
+    // inside the TouchSwipe it marks: its outline and its name while that
+    // page is up, and what the zone made of each touch. Nothing of it is
+    // drawn, and nothing listens, while the page is shut.
+    component ZoneMark: Item {
+        id: mark
+
+        required property string name
+        readonly property Item zone: parent
+
+        objectName: "zoneMark-" + name
+        anchors.fill: parent
+        visible: TouchTest.watching && width > 0 && height > 0
+
+        Rectangle {
+            anchors.fill: parent
+            color: Colours.alpha(Colours.cyan, mark.zone.touching ? 0.45 : 0.14)
+            border.width: 1
+            border.color: Colours.cyan
+        }
+        Txt {
+            // along a zone down a side; at the near end of one lying
+            // along an edge, clear of what a bar's pocket holds in its
+            // middle
+            readonly property bool upright: mark.height > mark.width * 1.5
+
+            x: upright ? (mark.width - width) / 2 : Math.min(Tokens.s(8), (mark.width - width) / 2)
+            y: (mark.height - height) / 2
+            rotation: upright ? -90 : 0
+            visible: Math.max(mark.width, mark.height) >= implicitWidth + Tokens.s(8)
+            text: mark.name
+            label: true
+            color: Colours.bright
+            font.pixelSize: Tokens.font.tiny
+        }
+        Connections {
+            target: mark.zone
+            enabled: TouchTest.watching
+
+            function onSwiped(): void {
+                TouchTest.zoneEvent(mark.name, "stroke");
+            }
+            function onTapped(): void {
+                TouchTest.zoneEvent(mark.name, "tap");
+            }
+            function onTouchingChanged(): void {
+                TouchTest.zoneHeld(mark.name, mark.zone.touching);
+                // (lifted, and palm rejection had it for a grip or a hand)
+                if (!mark.zone.touching && mark.zone.rejected)
+                    TouchTest.zoneEvent(mark.name, "hand");
+            }
+        }
+    }
+
     // the dashboard: on the top edge above it, or the top bar's pocket
     TouchSwipe {
         id: dashZone
@@ -2276,6 +2330,10 @@ PanelWindow {
             popouts.close();
             launcher.close();
             dash.open(-1, true);
+        }
+
+        ZoneMark {
+            name: "dashboard"
         }
     }
     TouchSwipe {
@@ -2313,6 +2371,10 @@ PanelWindow {
             tools.close();
             launcher.open();
         }
+
+        ZoneMark {
+            name: "launcher"
+        }
     }
     TouchSwipe {
         x: launcher.x + launcher.hitbox.x
@@ -2336,6 +2398,8 @@ PanelWindow {
         property bool fromTop: false
         property bool atRight: true
         property bool on: true
+        // what the touch test page calls it
+        property string name: ""
         readonly property alias along: alongLeg
         readonly property alias side: sideLeg
 
@@ -2353,6 +2417,10 @@ PanelWindow {
             direction: "any"
             onSwiped: zone.touched()
             onTapped: zone.touched()
+
+            ZoneMark {
+                name: zone.name
+            }
         }
         TouchSwipe {
             id: sideLeg
@@ -2364,11 +2432,16 @@ PanelWindow {
             direction: "any"
             onSwiped: zone.touched()
             onTapped: zone.touched()
+
+            ZoneMark {
+                name: zone.name
+            }
         }
     }
     CornerZone {
         id: controlsZone
 
+        name: "controls"
         fromTop: controls.fromTop
         atRight: controls.atRight
         on: Config.controls.enabled && win.frameShown && !win.fullscreen
@@ -2382,6 +2455,7 @@ PanelWindow {
     CornerZone {
         id: appsZone
 
+        name: "rack"
         fromTop: apps.fromTop
         atRight: apps.atRight
         on: Config.apps.enabled && win.frameShown && !win.fullscreen
@@ -2430,6 +2504,10 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!log.isOpen)
             ShellState.logRequested(false)
+
+        ZoneMark {
+            name: "log"
+        }
     }
     TouchSwipe {
         x: logHitbox.x
@@ -2450,6 +2528,10 @@ PanelWindow {
         direction: calc.atTop ? "down" : win.barRight ? "right" : "left"
         onSwiped: if (!calc.isOpen)
             ShellState.calcRequested(false)
+
+        ZoneMark {
+            name: "calculator"
+        }
     }
     TouchSwipe {
         x: calcHitbox.x
@@ -2470,6 +2552,10 @@ PanelWindow {
         direction: chrono.atTop ? "down" : win.barRight ? "right" : "left"
         onSwiped: if (!chrono.isOpen)
             ShellState.chronoRequested(false, "")
+
+        ZoneMark {
+            name: "timer"
+        }
     }
     TouchSwipe {
         x: chronoHitbox.x
@@ -2490,6 +2576,10 @@ PanelWindow {
         direction: checklist.atTop ? "down" : win.barRight ? "right" : "left"
         onSwiped: if (!checklist.isOpen)
             ShellState.checklistRequested(false)
+
+        ZoneMark {
+            name: "checklist"
+        }
     }
     TouchSwipe {
         x: checklistHitbox.x
@@ -2510,6 +2600,10 @@ PanelWindow {
         direction: win.barRight ? "right" : "left"
         onSwiped: if (!assistant.isOpen)
             ShellState.assistantRequested(false, Assistant.wanted)
+
+        ZoneMark {
+            name: "assistant"
+        }
     }
 
     // While the bar is carried nothing it passes over opens: this lies

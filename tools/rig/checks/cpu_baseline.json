@@ -49,6 +49,7 @@
     "window_spreadsheet": 2,
     "window_maps": 2,
     "window_trim": 2,
+    "window_touchtest": 2,
     "window_resized": 13,
     "assistant_scrolling": 15,
     "assistant_streaming": 15,

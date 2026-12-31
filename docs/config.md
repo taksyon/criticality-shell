@@ -754,6 +754,7 @@ touch, as before. See [Palm rejection](manual.md#palm-rejection).
 | `clusterDistance` | `10` | Two touches landing closer together than this, mm, within `clusterTime` of each other are parts of one palm: the gesture daemon leaves both out until they spread apart (fingertips bunched for a pinch out can land that close; a palm's parts move together or not at all). |
 | `clusterTime` | `150` | That time, ms. On a touch zone, two fingers at once, or a second landing within this of the first, are a hand: neither opens anything, and nothing does until all have lifted. |
 | `clusterApps` | `false` | Hold back from the apps, too, a touch landing that close to another so soon (only the later one: the first has already gone to the app). Off, as a pinch can begin with the fingers together, and an app that loses the second finger pans instead of zooming. |
+| `gestureFile` | `""` | The file a gesture daemon writes each gesture to, for the touch test page (`ipc call touchtest open`): one line, written in place, `<n> <kind> <fingers> <direction>` with `n` counted up (`17 swipe 3 up`, `18 tap 1 -`). Read only while that page is open. `""` is `$XDG_RUNTIME_DIR/criticality-gestures`. `crit-shell ipc call touch gesture swipe 3 up` says one too. |
 
 <!-- /keys -->
 

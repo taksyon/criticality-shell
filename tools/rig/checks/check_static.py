@@ -303,6 +303,7 @@ ONE_PART = {
     "modules/tools/ScratchWindow.qml": "one editor; the result is read only",
     "modules/tools/SoundTrimWindow.qml": "the deck has every key",
     "modules/tools/TrimWindow.qml": "the deck has every key",
+    "modules/touchtest/TouchTestWindow.qml": "nothing to type in or walk: a pad for the fingers, and readings",
 }
 
 

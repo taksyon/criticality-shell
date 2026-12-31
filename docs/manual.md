@@ -2156,6 +2156,57 @@ hears it end. And a drag and drop in progress (a file dragged with the
 pen) still ends where the pen is when a held-back touch lifts: Hyprland's
 drag code listens to every touch, held back or not.
 
+### Touch test
+
+A page for trying a touchscreen: what each touch and gesture came to.
+Open it with the key under the touch settings (Settings, SCREENS, TABLET,
+**Open the touch test**), the launcher's `:touch`, its key on the
+apparatus rack, or
+
+```bash
+crit-shell ipc call touchtest toggle    # or open, close
+```
+
+- **The pad**, on the left. Every finger the shell is given while it is
+  on the pad is a cross with its number and its place, and the header
+  counts them; lifted, it says how many the touch had at the most. A
+  mouse shows nothing there. (Three fingers and more are also the gesture
+  daemon's, through Hyprland; a hand that palm rejection holds back never
+  reaches the pad.)
+- **Gestures (the daemon).** The last ten gestures a gesture daemon
+  reported: its kind, how many fingers, which way, and when. The daemon
+  tells Hyprland of a gesture, not the shell, so for this page it also
+  writes each one to `$XDG_RUNTIME_DIR/criticality-gestures`
+  (`touch.gestureFile`), in place, as one line `<n> <kind> <fingers>
+  <direction>` with `n` counted up, so the same gesture made twice is
+  read as two: `17 swipe 3 up`, `18 tap 1 -`. The line that stood there
+  as the page opened is listed as made BEFORE. One can be said by hand
+  too, and is listed with IPC beside its time:
+
+  ```bash
+  crit-shell ipc call touch gesture swipe 3 up
+  crit-shell ipc call touch state         # what the page lists, as JSON
+  ```
+- **Edge zones (the frame).** While the page is up the frame's touch
+  zones are lit on every screen, each with its name: the dashboard's and
+  the launcher's on their edges, the control panel's and the rack's
+  corners, and the strips at the slots of the tool edge. A tap on one, a
+  stroke out of it, or a hand that palm rejection turned down (`hand`) is
+  listed with the zone's name and the time, and the header says which
+  zone a finger is resting on. The zones still do what they do: a tap on
+  the launcher's brings the launcher.
+- **Keyboard cue.** What the [on-screen keyboard](#on-screen-keyboard)
+  goes by: what was used last (`touch` or `keys`), whether a text field
+  has focus, whether the keyboard is up, when the screen was last tapped
+  and the field last spoke, and whether the daemon has been seen to say
+  every tap.
+
+**Clear** forgets what is listed. Nothing here costs anything while the
+page is shut: the daemon's file is not watched, the zones draw and say
+nothing, a gesture said over IPC is dropped, and no clock runs while it
+is open either (it lists what happened, with the time it happened). It
+does not come back after a restart of the shell.
+
 ### Pointer speed
 
 Settings, SCREENS, POINTER. Turn on **Set the pointer speed** and the
@@ -8746,6 +8797,7 @@ crit-shell ipc call lamps set <key> <icon> <level> <text>   # a lamp on the bar 
 crit-shell ipc call idle status         # the idle timeouts; or test (the count without the lock), cancel
 crit-shell ipc call displays toggle     # the displays window; or open, close, list, set <output> <field> <value>, keep, revert, reset
 crit-shell ipc call tablet status       # tablet mode and rotation; or lock, unlock, mode on|off, rotate left|right|normal
+crit-shell ipc call touchtest toggle    # the touch test page; or open, close
 crit-shell ipc call charge status       # the charge limit; or conservation on|off, limit <percent>
 crit-shell ipc call toast post <title> <message> <icon> <level>   # a toast; or clear
 crit-shell ipc call sounds recent      # the last 30 sounds and when (keys and strokes left out); `sounds last 80` for more

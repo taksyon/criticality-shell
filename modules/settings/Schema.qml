@@ -1606,6 +1606,18 @@ QtObject {
                                 sp("touch.clusterTime", "Cluster time", "How close in time those landings are. The shell's edge zones also take any two fingers on one zone, or a second landing on it this soon after the first, for a hand.", 0, 2000, 10, "ms"),
                                 ck("touch.clusterApps", "Cluster rule for the apps", "Hold back from the apps a touch landing that close to another, too. Off by default: a pinch can start with the fingers together, and losing the second finger turns a zoom into a pan.")
                             ]
+                        },
+                        {
+                            title: "Touch test",
+                            // (a key under the fields: it opens that app)
+                            tool: {
+                                key: "touchtest",
+                                label: "Open the touch test",
+                                tip: "A page that shows each finger on the screen, the gesture daemon's last gestures, the frame's touch zones and the on-screen keyboard's cue"
+                            },
+                            fields: [
+                                tx("touch.gestureFile", "Gesture file", "A file a touchscreen gesture daemon writes each gesture to, for the touch test page: one line, \"<n> <kind> <fingers> <direction>\", n counted up. Read only while that page is open. Empty: $XDG_RUNTIME_DIR/criticality-gestures.", "$XDG_RUNTIME_DIR/criticality-gestures")
+                            ]
                         }
                     ]
                 },
