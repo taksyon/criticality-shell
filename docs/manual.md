@@ -6356,6 +6356,34 @@ Some servers get more than their command, whichever command runs them:
   (.NET 11 for 0.30), so an older SDK alone there keeps it from starting.
 - **deno** is switched on for every JavaScript and TypeScript file, with
   or without a `deno.json`.
+- **pylsp** is told which Python the project's is, since it looks names up
+  in the one it runs in itself, which has the standard library and none of
+  what the project installed: the virtual environment in the project folder
+  (`.venv`, `venv`, `env` or `.env`, with a `pyvenv.cfg`), else the
+  `python3` on `PATH`. The strip says which. One made after the server
+  started is seen when it starts afresh. An environment kept elsewhere
+  (poetry's and pipenv's by default) is not found: keep it in the project
+  (`poetry config virtualenvs.in-project true`), or run the server inside
+  it: `"python": "poetry run pylsp"` in `editor.servers`.
+
+**Imported libraries.** A name from a library has a card, a definition to
+go to and completions when the language's server can find the library,
+which is a matter of how the project is set up, not of the editor:
+
+| | A library's names are known when |
+|---|---|
+| Rust | the file is in a Cargo project (a `Cargo.toml` above it) whose crates are fetched (`cargo fetch`, or one build). rust-analyzer reads them all when it starts: seconds for a small project, minutes for a large one, and the card says what it waits for meanwhile |
+| Python | the library is in the project's virtual environment, or installed for the `python3` on `PATH` (see pylsp above). The standard library always |
+| Go | the file is in a module (`go.mod`) and the module's dependencies are downloaded (`go mod download`). The standard library always |
+| JavaScript, TypeScript | the package is in the project's `node_modules` and named in its `package.json`, or imported as deno does (`npm:`, `jsr:`, a URL, once cached). Node's own modules (`node:fs`) always |
+| C, C++ | clangd knows the project's flags (see clangd above). The standard headers always |
+| QML | the module is among those the shell itself imports from, or the project's own `qs.` folders (see qmlls above) |
+| Lua | the library's folder is named in the project's `.luarc.json` (`workspace.library`). Lua's own (`string`, `table`) always |
+| Nix | never in full: nil does not evaluate nixpkgs, so `lib.mkIf` gets a guessed type and no documentation. The builtins (`builtins.map`) are documented. Another server can be set (`"nix": "nixd"` in `editor.servers`) |
+| Shell | a function of a file brought in with `source` has its comment; a command has its man page |
+
+In every case the folder must be trusted first (below): until it is, no
+server runs there, and only the shell's own words for keywords show.
 
 **LANGUAGE SERVER HELD.** A server or a formatter runs the code of the
 folder it works in, not just its text: rust-analyzer runs cargo, and so

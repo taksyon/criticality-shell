@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# tools/rig/checks/hover/pylsp
+"""A stand-in for pylsp by its own name, for check_editor_hover.py: the
+editor sets a server up by the name of its program (plugin/src/
+serversetup.h), and this one writes down what it was set up with.
+
+    pylsp LOG
+
+LOG gets initialize's initializationOptions, as JSON; a hover is answered
+with the Python it was told to look names up in.
+"""
+
+import json
+import sys
+
+inp, out = sys.stdin.buffer, sys.stdout.buffer
+told = None
+
+
+def send(msg):
+    body = json.dumps(dict({"jsonrpc": "2.0"}, **msg)).encode()
+    out.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+    out.flush()
+
+
+while True:
+    length = None
+    while True:
+        line = inp.readline()
+        if not line:
+            sys.exit(0)
+        if not line.strip():
+            break
+        if line.lower().startswith(b"content-length:"):
+            length = int(line.split(b":")[1])
+    msg = json.loads(inp.read(length))
+    method = msg.get("method")
+    if method == "initialize":
+        told = msg["params"].get("initializationOptions")
+        with open(sys.argv[1], "w") as f:
+            json.dump(told, f)
+        send({"id": msg["id"], "result": {"capabilities": {"textDocumentSync": 1, "hoverProvider": True}, "serverInfo": {"name": "pylsp"}}})
+    elif method == "textDocument/hover":
+        env = (((told or {}).get("pylsp") or {}).get("plugins") or {}).get("jedi", {}).get("environment")
+        send({"id": msg["id"], "result": {"contents": {"kind": "plaintext", "value": "names looked up in %s" % env}}})
+    elif method == "shutdown":
+        send({"id": msg["id"], "result": None})
+    elif method == "exit":
+        sys.exit(0)
+    elif "id" in msg and method:
+        send({"id": msg["id"], "result": None})

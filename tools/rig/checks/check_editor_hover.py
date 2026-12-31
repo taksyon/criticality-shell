@@ -6,7 +6,9 @@ server it is, and from the shell's own docs (assets/docs, python's own)
 where the server says nothing or there is none: keywords, None and nullptr,
 JavaScript and Qt's types in QML. The server is asked when it can answer;
 the pointer can go onto the card, which scrolls; Ctrl+I and Vim's K bring it
-at the cursor; the server that is missing is named once. A word in a card's
+at the cursor; the server that is missing is named once. pylsp is told
+which Python the project's is, so that the libraries in its virtual
+environment have cards too. A word in a card's
 code has a card of its own over it, and so on (hover/nested.py)."""
 
 import json
@@ -136,6 +138,100 @@ def check_hover_python(rig):
         # (a signature with no words: python's own go under it)
         _tells(_word(rig, "python", "join"), "join(path", "Join two or more pathname components")
         assert "span" in _word(rig, "python", "len")["html"][0], "the signature has no colours"
+    finally:
+        _close(rig, "python")
+
+
+LIBRARY = '''"""A library in the project's virtual environment."""
+
+
+def scram(rods: int, fast: bool = True) -> str:
+    """Drive every control rod in at once."""
+    return "SCRAM %d" % rods
+'''
+USES = "import json\n\nfrom reactorlib import scram\n\nprint(json.dumps(scram(3)))\n"
+
+
+def _python_project(rig, name, venv):
+    """A Python project that uses a library, which is in its virtual
+    environment (`venv`: the folder's name) or nowhere: its folder and file."""
+    folder = os.path.join(rig.home, "hover", name)
+    os.makedirs(os.path.join(folder, ".git"), exist_ok=True)
+    if venv:
+        lib = os.path.join(folder, venv, "lib", "python%d.%d" % sys.version_info[:2], "site-packages", "reactorlib")
+        os.makedirs(lib, exist_ok=True)
+        os.makedirs(os.path.join(folder, venv, "bin"), exist_ok=True)
+        with open(os.path.join(folder, venv, "pyvenv.cfg"), "w") as f:
+            f.write("home = %s\ninclude-system-site-packages = false\nversion = %d.%d.%d\n" % ((os.path.dirname(sys.executable),) + sys.version_info[:3]))
+        if not os.path.exists(os.path.join(folder, venv, "bin", "python")):
+            os.symlink(sys.executable, os.path.join(folder, venv, "bin", "python"))
+        with open(os.path.join(lib, "__init__.py"), "w") as f:
+            f.write(LIBRARY)
+    path = os.path.join(folder, "main.py")
+    with open(path, "w") as f:
+        f.write(USES)
+    return folder, path
+
+
+def _python_with(rig, command, folder, path):
+    rig.write_config({"editor": {"lsp": True, "servers": {"python": command}, "formatters": {"python": ""}}})
+    rig.wait_probe("Config.editor.servers.python ?? null", command, 10)
+    assert rig.probe("EditorTrust.trust(%s)" % _js(folder)) is True
+    rig.ipc("editor", "open", path)
+    rig.wait_probe("(%s?.doc.path ?? '') === %s && Procedures.windowOpen" % (BUF, _js(path)), True, 15)
+    _connected(rig)
+
+
+def check_pylsp_is_told_the_projects_python(rig):
+    """pylsp looks names up in the Python it runs in, which has none of
+    what a project installed: it is named the project's virtual environment
+    (pylsp.plugins.jedi.environment), and with none in the project folder
+    the python3 on PATH (plugin/src/serversetup.h). A stand-in by pylsp's
+    name writes down what it was told."""
+    stand_in = os.path.join(HERE, "hover", "pylsp")
+    try:
+        for name, venv in (("venv-dot", ".venv"), ("venv-plain", "venv"), ("venv-none", "")):
+            folder, path = _python_project(rig, name, venv)
+            log = os.path.join(rig.dir, "pylsp-%s.json" % name)
+            _python_with(rig, "%s %s" % (stand_in, log), folder, path)
+            with open(log) as f:
+                told = json.load(f)
+            env = (((told or {}).get("pylsp") or {}).get("plugins") or {}).get("jedi", {}).get("environment")
+            if venv:
+                assert env == os.path.join(folder, venv), "pylsp was not told of %s: %r" % (venv, told)
+            else:
+                assert env and os.path.basename(env) == "python3" and os.path.isabs(env), "pylsp was not told of the python3 on PATH: %r" % (told,)
+            card = _ask(rig, USES.index("scram(3)") + 1)
+            assert env in " ".join(card["prose"] + card["code"]), card
+            rig.probe("%s.closeHover()" % PANE)
+            rig.probe("%s.closeBuffer(0, true)" % PANE)
+        # (a folder that only looks like one is not taken for one)
+        folder, path = _python_project(rig, "venv-not", "")
+        os.makedirs(os.path.join(folder, ".venv", "bin"))
+        log = os.path.join(rig.dir, "pylsp-not.json")
+        _python_with(rig, "%s %s" % (stand_in, log), folder, path)
+        with open(log) as f:
+            assert ".venv" not in json.dumps(json.load(f)), "a folder with no pyvenv.cfg was taken for an environment"
+    finally:
+        _close(rig, "python")
+
+
+def check_a_library_of_the_virtual_environment_has_a_card(rig):
+    """The real pylsp, where it is installed: a name imported from a
+    library in the project's virtual environment has a card with its
+    signature and its words, as one of the standard library has."""
+    import shutil
+    from rig import Skip
+    if not shutil.which("pylsp"):
+        raise Skip("no pylsp here")
+    folder, path = _python_project(rig, "venv-real", ".venv")
+    try:
+        _python_with(rig, "pylsp", folder, path)
+        _tells(_ask(rig, USES.index("dumps") + 1, keyed=False), "dumps(obj", "Serialize")
+        _tells(_ask(rig, USES.index("scram(3)") + 1, keyed=False), "scram(rods: int, fast: bool=True) -> str", "Drive every control rod in at once.")
+        _tells(_ask(rig, USES.index("scram") + 1, keyed=False), "scram(rods: int", "Drive every control rod")
+        module = _ask(rig, USES.index("reactorlib") + 1, keyed=False)
+        assert "A library in the project's virtual environment." in " ".join(module["prose"]), module
     finally:
         _close(rig, "python")
 

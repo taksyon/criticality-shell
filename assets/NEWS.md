@@ -24,6 +24,18 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 editor-python-libraries: Hover cards for the libraries in a Python project's virtualenv
+
+Python's language server only knew the standard library: it is now told
+which Python is the project's (the virtual environment in the project
+folder, else the python3 you run), so names from installed libraries have
+hover cards, definitions and completions. The manual lists, per language,
+what a library needs for its names to be known.
+
+- Open a Python file in a project with a .venv and rest the pointer on a name imported from a library installed in it.
+- In a Rust project, rest the pointer on a type from a crate once rust-analyzer has finished reading the project.
+- Read "Imported libraries" in the manual's editor section for the other languages.
+
 ## 2026-12-31 editor-tree-pick: The file tree's folder icon picks the project folder
 
 The folder icon at the head of the editor's file tree is a key now: a click

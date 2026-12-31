@@ -40,6 +40,14 @@
 // $XDG_CACHE_HOME/criticality/qmlls and put first. --no-cmake-calls keeps
 // it from running a project's build behind the user's back.
 //
+// pylsp. It looks names up (jedi) in the Python it runs in itself: the
+// standard library, and nothing the project installed (on Nix its Python
+// is one of its own in the store, never the user's). It is named the
+// project's Python (pylsp.plugins.jedi.environment): the virtual
+// environment in the project folder (.venv, venv, env or .env, with a
+// pyvenv.cfg), else the python3 on PATH. Not when the shell itself runs
+// inside an environment (VIRTUAL_ENV, CONDA_PREFIX): jedi takes that one.
+//
 // deno. Its server does nothing in a folder without a deno.json until the
 // client's settings say `enable`: `settings` answers its
 // workspace/configuration.

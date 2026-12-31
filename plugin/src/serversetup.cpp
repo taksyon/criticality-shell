@@ -1,6 +1,7 @@
 // plugin/src/serversetup.cpp
 // SPDX-License-Identifier: GPL-3.0-only
 #include "serversetup.h"
+#include "childprocess.h"
 #include "plainfile.h"
 
 #include <QCryptographicHash>
@@ -176,6 +177,40 @@ void jdtlsSetup(const QStringList &argv, const QString &root, ServerSetup &out)
     const QString hash =
         QString::fromLatin1(QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
     out.arguments << QStringLiteral("-data") << cache + QStringLiteral("/criticality/jdtls/") + hash;
+}
+
+// pylsp looks names up (jedi) in the Python it runs in itself, which knows
+// the standard library and not what the project installed: it is told
+// which Python the project's is
+void pylspSetup(const QString &root, ServerSetup &out)
+{
+    // (started from inside an environment: jedi finds that one by itself)
+    if (!qEnvironmentVariableIsEmpty("VIRTUAL_ENV") || !qEnvironmentVariableIsEmpty("CONDA_PREFIX"))
+        return;
+    QString python;
+    const QDir dir(root);
+    for (const char *name : {".venv", "venv", "env", ".env"}) {
+        const QString at = dir.filePath(QLatin1String(name));
+        if (QFileInfo(at + QStringLiteral("/pyvenv.cfg")).isFile()) {
+            python = at;
+            out.detail = QLatin1String(name);
+            break;
+        }
+    }
+    // none of its own: the Python the user runs, with what is installed
+    // for it (pylsp's own may be another: on Nix it always is)
+    if (python.isEmpty()) {
+        python = findProgram(QStringLiteral("python3"));
+        if (!python.isEmpty())
+            out.detail = QStringLiteral("python3 on PATH");
+    }
+    if (python.isEmpty())
+        return;
+    const QJsonObject jedi{{QStringLiteral("environment"), python}};
+    const QJsonObject plugins{{QStringLiteral("jedi"), jedi}};
+    const QJsonObject pylsp{{QStringLiteral("plugins"), plugins}};
+    out.options = QJsonObject{{QStringLiteral("pylsp"), pylsp}};
+    out.settings.insert(QStringLiteral("pylsp"), pylsp);
 }
 
 void csharpSetup(const QString &root, ServerSetup &out)
@@ -355,6 +390,8 @@ ServerSetup serverSetup(const QStringList &argv, const QString &root)
         jdtlsSetup(argv, root, out);
     else if (program == QLatin1String("csharp-ls"))
         csharpSetup(root, out);
+    else if (program == QLatin1String("pylsp"))
+        pylspSetup(root, out);
     return out;
 }
 

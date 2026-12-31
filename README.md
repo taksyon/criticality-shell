@@ -309,7 +309,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#file-picker))
 - **Procedures**: a text editor with your language servers (started only in
   a folder you have trusted), a card with the docs of the word under the
-  pointer or the cursor (functions, types, constants and the keywords of
+  pointer or the cursor (functions, types, constants, the names of the
+  libraries a project imports, a Python virtualenv's too, and the keywords of
   a dozen languages, QML and its JavaScript included, with or without a
   server) and cards over it for the words in its own code, a Markdown
   file laid out in place of its text or beside it, pictures shown in tabs of
