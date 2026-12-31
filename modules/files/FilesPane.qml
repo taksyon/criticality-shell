@@ -25,8 +25,8 @@ import qs.modules.settings
 // Alt+Up to go up, Alt+Left/Right back and forward, Space to pick, Shift
 // with the arrows for a range, Ctrl+A all, Ctrl+I the others, Ctrl+C/X/V,
 // Ctrl+Shift+C the path, F2 rename, Ctrl+N a new file, Ctrl+Shift+N a new
-// folder, Delete for good (asked first, DeletePrompt.qml), Shift+Delete to
-// the trash, Ctrl+Z undo,
+// folder, Delete to the trash, Shift+Delete for good (asked first,
+// DeletePrompt.qml), Ctrl+Z undo,
 // Ctrl+H hidden files, Ctrl+G grid, Ctrl+L the path, Ctrl+F or just typing
 // to search, Ctrl+Shift+F to search the folders under this one, Shift+Enter
 // to choose what opens a file, Alt+PgDown/PgUp the pages of a PDF's preview,

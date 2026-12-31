@@ -464,9 +464,7 @@ QtObject {
             textFor: c => root.count(c, "Move to trash", "Move %n to trash"),
             glyph: "delete",
             tone: "hazard",
-            // (the Delete key is the one below's where the window can ask
-            // first: fuel handling. The file picker has only the trash.)
-            key: root.win.ask ? "Shift+Delete" : "Delete",
+            key: "Delete",
             vim: "D",
             group: "gone",
             where: root.picked,
@@ -480,7 +478,7 @@ QtObject {
             glyph: "delete_forever",
             tone: "accent",
             // asked first, CANCEL lit (DeletePrompt.qml)
-            key: "Delete",
+            key: "Shift+Delete",
             group: "gone",
             where: ["file", "folder", "multi", "trash"],
             run: c => root.win.ask("delete", c.paths)

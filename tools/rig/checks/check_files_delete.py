@@ -1,11 +1,11 @@
 # tools/rig/checks/check_files_delete.py
-"""Fuel handling's Delete key (modules/files/DeletePrompt.qml): it deletes
+"""Fuel handling's Shift+Delete (modules/files/DeletePrompt.qml): it deletes
 for good only after a question over the window that names what would go and
-how many, with CANCEL lit: Enter, Escape, N and Delete again all leave the
+how many, with CANCEL lit: Enter, Escape, N and the key again all leave the
 file where it is, and nothing under the question takes a key or a press. Tab
 and then Enter deletes, and so does the pointer on DELETE, one file or
 several with a folder among them; none of it is in the trash after, and
-there is nothing to undo. Shift+Delete is the trash's key: no question, and
+there is nothing to undo. Delete is the trash's key: no question, and
 Ctrl+Z has the file back. The question holds in the window at a text size
 of 1.35."""
 
@@ -37,7 +37,7 @@ def _pick(rig, d, *names):
 
 def _ask(rig, d, *names):
     _pick(rig, d, *names)
-    rig.key_until("Delete", lambda: rig.probe(PANE + ".asking") == "delete", what="Delete to ask")
+    rig.key_until("shift+Delete", lambda: rig.probe(PANE + ".asking") == "delete", what="Shift+Delete to ask")
     rig.wait_probe(ASK + ".visible", True, 3)
     # CANCEL has the keys
     rig.wait_probe("[%s.focus, %s.focus]" % (_part("filesDeleteCancel"), _part("filesDeleteGo")), [True, False], 3)
@@ -58,7 +58,7 @@ def _trashed(rig):
 
 
 def check_delete_asks_and_cancel_is_lit(rig):
-    """One file: the question names it; Enter, Escape, N and Delete again,
+    """One file: the question names it; Enter, Escape, N and the key again,
     and a press on the row under the question, leave it; Tab and Enter
     delete it for good."""
     mark = rig.mark()
@@ -74,11 +74,11 @@ def check_delete_asks_and_cancel_is_lit(rig):
             rig.key(key)
             _unasked(rig)
             assert os.path.exists(a), "%s at the question deleted it" % key
-        # Delete again and again, and a press on another row behind it
+        # Shift+Delete again and again, and a press on another row behind it
         _ask(rig, d, "a.txt")
         rig.shot("delete-asks")
-        rig.key("Delete")
-        rig.key("Delete")
+        rig.key("shift+Delete")
+        rig.key("shift+Delete")
         rig.click(*carry._in(rig, LEFT, 0.5, 0.95))
         rig.settle(0.3)
         assert rig.probe("[%s.asking, %s.picked]" % (PANE, LEFT)) == ["delete", [a]], "the question was got past, or the panes heard a press under it"
@@ -106,7 +106,7 @@ def check_delete_asks_and_cancel_is_lit(rig):
 
 def check_several_by_the_pointer_and_the_trash_by_its_own_key(rig):
     """Two files and a folder with one inside: named and counted, and gone
-    at a press on DELETE (not in its first moment). Shift+Delete: to the
+    at a press on DELETE (not in its first moment). Delete: to the
     trash with no question, and back with Ctrl+Z."""
     mark = rig.mark()
     d = carry._open(rig)
@@ -129,8 +129,8 @@ def check_several_by_the_pointer_and_the_trash_by_its_own_key(rig):
         # the trash: its own key, nothing asked
         _pick(rig, d, "a.txt")
         # (once: a second would take the row the cursor went on to)
-        rig.key("shift+Delete")
-        rig.wait_for(lambda: not os.path.exists(p("a.txt")), 5, what="Shift+Delete to trash it")
+        rig.key("Delete")
+        rig.wait_for(lambda: not os.path.exists(p("a.txt")), 5, what="Delete to trash it")
         assert rig.probe(PANE + ".asking") == "", "the trash asked"
         rig.wait_for(lambda: _trashed(rig) == ["a.txt"], 5, what="a.txt in the trash, not %s" % _trashed(rig))
         carry._undo(rig, d, ["a.txt"], [])

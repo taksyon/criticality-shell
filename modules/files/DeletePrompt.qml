@@ -7,8 +7,8 @@ import qs.services
 import qs.components
 import qs.modules.settings
 
-// The question fuel handling asks before it deletes for good (the Delete
-// key, or Delete permanently in the menu): what would go, by name, how
+// The question fuel handling asks before it deletes for good (Shift+Delete,
+// or Delete permanently in the menu): what would go, by name, how
 // many things and how much, and that none of it reaches the trash.
 //   Esc or N cancels · Tab or the arrows go between the two keys · Enter
 //   takes the one lit
