@@ -1400,11 +1400,13 @@ Singleton {
                 // pocket (none with no room for a pocket, nor the `showOnHover`
                 // strip).
                 property bool handle: true
-                // Brings the launcher up when the pointer touches the bottom
-                // edge under it. It goes again when the pointer leaves the edge
-                // and the launcher, unless you've typed in it or clicked the
-                // slot; then it stays until Escape or a click elsewhere. Works
-                // with or without `handle`.
+                // Brings the launcher up when the pointer touches its slot in
+                // the bottom frame (the edge from one of the slot's end stops
+                // to the other, no wider). It goes again when the pointer
+                // leaves the slot and the launcher, unless you've typed in it
+                // or clicked the slot; then it stays until Escape or a click
+                // elsewhere. Works with or without `handle` (without, the
+                // same stretch of the edge, unmarked).
                 property bool showOnHover: false
                 // How many rows of apps show before the list scrolls.
                 property int shown: 7

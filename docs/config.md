@@ -432,7 +432,7 @@ pocket over a bottom bar). Its APPARATUS tab holds the apparatus rack's keys (`a
 |---|---|---|
 | `enabled` | `true` | `false` removes the launcher. |
 | `handle` | `true` | A lit slot in the bottom frame. Click it to open the launcher, or drag it up to pull the launcher out by hand. With `false`, open it with a keybind (`crit-shell ipc call launcher toggle`). Over a bottom bar it is in the bar's pocket (none with no room for a pocket, nor the `showOnHover` strip). |
-| `showOnHover` | `false` | Brings the launcher up when the pointer touches the bottom edge under it. It goes again when the pointer leaves the edge and the launcher, unless you've typed in it or clicked the slot; then it stays until Escape or a click elsewhere. Works with or without `handle`. |
+| `showOnHover` | `false` | Brings the launcher up when the pointer touches its slot in the bottom frame (the edge from one of the slot's end stops to the other, no wider). It goes again when the pointer leaves the slot and the launcher, unless you've typed in it or clicked the slot; then it stays until Escape or a click elsewhere. Works with or without `handle` (without, the same stretch of the edge, unmarked). |
 | `shown` | `7` | How many rows of apps show before the list scrolls. |
 | `width` | `640` | How wide the launcher is, in px. Like every size, it's scaled with the shell (`appearance.fontScale`). |
 | `terminal` | `["xdg-terminal-exec"]` | The terminal that runs apps marked `Terminal=true`. The app's command is appended. |

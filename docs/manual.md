@@ -8035,7 +8035,9 @@ bottom frame beneath it, which glows brighter under the pointer: click it, or
 take hold and drag the plate up. Let go past a third of the way, or with a
 flick, and it drives itself the rest of the way out; otherwise it drops back.
 With `launcher.showOnHover` it also comes up when the pointer touches the
-bottom edge there, and goes again when the pointer leaves, unless you've
+slot: the bottom edge from one of the slot's end stops to the other, and
+no wider (beside the slot the edge brings nothing, or a tucked bar). It
+goes again when the pointer leaves, unless you've
 typed in it or clicked the slot. Two-finger scrolling on the touchpad
 coasts on after your fingers lift.
 

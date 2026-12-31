@@ -130,6 +130,13 @@ Item {
     readonly property real slotCentre: slotRoom >= 0 ? homeX : centreX
     // dragged clear of that pocket: the pointer has further to go to it
     readonly property bool apart: Math.abs(centreX - slotCentre) > bodyWidth / 2
+    // The slot's face along the frame (its glow reaches further), and the
+    // slot drawn on it: from the outside of one end stop to the outside of
+    // the other, `slotEnd` in from each end of the face. That is all that
+    // takes the pointer, for a hover and a click alike.
+    readonly property real faceWidth: Math.max(0, Math.min(Tokens.s(240), (slotRoom >= 0 ? slotRoom : Number.POSITIVE_INFINITY) - Tokens.s(20)))
+    readonly property real slotEnd: Tokens.s(10)
+    readonly property real slotWidth: Math.max(0, faceWidth - slotEnd * 2)
     readonly property var placing: {
         const half = bodyWidth / 2 + gusset + 1;
         return {
@@ -988,10 +995,13 @@ Item {
         onReleased: lock.release()
     }
 
-    // the strip of bottom frame that brings it up (launcher.showOnHover);
-    // the slot, when there is one, sits on top of it and counts as well.
-    // Out of a bar's pocket, once it is up the strip reaches up to the
-    // plate, over the bar that has closed the pocket.
+    // the strip of bottom frame that brings it up (launcher.showOnHover):
+    // as wide as the slot drawn there, from end stop to end stop, and no
+    // wider, so the pointer beside the slot brings nothing (it was 0.6 of
+    // the plate's width, which came up from well outside the slot). The
+    // slot sits on top of it and counts as well. Out of a bar's pocket,
+    // once it is up the strip reaches up to the plate, over the bar that
+    // has closed the pocket.
     Item {
         id: trigger
 
@@ -1000,7 +1010,7 @@ Item {
         x: root.slotCentre - width / 2
         y: root.frameEdge + (root.isOpen ? 0 : root.slotDrop)
         // zero-sized when off, so the input mask lets the edge through
-        width: visible ? Math.min(most, Math.max(Tokens.s(240), root.bodyWidth * 0.6)) : 0
+        width: visible ? root.slotWidth : 0
         height: visible ? root.thickness + (root.isOpen ? root.slotDrop : 0) : 0
         visible: Config.launcher.enabled && Config.launcher.showOnHover && root.thickness > 0 && !root.slotless && !root.quiet
 
@@ -1134,7 +1144,7 @@ Item {
         x: root.slotCentre - width / 2
         y: root.frameEdge + root.slotDrop
         // zero-sized when off, so the input mask lets the edge through
-        width: on ? Math.min(Tokens.s(240), trigger.most - Tokens.s(20)) : 0
+        width: on ? root.faceWidth : 0
         height: on ? root.thickness : 0
 
         SlotFace {
@@ -1156,6 +1166,9 @@ Item {
             anchors.fill: parent
             // a bit taller than the frame
             anchors.topMargin: -Tokens.s(4)
+            // the slot itself, not the frame its glow lies on either side
+            anchors.leftMargin: root.slotEnd
+            anchors.rightMargin: root.slotEnd
             enabled: handle.on && !root.fingered
             hoverEnabled: true
             cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
