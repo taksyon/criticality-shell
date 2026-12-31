@@ -552,6 +552,12 @@ COMMANDS
                                 order's time to clear; "" says how it
                                 stands. The order is named as for clear;
                                 "" for `which` is the one being timed.
+    shiftlog hand <which>       hand an order (named as for summary) to
+                                the assistant: its window comes up on a
+                                new Claude Code tab with the order
+                                written out on its line and its pictures
+                                attached; nothing is sent until you
+                                press Enter there
     shiftlog report <which>     an order's report: its line, when it was
                                 hung and cleared, how long it hung for,
                                 its time to clear, how long its timer

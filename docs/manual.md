@@ -2904,6 +2904,20 @@ ringing.
   stop` (`""` for `<which>` is the one running), and `shiftlog timer ""
   ""` says what is being timed; `report` has a running timer's count.
 
+  The last key of a hanging card (two speech bubbles; not there with
+  `assistant.enabled` off) **hands the order to the assistant**: the
+  [assistant's window](#assistant) comes up on a new Claude Code tab
+  named after the order (`WO` and the start of its title), with the
+  order written out on its line (its ID, title, priority, time to
+  complete, description, and the paths of its files) and its pictures
+  attached to the message. Nothing is sent by the key: pick the tab's
+  folder, model and mode if they should be other than usual, add what
+  you want done, and press Enter. A press on the wrong card costs
+  nothing: close the tab. With the five Claude Code tabs all open a
+  toast says to close one first. Pictures that have not reached this
+  machine yet are left out, and the message says how many are attached.
+  From a terminal: `shiftlog hand <which>` (a cleared order too).
+
   Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
   broad view of every order as one line (its priority's colour, the
   title, its priority or CLEARED and, on a line with room for it, its
@@ -9153,6 +9167,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's file stays while it could come back, newer than its scrap for a sync, and goes after 50 more changes or at the next start, its picture staying; one taken off is let go of only then |
 | `check_shiftlog_try.*` | `shiftlog toTry` puts what is left to try by hand for an order, open or cleared by `done`, on the checklist under the order's title, an item for each line of the text, and leaves the order as it was |
 | `check_shiftlog_timer.*` | a card's timer key starts its order's timer and counts from the stamp in the file, another card's stops it, a stop or a cleared tag adds the whole minutes to the time to clear; it runs on over a restart; `shiftlog timer` from a command line; a log from before timers gains nothing; a merge keeps a timer an older build knows nothing of, and of two started on two machines the later runs on |
+| `check_shiftlog_hand.*` | a card's HAND TO ASSISTANT key brings the assistant's window up on a new tab named after the order, the order written out on its line and its picture attached, with nothing sent and no claude started until Enter there; with every tab open or the assistant off nothing is handed over, and it says why |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

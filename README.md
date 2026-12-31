@@ -259,7 +259,8 @@ flicker of bad signal before they lock on.
   cleared card a report of what was done, how long it hung and how long
   the work took (a timer on the card counts it), with what is left to
   try by hand put on the checklist under the order's title (`shiftlog
-  toTry`); a page a day, over a 24 hour strip of its notes, orders and
+  toTry`), and a key that hands an order with its pictures to the
+  assistant on a new tab; a page a day, over a 24 hour strip of its notes, orders and
   alarms and the system journal live
   ([manual](docs/manual.md#the-day-at-a-glance)), and a notes page rendered
   as Markdown. Ctrl+Z takes back what you did there, a scrap too

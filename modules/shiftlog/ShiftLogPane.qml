@@ -2776,6 +2776,23 @@ Item {
                         onTriggered: timerKey.now = Date.now()
                     }
                 }
+                // The order to the assistant: a new Claude Code tab in its
+                // window with the order written out and its pictures
+                // attached, for you to send (ShiftLog.hand).
+                SetButton {
+                    objectName: "cardAssistant"
+                    visible: card.job.open && Config.assistant.enabled
+                    width: Tokens.t(30)
+                    glyph: "forum"
+                    tone: Colours.peach
+                    tip: "HAND TO ASSISTANT: a new Claude Code tab with this order and its pictures laid out to send (Enter there sends it)"
+                    Accessible.name: "HAND TO ASSISTANT"
+                    onClicked: {
+                        const no = ShiftLog.hand(card.job.id);
+                        if (no !== "")
+                            Toasts.show("Shift log", "Not handed to the assistant: " + no, "forum", "warn", 5000, "app:shiftlog");
+                    }
+                }
                 // a cleared one's report: what was done, the time it hung
                 // and the time the work took (lit when a summary is written;
                 // a key with no word, to keep the row on one line in the

@@ -1090,6 +1090,34 @@ Singleton {
         return waits ? "queued" : "sent";
     }
 
+    // Work handed over from elsewhere in the shell by a key (a work order
+    // from its card in the shift log): a new Claude Code tab, called
+    // `name` if that is free, with `text` on the line of the assistant's
+    // window as its first message and the pictures at `pictures` (paths)
+    // attached to it. Not sent: a tab's folder, model and mode are picked
+    // before its first message, and what a press on the wrong card laid
+    // out costs nothing to drop. Enter sends it. Its tab's key, or ""
+    // with `notTaken` saying why not.
+    property string notTaken: ""
+    function takeWork(text: string, pictures: var, name: string): string {
+        notTaken = !Config.assistant.enabled ? "the assistant is off (assistant.enabled)" : !loaded ? "the assistant's conversations are not read yet: try again" : "";
+        if (notTaken !== "")
+            return "";
+        const key = openTab();
+        if (key === "") {
+            notTaken = "all its Claude Code tabs are open: close one first";
+            return "";
+        }
+        // (a name another tab has, or a tab's own, is not taken: its number then)
+        renameTab(key, name);
+        const c = channel(key);
+        for (const p of pictures)
+            c.attach(p);
+        handOver("window", key, text, {});
+        summonWindow(false, key);
+        return key;
+    }
+
     // The plate that is out, for the shell coming back after a restart (an
     // update, a crash) to put it out again as it was: {screen, tab, locked,
     // engaged}, in $XDG_RUNTIME_DIR, so only for this session.

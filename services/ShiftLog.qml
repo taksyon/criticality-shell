@@ -85,6 +85,11 @@ import qs.config
 // time: starting one stops the other, and clearing a tag stops its own.
 // Nothing counts meanwhile: the time is worked out from the stamp.
 //
+// An order can be handed to the assistant (the card's key, `shiftlog
+// hand`): a new Claude Code tab in its window with the order written out
+// on its line (id, title, priority, estimate, description, its files'
+// paths) and its pictures attached, for you to add to and send.
+//
 // Beside the dated log there is a page of free-form notes, kept as plain
 // text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
 // change it; the window follows).
@@ -131,6 +136,10 @@ import qs.config
 //                                              timer; "" for <what> says
 //                                              how it stands, and "" for
 //                                              <which> is the one running
+//   crit-shell ipc call shiftlog hand <which>  the order to the assistant:
+//                                              a new Claude Code tab with
+//                                              it written out and its
+//                                              pictures attached, not sent
 //   crit-shell ipc call shiftlog report <which> its title, times, how long
 //                                              it hung, its time to clear
 //                                              and summary
@@ -833,6 +842,42 @@ Singleton {
             });
         });
         save();
+    }
+
+    // ---- an order handed to the assistant --------------------------------
+    // An order as the assistant is given it, to be read with nothing else
+    // known: its id (which the IPC calls take), title, priority, estimate
+    // and description, where its files are, and a word on its pictures
+    // (`shown` of them are attached to the message).
+    function orderMessage(o: var, shown: int): string {
+        const lines = ["Work order " + o.id + " (from the shift log): " + o.title];
+        const facts = ["Priority: " + (priorities.find(p => p.key === o.priority)?.name ?? "ROUTINE").toLowerCase()];
+        if ((o.estimate ?? "") !== "")
+            facts.push("to complete: " + o.estimate);
+        if ((o.spent ?? "") !== "")
+            facts.push("so far: " + o.spent);
+        if (!o.open)
+            facts.push("cleared");
+        lines.push(facts.join("; "));
+        if ((o.description ?? "").trim() !== "")
+            lines.push("", o.description.trim());
+        if ((o.summary ?? "").trim() !== "")
+            lines.push("", "Summary of what was done: " + o.summary.trim());
+        if (o.files?.length > 0)
+            lines.push("", "Files:", ...o.files.map(f => papers.path(f)));
+        const all = o.shots?.length ?? 0;
+        if (all > 0)
+            lines.push("", shown === all ? (all === 1 ? "Its picture is attached." : "Its " + all + " pictures are attached.") : shown + " of its " + all + " pictures attached (the others are not on this machine yet).");
+        return lines.join("\n") + "\n\n";
+    }
+    // Hand an order to the assistant (Assistant.takeWork): "" when its
+    // window is up with the order on a new tab, else why not.
+    function hand(id: string): string {
+        const o = orders.find(x => x.id === id);
+        if (!o)
+            return "no such work order";
+        const shown = (o.shots ?? []).map(n => pictures.find(n)).filter(p => p !== "");
+        return Assistant.takeWork(orderMessage(o, shown.length), shown, "WO " + o.title) !== "" ? "" : Assistant.notTaken;
     }
 
     // How long a cleared order hung, from hung to cleared, as a plant's
@@ -1939,6 +1984,19 @@ Singleton {
                 return "no timer on: " + o.title;
             steps.aside(() => root.stopTimer(o.id));
             return "timer stopped: " + o.title + ", time to clear " + (root.orders.find(x => x.id === o.id)?.spent || "-");
+        }
+        // hand an order (named as for summary) to the assistant: its
+        // window comes up on a new Claude Code tab with the order written
+        // out on its line and its pictures attached; nothing is sent
+        // until you press Enter there
+        function hand(which: string): string {
+            if (root.unread())
+                return root.unread();
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            const no = root.hand(found.order.id);
+            return no !== "" ? "not handed over: " + no : "handed to the assistant, not sent: " + found.order.title;
         }
         // an order's report: its line, when it was hung and cleared, how
         // long it hung for, its time to clear, how long its timer has
