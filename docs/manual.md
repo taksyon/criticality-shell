@@ -3075,7 +3075,11 @@ ringing.
   Markdown (headings, lists, bold, links, and fenced code on glass with
   a key to copy it, laid out and coloured as the assistant lays out
   Claude's replies, `assistant.markdown`). The **EDIT** key in its title bar makes it the text to type
-  in, written as you go, until you press it again (DONE) or Escape. A box
+  in, written as you go, until you press it again (DONE) or Escape. Tab
+  there puts in spaces to the next stop of the editor's indent
+  (`editor.tabWidth`, 4), never a tab character, and Shift+Tab takes an
+  indent off the line; with several lines picked both do every one of
+  them. A tab that is pasted in or already in the file is kept. A box
   of a task list (`- [ ]`) is ticked by a press on it, and written too. It
   is plain text in
   `$XDG_STATE_HOME/criticality/shiftlog-notes.txt`, and a change made to

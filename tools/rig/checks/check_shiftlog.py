@@ -695,6 +695,63 @@ def check_notes_page(rig):
         _shut(rig)
 
 
+def check_notes_tab_is_spaces(rig):
+    """In the notes being typed, Tab puts in spaces to the next stop of the
+    editor's indent (editor.tabWidth) and the keys stay in the page;
+    Shift+Tab takes an indent off; with several lines picked both do every
+    one of them and they stay picked; a tab already in the text is kept."""
+    _fresh(rig)
+    rig.probe("ShiftLog.setNotes('')")
+    mark = rig.mark()
+    padq = "root.find(%s, 'objectName', 'notesPad')" % PANE
+    try:
+        rig.ipc("shiftlog", "notes")
+        win = _open(rig, "open")
+        rig.click(*_at(rig, win, "notesEdit"))
+        rig.wait_probe(PANE + ".notesEditing", True)
+        rig.click(*_at(rig, win, "notesPad"))
+        assert rig.probe("Config.editor.tabWidth") == 4
+        rig.type("ab")
+        # (key_until: once in a while a key sent to a rig does not arrive)
+        rig.key_until("Tab", lambda: rig.probe(padq + ".text") == "ab  ", what="Tab to put spaces in")
+        rig.type("c")
+        rig.wait_probe(padq + ".text", "ab  c")
+        # (the "c" went in after it: the keys are still the page's)
+        assert rig.probe(padq + ".focus") is True, "Tab took the keys out of the notes"
+        rig.key_until("Tab", lambda: rig.probe(padq + ".text") == "ab  c   ", what="Tab to change the notes")
+        rig.wait_for(lambda: rig.read_state("shiftlog-notes.txt") == "ab  c   ", what="the spaces in the notes file")
+        # the cursor's line an indent out, however far along it the cursor is
+        rig.probe("(function(t) { t.text = '      deep'; t.cursorPosition = t.length; return true; })(%s)" % padq)
+        rig.key_until("shift+Tab", lambda: rig.probe("[%s.text, %s.cursorPosition]" % (padq, padq)) == ["  deep", 6], what="shift+Tab to change the notes")
+        rig.key_until("shift+Tab", lambda: rig.probe(padq + ".text") == "deep", what="shift+Tab to change the notes")
+        rig.key("shift+Tab")
+        rig.settle(0.2)
+        assert rig.probe("[%s.text, %s.focus]" % (padq, padq)) == ["deep", True]
+        # several lines picked: each of them, an empty one left empty, a
+        # tab in the text kept, and the lines still picked
+        rig.probe("(function(t) { t.text = 'one\\n  two\\n\\n\\tthree\\nfour\\nlast'; t.select(0, t.text.indexOf('last')); return true; })(%s)" % padq)
+        rig.key_until("Tab", lambda: rig.probe(padq + ".text") == "    one\n      two\n\n    \tthree\n    four\nlast", what="Tab to change the notes")
+        assert rig.probe("%s.selectedText" % padq).replace("\u2029", "\n") == "one\n      two\n\n    \tthree\n    four\n", rig.probe("%s.selectedText" % padq)
+        rig.key_until("shift+Tab", lambda: rig.probe(padq + ".text") == "one\n  two\n\n\tthree\nfour\nlast", what="shift+Tab to change the notes")
+        rig.key_until("shift+Tab", lambda: rig.probe(padq + ".text") == "one\ntwo\n\nthree\nfour\nlast", what="shift+Tab to change the notes")
+        assert rig.probe("%s.selectedText" % padq).replace("\u2029", "\n") == "one\ntwo\n\nthree\nfour\n", rig.probe("%s.selectedText" % padq)
+        # a part of one line picked: spaces in its place
+        rig.probe("(function(t) { t.text = 'a-b'; t.select(1, 2); return true; })(%s)" % padq)
+        rig.key_until("Tab", lambda: rig.probe(padq + ".text") == "a   b", what="Tab to change the notes")
+        # as many as the editor's indent
+        rig.write_config({"editor": {"tabWidth": 2}})
+        rig.wait_probe("Config.editor.tabWidth", 2, 10)
+        rig.probe("(function(t) { t.text = ''; return true; })(%s)" % padq)
+        rig.key_until("Tab", lambda: rig.probe(padq + ".text") == "  ", what="Tab at an indent of two")
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.write_config({"editor": {"tabWidth": 4}})
+        rig.probe("ShiftLog.leaf = 'log'")
+        rig.probe(PANE + " && (%s.notesEditing = false)" % PANE)
+        rig.probe("ShiftLog.setNotes('')")
+        _shut(rig)
+
+
 def check_day_opens_its_page(rig):
     """`shiftlog day <YYYY-MM-DD>` opens the window on that day's page, and
     `shiftlog show` does the same when it is called past Quickshell's own

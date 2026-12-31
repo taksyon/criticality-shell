@@ -1086,6 +1086,59 @@ Item {
                             Component.onCompleted: text = ShiftLog.notes
                             onTextChanged: ShiftLog.setNotes(text)
                             Keys.onEscapePressed: win.editNotes(false)
+                            // Tab puts spaces in, as many as the editor's
+                            // indent (editor.tabWidth), never a tab and never
+                            // the keys to another part; Shift+Tab takes an
+                            // indent off. A tab pasted in, or in the file
+                            // already, is left as it is.
+                            Keys.onPressed: e => {
+                                if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                                    indent(e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier) !== 0);
+                                    e.accepted = true;
+                                }
+                            }
+                            // With nothing picked, or a part of one line:
+                            // spaces to the next stop, in its place. With more
+                            // lines picked, every one of them (not one the
+                            // pick only reaches the start of) a stop further
+                            // in. `back`: those lines, or the cursor's, a stop
+                            // out, by up to that many spaces or one tab.
+                            function indent(back: bool): void {
+                                if (readOnly)
+                                    return;
+                                const w = Math.max(1, Math.min(16, Config.editor.tabWidth));
+                                const t = text, a = selectionStart, b = selectionEnd;
+                                const first = t.lastIndexOf("\n", a - 1) + 1;
+                                const nl = t.indexOf("\n", a);
+                                if (!back && (a === b || nl < 0 || nl >= b)) {
+                                    if (a !== b)
+                                        remove(a, b);
+                                    insert(a, " ".repeat(w - (a - first) % w));
+                                    return;
+                                }
+                                const last = b > a && t[b - 1] === "\n" ? b - 1 : b;
+                                let end = t.indexOf("\n", last);
+                                if (end < 0)
+                                    end = t.length;
+                                const off = new RegExp("^(?:\t| {1," + w + "})");
+                                let head = 0, all = 0;
+                                const lines = t.slice(first, end).split("\n").map((l, i) => {
+                                    const to = back ? l.replace(off, "") : l === "" ? l : " ".repeat(w) + l;
+                                    if (i === 0)
+                                        head = to.length - l.length;
+                                    all += to.length - l.length;
+                                    return to;
+                                });
+                                if (all === 0)
+                                    return;
+                                remove(first, end);
+                                insert(first, lines.join("\n"));
+                                const start = Math.max(first, a + head);
+                                if (a === b)
+                                    cursorPosition = start;
+                                else
+                                    select(start, Math.max(start, b + all));
+                            }
                             // The cursor kept on the page as it moves, while
                             // this is the page: rendered, the page is not this
                             // text's height, and a cursor moved by the window's

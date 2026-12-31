@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 notes-tab-spaces: Tab in the shift log's notes puts in spaces
+
+In the NOTES page being edited, Tab puts in spaces to the next stop of the
+editor's indent (4 unless you changed it) where it put in a tab character,
+and Shift+Tab takes an indent off. With several lines picked, both do
+every one of them.
+
+- Shift log, NOTES, EDIT: press Tab in a line, then Shift+Tab: spaces in, and out again.
+- Pick three lines there and press Tab, then Shift+Tab twice: all three move in and back, and stay picked.
+
 ## 2026-12-31 reply-flag-stripe: The stripe on the new-message flag is cyan
 
 The short stripe on the outer edge of the flag the service bay puts out
