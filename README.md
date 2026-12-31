@@ -260,7 +260,8 @@ flicker of bad signal before they lock on.
 - **Reactor training simulator**: hold k<sub>eff</sub> at 1 while faults
   come in.
 - **Shift calendar** in its own window, with notes, files and as many
-  reminders as wanted on its entries, and ICS and webcal feeds.
+  reminders as wanted on its entries, ICS and webcal feeds, and its
+  month turned by two fingers across the touchpad.
   ([manual](docs/manual.md#calendar))
 - **Shift log and work orders**: tag-out cards for what needs doing
   (the tab it opens on, a list that stays quick with hundreds), their

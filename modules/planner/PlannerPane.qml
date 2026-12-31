@@ -16,8 +16,8 @@ import qs.components
 //
 // Click a day to pick it, double-click it or press N or Enter for a new
 // entry there; click an entry to change it. With the form open, a click on
-// another day moves the entry to it. Arrows move the day, PgUp/PgDn or the
-// wheel the month, T comes back to today. Escape puts the form away (or
+// another day moves the entry to it. Arrows move the day, PgUp/PgDn, the
+// wheel or two fingers across the touchpad the month, T comes back to today. Escape puts the form away (or
 // the subscribed calendars) and does nothing more: it never shuts the
 // window. The entries and their reminders are Agenda's. Under the picked
 // day's entries are its notes in the shift log, to read: a click on one
@@ -602,6 +602,17 @@ Item {
                         Sounds.play("tick");
                         root.stepMonth(-n);
                     }
+                }
+            }
+            // two fingers across the month: the next, or the one before
+            SwipeStep {
+                objectName: "plannerSwipe"
+                anchors.fill: parent
+                z: 4
+                inWindow: true
+                onStepped: by => {
+                    Sounds.play("tick");
+                    root.stepMonth(by);
                 }
             }
         }

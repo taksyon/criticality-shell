@@ -10,8 +10,9 @@ import qs.components
 import qs.modules.chrono
 
 // SHIFT CALENDAR: the full shift clock on top (as on the SDDM console),
-// then a month grid. Scroll or use the arrows to change month; click the
-// month name to come back to today. Days with something logged are marked;
+// then a month grid. Scroll, swipe two fingers across it (SwipeStep) or
+// use the arrows to change month; click the month name to come back to
+// today. Days with something logged are marked;
 // the key in the header (or a click on a day) opens the calendar's window.
 Panel {
     id: root
@@ -49,6 +50,8 @@ Panel {
     }
 
     ColumnLayout {
+        id: column
+
         width: Tokens.s(300)
         spacing: Tokens.s(10)
 
@@ -91,6 +94,8 @@ Panel {
         }
 
         RowLayout {
+            id: monthHead
+
             Layout.fillWidth: true
 
             Arrow {
@@ -121,6 +126,8 @@ Panel {
         }
 
         GridLayout {
+            id: monthGrid
+
             // (the rig finds the days by it)
             objectName: "clockMonth"
             Layout.fillWidth: true
@@ -234,6 +241,14 @@ Panel {
         property real owed: 0
 
         onWheel: e => root.monthOffset -= Scroll.notches(monthWheel, e, false)
+    }
+    // two fingers across the month: the next, or the one before
+    SwipeStep {
+        objectName: "clockSwipe"
+        y: monthHead.y
+        width: column.width
+        height: monthGrid.y + monthGrid.height - y
+        onStepped: by => root.monthOffset += by
     }
 
     component Arrow: Item {

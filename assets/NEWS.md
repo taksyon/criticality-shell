@@ -24,6 +24,14 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 month-swipe: Two fingers across a calendar's month go to the next or the one before
+
+Over the month on the bar clock's panel and in the shift calendar's
+window, a two-finger swipe across the touchpad changes the month: to the
+left for the next, to the right for the one before, one month a swipe.
+
+- Open the bar clock's panel and swipe two fingers left, then right, over the month: one month each, with the tick.
+- Do the same over the month in the shift calendar's window, and scroll up and down there: that still steps the month as before.
 ## 2026-12-31 editor-python-libraries: Hover cards for the libraries in a Python project's virtualenv
 
 Python's language server only knew the standard library: it is now told

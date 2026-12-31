@@ -1478,7 +1478,10 @@ minutes, an hour and a day ahead, as many of the four keys lit as you want,
 or none. Each lit key is a reminder of its own, and the line over the keys
 says them all, as the entry's row does: REMIND 1D AHEAD, 1H AHEAD AND ON
 TIME, or NO REMINDER. A new entry starts with those of the last one. Arrows move the day, PgUp/PgDn
-or the wheel the month, T comes back to today, Escape puts away the form
+or the wheel the month, and so do two fingers across the touchpad over the
+month, here and on the bar clock's panel: to the left for the next month,
+to the right for the one before, one month a swipe however long it runs
+(lift the fingers for another). T comes back to today, Escape puts away the form
 (or the subscribed calendars) and leaves the window open: close it with
 your close-window key, its shortcut or `calendar close`. I turns the right
 side to the subscribed calendars
