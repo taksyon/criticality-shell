@@ -165,6 +165,11 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      machine runs well on the charger, 2 on battery; the first line
      says how many). Before a merge. Rigs are limited machine-wide (rig
      slots): a run waits for one.
+   - `tools/rig/run --on vengeance`: the same run on the desktop over ssh
+     (16 rigs, about ten minutes), this tree as it stands with its
+     uncommitted edits, the log followed and the failed checks' pictures
+     brought back; `--attach` finds a run again. Needs `ssh-add` first
+     (`docs/dev/rig.md`).
    - `tools/rig/run --cpu`: not in any of the above. What the shell's
      main thread costs in each state, against budgets; about ten
      minutes, with no other rig running. After a change to what ticks,

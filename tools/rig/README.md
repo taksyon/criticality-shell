@@ -21,6 +21,7 @@ tools/rig/run --smoke         # a quick look at the whole shell, about 20 s
 tools/rig/run --changed       # only the checks the change can break
 tools/rig/run --changed --list  # what that would run, and why
 tools/rig/run --cpu           # the CPU checks, alone (see "CPU per state")
+tools/rig/run --on vengeance  # on another machine over ssh: this tree as it stands (see below)
 ```
 
 One line a check, with its name and its time:
@@ -44,6 +45,18 @@ did, 2 when no check matched, the tools could not be had, or a `--cpu`
 run could not judge every state it had (another rig was up, the machine
 was busy, nothing is recorded for it), and 130 when the run was
 interrupted.
+
+`--on HOST` runs it on another machine (`tools/rig/remote.py`): the tree
+as it stands, uncommitted edits and new files included, is pushed over ssh
+into a repository in the host's rig cache (nothing goes to GitHub, and no
+branch, index or file here changes), and the run is started there as a
+user unit under a sleep inhibitor, in a directory of its own, with the
+host's number of rigs (`--rigs N`; 16 on vengeance). Its log is followed
+as it is written; at the end the summary, the exit status, and the failed
+checks' pictures and logs in a directory here that is named. Ctrl-C, or a
+laptop that sleeps, leaves the run going: `--on HOST --attach` follows it
+again, `--stop` stops it, `--runs` lists the runs kept there. It needs a
+key in the ssh agent (`ssh-add`), and git and nix on the host.
 
 Environment variables: `RIG_PKG`, `RIG_NIXPKGS` and `RIG_CACHE` (below)
 choose the package; `RIG_KEEP_SHOTS=1` keeps the pictures the layout

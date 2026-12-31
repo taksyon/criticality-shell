@@ -25,6 +25,11 @@
                                      one, not --changed, never with -j),
                                      and it refuses to start while
                                      another rig is up
+    tools/rig/run --on HOST ...      on another machine, over ssh: this
+                                     tree as it stands, the log followed,
+                                     the failed checks' pictures brought
+                                     back (--rigs N, --attach, --stop,
+                                     --runs; see tools/rig/remote.py)
 
 One line a check, its name and how long it took:
 
@@ -647,6 +652,10 @@ def take_slot(quiet=False):
 
 
 def main():
+    # on another machine: all of it is remote.py's, the arguments as they are
+    if any(a == "--on" or a.startswith("--on=") for a in sys.argv[1:]):
+        import remote
+        return remote.main(sys.argv[1:])
     ap = argparse.ArgumentParser(prog="tools/rig/run", description="Run the rig's checks.", epilog="See tools/rig/README.md.")
     ap.add_argument("names", nargs="*", help="checks to run: a file (load), a function, module.function; globs work")
     ap.add_argument("--list", action="store_true", help="name the checks and do nothing")
