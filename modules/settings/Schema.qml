@@ -113,7 +113,8 @@ QtObject {
             "tools.soundTrimDefault": "Open a sound file from a file manager or with xdg-open: it should come up in TRIM SOUND. Turned off again, what opened it before should be back.",
             "editor.ownProcess": "Restart the shell, then open the editor and work in it for a while: the bar should stay live whatever the editor does, and its files, keys and windows behave as before.",
             "colours.apps": "Change the scheme with a GTK and a Qt program open: both should follow, and Hyprland's borders too. Turned off, the colours from before should come back.",
-            "files.portal": "Open or save a file from a browser or a Flatpak program: the dialog should be the shell's file picker. It needs the portal set up as well (filePortal.enable)."
+            "files.portal": "Open or save a file from a browser or a Flatpak program: the dialog should be the shell's file picker. It needs the portal set up as well (filePortal.enable).",
+            "handover.atLogin": "Log out and in: one plate should come up out of the bottom frame with the work orders open, the checklist's items left and the alarms since the login before. It should not come at a restart of the shell."
         })
 
     // The first section, Common: the settings most often wanted, on one

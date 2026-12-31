@@ -24,6 +24,79 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 touch-test: A test page for the touchscreen, and the keyboard on a tap
+
+A Touch test window shows each finger, the gestures the daemon reports and
+the frame's touch zones. The on-screen keyboard now comes only when a tap
+lands in a text field, not at any tap while a field has focus.
+
+- Open Settings, Screens, Tablet, "Open the touch test" (or `:touch` in the launcher): put one to three fingers on the pad and tap a lit zone.
+- Focus a text field with the mouse and tap elsewhere on the screen: no keyboard. Tap in the field: the keyboard.
+
+## 2026-12-31 launcher-slot: The launcher comes up only over its slot
+
+The hover stretch that brings the launcher up is as wide as the slot
+drawn, and a launcher brought up by hover stays while the pointer rests on
+one of its size grips.
+
+- With the bar at the bottom, rest the pointer in the pocket beside the slot: nothing. On the slot: the launcher.
+- Hover the launcher out and rest on a side edge until the resize cursor shows: it stays, and can be dragged.
+
+## 2026-12-31 order-timer: A timer and an assistant key on a work order
+
+A hanging work order's card has a timer whose minutes go into its time
+spent, and a key that opens a new assistant tab with the order written
+out and its pictures attached.
+
+- Start a timer on one card, then on another: the first stops and shows SO FAR.
+- Press the assistant key on a card with a picture: the order is on the tab's line, and nothing is sent until Enter.
+- Run `crit-shell ipc call shiftlog toTry <order id> "a thing to try"`: it stands on the checklist under the order's title.
+
+## 2026-12-31 checklist-discrepancy: A discrepancy written on a checklist item
+
+A key under an item's cross slides a box out below it for what went wrong
+when it was tried. The text shows in amber on the item.
+
+- Press the key under an item's cross, type a sentence with spaces in it, Enter: the amber text is under the item.
+- Run `crit-shell ipc call checklist discrepancies`: every item written up, in full.
+
+## 2026-12-31 edit-rail: The bay rail's tools chosen and put in order
+
+A right click on the bay rail slides EDIT RAIL out: which tools stand on
+the rail, and in what order.
+
+- Right-click the rail, move TIMER up and hide CALC.
+
+## 2026-12-31 bar-undo-profiles: Undo, reset and named profiles on EDIT BAR
+
+EDIT BAR has UNDO (Ctrl+Z too), RESET and DEFAULTS under every leaf, and a
+PROFILES leaf of named bars; a profile tied to the screens connected is put
+on when they come.
+
+- Change a few things on EDIT BAR, press Ctrl+Z twice, then RESET, then UNDO.
+- Save the bar as a profile, change the bar, and click the profile's row: the saved bar is back.
+- Tie a profile to the screens connected, plug a monitor out and in: the bar follows.
+
+## 2026-12-31 settings-go-back: Settings to try, copies to go back to, this machine only
+
+The settings window has a To try tab of what was merged switched off, a Go
+back page of earlier copies of shell.json, and HOST beside a setting is a
+key that keeps its value for this machine only.
+
+- Open the To try tab and flip a switch; find the same setting on its own page with its TRIAL tag.
+- Change two settings, then Panels, Go back, GO BACK on the top row: read the sheet before agreeing.
+- Point at a setting and click the dim HOST by its name; click it again with the value changed and read the sheet.
+
+## 2026-12-31 files-path-drop: The file manager's path takes drags, and asks before deleting for good
+
+A file or folder dragged onto a folder of the path along the top is moved
+there (Ctrl copies). Shift+Delete asks, naming what would go, before it
+deletes for good; Delete is still the trash. A drop sounds as a short
+click.
+
+- In a folder under home, drag a file onto `~` in the path bar, then Ctrl+Z.
+- Pick a few files and press Shift+Delete: CANCEL is lit, Enter leaves them; Tab and Enter delete.
+
 ## 2026-12-31 whats-new: A list of what is new after a rebuild
 
 After a rebuild, the handover plate comes up out of the bottom frame with
