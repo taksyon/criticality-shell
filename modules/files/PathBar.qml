@@ -13,7 +13,8 @@ import qs.modules.settings
 // field. (No key goes up a folder: the crumbs do, and Backspace.) The path
 // is crumbs until it is typed into (Ctrl+L, or a click on the bare part of
 // the bar); a path typed is looked at first, off the GUI thread, and one
-// that is not there stays in the field, marked.
+// that is not there stays in the field, marked. What is dragged out of a
+// directory and let go on a crumb goes into that folder.
 Item {
     id: root
 
@@ -206,6 +207,8 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool last: index === crumbBox.parts.length - 1
+                    // what is dragged would go into it
+                    readonly property bool isAimed: crumbDrops.into !== "" && crumbDrops.into === modelData.path
 
                     width: crumbTxt.implicitWidth + Tokens.t(16)
                     height: crumbs.height
@@ -213,7 +216,9 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: Tokens.t(3)
-                        color: crumbHit.containsMouse ? Colours.surface1 : "transparent"
+                        color: crumb.isAimed ? Colours.alpha(Colours.coolant, 0.3) : crumbHit.containsMouse && !crumbDrops.containsDrag ? Colours.surface1 : "transparent"
+                        border.width: crumb.isAimed ? 1 : 0
+                        border.color: Colours.coolant
                     }
                     Txt {
                         id: crumbTxt
@@ -223,7 +228,7 @@ Item {
                         text: crumb.modelData.name
                         font.pixelSize: Tokens.font.small
                         font.family: Tokens.font.mono
-                        color: crumb.last ? Colours.displayText : Colours.displayLabel
+                        color: crumb.last || crumb.isAimed ? Colours.displayText : Colours.displayLabel
                     }
                     Txt {
                         visible: !crumb.last && crumb.modelData.name !== "/"
@@ -261,6 +266,70 @@ Item {
                         }
                     }
                 }
+            }
+        }
+        // What is dragged out of a directory (FilePane's ghost) and let go
+        // on a folder of the path goes into that folder: moved, or copied
+        // with Ctrl, as onto a folder's row. A folder takes nothing that is
+        // in it already, nor itself, nor what it is inside of. One area for
+        // all the crumbs: of a path too long for the bar, those run off its
+        // left end take nothing, being under nothing that is seen.
+        DropArea {
+            id: crumbDrops
+
+            property var carrier: null
+            // the folder of the path it is on that would take it, or ""
+            property string into: ""
+
+            objectName: "filesCrumbDrops"
+            // the crumb of a folder, or null (for the rig)
+            function crumbOf(path: string): Item {
+                for (const c of crumbs.children)
+                    if (c.modelData && c.modelData.path === path)
+                        return c;
+                return null;
+            }
+            function aim(x: real, y: real): void {
+                if (!carrier)
+                    return;
+                const over = crumbs.childAt(x - crumbs.x, y - crumbs.y);
+                const to = over?.modelData?.path ?? "";
+                const paths = carrier.paths;
+                const no = to === "" || to === "trash:" || paths.some(p => to === p || to.startsWith(p + "/")) || paths.every(p => Files.dirOf(p) === to);
+                into = no ? "" : to;
+                // (said at each movement: the rows' own area, left a moment
+                // ago, may have cleared it since)
+                carrier.into = into;
+            }
+            function leave(): void {
+                if (carrier && carrier.into === into)
+                    carrier.into = "";
+                carrier = null;
+                into = "";
+            }
+
+            anchors.fill: parent
+            keys: ["crit-files"]
+            onEntered: drag => {
+                if (root.pane.inTrash) {
+                    drag.accepted = false;
+                    return;
+                }
+                carrier = drag.source;
+                aim(drag.x, drag.y);
+            }
+            onPositionChanged: drag => aim(drag.x, drag.y)
+            onExited: leave()
+            onDropped: drop => {
+                const src = drop.source;
+                aim(drop.x, drop.y);
+                const dest = into;
+                leave();
+                if (!src || dest === "")
+                    return;
+                Files.transfer(src.paths, dest, !src.copy);
+                Sounds.play(Sounds.pick("files-drop", "tab"));
+                drop.accept(Qt.CopyAction);
             }
         }
     }

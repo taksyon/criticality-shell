@@ -1969,7 +1969,8 @@ Item {
             y = stack.y + p.y + off;
         }
 
-        z: 10
+        // (over the path bar too: a folder of the path takes it)
+        z: 40
         width: Math.max(Tokens.t(200), ghostTxt.implicitWidth + Tokens.t(20))
         height: Tokens.t(26)
         visible: pane.dragOn

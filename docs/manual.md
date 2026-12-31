@@ -3384,7 +3384,11 @@ folder opens a terminal there. Drag what is picked, or the row pressed, onto
 a folder in either pane to move it into that folder (Ctrl as you let go
 copies it); the folder lights as it is come over, and the list scrolls while
 the drag is held at its top or bottom edge. A folder does not light for
-itself, for one inside it, or for what it has already. Dragged onto the bare
+itself, for one inside it, or for what it has already. The folders of the
+path along the top of a pane take a drag the same way: let go on one of them
+(on the `~` for home, say, from anywhere below it) and what is carried is
+moved into that folder, or copied with Ctrl; the folder of the path lights as
+a row does, and the one that holds it already does not. Dragged onto the bare
 part of the other pane, or onto a place, it is copied there (Shift as you let
 go moves it; onto Spent fuel trashes it). Ctrl+Z takes a move back, and a name
 that is taken is asked about (see Jobs and Undo below).
@@ -7061,7 +7065,7 @@ heard then. The others that look there first:
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
 | `settings-panels-out`, `settings-panels-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
-| `files-drop` | the file manager: what was dragged let go on a folder, on the other directory or on a place | `tab` |
+| `files-drop` | the file manager: what was dragged let go on a folder, on the other directory, on a place or on a folder of the path | `tab` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
 | `wallpaper-set` | a new wallpaper fading in | `flap` |
