@@ -1147,7 +1147,6 @@ def check_the_trials_have_one_page(rig):
     what to try; a setting without a line has neither."""
     mark = rig.mark()
     shows = WIN + ".shows"
-    plan = "%s.rows[%s].store.schema" % (shows, "%s")
     key = "border.toolsRelease"
     try:
         for size, scale in (((1300, 900), 1), ((900, 800), 1.35)):
@@ -1155,7 +1154,8 @@ def check_the_trials_have_one_page(rig):
             rect = _open(rig, "trials", size, scale)
             rig.wait_probe("%s.here?.id ?? ''" % shows, "trials", 10)
             rig.wait_probe("%s.rows[%s] !== undefined" % (shows, json.dumps(key)), True, 10)
-            schema = plan % json.dumps(key)
+            schema = "%s.rows[%s].store.schema" % (shows, json.dumps(key))
+            schema = "(%s ?? Object.values(%s.rows)[0].store.schema)" % (schema.replace("].store", "]?.store"), shows)
             trials = rig.probe("%s.trials" % schema)
             assert len(trials) >= 2 and key in trials and "recording.sharePicker" in trials, trials
             unknown = rig.probe("Object.keys(%s.trials).filter(k => !%s.byKey[k])" % (schema, schema))
@@ -1184,15 +1184,22 @@ def check_the_trials_have_one_page(rig):
             assert _tag(rig, key, "trialTag") is None, "the page of trials tags each of them too"
             # where it lives: the tag, clear of the control, and the details
             rig.probe("(%s.reveal(%s), true)" % (shows, json.dumps(key)))
-            rig.wait_probe("%s.here?.id ?? ''" % shows, "border", 5)
+            home = rig.probe("%s.sections[%s.byKey[%s].section].id" % (schema, schema, json.dumps(key)))
+            assert home != "trials", home
+            rig.wait_probe("%s.here?.id ?? ''" % shows, home, 5)
             rig.wait_for(lambda: _tag(rig, key, "trialTag"), 5, what="the TRIAL tag at home")
             tag = _tag(rig, key, "trialTag")
             ctl = rig.probe("(c => { const p = c.mapToItem(null, 0, 0); return [p.x, p.y, c.width, c.height]; })(root.find(%s.rows[%s], 'objectName', 'fieldControl'))" % (shows, json.dumps(key)))
             row = _setting(rig, key)
             assert tag[0] + tag[2] <= ctl[0] + 0.5, "%s: the tag lies over the control: %s, %s" % (what, tag, ctl)
             assert tag[0] >= row[0] and tag[1] >= row[1] - 0.5 and tag[1] + tag[3] <= row[1] + row[3] + 0.5, (what, tag, row)
-            assert rig.probe("%s.shownField?.k ?? ''" % shows) == key
-            assert trials[key] in rig.probe(_item("settingsTrial") + ".text")
+            if size[0] >= 1300:
+                # (room for the details beside the tablet)
+                _out(rig, True)
+                rig.probe("(d => { d.readKey = %s; return true; })(%s)" % (json.dumps(key), shows))
+                rig.wait_probe("%s.shownField?.k ?? ''" % shows, key, 5)
+                rig.wait_for(lambda: trials[key] in (rig.probe("%s?.text ?? ''" % _item("settingsTrial")) or ""), 5, what="what to try, in the details")
+                _out(rig, False)
             other = rig.probe("Object.keys(%s.rows).find(k => k !== %s)" % (shows, json.dumps(key)))
             assert other and other not in trials and _tag(rig, other, "trialTag") is None, other
             _keep(rig, "settings-trials-%s" % scale)

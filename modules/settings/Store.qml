@@ -14,6 +14,9 @@ import qs.services
 // A key this machine has its own value of (its entry of `hosts`) reads and
 // is set there; hostOnly() gives a key such a value, shared() takes it away
 // so the shared one applies again.
+//
+// Before a write the file as it stood is kept (SettingsSnapshots: one copy
+// a minute at the most); goBack() puts one of those copies back.
 Item {
     id: root
 
@@ -36,7 +39,8 @@ Item {
     // { key, path, before, after, at }: `path` where in the file it was
     // written (["hosts", host, ...] for this machine's own), `before`
     // undefined for a key that wasn't there. A step of several is
-    // { batch: [...] }
+    // { batch: [...] }, and the whole file gone back to an earlier copy
+    // { whole: true, before, after } (both the file, parsed)
     property var undone: []
     property var redone: []
     readonly property bool canUndo: undone.length > 0
@@ -202,9 +206,50 @@ Item {
     }
 
     function replay(done: var, forward: bool): void {
-        for (const s of done.batch ?? [done])
-            put(s.path, forward ? s.after : s.before);
+        if (done.whole) {
+            doc = JSON.parse(JSON.stringify(forward ? done.after : done.before));
+        } else {
+            for (const s of done.batch ?? [done])
+                put(s.path, forward ? s.after : s.before);
+        }
         commit();
+    }
+
+    // what going back to a copy would change: [{ key, now, then }]
+    // (SettingsSnapshots.differences), or null for a copy that is gone or
+    // can't be read
+    function differsFrom(name: string): var {
+        rev;
+        const then = SettingsSnapshots.docOf(name);
+        return then === null ? null : SettingsSnapshots.differences(doc, then);
+    }
+
+    // the whole file back to how a copy has it, as one step (Ctrl+Z
+    // undoes it). How it stands now is kept as a copy first, whatever was
+    // kept last, and nothing is changed if that copy can't be written.
+    // Returns "" or why not
+    function goBack(name: string): string {
+        if (readOnly || broken)
+            return "shell.json can't be written";
+        const then = SettingsSnapshots.docOf(name);
+        if (then === null)
+            return "that copy can't be read";
+        if (same(then, doc))
+            return "";
+        // (a change still on its way out is part of how it stands)
+        if (SettingsSnapshots.keepNow(pending ? JSON.stringify(doc, null, 4) + "\n" : "") === "")
+            return "how it stands now couldn't be kept first";
+        undone = [...undone,
+            {
+                whole: true,
+                before: doc,
+                after: JSON.parse(JSON.stringify(then))
+            }
+        ].slice(-200);
+        redone = [];
+        doc = JSON.parse(JSON.stringify(then));
+        commit();
+        return "";
     }
 
     function undo(): void {
@@ -278,7 +323,11 @@ Item {
         id: writer
 
         interval: 220
-        onTriggered: file.setText(JSON.stringify(root.doc, null, 4) + "\n")
+        onTriggered: {
+            // (how it stands is kept first, to go back to)
+            SettingsSnapshots.before();
+            file.setText(JSON.stringify(root.doc, null, 4) + "\n");
+        }
     }
     // (the shell stopped inside that moment)
     Connections {
@@ -299,6 +348,7 @@ Item {
         if (!pending)
             return;
         file.blockWrites = true;
+        SettingsSnapshots.before();
         file.setText(JSON.stringify(doc, null, 4) + "\n");
     }
 

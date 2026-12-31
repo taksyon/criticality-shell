@@ -1212,6 +1212,7 @@ the gear in the control panel).
 | Key | Default | What it does |
 |---|---|---|
 | `size` | `0.25` | The share of the screen's area the window's plate opens at, 0.1 to 0.9, in the screen's shape: `0.25` is half its width and half its height. Its two trays have their room beside it. The other app windows open at this share whole. They are windows, so you can resize them from there. |
+| `snapshots` | `12` | How many copies of `shell.json` are kept to go back to (0 to 50): the file as it stood before it was changed, by the shell or by hand, one a minute at the most, in `$XDG_STATE_HOME/criticality/shell-snapshots`. The settings window lists them (Panels, Go back). `0` keeps none; the ones already there stay. See [the manual](manual.md#going-back-to-an-earlier-shelljson). |
 
 <!-- /keys -->
 

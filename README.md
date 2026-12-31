@@ -386,6 +386,10 @@ flicker of bad signal before they lock on.
   floating steel tablet whose hand grips slide out with a panel behind
   each.
   ([manual](docs/manual.md#settings))
+- **Going back**: copies of `shell.json` as it stood before each run of
+  changes, made by the shell or by hand, and a list in the settings window
+  that shows what going back will change before it does.
+  ([manual](docs/manual.md#going-back-to-an-earlier-shelljson))
 - **To try**: the features that are switched off until you have tried
   them, on one page of the settings window, each with its switch and what
   to try. ([manual](docs/manual.md#settings))

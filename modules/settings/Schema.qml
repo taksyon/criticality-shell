@@ -11,7 +11,8 @@ import qs.services
 // here, or a field no key, or one of a kind that doesn't fit the key's type.
 //
 // A page with `custom` holds no fields: the window shows that page's own
-// editor in their place ("scheme": SchemeEditor.qml), or one of the other
+// editor in their place ("scheme": SchemeEditor.qml, "snapshots":
+// SnapshotsPane.qml), or one of the other
 // windows' panes, whole ("network", "bluetooth", "displays", "plant").
 //
 // A field: { k: "appearance.fontScale", kind, d: default, label, tip } and,
@@ -1153,7 +1154,8 @@ QtObject {
                         {
                             title: "Settings window",
                             fields: [
-                                sl("settings.size", "Opening size", "The share of the screen's area this window's tablet opens at, with its panels beside it; the other app windows open at it whole. They can be resized from there.", 0.1, 0.9, 0.05, true)
+                                sl("settings.size", "Opening size", "The share of the screen's area this window's tablet opens at, with its panels beside it; the other app windows open at it whole. They can be resized from there.", 0.1, 0.9, 0.05, true),
+                                sp("settings.snapshots", "Copies to go back to", "How many copies of shell.json are kept, as it stood before it was changed (by the shell or by hand), one a minute at the most: the Go back page lists them. 0: none are made.", 0, 50, 1, "")
                             ]
                         },
                         {
@@ -1167,6 +1169,13 @@ QtObject {
                             ]
                         }
                     ]
+                },
+                {
+                    // shell.json as it stood before, to go back to
+                    // (SnapshotsPane.qml)
+                    title: "Go back",
+                    custom: "snapshots",
+                    groups: []
                 }
             ]
         },

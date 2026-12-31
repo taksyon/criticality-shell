@@ -69,6 +69,8 @@ Singleton {
         if (why)
             return why;
         Config.putIn(doc, at, list);
+        // (how it stands is kept first, to go back to)
+        SettingsSnapshots.before();
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }

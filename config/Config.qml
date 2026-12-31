@@ -96,6 +96,9 @@ Singleton {
     // (assets/shell.default.json), as a key that was never there has them.
     // Quickshell's adapter only sets what the file holds
     property var lastDoc: null
+    // shell.json as it was last read, whatever it holds (not JSON, too):
+    // services/SettingsSnapshots.qml keeps copies of it by this
+    property string fileText: ""
     // the settings in force couldn't be written down (said once)
     property bool inForceFailed: false
     // how many changes of the file have been seen, and how many of them
@@ -319,6 +322,7 @@ Singleton {
     }
 
     function fileRead(text: string): void {
+        fileText = text;
         const raw = parsed(text);
         // a file that isn't JSON (half written, say) changes nothing
         if (raw === null)
@@ -2004,6 +2008,14 @@ Singleton {
                 // The other app windows open at this share whole. They are
                 // windows, so you can resize them from there.
                 property real size: 0.25
+                // How many copies of `shell.json` are kept to go back to
+                // (0 to 50): the file as it stood before it was changed,
+                // by the shell or by hand, one a minute at the most, in
+                // `$XDG_STATE_HOME/criticality/shell-snapshots`. The
+                // settings window lists them (Panels, Go back). `0` keeps
+                // none; the ones already there stay. See [the
+                // manual](manual.md#going-back-to-an-earlier-shelljson).
+                property int snapshots: 12
             }
 
             property JsonObject logging: JsonObject {

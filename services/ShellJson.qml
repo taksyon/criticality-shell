@@ -128,6 +128,8 @@ Singleton {
             const path = own ? ["hosts", Config.hostName].concat(key.split(".")) : Config.writtenAt(doc, key);
             Config.putIn(doc, path, changes[key]);
         }
+        // (how it stands is kept first, to go back to)
+        SettingsSnapshots.before();
         cfg.setText(JSON.stringify(doc, null, 4) + "\n");
         return "";
     }

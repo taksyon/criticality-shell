@@ -127,6 +127,7 @@ ShellRoot {
         WakeAlarms.alarms;
         // the bar's size is kept for each edge it is moved to, from here
         ShellJson.armed;
+        SettingsSnapshots.armed;
         // the keepers of the apps' windows (services/Windows.qml): the
         // sizes you gave, and a window left open is put up again
         Windows.begin();

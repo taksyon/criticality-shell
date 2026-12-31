@@ -326,6 +326,18 @@ AppWindow {
                 page = 0;
             }
         }
+        // the page with an editor of its own (`custom`), wherever it is
+        function goTo(custom: string): void {
+            for (const [si, sec] of plan.sections.entries()) {
+                const pi = sec.pages.findIndex(p => p.custom === custom);
+                if (pi < 0)
+                    continue;
+                found();
+                section = si;
+                page = pi;
+                return;
+            }
+        }
         // bring a setting's control into view and light it
         function reveal(key: string): void {
             const fd = plan.byKey[key];
@@ -679,6 +691,10 @@ AppWindow {
                                         text: "Read it again"
                                         shortcut: "F5"
                                         onTriggered: book.reload()
+                                    }
+                                    T.Action {
+                                        text: "Go back to an earlier copy"
+                                        onTriggered: desk.goTo("snapshots")
                                     }
                                     SetMenuSeparator {}
                                     T.Action {
@@ -1119,6 +1135,19 @@ AppWindow {
 
                         sourceComponent: SoundMapEditor {
                             store: book
+                        }
+                    }
+
+                    Loader {
+                        active: desk.custom === "snapshots"
+                        visible: active
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+
+                        sourceComponent: SnapshotsPane {
+                            store: book
+                            onAsked: name => goBack.ask(name)
                         }
                     }
 
@@ -1591,6 +1620,133 @@ AppWindow {
                             onClicked: {
                                 book.resetAll(plan.fields.map(fd => fd.k));
                                 confirm.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // going back to an earlier shell.json: what will change, first
+        Sheet {
+            id: goBack
+
+            property string name: ""
+            property string why: ""
+            // [{ key, now, then }], as it stood when asked and since
+            readonly property var differs: name !== "" ? book.differsFrom(name) ?? [] : []
+
+            function ask(copy: string): void {
+                why = "";
+                name = copy;
+                open();
+            }
+            function say(v: var): string {
+                return v === undefined ? "not set" : JSON.stringify(v);
+            }
+
+            objectName: "settingsGoBack"
+            width: Math.min(Tokens.t(560), (plate.width - Tokens.t(40)) * win.appZoom)
+            implicitHeight: going.height + padding * 2
+
+            contentItem: Item {
+                Column {
+                    id: going
+
+                    width: parent.width
+                    spacing: Tokens.t(12)
+
+                    Txt {
+                        text: "Go back"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        objectName: "goBackSays"
+                        width: parent.width
+                        text: "shell.json goes back to how it stood at " + Qt.formatDateTime(new Date(SettingsSnapshots.timeOf(goBack.name)), "HH:mm:ss, ddd d MMM") + ": " + (goBack.differs.length === 1 ? "1 setting changes" : goBack.differs.length + " settings change") + ". How it stands now is kept as a copy first, and Ctrl+Z brings it back too."
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.Wrap
+                        lineHeight: 1.15
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: Math.min(Tokens.t(240), changes.contentHeight + 2)
+                        color: Colours.display
+                        border.width: 1
+                        border.color: Colours.displayEdge
+
+                        ListView {
+                            id: changes
+
+                            objectName: "goBackChanges"
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: goBack.differs
+
+                            T.ScrollBar.vertical: SetScrollBar {}
+
+                            delegate: Column {
+                                id: change
+
+                                required property var modelData
+
+                                width: changes.width - Tokens.t(10)
+                                padding: Tokens.t(6)
+
+                                Txt {
+                                    width: parent.width - parent.padding * 2
+                                    text: change.modelData.key
+                                    color: Colours.displayText
+                                    font.pixelSize: Tokens.font.tiny
+                                    elide: Text.ElideMiddle
+                                }
+                                Txt {
+                                    width: parent.width - parent.padding * 2
+                                    text: goBack.say(change.modelData.now) + "  →  " + goBack.say(change.modelData.then)
+                                    color: Colours.displayHazard
+                                    font.pixelSize: Tokens.font.tiny
+                                    wrapMode: Text.WrapAnywhere
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            Coast {
+                                target: changes
+                            }
+                        }
+                    }
+                    Txt {
+                        visible: goBack.why !== ""
+                        width: parent.width
+                        text: "Nothing was changed: " + goBack.why + "."
+                        color: Colours.accent
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.Wrap
+                    }
+                    Row {
+                        anchors.right: parent.right
+                        spacing: Tokens.t(8)
+
+                        SetButton {
+                            text: "Cancel"
+                            onClicked: goBack.close()
+                        }
+                        SetButton {
+                            objectName: "goBackDo"
+                            text: "Go back"
+                            glyph: "history"
+                            tone: Colours.accent
+                            enabled: goBack.differs.length > 0 && !book.readOnly
+                            onClicked: {
+                                goBack.why = book.goBack(goBack.name);
+                                if (goBack.why === "")
+                                    goBack.close();
                             }
                         }
                     }

@@ -446,7 +446,8 @@
         "soundTrimDefault": false
     },
     "settings": {
-        "size": 0.25
+        "size": 0.25,
+        "snapshots": 12
     },
     "logging": {
         "enabled": true,

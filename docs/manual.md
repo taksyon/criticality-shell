@@ -7239,6 +7239,9 @@ it is centred there; on the same screen it keeps where you left it.
   A number typed in is set on Enter or as you leave the box. One out of
   range becomes the nearest there is, and a box left empty keeps the value
   it had.
+- **Go back**, a page of the Panels tab, lists the copies of `shell.json`
+  kept as it stood before it was changed
+  ([Going back](#going-back-to-an-earlier-shelljson)).
 - **To try**, the last tab before the table, is one page of the settings
   that were merged switched off until they had been tried on a real
   desktop (a real finger on the touchpad, a real screen-share portal):
@@ -7281,6 +7284,35 @@ the window shows the settings and says so.
 crit-shell ipc call settings toggle        # or open, close (open elsewhere: brought here)
 crit-shell ipc call settings section bar   # open on a tab: common, appearance, bar, plant, alarms, sounds, panels, launcher, fuelmap, terminal, editor, lock, capture, screens, network, bluetooth, osk, logging, nixos, all
 ```
+
+### Going back to an earlier shell.json
+
+Before `shell.json` is changed, the shell keeps a copy of it as it stood:
+the whole file, named by its time, in
+`$XDG_STATE_HOME/criticality/shell-snapshots`
+(`shell-2026-12-31_14-05-09.123.json`), never beside `shell.json` itself,
+which may be in a git repository. One copy a minute at the most, so a value
+dragged, or a run of changes one after another, is one copy of how the
+file stood before them. A change you make by hand in an editor counts too:
+the shell sees the file change and keeps what it had read before; and a
+file saved that is not JSON has the last one that was kept at once. The
+last `settings.snapshots` are kept (12; `0` makes none), the oldest going
+as new ones come. A copy is on the disk, whole, before the write it guards
+begins.
+
+**Go back**, a page of the Panels tab (File, *Go back to an earlier copy*
+goes there), lists them, newest first: when each was made and how many
+settings differ from now. **GO BACK** on a row first shows what will
+change, key by key, as it is and as it was (a key of a machine's entry as
+`hosts.<name>.<key>`); going through with it writes the whole file as the
+copy has it. How the file stood is kept as a copy first, whatever the
+minute, so going back can itself be gone back on, and Ctrl+Z undoes it as
+it does any change. **Keep a copy now** makes one by hand, before an
+experiment.
+
+With the shell not running, copy one back yourself:
+`cp ~/.local/state/criticality/shell-snapshots/shell-<time>.json ~/.config/criticality/shell.json`
+(or to wherever that file is a link to).
 
 ## The menu on a text field
 
