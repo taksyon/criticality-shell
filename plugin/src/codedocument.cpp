@@ -6,6 +6,7 @@
 #include "lastcall.h"
 #include "plainfile.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -326,7 +327,7 @@ CodeDocument::~CodeDocument()
     if (m_backupTimer.isActive())
         writeBackup();
     if (m_hl) {
-        m_hl->setDocument(nullptr);
+        m_hl->detach();
         delete m_hl;
     }
 }
@@ -340,13 +341,16 @@ void CodeDocument::setTextDocument(QQuickTextDocument *d)
     if (m_doc)
         disconnect(m_doc, nullptr, this, nullptr);
     if (m_hl) {
-        m_hl->setDocument(nullptr);
+        m_hl->detach();
         delete m_hl;
     }
     m_quick = d;
     m_doc = d ? d->textDocument() : nullptr;
     if (m_doc) {
         m_hl = new CodeHighlighter(m_doc);
+        connect(m_hl, &CodeHighlighter::pendingChanged, this, &CodeDocument::colouringChanged);
+        // (queued: the text is where it will be shown once the edit is over)
+        connect(m_hl, &CodeHighlighter::pendingChanged, this, &CodeDocument::tellView, Qt::QueuedConnection);
         m_hl->setStyles(m_styles);
         m_hl->setSyntax(m_highlighting ? m_definition : KSyntaxHighlighting::Definition());
         m_seenRevision = m_doc->revision();
@@ -697,6 +701,76 @@ int CodeDocument::faultAt(int line) const
 QList<int> CodeDocument::faultsOn(int line) const
 {
     return m_faultLines.value(line);
+}
+
+bool CodeDocument::colouring() const
+{
+    return m_hl && m_hl->pending();
+}
+
+void CodeDocument::setViewTop(qreal v)
+{
+    if (qFuzzyCompare(v + 1, m_viewTop + 1))
+        return;
+    m_viewTop = v;
+    Q_EMIT viewChanged();
+    tellView();
+}
+
+void CodeDocument::setViewHeight(qreal v)
+{
+    if (qFuzzyCompare(v + 1, m_viewHeight + 1))
+        return;
+    m_viewHeight = v;
+    Q_EMIT viewChanged();
+    tellView();
+}
+
+// The blocks on show, for the highlighter: only while it has blocks left
+// (the layout is asked where they are).
+void CodeDocument::tellView()
+{
+    if (!m_doc || !m_hl || !m_hl->pending() || m_viewHeight <= 0)
+        return;
+    const QAbstractTextDocumentLayout *layout = m_doc->documentLayout();
+    const int first = layout->hitTest(QPointF(1, qMax<qreal>(0, m_viewTop)), Qt::FuzzyHit);
+    const int last = layout->hitTest(QPointF(1, qMax<qreal>(0, m_viewTop + m_viewHeight)), Qt::FuzzyHit);
+    if (first < 0)
+        return;
+    m_hl->setView(m_doc->findBlock(first).blockNumber(),
+                  last < 0 ? m_doc->blockCount() - 1 : m_doc->findBlock(last).blockNumber());
+}
+
+QString CodeDocument::coloursDigest() const
+{
+    if (!m_doc)
+        return QString();
+    // by character, so two ways of cutting the same colours into ranges
+    // come to the same word
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    QList<quint32> line;
+    for (QTextBlock block = m_doc->begin(); block.isValid(); block = block.next()) {
+        line.fill(0, block.length());
+        for (const QTextLayout::FormatRange &r : block.layout()->formats()) {
+            const quint32 mark = (r.format.hasProperty(QTextFormat::ForegroundBrush) ? r.format.foreground().color().rgba() : 0)
+                                 ^ (r.format.fontWeight() >= QFont::Bold ? 0x1000000u : 0u) ^ (r.format.fontItalic() ? 0x2000000u : 0u);
+            for (int i = qMax(0, r.start); i < r.start + r.length && i < line.size(); ++i)
+                line[i] = mark | 0x4000000u;
+        }
+        hash.addData(QByteArrayView(reinterpret_cast<const char *>(line.constData()), line.size() * qsizetype(sizeof(quint32))));
+    }
+    return QString::fromLatin1(hash.result().toHex().left(16));
+}
+
+void CodeDocument::recolour(bool atOnce)
+{
+    if (m_hl)
+        m_hl->recolour(atOnce);
+}
+
+QVariantMap CodeDocument::colourTimes() const
+{
+    return m_hl ? m_hl->times() : QVariantMap();
 }
 
 QVariantList CodeDocument::formatsOf(int line) const

@@ -682,6 +682,10 @@ Item {
         insertSpaces: Config.editor.insertSpaces
         detectIndent: Config.editor.detectIndent
         highlight: Config.editor.highlight
+        // (what is on show is coloured first: a long file's colours come in
+        // slices)
+        viewTop: flick.contentY - edit.topPadding
+        viewHeight: flick.height
         maxBytes: Math.max(1, Config.editor.maxFileMiB) * 1048576
         backupDir: Procedures.backupDir
 

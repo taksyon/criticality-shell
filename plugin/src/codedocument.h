@@ -93,6 +93,13 @@ class CodeDocument : public QObject
     // colours are on: a definition, highlight, and not too big
     Q_PROPERTY(bool highlighting READ highlighting NOTIFY highlightingChanged)
     Q_PROPERTY(bool highlight READ highlight WRITE setHighlight NOTIFY highlightChanged)
+    // Colours are still on their way: a long text is coloured in slices
+    // between frames (codehighlighter.h), what is in view first.
+    Q_PROPERTY(bool colouring READ colouring NOTIFY colouringChanged)
+    // What of the text is on show, in the text's own pixels from its top:
+    // the part coloured first.
+    Q_PROPERTY(qreal viewTop READ viewTop WRITE setViewTop NOTIFY viewChanged)
+    Q_PROPERTY(qreal viewHeight READ viewHeight WRITE setViewHeight NOTIFY viewChanged)
     // TextStyle name -> colour or {colour, bold, italic}; and the marks'
     // colours "error", "warning", "info", "hint", "match"
     Q_PROPERTY(QVariantMap styles READ styles WRITE setStyles NOTIFY stylesChanged)
@@ -170,6 +177,11 @@ public:
     QString languageId() const;
     QString commentMarker() const;
     bool highlighting() const { return m_highlighting; }
+    bool colouring() const;
+    qreal viewTop() const { return m_viewTop; }
+    void setViewTop(qreal v);
+    qreal viewHeight() const { return m_viewHeight; }
+    void setViewHeight(qreal v);
     bool highlight() const { return m_highlight; }
     void setHighlight(bool v);
     QVariantMap styles() const;
@@ -222,6 +234,13 @@ public:
     // [{start, length, colour, background, underline ("" "single" "wave"),
     //   underlineColour, bold}]
     Q_INVOKABLE QVariantList formatsOf(int line) const;
+    // For the checks. The colours of the whole text as one word (two texts
+    // coloured alike give the same one); the text coloured again, in slices
+    // or all at once the way it was before there were slices; and how long
+    // the colouring held the thread: {longestMs, totalMs, goes}.
+    Q_INVOKABLE QString coloursDigest() const;
+    Q_INVOKABLE void recolour(bool atOnce);
+    Q_INVOKABLE QVariantMap colourTimes() const;
 
     // file IO
     Q_INVOKABLE bool load(const QString &path);
@@ -305,6 +324,8 @@ Q_SIGNALS:
     void recoveredChanged();
     void languageChanged();
     void highlightingChanged();
+    void colouringChanged();
+    void viewChanged();
     void highlightChanged();
     void stylesChanged();
     void indentChanged();
@@ -356,6 +377,7 @@ private:
     void setRecovered(bool v);
     void updateLanguage(qint64 size);
     void updateHighlighting(qint64 size);
+    void tellView();
     void detectIndentation();
     void watch();
     void checkDisk();
@@ -414,6 +436,8 @@ private:
     KSyntaxHighlighting::Definition m_definition;
     bool m_highlight = true;
     bool m_highlighting = false;
+    qreal m_viewTop = 0;
+    qreal m_viewHeight = 0;
     int m_tabWidth = 4;
     bool m_insertSpaces = true;
     bool m_detectIndent = true;

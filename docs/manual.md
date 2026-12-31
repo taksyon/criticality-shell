@@ -5953,6 +5953,14 @@ means: `QString s(x)` is coloured as a call. Languages that index with the same
 brackets (Fortran, MATLAB) or call without any (Haskell, Lisp) have only
 the colours of their syntax definition.
 
+A long file's colours come in pieces, so that the window never stands
+still for them: as much as a few milliseconds colour as the file is read
+in (some 50 KB), then the rest from the top down between frames, the
+lines in view first wherever in the file they are. A change of scheme or
+of `editor.highlight` colours every open file again the same way, and a
+string or comment opened over a long file runs down it in the same
+pieces. Text typed meanwhile is coloured as ever.
+
 **Layout.** The header has the reactor core at the top left, beside the
 menu key (☰). The key slides the menu bar out to its right: FILE (new
 file and folder, open from the tree, open files or a folder in the
@@ -9980,7 +9988,7 @@ awkward at:
 | `Transcript` | An assistant conversation's rows (a channel's `log`), with a ListModel's calls (`count`, `get`, `setProperty`, `append`, `remove`, `clear`); a change to one field of one row tells the view only that. |
 | `Terminal` | A terminal: a program on a pty, its screen kept by libvterm and painted as a grid, with scrollback, selection and mouse reporting. |
 | `CodeFiles` | The text editor's look at a file before it opens it: there, text or binary, too big, writable (a link into the Nix store isn't), its language (KSyntaxHighlighting's definitions, by name then by MIME type) and LSP language id, and its project root (the nearest folder with a marker such as `flake.nix`). |
-| `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme (function names too: `codefunctions.h`), find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
+| `CodeDocument` | One editor buffer behind a `TextEdit`: loading and atomic saving (UTF-8 or Latin-1, BOM and CRLF kept, through symlinks, mode kept), a watch on the file (reload when untouched, a flag when edited), recovery copies of unsaved edits, syntax colours from the scheme (function names too: `codefunctions.h`; a long text in slices between frames, the view first: `codehighlighter.h`, `colouring`), find and replace, and the editing helpers (auto-indent, indent, comment, LSP edits, formatter output) as single undo steps. |
 | `CodeGutter` | The editor's line numbers, fault lamps and current-line tint, read from the document's own layout; says which lines are pressed and dragged over. |
 | `CodeMarks` | The editor's find matches and fault squiggles, painted under the text for the lines in view. |
 | `LanguageClient` | One language server: its process (scrubbed environment, its own process group, a death signal tied to the shell's), Content-Length framed JSON-RPC, initialize and a polite shutdown, the server's own requests answered as a client with no settings, diagnostics and progress. |
