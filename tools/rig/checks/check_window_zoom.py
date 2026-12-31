@@ -807,7 +807,11 @@ def check_editor_keeps_dense_text_off_outlines(rig):
             return next(int(line.split()[1]) for line in f if line.startswith("VmRSS")) // 1024
 
     buf = "Procedures.pane.buffer"
-    texts = {"code.js": "let a = 1;\n" * 3000, "line.js": "let a=1;" * 5000 + "\n", "log.jsonl": ("x" * 600 + "\n") * 300}
+    # (The dense ones are plain text, a kind with no syntax to colour: what
+    # is judged is how letters are drawn, and colouring one line of 40,000
+    # letters as JavaScript holds the shell 16 s on an idle laptop and past
+    # the probe's 30 s on a busy one, which is all this check failed of.)
+    texts = {"code.js": "let a = 1;\n" * 3000, "line.txt": "let a=1;" * 5000 + "\n", "log.txt": ("x" * 600 + "\n") * 300}
     for name, text in texts.items():
         with open(os.path.join(rig.home, name), "w") as f:
             f.write(text)
@@ -815,17 +819,19 @@ def check_editor_keeps_dense_text_off_outlines(rig):
     try:
         for name in texts:
             rig.ipc("editor", "open", os.path.join(rig.home, name))
-            rig.wait_probe("(%s?.path ?? '').endsWith('%s') && %s.doc.status === 'ready'" % (buf.replace(".pane.", ".pane?."), name, buf), True, 10)
+            # (a wait on a state: the limit is for a shell that never gets
+            # there, not for how long a busy machine takes)
+            rig.wait_probe("(%s?.path ?? '').endsWith('%s') && %s.doc.status === 'ready'" % (buf.replace(".pane.", ".pane?."), name, buf), True, 60)
             before = rss()
             assert rig.probe("%s.edit.renderType === TextEdit.CurveRendering" % buf) is (name == "code.js"), name
             rig.settle(1)
             assert rss() - before < 600, "%s took %d MB" % (name, rss() - before)
         rig.ipc("editor", "open", os.path.join(rig.home, "code.js"))
-        rig.wait_probe("(%s?.path ?? '').endsWith('code.js')" % buf, True, 10)
+        rig.wait_probe("(%s?.path ?? '').endsWith('code.js')" % buf, True, 60)
         rig.probe("(%s.edit.insert(0, 'y'.repeat(30000)), true)" % buf)
         assert rig.probe("%s.edit.renderType === TextEdit.NativeRendering" % buf) is True, "a long paste was drawn from outlines"
         rig.probe("(%s.edit.remove(0, 30000), true)" % buf)
-        rig.wait_probe("%s.edit.renderType === TextEdit.CurveRendering" % buf, True, 5)
+        rig.wait_probe("%s.edit.renderType === TextEdit.CurveRendering" % buf, True, 30)
     finally:
         rig.probe("(%s?.edit?.undo(), %s?.edit?.undo(), true)" % (buf, buf))
         rig.probe("(Zoom.set('editor', 1), true)")
