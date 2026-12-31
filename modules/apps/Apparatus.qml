@@ -138,7 +138,8 @@ Item {
             if (root.reveal <= 0)
                 return;
             turning.restart();
-            Sounds.move(Sounds.pick("rack-turn", "servo"));
+            // (a sound for each way: to the grid, and back to the list)
+            Sounds.move(RackState.view === "grid" ? Sounds.pick("rack-grid", "servo") : Sounds.pick("rack-list", "servo"));
         }
     }
     // the view is being turned, and the frame's window told of its new shape

@@ -721,10 +721,11 @@ def check_trays_and_sheets(rig):
         rig.ipc("apps", "open")
         rig.wait_plate("apps")
         rig.settle(0.5)
-        for _ in range(2):
+        was = rig.probe("RackState.view")
+        for view in (("grid", "list") if was == "list" else ("list", "grid")):
             _clear(rig)
-            rig.probe("RackState.setView(RackState.view === 'list' ? 'grid' : 'list')")
-            _expect(rig, ["rack-turn"], "the rack turned", 0.4)
+            rig.probe("RackState.setView('%s')" % view)
+            _expect(rig, ["rack-" + view], "the rack turned to its " + view, 0.4)
     finally:
         rig.ipc("apps", "close")
         rig.wait_plate("apps", out=False)

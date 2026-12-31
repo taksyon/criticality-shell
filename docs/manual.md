@@ -7054,7 +7054,7 @@ heard then. The others that look there first:
 | `clip-chips-out`, `clip-chips-in` | the crop's shapes sliding out beside CROP, and the MB beside FIT IN | `tray-out`, `tray-in` |
 | `clip-shift` | a clip dragged along the rail past another | `slide` |
 | `bank-out`, `bank-in` | the calculator's f(x) keys folding out | `tray-out`, `tray-in` |
-| `rack-turn` | the apparatus rack going from its grid to its list, or back | `servo` |
+| `rack-grid`, `rack-list` | the apparatus rack going from its list to its grid, and back to its list | `servo` |
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
 | `settings-panels-out`, `settings-panels-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
