@@ -545,11 +545,19 @@ COMMANDS
                                 min", "2 h"; "" takes it off), shown on
                                 its cleared card's report; named as for
                                 summary
+    shiftlog timer <which> <what>
+                                An open order's timer: `what` is start
+                                (the one that runs is stopped) or stop,
+                                which adds its whole minutes to the
+                                order's time to clear; "" says how it
+                                stands. The order is named as for clear;
+                                "" for `which` is the one being timed.
     shiftlog report <which>     an order's report: its line, when it was
                                 hung and cleared, how long it hung for,
-                                its time to clear, its files' names and
-                                its summary (a cleared one is named as
-                                for summary)
+                                its time to clear, how long its timer
+                                has run, its files' names and its
+                                summary (a cleared one is named as for
+                                summary)
     shiftlog retitle <which> <title>
                                 give an open order a new title
     shiftlog describe <which> <text>

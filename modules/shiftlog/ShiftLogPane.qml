@@ -2738,6 +2738,44 @@ Item {
                         ShiftLog.removeOrder(card.job.id);
                     }
                 }
+                // The order's timer (after SCRAP, so that in the
+                // narrowest card it is the one that goes to a line of its
+                // own): a press starts it, stopping the one that runs on
+                // another card, and while it runs the key is the counter;
+                // a press then stops it, and its minutes go on the time to
+                // clear. The counter is worked out from the stamp, and
+                // steps only while the window is up.
+                SetButton {
+                    id: timerKey
+
+                    readonly property bool running: card.job.timing > 0
+                    // (now, as of the last step)
+                    property real now: Date.now()
+
+                    objectName: "cardTimer"
+                    visible: card.job.open
+                    // (in steps: digits of other widths do not move the
+                    // keys after it at every second)
+                    width: running ? Math.ceil(implicitWidth / Tokens.t(8)) * Tokens.t(8) : Tokens.t(30)
+                    glyph: running ? "stop_circle" : "timer"
+                    text: running ? ShiftLog.counter(ShiftLog.timedFor(card.job, now)) : ""
+                    tone: running ? Colours.hazard : Colours.label
+                    tip: running ? "STOP TIMER: its time goes on this card's time to clear" : "START TIMER: time the work on this order (the one running on another card stops)"
+                    Accessible.name: running ? "STOP TIMER" : "START TIMER"
+                    onRunningChanged: now = Date.now()
+                    onClicked: {
+                        if (running ? ShiftLog.stopTimer(card.job.id) : ShiftLog.startTimer(card.job.id))
+                            Sounds.play(running ? "lever-on" : "lever-off");
+                    }
+
+                    Timer {
+                        running: timerKey.running && timerKey.visible && ShiftLog.windowOpen
+                        interval: 1000
+                        repeat: true
+                        triggeredOnStart: true
+                        onTriggered: timerKey.now = Date.now()
+                    }
+                }
                 // a cleared one's report: what was done, the time it hung
                 // and the time the work took (lit when a summary is written;
                 // a key with no word, to keep the row on one line in the
@@ -3036,6 +3074,17 @@ Item {
                             onClicked: win.beginOrder(card.job)
                         }
                     }
+                }
+                // the time the work has taken so far, on a hanging card
+                // (its timer's, or written with `shiftlog spent`; a
+                // cleared card has it on its report)
+                Txt {
+                    objectName: "cardSpent"
+                    visible: card.job.open && (card.job.spent ?? "") !== "" && !card.changing
+                    text: "SO FAR " + (card.job.spent ?? "").toUpperCase()
+                    label: true
+                    color: Colours.engraving
+                    font.pixelSize: Tokens.font.tiny
                 }
                 Item {
                     objectName: "cardId"

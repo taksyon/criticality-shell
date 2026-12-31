@@ -2882,6 +2882,28 @@ ringing.
   <which> <time>` (`""` takes it off). It goes with the order through a
   sync.
 
+  A hanging card has a **timer** key after SCRAP (a stopwatch; in a
+  narrow card it is on a line of its own): a press starts timing the
+  work on that order, and the key becomes the counter (`4:05`, amber). A
+  press on it stops it, and its time goes onto the order's time to clear
+  in whole minutes (half a minute and more counts as one; `40 min` and
+  25 minutes more is `1 h 5 min`; after words that are no time, `half a
+  day + 25 min`), which a hanging card then shows at its foot as SO FAR.
+  One timer runs at a time: starting another card's stops the first, and
+  clearing a tag (the key, `clear` or `done`) stops its own. Nothing
+  counts in the background: the timer is the moment it was started,
+  kept in the order (`timing` in `shiftlog.json`), so it runs on through
+  a restart of the shell or of the machine, and the counter steps only
+  while the window is up. It crosses to your other machines with the
+  order: a timer started on one can be stopped on another (the clocks
+  should agree). If two were started on two machines before they met,
+  the one started later runs on and the other is stopped as of that
+  moment. A machine still on a build from before timers shows none and
+  leaves a running one alone, whatever it changes on the order. From a
+  terminal: `shiftlog timer <which> start`, `shiftlog timer <which>
+  stop` (`""` for `<which>` is the one running), and `shiftlog timer ""
+  ""` says what is being timed; `report` has a running timer's count.
+
   Over the cards are two tabs, **TAGS** (the cards) and **OVERVIEW**: a
   broad view of every order as one line (its priority's colour, the
   title, its priority or CLEARED and, on a line with room for it, its
@@ -9130,6 +9152,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog_shots.*` | a picture put on an order is a WebP a moment later (without loss for a screenshot, with it for a photograph) and the order not changed by it; without an encoder it stays a PNG, as does one a WebP can't hold whole (16 bits a colour, animated); a click opens the file it is in by then; one the folder has not brought yet keeps its place and is drawn when it comes; the PNGs of open, cleared and archived orders go into the folder once, and a shell killed on the way loses none; an archive that has gone is not told to the other machines as an empty one; one taken off stays while any machine's log or archive might name it, or a machine has not been heard from since, then goes to the trash; two shells over one folder, an order scrapped at one and changed at the other |
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's file stays while it could come back, newer than its scrap for a sync, and goes after 50 more changes or at the next start, its picture staying; one taken off is let go of only then |
 | `check_shiftlog_try.*` | `shiftlog toTry` puts what is left to try by hand for an order, open or cleared by `done`, on the checklist under the order's title, an item for each line of the text, and leaves the order as it was |
+| `check_shiftlog_timer.*` | a card's timer key starts its order's timer and counts from the stamp in the file, another card's stops it, a stop or a cleared tag adds the whole minutes to the time to clear; it runs on over a restart; `shiftlog timer` from a command line; a log from before timers gains nothing; a merge keeps a timer an older build knows nothing of, and of two started on two machines the later runs on |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

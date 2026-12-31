@@ -78,6 +78,13 @@ import qs.config
 // work itself took, which nothing here can know, so it is written in, free
 // text as the estimate is.
 //
+// A hanging order can be timed: its card's timer key stamps when the work
+// started ("timing", epoch ms, in the order itself, so it outlives the
+// shell and crosses to the other machines), and stopping it adds the time
+// since, in whole minutes, to the order's time to clear. One runs at a
+// time: starting one stops the other, and clearing a tag stops its own.
+// Nothing counts meanwhile: the time is worked out from the stamp.
+//
 // Beside the dated log there is a page of free-form notes, kept as plain
 // text in $XDG_STATE_HOME/criticality/shiftlog-notes.txt (any editor can
 // change it; the window follows).
@@ -119,6 +126,11 @@ import qs.config
 //                                              its time to clear: how long
 //                                              the work took ("40 min"; ""
 //                                              for none), cleared ones too
+//   crit-shell ipc call shiftlog timer <which> <what>
+//                                              start | stop an open order's
+//                                              timer; "" for <what> says
+//                                              how it stands, and "" for
+//                                              <which> is the one running
 //   crit-shell ipc call shiftlog report <which> its title, times, how long
 //                                              it hung, its time to clear
 //                                              and summary
@@ -655,18 +667,18 @@ Singleton {
     }
     // hang the tag again, or clear it (closing the order)
     function setOpen(id: string, open: bool): void {
-        changeOrder(id, {
+        changeOrder(id, Object.assign({
             open: open,
             closed: open ? 0 : Date.now()
-        });
+        }, open ? {} : stopped(orders.find(x => x.id === id), Date.now())));
     }
     // clear it, saying what was done (a summary of none keeps the one it
     // had, from an earlier clearing)
     function finish(id: string, summary: string): void {
-        const changes = {
+        const changes = Object.assign({
             open: false,
             closed: Date.now()
-        };
+        }, stopped(orders.find(x => x.id === id), Date.now()));
         const said = String(summary ?? "").trim();
         if (said !== "")
             changes.summary = said;
@@ -709,6 +721,120 @@ Singleton {
         });
         return true;
     }
+    // ---- an order's timer ------------------------------------------------
+    // the order being timed (the one started last, should a merge have
+    // brought in two), or null
+    readonly property var timed: orders.reduce((best, o) => o.timing > 0 && o.open && (!best || o.timing > best.timing) ? o : best, null)
+    // A time as it is written ("40 min", "2 h", "1 h 30 min", "1:30", "90")
+    // in minutes; -1 for words that are no such time ("half a day").
+    function minutesOf(said: string): int {
+        const t = String(said ?? "").trim().toLowerCase();
+        if (t === "")
+            return 0;
+        const clock = /^(\d+):([0-5]\d)$/.exec(t);
+        if (clock)
+            return Number(clock[1]) * 60 + Number(clock[2]);
+        if (/^\d+$/.test(t))
+            return Number(t);
+        const short = /^(\d+)\s*h\s*([0-5]?\d)$/.exec(t);
+        if (short)
+            return Number(short[1]) * 60 + Number(short[2]);
+        let total = 0;
+        const rest = t.replace(/(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)(?![a-z])/g, (all, n, unit) => {
+            total += Number(n.replace(",", ".")) * (unit.startsWith("h") ? 60 : 1);
+            return "";
+        });
+        return /^[\s,+]*(and)?[\s,+]*$/.test(rest) ? Math.round(total) : -1;
+    }
+    // minutes as a time is written here: "40 min", "2 h", "1 h 30 min"
+    function timeSaid(min: int): string {
+        const h = Math.floor(min / 60), m = min % 60;
+        return h > 0 ? h + " h" + (m > 0 ? " " + m + " min" : "") : m + " min";
+    }
+    // A time to clear with `min` minutes more: summed where it reads as a
+    // time; after words that do not ("half a day + 20 min") while they
+    // fit the line with it, and else the minutes alone.
+    function plusTime(spent: string, min: int): string {
+        const had = timeText(spent);
+        if (min <= 0)
+            return had;
+        const was = minutesOf(had);
+        if (was >= 0)
+            return timeSaid(was + min);
+        const both = had + " + " + timeSaid(min);
+        return both.length <= estimateLength ? both : timeSaid(min);
+    }
+    // how long an order's timer has run at `now`, in ms: 0 with none, and
+    // never under it (a stamp from a machine whose clock is ahead)
+    function timedFor(o: var, now: real): real {
+        return o && o.timing > 0 ? Math.max(0, now - o.timing) : 0;
+    }
+    // that as a counter reads: 4:05, 1:04:05
+    function counter(ms: real): string {
+        const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+        return (h > 0 ? h + ":" + pad(m) : m) + ":" + pad(s % 60);
+    }
+    // What stopping an order's timer at `at` changes on it: the timer off,
+    // and its whole minutes (half a minute and more is one) on its time to
+    // clear. Nothing for an order with none running.
+    function stopped(o: var, at: real): var {
+        if (!o || !(o.timing > 0))
+            return {};
+        const min = Math.round(timedFor(o, at) / 60000);
+        return min > 0 ? {
+            timing: 0,
+            spent: plusTime(o.spent ?? "", min)
+        } : {
+            timing: 0
+        };
+    }
+    // Start an open order's timer, stopping the one that runs; false when
+    // there is no such order, it is cleared, or its own runs already.
+    function startTimer(id: string): bool {
+        const o = orders.find(x => x.id === id);
+        if (!o || !o.open || o.timing > 0 || !changeable())
+            return false;
+        const now = Date.now();
+        for (const other of orders.filter(x => x.timing > 0))
+            changeOrder(other.id, stopped(other, now));
+        changeOrder(id, {
+            timing: now
+        });
+        return true;
+    }
+    // stop it: its time goes on the order's time to clear; false as above
+    function stopTimer(id: string): bool {
+        const o = orders.find(x => x.id === id);
+        if (!o || !(o.timing > 0) || !changeable())
+            return false;
+        changeOrder(id, stopped(o, Date.now()));
+        return true;
+    }
+    // What a merge or another hand can leave that the keys here never do:
+    // two timers running (one started on each of two machines before they
+    // met), or one on a cleared order (cleared by a build from before
+    // there were timers). The one started last runs on; each other is
+    // stopped as that one started, a cleared one's as it was cleared: the
+    // same on every machine, whichever sees it first. No step to take
+    // back, as nobody did it.
+    readonly property bool timersAwry: loaded && (orders.filter(o => o.timing > 0).length > 1 || orders.some(o => o.timing > 0 && !o.open))
+    onTimersAwryChanged: if (timersAwry)
+        Qt.callLater(root.settleTimers)
+    function settleTimers(): void {
+        if (!timersAwry || unwritable() !== "" || !timersAwry)
+            return;
+        const last = timed;
+        orders = orders.map(o => {
+            if (!(o.timing > 0) || o === last)
+                return o;
+            const at = o.open ? last.timing : o.closed || o.timing;
+            return Object.assign({}, o, stopped(o, at), {
+                changed: Math.max(Date.now(), (o.changed || 0) + 1)
+            });
+        });
+        save();
+    }
+
     // How long a cleared order hung, from hung to cleared, as a plant's
     // log would put it ("3 D 4 H", "2 H 10 MIN", "40 MIN"); "" for an
     // open one or one with no times.
@@ -1149,7 +1275,12 @@ Singleton {
                 shots: Array.isArray(o.shots) ? o.shots.filter(n => shotName(n)) : [],
                 // (undefined in a file from before there were any, as
                 // `spent` is)
-                files: Array.isArray(o.files) ? papers.clean(o.files) : undefined
+                files: Array.isArray(o.files) ? papers.clean(o.files) : undefined,
+                // when its timer was started, 0 with none running
+                // (undefined from a build before there were timers, as
+                // `spent` is: such a build clearing or changing an order
+                // must not stop a timer it knows nothing of)
+                timing: typeof o.timing === "number" && isFinite(o.timing) ? Math.max(0, o.timing) : undefined
             };
         }) : [];
     }
@@ -1326,7 +1457,7 @@ Singleton {
             const wins = !was || o.changed > was.changed || o.changed === was.changed && JSON.stringify(o) > JSON.stringify(was);
             const newer = wins ? o : was, other = wins ? was : o;
             best[o.id] = Object.assign({}, newer);
-            for (const k of ["spent", "files"])
+            for (const k of ["spent", "files", "timing"])
                 best[o.id][k] = newer[k] ?? other?.[k];
         }
         return {
@@ -1774,9 +1905,45 @@ Singleton {
             const t = root.timeText(time);
             return (t === "" ? "time to clear taken off: " : "time to clear " + t + ": ") + found.order.title;
         }
+        // An open order's timer: `what` is start (the one that runs is
+        // stopped) or stop, which adds its whole minutes to the order's
+        // time to clear; "" says how it stands. The order is named as
+        // for clear; "" for `which` is the one being timed.
+        function timer(which: string, what: string): string {
+            const no = root.unread() || (what !== "" ? root.refused() : "");
+            if (no)
+                return no;
+            if (!["", "start", "stop"].includes(what))
+                return "no such thing to do: " + what + " (start, stop, or \"\" for how it stands)";
+            const now = Date.now();
+            const runs = o => "timing " + root.counter(root.timedFor(o, now)) + ": " + o.title;
+            let o = root.timed;
+            if (String(which ?? "").trim() !== "") {
+                const found = root.findOpen(which);
+                if (!found.order)
+                    return found.error;
+                o = found.order;
+            } else if (!o || what === "start") {
+                return what === "start" ? "which work order? give its id or its title" : "no timer runs";
+            }
+            if (what === "")
+                return o.timing > 0 ? runs(o) : "no timer on: " + o.title;
+            if (what === "start") {
+                if (o.timing > 0)
+                    return runs(o);
+                const other = root.timed;
+                steps.aside(() => root.startTimer(o.id));
+                return "timer started: " + o.title + (other ? "\ntimer stopped: " + other.title + ", time to clear " + (root.orders.find(x => x.id === other.id)?.spent || "-") : "");
+            }
+            if (!(o.timing > 0))
+                return "no timer on: " + o.title;
+            steps.aside(() => root.stopTimer(o.id));
+            return "timer stopped: " + o.title + ", time to clear " + (root.orders.find(x => x.id === o.id)?.spent || "-");
+        }
         // an order's report: its line, when it was hung and cleared, how
-        // long it hung for, its time to clear, its files' names and its
-        // summary (a cleared one is named as for summary)
+        // long it hung for, its time to clear, how long its timer has
+        // run, its files' names and its summary (a cleared one is named
+        // as for summary)
         function report(which: string): string {
             if (root.unread())
                 return root.unread();
@@ -1790,6 +1957,8 @@ Singleton {
                 lines.push("cleared " + at(o.closed), "hung for " + (root.hungFor(o).toLowerCase() || "-"));
             if (!o.open || o.spent)
                 lines.push("time to clear " + (o.spent || "-"));
+            if (o.timing > 0)
+                lines.push("timing  " + root.counter(root.timedFor(o, Date.now())));
             if (o.files?.length > 0)
                 lines.push("files   " + o.files.map(f => papers.name(f)).join(", "));
             lines.push("", o.summary || "no summary");
