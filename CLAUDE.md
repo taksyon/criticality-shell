@@ -95,8 +95,12 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
   takes (a panel on rods: `servo`), as
   `Sounds.pick("<its own name>", "<that one>")`. Most have a file of the
   user's by the same name (`~/.dotfiles/assets/sounds/criticality/`): that
-  is the one they hear, so choose by it. Never one at random: with none
-  that suits, say so. Silent: colour and lamp fades, hover, cursors,
+  is the one they hear, so choose by it, from
+  `~/.dotfiles/assets/sounds/SOUNDS.md` where that is on the machine: what
+  each of them is like (a click, a soft swish, a servo, a chime), how long
+  and how loud, by family and keyword. Match the loudness of what the
+  feature sits among: the files differ by 40 dB. Never one at random: with
+  none that suits, say so. Silent: colour and lamp fades, hover, cursors,
   scrolling, meters, what never stops, and what another sound of the same
   action covers (`docs/dev/recipes.md`, 3).
 - QML draws, C++ computes. Nothing ticks while unseen. The frame is one
