@@ -5,12 +5,17 @@ list, the grid and a search's results, lights that folder and is moved into
 it, and Ctrl+Z has it back; Ctrl as it is let go copies. A folder does not
 take itself, one inside it or what is in it already, a file takes nothing,
 a name taken asks. On the bare part of the other directory it is a copy
-still, or a move with Shift."""
+still, or a move with Shift. What is let go where it is taken sounds as a
+short click of its own (files-drop), not as a panel's stroke."""
 
 import json
 import os
 import shutil
+import sys
 import threading
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_sounds as sounds  # noqa: E402
 
 RIG = {"group": "files-carry", "timeout": 240, "size": (1800, 1000)}
 
@@ -287,6 +292,35 @@ def check_a_long_list_scrolls_under_a_drag(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig)
+
+
+def check_a_drop_is_a_click(rig):
+    """Let go on a folder, and on the bare part of the other directory: the
+    file manager's own short sound each time, once; let go where nothing
+    takes it: none."""
+    before = rig.read_config().get("sounds")
+    d = _open(rig)
+    p = lambda n: os.path.join(d, n)  # noqa: E731
+    try:
+        sounds._ready(rig)
+        _pull(rig, _row(rig, LEFT, p("a.txt")), _row(rig, LEFT, p("box")), p("box"), LEFT)
+        sounds._clear(rig)
+        _let_go(rig)
+        _there(rig, d, ["box/a.txt"], ["a.txt"])
+        sounds._expect(rig, ["files-drop"], "let go on a folder", 0.5)
+        _pull(rig, _row(rig, LEFT, p("b.txt")), _in(rig, RIGHT, 0.5, 0.8), "", RIGHT)
+        sounds._clear(rig)
+        _let_go(rig)
+        _there(rig, d, ["b.txt", "out/b.txt"])
+        sounds._expect(rig, ["files-drop"], "let go on the other directory", 0.5)
+        _pull(rig, _row(rig, LEFT, p("c.txt")), _in(rig, LEFT, 0.5, 0.8), "", LEFT)
+        sounds._clear(rig)
+        _let_go(rig)
+        sounds._expect(rig, [], "let go where nothing takes it", 0.5)
+    finally:
+        _shut(rig)
+        if before is not None:
+            rig.write_config({"sounds": before})
 
 
 def _into_at(rig, d, stack):

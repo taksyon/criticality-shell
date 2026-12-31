@@ -7061,6 +7061,7 @@ heard then. The others that look there first:
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
 | `settings-panels-out`, `settings-panels-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
+| `files-drop` | the file manager: what was dragged let go on a folder, on the other directory or on a place | `tab` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
 | `wallpaper-set` | a new wallpaper fading in | `flap` |

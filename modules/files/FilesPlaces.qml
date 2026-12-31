@@ -377,7 +377,7 @@ ListView {
                     Files.trash(src.paths);
                 else
                     Files.transfer(src.paths, place.modelData.path, src.move);
-                Sounds.play("drop");
+                Sounds.play(Sounds.pick("files-drop", "tab"));
                 drop.accept(Qt.CopyAction);
             }
             Rectangle {

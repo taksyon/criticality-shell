@@ -1931,7 +1931,8 @@ Item {
                 if (!src || no || (dest === "" && (src.from === pane || pane.finding)))
                     return;
                 Files.transfer(src.paths, dest || pane.path, dest !== "" ? !src.copy : src.move);
-                Sounds.play("drop");
+                // (a short click, not the stroke of something on rods)
+                Sounds.play(Sounds.pick("files-drop", "tab"));
                 drop.accept(Qt.CopyAction);
             }
 
