@@ -24,6 +24,15 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 colours-drawn: A file in the editor is coloured all the way down
+
+A file's colours past the first screenfuls were worked out but not drawn,
+so on a slow moment (on battery, a build running) only the top of a file
+was in colour, and turning the colours off left them on screen.
+
+- Open a long source file in the editor (a few hundred lines or more) and
+  scroll to its end: every part is in colour.
+
 ## 2026-12-31 ipc-reference: The shell's IPC calls on the cheatsheet's second page
 
 The cheatsheet card has a second page that lists every `crit-shell ipc

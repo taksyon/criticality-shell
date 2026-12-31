@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "codehighlighter.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QColor>
 #include <QMetaEnum>
 #include <QTextBlock>
@@ -284,6 +285,11 @@ void CodeHighlighter::highlightBlock(const QString &text)
             lower(n);
             // (passed by, whatever comes into it now: its state is not known)
             m_scanned = qMin(m_scanned, qMax(n, m_done));
+            // Its colours are off now. If it is one of those still held
+            // to be good while blocks above are coloured again, the slices
+            // may not leap over it from a block above that ends as it did.
+            if (n < m_resume)
+                m_firm = qMax(m_firm, n + 1);
             return;
         }
     }
@@ -450,6 +456,11 @@ void CodeHighlighter::dirty(const QTextBlock &block)
     m_dirtyFrom = m_dirtyFrom < 0 ? block.position() : qMin(m_dirtyFrom, block.position());
     m_dirtyTo = qMax(m_dirtyTo, block.position() + block.length());
     ++m_changed;
+    // The TextEdit draws a block again only when it hears of a change of
+    // the text (contentsChange, which this is not) or of that block from
+    // the layout. Without this the block had its colours and went on being
+    // drawn as it was: whatever the slices coloured stayed plain on screen.
+    Q_EMIT document()->documentLayout()->updateBlock(block);
 }
 
 void CodeHighlighter::flush()

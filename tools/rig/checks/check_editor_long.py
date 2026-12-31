@@ -180,6 +180,61 @@ def check_edits_while_the_rest_is_pending(rig):
         _shut(rig)
 
 
+def _ink(rig):
+    """How many pixels of the text on show are in a syntax colour: far from
+    grey (the text's own colour and the comments' are greys)."""
+    x, y, w, h = rig.probe("(f => { const p = f.mapToItem(null, 0, 0); return [p.x, p.y, f.width, f.height]; })(%s.flick)" % BUF)
+    r = rig.wait_for(lambda: next((v for v in rig.windows() if v["title"].startswith("Procedures")), None), 10, what="the editor's window")["rect"]
+    # (clear of the gutter and its line numbers, and of the cursor's line at the foot)
+    image = rig.image((round(r[0] + x + 80), round(r[1] + y), round(w - 120), round(h - 40)))
+    return image.count_if(lambda p: max(p) - min(p) > 70)
+
+
+def _inks(rig, places):
+    out = []
+    for at in places:
+        rig.probe("((b) => { b.edit.cursorPosition = Math.floor(b.edit.length * %f); b.ensureVisible(); return true; })(%s)" % (at, BUF))
+        time.sleep(0.4)
+        out.append(_ink(rig))
+    return out
+
+
+def check_colours_put_on_in_an_edit_are_drawn(rig):
+    """What the slices colour is drawn in its colours, read off the screen:
+    colours taken off are drawn plain, and put on again with a key typed
+    while most of the file waits, the text is drawn as one pass colours it.
+    The blocks had their formats (every other check here reads those and
+    passed) and went on being drawn as they were: the TextEdit was never
+    told of them. A file opened on a slow moment showed colours only as far
+    as the first milliseconds had reached."""
+    folder = _folder(rig)
+    text = _python(1500)
+    path = _write(folder, "drawn.py", text)
+    places = (0.2, 0.35, 0.5, 0.65, 0.8, 0.95)
+    try:
+        _open(rig, path)
+        _coloured(rig)
+        rig.probe("((b) => { b.edit.cursorPosition = 0; b.ensureVisible(); b.doc.highlight = false; return true; })(%s)" % BUF)
+        rig.wait_probe("!%s.doc.colouring && !%s.doc.highlighting" % (BUF, BUF), True, 20)
+        time.sleep(0.3)
+        plain = _inks(rig, places)
+        # on again, and a space typed at the top before a slice has run
+        rig.probe("((b) => { b.edit.cursorPosition = 0; b.ensureVisible(); return true; })(%s)" % BUF)
+        pending = rig.probe("((d, e) => { d.highlight = true; const was = d.colouring; e.insert(0, ' '); return was; })(%s.doc, %s.edit)" % (BUF, BUF))
+        assert pending, "the text was not waiting for its colours as the key came"
+        _coloured(rig)
+        drawn = _inks(rig, places)
+        # the same places with the colours put on all at once, which is drawn whole
+        rig.probe("(%s.doc.recolour(true), true)" % BUF)
+        whole = _inks(rig, places)
+        assert all(b > a * 2 + 2000 for a, b in zip(plain, whole)), "the text coloured at once shows no more colour than with its colours off: %r, %r" % (plain, whole)
+        for at, a, b in zip(places, drawn, whole):
+            assert abs(a - b) <= b * 0.05, "at %d%% of the file the text has its colours and is not drawn in them: %d coloured pixels, %d once coloured anew (plain %r, drawn %r, anew %r)" % (at * 100, a, b, plain, drawn, whole)
+        return "a key typed with %d lines waiting: drawn in their colours at %d places down the file" % (len(text.splitlines()), len(places))
+    finally:
+        _shut(rig)
+
+
 def check_the_view_is_coloured_first(rig):
     folder = _folder(rig)
     text = _python(21000)
