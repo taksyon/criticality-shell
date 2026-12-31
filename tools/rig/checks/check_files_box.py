@@ -203,7 +203,8 @@ def check_a_box_in_a_list_longer_than_the_pane(rig):
         rig.pointer.press()
         rig.pointer.glide(foot[0], foot[1], steps=12)
         rig.wait_for(lambda: _picks(rig) == names[1:], 10, what="the list scrolled to its end, and all picked from the second")
-        assert rig.probe("Math.abs(%s.view.contentY - %s.scrollEnd) < 1" % (LEFT, LEFT))
+        # (the last name is picked a step before the list is at its very end)
+        rig.wait_probe("Math.abs(%s.view.contentY - %s.scrollEnd) < 1" % (LEFT, LEFT), True, 5)
         _let_go(rig, names[1:])
         # and up again, from the room under the last
         last = _entry(rig, 89, 0.5, 1)
