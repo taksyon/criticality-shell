@@ -94,6 +94,7 @@ ShellRoot {
         Checklist.armed;
         // the shift handover says itself at a login, and answers IPC
         Handover.armed;
+        News.armed;
         // the night light warms the screen from the start, and the
         // touchpad's scroll factors are read from Hyprland
         NightLight.enabled;

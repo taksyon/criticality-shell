@@ -6729,7 +6729,7 @@ elsewhere puts it away and leads nowhere. It reads its lines while it is
 out, and follows them (an alarm that trips a moment after login is on
 its line); put away, it reads nothing.
 
-It is off as it comes: with `handover.atLogin` on (Settings, Shift
+At login it is off as it comes: with `handover.atLogin` on (Settings, Shift
 handover), it comes by itself once as you log in, a few seconds after the
 shell is up, and only if one of the lines has something to say. Once a
 login means the first shell of a login session: a restart of the shell
@@ -6752,6 +6752,46 @@ read `3 OPEN` and `5 LEFT` once its rail is out).
 When this login began and the one before it did are kept in
 `$XDG_STATE_HOME/criticality/handover.json` (`{"began", "since"}`, epoch
 ms); the alarms are read from the annunciator's own history.
+
+### What is new since the last build
+
+Under the three lines the same plate lists what changed in the shell
+since the build that ran before, so that there is a list of what to go
+and try: for each change its heading, its day and the things to try.
+
+- After a rebuild (any start of the shell that finds changes it has not
+  shown yet) the plate comes by itself, headed AFTER A REBUILD, with NEW
+  SINCE THE LAST BUILD and how many. `handover.news` off: it waits until
+  asked for.
+- A rebuild restarts the shell under whatever you are doing, so a plate
+  that came this way does not take the keyboard: what you type goes on
+  to your window. The pointer on the plate (or a press on it) gives it
+  the keys; DISMISS and the close-window key put it away at any time.
+- **TRY** on an entry puts its lines on the [checklist](#checklist), under
+  the entry's heading, and then reads ON LIST. **ALL TO CHECKLIST**, or the
+  A key, does it for every entry listed. A line there already is not
+  added twice.
+- Put away, the plate has shown them: the next rebuild lists only what
+  comes after. With nothing new, the plate asked for lists the last five
+  changes instead (NOTHING NEW · THE LATEST CHANGES).
+- At most twelve entries are listed; the list scrolls on the plate where
+  the screen is short.
+
+```bash
+crit-shell ipc call handover news           # what is new, as text: day, id, heading, what to try
+crit-shell ipc call handover tryOut all     # every entry listed onto the checklist; or an entry's id
+crit-shell ipc call handover open           # the plate again
+```
+
+An installed shell has no history to ask, so the changes are kept in a
+file shipped with it, `assets/NEWS.md`, an entry added with each change,
+the newest first (its form is said at its head, and a static check holds
+it). The shell reads it once as it starts and remembers the newest entry
+it has shown by its id in `$XDG_STATE_HOME/criticality/news.json`
+(`{"seen": "an-id"}`). A machine with no such file has been shown nothing
+and is shown nothing: the newest entry is written down, and what a later
+build adds is new. To see an older stretch again, put the id of the entry
+before it in that file and restart the shell.
 
 ## Emoji picker
 

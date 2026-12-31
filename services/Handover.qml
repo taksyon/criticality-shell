@@ -17,6 +17,13 @@ import qs.config
 // and only if a line has something to say. Over IPC it comes whenever it
 // is asked for.
 //
+// The same plate lists what is new in the shell (services/News.qml: the
+// entries of assets/NEWS.md since the build that ran before), and comes
+// by itself for that after a rebuild, at whatever start of the shell
+// finds entries it has not shown (handover.news). Then it is `quiet`: a
+// rebuild restarts the shell under whatever is being typed, so the plate
+// leaves the keyboard alone until the pointer comes to it.
+//
 // When this login began, and the one before it, are kept in
 // $XDG_STATE_HOME/criticality/handover.json:
 //
@@ -24,6 +31,9 @@ import qs.config
 //
 //   crit-shell ipc call handover toggle | open | close
 //   crit-shell ipc call handover status
+//   crit-shell ipc call handover news           what is new, as text
+//   crit-shell ipc call handover tryOut <id>    an entry's lines onto the
+//                                               checklist ("all": every one)
 Singleton {
     id: root
 
@@ -36,8 +46,12 @@ Singleton {
     property bool loaded: false
     // the plate is out on some screen (its own word, for the rig and IPC)
     property bool out: false
-    // why it came: "login" by itself as you logged in, "" asked for
+    // why it came: "login" by itself as you logged in, "news" by itself
+    // with what is new after a rebuild, "" asked for
     property string cause: ""
+    // it came by itself inside a login, where somebody may be typing: it
+    // takes no keys until the pointer is on it
+    readonly property bool quiet: cause === "news" && Login.restarted
 
     // from when the annunciator's trips count: the login before this one,
     // or this one where that is not known
@@ -147,9 +161,10 @@ Singleton {
         ShellState.handoverRequested(toggle);
     }
 
-    // A new login: said once the frame is up and the lists are read (the
+    // By itself, once the frame is up and the lists are read (the
     // annunciator's first round is still on its way: the line follows it
-    // while the plate is out).
+    // while the plate is out): at a new login with something to hand
+    // over, and at any start that finds news not yet shown.
     Timer {
         id: greeter
 
@@ -159,12 +174,14 @@ Singleton {
         repeat: true
         onTriggered: {
             tries++;
-            if (!(ShiftLog.loaded && Checklist.loaded && Alarms.ready) && tries < 8)
+            if (!(ShiftLog.loaded && Checklist.loaded && Alarms.ready && News.loaded) && tries < 8)
                 return;
             stop();
-            if (!Config.handover.atLogin || !root.anything())
+            const login = !Login.restarted && Config.handover.atLogin && root.anything();
+            const news = Config.handover.news && News.pending;
+            if (!login && !news)
                 return;
-            root.cause = "login";
+            root.cause = login ? "login" : "news";
             ShellState.handoverRequested(false);
         }
     }
@@ -194,8 +211,7 @@ Singleton {
                         began: root.began,
                         since: root.since
                     });
-                if (!Login.restarted && Config.handover.atLogin)
-                    greeter.start();
+                greeter.start();
             }
         }
     }
@@ -217,6 +233,21 @@ Singleton {
         // What the shift handover says, a line each: the work orders open, the checklist, the alarms since the login before.
         function status(): string {
             return root.lines().map(l => l.legend + ": " + l.says + (l.detail !== "" ? " (" + l.detail + ")" : "")).join("\n");
+        }
+        // What is new in the shell since the build that ran before (the entries of NEWS.md not shown yet), a paragraph each: date, id, heading, what it is about, what to try. With nothing new it says so and gives the last five.
+        function news(): string {
+            if (News.trouble !== "")
+                return News.trouble;
+            if (News.fresh.length > 0)
+                return (News.pending ? "new since the build before:\n" : "new since the build before (shown already):\n") + News.told(News.fresh);
+            return "nothing new since " + News.seen + "; the latest:\n" + News.told(News.listed());
+        }
+        // Put an entry's lines on the checklist as things to try, under its heading: by its id, or "all" for every entry the plate lists.
+        function tryOut(id: string): string {
+            if (id !== "all" && !News.entry(id))
+                return "no entry " + id;
+            const n = id === "all" ? News.tryAll() : News.tryOut(id);
+            return n === 0 ? (Checklist.refusal !== "" ? Checklist.refusal : "on the checklist already") : n + (n === 1 ? " line" : " lines") + " on the checklist";
         }
     }
 }

@@ -294,6 +294,16 @@ COMMANDS
                                 each: the work orders open, the
                                 checklist, the alarms since the login
                                 before.
+    handover news               What is new in the shell since the build
+                                that ran before (the entries of NEWS.md
+                                not shown yet), a paragraph each: date,
+                                id, heading, what it is about, what to
+                                try. With nothing new it says so and
+                                gives the last five.
+    handover tryOut <id>        Put an entry's lines on the checklist as
+                                things to try, under its heading: by its
+                                id, or "all" for every entry the plate
+                                lists.
     cheatsheet toggle|open|close
                                 the keybind cheatsheet
     switcher toggle|open|close  the window switcher (Alt+Tab)

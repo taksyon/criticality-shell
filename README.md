@@ -193,6 +193,10 @@ flicker of bad signal before they lock on.
   (`handover.atLogin`), of what was left: the work orders open, the
   checklist's items left, the alarms since the login before. Each line
   leads to its place. ([manual](docs/manual.md#shift-handover))
+- **What is new after a rebuild**: the same plate lists what changed in
+  the shell since the build before, from a NEWS file kept with every
+  change, and a key puts an entry on the checklist as things to try.
+  ([manual](docs/manual.md#what-is-new-since-the-last-build))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI; or, picked for all tabs in the settings or for one in its model
   menu, OpenAI's Codex, or an open model on a server of your own

@@ -1581,6 +1581,12 @@ Singleton {
                 // checklist, alarms since the login before. `false`: only when
                 // asked for (`crit-shell ipc call handover open`).
                 property bool atLogin: false
+                // After a rebuild the plate comes by itself with what is new in
+                // the shell since the build before (the entries of its
+                // `NEWS.md` not shown yet), each with a key that puts its
+                // lines on the checklist. It takes no keys until the pointer
+                // is on it. `false`: only when asked for.
+                property bool news: true
             }
 
             // the assistant: Claude on a plate out of the right frame, through

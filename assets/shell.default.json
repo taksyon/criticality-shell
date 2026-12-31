@@ -299,7 +299,8 @@
         "handle": true
     },
     "handover": {
-        "atLogin": false
+        "atLogin": false,
+        "news": true
     },
     "assistant": {
         "enabled": true,

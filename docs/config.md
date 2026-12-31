@@ -921,13 +921,15 @@ A keypad out of the right frame that works sums out with `bc -l`
 
 The shift handover: one plate, out of the bottom frame, of what the shift
 before left (work orders open, what is left on the checklist, the alarms
-since the login before). See [Shift handover](manual.md#shift-handover).
+since the login before), and of what is new in the shell since the build
+before. See [Shift handover](manual.md#shift-handover).
 `crit-shell ipc call handover open` brings it out at any time.
 
 <!-- keys handover -->
 | Key | Default | What it does |
 |---|---|---|
 | `atLogin` | `false` | The plate comes by itself once as you log in (never when the shell is restarted inside a login), if a line of it has something to say: work orders open, items left on the checklist, alarms since the login before. `false`: only when asked for (`crit-shell ipc call handover open`). |
+| `news` | `true` | After a rebuild the plate comes by itself with what is new in the shell since the build before (the entries of its `NEWS.md` not shown yet), each with a key that puts its lines on the checklist. It takes no keys until the pointer is on it. `false`: only when asked for. |
 
 <!-- /keys -->
 

@@ -913,7 +913,8 @@ QtObject {
                         {
                             title: "Shift handover",
                             fields: [
-                                sw("handover.atLogin", "At login", "A plate once as you log in, if there is something to hand over: the work orders open, what is left on the checklist, the alarms since the login before. Never on a restart of the shell.")
+                                sw("handover.atLogin", "At login", "A plate once as you log in, if there is something to hand over: the work orders open, what is left on the checklist, the alarms since the login before. Never on a restart of the shell."),
+                                sw("handover.news", "What is new after a rebuild", "The plate comes by itself after a rebuild with what changed in the shell since the build before, each entry with a key that puts it on the checklist to try.")
                             ]
                         },
                         {

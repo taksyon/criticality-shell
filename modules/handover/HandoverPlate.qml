@@ -14,8 +14,16 @@ import qs.components
 // plate, the annunciator) and puts the plate away. Any other key, DISMISS
 // or a click elsewhere puts it away and leads nowhere.
 //
-// It comes by itself once a login (handover.atLogin), and whenever it is
-// asked for: `ipc call handover open`. Its lines are read while it is out
+// Under them, what is new in the shell (services/News.qml): the entries
+// of NEWS.md since the build that ran before, or with nothing new the last
+// few. TRY on an entry puts its lines on the checklist under its heading;
+// ALL TO CHECKLIST (or the A key) does so for every entry listed. Put
+// away, the plate has shown them: the next rebuild lists what comes after.
+//
+// It comes by itself once a login (handover.atLogin), after a rebuild
+// with something new (handover.news), and whenever it is asked for: `ipc
+// call handover open`. After a rebuild it leaves the keyboard alone until
+// the pointer is on it (`engaged`). Its lines are read while it is out
 // and follow what they say; put away, it reads nothing.
 Item {
     id: root
@@ -24,7 +32,10 @@ Item {
     required property real thickness
 
     property bool isOpen: false
-    readonly property bool wantsKeyboard: isOpen
+    // it has the keyboard: not when it came by itself under somebody's
+    // typing, until the pointer comes to it
+    property bool engaged: true
+    readonly property bool wantsKeyboard: isOpen && engaged
     readonly property alias hitbox: clipper
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
     readonly property real gap: Tokens.s(14)
@@ -40,18 +51,45 @@ Item {
     readonly property real bodyHeight: console_.height + gap * 2
 
     // what it says, while it is out (and on its way in)
-    readonly property var lines: isOpen || reveal > 0 ? Handover.lines() : []
+    readonly property bool reading: isOpen || reveal > 0
+    readonly property var lines: reading ? Handover.lines() : []
+    readonly property var news: reading ? News.listed() : []
+    readonly property bool newsFresh: News.fresh.length > 0
+    // the list of what is new is as tall as its entries, up to what the
+    // frame has room for over the rest of the plate
+    // (the other parts by name: the whole less the list would follow the
+    // list's own height)
+    readonly property real newsRoom: Math.max(Tokens.s(80), height - thickness * 2 - Tokens.s(40) - gap * 2 - head.height - lineList.height - newsHead.height - foot.height - console_.spacing * 4)
 
     onIsOpenChanged: Handover.out = isOpen
 
-    function open(): void {
+    // `quiet`: without the keyboard, until the pointer comes to it
+    function open(quiet = false): void {
+        engaged = !quiet;
         isOpen = true;
         Stacking.raise("handover");
-        keys.forceActiveFocus();
+        if (engaged)
+            keys.forceActiveFocus();
     }
 
     function close(): void {
+        if (!isOpen)
+            return;
         isOpen = false;
+        // what was new has been shown
+        News.acknowledge();
+    }
+
+    function engage(): void {
+        if (!isOpen)
+            return;
+        engaged = true;
+        keys.forceActiveFocus();
+    }
+
+    function tryAll(): void {
+        if (News.tryAll() > 0)
+            Sounds.play("tick");
     }
 
     function toggle(): void {
@@ -137,9 +175,15 @@ Item {
                 accent: Colours.coolant
             }
 
-            // (a press on the plate is not a click elsewhere)
+            // (a press on the plate is not a click elsewhere, and gives
+            // it the keyboard, as the pointer on it does)
             MouseArea {
                 anchors.fill: parent
+                onPressed: root.engage()
+            }
+            HoverHandler {
+                onHoveredChanged: if (hovered)
+                    root.engage()
             }
 
             Column {
@@ -152,6 +196,8 @@ Item {
 
                 // SHIFT HANDOVER ............................ THU 31 DEC
                 Item {
+                    id: head
+
                     width: parent.width
                     height: Math.max(Tokens.s(26), title.implicitHeight)
 
@@ -179,7 +225,7 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                         label: true
-                        text: Handover.cause === "login" ? "Logged in " + Handover.stamp(Handover.began) : "As it stands"
+                        text: Handover.cause === "login" ? "Logged in " + Handover.stamp(Handover.began) : Handover.cause === "news" ? "After a rebuild" : "As it stands"
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
@@ -187,6 +233,8 @@ Item {
 
                 // ---- the lines
                 Column {
+                    id: lineList
+
                     width: parent.width
                     spacing: Tokens.s(4)
 
@@ -296,8 +344,146 @@ Item {
                     }
                 }
 
+                // ---- what is new: NEW SINCE THE LAST BUILD ........ ALL TO CHECKLIST
+                Item {
+                    id: newsHead
+
+                    visible: root.news.length > 0
+                    width: parent.width
+                    height: allKey.height
+
+                    Rectangle {
+                        width: Tokens.s(3)
+                        height: Tokens.s(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: root.newsFresh ? Colours.uranium : Colours.engraving
+                    }
+                    Txt {
+                        objectName: "handoverNewsTitle"
+                        x: Tokens.s(12)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, allKey.x - x - Tokens.s(8))
+                        elide: Text.ElideRight
+                        label: true
+                        text: root.newsFresh ? "New since the last build · " + root.news.length : "Nothing new · the latest changes"
+                        color: root.newsFresh ? Colours.uranium : Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                    }
+                    Key {
+                        id: allKey
+
+                        objectName: "handoverTryAll"
+                        anchors.right: parent.right
+                        height: Tokens.s(28)
+                        text: "ALL TO CHECKLIST"
+                        fontSize: Tokens.font.tiny
+                        lamp: Colours.uranium
+                        enabled: root.news.some(e => !News.onList(e))
+                        onClicked: root.tryAll()
+                    }
+                }
+                Flickable {
+                    id: newsView
+
+                    objectName: "handoverNews"
+                    visible: root.news.length > 0
+                    width: parent.width
+                    height: Math.min(entries.height, root.newsRoom)
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    contentHeight: entries.height
+
+                    Column {
+                        id: entries
+
+                        width: newsView.width - Tokens.s(6)
+                        spacing: Tokens.s(10)
+
+                        Repeater {
+                            model: root.news.length
+
+                            delegate: Item {
+                                id: entry
+
+                                required property int index
+                                readonly property var said: root.news[index] ?? null
+                                readonly property bool listed: said !== null && News.onList(said)
+
+                                objectName: "handoverEntry"
+                                width: entries.width
+                                height: told.implicitHeight
+
+                                Column {
+                                    id: told
+
+                                    width: parent.width - tryKey.width - Tokens.s(10)
+                                    spacing: Tokens.s(2)
+
+                                    Txt {
+                                        objectName: "handoverEntryTitle"
+                                        width: parent.width
+                                        text: entry.said?.title ?? ""
+                                        color: Colours.text
+                                        font.pixelSize: Tokens.font.body
+                                        wrapMode: Text.Wrap
+                                        verticalAlignment: Text.AlignTop
+                                    }
+                                    Txt {
+                                        width: parent.width
+                                        label: true
+                                        text: entry.said?.date ?? ""
+                                        color: Colours.engraving
+                                        font.pixelSize: Tokens.font.tiny
+                                    }
+                                    Repeater {
+                                        model: entry.said?.tries ?? []
+
+                                        delegate: Txt {
+                                            required property string modelData
+
+                                            objectName: "handoverEntryTry"
+                                            width: told.width
+                                            leftPadding: Tokens.s(12)
+                                            text: "› " + modelData
+                                            color: Colours.label
+                                            font.pixelSize: Tokens.font.small
+                                            wrapMode: Text.Wrap
+                                            verticalAlignment: Text.AlignTop
+                                        }
+                                    }
+                                }
+                                Key {
+                                    id: tryKey
+
+                                    objectName: "handoverTry"
+                                    anchors.right: parent.right
+                                    width: Math.max(Tokens.s(64), implicitWidth)
+                                    height: Tokens.s(28)
+                                    text: entry.listed ? "ON LIST" : "TRY"
+                                    fontSize: Tokens.font.tiny
+                                    lamp: Colours.uranium
+                                    latch: true
+                                    lit: entry.listed
+                                    enabled: !entry.listed
+                                    tip: entry.listed ? "Its lines are on the checklist" : "Put its lines on the checklist, to try"
+                                    onClicked: {
+                                        if (entry.said && News.tryOut(entry.said.id) > 0)
+                                            Sounds.play("tick");
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Coast {
+                        target: newsView
+                    }
+                }
+
                 // ---- what the keys do, and the key that puts it away
                 Item {
+                    id: foot
+
                     width: parent.width
                     height: dismissKey.height
 
@@ -307,7 +493,7 @@ Item {
                         width: Math.max(0, dismissKey.x - x - Tokens.s(8))
                         elide: Text.ElideRight
                         label: true
-                        text: "1 2 3 go there   any other key dismisses"
+                        text: root.news.length > 0 ? "1 2 3 go there   A try all   other keys dismiss" : "1 2 3 go there   any other key dismisses"
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
                     }
@@ -338,13 +524,14 @@ Item {
     }
 
     // has the keyboard while the plate is out: a line's number leads
-    // there, and any other key that types something, or Escape, Enter,
+    // there, A puts what is new on the checklist, and any other key that
+    // types something, or Escape, Enter,
     // Backspace, Delete or Tab, puts the plate away. Not Shift or Super
     // alone, nor a volume or brightness key: those are not meant for it.
     Item {
         id: keys
 
-        focus: root.isOpen
+        focus: root.isOpen && root.engaged
 
         Keys.onPressed: event => {
             if (!root.isOpen)
@@ -353,6 +540,8 @@ Item {
             if (n >= 0 && n < root.lines.length && !(event.modifiers & ~Qt.KeypadModifier)) {
                 Sounds.play("tick");
                 root.go(root.lines[n].key);
+            } else if (event.key === Qt.Key_A && !event.modifiers && root.news.length > 0) {
+                root.tryAll();
             } else if (event.text !== "" || [Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Backspace, Qt.Key_Delete, Qt.Key_Tab].includes(event.key)) {
                 root.close();
             } else {

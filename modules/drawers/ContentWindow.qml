@@ -1049,7 +1049,7 @@ PanelWindow {
             if (toggle && !up)
                 handover.toggle();
             else if (!handover.isOpen)
-                handover.open();
+                handover.open(Handover.quiet);
         }
 
         function onHandoverCloseRequested(): void {

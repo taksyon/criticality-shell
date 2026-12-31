@@ -143,7 +143,15 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      IPC target added, makes `docs/map.md`.
 2. A feature updates `docs/manual.md` (its section) and the README's
    feature list in the same change.
-3. Check, cheapest first:
+3. Every change adds an entry at the top of `assets/NEWS.md`, in the same
+   commit: the date, an id of its own, a heading, a sentence on what is
+   different, and what the user can go and try, a `- ` line each, in
+   plain English (the form is at the head of the file;
+   `tools/rig/run check_news` holds it). The shell lists the entries
+   since the last build on its handover plate after a rebuild, and they
+   go onto the checklist from there. Only a change nobody could see or
+   try (docs, checks, a refactor) goes without one.
+4. Check, cheapest first:
    - `tools/rig/run static`: about 5 s, no rig. `check_static.py` only:
      the three scripts above, qmllint, type names, sound names.
    - `tools/rig/run --changed`: what the diff can break, plus every
@@ -162,12 +170,12 @@ without Hyprland" (`grep -n '^### Adding' docs/manual.md`).
      minutes, with no other rig running. After a change to what ticks,
      animates or redraws (`docs/dev/rig.md`). Exit status 2 and a last
      line "NOT A PASS" mean states were not judged: not a green run.
-4. A QML edit needs no build: the rig copies the working tree. A change
+5. A QML edit needs no build: the rig copies the working tree. A change
    under `plugin/`, `helper/`, `nix/` or `CMakeLists.txt` is rebuilt by the
    rig itself from the files on disk; a flake build (`nix build .`, a
    system rebuild) sees a new file only once it is `git add`ed. Both take
    only what the fileset in `nix/local.nix` names.
-5. Add a rig check with a new feature (`docs/dev/rig.md`), and prove it
+6. Add a rig check with a new feature (`docs/dev/rig.md`), and prove it
    fails without the change.
 
 ## Never, on a machine where the shell is running

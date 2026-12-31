@@ -102,6 +102,9 @@ CASES = [
     (["modules/shutter/Preview.qml"], ["check_darkroom.*", "check_windows.check_window_preview"], ["check_bay_edge.*"], False),
     # what the link window's Firefox is told
     (["assets/links/user.js"], ["check_links.*"], ["check_windows.*", "check_terminal.*"], False),
+    # what is new: every change adds an entry, so it picks the file's own
+    # checks and no more
+    (["assets/NEWS.md"], ["check_news.*"], ["check_windows.*", "check_handover.*", "check_checklist.*"], False),
     # a sound: no sound in the rig, the static check of their names
     (["assets/sounds/peaking-boost.wav"], ["check_static.check_sounds_named_exist"], ["check_load.*"], False),
 ]
