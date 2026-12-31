@@ -257,7 +257,8 @@ flicker of bad signal before they lock on.
   descriptions laid out as Markdown, with pictures and files attached, an
   overview of them in groups by what their titles start with and on a
   cleared card a report of what was done, how long it hung and how long
-  the work took; a page a day, over a 24 hour strip of its notes, orders
+  the work took, with what is left to try by hand put on the checklist
+  under the order's title (`shiftlog toTry`); a page a day, over a 24 hour strip of its notes, orders
   and alarms and the system journal live
   ([manual](docs/manual.md#the-day-at-a-glance)), and a notes page rendered
   as Markdown. Ctrl+Z takes back what you did there, a scrap too

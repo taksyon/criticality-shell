@@ -2858,7 +2858,15 @@ ringing.
   finished an order says what it fixed or built), and `summary <which>
   <text>` writes or changes it afterwards, on a cleared order too (`""`
   takes it off). `report <which>` prints its line, when it was hung and
-  cleared, how long it hung for, its time to clear and the summary. On a
+  cleared, how long it hung for, its time to clear and the summary. What
+  is left for you to try by hand goes onto the
+  [checklist](#checklist) with `shiftlog toTry <which> <text>`: an item
+  under the order's title as its heading, or one for each line of a text
+  of several (a `-` or `*` at a line's start is left out). It prints the
+  new items' ids, and names an order as `summary` does, so it works
+  after `done` has cleared the tag (`shiftlog done 4f2a "the menu fixed"`,
+  then `shiftlog toTry 4f2a "the menu opens under the bar"`). What you
+  find wrong you write on the item there as a discrepancy. On a
   cleared card the
   **REPORT** key (a clipboard with a tick beside HANG TAG, lit cyan once
   a summary is written) opens a COMPLETION REPORT under its keys: how
@@ -6567,6 +6575,8 @@ frame, not in a chat.
   `group: the item`, it goes under that group's heading if there is such
   a group already (whatever its case); otherwise the colon is part of the
   item. Escape empties the line, then puts the plate away.
+- What is left to try by hand for a cleared work order comes here under
+  the order's title (`shiftlog toTry`, [Shift log](#shift-log-file-manager-and-the-mimic-panel)).
 - An item may belong to a group, which is the heading it stands under.
   Items of no group come first, then the groups in the order their first
   items were added. A heading goes with its last item.
@@ -9119,6 +9129,7 @@ What is checked of the apps' windows, and where:
 | `check_shiftlog_folder.*` | with a shared folder set, an order hung, changed or scrapped is in this machine's file there a moment later and what another machine's file says is in the log, with nothing pressed; the newer edit wins and a scrap stays gone; nothing is written while nothing changed; a missing folder is said, never made, and used once it is there; a garbled file is left out and the rest merged; a git file set beside it is not touched; an edit of the log's own file is not undone; a card open for changes saves only what was changed; the pictures of an order scrapped elsewhere stay; a half-sent file is never put in place |
 | `check_shiftlog_shots.*` | a picture put on an order is a WebP a moment later (without loss for a screenshot, with it for a photograph) and the order not changed by it; without an encoder it stays a PNG, as does one a WebP can't hold whole (16 bits a colour, animated); a click opens the file it is in by then; one the folder has not brought yet keeps its place and is drawn when it comes; the PNGs of open, cleared and archived orders go into the folder once, and a shell killed on the way loses none; an archive that has gone is not told to the other machines as an empty one; one taken off stays while any machine's log or archive might name it, or a machine has not been heard from since, then goes to the trash; two shells over one folder, an order scrapped at one and changed at the other |
 | `check_shiftlog_undo.*` | Ctrl+Z on the window takes back a tag cleared, an order hung and an entry struck out, each shown and named in a toast, and Ctrl+Shift+Z makes them again; typing in a box goes first only while it was done last; every kind of change goes back step by step to where it began and on again to where it was; what came in over IPC is no step and is never undone over; the notes page's typing is one step; a scrapped order's file stays while it could come back, newer than its scrap for a sync, and goes after 50 more changes or at the next start, its picture staying; one taken off is let go of only then |
+| `check_shiftlog_try.*` | `shiftlog toTry` puts what is left to try by hand for an order, open or cleared by `done`, on the checklist under the order's title, an item for each line of the text, and leaves the order as it was |
 | `check_shiftlog.check_order_time_to_clear` | a cleared order's time to clear at the report's bottom right: written by a click, Enter or leaving the line (for another tab too, or by shutting the window) keeps it, Escape does not, through the cards being made again; in the file, over `spent` and in `report`, and one read from a file without it is none |
 | `check_shiftlog.check_overview_groups` | the OVERVIEW tab has the orders in groups by their titles' start (OTHER last), a line with the title less that start; a heading's click folds a group; `shiftlog.groups` names the groups and their order, as typed (a colon after a name, capitals, one twice); a line's click shows its card on TAGS, a second one too while the card is still lit |
 | `check_shiftlog.check_notes_page` | the notes are rendered as Markdown until EDIT, typed in and written to their file then, and rendered again after DONE or Escape (the window stays); the editor's cursor moving out of sight leaves the rendered page where it is |

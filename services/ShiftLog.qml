@@ -106,6 +106,12 @@ import qs.config
 //   crit-shell ipc call shiftlog done <which> <summary>
 //                                              clear it with a summary of
 //                                              what was done
+//   crit-shell ipc call shiftlog toTry <which> <text>
+//                                              what is left to try by hand
+//                                              for an order, cleared ones
+//                                              too, onto the checklist
+//                                              under the order's title; a
+//                                              line of the text an item
 //   crit-shell ipc call shiftlog summary <which> <text>
 //                                              an order's summary, cleared
 //                                              ones too ("" for none)
@@ -665,6 +671,19 @@ Singleton {
         if (said !== "")
             changes.summary = said;
         changeOrder(id, changes);
+    }
+    // What is left to try by hand for an order, put on the checklist
+    // (services/Checklist.qml) under the order's title as the group: each
+    // line of `text` an item of its own. The ids of the new items.
+    function toTry(o: var, text: string): var {
+        const made = [];
+        for (const line of String(text ?? "").split("\n")) {
+            // (a list's mark at its start is not part of the item)
+            const id = Checklist.add(line.replace(/^\s*(?:[-*•]|\[ ?\])\s+/, ""), o.title);
+            if (id !== "")
+                made.push(id);
+        }
+        return made;
     }
     // what was done, written on the order ("" takes it off); false when
     // there is no such order or it said that already
@@ -1708,6 +1727,25 @@ Singleton {
                 return found.error;
             steps.aside(() => root.finish(found.order.id, summary));
             return "tag cleared: " + found.order.title;
+        }
+        // what is left to try by hand for an order, onto the checklist
+        // under the order's title, each line of `text` an item of its
+        // own; prints the new items' ids. For a cleared order too (named
+        // as for summary), so it follows `done`: done 4f2a "what was
+        // built", then toTry 4f2a "the menu opens under the bar"
+        function toTry(which: string, text: string): string {
+            const no = root.unread() || root.overlong(text);
+            if (no)
+                return no;
+            const found = root.findAny(which);
+            if (!found.order)
+                return found.error;
+            if (String(text ?? "").trim() === "")
+                return "nothing to try: give it a text";
+            const made = root.toTry(found.order, text);
+            if (made.length === 0)
+                return Checklist.refusal !== "" ? Checklist.refusal : "nothing put on the checklist";
+            return made.join(" ") + "  on the checklist under: " + Checklist.byId[made[0]].group;
         }
         // an order's summary of what was done, a cleared one's too (named
         // by its id or the id's start, its title or words only one title

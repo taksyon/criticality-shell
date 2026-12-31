@@ -525,6 +525,15 @@ COMMANDS
                                 clear an open order's tag (named as for
                                 clear) with a summary of what was done,
                                 shown on its cleared card's report
+    shiftlog toTry <which> <text>
+                                what is left to try by hand for an
+                                order, onto the checklist under the
+                                order's title, each line of `text` an
+                                item of its own; prints the new items'
+                                ids. For a cleared order too (named as
+                                for summary), so it follows `done`: done
+                                4f2a "what was built", then toTry 4f2a
+                                "the menu opens under the bar"
     shiftlog summary <which> <text>
                                 an order's summary of what was done, a
                                 cleared one's too (named by its id or
