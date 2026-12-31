@@ -52,7 +52,16 @@
         "brackets": true,
         "tools": "slots",
         "toolsDwell": 180,
-        "toolsRelease": false
+        "toolsRelease": false,
+        "toolsOrder": [
+            "log",
+            "assistant",
+            "levels",
+            "calc",
+            "timer",
+            "checklist"
+        ],
+        "toolsHidden": []
     },
     "bar": {
         "persistent": true,

@@ -433,6 +433,9 @@ PanelWindow {
             item: bayFlagbox
         }
         Region {
+            item: bayEditbox
+        }
+        Region {
             item: toolEdgeSense
         }
         Region {
@@ -556,6 +559,32 @@ PanelWindow {
     IdleInhibitor {
         window: win
         enabled: KeepAwake.active
+    }
+
+    // The slots of the calculator, the timer and the checklist stand in a
+    // run under the gauges (down the tool edge, or along the top frame
+    // under a bottom bar), in the order the tools are asked for
+    // (border.toolsOrder), one left out of the frame closing the run up.
+    // The drawer whose slot comes before a tool's, or null for the first.
+    function slotBefore(tool: string): Item {
+        const drawers = {
+            calc: calc,
+            timer: chrono,
+            checklist: checklist
+        };
+        const run = FrameTools.shown.filter(k => drawers[k] !== undefined);
+        const at = run.indexOf(tool);
+        return at > 0 ? drawers[run[at - 1]] : null;
+    }
+    // below the gauges' drawer, clear of its plate and hover strip, or
+    // under the slot before
+    function slotY(tool: string): real {
+        const before = slotBefore(tool);
+        return before ? before.handle.y + before.handle.height + Tokens.s(10) : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24);
+    }
+    function slotX(tool: string): real {
+        const before = slotBefore(tool);
+        return before ? before.handle.x + before.handle.width + Tokens.s(14) : win.leftEdge + Tokens.border.rounding + Tokens.s(40);
     }
 
     // The frame's plates by their key in services/ShellPlates.qml: the
@@ -1104,6 +1133,8 @@ PanelWindow {
                 bay.hide();
             else if (how === "toggle")
                 bay.toggle();
+            else if (how === "edit")
+                bay.edit();
             else
                 bay.show(true);
         }
@@ -1732,20 +1763,20 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        // below the gauges' drawer, clear of its plate and hover strip
-        // (out of the service bay, level with its key there). Under a bottom
-        // bar too: the top frame's left corner is the apparatus rack's
-        // (`atTop` would put the slot there)
-        handleY: FrameTools.bay ? bay.centreOf("calc") : osd.centreY + Math.max(Tokens.s(160) / 2, osd.bodyHeight / 2 + osd.gusset) + Tokens.s(24)
+        // its slot's place in the run under the gauges (out of the service
+        // bay, level with its key there). Under a bottom bar too: the top
+        // frame's left corner is the apparatus rack's (`atTop` would put
+        // the slot there)
+        handleY: FrameTools.bay ? bay.centreOf("calc") : win.slotY("calc")
         edgeAwake: toolEdgeSense.awake
-        slotX: win.leftEdge + Tokens.border.rounding + Tokens.s(40)
+        slotX: win.slotX("calc")
 
         Raise {
             name: "calc"
         }
     }
 
-    // the timer and stopwatch: their slot under the calculator's
+    // the timer and stopwatch: their slot in the same run (win.slotY)
     Chronometer {
         id: chrono
 
@@ -1760,17 +1791,17 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        handleY: FrameTools.bay ? bay.centreOf("timer") : calc.handle.y + calc.handle.height + Tokens.s(10)
+        handleY: FrameTools.bay ? bay.centreOf("timer") : win.slotY("timer")
         edgeAwake: toolEdgeSense.awake
         atTop: calc.atTop
-        slotX: calc.handle.x + calc.handle.width + Tokens.s(14)
+        slotX: win.slotX("timer")
 
         Raise {
             name: "chrono"
         }
     }
 
-    // the checklist: its slot under the timer's
+    // the checklist: its slot in the same run
     ChecklistPlate {
         id: checklist
 
@@ -1785,10 +1816,10 @@ PanelWindow {
         anchors.topMargin: win.topInset
         anchors.bottomMargin: win.bottomInset
         thickness: win.thickness
-        handleY: FrameTools.bay ? bay.centreOf("checklist") : chrono.handle.y + chrono.handle.height + Tokens.s(10)
+        handleY: FrameTools.bay ? bay.centreOf("checklist") : win.slotY("checklist")
         edgeAwake: toolEdgeSense.awake
         atTop: calc.atTop
-        slotX: chrono.handle.x + chrono.handle.width + Tokens.s(14)
+        slotX: win.slotX("checklist")
 
         Raise {
             name: "checklist"
@@ -2136,6 +2167,11 @@ PanelWindow {
             id: bayFlagbox
 
             of: bay.flagbox
+        }
+        Flipped {
+            id: bayEditbox
+
+            of: bay.editbox
         }
         // a finger on the tool edge, a tap or a stroke either way, brings
         // the bay's rail out, held until a tap elsewhere (see the touch

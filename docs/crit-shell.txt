@@ -163,6 +163,9 @@ COMMANDS
                                 settings, grapher, units, ...
     bay toggle|open|close       the service bay's rail on the focused
                                 screen (border.tools "bay")
+    bay edit                    EDIT RAIL beside it (a right click on
+                                the rail): which tools have a key and in
+                                what order; again puts the page back
     emoji toggle|open|close     the emoji picker
     emoji symbols               the picker, on the Unicode symbols;
                                 again to close it

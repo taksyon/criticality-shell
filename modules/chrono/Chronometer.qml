@@ -32,6 +32,7 @@ SlotDrawer {
     id: root
 
     key: "chrono"
+    tool: "timer"
     sound: "chrono"
     accent: Colours.hazard
     icon: onTimer ? "hourglass_top" : "timer"

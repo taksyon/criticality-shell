@@ -951,13 +951,34 @@ there while they are put away:
   The whole rail is keys: between two of them, or between them and the
   edge of the screen, the pointer is on the nearest.
 
-  The rail has a fixed place and a fixed order, so each key lines up with
-  its own stretch of frame: a click on the frame there, without waiting
-  for the rail, opens that tool at once. A click anywhere else on the tool
-  edge shows the rail and holds it out until a click elsewhere, as do a
-  finger on the edge (a tap, or a stroke either way: no tool opens under
-  it, so the rail waits for a tap on a key or elsewhere) and
-  `crit-shell ipc call bay toggle` (`open`, `close`).
+  The rail has a fixed place and its keys keep their order, so each key
+  lines up with its own stretch of frame: a click on the frame there,
+  without waiting for the rail, opens that tool at once. A click anywhere
+  else on the tool edge shows the rail and holds it out until a click
+  elsewhere, as do a finger on the edge (a tap, or a stroke either way: no
+  tool opens under it, so the rail waits for a tap on a key or elsewhere)
+  and `crit-shell ipc call bay toggle` (`open`, `close`).
+
+  A **right click on the rail**, or on its stretch of frame, puts **EDIT
+  RAIL** out beside it (`crit-shell ipc call bay edit` does too) and holds
+  the rail: every tool as a row, lit while it has a key. A click on a row
+  takes the tool off the rail or puts it back where it was; the arrows
+  move it a place up or down; DEFAULTS is all six in the shell's own
+  order. The rail follows at once, and each change is written to
+  `shell.json`. A second right click puts the page back in. A tool whose
+  own setting has it off (the calculator with `calculator.enabled` false,
+  say) reads OFF and has no key whatever the list says.
+
+Which tools, and in what order, is two settings that hold in all three
+ways of showing them. `border.toolsOrder` is the order: down the rail,
+and with slots the order of the calculator's, the timer's and the
+checklist's under the gauges (the event log's slot, the assistant's and
+the gauges' mark keep their places). A name the shell does not know is
+passed over, and a tool the list does not name stands after those it
+does, so a list written today still shows a tool the shell gains later.
+`border.toolsHidden` names the tools left out: no key and no slot. One
+left out still opens by its shortcut and its IPC call, and the gauges
+still come out as the volume changes.
 
   The control panel or the apparatus rack out of a corner on the same
   edge (the control panel's bottom right under a top bar) stays out while
@@ -7132,7 +7153,9 @@ in `sounds.directory` first: `launcher-out`/`-in`, `controls-`,
 `calculator-`, `chrono-` (the timer and stopwatch), `checklist-` and `osd-` (the volume
 and brightness gauges) are played in place of the shared `servo`,
 `panel-out`, `panel-in` and `drawer-in` where that directory has them.
-The service bay's rail of keys plays `bay-out` and `bay-in` from there,
+The service bay's EDIT RAIL page plays `bay-edit-out` and `bay-edit-in`
+from there (the bundled `panel-out` and `panel-in` without them). The
+service bay's rail of keys plays `bay-out` and `bay-in` from there,
 or the bundled `slide` without them. It goes back in without a sound when
 a key on it is what put it away: the key and the tool's own plate are
 heard then. The others that look there first:
@@ -8567,6 +8590,7 @@ crit-shell ipc call lock lock           # seal containment
 
 ```bash
 crit-shell ipc call bay toggle               # the service bay's rail (border.tools "bay"); or open, close
+crit-shell ipc call bay edit                 # EDIT RAIL beside it: which tools, in what order
 ```
 
 ```bash

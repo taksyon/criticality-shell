@@ -398,7 +398,14 @@ QtObject {
                                     ]
                                 }),
                                 sp("border.toolsDwell", "Wake after", "How long the pointer rests against an edge before dark slots wake or the service bay's rail comes out.", 0, 1000, 10, "ms"),
-                                sw("border.toolsRelease", "Open on release", "On a touchpad, run a finger to the service bay's rail and on to a key: the key it is lifted from opens. Needs the input group.")
+                                sw("border.toolsRelease", "Open on release", "On a touchpad, run a finger to the service bay's rail and on to a key: the key it is lifted from opens. Needs the input group."),
+                                ls("border.toolsOrder", "Order of the tools", "The order the tools stand in: down the service bay's rail, and the calculator's, timer's and checklist's slots. One not listed stands after those that are. A right click on the rail edits this in place.", {
+                                    opts: ["log", "assistant", "levels", "calc", "timer", "checklist"]
+                                }),
+                                ls("border.toolsHidden", "Tools left out", "Tools with no key on the rail and no slot in the frame. They still open by their shortcuts.", {
+                                    ordered: false,
+                                    opts: ["log", "assistant", "levels", "calc", "timer", "checklist"]
+                                })
                             ]
                         },
                         {

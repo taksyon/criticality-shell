@@ -773,6 +773,24 @@ Singleton {
                 // takes the `input` group. `false`: a key is tapped or
                 // clicked. Off until it has been tried with a real finger.
                 property bool toolsRelease: false
+                // The tools in the frame, in the order they stand in: down
+                // the service bay's rail, and the calculator's, timer's and
+                // checklist's slots under the gauges with `"slots"` and
+                // `"dark"` (the event log, the assistant and the gauges keep
+                // their places there). The names are `"log"`,
+                // `"assistant"`, `"levels"`, `"calc"`, `"timer"` and
+                // `"checklist"`; a name the shell does not know is passed
+                // over, and a tool not named here (one the shell gains
+                // later, or one you left out of the list) stands after
+                // those that are, so nothing goes missing by an old list.
+                // To take one out, name it in `toolsHidden`. EDIT RAIL (a
+                // right click on the rail) writes both.
+                property list<string> toolsOrder: ["log", "assistant", "levels", "calc", "timer", "checklist"]
+                // Tools left out of the frame, by the same names: no key on
+                // the rail and no slot. They still open by their shortcuts
+                // and IPC calls, and the gauges still come out as the
+                // volume changes.
+                property list<string> toolsHidden: []
             }
 
             property JsonObject bar: JsonObject {

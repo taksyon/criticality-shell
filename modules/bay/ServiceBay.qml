@@ -44,6 +44,13 @@ import qs.components
 // critical notification flashes the bar's lamp). The event log still comes
 // out of the frame from the bar's lamp, its shortcut and its IPC.
 //
+// Which tools have a key, and in what order, is border.toolsOrder and
+// border.toolsHidden (services/FrameTools.qml). A right click on the rail,
+// or on its stretch of frame, puts EDIT RAIL out beside it: every tool as
+// a row (components/OrderRow.qml, as EDIT BAR's entries are), a click to
+// take it off the rail or put it back, arrows to move it, and DEFAULTS.
+// The rail follows at once and stays out, until a click elsewhere.
+//
 // Laid out for the right frame, as the other plates there: the window
 // flips the whole item along a bar on the right (`mirrored` flips what is
 // read on it back).
@@ -58,7 +65,9 @@ Item {
     // stand latched, and their flags stay in
     property var opened: ({})
 
-    readonly property var tools: ["log", "assistant", "levels", "calc", "timer", "checklist"].filter(k => root.has(k))
+    // the tools on the rail, top to bottom: those the settings ask for
+    // (FrameTools.shown), less any whose own setting has it off
+    readonly property var tools: FrameTools.shown.filter(k => root.has(k))
     readonly property bool on: FrameTools.bay && !suppressed && thickness > 2 && tools.length > 0
 
     // the gauges put away (they have no closing request of their own)
@@ -74,7 +83,16 @@ Item {
     // 0 in the frame .. 1 out
     property real reveal: shown && on ? 1 : 0
 
+    // EDIT RAIL is out beside the rail
+    property bool editing: false
+    // 0 behind the rail .. 1 out
+    property real editReveal: editing && shown && on ? 1 : 0
+    // every tool, as the page lists them: those in the frame in their
+    // order, then those left out
+    readonly property var editRows: FrameTools.shown.concat(FrameTools.order.filter(k => !FrameTools.has(k)))
+
     readonly property alias hitbox: rail
+    readonly property alias editbox: page
     readonly property alias flagbox: flagbox
     readonly property alias edge: edge
 
@@ -126,10 +144,31 @@ Item {
         font.weight: Font.Bold
     }
 
+    // (every legend, with the mark of one that is off: the page's width)
+    Txt {
+        id: legendAll
+
+        visible: false
+        text: FrameTools.all.map(k => root.legend(k) + " · OFF").join("\n")
+    }
+
     Behavior on reveal {
         Anim {
             duration: Tokens.anim.fast
         }
+    }
+    Behavior on editReveal {
+        enabled: root.visible
+        Anim {
+            duration: Tokens.anim.fast
+        }
+    }
+    // the page slides out from behind a rail that stands, and back: a
+    // short slide of its own (with the rail itself on the move, the
+    // rail's stroke is the sound of both)
+    onEditingChanged: {
+        if (shown && reveal === 1)
+            Sounds.move(editing ? Sounds.pick("bay-edit-out", "panel-out") : Sounds.pick("bay-edit-in", "panel-in"));
     }
 
     // put away by a key picked (pick()): the key has clicked and the
@@ -295,9 +334,22 @@ Item {
             held = true;
     }
 
+    // EDIT RAIL out (with the rail, held) or, out already, back in
+    function edit(): void {
+        if (!on)
+            return;
+        if (shown && editing) {
+            editing = false;
+            return;
+        }
+        show(true);
+        editing = true;
+    }
+
     function hide(): void {
         shown = false;
         held = false;
+        editing = false;
         dwell.stop();
         away.stop();
     }
@@ -386,7 +438,7 @@ Item {
         }
     }
 
-    readonly property bool hot: sense.containsMouse || railHover.hovered
+    readonly property bool hot: sense.containsMouse || railHover.hovered || pageHover.hovered
     onHotChanged: {
         if (hot)
             away.stop();
@@ -464,6 +516,7 @@ Item {
             height: root.along
             enabled: !root.fingered
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
             onContainsMouseChanged: {
                 if (containsMouse && !root.shown)
@@ -472,6 +525,10 @@ Item {
                     dwell.stop();
             }
             onClicked: m => {
+                if (m.button === Qt.RightButton) {
+                    root.edit();
+                    return;
+                }
                 const i = root.zoneAt(m.y + y + edge.y);
                 if (i >= 0)
                     root.pick(root.tools[i]);
@@ -529,6 +586,101 @@ Item {
         }
     }
 
+    // EDIT RAIL: out from behind the rail, towards the middle of the
+    // screen, its rows travelling with the edge that opens.
+    Item {
+        id: page
+
+        readonly property real wide: Math.max(Tokens.s(190), Math.ceil(legendAll.implicitWidth) + Tokens.s(92))
+        readonly property real high: sheet.implicitHeight + root.pad * 2
+
+        x: rail.x - width
+        y: Math.round(Math.max(root.thickness + Tokens.s(8), Math.min(root.height - root.thickness - high - Tokens.s(8), root.bodyTop + root.along / 2 - high / 2)))
+        // (no size when it is in, so the input mask lets the window through)
+        width: Math.round(wide * root.editReveal)
+        height: root.editReveal > 0 ? high : 0
+        clip: true
+        visible: root.editReveal > 0
+
+        HoverHandler {
+            id: pageHover
+        }
+
+        Item {
+            width: page.wide
+            height: page.high
+            // read the right way round along a bar on the right
+            transform: Scale {
+                origin.x: page.wide / 2
+                xScale: root.mirrored ? -1 : 1
+            }
+
+            CutBox {
+                anchors.fill: parent
+                tl: Tokens.s(8)
+                bl: Tokens.s(8)
+                color: Colours.surfaceContainer
+                borderColor: Colours.overlay0
+            }
+            Column {
+                id: sheet
+
+                objectName: "bayEdit-page"
+                x: root.pad
+                y: root.pad
+                width: parent.width - root.pad * 2
+                spacing: Tokens.s(6)
+
+                Txt {
+                    text: "EDIT RAIL"
+                    label: true
+                    color: Colours.label
+                }
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: Colours.edge
+                }
+                Column {
+                    width: parent.width
+                    spacing: 1
+
+                    Repeater {
+                        model: root.editRows
+
+                        OrderRow {
+                            required property string modelData
+                            required property int index
+
+                            objectName: "bayEdit-tool-" + modelData
+                            width: parent.width
+                            // (one its own setting has off gets no key,
+                            // listed or not)
+                            text: root.legend(modelData) + (root.has(modelData) ? "" : " · OFF")
+                            on: FrameTools.has(modelData)
+                            canUp: index > 0
+                            canDown: index < FrameTools.shown.length - 1
+                            upName: "bayEdit-up-" + modelData
+                            downName: "bayEdit-down-" + modelData
+                            upTip: "A place up the rail"
+                            downTip: "A place down the rail"
+                            onPicked: FrameTools.setShown(modelData, !on)
+                            onShifted: by => FrameTools.shift(modelData, by)
+                        }
+                    }
+                }
+                ChipKey {
+                    objectName: "bayEdit-defaults"
+                    width: parent.width
+                    text: "DEFAULTS"
+                    enabled: !FrameTools.asShipped
+                    opacity: enabled ? 1 : 0.4
+                    onClicked: FrameTools.toDefaults()
+                }
+            }
+        }
+    }
+
     // A key: its symbol, its legend and what the tool has to say, with a
     // lamp strip along the top that says its condition.
     component BayKey: Item {
@@ -549,6 +701,9 @@ Item {
         readonly property bool latched: tool === "log" ? ShiftLog.windowOpen : !!root.opened[tool]
         readonly property real skirt: Tokens.s(3)
         readonly property real cut: Tokens.s(6)
+        // pressed to be picked (the right button is EDIT RAIL's, and
+        // presses no key)
+        readonly property bool down: mouse.pressed && (mouse.pressedButtons & Qt.LeftButton) !== 0
 
         CutBox {
             y: key.skirt
@@ -563,7 +718,7 @@ Item {
         Item {
             width: parent.width
             height: parent.height - key.skirt
-            y: mouse.pressed ? key.skirt : key.latched ? Math.round(key.skirt * 2 / 3) : 0
+            y: key.down ? key.skirt : key.latched ? Math.round(key.skirt * 2 / 3) : 0
 
             Behavior on y {
                 Anim {
@@ -575,7 +730,7 @@ Item {
                 anchors.fill: parent
                 tl: key.cut
                 br: key.cut
-                color: mouse.pressed ? Colours.surface0 : Colours.plateRaised
+                color: key.down ? Colours.surface0 : Colours.plateRaised
                 borderColor: key.cond === "wait" || key.cond === "alarm" || key.cond === "new" ? key.lamp : key.hovered || key.latched ? Colours.text : Colours.edge
             }
 
@@ -653,10 +808,22 @@ Item {
             anchors.topMargin: key.index === 0 ? -root.pad : -root.keyGap / 2
             anchors.bottomMargin: key.index === root.tools.length - 1 ? -root.pad : -root.keyGap / 2
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
-            onPressed: Sounds.play("key-down")
-            onReleased: Sounds.play("key-up")
-            onClicked: root.pick(key.tool)
+            onPressed: m => {
+                if (m.button === Qt.LeftButton)
+                    Sounds.play("key-down");
+            }
+            onReleased: m => {
+                if (m.button === Qt.LeftButton)
+                    Sounds.play("key-up");
+            }
+            onClicked: m => {
+                if (m.button === Qt.RightButton)
+                    root.edit();
+                else
+                    root.pick(key.tool);
+            }
             // the wheel on LEVELS turns the volume; the rods stay in (the
             // window hushes the gauges while the rail is out)
             onWheel: w => {

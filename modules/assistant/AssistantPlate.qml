@@ -401,7 +401,7 @@ Item {
         y: Math.max(root.thickness + Tokens.s(8), Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8)))
         thickness: root.thickness
         // (the service bay has its key instead: border.tools "bay")
-        on: Config.assistant.enabled && Config.assistant.handle && root.thickness > 2 && !FrameTools.bay
+        on: Config.assistant.enabled && Config.assistant.handle && root.thickness > 2 && !FrameTools.bay && FrameTools.has("assistant")
         lamp: Assistant.asking ? Colours.accent : root.isOpen || Assistant.unseen ? Colours.peach : Colours.coolant
         lit: root.isOpen || Assistant.busy || Assistant.agentsRunning > 0 || Assistant.lingering || Assistant.unseen
         open: root.isOpen

@@ -24,6 +24,9 @@ Item {
     // the tool is switched on, and so is its slot
     property bool available: true
     property bool slotted: true
+    // its name among the frame's tools (border.toolsOrder), where that is
+    // not its key: left out there, it has no slot
+    property string tool: key
     // the symbol beside the slot, and the slot's light
     required property string icon
     property color slotLamp: accent
@@ -292,7 +295,7 @@ Item {
         thickness: root.thickness
         across: root.atTop
         // (the service bay has its key instead: border.tools "bay")
-        on: root.available && root.slotted && root.thickness > 2 && !FrameTools.bay
+        on: root.available && root.slotted && root.thickness > 2 && !FrameTools.bay && FrameTools.has(root.tool)
         lamp: root.slotLamp
         lit: root.slotLit
         open: root.isOpen

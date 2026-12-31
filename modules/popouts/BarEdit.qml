@@ -707,93 +707,24 @@ ColumnLayout {
             Repeater {
                 model: root.rows
 
-                Item {
-                    id: entry
-
+                OrderRow {
                     required property string modelData
                     required property int index
-                    readonly property bool on: root.listed.includes(modelData)
                     readonly property int count: root.rows.filter(e => root.listed.includes(e)).length
 
                     objectName: "barEdit-entry-" + modelData
                     Layout.fillWidth: true
-                    implicitHeight: Tokens.s(26)
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: pick.containsMouse ? Colours.plateRaised : "transparent"
-                        border.color: pick.containsMouse ? Colours.edgeStrong : "transparent"
-                    }
-                    MouseArea {
-                        id: pick
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Sounds.play("tick");
-                            root.toggle(entry.modelData);
-                        }
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Tokens.s(8)
-                        anchors.rightMargin: Tokens.s(4)
-                        spacing: Tokens.s(8)
-
-                        // a lamp: lit while the entry is on the bar
-                        Rectangle {
-                            Layout.preferredWidth: Tokens.s(8)
-                            Layout.preferredHeight: Tokens.s(8)
-                            color: entry.on ? Colours.hazard : Colours.crust
-                            border.width: 1
-                            border.color: entry.on ? Colours.hazard : Colours.edgeStrong
-                        }
-                        Txt {
-                            Layout.fillWidth: true
-                            text: root.names[entry.modelData]
-                            elide: Text.ElideRight
-                            color: entry.on ? Colours.text : Colours.engraving
-                        }
-                        Repeater {
-                            model: [-1, 1]
-
-                            Item {
-                                id: arrow
-
-                                required property int modelData
-                                readonly property bool can: entry.on && (modelData < 0 ? entry.index > 0 : entry.index < entry.count - 1)
-
-                                objectName: "barEdit-" + (modelData < 0 ? "up-" : "down-") + entry.modelData
-                                visible: entry.on
-                                Layout.preferredWidth: Tokens.s(22)
-                                Layout.fillHeight: true
-
-                                Icon {
-                                    anchors.centerIn: parent
-                                    text: arrow.modelData < 0 ? "keyboard_arrow_up" : "keyboard_arrow_down"
-                                    size: 18
-                                    color: !arrow.can ? Colours.edgeStrong : step.containsMouse ? Colours.bright : Colours.label
-                                }
-                                MouseArea {
-                                    id: step
-
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: arrow.can
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Sounds.play("tick");
-                                        root.shift(entry.modelData, arrow.modelData);
-                                    }
-                                }
-                                SetTip {
-                                    want: step.containsMouse && !step.pressed
-                                    text: arrow.modelData < 0 ? "A place towards the start of the bar" : "A place towards the end of the bar"
-                                }
-                            }
-                        }
-                    }
+                    text: root.names[modelData]
+                    // (a lamp: lit while the entry is on the bar)
+                    on: root.listed.includes(modelData)
+                    canUp: index > 0
+                    canDown: index < count - 1
+                    upName: "barEdit-up-" + modelData
+                    downName: "barEdit-down-" + modelData
+                    upTip: "A place towards the start of the bar"
+                    downTip: "A place towards the end of the bar"
+                    onPicked: root.toggle(modelData)
+                    onShifted: by => root.shift(modelData, by)
                 }
             }
         }

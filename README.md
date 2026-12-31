@@ -92,7 +92,9 @@ Each area links to its section of the [manual](docs/manual.md).
   themselves as screens are plugged in and out.
   Tucked into the frame, it takes turns with the drawer on its edge.
   ([manual](docs/manual.md#whats-on-the-bar))
-- **A frame that stays dark** until a tool in it wants looking at.
+- **A frame that stays dark** until a tool in it wants looking at; which
+  tools stand in it and in what order is yours (a right click on the
+  service bay's rail edits it in place).
   ([manual](docs/manual.md#frame-tools))
 - **Plates stack in the order you reach for them.**
   ([manual](docs/manual.md#which-plate-is-on-top))

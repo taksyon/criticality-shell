@@ -372,7 +372,7 @@ Item {
         y: Math.min(root.handleY, root.height - root.thickness - height - Tokens.s(8))
         thickness: root.thickness
         // (the service bay has its key instead: border.tools "bay")
-        on: Config.notifications.handle && Notifs.serving && root.thickness > 2 && !FrameTools.bay
+        on: Config.notifications.handle && Notifs.serving && root.thickness > 2 && !FrameTools.bay && FrameTools.has("log")
         lamp: Notifs.alarm ? Colours.accent : Colours.hazard
         lit: root.isOpen || Notifs.unread > 0
         open: root.isOpen

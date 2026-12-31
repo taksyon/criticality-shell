@@ -294,7 +294,7 @@ Singleton {
     // opened in it
     signal editorBenchRequested(bool toggle, string path)
     // the service bay's rail on the focused monitor (border.tools "bay"):
-    // "show", "hide" or "toggle"
+    // "show", "hide", "toggle", or "edit" for its EDIT RAIL page
     signal bayRequested(string how)
     // the timer and stopwatch on the focused monitor; mode "timer",
     // "stopwatch", or "" for the one shown last (Chrono has their IPC)
@@ -605,7 +605,7 @@ Singleton {
     //                                       | jobs | stopJob <tab key (chat, code, codeb ...) | name | all>
     //                                       | tabs | newTab | tab <key>
     //                                       | askTab <key> <text> | closeTab <key>
-    // crit-shell ipc call bay toggle | open | close
+    // crit-shell ipc call bay toggle | open | close | edit
     IpcHandler {
         target: "bay"
 
@@ -618,6 +618,11 @@ Singleton {
         }
         function close(): void {
             root.bayRequested("hide");
+        }
+        // EDIT RAIL beside it (a right click on the rail): which tools
+        // have a key and in what order; again puts the page back
+        function edit(): void {
+            root.bayRequested("edit");
         }
     }
 
