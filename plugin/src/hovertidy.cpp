@@ -378,6 +378,66 @@ QString fromNil(QString s)
     return s;
 }
 
+// rust-analyzer makes a link of the standard library's docs from where the
+// item is written, not where it is documented, and resolves the docs' own
+// relative links from there too. So a link out of core::macros::builtin to
+// the Reference ("../../../reference/attributes/derive.html", written for
+// core/prelude/v1) came out as .../core/macros/reference/attributes/
+// derive.html: a page that is not there. One in six of its links were so
+// (72 of 428 looked at, rust-analyzer 1.101). The ones put right here, each
+// kind seen to be there afterwards (tools/check-hover-links.py):
+//  - a book under a crate: .../core/macros/reference/... is /reference/...
+//  - a crate under a crate: .../alloc/std/fmt/ is /std/fmt/, and
+//    .../core/alloc/vec/ is the alloc crate's (core::alloc has no vec)
+//  - a macro in the module it is written in: .../core/macros/builtin/
+//    macro.concat.html is /core/macro.concat.html
+//  - core::iter's private modules, where a relative link goes astray
+QString rustLinks(QString s)
+{
+    static const QRegularExpression link(
+        QStringLiteral(R"((https://doc\.rust-lang\.org/(?:(?:stable|beta|nightly|\d+\.\d+(?:\.\d+)?)/)?)([^\s)\]>"'`#]+))"));
+    static const QRegularExpression book(QStringLiteral(
+        R"(/((?:book|nomicon|reference|rust-by-example|cargo|rustc|rustdoc|edition-guide|unstable-book|error_codes|embedded-book|style-guide)/.*)$)"));
+    static const QRegularExpression macro(QStringLiteral(R"(^(core|std|alloc)/macros/(?:builtin/)?(macro\.[^/]+)$)"));
+    static const QRegularExpression local(QStringLiteral(R"(^std/thread/local/(macro\.[^/]+)$)"));
+    static const QRegularExpression iter(QStringLiteral(R"(^core/iter/(?:adapters|traits|sources)/[^/]+/)"));
+    static const QStringList ofAlloc{QStringLiteral("borrow"),      QStringLiteral("boxed"), QStringLiteral("rc"),    QStringLiteral("string"),
+                                     QStringLiteral("vec"),         QStringLiteral("task"),  QStringLiteral("sync"),  QStringLiteral("collections"),
+                                     QStringLiteral("fmt"),         QStringLiteral("slice"), QStringLiteral("str"),   QStringLiteral("ffi")};
+    QString out;
+    qsizetype from = 0;
+    auto it = link.globalMatch(s);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        QString path = m.captured(2);
+        const auto b = book.match(path);
+        if (b.hasMatch()) {
+            path = b.captured(1);
+        } else {
+            QStringList segs = path.split(u'/');
+            qsizetype crate = 0;
+            for (qsizetype i = segs.size() - 2; i > 0; --i) {
+                if (segs.at(i) == u"std" || segs.at(i) == u"core") {
+                    crate = i;
+                    break;
+                }
+            }
+            if (crate == 0 && segs.size() > 3 && (segs.at(0) == u"core" || segs.at(0) == u"std") && segs.at(1) == u"alloc"
+                && ofAlloc.contains(segs.at(2)))
+                crate = 1;
+            path = segs.mid(crate).join(u'/');
+            path.replace(macro, QStringLiteral("\\1/\\2"));
+            path.replace(local, QStringLiteral("std/\\1"));
+            path.replace(iter, QStringLiteral("core/iter/"));
+        }
+        out += QStringView(s).mid(from, m.capturedStart(2) - from) + path;
+        from = m.capturedEnd(2);
+    }
+    if (from == 0)
+        return s;
+    return out + QStringView(s).mid(from);
+}
+
 // the words of a Markdown link or emphasis, alone
 QString bare(QString s)
 {
@@ -413,6 +473,8 @@ Hover tidyHover(const QString &given, bool markdown, const QString &languageId)
         return out;
     }
     out.markdown = markdown;
+    if (languageId == u"rust")
+        text = rustLinks(text);
     if (!markdown) {
         out.text = text.trimmed();
         return out;

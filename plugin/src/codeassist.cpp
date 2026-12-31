@@ -691,6 +691,11 @@ void CodeAssist::hoverWithin(int ticket, const QVariantMap &word)
     m_within->ask(ticket, word);
 }
 
+QString CodeAssist::tidiedHover(const QString &text, const QString &languageId) const
+{
+    return criticality::tidyHover(text, true, languageId).text;
+}
+
 void CodeAssist::cancelWithin()
 {
     m_within->cancel();

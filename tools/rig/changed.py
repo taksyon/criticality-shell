@@ -156,6 +156,7 @@ RULES = [
     ("tools/check-settings.py", NAMED, "a static check's script"),
     ("tools/check-ipc.py", NAMED, "a static check's script"),
     ("tools/check-map.py", NAMED, "a static check's script"),
+    ("tools/check-hover-links.py", NAMED, "looks the hover card's links up on the network, run by hand", ["hoverCard"]),
     ("CLAUDE.md", NAMED, "docs"),
     ("docs/*", NAMED, "docs"),
     ("README.md", NAMED, "docs"),

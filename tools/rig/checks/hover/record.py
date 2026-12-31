@@ -15,7 +15,8 @@ server is the one on PATH, for instance:
         nixpkgs#jdt-language-server -c tools/rig/checks/hover/record.py rust python java
 
 It runs in a scratch folder with a home of its own. rust-analyzer needs a
-rustc with its sources (rust-src) on PATH too; qmlls its docs (--doc-dir,
+rustc with its sources (rust-src) on PATH too (one of rustup's wants
+RUSTUP_HOME and CARGO_HOME named, the home being a scratch one); qmlls its docs (--doc-dir,
 or a build that has them) for the sentence it has of a type.
 """
 
@@ -94,7 +95,12 @@ fn main() {
     }
     let _ = LIMIT;
 }
-""", ["HashMap@main", "insert", "with_capacity", "Vec", "println", "MAX", "PI", "match", "i32", "drop", "LIMIT"]),
+
+#[derive(Debug)]
+struct Point {
+    x: i32,
+}
+""", ["HashMap@main", "insert", "with_capacity", "Vec", "println", "MAX", "PI", "match", "i32", "drop", "LIMIT", "derive"]),
     "javascript": ("main.js", """const xs = [3, 1, 2].map((x) => x * 2);
 console.log(Math.max(...xs), Math.PI, JSON.stringify(xs));
 const p = Promise.resolve(parseInt("4", 10));
@@ -315,7 +321,8 @@ def record(lang, scratch):
             f.write(t)
     argv, env, options, settings, wait = command(lang, home)
     p = subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                         env=dict({"PATH": os.environ["PATH"], "HOME": home, "LANG": "C.UTF-8"}, **env))
+                         env=dict({"PATH": os.environ["PATH"], "HOME": home, "LANG": "C.UTF-8"},
+                                  **{k: os.environ[k] for k in ("RUSTUP_HOME", "CARGO_HOME") if k in os.environ}, **env))
     said = queue.Queue()
 
     def read():

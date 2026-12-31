@@ -1167,6 +1167,22 @@
      }
     }
    },
+   "derive": {
+    "contents": {
+     "kind": "markdown",
+     "value": "\n```rust\ncore::macros::builtin\n```\n\n```rust\nmacro derive\n```\n\n---\n\nAttribute macro used to apply derive macros.\n\nSee [the reference](https://doc.rust-lang.org/stable/core/macros/reference/attributes/derive.html) for more info."
+    },
+    "range": {
+     "end": {
+      "character": 8,
+      "line": 16
+     },
+     "start": {
+      "character": 2,
+      "line": 16
+     }
+    }
+   },
    "drop": {
     "contents": {
      "kind": "markdown",

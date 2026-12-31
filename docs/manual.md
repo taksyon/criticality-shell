@@ -6075,6 +6075,12 @@ its line, and a path in the words is a link once it is known to be there
 (relative ones are from the file's folder); a folder becomes the project
 folder. Nothing is ever run for a link: a script opens as text, and a
 server's own commands (`command:`, `vscode:`) and mail addresses do nothing.
+rust-analyzer's links into the standard library's docs are put right on the
+way: it makes them from where a thing is written, not where it is
+documented, so about one in six led to no page (`derive`'s link to the
+Reference went to `core/macros/reference/...`). The card has the page that
+is there: the books at the top, a crate named inside another, a macro at
+its crate's root.
 The card goes when the pointer leaves, when you type, when the text scrolls,
 or on Escape.
 

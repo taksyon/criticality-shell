@@ -1016,6 +1016,7 @@ The package, the NixOS and Home Manager modules, the rig's shell.
 
 Generators, the checks of the generated pages, the test rig.
 
+- `check-hover-links.py`: Look up every web address the editor's hover card can show from what the shell holds: the links in its own tables (assets/docs/*.tsv), the ones in ...
 - `check-ipc.py`: The IPC reference from one source: the QML's IpcHandlers
 - `check-map.py`: The map of the tree from one source: the files' own header comments
 - `check-settings.py`: Settings from one source: config/Config.qml

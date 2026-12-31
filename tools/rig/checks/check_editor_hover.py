@@ -204,6 +204,34 @@ def check_hover_rust(rig):
         _close(rig, "rust")
 
 
+def check_rust_links_lead_somewhere(rig):
+    """rust-analyzer's links into the standard library's docs: it makes them
+    from where a thing is written, so one in six led to no page (derive's
+    to the Reference was .../core/macros/reference/attributes/derive.html).
+    The card has them put right: every kind in hover/rust_links.json, the
+    ones that were right left alone, and derive's on the card itself."""
+    with open(os.path.join(HERE, "hover", "rust_links.json")) as f:
+        links = json.load(f)["links"]
+    given = sorted(links)
+    _open(rig, "rust")
+    try:
+        _connected(rig)
+        # (with a place on the page after it, which stays)
+        got = rig.probe("%s.map(u => %s.assist.tidiedHover('See [the page](' + u + '#a-place) and <' + u + '>.', 'rust'))" % (json.dumps(given), BUF))
+        wrong = [(u, g) for u, g in zip(given, got) if g != "See [the page](%s#a-place) and <%s>." % (links[u], links[u])]
+        assert not wrong, "%d of %d links are not as rust_links.json has them, the first: %r" % (len(wrong), len(given), wrong[0])
+        # (another language's are nobody's to change)
+        other = "https://doc.rust-lang.org/stable/core/macros/reference/attributes/derive.html"
+        assert other in rig.probe("%s.assist.tidiedHover(%s, 'python')" % (BUF, _js("[x](%s)" % other)))
+        card = _word(rig, "rust", "derive")
+        _tells(card, "macro derive", "Attribute macro used to apply derive macros.")
+        text = rig.probe("%s.text" % CARD)
+        assert "(https://doc.rust-lang.org/stable/reference/attributes/derive.html)" in text and "core/macros/reference" not in text, "derive's link on the card: %r" % text
+        return "%d links, %d of them put right" % (len(given), sum(1 for u in given if links[u] != u))
+    finally:
+        _close(rig, "rust")
+
+
 def check_hover_javascript(rig):
     """deno's; typeof and NaN's words from the shell."""
     _open(rig, "javascript")

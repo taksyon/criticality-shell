@@ -141,6 +141,9 @@ public:
     Q_INVOKABLE void hoverWithin(int ticket, const QVariantMap &word);
     // the one asked for last, no longer wanted
     Q_INVOKABLE void cancelWithin();
+    // For the checks: what the hover card makes of a language server's
+    // answer in Markdown, in a language (hovertidy.h).
+    Q_INVOKABLE QString tidiedHover(const QString &text, const QString &languageId) const;
     // a character typed here opens completion (the server's trigger
     // characters)
     Q_INVOKABLE bool triggers(const QString &typed) const;
