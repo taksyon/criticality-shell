@@ -546,11 +546,18 @@ Item {
                     target: scroller
                 }
 
-                x: root.horizontal ? root.leadPad + root.gap : root.gap
+                // A panel's tray past the plate is in here too: Qt gives no
+                // press or hover to a MouseArea outside its Flickable's own
+                // box (a list of devices on the audio panel's plate was
+                // dead), so the box reaches as far as the tray does, and
+                // the panel keeps its place inside it (`lead`).
+                readonly property real lead: root.trayLeft ? root.trayExtra : 0
+
+                x: (root.horizontal ? root.leadPad + root.gap : root.gap) - lead
                 y: root.horizontal ? (root.barBottom ? root.rise : 0) + root.gap : root.rounding + root.gap
-                width: root.contentWidth
+                width: root.contentWidth + root.trayExtra
                 height: root.bodyHeight - root.gap * 2
-                contentWidth: root.contentWidth
+                contentWidth: width
                 contentHeight: root.contentHeight
                 clip: contentHeight > height + 1
                 interactive: contentHeight > height + 1
@@ -559,6 +566,7 @@ Item {
                 Loader {
                     id: loader
 
+                    x: scroller.lead
                     active: root.current !== "" || root.reveal > 0
                     opacity: switching ? 0 : 1
                     property bool switching: false
@@ -718,7 +726,10 @@ Item {
     Component {
         id: audioComp
 
-        AudioPanel {}
+        AudioPanel {
+            trayLeft: root.trayLeft
+            rim: root.gap
+        }
     }
     Component {
         id: networkComp

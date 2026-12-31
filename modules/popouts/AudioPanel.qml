@@ -12,8 +12,11 @@ import qs.components
 // AUDIO: output and input levels as rod tracks (drag, click or scroll),
 // live peak meters, mute switches, a switch for the shell's own sounds, and
 // a mixer with a rod for each app playing sound. The devices to pick from
-// are on two plates that slide out from behind it, the outputs' and the
-// inputs', each by the chevron under its own level meter; one at a time.
+// are on two plates that slide out from under the drawer's edge, the
+// outputs' and the inputs', each by the chevron under its own level meter;
+// one at a time, and each only as tall as its own list. They leave by the
+// side with the more room (`trayLeft`, from Popouts), and the chevrons
+// stand on that side of the panel.
 Item {
     id: root
 
@@ -22,15 +25,27 @@ Item {
     // (every device of a plate that is out can go, unplugged: so does it)
     readonly property string showing: devices === "output" && Audio.sinks.length > 0 || devices === "input" && Audio.sources.length > 0 ? devices : ""
 
-    // A plate's width, how much of that stays tucked under the panel, and
-    // so how far one out stands clear of it. The drawer is given the new
-    // width at once and grows to it on its own animation; the plate
-    // (`shown`) follows on the same one, so the two keep step. From one
-    // plate to the other the width stays as it is: the one goes in as the
-    // other comes out.
+    // from Popouts: the plates leave by the left edge instead (off a bar
+    // down the right of the screen, or a horizontal bar's right half, where
+    // the right edge is by the screen's), and the drawer's plate past the
+    // panel (its gap), which they come out from under
+    property bool trayLeft: false
+    property real rim: Math.max(Tokens.s(12), Tokens.border.thickness + Tokens.s(4))
+
+    // A plate's width, which is how far one out stands past the drawer's
+    // edge. The drawer keeps its size: a plate is a tray of its own past
+    // it (`overhang`, for Popouts, as the annunciator's report: the box of
+    // whatever is out or on its way, in the panel's coordinates). From one
+    // plate to the other the one goes in as the other comes out.
     readonly property real plateWidth: Tokens.s(300)
-    readonly property real tuck: Tokens.s(10)
-    readonly property real reach: showing !== "" ? plateWidth - tuck : 0
+    readonly property real shown: Math.max(outputs.shown, inputs.shown)
+    readonly property rect overhang: {
+        const top = Math.min(outputs.shown > 0 ? outputs.y : Infinity, inputs.shown > 0 ? inputs.y : Infinity);
+        const foot = Math.max(outputs.shown > 0 ? outputs.y + outputs.height : 0, inputs.shown > 0 ? inputs.y + inputs.height : 0);
+        if (shown <= 0 || foot <= top)
+            return Qt.rect(0, 0, 0, 0);
+        return Qt.rect(trayLeft ? -rim - shown : main.width + rim, top, shown, foot - top);
+    }
 
     readonly property color accent: Colours.coolant
 
@@ -41,15 +56,15 @@ Item {
         Sounds.move(devices !== "" ? "tray-out" : "tray-in");
     }
 
-    implicitWidth: main.implicitWidth + reach
+    implicitWidth: main.implicitWidth
     // (a plate with more on it than the panel is tall keeps the drawer that
     // tall until it is in: it would hang out of the drawer's foot)
     implicitHeight: Math.max(main.implicitHeight, outputs.foot, inputs.foot)
 
-    // Behind the panel, from its right edge on: a plate shows nowhere but
-    // where it has come out, also one that goes further down than the panel
+    // Past the drawer's edge, on the side they leave by: a plate shows
+    // nowhere but where it has come out from under the drawer
     Item {
-        x: main.width - root.tuck
+        x: root.trayLeft ? -root.rim - width : main.width + root.rim
         width: root.plateWidth
         height: root.implicitHeight
         clip: true
@@ -254,11 +269,12 @@ Item {
     }
 
     // The devices of one way, on a plate of its own a level further into the
-    // screen: smaller and darker than the panel, it slides out from under its
-    // right edge, which keeps its own border. Its heading is level with the
-    // chevron that brings it out, or higher where the list needs the room to
-    // end within the panel (a drawer grown taller for it would move under the
-    // pointer); a lit tab on its edge is level with the chevron either way.
+    // screen: smaller and darker than the panel and only as tall as its list,
+    // it slides out whole from under the drawer's edge, its far corners cut.
+    // Its heading is level with the chevron that brings it out, or higher
+    // where the list needs the room to end within the panel (a drawer grown
+    // taller for it would move under the pointer); a lit tab on its near
+    // edge is level with the chevron either way.
     component DevicePlate: Item {
         id: plate
 
@@ -271,11 +287,12 @@ Item {
         readonly property real middle: main.headerHeight + main.padding + level
 
         readonly property bool out: root.showing === of
-        property real shown: out ? root.reach : 0
+        // how far out of the drawer's edge it is
+        property real shown: out ? root.plateWidth : 0
         // how far down it reaches while any of it is out (or about to be)
         readonly property real foot: out || shown > 0 ? y + height : 0
 
-        x: shown + root.tuck - width
+        x: root.trayLeft ? width - shown : shown - width
         y: Math.max(Tokens.s(14), Math.min(main.height - Tokens.s(14) - height, Math.round(middle - list.y - title.height / 2)))
         // (the one that goes in is over the one that comes out)
         z: out ? 0 : 1
@@ -291,25 +308,27 @@ Item {
 
         CutBox {
             anchors.fill: parent
-            tr: Tokens.s(10)
-            bl: Tokens.s(6)
+            tl: root.trayLeft ? Tokens.s(10) : 0
+            bl: root.trayLeft ? Tokens.s(6) : 0
+            tr: root.trayLeft ? 0 : Tokens.s(10)
+            br: root.trayLeft ? 0 : Tokens.s(6)
             color: Colours.mantle
             borderColor: Colours.edge
         }
 
-        // the panel's shadow across its tucked edge
+        // the drawer's shadow across its near edge
         Rectangle {
-            x: root.tuck
+            x: root.trayLeft ? parent.width - width : 0
             width: Tokens.s(14)
             height: parent.height
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop {
-                    position: 0
+                    position: root.trayLeft ? 1 : 0
                     color: Colours.alpha(Colours.shadow, 0.6)
                 }
                 GradientStop {
-                    position: 1
+                    position: root.trayLeft ? 0 : 1
                     color: "transparent"
                 }
             }
@@ -317,7 +336,7 @@ Item {
 
         // which chevron it belongs to
         Rectangle {
-            x: root.tuck
+            x: root.trayLeft ? parent.width - width : 0
             y: Math.round(plate.middle - plate.y - height / 2)
             width: Tokens.s(3)
             height: Tokens.s(24)
@@ -327,9 +346,9 @@ Item {
         ColumnLayout {
             id: list
 
-            x: root.tuck + Tokens.s(14)
+            x: Tokens.s(14)
             y: Tokens.s(14)
-            width: plate.width - x - Tokens.s(14)
+            width: plate.width - Tokens.s(28)
             spacing: Tokens.s(10)
 
             Txt {
@@ -585,7 +604,8 @@ Item {
             }
         }
 
-        // the chevron: the devices to pick from out to the right, and back
+        // the chevron: the devices to pick from out past the panel's edge,
+        // and back; on the side they leave by, pointing that way
         Item {
             id: chevronRow
 
@@ -598,8 +618,7 @@ Item {
             Txt {
                 id: chevronWord
 
-                anchors.right: chevron.left
-                anchors.rightMargin: Tokens.s(8)
+                x: root.trayLeft ? chevron.width + Tokens.s(8) : parent.width - chevron.width - Tokens.s(8) - width
                 anchors.verticalCenter: parent.verticalCenter
                 text: ch.heading + " DEVICE" + (ch.choices === 1 ? "" : "S")
                 label: true
@@ -612,7 +631,7 @@ Item {
 
                 readonly property bool hovered: chevronMouse.containsMouse
 
-                anchors.right: parent.right
+                x: root.trayLeft ? 0 : parent.width - width
                 anchors.verticalCenter: parent.verticalCenter
                 width: Tokens.s(24)
                 height: Tokens.s(24)
@@ -629,7 +648,7 @@ Item {
                     text: "chevron_right"
                     size: 18
                     color: chevronRow.out || chevron.hovered ? Colours.coolant : Colours.label
-                    rotation: chevronRow.out ? 180 : 0
+                    rotation: chevronRow.out !== root.trayLeft ? 180 : 0
 
                     Behavior on rotation {
                         Anim {}
