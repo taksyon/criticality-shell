@@ -637,6 +637,116 @@ def check_bar_edit_leaves(rig):
         _bar_back(rig, first)
 
 
+def check_bar_edit_steps_back(rig):
+    """EDIT BAR's three keys under every leaf. UNDO takes the last change
+    back, and Ctrl+Z the one before it, each out of shell.json too; a drag
+    along the track is one step, not one for every px. RESET puts the bar
+    back as it was when the page opened, DEFAULTS makes it the shell's
+    own, and UNDO takes either back whole. A step back to another edge
+    shuts the plate as a side chip does, and the page opened again still
+    has its steps. With nothing to take back the keys are dark."""
+    pop = "root.panel('popouts', '')"
+    first = rig.read_config()["bar"]
+    rig.ipc("bar", "close")
+    rig.wait_probe(pop + ".current", "")
+    spot = lambda name: _seen(rig, name)
+    saved = lambda key: _bar_saved(rig, key)
+    can = lambda name: rig.probe("root.find(null, 'objectName', 'barEdit-%s').can" % name)
+    steps = lambda: rig.probe("BarLayout.steps.length")
+    try:
+        # not the shell's own as the page opens: the status lamp is off
+        rig.write_config({"bar": {"status": {"bluetooth": False}}})
+        rig.wait_probe("Config.bar.status.bluetooth", False)
+        _bar_edit(rig)
+        assert steps() == 0 and not can("undo") and not can("reset"), "something to take back on a page just opened"
+        assert can("defaults"), "DEFAULTS is dark on a bar that is not the shell's own"
+
+        # two changes; the key takes the second back, Ctrl+Z the first
+        cells, empty = first["workspaces"]["shown"], first["workspaces"]["showEmpty"]
+        rig.click(*spot("barEdit-cells-less"))
+        rig.wait_probe("Config.bar.workspaces.shown", cells - 1)
+        rig.click(*spot("barEdit-showEmpty"))
+        rig.wait_probe("Config.bar.workspaces.showEmpty", not empty)
+        assert steps() == 2 and can("undo") and can("reset")
+        rig.click(*spot("barEdit-undo"))
+        rig.wait_probe("Config.bar.workspaces.showEmpty", empty)
+        rig.wait_for(lambda: saved("workspaces.showEmpty") == empty, 5, what="the switch back in shell.json")
+        assert rig.probe("Config.bar.workspaces.shown") == cells - 1, "UNDO took more than the last change"
+        rig.key_until("ctrl+z", lambda: rig.probe("Config.bar.workspaces.shown") == cells, what="Ctrl+Z on the page")
+        rig.wait_for(lambda: saved("workspaces.shown") == cells, 5, what="the cells back in shell.json")
+        assert steps() == 0 and not can("undo") and not can("reset")
+
+        # a drag along the track is one step
+        was = rig.probe("Config.bar.width")
+        x, y = spot("barEdit-track")
+        reach = rig.probe("root.find(null, 'objectName', 'barEdit-track').width")
+        rig.drag((x - reach // 2 + 2, y), (x + reach // 4, y))
+        rig.wait_for(lambda: rig.probe("Config.bar.width") != was, 5, what="the bar's new width")
+        assert steps() == 1, "a drag of the track made %s steps" % steps()
+        rig.settle(0.8)
+
+        # an entry off, a lamp on: RESET puts all three back in one go
+        rig.click(*spot("barEdit-leaf-entries"))
+        rig.click(*spot("barEdit-entry-clock"))
+        rig.wait_for(lambda: "clock" not in rig.probe("Config.bar.entries"), 5, what="the clock off the bar")
+        rig.click(*spot("barEdit-leaf-lamps"))
+        rig.click(*spot("barEdit-lamp-bluetooth"))
+        rig.wait_probe("Config.bar.status.bluetooth", True)
+        rig.shot("bar-edit-steps")
+        changed = rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]")
+        rig.click(*spot("barEdit-reset"))
+        rig.wait_for(lambda: rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]") == [was, ",".join(first["entries"]), False], 5, what="the bar as the page opened")
+        rig.wait_for(lambda: (saved("width"), saved("entries"), saved("status.bluetooth")) == (was, first["entries"], False), 5, what="the reset in shell.json")
+        assert not can("reset") and steps() == 4
+        rig.settle(0.8)
+        # and UNDO the reset, whole
+        rig.click(*spot("barEdit-undo"))
+        rig.wait_for(lambda: rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]") == changed, 5, what="the reset taken back")
+        rig.settle(0.8)
+
+        # DEFAULTS: the shell's own bar, the lamp the page opened without
+        # lit again; UNDO takes it back
+        with open(os.path.join(REPO, "assets", "shell.default.json")) as f:
+            own = json.load(f)["bar"]
+        rig.click(*spot("barEdit-defaults"))
+        rig.wait_for(lambda: rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]") == [own["width"], ",".join(own["entries"]), True], 5, what="the shell's own bar")
+        rig.wait_for(lambda: (saved("width"), saved("entries")) == (own["width"], own["entries"]), 5, what="the defaults in shell.json")
+        assert not can("defaults") and can("reset") and can("undo")
+        rig.settle(0.8)
+        rig.click(*spot("barEdit-undo"))
+        rig.wait_for(lambda: rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]") == changed, 5, what="the defaults taken back")
+        rig.settle(0.8)
+
+        # a move to another edge shuts the plate; opened again the page
+        # has its steps still, and a step back to the first edge shuts it
+        rig.click(*spot("barEdit-leaf-bar"))
+        rig.click(*spot("barEdit-side-top"))
+        rig.wait_probe("Config.bar.side", "top")
+        rig.wait_probe(pop + ".current", "")
+        rig.settle(1)
+        had = steps()
+        assert had == 4, had
+        _bar_edit(rig)
+        assert steps() == had, "the steps went with the plate: %s" % steps()
+        rig.click(*spot("barEdit-undo"))
+        rig.wait_probe("Config.bar.side", first["side"])
+        rig.wait_probe(pop + ".current", "")
+        rig.wait_for(lambda: saved("side") == first["side"], 5, what="the side back in shell.json")
+        rig.settle(1)
+        _bar_edit(rig)
+        rig.click(*spot("barEdit-reset"))
+        rig.wait_for(lambda: rig.probe("[Config.bar.width, Config.bar.entries.join(), Config.bar.status.bluetooth]") == [was, ",".join(first["entries"]), False], 5, what="the bar as the page first opened")
+
+        # put away and opened afresh: a new sitting
+        rig.ipc("bar", "close")
+        rig.wait_probe(pop + ".current", "")
+        _bar_edit(rig)
+        assert steps() == 0 and not can("undo") and not can("reset")
+    finally:
+        rig.write_config({"bar": {"status": {"bluetooth": first["status"]["bluetooth"]}}})
+        _bar_back(rig, first)
+
+
 def check_bar_entries_dragged(rig):
     """While EDIT BAR is up every entry on the bar wears an outline and
     is dragged along the bar: the clock taken above the status lamps is

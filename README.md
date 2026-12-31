@@ -87,7 +87,7 @@ Each area links to its section of the [manual](docs/manual.md).
   you pick; a right click on it opens its menu, with its settings and
   EDIT BAR: its size, edge, lamps, tray and entries changed on the spot,
   the entries dragged along the bar itself, a list of their own for one
-  screen.
+  screen; UNDO (Ctrl+Z) for each change, RESET to how it was, DEFAULTS.
   Tucked into the frame, it takes turns with the drawer on its edge.
   ([manual](docs/manual.md#whats-on-the-bar))
 - **A frame that stays dark** until a tool in it wants looking at.

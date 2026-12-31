@@ -67,6 +67,14 @@ ColumnLayout {
         BarLayout.put(key, value);
     }
 
+    // the bar is not the shell's own
+    readonly property bool offDefaults: {
+        const all = {};
+        for (const key of BarLayout.leaves)
+            all[key] = Config.defaultOf("bar." + key);
+        return BarLayout.differs(all);
+    }
+
     function ask(to: int): void {
         pending = Math.max(least, Math.min(most, to));
     }
@@ -87,7 +95,22 @@ ColumnLayout {
             return;
         take();
         put("side", side);
-        moved();
+    }
+
+    // The last change taken back (the UNDO key, and Ctrl+Z while the page
+    // is up); a size still waiting to be taken is taken first, and is the
+    // one that goes.
+    function undo(): void {
+        take();
+        BarLayout.undo();
+    }
+    function reset(): void {
+        take();
+        BarLayout.reset();
+    }
+    function defaults(): void {
+        take();
+        BarLayout.toDefaults();
     }
 
     // an entry put on the bar (at the end) or taken off it
@@ -277,6 +300,27 @@ ColumnLayout {
     }
     // (the page put away within that moment: the size is still taken)
     Component.onDestruction: take()
+    Component.onCompleted: BarLayout.begin()
+
+    // The bar went to another edge, by a side chip or a step back to
+    // one: the plate shuts (`moved`), and the page opened again is the
+    // same sitting, its steps kept.
+    Connections {
+        target: Config.bar
+
+        function onSideChanged(): void {
+            BarLayout.leftAt = Date.now();
+            root.moved();
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+Z"
+        onActivated: {
+            if (BarLayout.steps.length > 0)
+                Sounds.play("tick");
+            root.undo();
+        }
+    }
 
     // ---- the leaves ----
     RowLayout {
@@ -726,6 +770,62 @@ ColumnLayout {
                 text: modelData.text
                 lit: modelData.on
                 onPicked: root.trayToggle(modelData)
+            }
+        }
+    }
+
+    // ---- steps back: under every leaf ----
+    Divider {
+        Layout.fillWidth: true
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Tokens.s(4)
+
+        Repeater {
+            model: [
+                {
+                    name: "undo",
+                    text: "UNDO",
+                    tip: "Take the last change back (Ctrl+Z)"
+                },
+                {
+                    name: "reset",
+                    text: "RESET",
+                    tip: "The bar as it was when this page opened"
+                },
+                {
+                    name: "defaults",
+                    text: "DEFAULTS",
+                    tip: "The shell's own bar. UNDO takes this back too"
+                }
+            ]
+
+            ChipKey {
+                id: back
+
+                required property var modelData
+                // something to take back, to go back to, or to change
+                readonly property bool can: modelData.name === "undo" ? BarLayout.steps.length > 0 || root.pending >= 0 : modelData.name === "reset" ? BarLayout.differs(BarLayout.opened) : root.offDefaults
+
+                objectName: "barEdit-" + modelData.name
+                Layout.fillWidth: true
+                text: modelData.text
+                enabled: can
+                opacity: can ? 1 : 0.4
+                onClicked: {
+                    if (modelData.name === "undo")
+                        root.undo();
+                    else if (modelData.name === "reset")
+                        root.reset();
+                    else
+                        root.defaults();
+                }
+
+                SetTip {
+                    want: back.hovered
+                    text: back.modelData.tip
+                }
             }
         }
     }

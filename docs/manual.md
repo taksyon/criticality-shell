@@ -143,7 +143,23 @@ button for the switches above), opens the bar's menu at the pointer. It
 has two rows. **BAR SETTINGS** opens the settings window on its Bar tab.
 **EDIT BAR** turns the menu to a page for the changes made most often,
 each seen on the bar at once and written to `shell.json`. The chips at its
-head pick one of four leaves.
+head pick one of four leaves, and three keys stand under every leaf:
+
+- **UNDO** takes the last change back, and the one before it at the next
+  press, up to twenty. **Ctrl+Z** does the same while the page is up. A
+  drag along the track, or an entry dragged along the bar, is one change.
+- **RESET** puts the bar back as it was when the page opened.
+- **DEFAULTS** makes it the shell's own bar: every setting under `bar`,
+  the lamps, the tray's hidden names and a screen's own list with them
+  (the sizes kept for each edge, `bar.sideSizes`, stay). RESET and
+  DEFAULTS are changes too: UNDO takes either back whole.
+
+A key with nothing to do is dark. The changes are counted from when the
+page opened and forgotten when it is put away. A change that moves the
+bar to another edge shuts the page as SIDE does; opened again within two
+minutes it is the same sitting, with its changes to take back and the
+same bar to reset to. They cover what the page and the dragging change,
+not what the settings window or an editor writes meanwhile.
 
 **BAR**
 
