@@ -1075,15 +1075,29 @@
           "work_max": 4.36
         },
         "window_resized": {
-          "gui": 5.91,
-          "most": 6.39,
-          "shell": 58.51,
-          "sway": 7.53,
-          "wake": 157.9,
-          "gui_avg": 6.05,
-          "work": 226.12,
-          "work_avg": 232.83,
-          "work_max": 265.34
+          "gui": 5.08,
+          "most": 5.59,
+          "shell": 57.53,
+          "sway": 8.59,
+          "wake": 146.9,
+          "gui_avg": 5.11,
+          "work": 172.3,
+          "work_avg": 180.84,
+          "work_max": 214.46,
+          "from": {
+            "when": "2026-12-31",
+            "commits": [
+              "c375be94"
+            ],
+            "runs": [
+              "20261231-063842-1863008",
+              "20261231-063918-1868095",
+              "20261231-064056-1872144"
+            ],
+            "measurements": 3,
+            "rest_under": 100.0,
+            "platform_profile": "performance"
+          }
         },
         "assistant_scrolling": {
           "gui": 5.63,
