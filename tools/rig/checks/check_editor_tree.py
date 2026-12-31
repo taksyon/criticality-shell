@@ -1,7 +1,8 @@
 # tools/rig/checks/check_editor_tree.py
 """The editor's file tree (modules/editor/FileTree.qml): the key at its head
 that collapses every open folder at once, its menu, its scrolling
-sideways, the size of its names, and the path typed at its head."""
+sideways, the size of its names, the path typed at its head, and its
+names read on the glass in a light scheme as in a dark one."""
 
 import json
 import os
@@ -344,6 +345,32 @@ def check_the_names_have_a_size_of_their_own(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.write_config({"editor": {"treeFontSize": 12}})
+        rig.ipc("editor", "close")
+
+
+def check_the_names_read_on_the_glass_in_a_light_scheme(rig):
+    """The tree stands on the display glass, dark in every scheme: its
+    folder's name at the head, a row's name and the open file's are each
+    4.5:1 or more against it in a light scheme and a dark one. (They were
+    the plate's brightest text, which a light scheme has dark: 1.5:1.)"""
+    mark = rig.mark()
+    # the contrast with the glass of the Txt that says `name`
+    reads = "((n) => n ? Colours.contrast(n.color, Colours.display) : -1)(root.find(%s, 'text', %%s))" % TREE
+    try:
+        proj, _long = _open_long(rig)
+        rig.ipc("editor", "open", os.path.join(proj, "zeta.txt"))
+        rig.wait_probe("(Procedures.pane.buffer?.path ?? '').endsWith('zeta.txt')", True, 10)
+        for scheme in ("light", "tokyo-night-day", "dark"):
+            rig.probe("Colours.setScheme(%r)" % scheme)
+            rig.wait_probe("Colours.current", scheme)
+            assert rig.probe("Colours.luminance(Colours.display) < 0.1 && Colours.isLight") is (scheme != "dark"), "%s: its glass is not dark, or it is not the scheme" % scheme
+            for what, name in (("the folder's name", "side"), ("a row's name", "alpha"), ("the open file's name", "zeta.txt")):
+                got = rig.wait_for(lambda: rig.probe(reads % json.dumps(name)) > 0 and rig.probe(reads % json.dumps(name)), 5, what=what)
+                assert got >= 4.5, "%s, %s: %.2f to 1 against the glass" % (scheme, what, got)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("Colours.setScheme(Colours.configured)")
+        rig.wait_probe("Colours.picked", "")
         rig.ipc("editor", "close")
 
 

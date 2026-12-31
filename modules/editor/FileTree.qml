@@ -848,7 +848,9 @@ FocusScope {
             text: tree.many ? "workspaces" : "folder_open"
             fill: 1
             size: tree.sizedIcon(15)
-            color: tree.many ? Colours.coolant : Colours.hazard
+            // (the tree stands on the glass: the glass's own colours, which
+            // read on it in a light scheme too, where the plate's are dark)
+            color: tree.many ? Colours.displayCoolant : Colours.displayHazard
         }
         Txt {
             id: rootName
@@ -863,7 +865,7 @@ FocusScope {
             elide: Text.ElideMiddle
             font.pixelSize: tree.namePx
             font.weight: Font.Bold
-            color: Colours.bright
+            color: Colours.displayBright
         }
         MouseArea {
             id: rootHit
@@ -1019,7 +1021,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             visible: tree.vimPending !== ""
             text: tree.vimPending
-            color: Colours.hazard
+            color: Colours.displayHazard
             font.pixelSize: Tokens.font.tiny
         }
         SetButton {
@@ -1155,7 +1157,7 @@ FocusScope {
 
             Rectangle {
                 anchors.fill: parent
-                color: row.isChosen ? Colours.alpha(Colours.coolant, 0.2) : row.isActive ? Colours.alpha(Colours.coolant, 0.1) : hit.containsMouse ? Colours.surface1 : "transparent"
+                color: row.isChosen ? Colours.alpha(Colours.displayCoolant, 0.2) : row.isActive ? Colours.alpha(Colours.displayCoolant, 0.1) : hit.containsMouse ? Colours.displayGrid : "transparent"
             }
             // the row the keys are on (a click's too): the selector, dimmer
             // while the keys are elsewhere
@@ -1198,7 +1200,7 @@ FocusScope {
                 text: Files.glyph(row.suffix, row.dir, row.open)
                 fill: row.dir ? 1 : 0
                 size: tree.sizedIcon(15)
-                color: row.isWorked ? Colours.coolant : row.dir ? Colours.hazard : row.isActive ? Colours.coolant : Colours.displayLabel
+                color: row.isWorked ? Colours.displayCoolant : row.dir ? Colours.displayHazard : row.isActive ? Colours.displayCoolant : Colours.displayLabel
                 opacity: row.isCut ? 0.4 : 1
             }
             Txt {
@@ -1212,7 +1214,7 @@ FocusScope {
                 elide: Text.ElideRight
                 font.pixelSize: tree.namePx
                 font.weight: row.isTop ? Font.Bold : Font.Normal
-                color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.uranium : row.isActive ? Colours.bright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
+                color: tree.seek !== "" && row.name.toLowerCase().includes(tree.seek.toLowerCase()) ? Colours.displayUranium : row.isActive ? Colours.displayBright : row.name.startsWith(".") ? Colours.displayLabel : Colours.displayText
                 opacity: row.isCut ? 0.5 : 1
             }
             // unsaved in the editor: at the tree's edge, however far it is
@@ -1225,7 +1227,7 @@ FocusScope {
                 width: tree.dirty[row.path] ? Tokens.t(7) : 0
                 height: width
                 radius: width / 2
-                color: Colours.peach
+                color: Colours.displayPeach
             }
 
             MouseArea {

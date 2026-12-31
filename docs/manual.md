@@ -725,7 +725,9 @@ that stays dark in every scheme, as real instrument displays do, with its own
 lit colours. On the light schemes that means a clock is lit on glass rather
 than printed on the plate. The core view looks out through a dark viewport
 for the same reason. A scheme sets the glass and its colours as `display`,
-`displayEdge`, `displayGrid`, `displayText`, `displayLabel` and
+`displayEdge`, `displayGrid`, `displayText`, `displayLabel`, `displayBright` (the
+brightest text on it: without one, the scheme's own on a dark scheme and
+near white on a light one) and
 `displayRed`/`Yellow`/`Teal`/`Green`/`Mauve`/`Sky`/`Peach`/`Blue`; a scheme
 file without them gets dark glass and the default lamps when it's light, and
 its own plate and lamps when it's dark.

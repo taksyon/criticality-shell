@@ -380,6 +380,9 @@ Singleton {
     readonly property color displayGrid: pick("displayGrid", isLight ? mix("#232825", crust, glassLift) : surface0)
     readonly property color displayText: pick("displayText", isLight ? "#d4dad2" : text)
     readonly property color displayLabel: pick("displayLabel", isLight ? "#98a096" : subtext0)
+    // the brightest text on the glass, as `bright` is on a plate (which on
+    // a light scheme is the darkest, and all but gone on the glass)
+    readonly property color displayBright: pick("displayBright", isLight ? mix(displayText, "#ffffff", 0.6) : bright)
     readonly property color displayAccent: pick("displayRed", isLight ? "#ff474c" : accent)
     readonly property color displayHazard: pick("displayYellow", isLight ? "#ffb547" : hazard)
     readonly property color displayCoolant: pick("displayTeal", isLight ? "#4fd8c4" : coolant)
