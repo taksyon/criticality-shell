@@ -6191,7 +6191,10 @@ as they are. The table:
 | shellscript | `shfmt` |
 
 **Sessions and recovery.** With `editor.restore`, the next start reopens
-the last session's folder or workspace, files, tree and vty. With `editor.recovery`,
+the last session's folder or workspace, files, tree and vty. The window
+comes first, with every tab: the text of the file shown follows a moment
+after, coloured, and the files behind other tabs after that, one at a time
+(a tab picked before its turn has its text at once). With `editor.recovery`,
 unsaved edits are copied to `$XDG_STATE_HOME/criticality/procedures` as you
 type (two seconds after the last change, and as the shell is stopped).
 A restart or a crash of the shell with the window open

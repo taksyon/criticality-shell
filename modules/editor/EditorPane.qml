@@ -317,14 +317,7 @@ FocusScope {
                 path: path
             });
             if (!b.load()) {
-                const why = {
-                    large: "Bigger than " + Config.editor.maxFileMiB + " MiB (editor.maxFileMiB)",
-                    binary: "Not text",
-                    unreadable: "It can't be read",
-                    special: "Not a plain file: a device, a pipe or a socket",
-                    missing: "It isn't there"
-                }[b.doc.error] ?? b.doc.error;
-                Toasts.show("Can't open " + base(path), why, "block", "warn", -1, Procedures.toastFrom);
+                Toasts.show("Can't open " + base(path), refusal(b), "block", "warn", -1, Procedures.toastFrom);
                 b.destroy();
                 return;
             }
@@ -335,12 +328,110 @@ FocusScope {
                 b.edit.cursorPosition = 0;
         }
         FilePicker.opened("editor", path);
+        // (one of the last session's, not read in yet: at that line when
+        // it is)
+        const late = buffers[i].late;
+        if (late && line >= 0)
+            buffers[i].late = {
+                line: line,
+                column: column
+            };
         select(i);
         // (the focused pane's view of it: the file's own, or a second one)
-        if (line >= 0) {
+        if (line >= 0 && !late) {
             const b = buffer;
             Qt.callLater(() => b.goTo(line, column));
         }
+    }
+    function refusal(b: var): string {
+        return {
+            large: "Bigger than " + Config.editor.maxFileMiB + " MiB (editor.maxFileMiB)",
+            binary: "Not text",
+            unreadable: "It can't be read",
+            special: "Not a plain file: a device, a pipe or a socket",
+            missing: "It isn't there"
+        }[b.doc.error] ?? b.doc.error;
+    }
+
+    // ---- the last session's files, read in after the window is up -----------
+    // restore() makes a tab for each file and reads none: a tab costs a few
+    // milliseconds, its text read in, coloured and laid out a tenth of a
+    // second or more for a long file, and all of them were once waited for
+    // before the window was asked for at all. So the window comes with its
+    // tabs and no text; a frame later the file shown is read in (and the
+    // other pane's), and after that the ones behind other tabs, one at a
+    // time. `filling` is 2 until the first, 1 until the last is in, 0 from
+    // then on.
+    // A tab shown meanwhile is read in as it is shown (bufferMaker).
+    property int filling: 0
+    // the shell came back with the editor's window open: what the recovery
+    // copies hold is kept without a question (EditorDepot.cameBack)
+    property bool keepBack: false
+
+    // a late file's text; false when it can't be read any more (it is said,
+    // and the tab goes)
+    function fill(b: var): bool {
+        const late = b?.late;
+        if (!late)
+            return true;
+        b.late = null;
+        if (!b.load()) {
+            Toasts.show("Can't open " + base(b.path), refusal(b), "block", "warn", -1, Procedures.toastFrom);
+            closeBuffer(buffers.indexOf(b), true);
+            return false;
+        }
+        if (keepBack && b.doc.recovered)
+            b.doc.keepRecovered();
+        // (the text read in leaves the TextEdit's cursor at its end)
+        if (late.line < 0)
+            b.edit.cursorPosition = 0;
+        else
+            Qt.callLater(() => b.goTo(late.line, late.column));
+        return true;
+    }
+    function fillNext(): void {
+        if (filling === 2) {
+            filling = 1;
+            fill(buffers[current]);
+            if (twin)
+                fill(twin);
+            if (Procedures.seat)
+                Qt.callLater(focusEditor);
+            fillTimer.interval = 60;
+            fillTimer.restart();
+            return;
+        }
+        if (filling !== 1)
+            return;
+        // one at a time, the keys and the pointer served in between: a
+        // long file holds the shell for as long as it takes to read in
+        const next = buffers.find(b => b.late);
+        if (next)
+            fill(next);
+        if (buffers.some(b => b.late)) {
+            fillTimer.restart();
+            return;
+        }
+        filling = 0;
+        restored = true;
+        keep();
+    }
+    // (the frame the window comes with: the file shown is read in after it)
+    Connections {
+        target: pane.filling === 2 ? pane.Window.window : null
+
+        function onFrameSwapped(): void {
+            pane.fillNext();
+        }
+    }
+    // the files behind other tabs, a moment apart; and the first step by
+    // the clock where no frame comes (the editor has no host, or its
+    // window is not drawn)
+    Timer {
+        id: fillTimer
+
+        interval: 250
+        onTriggered: pane.fillNext()
     }
     // a new file, made at once (empty) so the tree shows it
     function newFile(path: string): void {
@@ -2455,14 +2546,32 @@ FocusScope {
                     e[p] = true;
                 tree.expanded = e;
             }
+            // (none is read in as it is shown here: see fill)
+            filling = 2;
             for (const f of s.files ?? [])
                 if (f.picture === true) {
                     if (f.path && CodeFiles.probe(f.path).exists)
                         showPicture(f.path);
                 } else
                 // (one deleted meanwhile, with edits here: as a new file)
-                if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists || CodeFiles.hasCopy(Procedures.backupDir, f.path)))
-                    open(f.path, f.line ?? -1, f.column ?? 0);
+                if (f.path && (f.fresh === true || CodeFiles.probe(f.path).exists || CodeFiles.hasCopy(Procedures.backupDir, f.path))) {
+                    // in an engine of the user's: as it always was. Else
+                    // its tab now and its text after the window (fill)
+                    if (engineCommand())
+                        open(f.path, f.line ?? -1, f.column ?? 0);
+                    else if (!buffers.some(b => b.path === f.path))
+                        buffers = buffers.concat([bufferMaker.createObject(page, {
+                                pane: pane,
+                                path: f.path,
+                                late: {
+                                    line: f.line ?? -1,
+                                    column: f.column ?? 0
+                                }
+                            })]);
+                }
+            // (no text was opened, which once left the last one shown)
+            if (termShown < 0 && buffers.length > 0)
+                select(buffers.length - 1);
             // the tab shown, by its path (an index from an older session)
             const active = typeof s.active === "string" ? buffers.findIndex(b => b.path === s.active) : s.active;
             if (active >= 0 && active < buffers.length)
@@ -2505,7 +2614,16 @@ FocusScope {
         // (kept with editor.restore off too)
         const told = Procedures.session()?.hinted;
         hinted = Array.isArray(told) ? told : [];
-        restored = true;
+        // (the session is not kept again until its files are all in: one
+        // written before would have lost the ones still to come)
+        if (buffers.some(b => b.late)) {
+            filling = 2;
+            fillTimer.interval = 250;
+            fillTimer.restart();
+        } else {
+            filling = 0;
+            restored = true;
+        }
     }
 
     // ---- the header --------------------------------------------------------------
@@ -3486,6 +3604,9 @@ FocusScope {
             height: slot > 0 && !beside ? page.half.height : parent.height
             visible: slot >= 0
             shown: slot >= 0
+            // one of the last session's, picked before its turn came
+            onShownChanged: if (shown && late && pane.filling < 2)
+                pane.fill(made)
         }
     }
     // an engine's tab, made by openOutside()

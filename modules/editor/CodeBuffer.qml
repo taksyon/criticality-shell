@@ -122,6 +122,9 @@ Item {
     readonly property real laidWidth: reflow.laidWidth
     // it is in a pane, not behind another tab
     property bool shown: true
+    // a file of the last session whose text is still to be read in
+    // (EditorPane.fill): where its cursor goes then, {line, column}
+    property var late: null
     property bool waiting: false
     readonly property bool edging: pane.edging
     onEdgingChanged: if (edging)

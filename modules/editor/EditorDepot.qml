@@ -82,11 +82,10 @@ Scope {
     Component.onCompleted: {
         fit();
         Procedures.pane = pane;
+        // (the files' texts come after the window: EditorPane.fill, which
+        // keeps what the recovery copies hold as each is read in)
+        pane.keepBack = cameBack;
         pane.restore(resumes || Config.editor.restore ? Procedures.session() : null);
-        if (cameBack)
-            for (const b of pane.buffers)
-                if (b.doc.recovered)
-                    b.doc.keepRecovered();
         Procedures.paneReady = true;
         Procedures.drain();
         if (Procedures.seat)
