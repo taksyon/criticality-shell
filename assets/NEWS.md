@@ -24,6 +24,18 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 plates-solid: Plates take every press, audio device plates, a wider rebuild
+
+A press or the wheel on a plate's bare parts no longer reaches the plate
+under it. The audio panel's lists of outputs and inputs are plates of
+their own height that leave by the side with room. The rebuild's terminal
+is 110 letters wide. Every cross glows red under the pointer.
+
+- With the checklist out and the audio panel over it, click the panel's margins and between its rows: no line of the checklist ticks.
+- Open OUTPUT DEVICES and INPUT DEVICES on the audio panel and pick a device.
+- Press REBUILD: are nix's long lines still wrapped?
+- Rest the pointer on the cross of an editor tab, a checklist line and a notification.
+
 ## 2026-12-31 touch-test: A test page for the touchscreen, and the keyboard on a tap
 
 A Touch test window shows each finger, the gestures the daemon reports and
