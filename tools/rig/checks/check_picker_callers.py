@@ -239,9 +239,11 @@ def check_picker_for_the_assistant(rig):
         rig.wait_probe("%s !== null" % CHAT, True, 10)
         rig.settle(0.8)
         rig.probe("%s.sheet = 'files'" % CHAT)
-        rows = "(function() { const find = i => { if (!i) return null; if (i.items !== undefined && i.visible && String(i.title ?? '').startsWith('ATTACH')) return i; for (const k of (i.children || [])) { const f = find(k); if (f) return f; } return null; }; return find(%s); })()" % CHAT
-        rig.wait_probe("%s.items[0].label" % rows, "FILE PICKER…", 5)
-        rig.probe("%s.picked(0)" % rows)
+        # the sheet is a small picker of its own now (components/DirPick):
+        # its first row hands over to the file picker
+        rows = "root.find(null, 'objectName', 'attachPicker')"
+        rig.wait_probe("%s !== null && %s.visible" % (rows, rows), True, 5)
+        rig.probe("(%s.take(0), true)" % rows)
         picker.up(rig)
         assert rig.probe("%s.sheet" % CHAT) == ""
         rig.ipc("assistant", "close")
