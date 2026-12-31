@@ -1121,6 +1121,7 @@ _plate("assistant", "assistant", ("assistant", "open"), ("assistant", "close"), 
 _plate("timer", "chrono", ("timer", "open"), ("timer", "close"), ("timer", "toggle"))
 _plate("stopwatch", "chrono", ("stopwatch", "open"), ("timer", "close"), ("stopwatch", "toggle"))
 _plate("checklist", "checklist", ("checklist", "open"), ("checklist", "close"), ("checklist", "toggle"))
+_plate("handover", "handover", ("handover", "open"), ("handover", "close"), ("handover", "toggle"))
 _plate("tools", "tools", ("tools", "open"), ("tools", "close"), ("tools", "toggle"))
 
 # The bar's panels (docs/crit-shell.txt, "bar open <panel>"). Asked for

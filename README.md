@@ -189,6 +189,10 @@ flicker of bad signal before they lock on.
   ticked off by a click, filled by you or by a script or the assistant
   over IPC; a discrepancy written on an item says what went wrong when
   it was tried. ([manual](docs/manual.md#checklist))
+- **Shift handover**: one plate, once as you log in if you turn it on
+  (`handover.atLogin`), of what was left: the work orders open, the
+  checklist's items left, the alarms since the login before. Each line
+  leads to its place. ([manual](docs/manual.md#shift-handover))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI; or, picked for all tabs in the settings or for one in its model
   menu, OpenAI's Codex, or an open model on a server of your own

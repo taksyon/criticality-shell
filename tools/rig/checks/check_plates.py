@@ -49,6 +49,7 @@ OPEN = {
     "calc": ("calc", "open"),
     "chrono": ("timer", "open"),
     "checklist": ("checklist", "open"),
+    "handover": ("handover", "open"),
     # it comes out only with the assistant plate (`editor bench`), and
     # meets a known binding loop there: check_windows.check_panel_editor_bench
     "bench": None,
@@ -71,6 +72,7 @@ KEYS = {
     "calc": True,
     "chrono": True,
     "checklist": True,
+    "handover": True,
     "bench": None,
     "assistant": True,
     # (the bay holds the focus grab while held, but asks for no keys)
@@ -92,6 +94,7 @@ CLICK = {
     "calc": "away",
     "chrono": "away",
     "checklist": "away",
+    "handover": "away",
     "bench": "lets go",
     "assistant": "away",
     "bay": "away",
@@ -114,6 +117,7 @@ FULLSCREEN = {
     "calc": "away",
     "chrono": "away",
     "checklist": "away",
+    "handover": "away",
     "bench": None,
     "assistant": "away",
     "bay": "away",
@@ -137,6 +141,7 @@ LOCKED = {
     "calc": ".locked = true",
     "chrono": ".locked = true",
     "checklist": ".locked = true",
+    "handover": None,
     "bench": None,
     "assistant": ".locked = true",
     "bay": None,

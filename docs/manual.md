@@ -6707,6 +6707,52 @@ else an item holds there is kept as it is. (A file
 first made while the shell runs is seen at its next start, or at the next
 change made through the shell.)
 
+## Shift handover
+
+What the shift before left, on one plate driven up out of the bottom
+frame, in the middle, where the launcher comes out. Three lines:
+
+- **Work orders**: how many hang open in the shift log and how many of
+  them are urgent, with the titles of the first three, the most pressing
+  first.
+- **Checklist**: how many items are left of how many, with the first
+  three of them.
+- **Annunciator**: how many alarm windows tripped since the login before
+  this one (the time is given), each counted once, with their legends;
+  and how many are not acknowledged, or still standing. A window still
+  lit from longer ago is said too.
+
+A press on a line, or its number (1, 2, 3), leads to its place and puts
+the plate away: the shift log's window on WORK ORDERS, the checklist's
+plate, the annunciator on the bar. Any other key, DISMISS or a click
+elsewhere puts it away and leads nowhere. It reads its lines while it is
+out, and follows them (an alarm that trips a moment after login is on
+its line); put away, it reads nothing.
+
+It is off as it comes: with `handover.atLogin` on (Settings, Shift
+handover), it comes by itself once as you log in, a few seconds after the
+shell is up, and only if one of the lines has something to say. Once a
+login means the first shell of a login session: a restart of the shell
+inside it (a rebuild, the restart key) brings nothing
+(`services/Login.qml` tells the two apart by a file in
+`$XDG_RUNTIME_DIR`). Whatever the setting, it comes when asked for:
+
+```bash
+crit-shell ipc call handover open      # or toggle, close
+crit-shell ipc call handover status    # the three lines, as text
+```
+
+Without it, a login says of all this only what each part says for itself:
+the annunciator trips again (horn or chime, a toast with ACK, the bar's
+lamp) every window that stands and was not acknowledged before, and
+UNPLANNED SHUTDOWN after a hard power-off; the shift log and the checklist
+say nothing until looked at (the service bay's LOG and CHECKLIST keys
+read `3 OPEN` and `5 LEFT` once its rail is out).
+
+When this login began and the one before it did are kept in
+`$XDG_STATE_HOME/criticality/handover.json` (`{"began", "since"}`, epoch
+ms); the alarms are read from the annunciator's own history.
+
 ## Emoji picker
 
 The glyph register comes up out of the bottom frame where the launcher does,

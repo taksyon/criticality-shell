@@ -75,6 +75,7 @@ Singletons: state, system access and the IPC, with nothing drawn.
 - `GitConsole.qml`: Configuration control, the git console (modules/gitconsole): status, staging, commits, branches and history of one repository
 - `GitRunner.qml`: The one way the shell runs git in a repository it shows (the git console, services/GitConsole, and the editor's git tab, modules/editor/GitWork): an ...
 - `GitTrust.qml`: The trust gate for git: what the git console (services/GitConsole) and the channel check (services/ChannelCheck) ask before any git command that ...
+- `Handover.qml`: The shift handover: what the shift before left, said once as you log in (modules/handover shows it, on a plate out of the bottom frame)
 - `hardware-survey.py`: The penetrations survey: every port and adapter of this machine, read without root from sysfs (and lspci for the PCI names), printed once as JSON
 - `Hardware.qml`: The penetrations survey: what each port and adapter of this machine is and what it can do (modules/hardware)
 - `Hypr.qml`: Hyprland state and dispatchers
@@ -486,6 +487,10 @@ What is on screen, a directory to a panel, window or part of the frame.
 - `MathField.qml`: A line of mathematics, typed where it is set: the cursor moves through the fraction, the power and the root themselves (Editor.js)
 - `Maths.js`: The graphing calculator's mathematics: reading a line and working it out
 - `Plot.qml`: The graph paper: a grid that picks its own steps, the axes, and every line of the sheet that draws
+
+### modules/handover
+
+- `HandoverPlate.qml`: The shift handover: what the shift before left, on a plate driven up out of the bottom frame, where the launcher comes out
 
 ### modules/hardware
 
@@ -1137,6 +1142,7 @@ Generators, the checks of the generated pages, the test rig.
 - `check_format.py`: How the shell writes a size and a path (config/Format.qml): what each part of it shows, held against the function it had of its own before there was ...
 - `check_fuelmap.py`: The fuel map (modules/fuelmap/FuelMapWindow.qml) on its way into a workspace: the card it zooms into shows the wallpaper round its windows, as the ...
 - `check_gitconsole.py`: Configuration control, the git console: on a throwaway repository of its own it reads status, branches and history only while open, stages, unstages ...
+- `check_handover.py`: The shift handover (services/Handover.qml, modules/handover/HandoverPlate.qml): asked for over IPC, the plate says the work orders open, what is left ...
 - `check_hardware.py`: The penetrations, the hardware window: it opens on the port map (check_ports.py has that page), the survey is read when the window opens and on ...
 - `check_hints.py`: The hint of a key that shows only an icon (components/Key.qml's `tip`): up once the pointer has rested on it, down as it leaves, and nothing made for ...
 - `check_hostile_files.py`: Paths and words another program chose, held to what they should be: the Markdown reader and a notification's picture given a pipe, a device or a file ...
@@ -1254,6 +1260,7 @@ function. Where each target is handled:
 - `services/Files.qml`: files
 - `services/FuelMap.qml`: fuelmap
 - `services/GitConsole.qml`: gitconsole
+- `services/Handover.qml`: handover
 - `services/Idle.qml`: idle
 - `services/KeepAwake.qml`: keepAwake
 - `services/Lamps.qml`: lamps

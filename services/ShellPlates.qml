@@ -158,6 +158,16 @@ Singleton {
             placing: p => p.isOpen ? p.placing : null
             ipc: "checklist"
         },
+        ShellPlate {
+            key: "handover"
+            about: "the shift handover"
+            wantsKeys: p => p.wantsKeyboard
+            dismissable: p => p.isOpen
+            dismiss: p => p.close()
+            clickedAway: p => p.close()
+            fullscreenAway: p => p.close()
+            ipc: "handover"
+        },
         // (out from under the assistant plate, with its z; `editor bench`
         // brings it out, which is no open)
         ShellPlate {

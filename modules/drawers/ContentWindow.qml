@@ -22,6 +22,7 @@ import qs.modules.launcher
 import qs.modules.controls
 import qs.modules.apps
 import qs.modules.emoji
+import qs.modules.handover
 import qs.modules.notifications
 import qs.modules.toasts
 import qs.modules.tools
@@ -415,6 +416,9 @@ PanelWindow {
             item: checklistHandle
         }
         Region {
+            item: handover.hitbox
+        }
+        Region {
             item: assistHitbox
         }
         Region {
@@ -602,6 +606,7 @@ PanelWindow {
             calc: calc,
             chrono: chrono,
             checklist: checklist,
+            handover: handover,
             bench: bench,
             assistant: assistant,
             bay: bay,
@@ -834,6 +839,7 @@ PanelWindow {
             popouts.close();
             dash.close();
             emoji.close();
+            handover.close();
             tools.close();
             if (toggle && !up)
                 launcher.toggle();
@@ -902,6 +908,7 @@ PanelWindow {
             const up = win.surface("emoji", toggle);
             popouts.close();
             launcher.close();
+            handover.close();
             tools.close();
             if (toggle && !up)
                 emoji.toggle(mode);
@@ -1026,6 +1033,27 @@ PanelWindow {
 
         function onChecklistCloseRequested(): void {
             checklist.close(true);
+        }
+
+        // (it comes up where the launcher and the glyph register do)
+        function onHandoverRequested(toggle: bool): void {
+            if (!win.focused || win.fullscreen) {
+                handover.close();
+                return;
+            }
+            const up = win.surface("handover", toggle);
+            popouts.close();
+            launcher.close();
+            emoji.close();
+            tools.close();
+            if (toggle && !up)
+                handover.toggle();
+            else if (!handover.isOpen)
+                handover.open();
+        }
+
+        function onHandoverCloseRequested(): void {
+            handover.close();
         }
 
         function onAssistantRequested(toggle: bool, tab: string): void {
@@ -1181,7 +1209,7 @@ PanelWindow {
         pocketLip: Tokens.s(6)
         pocketGrille: !win.barHorizontal
         pocketGrilleBeside: bar.legendStands
-        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, checklistHitbox, assistHitbox, logTag, calcTag, chronoTag, checklistTag, assistTag, bayHitbox, bayFlagbox]
+        openings: [popouts.hitbox, dash.hitbox, osdHitbox, launcher.hitbox, controls.hitbox, apps.hitbox, emoji.hitbox, logHitbox, calcHitbox, chronoHitbox, checklistHitbox, handover.hitbox, assistHitbox, logTag, calcTag, chronoTag, checklistTag, assistTag, bayHitbox, bayFlagbox]
     }
 
     // The frame unlit at rest (border.tools "dark", "bay"): the pointer
@@ -1823,6 +1851,23 @@ PanelWindow {
 
         Raise {
             name: "checklist"
+        }
+    }
+
+    // the shift handover: up out of the bottom frame, in the middle
+    HandoverPlate {
+        id: handover
+
+        anchors.fill: parent
+        z: win.layer("handover")
+        anchors.rightMargin: win.rightInset
+        anchors.topMargin: win.topInset
+        anchors.bottomMargin: win.bottomInset
+        leftEdge: win.leftEdge
+        thickness: win.thickness
+
+        Raise {
+            name: "handover"
         }
     }
 

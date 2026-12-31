@@ -52,6 +52,7 @@ The sections:
 - [recording](#recording): screen recordings
 - [notifications](#notifications): the notification daemon, popups and event log
 - [calculator](#calculator): the keypad from the right edge
+- [handover](#handover): the shift handover's plate at login
 - [assistant](#assistant): Claude on a plate from the right edge
 - [timer](#timer): the timer and stopwatch from the right edge
 - [terminal](#terminal): the terminal tray under the dashboard
@@ -913,6 +914,20 @@ A keypad out of the right frame that works sums out with `bc -l`
 |---|---|---|
 | `enabled` | `true` | `false` leaves it out: no slot, and the shortcut and IPC do nothing. |
 | `handle` | `true` | A lit slot in the right frame, below the gauges' drawer, that opens and closes it. |
+
+<!-- /keys -->
+
+## handover
+
+The shift handover: one plate, out of the bottom frame, of what the shift
+before left (work orders open, what is left on the checklist, the alarms
+since the login before). See [Shift handover](manual.md#shift-handover).
+`crit-shell ipc call handover open` brings it out at any time.
+
+<!-- keys handover -->
+| Key | Default | What it does |
+|---|---|---|
+| `atLogin` | `false` | The plate comes by itself once as you log in (never when the shell is restarted inside a login), if a line of it has something to say: work orders open, items left on the checklist, alarms since the login before. `false`: only when asked for (`crit-shell ipc call handover open`). |
 
 <!-- /keys -->
 

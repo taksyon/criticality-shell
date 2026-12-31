@@ -284,6 +284,16 @@ COMMANDS
                                 under it
     checklist clear             take every ticked item off the list
     checklist clearAll          empty the list, ticked or not
+    handover toggle             Put the shift handover's plate out, or
+                                away.
+    handover open|close         Put the shift handover's plate out: open
+                                work orders, what is left on the
+                                checklist, the alarms since the login
+                                before.
+    handover status             What the shift handover says, a line
+                                each: the work orders open, the
+                                checklist, the alarms since the login
+                                before.
     cheatsheet toggle|open|close
                                 the keybind cheatsheet
     switcher toggle|open|close  the window switcher (Alt+Tab)

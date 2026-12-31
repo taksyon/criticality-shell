@@ -304,6 +304,10 @@ Singleton {
     // IPC)
     signal checklistRequested(bool toggle)
     signal checklistCloseRequested
+    // the shift handover on the focused monitor (services/Handover.qml has
+    // its IPC, and asks by itself at a login)
+    signal handoverRequested(bool toggle)
+    signal handoverCloseRequested
     // the tool rack on the focused monitor; page "tools" or "clipboard"
     signal toolsRequested(bool toggle, string page)
     signal toolsCloseRequested

@@ -911,6 +911,12 @@ QtObject {
                             ]
                         },
                         {
+                            title: "Shift handover",
+                            fields: [
+                                sw("handover.atLogin", "At login", "A plate once as you log in, if there is something to hand over: the work orders open, what is left on the checklist, the alarms since the login before. Never on a restart of the shell.")
+                            ]
+                        },
+                        {
                             title: "Assistant",
                             fields: [
                                 sw("assistant.enabled", "Assistant", "Claude on a plate out of the right frame, through the Claude Code CLI and the account it is signed in to; or Codex, or an open model of your own. CLAUDE only talks; the CLAUDE CODE tabs (up to five) read files and run commands, and ask first."),

@@ -56,6 +56,7 @@ Singleton {
     readonly property alias notifications: adapter.notifications
     readonly property alias toasts: adapter.toasts
     readonly property alias calculator: adapter.calculator
+    readonly property alias handover: adapter.handover
     readonly property alias assistant: adapter.assistant
     readonly property alias timer: adapter.timer
     readonly property alias nightLight: adapter.nightLight
@@ -1569,6 +1570,17 @@ Singleton {
                 // A lit slot in the right frame, below the gauges' drawer, that
                 // opens and closes it.
                 property bool handle: true
+            }
+
+            // the shift handover: what the shift before left, on a plate out
+            // of the bottom frame
+            property JsonObject handover: JsonObject {
+                // The plate comes by itself once as you log in (never when the
+                // shell is restarted inside a login), if a line of it has
+                // something to say: work orders open, items left on the
+                // checklist, alarms since the login before. `false`: only when
+                // asked for (`crit-shell ipc call handover open`).
+                property bool atLogin: false
             }
 
             // the assistant: Claude on a plate out of the right frame, through
