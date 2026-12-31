@@ -29,6 +29,12 @@ Singleton {
     // key, "" none): a plate that goes when the pointer leaves it stays
     // out while it is dragged, the pointer outside it or not
     property string held: ""
+    // the plate with the pointer on one of its size grips (a key, "" none).
+    // The grips hang on the plate's item, over its hitbox and not in it,
+    // so the plate's own hover says the pointer has left while it rests on
+    // one: a plate that goes when the pointer leaves counts this as being
+    // on it still
+    property string gripped: ""
 
     // "", or what a refused change says: plates.json can't be read
     readonly property string refusal: store.refusal

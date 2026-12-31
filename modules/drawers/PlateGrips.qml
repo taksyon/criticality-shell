@@ -49,6 +49,18 @@ Item {
     // again under the pointer that holds one
     readonly property string edgeNames: spec ? Object.keys(spec.edges).join(" ") : ""
 
+    // how many of its grips the pointer is on (two where they meet in a
+    // corner): told to PlateSizes, for a plate the pointer brought out
+    property int over: 0
+    onOverChanged: {
+        if (over > 0)
+            PlateSizes.gripped = entry.key;
+        else if (PlateSizes.gripped === entry.key)
+            PlateSizes.gripped = "";
+    }
+    Component.onDestruction: if (PlateSizes.gripped === entry.key)
+        PlateSizes.gripped = ""
+
     Repeater {
         model: root.edgeNames ? root.edgeNames.split(" ") : []
 
@@ -104,9 +116,23 @@ Item {
             }
             onReleased: PlateSizes.held = ""
             onCanceled: PlateSizes.held = ""
+            // (a grip that goes with the pointer on it never says it left)
+            property bool counted: false
+            function count(on: bool): void {
+                if (on === counted)
+                    return;
+                counted = on;
+                root.over += on ? 1 : -1;
+            }
+            onContainsMouseChanged: count(containsMouse)
+            onVisibleChanged: if (!visible)
+                count(false)
             // (put away under the pointer: a plate going in with an edge held)
-            Component.onDestruction: if (pressed && PlateSizes.held === root.entry.key)
-                PlateSizes.held = ""
+            Component.onDestruction: {
+                count(false);
+                if (pressed && PlateSizes.held === root.entry.key)
+                    PlateSizes.held = "";
+            }
             onPositionChanged: mouse => {
                 if (!pressed || !root.spec)
                     return;

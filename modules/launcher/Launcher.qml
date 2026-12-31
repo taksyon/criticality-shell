@@ -434,8 +434,18 @@ Item {
         id: closeTimer
 
         interval: root.apart ? 900 : 300
-        onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !plateHover.hovered && PlateSizes.held !== "launcher")
+        onTriggered: if (!root.pinned && !root.locked && !root.dragging && !root.edgeHovered && !root.pointed && PlateSizes.held !== "launcher")
             root.isOpen = false
+    }
+    // The pointer is on the plate: on its hitbox, or on one of the grips
+    // along its edges, which the frame hangs over the hitbox (they take
+    // the hover from it, and it went from under a pointer resting there).
+    readonly property bool pointed: plateHover.hovered || PlateSizes.gripped === "launcher"
+    onPointedChanged: {
+        if (pointed)
+            closeTimer.stop();
+        else if (!pinned)
+            closeTimer.restart();
     }
     // brought up by the pointer and sized or moved: let go of out of it,
     // it goes as if the pointer had just left
@@ -443,7 +453,7 @@ Item {
         target: PlateSizes
 
         function onHeldChanged(): void {
-            if (PlateSizes.held === "" && root.isOpen && !root.pinned && !plateHover.hovered && !root.edgeHovered)
+            if (PlateSizes.held === "" && root.isOpen && !root.pinned && !root.pointed && !root.edgeHovered)
                 closeTimer.restart();
         }
     }
@@ -1236,14 +1246,9 @@ Item {
         HoverHandler {
             id: plateHover
 
-            onHoveredChanged: {
-                if (!hovered)
-                    root.pointerLeft();
-                if (hovered)
-                    closeTimer.stop();
-                else if (!root.pinned)
-                    closeTimer.restart();
-            }
+            // (what puts the plate away goes by `pointed`, grips and all)
+            onHoveredChanged: if (!hovered)
+                root.pointerLeft()
         }
 
         Item {

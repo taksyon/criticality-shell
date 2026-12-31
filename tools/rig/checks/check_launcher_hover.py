@@ -2,7 +2,10 @@
 """The launcher brought up by the pointer (launcher.showOnHover,
 modules/launcher/Launcher.qml): only the slot drawn in the frame brings
 it up, from end stop to end stop and no wider, with the bar on each
-edge, tucked away, wide, and at the large text size."""
+edge, tucked away, wide, and at the large text size; and one brought up
+that way stays while the pointer rests on any part of it, the grips that
+size it (modules/drawers/PlateGrips.qml) included, and while one is
+dragged."""
 
 import json
 
@@ -89,5 +92,58 @@ def check_only_the_slot_brings_it_up(rig):
                 _rest(rig)
     finally:
         rig.ipc("launcher", "close")
+        rig.move(rig.size[0] // 2, rig.size[1] // 3)
+        _set(rig, "left", True, 1, "slots", False)
+
+
+def _grips(rig):
+    """Where the launcher's grips lie on the screen: [x, y, w, h]."""
+    return rig.probe("(p => (g => (r => [r.x, r.y, r.width, r.height])(g.mapToItem(null, 0, 0, g.width, g.height)))"
+                     "(Array.from(p.children).find(c => c.entry !== undefined && c.plate === p)))(%s)" % L)
+
+
+def check_it_stays_with_the_pointer_on_a_grip(rig):
+    """Brought up by the pointer, it stays with the pointer resting on
+    the grip of each free edge, through a drag of one that takes the
+    pointer off the plate, and afterwards with the pointer still on it;
+    it goes once the pointer has left it."""
+    try:
+        for side, scale in (("left", 1), ("bottom", 1.35)):
+            _set(rig, side, True, scale, "slots", False)
+            rig.ipc("launcher", "close")
+            _rest(rig)
+            x, y, w, h = _slot(rig)
+            _on(rig, round(x + w / 2), min(rig.size[1] - 2, round(y + h / 2)))
+            rig.wait_probe(L + ".reveal >= 1", True, 8)
+            assert rig.probe(L + ".pinned") is False
+            gx, gy, gw, gh = _grips(rig)
+            spots = {"left": (gx + 2, gy + gh / 2), "right": (gx + gw - 2, gy + gh / 2), "top": (gx + gw / 2, gy + 2)}
+            # up the middle of the plate first: the way to a grip is over it
+            rig.pointer.glide(gx + gw / 2, gy + gh / 2, steps=8)
+            for edge, (px, py) in spots.items():
+                rig.pointer.glide(px, py, steps=10)
+                rig.settle(1.4)
+                assert rig.probe(UP) is True, "bar %s: it went with the pointer resting on its %s grip" % (side, edge)
+                assert rig.probe(L + ".pinned") is False
+            # the top grip dragged down, then up off the plate and back
+            px, py = spots["top"]
+            rig.pointer.press()
+            rig.pointer.glide(px, py + 60, steps=8)
+            rig.pointer.glide(px, max(4, py - 200), steps=10)
+            rig.settle(1.2)
+            assert rig.probe(UP) is True, "bar %s: it went while its top grip was held" % side
+            gx, gy, gw, gh = _grips(rig)
+            rig.pointer.glide(gx + gw / 2, gy + 2, steps=8)
+            rig.pointer.release()
+            rig.settle(1.4)
+            assert rig.probe(UP) is True, "bar %s: it went once the grip was let go, the pointer still on it" % side
+            # and off it, it goes as before
+            rig.pointer.glide(gx + gw / 2, max(4, gy - 150), steps=8)
+            rig.wait_probe(UP, False, 5)
+            rig.probe("(['', 'w', 'h'].forEach(a => PlateSizes.reset('launcher', a)), true)")
+    finally:
+        rig.pointer.release()
+        rig.ipc("launcher", "close")
+        rig.probe("(['', 'w', 'h', 'x'].forEach(a => PlateSizes.reset('launcher', a)), true)")
         rig.move(rig.size[0] // 2, rig.size[1] // 3)
         _set(rig, "left", True, 1, "slots", False)

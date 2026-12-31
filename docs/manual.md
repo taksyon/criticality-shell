@@ -1046,8 +1046,9 @@ size go.
 | Emoji picker | either side, in whole glyphs (`emoji.columns`) | its top, in whole rows (`emoji.rows`) | 8 to 28 glyphs across, 3 to 14 rows, never more than the screen has room for |
 
 A launcher brought up by the pointer (`launcher.showOnHover`) stays up
-while one of its edges is held, even with the pointer outside it, and
-goes once you let go out of it.
+while the pointer rests on one of its edges, as anywhere else on it, and
+while an edge is held, even with the pointer outside it; it goes once
+you let go out of it.
 
 The sizes are kept in `$XDG_STATE_HOME/criticality/plates.json` (by
 plate, in plate units, so they follow the UI scale) and are the plates'
