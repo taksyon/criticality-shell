@@ -47,7 +47,7 @@ Item {
     // the servo that runs it out and back, or the user's own pair. The other
     // side's tray, moving in the same moment, stands down for it (leadMove).
     onOutChanged: if (glides)
-        Sounds.leadMove(out ? Sounds.pick("side-out", "servo") : Sounds.pick("side-in", "servo"))
+        Sounds.leadMove(out ? Sounds.pick("settings-panels-out", "servo") : Sounds.pick("settings-panels-in", "servo"))
 
     default property alias content: hold.data
 

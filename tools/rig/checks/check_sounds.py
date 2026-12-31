@@ -781,8 +781,8 @@ def check_settings_panels_run(rig):
         rig.wait_probe("!!(%s && %s)" % (win, key), True, 15)
         rig.wait_probe(win + ".backingWindowVisible", True, 10)
         rig.settle(0.7)
-        assert not [s for s in _said(rig) if s.startswith("side-")], "a panel heard as the window opened: %s" % _said(rig)
-        for want, out in (("side-out", 1), ("side-in", 0)):
+        assert not [s for s in _said(rig) if s.startswith("settings-panels-")], "a panel heard as the window opened: %s" % _said(rig)
+        for want, out in (("settings-panels-out", 1), ("settings-panels-in", 0)):
             _clear(rig)
             rig.probe("(%s.clicked(), true)" % key)
             rig.wait_probe(trays, [out, out], 5)
@@ -790,7 +790,7 @@ def check_settings_panels_run(rig):
     finally:
         rig.ipc("settings", "close")
     rig.settle(0.5)
-    assert not [s for s in _said(rig) if s.startswith("side-")], "a panel heard as the window closed: %s" % _said(rig)
+    assert not [s for s in _said(rig) if s.startswith("settings-panels-")], "a panel heard as the window closed: %s" % _said(rig)
 
 
 def check_without_the_users_sounds(rig):

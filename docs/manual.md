@@ -7056,7 +7056,7 @@ heard then. The others that look there first:
 | `bank-out`, `bank-in` | the calculator's f(x) keys folding out | `tray-out`, `tray-in` |
 | `rack-turn` | the apparatus rack going from its grid to its list, or back | `servo` |
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
-| `side-out`, `side-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
+| `settings-panels-out`, `settings-panels-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
 | `osk-drag` | the on-screen keyboard being moved, round and round | `lift` and `drop` at either end |
 | `board-wake` | the lock's board, as the machine wakes | `glitch` |
