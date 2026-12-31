@@ -10,7 +10,8 @@ import qs.services
 import qs.components
 
 // Every setting in one table view: its key, its value, its default and the
-// page it lives on. Click a header section to sort by it (again for the
+// page it lives on. One this machine has a value of its own for has its
+// key in teal, and the filter finds those by "host". Click a header section to sort by it (again for the
 // other way); the picked row is highlighted, and a double click (or Enter)
 // goes to its control.
 Item {
@@ -47,11 +48,12 @@ Item {
                 value: JSON.stringify(store.value(fd.k)),
                 def: JSON.stringify(fd.d),
                 page: schema.sections[fd.section].title + " · " + fd.group,
-                changed: !store.isDefault(fd.k)
+                changed: !store.isDefault(fd.k),
+                hosted: store.hosted(fd.k)
             };
             if (changedOnly && !row.changed)
                 continue;
-            if (q && !(row.key + " " + fd.label + " " + row.value + " " + row.page).toLowerCase().includes(q))
+            if (q && !(row.key + " " + fd.label + " " + row.value + " " + row.page + (row.hosted ? " host " + store.host : "")).toLowerCase().includes(q))
                 continue;
             out.push(row);
         }
@@ -187,6 +189,7 @@ Item {
             required property int column
             readonly property bool on: row === root.current
             readonly property bool changed: root.rows[row]?.changed ?? false
+            readonly property bool hosted: root.rows[row]?.hosted ?? false
 
             color: on ? (table.activeFocus ? Colours.mix(Colours.display, Colours.displayCoolant, 0.32) : Colours.displayGrid) : row % 2 ? Qt.rgba(1, 1, 1, 0.018) : "transparent"
 
@@ -201,7 +204,7 @@ Item {
                 width: parent.width - Tokens.t(12)
                 height: parent.height
                 text: cell.display
-                color: cell.column === 1 && cell.changed ? Colours.displayHazard : cell.column === 0 ? Colours.displayText : Colours.displayLabel
+                color: cell.column === 1 && cell.changed ? Colours.displayHazard : cell.column === 0 ? (cell.hosted ? Colours.displayCoolant : Colours.displayText) : Colours.displayLabel
                 font.pixelSize: Tokens.font.tiny
                 elide: Text.ElideRight
             }

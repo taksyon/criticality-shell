@@ -212,6 +212,19 @@ QtObject {
         }
     ].concat(parts).concat([
         {
+            // every setting this machine has a value of its own for (its
+            // entry of `hosts`): the window fills the page from the file
+            id: "machine",
+            title: "This machine",
+            icon: "computer",
+            pages: [
+                {
+                    title: "This machine",
+                    groups: []
+                }
+            ]
+        },
+        {
             // every setting of `trials`, each in a box of its own with
             // what to try under it
             id: "trials",
@@ -1161,7 +1174,7 @@ QtObject {
                         {
                             title: "Per machine",
                             fields: [
-                                f("map", "hosts", "Machines", "Settings a machine has of its own, where one shell.json serves several: its host name, and the part of shell.json that differs there as JSON, such as { \"bar\": { \"side\": \"left\" } }. A field this machine has its own value for carries a HOST tag; right-click a field to give it one, or to go back to the shared value.", {
+                                f("map", "hosts", "Machines", "Settings a machine has of its own, where one shell.json serves several: its host name, and the part of shell.json that differs there as JSON, such as { \"bar\": { \"side\": \"left\" } }. A field this machine has its own value for carries a HOST tag, and the This machine tab lists them; the tag is a key on the setting under the pointer, which gives it one or goes back to the shared value.", {
                                     keyLabel: "Host name",
                                     valueLabel: "Its settings (JSON)",
                                     json: true

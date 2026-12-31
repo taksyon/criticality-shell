@@ -9,10 +9,13 @@ import qs.components
 
 // One setting: its name at the left, the control that sets it at the right
 // (which control is the field's `kind`: see Schema). A diamond marks one
-// that is off its default, a HOST tag one this machine has a value of its
-// own for (its entry of `hosts`), a TRIAL tag one that was merged switched
-// off until it has been tried (Schema's `trials`); right-click for the menu
-// that puts it back, or makes it this machine's or shared again.
+// that is off its default, a lit HOST tag one this machine has a value of
+// its own for (its entry of `hosts`), a TRIAL tag one that was merged
+// switched off until it has been tried (Schema's `trials`). The HOST tag is
+// a key: it shows unlit on the row under the pointer, and a click gives the
+// setting a value of this machine's own, or (lit) asks for the shared one
+// back. Right-click for the menu that does the same, or puts it back to
+// its default.
 FocusScope {
     id: root
 
@@ -29,6 +32,8 @@ FocusScope {
     }
     // this machine's own value (hosts.<name>.<key>), not the shared one
     readonly property bool hosted: store.hosted(key)
+    // it can be given one, or lose it, here: the HOST key is offered
+    readonly property bool hostable: !locked && store.host !== "" && key.split(".")[0] !== "hosts"
     // merged switched off until tried: what to try, or ""
     readonly property string trial: fd.trial ?? ""
     // (not on the page that lists them, where the line itself is under it)
@@ -121,6 +126,8 @@ FocusScope {
         }
     }
     HoverHandler {
+        id: rowHover
+
         onHoveredChanged: {
             if (hovered)
                 root.ui.pointKey = root.key;
@@ -168,11 +175,32 @@ FocusScope {
         y: Math.round((root.tall ? Tokens.t(28) : root.height) / 2 - height / 2)
         spacing: Tokens.t(4)
 
+        // this machine only: lit while it has a value of its own, and
+        // the key that gives it one or asks for the shared one back
         Tag {
+            id: hostKey
+
             objectName: "hostTag"
-            visible: root.hosted
+            visible: root.hosted || (root.hostable && (rowHover.hovered || root.activeFocus))
             text: "HOST"
-            tone: Colours.coolant
+            tone: root.hosted ? Colours.coolant : hostPress.containsMouse ? Colours.text : Colours.engraving
+            lit: root.hosted
+
+            MouseArea {
+                id: hostPress
+
+                anchors.fill: parent
+                anchors.margins: -Tokens.t(3)
+                enabled: root.hostable
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPressed: Sounds.play("key-down")
+                onClicked: root.ui.hostToggle(root.fd)
+            }
+            SetTip {
+                want: hostPress.containsMouse && !hostPress.pressed
+                text: root.hosted ? root.store.host + " has its own value of this. Click for the shared one again." : "This machine only: give " + root.store.host + " a value of its own, starting at this one. The other machines keep theirs."
+            }
         }
         Tag {
             objectName: "trialTag"
@@ -557,11 +585,12 @@ FocusScope {
     component Tag: Rectangle {
         property alias text: word.text
         property color tone: Colours.coolant
+        property bool lit: false
 
         width: word.implicitWidth + Tokens.t(8)
         height: word.implicitHeight + Tokens.t(2)
         radius: Tokens.t(2)
-        color: "transparent"
+        color: lit ? Colours.alpha(tone, 0.14) : "transparent"
         border.width: 1
         border.color: tone
 

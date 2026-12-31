@@ -254,6 +254,15 @@ AppWindow {
         readonly property var groups: {
             if (!here)
                 return [];
+            // This machine: every setting it has a value of its own for,
+            // under the part each lives in
+            if (!searching && here.id === "machine") {
+                book.rev;
+                return plan.parts.map(sec => ({
+                            title: sec.title,
+                            fields: sec.pages.reduce((all, p) => p.groups.reduce((some, g) => some.concat(g.fields.filter(fd => book.hosted(fd.k))), all), [])
+                        })).filter(g => g.fields.length > 0);
+            }
             if (!searching)
                 return here.pages[Math.min(page, here.pages.length - 1)].groups;
             const q = query.trim().toLowerCase();
@@ -281,6 +290,25 @@ AppWindow {
         function changedIn(fields: var): int {
             book.rev;
             return fields.filter(fd => !book.isDefault(fd.k)).length;
+        }
+        // how many settings this machine has a value of its own for
+        readonly property int hostedCount: {
+            book.rev;
+            return plan.fields.filter(fd => book.hosted(fd.k)).length;
+        }
+        // THIS MACHINE ONLY, on or off (a row's HOST key, its menu, the key
+        // under its details): on starts this machine's own value at the
+        // one in force. Off drops it, asked about first where the two
+        // differ (both are shown)
+        function hostToggle(fd: var): void {
+            if (!fd || book.readOnly || book.host === "" || fd.k.split(".")[0] === "hosts")
+                return;
+            if (!book.hosted(fd.k))
+                book.hostOnly(fd.k);
+            else if (book.same(book.value(fd.k), book.sharedValue(fd.k)))
+                book.shared(fd.k);
+            else
+                unhost.ask(fd);
         }
         function sectionFields(i: int): var {
             return (plan.sections[i]?.pages ?? []).reduce((all, p) => p.groups.reduce((some, g) => some.concat(g.fields), all), []);
@@ -422,7 +450,7 @@ AppWindow {
             T.Action {
                 text: fieldMenu.hosted ? "Back to the shared value" : "Only on this machine (" + book.host + ")"
                 enabled: !!fieldMenu.fd && !book.readOnly && book.host !== "" && fieldMenu.fd.k !== "hosts"
-                onTriggered: fieldMenu.hosted ? book.shared(fieldMenu.fd.k) : book.hostOnly(fieldMenu.fd.k)
+                onTriggered: desk.hostToggle(fieldMenu.fd)
             }
             SetMenuSeparator {}
             T.Action {
@@ -485,7 +513,8 @@ AppWindow {
                     SetTabButton {
                         required property var modelData
                         required property int index
-                        readonly property int off: desk.changedIn(desk.sectionFields(index))
+                        // (This machine: how many it has of its own)
+                        readonly property int off: modelData.id === "machine" ? desk.hostedCount : desk.changedIn(desk.sectionFields(index))
 
                         width: tabs.width
                         vertical: true
@@ -1109,9 +1138,13 @@ AppWindow {
                     }
 
                     Txt {
-                        visible: desk.groups.length === 0 && (desk.searching || desk.here?.id === "trials")
+                        objectName: "settingsNone"
+                        visible: desk.groups.length === 0 && (desk.searching || ["trials", "machine"].includes(desk.here?.id))
                         anchors.centerIn: pane
-                        text: desk.searching ? "No setting matches \"" + desk.query.trim() + "\"" : "Nothing is waiting to be tried"
+                        width: pane.width - Tokens.t(60)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: desk.searching ? "No setting matches \"" + desk.query.trim() + "\"" : desk.here?.id === "machine" ? book.host + " has no values of its own: every setting here is the shared one. Point at a setting and click HOST beside its name to give this machine its own." : "Nothing is waiting to be tried"
                         color: Colours.label
                         font.pixelSize: Tokens.font.small
                     }
@@ -1517,10 +1550,11 @@ AppWindow {
                         }
                         SetButton {
                             visible: !!sheet.fd && book.host !== "" && sheet.fd.k !== "hosts"
+                            objectName: "settingsHostKey"
                             text: sheet.hosted ? "Back to the shared value" : "Only on this machine"
                             glyph: sheet.hosted ? "public" : "computer"
                             enabled: !book.readOnly
-                            onClicked: sheet.hosted ? book.shared(sheet.fd.k) : book.hostOnly(sheet.fd.k)
+                            onClicked: desk.hostToggle(sheet.fd)
                         }
                     }
                 }
@@ -1621,6 +1655,145 @@ AppWindow {
                                 book.resetAll(plan.fields.map(fd => fd.k));
                                 confirm.close();
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // THIS MACHINE ONLY turned off where this machine's value is not
+        // the shared one: both are shown, and which is to stay is asked
+        Sheet {
+            id: unhost
+
+            property var fd: null
+            readonly property string key: fd?.k ?? ""
+            readonly property var own: {
+                book.rev;
+                return key ? book.value(key) : undefined;
+            }
+            readonly property var others: {
+                book.rev;
+                return key ? book.sharedValue(key) : undefined;
+            }
+
+            function ask(field: var): void {
+                fd = field;
+                open();
+            }
+
+            objectName: "settingsUnhost"
+            width: Math.min(Tokens.t(520), (plate.width - Tokens.t(40)) * win.appZoom)
+            implicitHeight: parting.height + padding * 2
+
+            contentItem: Item {
+                Column {
+                    id: parting
+
+                    width: parent.width
+                    spacing: Tokens.t(12)
+
+                    Txt {
+                        text: "Back to the shared value"
+                        label: true
+                        color: Colours.hazard
+                        font.pixelSize: Tokens.font.small
+                        font.weight: Font.Bold
+                    }
+                    Txt {
+                        width: parent.width
+                        text: (unhost.fd?.label ?? "") + " (" + unhost.key + ") is not the same on " + book.host + " as on the other machines. One of the two goes:"
+                        font.pixelSize: Tokens.font.small
+                        wrapMode: Text.Wrap
+                        lineHeight: 1.15
+                    }
+                    Repeater {
+                        model: [
+                            {
+                                name: "ownValue",
+                                who: book.host + " has",
+                                v: unhost.own
+                            },
+                            {
+                                name: "sharedValue",
+                                who: "The others have",
+                                v: unhost.others
+                            }
+                        ]
+
+                        Column {
+                            id: side
+
+                            required property var modelData
+
+                            width: parting.width
+                            spacing: Tokens.t(3)
+
+                            Txt {
+                                text: side.modelData.who
+                                label: true
+                                color: Colours.label
+                                font.pixelSize: Tokens.font.tiny
+                            }
+                            Rectangle {
+                                width: parent.width
+                                height: shownValue.height + Tokens.t(10)
+                                color: Colours.display
+                                border.width: 1
+                                border.color: Colours.displayEdge
+
+                                Txt {
+                                    id: shownValue
+
+                                    objectName: side.modelData.name
+                                    x: Tokens.t(8)
+                                    y: Tokens.t(5)
+                                    width: parent.width - x * 2
+                                    text: JSON.stringify(side.modelData.v) ?? "not set"
+                                    color: Colours.displayText
+                                    font.pixelSize: Tokens.font.tiny
+                                    wrapMode: Text.WrapAnywhere
+                                    maximumLineCount: 5
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                    Txt {
+                        width: parent.width
+                        text: "Ctrl+Z brings back what was dropped."
+                        color: Colours.label
+                        font.pixelSize: Tokens.font.tiny
+                        wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: Tokens.t(8)
+                        layoutDirection: Qt.RightToLeft
+
+                        SetButton {
+                            objectName: "unhostShare"
+                            text: "Use " + book.host + "'s everywhere"
+                            glyph: "public"
+                            enabled: !!unhost.key && book.canShareOwn(unhost.key)
+                            onClicked: {
+                                book.shareOwn(unhost.key);
+                                unhost.close();
+                            }
+                        }
+                        SetButton {
+                            objectName: "unhostDrop"
+                            text: "Use the shared value"
+                            glyph: "computer"
+                            tone: Colours.accent
+                            onClicked: {
+                                book.shared(unhost.key);
+                                unhost.close();
+                            }
+                        }
+                        SetButton {
+                            text: "Cancel"
+                            onClicked: unhost.close()
                         }
                     }
                 }
@@ -1775,7 +1948,7 @@ AppWindow {
                     }
                     Txt {
                         width: parent.width
-                        text: "Every key of shell.json. A change is written to the file at once and the shell follows it live; a key the file doesn't hold reads as its default.\n\nAn amber diamond marks a setting that is off its default. Right-click one for its menu; point at its name to read what it does."
+                        text: "Every key of shell.json. A change is written to the file at once and the shell follows it live; a key the file doesn't hold reads as its default.\n\nAn amber diamond marks a setting that is off its default. Right-click one for its menu; point at its name to read what it does.\n\nA teal HOST tag marks one this machine has a value of its own for; the tag is a key, on the setting under the pointer."
                         font.pixelSize: Tokens.font.small
                         wrapMode: Text.Wrap
                         lineHeight: 1.15

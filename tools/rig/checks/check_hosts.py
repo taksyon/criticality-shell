@@ -3,7 +3,9 @@
 its entry is laid over the rest on that machine only, followed live, never
 moving a key it does not touch, a null in it taking a key out, and a change
 of a key it holds (ShellJson, the settings window's Store, the bar's sizes
-with its side) is written into it while the rest stay shared."""
+with its side) is written into it while the rest stay shared; and in the
+settings window a HOST key beside a setting turns this machine's own value
+on and off, asking first where it would drop one that differs."""
 
 import json
 import os
@@ -245,6 +247,175 @@ def check_settings_window_writes_land_in_the_entry(rig):
     finally:
         rig.probe("(() => { const o = %s; if (o) o.destroy(); return true; })()" % BOOK)
         _put_back(rig, text)
+
+
+# ---- the settings window itself ---------------------------------------------
+
+TITLE = "Shell settings"
+WIN = "Zoom.open['settings']"
+TOP = "(Object.values(Zoom.open).find(w => w.title === '%s')?.zoomStage ?? null)" % TITLE
+
+
+def _box(rig, item):
+    return rig.probe("(i => { if (!i || !i.visible) return null; const p = i.mapToItem(null, 0, 0); return [p.x, p.y, i.width, i.height]; })(%s)" % item)
+
+
+def _row(key):
+    return "%s.shows.rows[%s]" % (WIN, json.dumps(key))
+
+
+def _tag(rig, key):
+    """The box of a setting's HOST key, and whether it is lit, or None
+    while it is not shown."""
+    item = "root.find(%s ?? null, 'objectName', 'hostTag')" % _row(key)
+    box = _box(rig, item)
+    return None if box is None else (box, rig.probe("%s.lit" % item))
+
+
+def _sheet(name):
+    """A sheet of the window's (they are the desk's own, not among its
+    children)."""
+    return "(d => { for (let i = 0; i < d.data.length; i++) if (d.data[i].objectName === %s) return d.data[i]; return null; })(%s.shows)" % (json.dumps(name), WIN)
+
+
+def check_this_machine_only_beside_a_setting(rig):
+    """In the settings window a setting this machine has a value of its own
+    for carries a lit HOST key, the This machine tab lists every one of
+    them (and counts them), and the table of all settings finds them. The
+    key shows unlit on the setting under the pointer: clicked, the value
+    in force is written to this machine's entry and the shared one is left
+    alone. Clicked again while the two are the same, the entry's is dropped
+    with no question, and the file is as it was, key for key and in the
+    same order. Where they differ a sheet shows both first and nothing
+    changes until it is answered: the shared value (this machine's is
+    dropped), or this machine's for every machine (it becomes the shared
+    one); Escape leaves both. At the user's text size the key stays on its
+    row, clear of the control."""
+    text = _text(rig)
+    base = json.loads(text)
+    mark = rig.mark()
+    own, plain = "toasts.timeout", "toasts.charger"
+    charger = base["toasts"]["charger"]
+
+    def doc_is(pred, what):
+        def ok():
+            assert pred(json.loads(_text(rig))), what
+            return True
+        rig.wait_for(ok, 10, what=what)
+
+    def rect():
+        return rig.wait_for(lambda: [w["rect"] for w in rig.windows() if w["title"] == TITLE][0], 10, what="the settings window")
+
+    def click(item):
+        box = rig.wait_for(lambda: _box(rig, item), 10, what=item)
+        r = rect()
+        rig.click(round(r[0] + box[0] + box[2] / 2), round(r[1] + box[1] + box[3] / 2))
+
+    def point(key):
+        """The pointer on a setting's row, over its name."""
+        box = rig.wait_for(lambda: _box(rig, _row(key)), 10, what="the row of " + key)
+        r = rect()
+        rig.move(round(r[0] + box[0] + 30), round(r[1] + box[1] + box[3] / 2))
+        return box
+
+    try:
+        for scale in (1, 1.35):
+            what = "at text scale %s" % scale
+            doc = _with_hosts(base, {HOST: {"toasts": {"timeout": 4861}}}, toasts__timeout=4860)
+            doc["appearance"]["fontScale"] = scale
+            _write(rig, doc)
+            rig.wait_probe("[Config.toasts.timeout, Config.appearance.fontScale]", [4861, scale], 15)
+            written = json.loads(_text(rig))
+            # the list of them, and their count on its tab
+            rig.ipc("settings", "section", "machine")
+            rig.wait_probe(TOP + " !== null", True, 15)
+            rig.wait_probe("%s.shows.here?.id ?? ''" % WIN, "machine", 10)
+            rig.wait_probe("%s.shows.groups.map(g => g.fields.map(fd => fd.k))" % WIN, [[own]], 10)
+            assert rig.probe("%s.shows.hostedCount" % WIN) == 1
+            rig.wait_for(lambda: _tag(rig, own), 10, what="the HOST key of a setting this machine has its own value of")
+            assert _tag(rig, own)[1] is True, "the HOST key of %s is not lit" % own
+            # the table of every setting finds them
+            rig.ipc("settings", "section", "all")
+            rig.wait_probe("%s.shows.all" % WIN, True, 5)
+            rig.probe("(f => { f.text = 'host %s'; return true; })(root.find(%s, 'objectName', 'tableFilter'))" % (HOST, TOP))
+            rig.wait_probe("root.find(%s, 'objectName', 'settingsTable').rows.map(r => r.key)" % TOP, [own], 5)
+            rig.probe("(f => { f.text = ''; return true; })(root.find(%s, 'objectName', 'tableFilter'))" % TOP)
+            # where they live: unlit on the row under the pointer only
+            rig.probe("(%s.shows.reveal(%s), true)" % (WIN, json.dumps(plain)))
+            rig.wait_for(lambda: _box(rig, _row(plain)), 10, what="the row of " + plain)
+            rig.move(5, 5)
+            rig.settle(0.4)
+            rig.probe("(%s.shows.forceActiveFocus(), true)" % WIN)
+            rig.wait_for(lambda: _tag(rig, plain) is None, 5, what="no HOST key on a shared setting the pointer is not on")
+            assert _tag(rig, own)[1] is True
+            row = point(plain)
+            tag = rig.wait_for(lambda: _tag(rig, plain), 5, what="the HOST key on the setting under the pointer")
+            assert tag[1] is False, "the key of a shared setting is lit"
+            ctl = _box(rig, "root.find(%s, 'objectName', 'fieldControl')" % _row(plain))
+            ctl_end = rig.probe("(c => c.mapToItem(null, 0, 0).x + Math.min(c.width, c.item.implicitWidth))(root.find(%s, 'objectName', 'fieldControl'))" % _row(plain))
+            selfnamed = rig.probe("%s.selfNamed" % _row(plain))
+            assert tag[0][1] >= row[1] - 0.5 and tag[0][1] + tag[0][3] <= row[1] + row[3] + 0.5 and tag[0][0] + tag[0][2] <= row[0] + row[2] + 0.5, "%s: the key is off its row: %s in %s" % (what, tag, row)
+            assert (tag[0][0] >= ctl_end - 0.5) if selfnamed else (tag[0][0] + tag[0][2] <= ctl[0] + 0.5), "%s: the key lies over the control: %s, %s" % (what, tag, ctl)
+            # on: the value in force goes into the entry, the shared one stays
+            click("root.find(%s, 'objectName', 'hostTag')" % _row(plain))
+            doc_is(lambda d: d["hosts"][HOST]["toasts"].get("charger") is charger and d["toasts"]["charger"] is charger, "%s written to this machine's entry, the shared one kept" % plain)
+            rig.wait_for(lambda: (_tag(rig, plain) or (None, None))[1] is True, 5, what="the key lit")
+            # off while the two are the same: no question, and the file as it was
+            click("root.find(%s, 'objectName', 'hostTag')" % _row(plain))
+            doc_is(lambda d: "charger" not in d["hosts"][HOST]["toasts"], "%s out of the entry" % plain)
+            assert rig.probe("%s.opened" % _sheet("settingsUnhost")) is False, "asked about two values that are the same"
+            assert json.dumps(json.loads(_text(rig))) == json.dumps(written), "on and off again left the file changed or reordered"
+            # off where they differ: both shown, nothing changed until answered
+            rig.probe("(%s.shows.reveal(%s), true)" % (WIN, json.dumps(own)))
+            point(own)
+            click("root.find(%s, 'objectName', 'hostTag')" % _row(own))
+            sheet = _sheet("settingsUnhost")
+            rig.wait_probe("%s.opened" % sheet, True, 5)
+            shown = rig.probe("['ownValue', 'sharedValue'].map(n => root.find(%s.contentItem, 'objectName', n).text)" % sheet)
+            assert shown == ["4861", "4860"], "the sheet shows %s, not both values" % shown
+            box = rig.probe("[%s.x, %s.y, %s.width, %s.height]" % (sheet, sheet, sheet, sheet))
+            r = rect()
+            assert box[0] >= 0 and box[1] >= 0 and box[0] + box[2] <= r[2] and box[1] + box[3] <= r[3], "%s: the sheet runs out of the window: %s in %s" % (what, box, r)
+            keys = [_box(rig, "root.find(%s.contentItem, 'objectName', %s)" % (sheet, json.dumps(n))) for n in ("unhostDrop", "unhostShare")]
+            assert all(k and k[0] >= box[0] and k[0] + k[2] <= box[0] + box[2] + 0.5 and k[1] + k[3] <= box[1] + box[3] + 0.5 for k in keys), "%s: the sheet's keys run out of it: %s in %s" % (what, keys, box)
+            assert json.loads(_text(rig)) == written, "the file changed before the sheet was answered"
+            rig.key("Escape")
+            rig.wait_probe("%s.opened" % sheet, False, 5)
+            rig.settle(0.4)
+            assert json.loads(_text(rig)) == written and rig.probe(TOP + " !== null"), "Escape changed the file, or shut the window"
+            # the shared value: this machine's is dropped
+            point(own)
+            click("root.find(%s, 'objectName', 'hostTag')" % _row(own))
+            rig.wait_probe("%s.opened" % sheet, True, 5)
+            click("root.find(%s.contentItem, 'objectName', 'unhostDrop')" % sheet)
+            doc_is(lambda d: HOST not in d.get("hosts", {}) and d["toasts"]["timeout"] == 4860, "this machine's value dropped, the shared one kept")
+            rig.wait_probe("Config.toasts.timeout", 4860, 10)
+            # (undone: it has its own again)
+            book = "%s.store" % _row(own)
+            rig.probe("(%s.undo(), true)" % book)
+            doc_is(lambda d: d == written, "the undo to put this machine's value back")
+            rig.wait_probe("Config.toasts.timeout", 4861, 10)
+            # this machine's for every machine
+            rig.move(5, 5)
+            point(own)
+            click("root.find(%s, 'objectName', 'hostTag')" % _row(own))
+            rig.wait_probe("%s.opened" % sheet, True, 5)
+            click("root.find(%s.contentItem, 'objectName', 'unhostShare')" % sheet)
+            doc_is(lambda d: HOST not in d.get("hosts", {}) and d["toasts"]["timeout"] == 4861, "this machine's value made the shared one")
+            rig.wait_probe("Config.toasts.timeout", 4861, 10)
+            assert list(json.loads(_text(rig))) == [k for k in written if k != "hosts"], "the file's keys were reordered"
+            rig.probe("(%s.undo(), true)" % book)
+            doc_is(lambda d: d == written, "one undo to take both back")
+            rig.move(5, 5)
+            rig.ipc("settings", "close")
+            rig.wait_probe(TOP + " === null", True, 10)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        if rig.probe(TOP + " !== null"):
+            rig.ipc("settings", "close")
+            rig.wait_probe(TOP + " === null", True, 10)
+        _put_back(rig, text)
+        rig.wait_probe("Config.appearance.fontScale", base["appearance"]["fontScale"], 15)
 
 
 # the settings window's Sounds page and a Store of its own, made for the

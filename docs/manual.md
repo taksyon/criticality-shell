@@ -7250,13 +7250,29 @@ it is centred there; on the same screen it keeps where you left it.
   setting lives it carries a green **TRIAL** tag, and its details say what
   to try; the search finds it by those words too.
   `crit-shell ipc call settings section trials` opens the page.
-- A teal **HOST** tag marks a setting this machine has a value of its own
-  for ([one file, several machines](#one-file-several-machines)): a change
-  to it is written for this machine alone. Right-click a setting (or use
-  the key under its details) for **Only on this machine**, which starts
-  it at the value it has now, or **Back to the shared value**, which drops
-  the machine's own. The details show the value the other machines have.
-  Settings › Per machine lists every machine's entry as JSON.
+- A teal **HOST** tag, lit, marks a setting this machine has a value of
+  its own for ([one file, several machines](#one-file-several-machines)): a
+  change to it is written for this machine alone. The tag is a key, **this
+  machine only**: it shows unlit beside the name of the setting under the
+  pointer (or the one with the keyboard). Clicked there, the value the
+  setting has now is written to this machine's entry of `hosts`, and the
+  shared value is left as it is. Clicked while lit, this machine's value is
+  dropped and the shared one applies again; where the two differ you are
+  asked first, with both shown: **Use the shared value** drops this
+  machine's, **Use this machine's everywhere** makes it the shared one (a
+  machine with a value of its own keeps that), and Cancel or Escape leaves
+  both. Either is one step for Ctrl+Z. The same is in a setting's
+  right-click menu and on the key under its details, which also show the
+  value the other machines have.
+  A setting that is a map (your sounds, say) or a list is this machine's
+  whole: the map as it stands is written to the entry, where the keys you
+  then change or take out are the machine's own; a list is replaced whole.
+- **This machine**, a tab near the end, lists every setting this machine
+  has a value of its own for, under the part each lives in, with its
+  control, and counts them on the tab. In the table of every setting their
+  keys are teal, and typing `host` in its filter leaves only them.
+  Settings › Per machine has every machine's entry as JSON.
+  `crit-shell ipc call settings section machine` opens the list.
 - On the right panel, what the setting under the pointer does, over the file
   as a **tree**: click a leaf to go to its control. Drag the divider
   between the two to give one more room.

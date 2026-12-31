@@ -394,7 +394,9 @@ flicker of bad signal before they lock on.
   them, on one page of the settings window, each with its switch and what
   to try. ([manual](docs/manual.md#settings))
 - **Per-machine settings**: one `shell.json` shared by several machines,
-  each with keys of its own, marked HOST in the settings window.
+  each with keys of its own. In the settings window a HOST key beside a
+  setting makes it this machine's alone or shared again (asking first
+  where the two differ), and a tab lists what this machine overrides.
   ([manual](docs/manual.md#one-file-several-machines))
 - **Alarm history**: the annunciator's past and the journal behind it.
 - **Operating procedures cheatsheet** (Super+/): keys as keycaps.

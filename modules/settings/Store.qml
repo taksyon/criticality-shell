@@ -171,6 +171,44 @@ Item {
         step(key, where(key), undefined, false);
     }
 
+    // this machine's own value made the shared one, and its own dropped:
+    // every machine without a value of its own has it then. One step
+    function shareOwn(key: string): void {
+        if (readOnly || broken || !hosted(key) || !canShareOwn(key))
+            return;
+        const own = where(key);
+        const parts = key.split(".");
+        const batch = [
+            {
+                key: key,
+                path: parts,
+                before: Config.valueIn(doc, parts),
+                after: value(key)
+            },
+            {
+                key: key,
+                path: own,
+                before: Config.valueIn(doc, own),
+                after: undefined
+            }
+        ];
+        for (const s of batch)
+            put(s.path, s.after);
+        undone = [...undone,
+            {
+                batch: batch
+            }
+        ].slice(-200);
+        redone = [];
+        commit();
+    }
+    // (not a key that is this machine's by a null over its section: that
+    // null stands for the section's defaults, and stays)
+    function canShareOwn(key: string): bool {
+        rev;
+        return hosted(key) && Config.nullOn(doc, where(key)) === 0 && Config.valueIn(doc, where(key)) !== null;
+    }
+
     function reset(key: string): void {
         set(key, schema.byKey[key].d);
     }

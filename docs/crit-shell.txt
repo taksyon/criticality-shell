@@ -278,8 +278,9 @@ COMMANDS
                                 launcher, fuelmap, terminal, editor,
                                 lock, capture, screens, network,
                                 bluetooth, osk, logging, nixos (the
-                                plant room), trials (what is switched
-                                off until tried), all
+                                plant room), machine (what this machine
+                                has of its own), trials (what is
+                                switched off until tried), all
     network-window toggle|open|close
                                 network settings
     bluetooth-window toggle|open|close
