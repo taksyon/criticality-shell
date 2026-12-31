@@ -794,6 +794,36 @@ def check_settings_panels_run(rig):
     assert not [s for s in _said(rig) if s.startswith("settings-panels-")], "a panel heard as the window closed: %s" % _said(rig)
 
 
+def check_the_checklists_discrepancy_box(rig):
+    """The box a discrepancy is written in on the checklist is heard once
+    as it slides out under its item and once as it goes, whether it kept
+    anything or not."""
+    _ready(rig)
+    plate = "root.panel('checklist', '')"
+    rig.ipc("checklist", "clearAll")
+    ident = rig.ipc("checklist", "add", "heard", "")
+    try:
+        rig.ipc("checklist", "open")
+        rig.wait_probe(plate + ".reveal >= 1", True)
+        rig.settle(0.5)
+        _clear(rig)
+        rig.probe("(%s.beginNote('%s'), true)" % (plate, ident))
+        _expect(rig, ["checklist-note-out"], "the box out", 0.5)
+        rig.probe("(p => (p.noteDraft = 'kept', p.endNote(true), true))(%s)" % plate)
+        _expect(rig, ["checklist-note-in"], "the box away, kept", 0.5)
+        assert rig.probe("Checklist.items[0].discrepancy") == "kept"
+        rig.probe("(%s.beginNote('%s'), true)" % (plate, ident))
+        _expect(rig, ["checklist-note-out"], "the box out again", 0.5)
+        rig.probe("(%s.endNote(false), true)" % plate)
+        _expect(rig, ["checklist-note-in"], "the box away, nothing kept", 0.5)
+    finally:
+        rig.ipc("checklist", "clearAll")
+        rig.ipc("checklist", "close")
+        rig.wait_probe(plate + ".reveal === 0", True)
+        rig.settle(0.5)
+        _clear(rig)
+
+
 def check_without_the_users_sounds(rig):
     """With no folder of the user's own, what has a name of its own there
     is heard as a bundled sound, and nothing is left looping."""

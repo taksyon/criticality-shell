@@ -7,10 +7,16 @@ group's heading, those of no group first; the mark at a line's end and
 ticked ones; a line typed at the foot and Enter adds one; the list is back
 after a restart of the shell, and follows a file changed by another hand;
 at a large text size a long list stays on its plate and scrolls there;
-and it comes out from its key on the service bay's rail, and of the left
+a discrepancy is written on an item over IPC and from the key under the
+mark at its line's end, in a box that slides out below it, takes the
+typing, and is kept by Enter or SAVE and put away by Escape; what a file's
+items hold that the shell has no name for is written back; and it comes
+out from its key on the service bay's rail, and of the left
 frame along a bar on the right."""
 
 import re
+
+from rig import on_rig
 
 RIG = {"group": "checklist", "timeout": 180}
 
@@ -338,6 +344,253 @@ def check_a_long_list_fits_its_plate_at_a_large_text_size(rig):
         rig.shot("checklist-large-text-end")
     finally:
         rig.probe("Config.appearance.fontScale = %s" % was)
+        _empty(rig)
+
+
+def _on_line(ident, name):
+    """A probe expression for the item of that objectName on that item's line."""
+    return "(l => l && root.find(l, 'objectName', '%s'))(root.find(%s.hitbox, 'modelData', '%s'))" % (name, P, ident)
+
+
+def _spot(rig, expr, what):
+    return rig.at_rest(lambda: rig.probe("(i => i && i.visible ? root.spot(i) : null)(%s)" % expr), what=what)
+
+
+def _box_out(rig, ident, out=True):
+    """Wait for the discrepancy box of that item to be all out (or gone)."""
+    rig.wait_probe("(l => [l.noting, l.out])(root.find(%s.hitbox, 'modelData', '%s'))" % (P, ident), [True, 1] if out else [False, 0], 5)
+
+
+def _note_key(rig, ident):
+    """Click the discrepancy key of that item's line (it shows under the pointer)."""
+    rig.move(*_at(rig, ident))
+    rig.click(*_spot(rig, _on_line(ident, "checklistNote"), "the discrepancy key"))
+
+
+def check_a_discrepancy_is_written_over_ipc(rig):
+    """`checklist discrepancy` writes one on the item named by id or by
+    words, in place of the one it had; it is in checklist.json, under the
+    item in `list`, and `discrepancies` prints only the items that have
+    one, group and all, in full. "" takes it off, and the item's key with
+    it. A tick leaves it where it is."""
+    _empty(rig)
+    a = rig.ipc("checklist", "add", "the menu opens", "After the rebuild")
+    b = rig.ipc("checklist", "add", "the slot lights", "")
+    try:
+        assert rig.ipc("checklist", "discrepancies") == "no discrepancies written"
+        long = "it opens under the bar, and  its last row is cut; " + "seen twice " * 30
+        assert rig.ipc("checklist", "discrepancy", a, long) == "discrepancy written: the menu opens"
+        said = " ".join(long.split())
+        _until(rig, lambda: rig.read_state("checklist.json")["items"][0].get("discrepancy"), said, "the discrepancy in checklist.json")
+        assert "discrepancy" not in rig.read_state("checklist.json")["items"][1]
+        assert rig.probe("Checklist.written") == 1
+        assert rig.ipc("checklist", "discrepancies") == "%s  [ ]  After the rebuild: the menu opens\n      discrepancy: %s" % (a, said)
+        assert rig.ipc("checklist", "list") == "%s  [ ]  the slot lights\n%s  [ ]  After the rebuild: the menu opens\n      discrepancy: %s" % (b, a, said)
+        assert rig.ipc("checklist", "discrepancy", a, long) == "written already: the menu opens"
+        assert rig.ipc("checklist", "discrepancy", "no such thing", "x") == "no item holds that"
+        assert rig.ipc("checklist", "tick", a) == "ticked: the menu opens"
+        assert rig.ipc("checklist", "discrepancy", "SLOT", "stays dark") == "discrepancy written: the slot lights"
+        assert rig.ipc("checklist", "discrepancies") == "%s  [ ]  the slot lights\n      discrepancy: stays dark\n%s  [x]  After the rebuild: the menu opens\n      discrepancy: %s" % (b, a, said)
+        assert rig.ipc("checklist", "discrepancy", a, "") == "discrepancy taken off: the menu opens"
+        assert rig.ipc("checklist", "discrepancy", a, " ") == "none written: the menu opens"
+        _until(rig, lambda: [sorted(i) for i in rig.read_state("checklist.json")["items"]],
+               [["created", "done", "group", "id", "text"], ["created", "discrepancy", "done", "group", "id", "text"]], "the keys of the two items in the file")
+    finally:
+        _empty(rig)
+
+
+def check_what_an_item_holds_besides_is_written_back(rig):
+    """A checklist.json from before discrepancies loads as it is, and
+    gains nothing by a change; a field an item holds that this build has no
+    name for (a later build's) is still in the file after a change made
+    through the shell, as is a discrepancy written by another hand."""
+    _empty(rig)
+    rig.ipc("checklist", "add", "the shell's own", "")
+    _in_file(rig, [["the shell's own", "", False]], "the first item")
+    rig.restart_shell()
+    rig.wait_probe("Checklist.loaded && Checklist.total", 1, 15)
+    try:
+        rig.write_state("checklist.json", {"items": [{"id": "olda", "text": "from an old build", "group": "", "done": False, "created": 5},
+                                                    {"id": "newa", "text": "from a later build", "group": "G", "done": False, "created": 6, "owner": {"who": "x"}, "discrepancy": "by hand"}]})
+        _until(rig, lambda: _items(rig), [["from an old build", "", False], ["from a later build", "G", False]], "the file taken")
+        assert rig.probe("Checklist.items.map(i => i.discrepancy ?? null)") == [None, "by hand"]
+        assert rig.ipc("checklist", "tick", "olda") == "ticked: from an old build"
+        _until(rig, lambda: rig.read_state("checklist.json")["items"],
+               [{"id": "olda", "text": "from an old build", "group": "", "done": True, "created": 5},
+                {"id": "newa", "text": "from a later build", "group": "G", "done": False, "created": 6, "owner": {"who": "x"}, "discrepancy": "by hand"}], "the file after a tick")
+    finally:
+        _empty(rig)
+
+
+def check_the_key_under_the_mark_writes_a_discrepancy(rig):
+    """With the pointer on a line, a key stands right under the mark that
+    takes the line off, and says ADD DISCREPANCY. A click on it slides a
+    box out below the line, which has the keyboard: letters and spaces
+    typed land in it, tick nothing and add no item; Enter keeps them on the
+    item, in amber under its words, and the box goes. The key then says
+    EDIT, the box comes out with what is written, Escape puts it away
+    with nothing changed, SAVE keeps a change, and TAKE OFF removes it."""
+    _empty(rig)
+    a = rig.ipc("checklist", "add", "the menu opens", "")
+    b = rig.ipc("checklist", "add", "the menu closes again", "")
+    rig.move(rig.size[0] // 2, rig.size[1] // 2)
+    _out(rig)
+    mark = rig.mark()
+    try:
+        key = _on_line(a, "checklistNote")
+        # (root.find passes over what is not shown)
+        rig.wait_probe(key + " === null", True, 5)
+        rig.move(*_at(rig, a))
+        rig.wait_probe(key + " !== null", True, 5)
+        off = rig.probe("(k => (r => [r.x, r.y, r.width, r.height])(k.mapToItem(null, 0, 0, k.width, k.height)))(%s)" % _on_line(a, "checklistOff"))
+        at = rig.probe("(k => (r => [r.x, r.y, r.width, r.height])(k.mapToItem(null, 0, 0, k.width, k.height)))(%s)" % key)
+        assert abs(at[0] - off[0]) <= 1 and off[1] + off[3] <= at[1] <= off[1] + off[3] + 4, "the key is not right under the mark: %s under %s" % (at, off)
+        line = rig.probe("(l => (r => [r.y, r.y + r.height])(l.mapToItem(null, 0, 0, l.width, l.height)))(root.find(%s.hitbox, 'modelData', '%s'))" % (P, a))
+        assert at[1] + at[3] <= line[1] + 1, "the key hangs out of its line: %s in %s" % (at, line)
+        assert rig.probe(key + ".tip") == "Add discrepancy"
+        rig.click(*rig.probe("root.spot(%s)" % key))
+        _box_out(rig, a)
+        field = _on_line(a, "checklistNoteIn")
+        top = rig.probe("[%s.mapToItem(null, 0, 0).y, root.find(%s.hitbox, 'modelData', '%s').mapToItem(null, 0, 0).y]" % (field, P, b))
+        assert line[0] < top[0] < top[1], "the box is not between its line and the next: %s, line %s" % (top, line)
+        rig.shot("checklist-discrepancy-box")
+        # (sway gives a layer the keyboard only after a click: that click
+        # was the key's)
+        rig.type("it opens under the bar")
+        rig.wait_probe(field + ".text", "it opens under the bar", 5)
+        assert rig.probe("[%s.text, Checklist.ticked, Checklist.total]" % _named("checklistEntry")) == ["", 0, 2]
+        rig.key("Return")
+        _box_out(rig, a, False)
+        _until(rig, lambda: rig.probe("Checklist.items.map(i => [i.done, i.discrepancy ?? null])"), [[False, "it opens under the bar"], [False, None]], "the discrepancy kept")
+        said = _on_line(a, "checklistSaid")
+        assert rig.probe("(t => [t.visible, t.text, t.color === Colours.displayHazard])(%s)" % said) == [True, "it opens under the bar", True]
+        assert rig.probe(_on_line(b, "checklistSaid") + " === null") is True
+        # under its words, over the next line
+        ys = rig.probe("[root.spot(%s)[1], root.spot(%s)[1], root.find(%s.hitbox, 'modelData', '%s').mapToItem(null, 0, 0).y]" % (_on_line(a, "checklistWords"), said, P, b))
+        assert ys[0] < ys[1] < ys[2], "the discrepancy is not under its item's words: %s" % ys
+        # a click on the line still ticks it, and the discrepancy stays
+        rig.click(*_at(rig, a))
+        _until(rig, lambda: rig.probe("Checklist.items.map(i => [i.done, i.discrepancy ?? null])")[0], [True, "it opens under the bar"], "the line ticked with its discrepancy")
+        # again: what is written is in the box; Escape keeps it as it was
+        rig.wait_probe(key + ".tip", "Edit discrepancy", 5)
+        _note_key(rig, a)
+        _box_out(rig, a)
+        rig.wait_probe(field + ".text", "it opens under the bar", 5)
+        rig.type(" and stays")
+        rig.wait_probe(field + ".text", "it opens under the bar and stays", 5)
+        rig.key("Escape")
+        _box_out(rig, a, False)
+        assert rig.probe("[Checklist.items[0].discrepancy, %s.isOpen]" % P) == ["it opens under the bar", True]
+        # SAVE keeps a change; a click in the box ticks nothing
+        _note_key(rig, a)
+        _box_out(rig, a)
+        rig.click(*_spot(rig, field, "the box's field"))
+        rig.key("ctrl+End")
+        rig.type(" twice")
+        rig.wait_probe(field + ".text", "it opens under the bar twice", 5)
+        rig.click(*_spot(rig, _on_line(a, "checklistNoteSave"), "SAVE"))
+        _until(rig, lambda: rig.probe("Checklist.items.map(i => [i.done, i.discrepancy ?? null])"), [[True, "it opens under the bar twice"], [False, None]], "the change kept by SAVE")
+        # the plate's own line has the keyboard again
+        _box_out(rig, a, False)
+        rig.type("typed after", enter=True)
+        _until(rig, lambda: [i[0] for i in _items(rig)], ["the menu opens", "the menu closes again", "typed after"], "an item typed after the box went")
+        # TAKE OFF
+        _note_key(rig, a)
+        _box_out(rig, a)
+        rig.click(*_spot(rig, _on_line(a, "checklistNoteOff"), "TAKE OFF"))
+        _until(rig, lambda: rig.probe("Checklist.items.map(i => i.discrepancy ?? null)"), [None, None, None], "the discrepancy taken off")
+        rig.wait_probe(said + " === null", True, 5)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        rig.probe("(%s.endNote(false), true)" % P)
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
+        _empty(rig)
+
+
+def check_a_discrepancy_fits_its_plate_at_a_large_text_size(rig):
+    """At appearance.fontScale 1.35 a long discrepancy is wrapped under its
+    item and not cut, and the box it is written in, with its keys, is whole
+    on the plate; what is typed stays in the box while the plate is away."""
+    _empty(rig)
+    was = rig.probe("Config.appearance.fontScale")
+    try:
+        rig.probe("Config.appearance.fontScale = 1.35")
+        a = rig.ipc("checklist", "add", "Open the bar's menu after the rebuild and see that EDIT BAR lists every entry in its order", "After the rebuild")
+        b = rig.ipc("checklist", "add", "short", "After the rebuild")
+        rig.ipc("checklist", "discrepancy", a, "EDIT BAR lists the entries of the other bar, and the last two are cut off at the foot of the menu " + "W" * 60)
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
+        _out(rig)
+        _note_key(rig, b)
+        _box_out(rig, b)
+        rig.type("a long thing typed in the box so that it wraps on to a second line of it")
+        field = _on_line(b, "checklistNoteIn")
+        rig.wait_probe(field + ".lineCount > 1", True, 5)
+        rig.settle(0.4)
+        rig.shot("checklist-discrepancy-large-text")
+        x, y, w, h = rig.probe("(b => (r => [r.x, r.y, r.width, r.height])(b.mapToItem(null, 0, 0, b.width, b.height)))(%s.hitbox)" % P)
+        assert x >= 0 and y >= 0 and x + w <= rig.size[0] and y + h <= rig.size[1], "the plate is off the screen: %s on %s" % ([x, y, w, h], rig.size)
+        texts = rig.probe("""(function(p) { const o = [], box = p.hitbox.mapToItem(null, 0, 0, p.hitbox.width, p.hitbox.height); (function w(i) {
+            if (!i || i.visible === false) return;
+            if (i.text !== undefined && i.truncated !== undefined && i.text !== '' && i.width > 0) {
+                const r = i.mapToItem(null, 0, 0, i.width, i.height);
+                o.push([String(i.text).slice(0, 24), i.truncated, r.x >= box.x - 0.5 && r.x + Math.min(i.width, i.contentWidth) <= box.x + box.width + 0.5, i.objectName]);
+            }
+            for (const k of (i.children || [])) w(k);
+        })(p.hitbox); return o; })(%s)""" % P)
+        bad = [t for t in texts if t[1] or not t[2]]
+        assert not bad, "texts cut or past the plate's sides: %s" % bad
+        assert [t for t in texts if t[3] == "checklistSaid"], texts
+        for name in ("checklistNoteIn", "checklistNoteSave"):
+            r = rig.probe("(k => (r => [r.x, r.y, r.width, r.height])(k.mapToItem(null, 0, 0, k.width, k.height)))(%s)" % _on_line(b, name))
+            assert r[0] >= x and r[0] + r[2] <= x + w and r[1] >= y and r[1] + r[3] <= y + h, "%s is not on the plate: %s in %s" % (name, r, [x, y, w, h])
+        # away and out again: the box is still out, with what was typed
+        rig.ipc("checklist", "close")
+        rig.wait_probe(P + ".reveal === 0", True)
+        _out(rig)
+        _box_out(rig, b)
+        assert rig.probe(field + ".text").startswith("a long thing typed in the box")
+        assert rig.probe("Checklist.items[1].discrepancy ?? null") is None
+    finally:
+        rig.probe("(%s.endNote(false), true)" % P)
+        rig.probe("Config.appearance.fontScale = %s" % was)
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
+        _empty(rig)
+
+
+@on_rig(config={"windows": {"vimFields": True}})
+def check_the_discrepancy_box_with_vim_fields_on(rig):
+    """With windows.vimFields on the box types at once (insert mode); the
+    first Escape is Vim's and leaves the box out, the second puts it away;
+    Enter keeps what was typed."""
+    _empty(rig)
+    a = rig.ipc("checklist", "add", "the menu opens", "")
+    rig.move(rig.size[0] // 2, rig.size[1] // 2)
+    _out(rig)
+    try:
+        assert rig.probe("Config.windows.vimFields") is True
+        _note_key(rig, a)
+        _box_out(rig, a)
+        field = _on_line(a, "checklistNoteIn")
+        rig.type("a b c")
+        rig.wait_probe(field + ".text", "a b c", 5)
+        rig.key("Escape")
+        rig.settle(0.3)
+        assert rig.probe("(l => l.noting)(root.find(%s.hitbox, 'modelData', '%s'))" % (P, a)) is True, "Vim's Escape put the box away"
+        # (normal mode: x takes the letter under the cursor)
+        rig.type("x")
+        rig.wait_probe(field + ".text", "a b ", 5)
+        rig.key("Return")
+        _box_out(rig, a, False)
+        _until(rig, lambda: rig.probe("Checklist.items[0].discrepancy ?? null"), "a b", "the discrepancy kept from normal mode")
+        _note_key(rig, a)
+        _box_out(rig, a)
+        rig.key("Escape")
+        rig.key("Escape")
+        _box_out(rig, a, False)
+        assert rig.probe("[Checklist.items[0].discrepancy, Checklist.ticked, %s.isOpen]" % P) == ["a b", 0, True]
+    finally:
+        rig.probe("(%s.endNote(false), true)" % P)
+        rig.move(rig.size[0] // 2, rig.size[1] // 2)
         _empty(rig)
 
 

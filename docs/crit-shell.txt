@@ -267,12 +267,21 @@ COMMANDS
                                 of them written straight after `call`.)
     checklist list              the items, a line each: its id, [x]
                                 ticked or [ ] not, its group and its
-                                text
+                                text; under one with a discrepancy
+                                written on it, that
     checklist tick <which>      tick an item off, named by its id or by
                                 words only it holds
     checklist untick <which>    take the tick off one again
     checklist remove <which>    take one item off the list, ticked or
                                 not
+    checklist discrepancy <which> <text>
+                                write a discrepancy on an item (what
+                                went wrong when it was tried), named as
+                                for tick; "" for `text` takes it off
+    checklist discrepancies     every item with a discrepancy written on
+                                it, in full: its id, [x] or [ ], its
+                                group and its text, and the discrepancy
+                                under it
     checklist clear             take every ticked item off the list
     checklist clearAll          empty the list, ticked or not
     cheatsheet toggle|open|close

@@ -6551,6 +6551,18 @@ frame, not in a chat.
   ticked of how many, the foot how many are left.
 - With the pointer on a line, the mark at its end takes it off the list.
   CLEAR TICKED at the foot takes off every ticked one.
+- Under that mark is the key that writes a **discrepancy** on the item
+  (its hint says ADD DISCREPANCY): what went wrong, or was not as it
+  should be, when you tried it. A box slides out below the line and has
+  the keyboard: type, and Enter or SAVE keeps it on the item, in amber
+  under its words, ticked or not. Escape puts the box away with nothing
+  kept (with `windows.vimFields` on, the first Escape leaves insert
+  mode). The same key on an item that has one opens it to change; TAKE
+  OFF, or saving it empty, removes it. What is typed stays in the box
+  while the plate is away. A discrepancy goes with its item when that is
+  taken off the list, so read them first: `checklist discrepancies`
+  prints them all in full, which is how the assistant learns what you
+  found.
 - Type on the line at the foot and press Enter to add an item. Written
   `group: the item`, it goes under that group's heading if there is such
   a group already (whatever its case); otherwise the colon is part of the
@@ -6574,12 +6586,19 @@ crit-shell ipc call checklist list             # a line each: id, [x] or [ ], gr
 crit-shell ipc call checklist tick k3fq        # by id, or by words only one item holds: tick "menu opens"
 crit-shell ipc call checklist untick k3fq      # or remove k3fq
 crit-shell ipc call checklist clear            # takes off the ticked ones; clearAll empties the list
+crit-shell ipc call checklist discrepancy k3fq "the menu opens under the bar"   # write one on an item, named as for tick; "" takes it off
+crit-shell ipc call checklist discrepancies    # every item that has one: its line as in list, the discrepancy in full under it
 ```
 
+`list` prints an item's discrepancy too, on a line of its own under the
+item (`      discrepancy: ...`).
+
 The list is kept in `$XDG_STATE_HOME/criticality/checklist.json`
-(`{"items": [{"id", "text", "group", "done", "created"}]}`), through a
+(`{"items": [{"id", "text", "group", "done", "created"}]}`, and
+`"discrepancy"` on an item that has one), through a
 restart of the shell, and the file is read again when another program
-changes it: an item written there with no `id` is given one. (A file
+changes it: an item written there with no `id` is given one, and what
+else an item holds there is kept as it is. (A file
 first made while the shell runs is seen at its next start, or at the next
 change made through the shell.)
 
@@ -7178,6 +7197,7 @@ heard then. The others that look there first:
 | `clip-shift` | a clip dragged along the rail past another | `slide` |
 | `bank-out`, `bank-in` | the calculator's f(x) keys folding out | `tray-out`, `tray-in` |
 | `rack-grid`, `rack-list` | the apparatus rack going from its list to its grid, and back to its list | `servo` |
+| `checklist-note-out`, `checklist-note-in` | the box a discrepancy is written in sliding out under a checklist item, and going | your `calculator-out` and `calculator-in`, else `panel-out`, `panel-in` |
 | `archive-out` | the shift log's archive coming up over the log | `panel-out` |
 | `settings-panels-out`, `settings-panels-in` | the settings window's side panels, out from under the tablet and back (once for the two) | `servo` |
 | `open-folder`, `open-file` | the file manager and the file picker: a folder clicked open (or by Enter, or from the path or the places) that is now on show, and a folder unfolded in the editor's tree; a file handed to its application, or to whoever asked the picker | `tick` |
@@ -8638,7 +8658,7 @@ crit-shell ipc call assistant-window toggle   # the assistant in a window of its
 crit-shell ipc call editor toggle       # the text editor's window; or close, open <path>, openAt <path> <line>, bench <path> ("" in or out), unsaved
 crit-shell ipc call timer toggle        # the timer; or open, close, start 5m, pause, resume, reset, stop, status
 crit-shell ipc call stopwatch toggle    # the stopwatch; or open, start, stop, lap, reset, status
-crit-shell ipc call checklist toggle    # the checklist; or open, close, add "text" "group", list, tick <id or words>, untick, remove, clear, clearAll
+crit-shell ipc call checklist toggle    # the checklist; or open, close, add "text" "group", list, tick <id or words>, untick, remove, clear, clearAll, discrepancy <id or words> "text", discrepancies
 crit-shell ipc call terminal toggle     # the dashboard's terminal tray; or open, close
 crit-shell ipc call calendar toggle     # the calendar's window; or open, close, add <day> <time> <title>
 crit-shell ipc call panels dismiss      # put away what's out (the window switcher first, then the cheatsheet, then panels, tool rack, screenshot preview), but not a locked plate; says closed or none

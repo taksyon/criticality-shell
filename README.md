@@ -187,7 +187,8 @@ flicker of bad signal before they lock on.
   ([manual](docs/manual.md#calculator), [timer](docs/manual.md#timer-and-stopwatch))
 - **Checklist** on a plate out of the frame: things to try, in groups,
   ticked off by a click, filled by you or by a script or the assistant
-  over IPC. ([manual](docs/manual.md#checklist))
+  over IPC; a discrepancy written on an item says what went wrong when
+  it was tried. ([manual](docs/manual.md#checklist))
 - **Assistant**: Claude on a plate or in a window, through the Claude Code
   CLI; or, picked for all tabs in the settings or for one in its model
   menu, OpenAI's Codex, or an open model on a server of your own

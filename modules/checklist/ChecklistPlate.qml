@@ -22,6 +22,13 @@ import qs.components
 // done. Escape empties the line, then puts the plate away; the lock key in
 // the header keeps it out, as on the calculator, which is how it stays
 // beside what is being tried.
+//
+// Under the mark that takes a line off is the key that writes a
+// discrepancy on it: what went wrong when it was tried. A box slides out
+// below the line and has the keyboard; Enter (or SAVE) keeps what it says
+// on the item, in amber under its words, and Escape puts the box away
+// with nothing kept. The same key opens one that is written to change it,
+// and TAKE OFF, or saving it empty, removes it.
 SlotDrawer {
     id: root
 
@@ -29,7 +36,7 @@ SlotDrawer {
     sound: "checklist"
     accent: Colours.uranium
     icon: "checklist"
-    keysTo: entry
+    keysTo: noteField ?? entry
     onSlotClicked: ShellState.checklistRequested(true)
 
     bodyWidth: Tokens.s(340)
@@ -56,6 +63,41 @@ SlotDrawer {
         entry.text = "";
         Sounds.play("tick");
         wanted = id;
+    }
+
+    // ---- the discrepancy being written: the id of its item ("" for
+    // none), what is typed so far (kept here, so that it outlives the
+    // box, which is made only while it is out), and the box's field
+    property string noting: ""
+    property string noteDraft: ""
+    property Item noteField: null
+    // (its item taken off the list meanwhile, by any hand)
+    readonly property bool notingThere: noting !== "" && Checklist.byId[noting] !== undefined
+    onNotingThereChanged: if (!notingThere && noting !== "")
+        endNote(false)
+
+    function beginNote(id: string): void {
+        if (noting === id) {
+            endNote(false);
+            return;
+        }
+        noteDraft = Checklist.byId[id]?.discrepancy ?? "";
+        noting = id;
+        Sounds.move(Sounds.pick("checklist-note-out", Sounds.pick("calculator-out", "panel-out")));
+    }
+    // put the box away, keeping what it says on the item if `save` ("" takes
+    // the discrepancy off)
+    function endNote(save: bool): void {
+        if (noting === "")
+            return;
+        if (save)
+            Checklist.setDiscrepancy(noting, noteDraft);
+        noting = "";
+        noteDraft = "";
+        noteField = null;
+        Sounds.move(Sounds.pick("checklist-note-in", Sounds.pick("calculator-in", "panel-in")));
+        if (isOpen)
+            engage();
     }
 
     // the id of a line just typed in, until the list has shown it
@@ -157,11 +199,32 @@ SlotDrawer {
                             readonly property bool heading: modelData.startsWith("#")
                             readonly property var held: heading ? null : Checklist.byId[modelData] ?? null
                             readonly property bool done: held?.done ?? false
+                            // the discrepancy written on it, "" for none
+                            readonly property string said: held?.discrepancy ?? ""
+                            // one is being written on it: the box below it
+                            // is out, by `out` of its height
+                            readonly property bool noting: !heading && root.noting === modelData
+                            property real out: noting ? 1 : 0
+                            // (room for the two keys at its end, one under
+                            // the other)
+                            readonly property real rowHeight: Math.max(Tokens.s(44), words.implicitHeight + (said !== "" ? saidWords.implicitHeight + Tokens.s(3) : 0) + Tokens.s(8))
+                            readonly property bool hot: press.containsMouse || off.hovered || noteKey.hovered
+
+                            Behavior on out {
+                                enabled: root.isOpen
+
+                                Anim {}
+                            }
+                            // (the box, once it is all out, into view)
+                            onOutChanged: if (out === 1 && noting) {
+                                root.wanted = modelData;
+                                root.reach();
+                            }
 
                             objectName: heading ? "checklistHeading" : "checklistLine"
                             // (clear of the scroll mark)
                             width: lines.width - Tokens.s(6)
-                            height: heading ? group.implicitHeight + Tokens.s(12) : Math.max(box.height, words.implicitHeight) + Tokens.s(8)
+                            height: heading ? group.implicitHeight + Tokens.s(12) : rowHeight + noteClip.height
 
                             // ---- a group's heading, over a rule
                             Txt {
@@ -192,7 +255,8 @@ SlotDrawer {
                             MouseArea {
                                 id: press
 
-                                anchors.fill: parent
+                                width: parent.width
+                                height: line.rowHeight
                                 visible: !line.heading
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -253,13 +317,183 @@ SlotDrawer {
                                     width: Tokens.s(20)
                                     height: Tokens.s(20)
                                     cut: Tokens.s(3)
-                                    visible: press.containsMouse || hovered
+                                    visible: line.hot || line.noting
                                     icon: "close"
                                     iconSize: 12
                                     tip: "Take it off the list"
                                     onClicked: {
                                         Checklist.remove(line.modelData);
                                         root.engage();
+                                    }
+                                }
+                                // ---- the discrepancy written on it, in
+                                // amber under its words, and the key under
+                                // the mark that writes one
+                                Rectangle {
+                                    visible: saidWords.visible
+                                    x: words.x
+                                    y: saidWords.y
+                                    width: Tokens.s(2)
+                                    height: saidWords.height
+                                    color: Colours.displayHazard
+                                }
+                                Txt {
+                                    id: saidWords
+
+                                    objectName: "checklistSaid"
+                                    visible: line.said !== ""
+                                    x: words.x + Tokens.s(8)
+                                    y: words.y + words.implicitHeight + Tokens.s(3)
+                                    width: words.width - Tokens.s(8)
+                                    text: line.said
+                                    color: Colours.displayHazard
+                                    font.pixelSize: Tokens.font.small
+                                    verticalAlignment: Text.AlignTop
+                                    wrapMode: Text.Wrap
+                                }
+                                Key {
+                                    id: noteKey
+
+                                    objectName: "checklistNote"
+                                    anchors.right: off.right
+                                    y: off.y + off.height + Tokens.s(1)
+                                    width: Tokens.s(20)
+                                    height: Tokens.s(20)
+                                    cut: Tokens.s(3)
+                                    visible: line.hot || line.noting
+                                    icon: "report"
+                                    iconSize: 12
+                                    lit: line.noting
+                                    tip: line.said !== "" ? "Edit discrepancy" : "Add discrepancy"
+                                    onClicked: root.beginNote(line.modelData)
+                                }
+                            }
+
+                            // ---- the box a discrepancy is written in,
+                            // out from under the line: what is in it
+                            // travels with the edge that opens
+                            Item {
+                                id: noteClip
+
+                                readonly property real full: noteBox.item?.implicitHeight ?? 0
+
+                                y: line.rowHeight
+                                width: parent.width
+                                height: Math.round(full * line.out)
+                                clip: true
+
+                                Loader {
+                                    id: noteBox
+
+                                    active: line.noting || line.out > 0
+                                    y: noteClip.height - noteClip.full
+                                    width: parent.width
+
+                                    sourceComponent: Item {
+                                        implicitHeight: noteGlass.height + noteKeys.height + Tokens.s(12)
+
+                                        Rectangle {
+                                            id: noteGlass
+
+                                            x: words.x
+                                            y: Tokens.s(2)
+                                            width: parent.width - x - Tokens.s(2)
+                                            height: noteIn.implicitHeight
+                                            color: Colours.alpha(Colours.displayHazard, 0.06)
+                                            border.width: 1
+                                            border.color: noteIn.activeFocus ? Colours.displayHazard : Colours.displayGrid
+
+                                            TextEdit {
+                                                id: noteIn
+
+                                                objectName: "checklistNoteIn"
+
+                                                Keys.forwardTo: [noteVim]
+
+                                                VimField {
+                                                    id: noteVim
+
+                                                    out: root.isOpen
+                                                }
+
+                                                width: parent.width
+                                                padding: Tokens.s(5)
+                                                wrapMode: TextEdit.Wrap
+                                                textFormat: TextEdit.PlainText
+                                                color: Colours.displayText
+                                                selectionColor: Colours.alpha(Colours.displayHazard, 0.4)
+                                                selectedTextColor: Colours.displayText
+                                                selectByMouse: true
+                                                font.family: Tokens.font.mono
+                                                font.pixelSize: Tokens.font.small
+                                                // (made as the box comes out: what
+                                                // is written already, the cursor at
+                                                // its end)
+                                                Component.onCompleted: {
+                                                    text = root.noteDraft;
+                                                    cursorPosition = length;
+                                                    if (line.noting) {
+                                                        root.noteField = noteIn;
+                                                        if (root.isOpen)
+                                                            root.engage();
+                                                    }
+                                                }
+                                                Component.onDestruction: if (root.noteField === noteIn)
+                                                    root.noteField = null
+                                                onTextChanged: if (line.noting && root.noteField === noteIn)
+                                                    root.noteDraft = text.length > Checklist.longest ? text.slice(0, Checklist.longest) : text
+
+                                                Keys.onPressed: event => {
+                                                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier))
+                                                        root.endNote(true);
+                                                    else if (event.key === Qt.Key_Escape)
+                                                        root.endNote(false);
+                                                    else
+                                                        return;
+                                                    event.accepted = true;
+                                                }
+                                            }
+                                            Txt {
+                                                visible: noteIn.text.length === 0 && !noteIn.preeditText
+                                                x: noteIn.padding
+                                                y: noteIn.padding
+                                                width: parent.width - x * 2
+                                                text: "What went wrong (Enter saves)"
+                                                color: Colours.displayLabel
+                                                font.pixelSize: Tokens.font.small
+                                                font.italic: true
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                        Row {
+                                            id: noteKeys
+
+                                            anchors.right: noteGlass.right
+                                            y: noteGlass.y + noteGlass.height + Tokens.s(4)
+                                            spacing: Tokens.s(4)
+
+                                            Key {
+                                                objectName: "checklistNoteOff"
+                                                visible: line.said !== ""
+                                                height: Tokens.s(24)
+                                                cut: Tokens.s(3)
+                                                text: "TAKE OFF"
+                                                fontSize: Tokens.font.tiny
+                                                onClicked: {
+                                                    root.noteDraft = "";
+                                                    root.endNote(true);
+                                                }
+                                            }
+                                            Key {
+                                                objectName: "checklistNoteSave"
+                                                height: Tokens.s(24)
+                                                cut: Tokens.s(3)
+                                                text: "SAVE"
+                                                fontSize: Tokens.font.tiny
+                                                lamp: Colours.hazard
+                                                onClicked: root.endNote(true)
+                                            }
+                                        }
                                     }
                                 }
                             }
