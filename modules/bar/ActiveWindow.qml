@@ -68,6 +68,10 @@ Item {
     // the details open on a click, not on hover (from the bar)
     property bool clicks: wide
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
     // the bar's side: standing up a bar on the right, the legend reads
     // downwards (its back to the screen's edge), not upwards
     property string side: "left"
@@ -129,11 +133,11 @@ Item {
     readonly property real textLength: Math.max(0, Math.min(maxLength, room, empty ? idle.implicitWidth : name.implicitWidth))
 
     // along the bar: its line's full length, whatever is on it
-    implicitWidth: horizontal ? Math.ceil(row.most) + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
+    implicitWidth: horizontal ? Math.ceil(row.most) + Tokens.s(6) * 2 : root.inner
     // wide and flat: room for both lines at any text size; standing up
     // the bar, maxLength (the layout may give it less: then the name is
     // cut, or marked)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : root.flat ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Math.max(Tokens.s(40), root.maxLength + Tokens.s(10) + Tokens.s(12) * 2)
+    implicitHeight: horizontal ? root.inner : root.flat ? Math.max(Tokens.s(40), flatText.implicitHeight + Tokens.s(8) * 2) : Math.max(Tokens.s(40), root.maxLength + Tokens.s(10) + Tokens.s(12) * 2)
 
     // the pointer crossing the empty bar round the legend closes hover popouts
     // (on a wide bar, anywhere over the entry)

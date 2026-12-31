@@ -866,11 +866,18 @@ Singleton {
                 // `hyprctl monitors` lists the names.
                 property list<string> excludedScreens: []
                 // A screen's own bar, by output name: `{ "HDMI-A-1": { "entries":
-                // ["workspaces", "spacer", "clock"] } }` gives that screen a
-                // list of its own in place of `entries`; the others keep
-                // `entries`. The bar's size, side and the rest are the same
-                // on every screen. EDIT BAR in the bar's menu writes this
-                // (OWN LIST, on its ENTRIES page).
+                // ["workspaces", "spacer", "clock"], "side": "bottom",
+                // "height": 60 } }`. `entries` gives that screen a list of its
+                // own in place of `entries` above; `side`, `width` and
+                // `height` give it an edge and a size of its own in place
+                // of the three above. Each is optional, and a screen not
+                // named, or a key it does not hold, goes by everyone's.
+                // The sizes kept for each edge (`sideSizes`) are everyone's
+                // bar's alone. The rest of the bar is the same on every
+                // screen. EDIT BAR in the bar's menu writes this (OWN LIST
+                // on its ENTRIES leaf, THIS SCREEN ONLY on its BAR leaf),
+                // and so does dragging the bar of such a screen to another
+                // edge.
                 property var screens: ({})
                 // Named layouts of the bar, each a copy of some of the keys
                 // of `bar`, written as they are here: `{ "docked": { "outputs":

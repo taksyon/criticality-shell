@@ -30,17 +30,21 @@ Item {
     // the calendar opens on a click, not on hover (from the bar)
     property bool clicks: wide
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
     readonly property bool dated: Config.bar.clock.showDate && !tight
     // lying along the bar: the digits' height, from the plate's, less the
     // date's line under them (with the date shown at all: dropped for want
     // of length, the digits stay as they are)
-    readonly property real rowDigits: Math.max(Tokens.s(12), Tokens.bar.innerOf(root.horizontal) - Tokens.s(3) * 2 - Tokens.s(3) * 2 - (Config.bar.clock.showDate ? rowDate.implicitHeight + column.rowSpacing : 0))
+    readonly property real rowDigits: Math.max(Tokens.s(12), root.inner - Tokens.s(3) * 2 - Tokens.s(3) * 2 - (Config.bar.clock.showDate ? rowDate.implicitHeight + column.rowSpacing : 0))
     // (lying along the bar its length with the date, as looseHeight is)
     readonly property real looseWidth: Math.max(glass.width, Config.bar.clock.showDate ? rowDate.implicitWidth : 0) + Tokens.s(8) * 2
     readonly property real looseHeight: glass.height + (Config.bar.clock.showDate ? (wide ? wideDate.implicitHeight : date.implicitHeight) + column.rowSpacing : 0) + Tokens.s(8) * 2
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : Tokens.bar.innerOf(root.horizontal)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(8) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(8) * 2 : root.inner
+    implicitHeight: horizontal ? root.inner : column.implicitHeight + Tokens.s(8) * 2
 
     Plate {
         anchors.fill: parent
@@ -69,7 +73,7 @@ Item {
 
             // (lying along the bar, as long as its line at full height: from
             // the measures below, as its own size would chase the glass's)
-            width: root.horizontal ? rowHhmmFull.implicitWidth + (Config.bar.clock.showSeconds ? Tokens.s(3) + rowSecsFull.implicitWidth : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(3) + Tokens.s(24)) + Tokens.s(4) * 2 + 2 : Tokens.bar.innerOf(root.horizontal) - Tokens.s(5) * 2
+            width: root.horizontal ? rowHhmmFull.implicitWidth + (Config.bar.clock.showSeconds ? Tokens.s(3) + rowSecsFull.implicitWidth : 0) + (Config.bar.clock.twentyFourHour ? 0 : Tokens.s(3) + Tokens.s(24)) + Tokens.s(4) * 2 + 2 : root.inner - Tokens.s(5) * 2
             height: implicitHeight
             active: true
             face: Component {
@@ -220,6 +224,7 @@ Item {
                 height: Tokens.s(4)
             }
             FitTxt {
+                room: root.inner - Tokens.s(4) * 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Time.format("ddd dd MMM").toUpperCase()
                 label: true
@@ -240,7 +245,7 @@ Item {
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Tokens.bar.innerOf(root.horizontal) - Tokens.s(6) * 2
+                width: root.inner - Tokens.s(6) * 2
                 height: 1
                 color: Colours.edge
             }
@@ -249,12 +254,14 @@ Item {
                 height: Tokens.s(4)
             }
             FitTxt {
+                room: root.inner - Tokens.s(4) * 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Time.format("ddd").toUpperCase()
                 label: true
                 tracking: 1.5
             }
             FitTxt {
+                room: root.inner - Tokens.s(4) * 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Time.format("dd")
                 color: Colours.bright
@@ -262,6 +269,7 @@ Item {
                 weight: Font.Bold
             }
             FitTxt {
+                room: root.inner - Tokens.s(4) * 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Time.format("MMM").toUpperCase()
                 label: true

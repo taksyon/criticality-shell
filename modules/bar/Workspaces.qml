@@ -82,11 +82,15 @@ Item {
     property bool wide: false
     // lying along the top or bottom of the screen, and which
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
     property string side: "left"
     readonly property int cellGap: wide ? Tokens.s(5) : 1
     // two abreast, clear of the rail at the plate's edge and between them
     // capped like the lamps, so a very wide bar leaves the SCRAM room
-    readonly property int cellSize: horizontal ? Math.max(Tokens.s(18), Tokens.bar.innerOf(root.horizontal) - Tokens.s(8)) : wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((Tokens.bar.innerOf(root.horizontal) - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
+    readonly property int cellSize: horizontal ? Math.max(Tokens.s(18), root.inner - Tokens.s(8)) : wide ? Math.max(Tokens.s(34), Math.min(Tokens.s(52), Math.floor((root.inner - Tokens.s(6) * 2 - cellGap) / 2))) : Tokens.s(34)
     readonly property int perRow: wide ? 2 : 1
     // a hex's side, which is its corner radius (the cells' HexCell draws
     // at hexSize 0.92): the rail's length up the side of the screen
@@ -106,7 +110,7 @@ Item {
     }
     // horizontal: where the row stands across the plate, clear of the rail
     // on the outer edge
-    readonly property real rowY: side === "bottom" ? Tokens.s(2) : Tokens.bar.innerOf(root.horizontal) - cellSize - Tokens.s(2)
+    readonly property real rowY: side === "bottom" ? Tokens.s(2) : root.inner - cellSize - Tokens.s(2)
     function gridHeight(n: int): real {
         const rows = Math.ceil(n / perRow);
         return rows > 0 ? rows * cellSize + (rows - 1) * cellGap : 0;
@@ -179,8 +183,8 @@ Item {
         Anim {}
     }
 
-    implicitWidth: horizontal ? baseHeight + drawerHeight * drawer : Tokens.bar.innerOf(root.horizontal)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : baseHeight + drawerHeight * drawer
+    implicitWidth: horizontal ? baseHeight + drawerHeight * drawer : root.inner
+    implicitHeight: horizontal ? root.inner : baseHeight + drawerHeight * drawer
 
     // (lying along the bar the plate's red tab stands at its left end: across
     // the top it would run beside the rail)

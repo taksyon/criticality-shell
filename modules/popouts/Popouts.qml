@@ -44,9 +44,11 @@ Item {
     // the bar's side (bar.side): on the right the drawer comes out leftward;
     // from a bar along the top it drops down, from one along the bottom it
     // rises up, centred on its bar item
-    readonly property bool barRight: Config.bar.side === "right"
-    readonly property bool horizontal: Config.bar.side === "top" || Config.bar.side === "bottom"
-    readonly property bool barBottom: Config.bar.side === "bottom"
+    // (the bar of the screen it is on: bar.screens can give one its own)
+    readonly property string barSide: Tokens.bar.sideOn(screen?.name ?? "")
+    readonly property bool barRight: barSide === "right"
+    readonly property bool horizontal: barSide === "top" || barSide === "bottom"
+    readonly property bool barBottom: barSide === "bottom"
     // which way a panel's side tray (`overhang`) goes: away from a right
     // bar; from a horizontal one, toward the wider side of the screen
     readonly property bool trayLeft: horizontal ? anchorX > width / 2 : barRight
@@ -317,7 +319,7 @@ Item {
     property real bodyWidth: horizontal ? Math.min(contentWidth + gap * 2, width - thickness * 2 - rounding * 2) : contentWidth + gap * 2
     // no taller than the screen between the frame's edges, or between a
     // horizontal bar and the far edge
-    property real bodyHeight: Math.min(contentHeight + gap * 2, horizontal ? height - Tokens.bar.width - thickness - Tokens.s(4) : height - thickness * 2 - rounding * 2)
+    property real bodyHeight: Math.min(contentHeight + gap * 2, horizontal ? height - Tokens.bar.widthOn(screen?.name ?? "") - thickness - Tokens.s(4) : height - thickness * 2 - rounding * 2)
 
     Behavior on bodyWidth {
         enabled: root.reveal > 0.99

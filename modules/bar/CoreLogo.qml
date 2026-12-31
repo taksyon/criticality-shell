@@ -15,6 +15,10 @@ Item {
     readonly property string popoutName: "core"
     // lying along a top or bottom bar (from the bar): sized to its height
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
     readonly property bool shown: true
 
     // the fuel channels open where the core monitor does
@@ -22,7 +26,7 @@ Item {
         return name === "channels" ? root : null;
     }
 
-    implicitWidth: Tokens.bar.widthOf(root.horizontal) - Tokens.s(2) * 2
+    implicitWidth: root.across - Tokens.s(2) * 2
     implicitHeight: implicitWidth
 
     // The core turns all the time, and anything that moves in the frame

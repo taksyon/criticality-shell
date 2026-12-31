@@ -28,6 +28,9 @@ Item {
     property bool horizontal: false
     // the edge it stands on: "left", "right", "top" or "bottom"
     property string side: "left"
+    // its size across its edge, in px: this screen's own where it has one
+    // (bar.screens), handed on to every entry that has an `across`
+    property int across: Tokens.bar.widthOf(horizontal)
     // the active window's legend is only as long as its name, right after
     // what comes before it (the workspaces), and the spacer fills: it
     // still gives way first when the bar is short, down to nothing. The
@@ -41,7 +44,7 @@ Item {
     // every entry that has a `wide` property.
     // (never lying along the top or bottom: there the bar is only as tall
     // as a lamp)
-    readonly property bool wide: !horizontal && (Tokens.bar.innerOf(false) - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
+    readonly property bool wide: !horizontal && (across - Tokens.s(6) * 2 - Tokens.s(3) * 3) / 2 >= Tokens.s(34)
     // the entries' panels open on a click, not on hover: on a wide bar, or
     // everywhere with bar.clickToOpen. Handed to every entry that has a
     // `clicks` property.
@@ -110,7 +113,7 @@ Item {
     // keeps its pocket: ContentWindow cuts one into a spacer with a floor
     // 160 px long between its slants along the bar, and into any 64 px of
     // spacer up a side (the slants made shallower to fit)
-    readonly property real pocketRoom: !listed.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * Tokens.bar.widthOf(true) : Tokens.s(64)
+    readonly property real pocketRoom: !listed.includes("spacer") ? 0 : horizontal ? Tokens.s(160) + 2 * across : Tokens.s(64)
 
     // The pocket as the window cuts it (ContentWindow, Frame), handed in:
     // whether there is one, how far it has closed over for the drawer
@@ -126,7 +129,7 @@ Item {
     // the bar slides out (and at this bar's own width, lying along or
     // upright: the ghost stands as it will on its new edge). Along the top
     // or bottom it runs to the frame; up a side it is only a channel.
-    readonly property real recess: horizontal ? Tokens.bar.widthOf(true) - Tokens.border.thickness : Math.min(Tokens.bar.widthOf(false) - Tokens.border.thickness, Tokens.s(32))
+    readonly property real recess: horizontal ? across - Tokens.border.thickness : Math.min(across - Tokens.border.thickness, Tokens.s(32))
     // the least floor the frame leaves a short pocket, making its slants
     // shallower to fit (ContentWindow hands it to Frame)
     readonly property real pocketFloorMin: Tokens.s(24)
@@ -298,6 +301,13 @@ Item {
                     target: entry.item
                     property: "tight"
                     value: root.tight
+                }
+
+                Binding {
+                    when: entry.item?.across !== undefined
+                    target: entry.item
+                    property: "across"
+                    value: root.across
                 }
 
                 Binding {

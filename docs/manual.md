@@ -172,6 +172,17 @@ put on the bar, saved, renamed or removed is a change like the others.
   last press: the page stands against the bar and would otherwise move
   under the pointer.
 - **SIDE**: the edge the bar stands on. The page shuts as the bar moves.
+- **THIS SCREEN ONLY** gives the screen the menu was opened on a side
+  and a size of its own (`bar.screens`: `side`, `width`, `height`), begun
+  as what it has now. From then on SIDE and the size above change that
+  screen's bar alone, and so does dragging its bar to another edge; the
+  other screens keep everyone's. Off again, the screen's own are dropped
+  and its bar goes back to everyone's edge and size. The frame, the
+  panels out of the bar, the drawers on its edge, the launcher's slot and
+  the room kept clear of windows all go by the bar of the screen they are
+  on. A screen's own bar keeps one width and one height, whichever edge
+  it is on (the sizes kept for each edge, `bar.sideSizes`, are everyone's
+  bar's).
 - **ALWAYS SHOWN** and **CLICK TO OPEN** (`bar.persistent`,
   `bar.clickToOpen`).
 - **WORKSPACE CELLS**: how many are shown (1 to 20), and **EMPTY CELLS**
@@ -195,8 +206,9 @@ put on the bar, saved, renamed or removed is a change like the others.
   (`bar.screens`), begun as a copy of what it shows; from then on the
   page and the dragging change that list and the other screens keep
   theirs. Off again, the screen's list is dropped and it shows
-  everyone's. Only the entries can differ between screens: the bar's
-  side and size are the same on all of them.
+  everyone's. The entries, the side and the size can differ between
+  screens (THIS SCREEN ONLY on the BAR leaf for the last two); the lamps,
+  the clock and the rest are the same on all of them.
 
 **LAMPS**: each status lamp on or off (`bar.status`).
 
@@ -234,7 +246,7 @@ longer what it holds) and turns the page to the PROFILES leaf:
 - Type a name and press Enter or **SAVE AS**: the bar as it stands is
   kept under it. A profile saved here holds the bar's side, its width and
   height, whether it is always shown, its entries (and each screen's own
-  list) and the status lamps.
+  list, side and size) and the status lamps.
 - A click on a profile puts it on the bar: the settings it holds are
   copied over the bar's, in one change that UNDO takes back. The rest of
   the bar stays as it is.

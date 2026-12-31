@@ -35,7 +35,12 @@ ColumnLayout {
     // the list this screen's bar shows, as written
     readonly property var listed: BarLayout.entries(screen)
 
-    readonly property bool upright: Config.bar.side !== "top" && Config.bar.side !== "bottom"
+    // The side and size of this screen's bar: its own where it has them
+    // (bar.screens; THIS SCREEN ONLY on the BAR leaf), else everyone's.
+    // They are written where they are read (BarLayout.setPlace).
+    readonly property string side: Tokens.bar.sideOn(screen)
+    readonly property bool upright: side !== "top" && side !== "bottom"
+    readonly property int stands: Tokens.bar.sizeOn(screen, !upright)
     // the size across the edge: `width` up a side, `height` lying
     readonly property string dim: upright ? "width" : "height"
     readonly property int least: 40
@@ -46,7 +51,7 @@ ColumnLayout {
     // edge, so a bar that followed at once would pull the track out from
     // under the pointer.
     property int pending: -1
-    readonly property int size: pending >= 0 ? pending : Config.bar[dim]
+    readonly property int size: pending >= 0 ? pending : stands
 
     // every entry there is, in the order one that is off is listed
     readonly property var names: ({
@@ -106,8 +111,8 @@ ColumnLayout {
         takeSoon.stop();
         const to = pending;
         pending = -1;
-        if (to >= 0 && to !== Config.bar[dim])
-            put(dim, to);
+        if (to >= 0 && to !== stands)
+            BarLayout.setPlace(screen, dim, to);
     }
     function nudge(by: int): void {
         ask(size + by);
@@ -115,10 +120,10 @@ ColumnLayout {
     }
 
     function setSide(side: string): void {
-        if (side === Config.bar.side)
+        if (side === root.side)
             return;
         take();
-        put("side", side);
+        BarLayout.setPlace(screen, "side", side);
     }
 
     // The last change taken back (the UNDO key, and Ctrl+Z while the page
@@ -359,18 +364,20 @@ ColumnLayout {
     }
     // (the page put away within that moment: the size is still taken)
     Component.onDestruction: take()
-    Component.onCompleted: BarLayout.begin()
+    Component.onCompleted: {
+        BarLayout.begin();
+        settled = true;
+    }
 
     // The bar went to another edge, by a side chip or a step back to
     // one: the plate shuts (`moved`), and the page opened again is the
     // same sitting, its steps kept.
-    Connections {
-        target: Config.bar
-
-        function onSideChanged(): void {
-            BarLayout.leftAt = Date.now();
-            root.moved();
-        }
+    property bool settled: false
+    onSideChanged: {
+        if (!settled)
+            return;
+        BarLayout.leftAt = Date.now();
+        moved();
     }
     Shortcut {
         sequence: "Ctrl+Z"
@@ -538,10 +545,21 @@ ColumnLayout {
 
                     objectName: "barEdit-side-" + modelData
                     text: modelData.toUpperCase()
-                    on: Config.bar.side === modelData
+                    on: root.side === modelData
                     word.font.pixelSize: Tokens.font.tiny
                     onClicked: root.setSide(modelData)
                 }
+            }
+        }
+        // (the side and the size above, for this screen alone)
+        FlagRow {
+            name: "barEdit-ownPlace"
+            visible: root.screen !== ""
+            text: "THIS SCREEN ONLY"
+            checked: BarLayout.ownPlace(root.screen)
+            onFlipped: on => {
+                root.take();
+                BarLayout.setOwnPlace(root.screen, on);
             }
         }
 

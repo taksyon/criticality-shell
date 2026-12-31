@@ -103,7 +103,7 @@ PanelWindow {
         const p = barCarryAt;
         const flat = barTarget === "top" || barTarget === "bottom";
         const off = barTarget === "left" ? p.x : barTarget === "right" ? width - p.x : barTarget === "top" ? p.y : height - p.y;
-        return off <= Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width)) + barSnapReach;
+        return off <= Tokens.bar.widthOn(screenName, flat) + barSnapReach;
     }
     readonly property real barSnapReach: Tokens.s(200)
     // let go: the carried bar runs on into its place (0 .. 1), then the
@@ -175,7 +175,7 @@ PanelWindow {
     }
     // (fullscreen scales the whole of it, so the bar slides out rather than
     // folding into the frame first)
-    readonly property real barWidth: frameReveal * (Tokens.border.thickness + (Tokens.bar.width - Tokens.border.thickness) * barReveal)
+    readonly property real barWidth: frameReveal * (Tokens.border.thickness + (barAcross - Tokens.border.thickness) * barReveal)
     // The bar stands on one edge of the screen (bar.side): left, right,
     // top or bottom; `barWidth` is how far it reaches in from that edge.
     // The drawers are laid out in an area cut short by the insets, so those
@@ -184,7 +184,13 @@ PanelWindow {
     // control panel at the bottom) come out from under it as they would
     // from the frame; on the other edges nothing moves. Those on the left
     // take `leftEdge`.
-    readonly property string barSide: ["left", "right", "top", "bottom"].includes(Config.bar.side) ? Config.bar.side : "left"
+    // This screen's own where bar.screens gives it one (`side`, `width`,
+    // `height`), else everyone's: everything in this window that goes by
+    // the bar's edge or size reads these, never Config.bar or Tokens.bar.
+    readonly property string screenName: screen?.name ?? ""
+    readonly property string barSide: Tokens.bar.sideOn(screenName)
+    // the bar's thickness across its edge, all the way out
+    readonly property int barAcross: Tokens.bar.widthOn(screenName, barHorizontal)
     readonly property bool barRight: barSide === "right"
     readonly property bool barHorizontal: barSide === "top" || barSide === "bottom"
     readonly property real leftEdge: barSide === "left" ? barWidth : thickness
@@ -221,7 +227,7 @@ PanelWindow {
     // it is made taller, to square to the edge at 120, so the deeper pocket
     // still leaves the drawer room. `pocketRun`: along the edge per pixel
     // deep.
-    readonly property real pocketAngle: barHorizontal ? 45 + 45 * Math.max(0, Math.min(1, (Config.bar.height - 44) / (120 - 44))) : 45
+    readonly property real pocketAngle: barHorizontal ? 45 + 45 * Math.max(0, Math.min(1, (Tokens.bar.sizeOn(screenName, true) - 44) / (120 - 44))) : 45
     readonly property real pocketRun: pocketAngle >= 90 ? 0 : 1 / Math.tan(pocketAngle * Math.PI / 180)
     readonly property real pocketFloor: bar.pocketTo - bar.pocketFrom - 2 * (pocketReach * pocketRun + pocketStep)
     readonly property bool pocketed: barEnabled && BarLayout.entries(win.screen?.name ?? "").includes("spacer") && (barHorizontal ? pocketFloor >= Tokens.s(160) : bar.pocketTo - bar.pocketFrom >= Tokens.s(64))
@@ -233,7 +239,7 @@ PanelWindow {
     readonly property real drawerAt: {
         if (!barHorizontal || !barEnabled || !BarLayout.entries(win.screen?.name ?? "").includes("spacer"))
             return -1;
-        const cut = 2 * ((Tokens.bar.width - Tokens.border.thickness) * pocketRun + pocketStep);
+        const cut = 2 * ((barAcross - Tokens.border.thickness) * pocketRun + pocketStep);
         return bar.gapTo - bar.gapFrom - cut >= Tokens.s(160) ? (bar.gapFrom + bar.gapTo) / 2 : -1;
     }
     // A panel of the bar hangs from the bar's edge at its full width.
@@ -288,7 +294,7 @@ PanelWindow {
     // the windows already there when it comes back: dropping it for
     // fullscreen left them stretched behind the bar afterwards, until the
     // workspace was switched.
-    readonly property int exclusiveBar: barEnabled && persistent ? Tokens.bar.width : Tokens.border.thickness
+    readonly property int exclusiveBar: barEnabled && persistent ? barAcross : Tokens.border.thickness
     readonly property int exclusiveLeft: barSide === "left" ? exclusiveBar : Tokens.border.thickness
     readonly property int exclusiveRight: barSide === "right" ? exclusiveBar : Tokens.border.thickness
     readonly property int exclusiveTop: barSide === "top" ? exclusiveBar : Tokens.border.thickness
@@ -1329,8 +1335,9 @@ PanelWindow {
             // slides out of the frame on its side
             x: win.barHorizontal ? 0 : win.barRight ? 0 : win.barWidth - width
             y: !win.barHorizontal ? 0 : win.barSide === "bottom" ? 0 : win.barWidth - height
-            width: win.barHorizontal ? parent.width : Tokens.bar.width
-            height: win.barHorizontal ? Tokens.bar.width : parent.height
+            width: win.barHorizontal ? parent.width : win.barAcross
+            height: win.barHorizontal ? win.barAcross : parent.height
+            across: win.barAcross
             horizontal: win.barHorizontal
             side: win.barSide
             screen: win.screen
@@ -1512,6 +1519,12 @@ PanelWindow {
                     if (!win.barDropping)
                         return;
                     win.barDropping = false;
+                    // a screen with a side of its own keeps the new one
+                    // to itself (bar.screens)
+                    if (BarLayout.ownPlace(win.screenName)) {
+                        BarLayout.setPlace(win.screenName, "side", win.barTarget);
+                        return;
+                    }
                     // moved at once; the file's change follows and says the same
                     Config.bar.side = win.barTarget;
                     const why = ShellJson.put("bar.side", win.barTarget);
@@ -2710,7 +2723,7 @@ PanelWindow {
                 readonly property bool flat: modelData === "top" || modelData === "bottom"
                 readonly property bool lit: win.barTarget === modelData
                 readonly property bool home: win.barSide === modelData
-                readonly property real across: Tokens.s(Math.max(40, flat ? Config.bar.height : Config.bar.width))
+                readonly property real across: Tokens.bar.widthOn(win.screenName, flat)
 
                 x: modelData === "right" ? barLanding.width - width : 0
                 y: modelData === "bottom" ? barLanding.height - height : 0
@@ -2762,7 +2775,7 @@ PanelWindow {
             readonly property point at: win.barCarryAt
             readonly property string side: win.barTarget
             readonly property bool flat: side === "top" || side === "bottom"
-            readonly property real across: Tokens.bar.widthOf(flat)
+            readonly property real across: Tokens.bar.widthOn(win.screenName, flat)
             // its place on that edge
             readonly property rect dock: side === "left" ? Qt.rect(0, 0, across, height) : side === "right" ? Qt.rect(width - across, 0, across, height) : side === "top" ? Qt.rect(0, 0, width, across) : Qt.rect(0, height - across, width, across)
             // how far the pointer is out past where the bar would reach
@@ -2826,6 +2839,7 @@ PanelWindow {
                     anchors.fill: parent
                     enabled: false
                     horizontal: carry.flat
+                    across: carry.across
                     side: carry.side
                     screen: win.screen
                     monitor: win.monitor

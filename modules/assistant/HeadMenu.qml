@@ -153,7 +153,7 @@ Item {
                 cut: Tokens.s(4)
                 strong: true
                 // (the plate's side of the screen: the left with the bar on the right)
-                icon: !headMenu.pane.windowed ? "open_in_new" : Config.bar.side === "right" ? "dock_to_left" : "dock_to_right"
+                icon: !headMenu.pane.windowed ? "open_in_new" : Tokens.bar.sideOn(Hypr.focusedMonitor?.name ?? "") === "right" ? "dock_to_left" : "dock_to_right"
                 iconSize: 15
                 text: headMenu.pane.windowed ? "ONTO THE PLATE" : "INTO A WINDOW"
                 fontSize: Tokens.font.tiny

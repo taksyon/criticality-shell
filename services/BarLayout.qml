@@ -424,6 +424,54 @@ Singleton {
         });
         put("screens", all);
     }
+    // ---- a screen's own side and size ----
+
+    // The screen has a side or a size of its own (bar.screens.<output>:
+    // `side`, `width`, `height`; read through Tokens.bar.sideOn and its
+    // neighbours). The sizes kept for each edge (bar.sideSizes) are
+    // everyone's bar's alone: a screen's own entry holds a width and a
+    // height, and takes whichever its side asks for.
+    readonly property var placeKeys: ["side", "width", "height"]
+    function ownPlace(screen: string): bool {
+        const own = Config.bar.screens?.[screen];
+        return !!own && typeof own === "object" && placeKeys.some(k => own[k] !== undefined);
+    }
+    // `side`, `width` or `height` where this screen reads it: its own
+    // entry where it has a place of its own, else everyone's
+    function setPlace(screen: string, key: string, value: var): void {
+        if (!ownPlace(screen)) {
+            put(key, value);
+            return;
+        }
+        const all = Object.assign({}, Config.bar.screens);
+        all[screen] = Object.assign({}, all[screen]);
+        all[screen][key] = value;
+        put("screens", all);
+    }
+    // A side and a size of its own for the screen, begun as what it has
+    // now; or those dropped, and everyone's again.
+    function setOwnPlace(screen: string, on: bool): void {
+        if (screen === "" || on === ownPlace(screen))
+            return;
+        const all = Object.assign({}, Config.bar.screens);
+        if (on) {
+            all[screen] = Object.assign({}, all[screen], {
+                side: Tokens.bar.sideOn(screen),
+                width: Tokens.bar.sizeOn(screen, false),
+                height: Tokens.bar.sizeOn(screen, true)
+            });
+        } else {
+            const rest = Object.assign({}, all[screen]);
+            for (const key of placeKeys)
+                delete rest[key];
+            if (Object.keys(rest).length > 0)
+                all[screen] = rest;
+            else
+                delete all[screen];
+        }
+        put("screens", all);
+    }
+
     // A list of its own for the screen, begun as a copy of what it shows
     // now; or that list dropped, and bar.entries again.
     function setOwn(screen: string, on: bool): void {

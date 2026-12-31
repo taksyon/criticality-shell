@@ -105,11 +105,15 @@ Item {
     // click's own action moves to the middle or right button
     property bool clicks: wide
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
     readonly property int columns: wide ? 2 : 1
     readonly property int cellGap: Tokens.s(3)
     // lying along the bar: a square as tall as the plate leaves room for
-    readonly property real rowSide: Tokens.bar.innerOf(root.horizontal) - Tokens.s(4) * 2
-    readonly property real lampWidth: horizontal ? rowSide : columns === 2 ? Math.floor((Tokens.bar.innerOf(root.horizontal) - cellGap * 3) / 2) : Tokens.bar.innerOf(root.horizontal) - cellGap * 2
+    readonly property real rowSide: root.inner - Tokens.s(4) * 2
+    readonly property real lampWidth: horizontal ? rowSide : columns === 2 ? Math.floor((root.inner - cellGap * 3) / 2) : root.inner - cellGap * 2
     // on a wide bar each lamp is a square, centred in its column: as wide
     // as the column, capped so a very wide bar leaves room for the SCRAM
     // below
@@ -150,8 +154,8 @@ Item {
     // any lamp at all over the rod (the grid of none is left out, gap and all)
     readonly property bool anyLamp: lampCount > 0
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(4) * 2 : Tokens.bar.innerOf(root.horizontal)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(5) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(4) * 2 : root.inner
+    implicitHeight: horizontal ? root.inner : column.implicitHeight + Tokens.s(5) * 2
 
     Behavior on implicitHeight {
         enabled: !root.horizontal
@@ -494,6 +498,7 @@ Item {
             horizontal: root.wide
             inline: root.horizontal
             across: root.rowSide
+            barInner: root.inner
             visible: root.batteryOn
             onClicked: if (root.clicks)
                 root.popouts.openPinned("battery", battery)

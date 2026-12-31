@@ -24,6 +24,20 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 bar-per-screen: A bar on its own edge, at its own size, on one screen
+
+A screen can have its bar on another edge and at another size than the
+rest: THIS SCREEN ONLY on EDIT BAR's BAR leaf. The frame, the panels, the
+drawers and the room left for windows follow that screen's bar. With the
+switch off everywhere nothing is different.
+
+- With an external monitor plugged in, right-click its bar, EDIT BAR, turn THIS SCREEN ONLY on and pick another SIDE: only that screen's bar moves.
+- On that screen open a bar panel, the launcher, the calculator and a window: each comes out of the right edge and no window lies under the bar.
+- Change WIDTH or HEIGHT there: the other screen's bar keeps its size. Press UNDO.
+- Drag that screen's bar to another edge and let go: the other screen's bar stays where it is.
+- Turn THIS SCREEN ONLY off again: the bar goes back to everyone's edge and size.
+- Save a profile with the switch on, turn it off, put the profile back on: the screen has its own bar again.
+
 ## 2027-01-01 pick-sounds: The pick mode's card names a thing's sounds
 
 The card has a SOUNDS line: the sounds the thing held is written to

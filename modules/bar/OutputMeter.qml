@@ -22,9 +22,13 @@ Item {
 
     readonly property bool charge: !Generator.reading && Generator.charging && Generator.chargeWatts > 0
     property bool horizontal: false
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
 
-    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(6) * 2 : Tokens.bar.innerOf(root.horizontal)
-    implicitHeight: horizontal ? Tokens.bar.innerOf(root.horizontal) : column.implicitHeight + Tokens.s(6) * 2
+    implicitWidth: horizontal ? column.implicitWidth + Tokens.s(6) * 2 : root.inner
+    implicitHeight: horizontal ? root.inner : column.implicitHeight + Tokens.s(6) * 2
 
     Plate {
         anchors.fill: parent
@@ -42,7 +46,7 @@ Item {
         verticalItemAlignment: Grid.AlignVCenter
 
         Display {
-            width: root.horizontal ? Tokens.s(52) : Tokens.bar.innerOf(root.horizontal) - Tokens.s(5) * 2
+            width: root.horizontal ? Tokens.s(52) : root.inner - Tokens.s(5) * 2
             padX: 2
             padY: Tokens.s(4)
             cut: Tokens.s(3)
@@ -57,6 +61,7 @@ Item {
             }
         }
         FitTxt {
+            room: root.inner - Tokens.s(4) * 2
             text: Generator.reading ? "MWe" : root.charge ? "CHG" : "GRID"
             label: true
             // the unit keeps its case

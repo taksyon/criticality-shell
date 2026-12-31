@@ -1763,7 +1763,7 @@ class Rig:
     def view(self):
         """The screen without the bar's strip (its clock and gauges move
         every second), as a region for image() and wait_still()."""
-        side, width = self.probe("[Config.bar.side, Tokens.bar.width]")
+        side, width = self.probe("(n => [Tokens.bar.sideOn(n), Tokens.bar.widthOn(n)])(Quickshell.screens[0]?.name ?? '')")
         w, h = self.size
         strip = int(width) + 8
         if side == "right":

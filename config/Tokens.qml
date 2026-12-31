@@ -136,6 +136,32 @@ Singleton {
             return widthOf(along) - root.s(6) * 2;
         }
         readonly property int padding: root.s(8)
+
+        // A screen's own bar (bar.screens.<output>: `side`, `width`,
+        // `height`), which stands for everyone's above on that screen:
+        // what is drawn on a screen, or sized by its bar, asks these with
+        // the screen's name. With nothing of its own there (or "" for no
+        // screen) they say what the ones above do.
+        readonly property var sides: ["left", "right", "top", "bottom"]
+        function sideOn(screen: string): string {
+            const own = Config.bar.screens?.[screen]?.side;
+            const side = sides.includes(own) ? own : Config.bar.side;
+            return sides.includes(side) ? side : "left";
+        }
+        function horizontalOn(screen: string): bool {
+            const side = sideOn(screen);
+            return side === "top" || side === "bottom";
+        }
+        // bar.width (standing) or bar.height (lying `along`), as written
+        function sizeOn(screen: string, along: bool): int {
+            const own = Config.bar.screens?.[screen]?.[along ? "height" : "width"];
+            return typeof own === "number" && own > 0 ? Math.round(own) : along ? Config.bar.height : Config.bar.width;
+        }
+        // the bar's thickness on that screen, where it stands now, or
+        // (`along` given) lying or standing
+        function widthOn(screen: string, along): int {
+            return root.s(Math.max(40, sizeOn(screen, along === undefined ? horizontalOn(screen) : !!along)));
+        }
     }
 
     readonly property QtObject border: QtObject {

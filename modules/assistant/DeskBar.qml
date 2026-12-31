@@ -155,7 +155,8 @@ Item {
             height: Tokens.s(27)
             cut: Tokens.s(4)
             strong: true
-            icon: Config.bar.side === "right" ? "dock_to_left" : "dock_to_right"
+            // (the plate comes out on the screen in front, on the side its bar leaves it)
+            icon: Tokens.bar.sideOn(Hypr.focusedMonitor?.name ?? "") === "right" ? "dock_to_left" : "dock_to_right"
             iconSize: 15
             text: bar.wordy ? "PLATE" : ""
             fontSize: Tokens.font.tiny

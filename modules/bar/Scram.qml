@@ -44,13 +44,17 @@ Item {
     // screen) it is drawn smaller, and never past the bottom of the screen.
     property real maxLength: Infinity
     property bool horizontal: false
-    readonly property real looseHeight: Tokens.bar.innerOf(root.horizontal)
+    // the bar's size across its edge: its own bar's, since a screen can
+    // have a bar of a size of its own (the bar hands it over)
+    property int across: Tokens.bar.widthOf(horizontal)
+    readonly property int inner: across - Tokens.s(6) * 2
+    readonly property real looseHeight: root.inner
     // (lying along the bar its length is only its width: the height is what
     // holds it, with room left above the plate, once centred, for the
     // lifted guard: it reaches about 0.12 w over the plate's top edge)
     // (it takes the bar's whole height, past the plates' margins, as the
     // core does)
-    readonly property real w: horizontal ? Math.max(Tokens.s(20), Math.min(Math.floor((Tokens.bar.widthOf(root.horizontal) - Tokens.s(4)) / 1.28), maxLength)) : Math.max(Tokens.s(28), Math.min(Tokens.bar.innerOf(root.horizontal), Math.floor(maxLength)))
+    readonly property real w: horizontal ? Math.max(Tokens.s(20), Math.min(Math.floor((root.across - Tokens.s(4)) / 1.28), maxLength)) : Math.max(Tokens.s(28), Math.min(root.inner, Math.floor(maxLength)))
 
     implicitWidth: w
     implicitHeight: w

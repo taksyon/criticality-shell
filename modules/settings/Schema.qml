@@ -471,7 +471,7 @@ QtObject {
                                     ordered: false,
                                     hint: "output name"
                                 }),
-                                f("map", "bar.screens", "A screen's own entries", "A screen's own list in place of Entries, by output name, as JSON: { \"entries\": [\"workspaces\", \"spacer\", \"clock\"] }. EDIT BAR in the bar's right-click menu writes it.", {
+                                f("map", "bar.screens", "A screen's own bar", "A screen's own entries, side and size in place of the ones above, by output name, as JSON: { \"entries\": [\"workspaces\", \"spacer\", \"clock\"], \"side\": \"bottom\", \"height\": 60 }. Each is optional. EDIT BAR in the bar's right-click menu writes it.", {
                                     keyLabel: "Output name",
                                     valueLabel: "Its bar (JSON)",
                                     json: true

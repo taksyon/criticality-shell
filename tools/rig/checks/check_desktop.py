@@ -740,6 +740,9 @@ def check_bar_edit_steps_back(rig):
         # put away and opened afresh: a new sitting
         rig.ipc("bar", "close")
         rig.wait_probe(pop + ".current", "")
+        # (the page goes with the plate once that is in: a menu asked for
+        # before then would still be turned to it)
+        rig.wait_probe("BarLayout.editing", "")
         _bar_edit(rig)
         assert steps() == 0 and not can("undo") and not can("reset")
     finally:

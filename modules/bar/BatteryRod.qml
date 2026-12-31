@@ -27,6 +27,9 @@ Item {
     // it has
     property bool inline: false
     property real across: Tokens.s(24)
+    // across the plates of the bar it stands on, upright (the status
+    // block hands it its own bar's)
+    property int barInner: Tokens.bar.innerOf(false)
 
     signal clicked
 
@@ -42,7 +45,7 @@ Item {
     // standing in a side bar (lying down on a wide one, as wide as the two
     // columns of lamps over it): the bar's width, not its height along an
     // edge (`horizontal` here is the rod lying down, not the bar)
-    implicitWidth: inline ? lift.implicitWidth : Tokens.bar.innerOf(false) - Tokens.s(3) * 2
+    implicitWidth: inline ? lift.implicitWidth : barInner - Tokens.s(3) * 2
     implicitHeight: inline ? across : horizontal ? lift.implicitHeight : Tokens.s(52)
 
     // while it flashes or the charge sweeps, a small window of its own

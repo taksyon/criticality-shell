@@ -86,8 +86,8 @@ Each area links to its section of the [manual](docs/manual.md).
 - **Control-room bar** on any edge, one column or two, with the entries
   you pick; a right click on it opens its menu, with its settings and
   EDIT BAR: its size, edge, lamps, tray and entries changed on the spot,
-  the entries dragged along the bar itself, a list of their own for one
-  screen; UNDO (Ctrl+Z) for each change, RESET to how it was, DEFAULTS.
+  the entries dragged along the bar itself, a list, an edge and a size
+  of their own for one screen; UNDO (Ctrl+Z) for each change, RESET to how it was, DEFAULTS.
   Named profiles of it (docked, travel), picked there or put on by
   themselves as screens are plugged in and out.
   Tucked into the frame, it takes turns with the drawer on its edge.
