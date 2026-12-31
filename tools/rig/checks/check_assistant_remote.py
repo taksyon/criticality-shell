@@ -186,7 +186,7 @@ def _python(rig):
 def check_in_a_terminal(rig):
     """The whole of it on a pty, by the setting's host: a message typed, leave
     shown and given, nothing in a reply that steers the terminal, and
-    Ctrl+D out."""
+    Ctrl+C twice out (once clears the line, or says how to leave)."""
     rig.probe(CLEAR)
     rig.probe("Assistant.code.add('note', 'dressed \\u001b[2J up')")
     env = dict(_env(rig), TERM="xterm-256color")
@@ -227,7 +227,15 @@ def check_in_a_terminal(rig):
         until("Ran it: hi")
         os.write(main, b"/tabs\r")
         until("CLAUDE CODE")
-        os.write(main, b"\x04")
+        # Ctrl+C: what is typed goes and it stays; on a bare line it says
+        # how to leave, and a second one leaves
+        os.write(main, b"half a line\x03")
+        time.sleep(0.5)
+        assert p.poll() is None, "Ctrl+C on a typed line left"
+        os.write(main, b"\x03")
+        until("Ctrl+C again to leave")
+        assert p.poll() is None, "one Ctrl+C left"
+        os.write(main, b"\x03")
         assert p.wait(10) == 0, "leaving is not a lost connection"
     finally:
         p.kill()

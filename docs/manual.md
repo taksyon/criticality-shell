@@ -5010,7 +5010,8 @@ was answered over there meanwhile and something else is being asked, nothing
 is given and it says so.
 
 `/tabs` lists the tabs, `/tab codeb` goes to one, `/help` has the list,
-`/quit` or Ctrl+D leaves; whatever runs there carries on. Any other word
+`/quit` or Ctrl+D leaves, and so does Ctrl+C twice on an empty line (one
+Ctrl+C clears what is typed); whatever runs there carries on. Any other word
 with a slash is a command for Claude.
 
 Both machines need this version of the shell, running (after a rebuild,

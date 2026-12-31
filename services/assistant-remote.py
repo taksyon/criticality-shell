@@ -254,7 +254,8 @@ HELP = """\
   /ask           all of what leave is asked for
   /tabs          the tabs open there
   /tab KEY       go to that tab
-  /quit          leave (Ctrl+D too); what runs there carries on
+  /quit          leave (Ctrl+D too, or Ctrl+C twice); what runs there
+                 carries on
   Alt+Enter makes a new line. Any other / word goes to Claude; //word sends
   one of these."""
 
@@ -549,6 +550,22 @@ def talk(link, tab):
     @keys.add("escape", "enter")
     def _(event):
         event.current_buffer.insert_text("\n")
+
+    # Ctrl+C clears what is typed; on a bare line it says how to leave, and
+    # a second one within a few seconds leaves (as a shell's or Claude
+    # Code's own prompt does: one alone, hit by habit, must not drop it)
+    armed = [0.0]
+
+    @keys.add("c-c")
+    def _(event):
+        if event.current_buffer.text:
+            event.current_buffer.reset()
+            armed[0] = 0.0
+        elif time.monotonic() - armed[0] < 3:
+            event.app.exit(exception=EOFError)
+        else:
+            armed[0] = time.monotonic()
+            print("%sCtrl+C again to leave (what runs there carries on)%s" % (DIM, OFF), flush=True)
 
     session = PromptSession(erase_when_done=True, key_bindings=keys)
     # (by way of patch_stdout: over the line being typed, from any thread)
