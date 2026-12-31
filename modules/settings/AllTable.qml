@@ -79,7 +79,7 @@ Item {
     C.HorizontalHeaderView {
         id: header
 
-        width: parent.width
+        // (a table view too: sized as the table is, below)
         syncView: table
         clip: true
         interactive: false
@@ -148,16 +148,44 @@ Item {
     TableView {
         id: table
 
+        objectName: "allTableView"
         x: 1
         y: header.height + 1
-        width: parent.width - 2
-        height: parent.height - y - 1
         clip: true
         activeFocusOnTab: true
         boundsBehavior: Flickable.StopAtBounds
         columnWidthProvider: column => column < 3 ? Math.round(width * root.shares[column]) : width - root.shares.slice(0, 3).reduce((a, s) => a + Math.round(width * s), 0)
         rowHeightProvider: () => Tokens.t(22)
         onWidthChanged: forceLayout()
+
+        // Its size follows the window only while it is on show, and its
+        // header's with it. Under a page of settings it would still hold
+        // a screenful of cells and lay every one of them out again at
+        // each step of a resize of the window, and the header would make
+        // its sections anew: a quarter of what a step cost. Hidden, they
+        // keep the size they had (none, until first shown) and the table
+        // where it was scrolled to
+        Binding {
+            target: table
+            property: "width"
+            value: root.width - 2
+            when: root.visible
+            restoreMode: Binding.RestoreNone
+        }
+        Binding {
+            target: header
+            property: "width"
+            value: root.width
+            when: root.visible
+            restoreMode: Binding.RestoreNone
+        }
+        Binding {
+            target: table
+            property: "height"
+            value: root.height - table.y - 1
+            when: root.visible
+            restoreMode: Binding.RestoreNone
+        }
         model: TableModel {
             TableModelColumn {
                 display: "key"

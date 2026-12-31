@@ -8,7 +8,8 @@ long as the pointer rests; the Your sounds page, every sound with the
 file it plays, where either is changed only after it is said what that does;
 and the Panel sounds page, whose table has every sound too and whose muted
 list offers them; and the To try page, every setting that was merged
-switched off until tried with what to try."""
+switched off until tried with what to try; and the table of every setting
+is sized and laid out only while it is on show."""
 
 import json
 import os
@@ -1211,3 +1212,61 @@ def check_the_trials_have_one_page(rig):
         _shut(rig) if rig.probe(TOP + " !== null") else None
         rig.write_config({"border": {"toolsRelease": False}, "appearance": {"fontScale": 1}})
         rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
+
+# ---- the table of every setting, while it is not on show ----------------
+
+def check_the_table_is_laid_out_only_on_show(rig):
+    """The table of every setting follows the window's size only while it
+    is shown (a hidden one laid every cell out again at each step of a
+    resize): before it is first shown it has no size and no cells; shown,
+    it and its header fill their place and the columns the table; hidden
+    again it keeps its size and where it was scrolled to while the window
+    is resized; and shown again it fills its place at the new size, the
+    columns with it, still scrolled to where it was. At the user's text
+    size too."""
+    mark = rig.mark()
+    # (hidden parts and all: root.find passes over what is not shown)
+    part = ("(n => { const at = i => { if (i.objectName === n) return i; const kids = Array.prototype.slice.call(i.children || []);"
+            " if (i.contentItem && i.contentItem !== i && !kids.includes(i.contentItem)) kids.push(i.contentItem);"
+            " for (const c of kids) { const f = at(c); if (f) return f; } return null; }; return at(%s); })" % TOP)
+    view, whole = part + "('allTableView')", part + "('settingsTable')"
+    size = lambda: rig.probe("(v => [v.width, v.height, v.contentY])(%s)" % view)
+    cols = lambda: rig.probe("(v => [0, 1, 2, 3].reduce((w, c) => w + v.columnWidth(c), 0))(%s)" % view)
+
+    def shown():
+        rig.ipc("settings", "section", "all")
+        rig.wait_probe("%s.shows.all" % WIN, True, 5)
+        place = rig.probe("(t => [t.width, t.height])(%s)" % whole)
+        rig.wait_for(lambda: abs(size()[0] - (place[0] - 2)) < 0.5 and size()[1] > 0, 5, what="the table as wide as its place (%s): %s" % (place, size()))
+        got = size()
+        header = rig.probe("%s.parent.children[0].width" % view)
+        assert abs(header - place[0]) < 0.5, "the header is %s wide in a place of %s" % (header, place)
+        assert got[1] <= place[1] and got[1] > place[1] - 40, "the table is %s high in a place of %s" % (got, place)
+        rig.wait_for(lambda: abs(cols() - got[0]) < 1.5, 5, what="the columns as wide as the table (%s): %s" % (got[0], cols()))
+        assert rig.probe("%s.rows" % view) > 100 and rig.probe("%s.contentItem.children.length" % view) > 20, "the table shown has no cells"
+        return got
+
+    try:
+        for scale in (1, 1.35):
+            _open(rig, "common", (1300, 900), scale)
+            assert size()[:2] == [0, 0], "the table has a size (%s) before it was ever shown" % size()
+            assert rig.probe("%s.contentItem.children.length" % view) < 8, "the table holds cells before it was ever shown"
+            first = shown()
+            rig.probe("(v => { v.contentY = 220; return true; })(%s)" % view)
+            rig.ipc("settings", "section", "common")
+            rig.wait_probe("%s.shows.all" % WIN, False, 5)
+            _resize(rig, 1100, 760)
+            rig.settle(0.4)
+            assert size() == [first[0], first[1], 220], "hidden, the table went from %s to %s as the window was resized" % (first, size())
+            again = shown()
+            assert again[0] < first[0] - 100 and again[1] < first[1] - 60, "shown again the table is %s, as it was (%s) before the window was made smaller" % (again, first)
+            assert again[2] == 220, "the table lost where it was scrolled to: %s" % again
+            _keep(rig, "settings-table-again-%s" % scale)
+            _shut(rig)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig) if rig.probe(TOP + " !== null") else None
+        rig.write_config({"appearance": {"fontScale": 1}})
+        rig.wait_probe("Config.appearance.fontScale", 1, 15)
+
