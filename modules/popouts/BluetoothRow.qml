@@ -21,7 +21,8 @@ ListRow {
     detail: device?.connected ? "CONNECTED" : device?.pairing ? "PAIRING" : device?.paired ? "PAIRED" : "AVAILABLE"
     trailing: charge < 0 ? "" : charge + "%"
     trailingIcon: Radios.batteryIcon(charge)
-    trailingColour: charge < 0 ? Colours.engraving : charge <= Radios.batteryOut ? Colours.accent : charge <= Radios.batteryLow ? Colours.hazard : Colours.blue
+    // with no charge the busy dots keep the row's own colour
+    trailingColour: charge < 0 ? (active ? accent : Colours.engraving) : charge <= Radios.batteryOut ? Colours.accent : charge <= Radios.batteryLow ? Colours.hazard : Colours.blue
     active: !!device?.connected
     accent: Colours.blue
 }

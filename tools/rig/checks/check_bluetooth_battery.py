@@ -88,19 +88,24 @@ def check_row_shows_the_charge_and_follows_it(rig):
         rig.probe("%s.batteryAvailable = false" % D)
         assert rig.probe(SHOWN)[:3] == [-1, "", ""]
         assert rig.spot("text", "0%") is None
+        # still connected: the busy dots, drawn in this colour, keep the panel's blue
+        assert rig.probe(SHOWN)[3:] == [True, False, False], "a connected row with no charge lost its blue"
         rig.probe("(d => { d.batteryAvailable = true; d.battery = 0.5; })(%s)" % D)
         assert rig.probe(SHOWN)[:3] == [50, "50%", "battery_full"]
         rig.probe("%s.connected = false" % D)
         assert rig.probe(SHOWN)[:3] == [-1, "", ""]
         assert rig.probe("[%s.detail, %s.active]" % (R, R)) == ["PAIRED", False]
+        assert rig.probe("Qt.colorEqual(%s.trailingColour, Colours.engraving)" % R) is True
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.probe("(r => { if (r) { const d = r.device; root.made = root.made.filter(o => o !== r && o !== d); r.destroy(); if (d) d.destroy(); } return true; })(%s)" % R)
 
 
-def check_panel_comes_out_with_its_rows(rig):
+def check_panel_comes_out_without_a_word(rig):
     """The Bluetooth panel still comes out and goes back without a word in
-    the log (with no adapter here it has no rows)."""
+    the log. With no adapter here it has no rows, so the panel's own
+    delegate (a BluetoothRow given `device: modelData`) is never made in
+    the rig: that wiring goes untested."""
     mark = rig.mark()
     rig.ipc("bar", "open", "bluetooth")
     try:
