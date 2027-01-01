@@ -150,4 +150,21 @@ private:
     qint64 m_longest = 0;
     qint64 m_total = 0;
     int m_goes = 0;
+    // The blocks a slice coloured out of sight that the TextEdit has not
+    // been told of yet (tell), first to last; -1: none. Each word to it
+    // makes it draw a frame, and this thread waits for the frame before
+    // the next slice: told of every slice, a long file was coloured at the
+    // frame rate, a few slices a second where frames are slow. The layout
+    // is told of them slice by slice as before, but with its signals held
+    // (m_quietFrom: its "draw it all again" is what asked for the frame),
+    // and the TextEdit of all of them when they may be seen or are done:
+    // as the view comes near them, before an edit, and at the end.
+    void tell();
+    int m_untoldFirst = -1;
+    int m_untoldLast = -1;
+    int m_quietFrom = -1;
+    int m_quietTo = -1;
+    bool m_defer = false; // in a slice: blocks out of sight are told later
+    // from the end of one slice to the start of the next (tick)
+    QElapsedTimer m_sinceTick;
 };

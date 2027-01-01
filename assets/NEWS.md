@@ -24,6 +24,17 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 long-file-colours: A long file gets its colours in seconds
+
+A long file in the editor took a minute or more to get its syntax colours,
+most of all with the view far down it: every small step of the colouring
+made the editor draw and lay out the whole text again. The steps now say
+so only for what is in view, and for the rest when it comes into view or
+all is done.
+
+- Open a file of several thousand lines in the editor and go to its end:
+  the colours are there within seconds, and typing stays smooth meanwhile.
+
 ## 2026-12-31 controls-smaller: The control panel is drawn smaller
 
 The control panel's levers, keys and rows are drawn at seven tenths of

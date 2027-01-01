@@ -4,6 +4,7 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QColor>
+#include <QSignalBlocker>
 #include <QMetaEnum>
 #include <QTextBlock>
 #include <QTextDocument>
@@ -43,6 +44,8 @@ struct BlockState : QTextBlockUserData {
 constexpr qint64 EditNs = 8'000'000;
 // a slice between frames, its word to the layout counted in
 constexpr qint64 SliceNs = 6'000'000;
+// and the longest one, where the time between two slices is long anyway
+constexpr qint64 SliceMostNs = 150'000'000;
 // the most blocks coloured ahead for the view
 constexpr int ViewBlocks = 150;
 
@@ -132,6 +135,9 @@ void CodeHighlighter::setView(int first, int last)
 {
     m_viewFirst = qMax(0, first);
     m_viewLast = qMin(last, m_viewFirst + ViewBlocks);
+    // (what was coloured out of sight may be in it now)
+    if (m_untoldFirst >= 0 && m_untoldFirst <= m_viewLast + ViewBlocks && m_untoldLast >= m_viewFirst - ViewBlocks)
+        tell();
     // (not while blocks are coloured again after an edit: those slices
     // stop at the first block that ends as it did)
     m_viewWanted = m_pending && m_resume == 0 && m_viewFirst > m_done;
@@ -188,8 +194,9 @@ void CodeHighlighter::schedule()
         m_resume = m_firm = 0;
         m_viewWanted = false;
         m_tick.stop();
+        tell();
     } else if (!m_tick.isActive()) {
-        m_tick.start();
+        m_tick.start(0);
     }
     if (pending == m_pending)
         return;
@@ -205,6 +212,14 @@ void CodeHighlighter::beforeChange(int position, int removed, int added)
     m_joined = false;
     m_clock.start();
     const QTextDocument *doc = document();
+    // the blocks not told of yet have moved with the edit, by as many as
+    // it put in or took out: all they may be now are told
+    if (m_untoldFirst >= 0) {
+        const int by = doc->blockCount() - m_blocks;
+        m_untoldFirst = qMax(0, qMin(m_untoldFirst, m_untoldFirst + by));
+        m_untoldLast += qMax(0, by);
+        tell();
+    }
     // (a text set whole: nothing of the old one is left)
     if (position == 0 && added >= doc->characterCount() - 1) {
         m_done = m_scanned = m_resume = m_firm = 0;
@@ -323,12 +338,24 @@ void CodeHighlighter::tick()
 {
     if (!document())
         return;
+    // What a slice leaves behind can cost far more than the slice: with
+    // the view far down a long file the layout lays out again all that lies
+    // between the blocks a slice changed and the view, before the next
+    // frame, and a frame of a long file is slow to draw where there is no
+    // graphics card. Slices of 6 ms then took most of a second each, a
+    // minute and more for a file. So a slice is as long as a quarter of
+    // the wait since the last one: the shell answers no slower for it, and
+    // there are that many fewer waits.
+    const qint64 slice = m_sinceTick.isValid() ? qBound(SliceNs, m_sinceTick.nsecsElapsed() / 4, SliceMostNs) : SliceNs;
     m_clock.start();
     m_changed = 0;
     // (half the slice to parse in: the layout takes the rest, and more of
     // it the deeper in the file)
-    if (!viewFirst(SliceNs / 2))
-        advance(SliceNs / 2, m_step);
+    if (!viewFirst(slice / 2)) {
+        m_defer = true;
+        advance(slice / 2, int(qMin<qint64>(qint64(m_step) * slice / SliceNs, 1 << 20)));
+        m_defer = false;
+    }
     const int changed = m_changed;
     flush();
     const qint64 took = m_clock.nsecsElapsed();
@@ -338,6 +365,10 @@ void CodeHighlighter::tick()
     if (changed >= 8)
         m_step = int(qBound<qint64>(qint64(8), changed * SliceNs / qMax<qint64>(took, 100'000), qint64(4096)));
     schedule();
+    if (m_pending)
+        m_sinceTick.start();
+    else
+        m_sinceTick.invalidate();
 }
 
 // The blocks in view, when the slices are not there yet: the parser is read
@@ -453,14 +484,41 @@ bool CodeHighlighter::colour(QTextBlock block)
 
 void CodeHighlighter::dirty(const QTextBlock &block)
 {
-    m_dirtyFrom = m_dirtyFrom < 0 ? block.position() : qMin(m_dirtyFrom, block.position());
-    m_dirtyTo = qMax(m_dirtyTo, block.position() + block.length());
     ++m_changed;
     // The TextEdit draws a block again only when it hears of a change of
     // the text (contentsChange, which this is not) or of that block from
     // the layout. Without this the block had its colours and went on being
     // drawn as it was: whatever the slices coloured stayed plain on screen.
+    // A block a slice colours out of sight is told of later, with the
+    // others (tell): every word to the TextEdit costs a frame, in which
+    // it builds its picture of the whole text again.
+    if (m_defer) {
+        const int n = block.blockNumber();
+        if (n < m_viewFirst - ViewBlocks || n > m_viewLast + ViewBlocks) {
+            m_untoldFirst = m_untoldFirst < 0 ? n : qMin(m_untoldFirst, n);
+            m_untoldLast = qMax(m_untoldLast, n);
+            m_quietFrom = m_quietFrom < 0 ? block.position() : qMin(m_quietFrom, block.position());
+            m_quietTo = qMax(m_quietTo, block.position() + block.length());
+            return;
+        }
+    }
+    m_dirtyFrom = m_dirtyFrom < 0 ? block.position() : qMin(m_dirtyFrom, block.position());
+    m_dirtyTo = qMax(m_dirtyTo, block.position() + block.length());
     Q_EMIT document()->documentLayout()->updateBlock(block);
+}
+
+// The TextEdit told of every block coloured since the last time (one that
+// kept its colours among them is drawn again for nothing, which is cheap).
+void CodeHighlighter::tell()
+{
+    if (m_untoldFirst < 0 || !document())
+        return;
+    QTextDocument *doc = document();
+    QAbstractTextDocumentLayout *layout = doc->documentLayout();
+    QTextBlock block = doc->findBlockByNumber(m_untoldFirst);
+    for (int n = m_untoldFirst; block.isValid() && n <= m_untoldLast; ++n, block = block.next())
+        Q_EMIT layout->updateBlock(block);
+    m_untoldFirst = m_untoldLast = -1;
 }
 
 void CodeHighlighter::flush()
@@ -468,6 +526,13 @@ void CodeHighlighter::flush()
     if (m_dirtyFrom >= 0 && document())
         document()->markContentsDirty(m_dirtyFrom, m_dirtyTo - m_dirtyFrom);
     m_dirtyFrom = m_dirtyTo = -1;
+    // blocks out of sight: the layout takes their new formats in, and says
+    // nothing (colours alone move no line; tell() has them drawn)
+    if (m_quietFrom >= 0 && document()) {
+        const QSignalBlocker hush(document()->documentLayout());
+        document()->markContentsDirty(m_quietFrom, m_quietTo - m_quietFrom);
+    }
+    m_quietFrom = m_quietTo = -1;
 }
 
 // ---- a line ----------------------------------------------------------------

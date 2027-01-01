@@ -235,6 +235,36 @@ def check_colours_put_on_in_an_edit_are_drawn(rig):
         _shut(rig)
 
 
+def check_colours_put_on_out_of_sight_are_drawn_when_seen(rig):
+    """The slices tell the TextEdit of the blocks they colour out of sight
+    only now and then (every word to it costs a frame of the whole text):
+    gone to while the rest of the file still waits, those blocks are drawn
+    in their colours, as they are once all of it is done."""
+    folder = _folder(rig)
+    text = _python(21000)
+    lines = len(text.splitlines())
+    path = _write(folder, "seen.py", text)
+    try:
+        _open(rig, path)
+        _coloured(rig)
+        rig.probe("((b) => { b.edit.cursorPosition = 0; b.ensureVisible(); b.doc.highlight = false; return true; })(%s)" % BUF)
+        rig.wait_probe("!%s.doc.colouring && !%s.doc.highlighting" % (BUF, BUF), True, 60)
+        rig.probe("(%s.doc.highlight = true, true)" % BUF)
+        # a fifth of it coloured, by slices, with the view at the top
+        rig.wait_probe("%s.doc.formatsOf(%d).length > 0" % (BUF, lines // 5), True, 60)
+        early = _inks(rig, (0.1,))[0]
+        waiting = rig.probe("%s.doc.colouring" % BUF)
+        _coloured(rig)
+        late = _inks(rig, (0.1,))[0]
+        assert late > 2000, "a tenth of the way down shows no colour at the end: %d" % late
+        if not waiting:
+            return "the file was coloured before the view got there: nothing to tell apart"
+        assert abs(early - late) <= late * 0.05, "a tenth of the way down, coloured out of sight, was drawn with %d coloured pixels while the rest waited, %d at the end" % (early, late)
+        return "%d KB: what was coloured out of sight is drawn in its colours when gone to" % (len(text) // 1024)
+    finally:
+        _shut(rig)
+
+
 def check_the_view_is_coloured_first(rig):
     folder = _folder(rig)
     text = _python(21000)
