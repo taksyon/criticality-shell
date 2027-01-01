@@ -1101,6 +1101,26 @@
    ]
   },
   {
+   "title": "pictures",
+   "group": "Screens and power",
+   "tab": 4,
+   "kind": "ipc",
+   "items": [
+    {
+     "call": "pictures toggle|close",
+     "desc": "radiography, the picture viewer: a picture fitted to the window, zoomed by the wheel or a pinch about the pointer and moved by a drag"
+    },
+    {
+     "call": "pictures open <path>",
+     "desc": "open it, with a picture (\"\" as it was)"
+    },
+    {
+     "call": "pictures next|previous",
+     "desc": "the next picture of the folder, and the one before"
+    }
+   ]
+  },
+  {
    "title": "gitconsole",
    "group": "Screens and power",
    "tab": 4,

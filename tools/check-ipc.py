@@ -115,7 +115,7 @@ GROUPS = [
     ("Screen", ["screenshot", "record", "sharePicker", "brightness", "wallpaper", "colours"]),
     ("Session", ["lock", "keepAwake", "idle", "nightlight", "updates", "plant-room", "nix", "drives", "polkit",
                  "scroll"]),
-    ("Screens and power", ["displays", "units", "calendar", "storage", "hardware", "ports", "sysmon", "pdf", "gitconsole", "journal", "processes", "netmon", "perimeter",
+    ("Screens and power", ["displays", "units", "calendar", "storage", "hardware", "ports", "sysmon", "pdf", "pictures", "gitconsole", "journal", "processes", "netmon", "perimeter",
                            "shiftlog", "files", "editor", "diff", "reader", "links", "spreadsheet", "maps", "mimic", "instruments", "alarm", "session", "vpn",
                            "tablet", "touchtest", "touch", "charge", "power"]),
     ("Alarms, messages and sounds", ["alarms", "lamps", "toast", "sounds"]),

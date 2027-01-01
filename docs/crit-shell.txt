@@ -7,6 +7,7 @@ SYNOPSIS
     crit-shell ipc show
     crit-shell read <file>
     crit-shell soundtrim <file>
+    crit-shell picture <file>
     crit-shell app <name> [arguments...]
     crit-shell-restart [command...]
     crit-remote [--host <host>] [--tabs | <tab>]
@@ -51,6 +52,11 @@ OPENING A FILE
         Open a sound file in the running shell's sound trimmer. Its
         .desktop entry, criticality-soundtrim.desktop, runs this for
         sound files with tools.soundTrimDefault on.
+
+    crit-shell picture <file>
+        Open a picture in the running shell's picture viewer. Its
+        .desktop entry, criticality-pictures.desktop, runs this for
+        pictures with files.pictureDefault on.
 
 APPS IN A PROCESS OF THEIR OWN
     crit-shell app <name> [arguments...]
@@ -508,6 +514,13 @@ COMMANDS
                                 drawn as you scroll, zoom, fit, search,
                                 and dark, sepia and high-contrast modes
     pdf open <path>             open it, with a PDF ("" as it was)
+    pictures toggle|close       radiography, the picture viewer: a
+                                picture fitted to the window, zoomed by
+                                the wheel or a pinch about the pointer
+                                and moved by a drag
+    pictures open <path>        open it, with a picture ("" as it was)
+    pictures next|previous      the next picture of the folder, and the
+                                one before
     gitconsole toggle|close     configuration control, the git console:
                                 status, staging, commits, branches and
                                 history of one repository

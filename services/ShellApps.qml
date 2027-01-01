@@ -844,6 +844,25 @@ Singleton {
             command: "touch"
             commandIcon: "touch_app"
             detail: "Touch test: what each touch and gesture registered"
+        },
+        ShellApp {
+            key: "pictures"
+            name: "IMAGE VIEWER"
+            icon: "image"
+            words: "image picture photo viewer radiography png jpg jpeg webp gif svg zoom pan look"
+            about: "Look at a picture: zoom at the pointer, drag to move"
+            lamp: Colours.coolant
+            holder: PictureViewer
+            flag: "open"
+            opens: () => PictureViewer.show("")
+            carries: () => ({
+                        path: PictureViewer.path
+                    })
+            resumes: c => PictureViewer.resume(c)
+            window: "qs.modules.pictures.PictureWindow"
+            title: "Radiography"
+            command: "image"
+            detail: "Radiography: the picture viewer"
         }
     ]
 

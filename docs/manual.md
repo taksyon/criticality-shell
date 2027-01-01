@@ -1809,9 +1809,9 @@ How an app's window behaves once it is up is in
 
 A key says what its app is, where the app's window has a name from the
 plant: TEXT EDITOR opens PROCEDURES, MARKDOWN READER DOCUMENT CONTROL,
-DIFF VIEWER CHANNEL CHECK, PDF VIEWER the RECORDS ROOM, NETMON the
-EFFLUENT MONITOR, GIT CONSOLE CONFIGURATION CONTROL, SPREADSHEET HEAT
-BALANCE and MAPS SITE SURVEY. Typing the plant's name finds the key too.
+DIFF VIEWER CHANNEL CHECK, PDF VIEWER the RECORDS ROOM, IMAGE VIEWER
+RADIOGRAPHY, NETMON the EFFLUENT MONITOR, GIT CONSOLE CONFIGURATION
+CONTROL, SPREADSHEET HEAT BALANCE and MAPS SITE SURVEY. Typing the plant's name finds the key too.
 
 The dashboard, the launcher and the simulator are not on it: the first
 two have their own shortcuts and places in the frame, and the simulator
@@ -2042,6 +2042,7 @@ What each shows again:
 | Document control | the file, READ or EDIT, how far down, and what was typed and not saved, all of it deleted too (up to 256 KiB) |
 | Channel check | the two sides, or the file and its revision, one column or two, and how far down |
 | Records room | the document, the page and how far into it, the fit, the zoom and the colours |
+| Radiography | the picture, and whether it was fitted or how far it was zoomed |
 | Settings | the section, the page, the search and how far down |
 | Graphing calculator | its sheet and view (in `grapher.json` as ever) |
 | Shift calendar | the day, and the entry being written or the one whose notes are up |
@@ -2398,6 +2399,74 @@ each mode with nothing drawn again, the search, the cache cap, and what a
 bad file and missing tools say. The reading-mode shader is
 `assets/shaders/ink.frag`, compiled to the committed `ink.frag.qsb` by
 `tools/gen-shaders.py`.
+
+### Radiography: the picture viewer
+
+RADIOGRAPHY (IMAGE VIEWER on the apparatus rack, `:image` in the
+launcher, Open with… in FUEL HANDLING for a picture, "Open in the shell's
+picture viewer" on a link in the assistant, `crit-shell ipc call pictures
+toggle|open <path>|next|previous|close`) shows one picture on a viewing
+glass: a PNG, JPEG, WebP, GIF, SVG or BMP, and an AVIF, TIFF or ICO where
+Qt has the plugin for it. With nothing open, OPEN or Ctrl+O asks the
+[file picker](#file-picker) for one.
+
+```sh
+crit-shell picture shots/plate.png   # from your folder, as other programs open a file
+```
+
+- **Fitted first.** A picture comes up whole, as large as the window
+  lets it be and never larger than its own pixels (an SVG fills the
+  glass, and is drawn again sharp at each size).
+- **Zoom and move, with no mode to turn on.** The wheel zooms about the
+  pointer, and so does a two-finger pinch (the picture, never the window
+  as a pinch does elsewhere, [below](#windows-of-the-apps)). A press and a
+  drag moves it; two fingers on the touchpad move it too. `+` and `-`
+  zoom by a quarter, `0` fits it again, `1` shows it pixel for pixel, and
+  a double click goes between those two. Up and Down move it, Shift with
+  Left and Right sideways. `B` puts a light ground under a picture that
+  is see-through. Ctrl with plus, minus and 0 is the window's own zoom,
+  as in every window.
+- **The folder's pictures.** Right, Page Down or Space goes to the next
+  picture of the folder, Left, Page Up or Backspace to the one before,
+  Home and End to the first and last, in the order a file manager lists
+  them (`shot 2` before `shot 10`); it stops at the ends. Each comes up
+  fitted.
+- **The header** is the slim row of the editor and the file manager: the
+  menu key (FILE and VIEW have everything above), the name, the file,
+  and at the right its size in its own pixels, the zoom, and which of the
+  folder's pictures it is (3 OF 12).
+- **A GIF or an animated WebP plays**, for as long as the window is seen.
+- **Large pictures.** A still picture is decoded off the shell's main
+  thread. One larger than the screen is decoded at no more than the
+  screen's long side, which is all that a fitted picture can show; zoomed
+  past that, it is decoded whole, once, the soft one staying up until the
+  sharp one is ready. One too large for Qt to decode whole stays soft.
+- **A file that changes** is read again; one that goes says GONE FROM
+  DISK, and one that is no picture THIS PICTURE CAN'T BE READ.
+
+A picture is treated as untrusted: its path is only ever an argument, its
+size is read from the head of the file by a small program of the shell's
+(Pillow, with the package's Python; without it the size is known only
+once it is decoded, and a large picture is decoded whole), and the
+decoding is Qt's own.
+
+To have it open pictures from anywhere, a double click in a file manager
+or `xdg-open`, turn on **Settings › Files › Open pictures in the shell's
+viewer** (`files.pictureDefault`, off by default). It is then the default
+for PNG, JPEG, GIF and BMP, and for SVG, WebP, AVIF, TIFF and ICO where
+Qt's plugin for the kind is installed. Turned off, they open in whatever
+they opened in before. As for the [sound trimmer](#sound-trimmer), the shell writes
+this in `~/.config/hyprland-mimeapps.list`, changes only its own lines
+there and never `mimeapps.list` itself; the two live in that list side by
+side. The package installs the entry it names,
+`criticality-pictures.desktop`, whose `Exec` is `crit-shell picture %f`,
+so after a restart onto a new build it needs the shell of that build
+running. A picture opened this way takes the place of the one shown, and
+the window comes to the workspace you are on.
+
+Its check is `check_pictures` (`tools/rig/run pictures`): it makes its
+pictures by hand (PNG, BMP, GIF, SVG), turns the rig's wheel and drags
+with its pointer, and reads the zoom, the place and the decoded size back.
 
 ### Penetrations: the hardware window
 
@@ -3668,7 +3737,8 @@ there is none, by `xdg-open`), or in [Procedures](#procedures-text-editor) when
 thread). A `.procedure` file opens there as a [workspace](#workspaces)
 either way. A file with its run bit asks: RUN, IN A TERMINAL, or EDIT.
 **Open with…** lists the shell's own first: its PDF reader for a PDF
-([Records room](#records-room-the-pdf-reader)), its editor (when it is on)
+([Records room](#records-room-the-pdf-reader)), its picture viewer for a
+picture ([Radiography](#radiography-the-picture-viewer)), its editor (when it is on)
 and, for a Markdown file, [Document
 control](#document-control-markdown-reader), for a CSV, TSV or Excel file [Heat
 balance](#heat-balance-spreadsheet). Then come the applications that

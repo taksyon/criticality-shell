@@ -1,0 +1,18 @@
+# packaging/criticality-pictures.desktop
+# RADIOGRAPHY, the shell's picture viewer, as an application other programs
+# can open a picture with. `crit-shell picture` hands the file to the
+# running shell; there is no viewer without the shell. Kept out of menus:
+# the shell's own launcher and rack already open it. It names no MimeType
+# on purpose: with one it could become what a picture opens in where no
+# viewer was ever made the default. files.pictureDefault makes it that
+# (services/PictureViewer.qml).
+[Desktop Entry]
+Type=Application
+Name=Radiography
+GenericName=Image Viewer
+Comment=Look at a picture in criticality-shell's viewer
+Exec=crit-shell picture %f
+Icon=image-x-generic
+Terminal=false
+NoDisplay=true
+Categories=Graphics;Viewer;

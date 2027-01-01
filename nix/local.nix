@@ -48,6 +48,7 @@ whole.overrideAttrs (old: {
     ../docs/crit-shell.txt
     ../packaging/criticality-reader.desktop
     ../packaging/criticality-soundtrim.desktop
+    ../packaging/criticality-pictures.desktop
   ];
   cmakeFlags = old.cmakeFlags ++ [ (lib.cmakeBool "BUILD_PLUGIN" false) ];
   # (copied, not linked: the plugin looks for the compiled QML beside itself,

@@ -60,7 +60,7 @@ from vptr import VirtualPointer  # noqa: E402
 TREE = ["apps", "assets", "components", "config", "hypr", "modules", "services", "tools"]
 # the package is built again only when one of these changes
 PACKAGE_INPUTS = ["plugin", "helper", "nix", "CMakeLists.txt", "packaging/criticality-reader.desktop",
-                  "packaging/criticality-soundtrim.desktop",
+                  "packaging/criticality-soundtrim.desktop", "packaging/criticality-pictures.desktop",
                   "packaging/criticality.portal", "packaging/criticality-portal.service.in"]
 # the QML the package holds, compiled: what check_compiled.py runs
 PACKAGE_QML = ["shell.qml", "apps", "components", "config", "modules", "services"]

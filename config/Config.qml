@@ -2294,6 +2294,14 @@ Singleton {
 
             // the shell's own file manager (FUEL HANDLING)
             property JsonObject files: JsonObject {
+                // PNG, JPEG, WebP, GIF, SVG and BMP files (and AVIF, TIFF
+                // and ICO where Qt has the plugin) open in the shell's
+                // picture viewer, RADIOGRAPHY, from anywhere on the desktop
+                // (`xdg-open`, a file manager's double click). `false`
+                // gives them back to whatever opened them before. It
+                // writes `~/.config/hyprland-mimeapps.list`, never
+                // `mimeapps.list`.
+                property bool pictureDefault: false
                 // Where a folder opens wherever the shell opens one (a link in
                 // the assistant, drives, the spent fuel pool, the launcher's
                 // file search). `"auto"`: the desktop's default application

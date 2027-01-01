@@ -28,10 +28,10 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 # every app of services/ShellApps.qml whose window comes back
 BACK = ["files", "editor", "reader", "diff", "pdf", "assistant", "settings", "grapher", "calendar", "shiftlog", "alarms",
         "processes", "netmon", "units", "storage", "journal", "hardware", "gitconsole", "displays", "network", "bluetooth",
-        "plant", "trim", "sysmon", "spreadsheet", "maps"]
+        "plant", "trim", "sysmon", "spreadsheet", "maps", "pictures"]
 TITLES = {"files": "Fuel handling", "editor": "Procedures", "reader": "Document control", "assistant": "Assistant",
           "settings": "Shell settings", "calendar": "Shift calendar", "shiftlog": "Shift Log", "processes": "Processes",
-          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "spreadsheet": "Heat balance", "maps": "Site survey", "trim": "Trim video"}
+          "units": "Units", "storage": "Spent fuel pool", "journal": "Sequence of events", "pdf": "Records room", "pictures": "Radiography", "spreadsheet": "Heat balance", "maps": "Site survey", "trim": "Trim video"}
 FALLS = "criticality-windows-falls"
 ORDER = "criticality-windows-order"
 SESSION_FILE = "criticality-windows-session"
@@ -291,6 +291,8 @@ def _show(rig, g):
     set_("diff", ["ChannelCheck.show(%s, %s, '')" % (js(g["a"]), js(g["b"])), "ChannelCheck.unified = true"],
          ("[ChannelCheck.left, ChannelCheck.right, ChannelCheck.unified]", [g["a"], g["b"], True]))
     set_("pdf", ["PdfReader.show(%s)" % js(g["pdf"])], ("PdfReader.path", g["pdf"]), ("PdfReader.phase", "ready"))
+    # (the picture viewer's is check_pictures.check_it_comes_back_on_its_picture:
+    # one window more here and the rest are too narrow to keep their places)
     set_("settings", [p["settings"] + ".go('appearance')", p["settings"] + ".open = true"], ("(x => [x.here.id, x.open])(%s)" % p["settings"], ["appearance", True]))
     set_("calendar", ["%s.pick(%s)" % (p["calendar"], js(day)), "%s.begin('')" % p["calendar"], "%s.takes(Object.assign(%s.leaves(), { form: { id: 'new', day: %s, title: 'Outage, week 2', time: '08:30', repeat: 'weekly', remind: [1440, 60] } }))" % (p["calendar"], p["calendar"], js(day))],
          (p["calendar"] + ".selKey", day), ("(f => [f.id, f.title, f.time, f.repeat, f.remind])(%s.leaves().form)" % p["calendar"], ["new", "Outage, week 2", "08:30", "weekly", [1440, 60]]))

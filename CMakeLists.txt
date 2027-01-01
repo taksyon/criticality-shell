@@ -79,7 +79,8 @@ if(INSTALL_SHELL)
     install(PROGRAMS tools/gen-schemes.py DESTINATION "${INSTALL_QSCONFDIR}/tools")
     # the document reader as an application, for text/markdown: its Exec
     # runs `crit-shell read`, from PATH (nix/package.nix makes it the
-    # package's own); and the sound trimmer, whose Exec runs
-    # `crit-shell soundtrim`
-    install(FILES packaging/criticality-reader.desktop packaging/criticality-soundtrim.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    # package's own); the sound trimmer, whose Exec runs
+    # `crit-shell soundtrim`; and the picture viewer, whose Exec runs
+    # `crit-shell picture`
+    install(FILES packaging/criticality-reader.desktop packaging/criticality-soundtrim.desktop packaging/criticality-pictures.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 endif()

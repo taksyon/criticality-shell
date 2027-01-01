@@ -107,6 +107,12 @@ SetMenu {
                 glyph: "picture_as_pdf",
                 run: () => PdfReader.show(to.path)
             });
+        else if (!to.dir && PictureViewer.isPicture(to.path))
+            rows.push({
+                text: "Open in the shell's picture viewer",
+                glyph: "image",
+                run: () => PictureViewer.show(to.path)
+            });
         rows.push("-", {
             text: "Show in the file manager",
             glyph: "folder_open",

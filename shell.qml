@@ -41,6 +41,7 @@ import qs.modules.processes
 import qs.modules.radios
 import qs.modules.reader
 import qs.modules.pdf
+import qs.modules.pictures
 import qs.modules.pick
 import qs.modules.picker
 import qs.modules.settings

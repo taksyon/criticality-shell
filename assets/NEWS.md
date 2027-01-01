@@ -24,6 +24,24 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 radiography-picture-viewer: Radiography, a picture viewer of the shell's own
+
+IMAGE VIEWER on the apparatus rack (`:image` in the launcher, Open with
+in the file manager) opens a picture fitted to its window. The wheel or a
+pinch zooms it about the pointer and a plain drag moves it; the arrows go
+through the pictures of its folder. It can be what pictures open in from
+anywhere: Settings, Files, Open pictures in the shell's viewer (off).
+
+- Open a large photograph from the file manager with Open with,
+  Radiography: turn the wheel over a detail, then drag the picture about.
+- Press Right and Left to go through the folder, 1 for pixel for pixel
+  and 0 to fit it again.
+- Pinch on the touchpad over the picture: it should zoom the picture at
+  the pointer, not the whole window.
+- Turn on Open pictures in the shell's viewer, then open a picture from
+  another file manager or with xdg-open: it should come up in
+  Radiography. Turned off, what opened it before should be back.
+
 ## 2027-01-01 station-drag-order: The station's places are dragged into order in the side bar
 
 A place of the station can be pressed and carried up or down to another

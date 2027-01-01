@@ -285,6 +285,7 @@ ONE_PART = {
     "modules/pdf/PdfWindow.qml": "the pages have the keys; the header's fields are a form",
     # (FilePane turns its own HoverFocus off in a picker: a name may be
     # half typed under the pointer)
+    "modules/pictures/PictureWindow.qml": "the picture has every key",
     "modules/picker/PickerWindow.qml": "one directory, and a name under it reached by Tab",
     "modules/plantroom/PlantRoom.qml": "the pane has every key",
     "modules/processes/ProcessesWindow.qml": "one search line; the list is the pointer's",

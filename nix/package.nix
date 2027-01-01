@@ -209,7 +209,8 @@ stdenv.mkDerivation (finalAttrs: {
     # document reader of the running shell (from where it was called: the
     # shell's own folder is not the caller's), which is what the reader's
     # .desktop entry runs; `crit-shell soundtrim FILE` the same in the
-    # sound trimmer; `crit-shell app NAME ...` is Quickshell on an
+    # sound trimmer and `crit-shell picture FILE` in the picture viewer;
+    # `crit-shell app NAME ...` is Quickshell on an
     # app's root of its own (apps/NAME, docs/dev/app-processes.md), which
     # the shell starts itself; `crit-shell standins` is what holds the
     # windows' places over a restart (hypr/standins), which hypr/restart.sh
@@ -232,6 +233,10 @@ stdenv.mkDerivation (finalAttrs: {
         f=\''${2:-}
         case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
         exec $out/libexec/crit-shell -p $out/share/criticality-shell ipc call instruments soundtrimfile "\$f" ;;
+      picture)
+        f=\''${2:-}
+        case \$f in "" | /* | file:*) ;; *) f=\$PWD/\$f ;; esac
+        exec $out/libexec/crit-shell -p $out/share/criticality-shell ipc call pictures open "\$f" ;;
       app)
         a=\''${2:-}
         case \$a in "" | *[!a-z0-9-]*) echo "crit-shell app NAME [...]" >&2; exit 2 ;; esac
@@ -243,7 +248,7 @@ stdenv.mkDerivation (finalAttrs: {
     exec $out/libexec/crit-shell -p $out/share/criticality-shell "\$@"
     EOF
     chmod +x $out/bin/crit-shell
-    for entry in reader soundtrim; do
+    for entry in reader soundtrim pictures; do
       substituteInPlace $out/share/applications/criticality-$entry.desktop \
         --replace-fail "Exec=crit-shell " "Exec=$out/bin/crit-shell "
     done

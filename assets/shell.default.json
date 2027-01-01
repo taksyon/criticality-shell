@@ -545,6 +545,7 @@
         "toast": true
     },
     "files": {
+        "pictureDefault": false,
         "folders": "auto",
         "vimKeys": false,
         "preview": true,

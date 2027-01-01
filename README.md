@@ -376,6 +376,11 @@ flicker of bad signal before they lock on.
 - **Records room**: a PDF reader that draws only the pages in view,
   with zoom, fit, search, and dark, sepia and high-contrast reading modes.
   ([manual](docs/manual.md#records-room-the-pdf-reader))
+- **Radiography**: a picture viewer that opens fitted, zooms at the
+  pointer with the wheel or a pinch and moves by a plain drag, steps
+  through the folder's pictures, plays GIFs, and can be the desktop's
+  default for pictures.
+  ([manual](docs/manual.md#radiography-the-picture-viewer))
 - **Penetrations**: every port and adapter of the machine (USB, USB-C,
   displays, audio, PCI, power, firmware) and what it can do. Its port map
   draws the laptop, or the desktop's back and front, with a line to each

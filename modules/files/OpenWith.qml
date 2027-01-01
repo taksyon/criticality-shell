@@ -11,7 +11,7 @@ import qs.components
 import qs.modules.settings
 
 // OPEN WITH (Shift+Enter, o with vim keys): the shell's own PDF reader (for
-// a PDF), its own editor (when it is on), its reader for a Markdown file
+// a PDF), its picture viewer (for a picture), its own editor (when it is on), its reader for a Markdown file
 // (Document control) and its spreadsheet for a CSV or Excel file (Heat
 // balance), then the applications that say they open this kind of file, the
 // default first, then every other application. The kind comes from FileOps.describe (off the GUI
@@ -121,6 +121,12 @@ Item {
                 name: "Records room (the shell's PDF reader)",
                 pdf: true
             });
+        if (!web && !dir && PictureViewer.isPicture(path))
+            mine.push({
+                id: "",
+                name: "Radiography (the shell's picture viewer)",
+                picture: true
+            });
         if (Config.editor.enabled && !web)
             mine.push({
                 id: "",
@@ -176,6 +182,11 @@ Item {
         }
         if (e.id === "" && e.pdf) {
             PdfReader.show(path);
+            close();
+            return;
+        }
+        if (e.picture) {
+            PictureViewer.show(path);
             close();
             return;
         }

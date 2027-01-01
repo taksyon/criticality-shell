@@ -114,6 +114,7 @@ QtObject {
             "tools.soundTrimDefault": "Open a sound file from a file manager or with xdg-open: it should come up in TRIM SOUND. Turned off again, what opened it before should be back.",
             "editor.ownProcess": "Restart the shell, then open the editor and work in it for a while: the bar should stay live whatever the editor does, and its files, keys and windows behave as before.",
             "colours.apps": "Change the scheme with a GTK and a Qt program open: both should follow, and Hyprland's borders too. Turned off, the colours from before should come back.",
+            "files.pictureDefault": "Open a picture from a file manager or with xdg-open: it should come up in RADIOGRAPHY, the shell's picture viewer. Turned off again, what opened it before should be back.",
             "files.portal": "Open or save a file from a browser or a Flatpak program: the dialog should be the shell's file picker. It needs the portal set up as well (filePortal.enable).",
             "handover.atLogin": "Log out and in: one plate should come up out of the bottom frame with the work orders open, the checklist's items left and the alarms since the login before. It should not come at a restart of the shell."
         })
@@ -1100,6 +1101,7 @@ QtObject {
                                 }),
                                 sp("files.recent", "Recent folders and files", "How many of the folders last visited the places list, and of an application's recent files the file picker lists among them. 0 lists and keeps none.", 0, 20),
                                 ck("files.preview", "File preview", "A picture, or a video's poster frame, at the foot of the file manager's places for the file under the cursor. Its head folds it away."),
+                                ck("files.pictureDefault", "Open pictures in the shell's viewer", "PNG, JPEG, WebP, GIF, SVG, BMP and the like open in RADIOGRAPHY, the shell's picture viewer, from anywhere on the desktop (a file manager's double click, xdg-open). Off: in whatever opened them before."),
                                 ck("files.portal", "Other applications' file dialogs", "Answer the open and save dialogs of applications that go through xdg-desktop-portal with the shell's file picker. The portal has to be told too (filePortal.enable in the Home Manager or NixOS module, or portals.conf): the manual says how.")
                             ]
                         },
