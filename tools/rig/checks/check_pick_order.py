@@ -5,10 +5,13 @@ opens, tiled beside another so that it stands up and the new order hangs
 far down its page, is scrolled to the new order's card, which is open to be
 written on, whole in view and with the keys on its title; so it is when
 the window takes its tiled size only a step after it came up, and when it
-was up already, on another tab or at the top of its page."""
+was up already, on another tab or at the top of its page. And a page
+scrolled by hand meanwhile (a wheel, the fingers) is left where the hand
+put it."""
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_pick as pick  # noqa: E402
@@ -179,6 +182,61 @@ def check_order_scrolls_a_window_that_is_up(rig):
         _hold_the_clock(rig)
         made = _order(rig)
         _card_in_view(rig, made, "from the top of WORK ORDERS", keys=False)
+    finally:
+        _clear(rig)
+    assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+
+
+# (a card scrolled far out of view is not made at all: as good as under it)
+GONE = [10 ** 6, 10 ** 6, 0, False]
+
+
+def _by_hand(rig, made, scroll, how, width):
+    """The new card kept in view again (as ORDER has it), the page scrolled
+    up with `scroll` at once, and the window then given another `width`:
+    the hold ended with the scroll, and laying the cards out again leaves
+    the page with the hand, the card's foot under the view."""
+    kept = "ShiftLog.pane.settling"
+    began = time.monotonic()
+    rig.probe("ShiftLog.pane.beginFresh(ShiftLog.orders.find(o => o.id === %r))" % made["id"])
+    assert rig.probe(kept) is True, "the card is not being kept in view: the check proves nothing"
+    scroll()
+    rig.wait_probe(kept, False, timeout=1)
+    # (by itself the hold ends after 1.5 s)
+    took = time.monotonic() - began
+    assert took < 1.2, "%s: too slow (%.1f s) to tell the scroll from the hold running out" % (how, took)
+    was = log._rect(rig)[2]
+    rig.swaymsg('[title="^Shift Log$"] resize set width %d px' % width)
+    rig.wait_for(lambda: abs(log._rect(rig)[2] - was) > 50, 10, what="the window to take another width")
+    top, bottom, shown, _ = log._still(rig, lambda: rig.probe(CARD_JS % (log.PANE, PAGE, made["id"])) or GONE,
+                                       "the page after " + how, hold=0.6)
+    assert bottom > shown + 20, "%s: the page was taken back to the new card: it is at %s to %s in a view %s high" % (how, top, bottom, shown)
+    rig.settle(1.0)
+    top, bottom, shown, _ = rig.probe(CARD_JS % (log.PANE, PAGE, made["id"])) or GONE
+    assert bottom > shown + 20, "%s: the page was taken back to the new card a while after: %s to %s in a view %s high" % (how, top, bottom, shown)
+
+
+def check_order_leaves_a_page_scrolled_by_hand(rig):
+    """While the new card is kept in view, a wheel turned up on the page,
+    or the fingers, ends that: the window resized right after (the cards
+    laid out again, which would bring the card back) leaves the page
+    where the hand put it."""
+    mark = rig.mark()
+    log._fresh(rig, RACK)
+    try:
+        rig.ipc("units", "open")
+        rig.wait_for(lambda: len(rig.windows()) == 1, 10, what="the units window")
+        rig.settle(0.5)
+        _hold_the_clock(rig)
+        made = _order(rig)
+        _card_in_view(rig, made, "in the window ORDER opened")
+        rect = log._rect(rig)
+        wide = rect[2]
+        # over the cards above the new one
+        rig.move(round(rect[0] + rect[2] / 2), round(rect[1] + 140))
+        rig.settle(0.3)
+        _by_hand(rig, made, lambda: rig.wheel(-3), "a wheel", wide - 260)
+        _by_hand(rig, made, lambda: rig.pointer.scroll(-400), "the fingers", wide - 120)
     finally:
         _clear(rig)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)

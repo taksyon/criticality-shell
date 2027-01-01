@@ -349,7 +349,8 @@ Item {
     // cut into rows again, and the new one is far down a page that stands
     // up), and the tab it is on may have just come up. Each of those moves
     // it after it was first put in view. Only for a moment (and while the
-    // window is still being resized): after that the page is the hand's.
+    // window is still being resized), and only until the page is scrolled
+    // by hand: after that the page is the hand's.
     property bool settling: false
     function keepFresh(): void {
         if (!settling || fresh === "" || changing !== fresh || !ordersUp || rackTab !== "tags")
@@ -395,6 +396,12 @@ Item {
         }
         function onCountChanged(): void {
             Qt.callLater(win.keepFresh);
+        }
+        // (a finger or the pointer dragging the page: the hand's, as with
+        // a wheel, which the page's Coast tells of)
+        function onDraggingChanged(): void {
+            if (page.dragging)
+                win.settling = false;
         }
     }
     function beginOrder(o: var): void {
@@ -760,6 +767,17 @@ Item {
 
         Coast {
             target: page
+
+            // A wheel or the fingers on the page while a new card is kept
+            // in view (win.keepFresh): the page is the hand's from then,
+            // or it would be taken back to the card under it. (Not a
+            // WheelHandler here: with one, no click reached the page.)
+            mouseWheel: w => {
+                win.settling = false;
+                return false;
+            }
+            onOwnsChanged: if (owns === 1)
+                win.settling = false
         }
 
         objectName: "shiftPage"

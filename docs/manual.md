@@ -8986,7 +8986,8 @@ hangs it again), LEAVE ends the mode. The log's page is scrolled to that
 card wherever it hangs, far down a narrow window's single column too, and
 stays on it while the window is still taking its place: one that ORDER
 itself opened and that is tiled a moment later ends on the card, not at
-the top of its page.
+the top of its page. Scrolling the page yourself in that moment
+ends it: the page is not taken back to the card.
 What COPY gives:
 
 ```text
