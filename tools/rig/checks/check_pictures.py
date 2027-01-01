@@ -417,6 +417,55 @@ def check_a_large_picture_is_decoded_small_until_zoomed(rig):
         _shut(rig)
 
 
+def check_a_step_never_asks_for_the_picture_before_again(rig):
+    """Going from one picture to the next, the decoder is asked for the
+    new one only once all of it is known: a still picture is never handed
+    to the part that plays (which decodes on the GUI thread), and a large
+    one is never asked for whole on the way to or from a small one."""
+    d = _dir(rig, "asks")
+    big = make_png(d + "/1 plate.png", 6000, 3000, BLUE, RED)
+    gif = make_gif(d + "/2 clip.gif", 16, 16, [RED, BLUE])
+    small = make_png(d + "/3 small.png", 300, 200, GREEN)
+    asked = PANE + ".asked"
+
+    def clear():
+        rig.probe("(%s = [], 1)" % asked)
+
+    def went(path, natural):
+        rig.wait_probe("[%s.natural.width, %s.natural.height, %s.arrivedPath]" % (PANE, PANE, PANE), [natural[0], natural[1], path], 15)
+        rig.settle(0.3)
+        got = [a.split("#")[0].split(" ", 2) for a in rig.probe(asked)]
+        return [(kind, int(box), name.rsplit("/", 1)[1].replace("%20", " ")) for kind, box, name in got]
+
+    try:
+        _open(rig, big, (6000, 3000))
+        headed = bool(rig.probe("PictureViewer.natural.width"))
+        bound = rig.probe(PANE + ".bound") if headed else 0
+        # a still one to one that plays: the film is given the film alone
+        clear()
+        rig.key("Right")
+        assert went(gif, (16, 16)) == [("film", 0, "2 clip.gif")], rig.probe(asked)
+        # and back: the still one, in its box, once
+        clear()
+        rig.key("Left")
+        assert went(big, (6000, 3000)) == [("still", bound, "1 plate.png")], rig.probe(asked)
+        if not headed:
+            raise Skip("no Pillow for this rig's shell: no picture is decoded in a box")
+        # a large one to a small one: the large one is not asked for again
+        clear()
+        rig.ipc("pictures", "open", small)
+        got = went(small, (300, 200))
+        assert got and all(name == "3 small.png" for _, _, name in got) and got[-1] == ("still", 0, "3 small.png"), got
+        # and a small one to a large one: the large one only ever in its box
+        clear()
+        rig.ipc("pictures", "open", big)
+        got = went(big, (6000, 3000))
+        assert got[-1] == ("still", bound, "1 plate.png") and ("still", 0, "1 plate.png") not in got, got
+        assert rig.probe("[%s.bounded, %s.implicitWidth]" % (PANE, PIC)) == [True, bound]
+    finally:
+        _shut(rig)
+
+
 def check_a_changed_file_is_read_again(rig):
     """Written anew (by a rename over it, as most programs do), the picture
     on the glass is the new one with its new size; deleted, the glass and
@@ -643,3 +692,41 @@ def check_it_comes_back_on_its_picture(rig):
         assert rig.probe("root.find(%s, 'objectName', 'pictureSays')?.text" % PANE) == "NO PICTURE ON THE GLASS"
     finally:
         _shut(rig)
+
+
+@on_rig(group="pictures-back")
+def check_a_start_leaves_the_default_as_it_is(rig):
+    """With files.pictureDefault on, a shell that starts finds the viewer
+    in the desktop's list of defaults and leaves the list alone: it is
+    not taken out and put back (the kinds it opens are known only a
+    moment after the start), so the file is the very one it was."""
+    listed = os.path.join(rig.dir, "config", "hyprland-mimeapps.list")
+
+    def turn(on):
+        rig.write_config({"files": {"pictureDefault": on}})
+        rig.wait_probe("Config.files.pictureDefault", on, 10)
+
+    def state():
+        try:
+            st = os.stat(listed)
+            with open(listed) as f:
+                return st.st_ino, st.st_mtime_ns, f.read()
+        except FileNotFoundError:
+            return None
+
+    try:
+        turn(True)
+        rig.wait_for(lambda: state() and ENTRY in state()[2], 8, what="the desktop's list")
+        rig.settle(0.5)
+        was = state()
+        for sig in ("TERM", "KILL"):
+            rig.restart_shell(sig)
+            rig.wait_probe("Config.files.pictureDefault && PictureViewer.plugins !== null", True, 40)
+            rig.settle(1.5)
+            assert state() == was, (sig, state(), was)
+        turn(False)
+        rig.wait_for(lambda: state() is None, 5, what="the shell's own list gone")
+    finally:
+        turn(False)
+        if os.path.lexists(listed):
+            os.remove(listed)

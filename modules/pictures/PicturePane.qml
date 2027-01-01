@@ -28,7 +28,10 @@ import qs.modules.settings
 Item {
     id: pane
 
-    Component.onCompleted: PictureViewer.pane = pane
+    Component.onCompleted: {
+        PictureViewer.pane = pane;
+        take();
+    }
     Component.onDestruction: {
         if (PictureViewer.pane === pane)
             PictureViewer.pane = null;
@@ -37,15 +40,23 @@ Item {
     readonly property real margin: Tokens.t(14)
 
     // ---- the file --------------------------------------------------------------
+    // What the viewer knows of the picture, taken all at once when its
+    // answer is in (take(), below), never a fact at a time as the viewer
+    // sets them: the new picture's facts against the old one's address
+    // would have the old one decoded again, and on the GUI thread if the
+    // new one plays.
     // the picture drawn: the one its head has been read of
-    readonly property string path: PictureViewer.shown
-    readonly property bool missing: path !== "" && PictureViewer.gone
+    property string path: ""
+    property bool gone: false
+    // its size by its head (0: the head did not say)
+    property size head: Qt.size(0, 0)
+    // it plays (a GIF's head unread, it is taken for one that does)
+    property bool moving: false
+    readonly property bool missing: path !== "" && gone
     // drawn from lines, so sharp at any size
     readonly property bool vector: /\.svgz?$/i.test(path)
-    // it plays (a GIF's head unread, it is taken for one that does)
-    readonly property bool moving: PictureViewer.moving || (PictureViewer.natural.width === 0 && /\.gif$/i.test(path))
     // the head said how large it is
-    readonly property bool headed: PictureViewer.natural.width > 0 && PictureViewer.natural.height > 0
+    readonly property bool headed: head.width > 0 && head.height > 0
     // its size in its own pixels, once it is on the glass (0 until then),
     // and for an SVG the size it is drawn at now (0: its own)
     property size natural: Qt.size(0, 0)
@@ -66,26 +77,87 @@ Item {
         const s = pane.QsWindow.window?.screen;
         return Math.max(1024, Math.round(Math.max(s?.width ?? 0, s?.height ?? 0) * dpr));
     }
-    readonly property bool large: headed && !vector && !moving && Math.max(PictureViewer.natural.width, PictureViewer.natural.height) > bound
+    readonly property bool large: headed && !vector && !moving && Math.max(head.width, head.height) > bound
     property bool whole: false
     property bool wholeFailed: false
     readonly property bool bounded: large && !(whole && !wholeFailed)
     // device pixels it holds to one of its own
-    readonly property real held: bounded ? bound / Math.max(PictureViewer.natural.width, PictureViewer.natural.height) : 1
+    readonly property real held: bounded ? bound / Math.max(head.width, head.height) : 1
 
     // the answer this picture is drawn from: a new one is a new address
     // (the file changed, or it is another file)
-    readonly property int serial: PictureViewer.serial
+    property int serial: 0
     property int arrived: -1
     property string arrivedPath: ""
-    onSerialChanged: {
+
+    // What the decoder is asked for: the picture's address and the box it
+    // is to fit in (0: as it is). Only aim() sets them, and in the order
+    // that keeps what is asked in between small: a picture is never asked
+    // for whole on the way to or from a box.
+    property string address: ""
+    property size box: Qt.size(0, 0)
+    property bool taking: false
+    // the last things the decoders were handed, "still|film <box>
+    // <address>" each, said by the two of them themselves (the rig reads it)
+    property var asked: []
+    function note(film: bool, source: url): void {
+        if (String(source) !== "")
+            asked = asked.slice(-11).concat([(film ? "film 0 " : "still " + box.width + " ") + source]);
+    }
+    onBoxChanged: if (!moving)
+        note(false, address)
+    function aim(): void {
+        if (taking)
+            return;
+        const to = path !== "" && !missing ? "file://" + path.split("/").map(encodeURIComponent).join("/") + "#" + serial : "";
+        const fit = moving ? Qt.size(0, 0) : vector ? drawn : bounded ? Qt.size(bound, bound) : Qt.size(0, 0);
+        const boxed = fit.width !== box.width || fit.height !== box.height;
+        if (to === address) {
+            if (boxed)
+                box = fit;
+            return;
+        }
+        // (into a box: the box first, so the new one is never asked for
+        // whole; out of one: the picture first, so the old one is not)
+        const first = boxed && fit.width > 0;
+        if (first)
+            box = fit;
+        address = to;
+        if (boxed && !first)
+            box = fit;
+    }
+    onBoundedChanged: aim()
+    onDrawnChanged: aim()
+    onBoundChanged: aim()
+
+    function take(): void {
+        const v = PictureViewer;
+        const film = v.moving || (v.natural.width === 0 && /\.gif$/i.test(v.shown));
+        taking = true;
+        if (film !== moving) {
+            // (the other kind of picture: the one before leaves the glass
+            // before its holder is changed, or the new holder would read it)
+            address = "";
+            moving = film;
+        }
+        path = v.shown;
+        gone = v.gone;
+        head = v.natural;
+        serial = v.serial;
         whole = false;
         wholeFailed = false;
         drawn = Qt.size(0, 0);
         if (path === "" || missing)
             natural = Qt.size(0, 0);
+        taking = false;
+        aim();
     }
-    readonly property string address: path !== "" && !missing ? "file://" + path.split("/").map(encodeURIComponent).join("/") + "#" + serial : ""
+    Connections {
+        target: PictureViewer
+        function onSerialChanged(): void {
+            pane.take();
+        }
+    }
 
     // the decoder has something to say of the picture `it`
     function told(it: Item): void {
@@ -101,7 +173,7 @@ Item {
         // decoded whole: the same picture)
         if (!first)
             return;
-        natural = headed ? PictureViewer.natural : Qt.size(it.implicitWidth, it.implicitHeight);
+        natural = headed ? head : Qt.size(it.implicitWidth, it.implicitHeight);
         if (arrivedPath !== path) {
             arrivedPath = path;
             fitted = true;
@@ -475,8 +547,10 @@ Item {
                 // a box the decoder fits it in, keeping its shape (it
                 // only ever makes a picture smaller); an SVG, the very
                 // size it is drawn at
-                sourceSize: pane.vector ? (pane.drawn.width > 0 ? pane.drawn : undefined) : pane.bounded ? Qt.size(pane.bound, pane.bound) : undefined
+                sourceSize: pane.box.width > 0 ? pane.box : undefined
                 source: pane.address
+                onSourceChanged: pane.note(false, source)
+                Component.onCompleted: pane.note(false, source)
                 onStatusChanged: pane.told(this)
             }
         }
@@ -490,6 +564,8 @@ Item {
                 source: pane.address
                 // (no frame is made for a window nobody sees)
                 playing: pane.visible && (pane.QsWindow.window?.backingWindowVisible ?? true)
+                onSourceChanged: pane.note(true, source)
+                Component.onCompleted: pane.note(true, source)
                 onStatusChanged: pane.told(this)
             }
         }

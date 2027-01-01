@@ -191,7 +191,10 @@ Singleton {
         }
     }
     MimeFirst {
-        wanted: root.defaultWanted && root.plugins !== null
+        wanted: root.defaultWanted
+        // (on, the list waits for the plugins: a shell starting with the
+        // viewer in it must not take it out and put it back)
+        ready: !root.defaultWanted || root.plugins !== null
         entry: "criticality-pictures.desktop"
         what: "pictures"
         glyph: "image"

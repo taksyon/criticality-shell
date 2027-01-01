@@ -30,15 +30,21 @@ Scope {
     property string glyph: "apps"
     // every MIME name in use for the kinds it opens
     property var kinds: []
+    // `kinds` are known (the list is left alone until they are: what is
+    // not yet known to be wanted is not taken out of it meanwhile)
+    property bool ready: true
     readonly property string path: {
         const dir = Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") || "") + "/.config";
         const desktop = (Quickshell.env("XDG_CURRENT_DESKTOP") || "Hyprland").split(":")[0].toLowerCase();
         return `${dir}/${desktop}-mimeapps.list`;
     }
 
-    onWantedChanged: apply()
-    onKindsChanged: if (wanted)
-        apply()
+    // (once for all that changed together: `kinds` and `ready` come of
+    // the same answer, and a list written between the two would be one
+    // with half of the kinds)
+    onWantedChanged: Qt.callLater(apply)
+    onReadyChanged: Qt.callLater(apply)
+    onKindsChanged: Qt.callLater(apply)
     Component.onCompleted: apply()
 
     // the list with the entry first for every kind it opens, or (not
@@ -93,6 +99,8 @@ Scope {
     }
 
     function apply(): void {
+        if (!ready)
+            return;
         list.reload();
         const was = list.text();
         if (list.fault) {
