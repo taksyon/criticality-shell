@@ -68,10 +68,25 @@ Item {
     // how much of the plate is out of the frame: all of one that is not
     // joined to it, which fades in where it stands
     readonly property real drawn: look.joined ? reveal : 1
+    // How big its rows are drawn (controls.scale): laid out at their full
+    // size and drawn smaller, all of them alike, so the plate is about as
+    // tall as the apparatus rack and not most of the screen. Their text is
+    // drawn from outlines then (Zoom.framedLens), which stay sharp. Only the
+    // plate joined to the frame: the plain look's sheet is sized by its
+    // text and keeps its targets large enough for a finger.
+    readonly property real shrink: look.joined ? Math.max(0.5, Math.min(1, Config.controls.scale)) : 1
+    readonly property bool shrunk: shrink !== 1 && reveal > 0
+    onShrunkChanged: countShrunk(shrunk ? 1 : -1)
+    Component.onDestruction: if (shrunk)
+        countShrunk(-1)
+    function countShrunk(by: int): void {
+        Zoom.framed += by;
+        Zoom.lenses += by;
+    }
     // (it includes what a sheet keeps clear of the frame)
-    readonly property real bodyWidth: content.implicitWidth + gap * 2 + look.clear
+    readonly property real bodyWidth: content.implicitWidth * shrink + gap * 2 + look.clear
     // no taller than the screen leaves above the frame
-    readonly property real bodyHeight: Math.min(content.implicitHeight + gap * 2 + look.clear, height - thickness * 2 - brace - Tokens.s(24))
+    readonly property real bodyHeight: Math.min(content.implicitHeight * shrink + gap * 2 + look.clear, height - thickness * 2 - brace - Tokens.s(24))
 
     // the clock for the record timer and keep-awake countdown
     property real now: Date.now()
@@ -340,7 +355,7 @@ Item {
                         return;
                     const room = halo + root.look.gap;
                     const top = held.mapToItem(contentItem, 0, 0).y - room;
-                    const bottom = Math.min(top + height, top + held.height + room * 2);
+                    const bottom = Math.min(top + height, top + held.height * root.shrink + room * 2);
                     contentY = Math.max(0, Math.min(contentHeight - height, top, Math.max(contentY, bottom - height)));
                 }
                 function letGo(): void {
@@ -353,10 +368,10 @@ Item {
                 // plate from the bottom
                 x: (root.atRight ? root.gusset : root.look.clear) + root.gap - halo
                 y: root.gap + (root.fromTop ? root.look.clear : root.brace) - bleed
-                width: content.implicitWidth + halo * 2
+                width: content.implicitWidth * root.shrink + halo * 2
                 height: root.bodyHeight - root.gap * 2 - root.look.clear + bleed * 2
                 contentWidth: width
-                contentHeight: content.implicitHeight + bleed * 2
+                contentHeight: content.implicitHeight * root.shrink + bleed * 2
                 clip: contentHeight > height
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
@@ -364,9 +379,17 @@ Item {
                 Column {
                     id: content
 
+                    // what is on it is drawn from outlines while it is
+                    // drawn smaller (Zoom.framedLens)
+                    readonly property QtObject framedLens: QtObject {
+                        readonly property bool on: root.shrunk
+                    }
+
                     x: plate.halo
                     y: plate.bleed
                     spacing: Tokens.s(8)
+                    scale: root.shrink
+                    transformOrigin: Item.TopLeft
 
                     Item {
                         width: root.rowWidth

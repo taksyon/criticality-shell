@@ -24,6 +24,16 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2026-12-31 controls-smaller: The control panel is drawn smaller
+
+The control panel's levers, keys and rows are drawn at seven tenths of
+their size, so the panel is about as tall as the apparatus rack and no
+longer most of the screen.
+
+- Open the control panel and the apparatus rack: they are about as tall.
+  Its levers, keys and sliders still work, by pointer and by touch.
+  Settings, Control panel, Size sets how big (1 is as before).
+
 ## 2026-12-31 order-unhung: CANCEL takes back an order hung from the pick mode
 
 A work order hung with the pick mode's ORDER key opens its card to be

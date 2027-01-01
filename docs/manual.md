@@ -1643,7 +1643,10 @@ frame until it goes. `controls.showOnHover` and `apps.showOnHover` set to
 
 The auxiliary bus comes out of its [hot corner](#hot-corners) (top right
 with the bar on the left), or with `crit-shell ipc call controls toggle` or
-the global shortcut `criticality:controls`.
+the global shortcut `criticality:controls`. Its levers, keys and rows are
+drawn at seven tenths of their size (`controls.scale`), which makes the
+panel about as tall as the apparatus rack; `1` is their full size. (The
+plain look's sheet is not scaled.)
 
 With `appearance.look` `"plain"` it is a rounded sheet beside the corner, with
 the same controls ([The plain look](#the-plain-look)). Tab then goes from one

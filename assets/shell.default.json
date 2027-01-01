@@ -275,7 +275,8 @@
     },
     "controls": {
         "enabled": true,
-        "showOnHover": true
+        "showOnHover": true,
+        "scale": 0.7
     },
     "apps": {
         "enabled": true,

@@ -369,7 +369,7 @@ Item {
             font.pixelSize: Tokens.font.px(8)
             font.weight: Font.Black
             font.letterSpacing: 0.6
-            renderType: Text.NativeRendering
+            renderType: Zoom.renderType(legendText)
         }
     }
 

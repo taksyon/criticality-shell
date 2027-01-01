@@ -1508,6 +1508,11 @@ Singleton {
                 // With `false`, open it with `crit-shell ipc call controls
                 // toggle` or the `criticality:controls` shortcut.
                 property bool showOnHover: true
+                // How big the panel's levers, keys and rows are drawn: `1`
+                // is their full size, which makes a panel most of a screen
+                // tall; `0.7` is about as tall as the apparatus rack. From
+                // `0.5` to `1`. The plain look's sheet is not scaled.
+                property real scale: 0.7
             }
 
             // the apparatus rack: the shell's own apps as keys, out of the

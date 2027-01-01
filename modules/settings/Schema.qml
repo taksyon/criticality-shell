@@ -896,7 +896,8 @@ QtObject {
                             title: "Control panel",
                             fields: [
                                 sw("controls.enabled", "Control panel", "The panel out of the bottom frame, near the right corner."),
-                                ck("controls.showOnHover", "Out of its corner", "It comes out when the pointer goes into its hot corner of the frame, away from the bar (no mark shows it).")
+                                ck("controls.showOnHover", "Out of its corner", "It comes out when the pointer goes into its hot corner of the frame, away from the bar (no mark shows it)."),
+                                sl("controls.scale", "Size", "How big the panel's levers, keys and rows are drawn: 1 is their full size, which makes a panel most of a screen tall; 0.7 is about as tall as the apparatus rack.", 0.5, 1, 0.05)
                             ]
                         },
                         {

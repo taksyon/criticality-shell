@@ -805,6 +805,7 @@ recorder, keep-awake, and volume and brightness.
 |---|---|---|
 | `enabled` | `true` | `false` turns the control panel off. |
 | `showOnHover` | `true` | Bring the panel out when the pointer goes into its corner (no mark shows it). It goes away again when the pointer leaves. With `false`, open it with `crit-shell ipc call controls toggle` or the `criticality:controls` shortcut. |
+| `scale` | `0.7` | How big the panel's levers, keys and rows are drawn: `1` is their full size, which makes a panel most of a screen tall; `0.7` is about as tall as the apparatus rack. From `0.5` to `1`. The plain look's sheet is not scaled. |
 
 <!-- /keys -->
 
