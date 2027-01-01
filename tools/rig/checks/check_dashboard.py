@@ -457,6 +457,10 @@ def check_core_back_in_frame_when_covered_small(rig):
     it: the core stays in the frame until the card is past."""
     mark = rig.mark()
     try:
+        # (the control panel at its full size: drawn smaller it stops
+        # short of the core on this screen)
+        rig.write_config({"controls": {"scale": 1}})
+        rig.wait_probe("Config.controls.scale", 1, 5)
         rig.ipc("dashboard", "open", "dashboard")
         rig.wait_plate("dashboard", True, 5)
         _turning(rig, "on the small screen")
@@ -491,7 +495,7 @@ def check_core_back_in_frame_when_covered_small(rig):
     finally:
         rig.ipc("controls", "close")
         rig.ipc("notifs", "close")
-        rig.write_config({"appearance": {"animationSpeed": 1}})
+        rig.write_config({"appearance": {"animationSpeed": 1}, "controls": {"scale": 0.7}})
         _close(rig)
     assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
 

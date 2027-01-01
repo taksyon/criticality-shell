@@ -14,7 +14,9 @@ import os
 
 from rig import Skip
 
-RIG = {"group": "bay-edge", "config": {"bar": {"side": "top"}, "border": {"thickness": 8, "tools": "bay", "toolsDwell": 180}}}
+RIG = {"group": "bay-edge", "config": {"bar": {"side": "top"}, "border": {"thickness": 8, "tools": "bay", "toolsDwell": 180},
+                                       # (at its full size the plate reaches up past the bay's stretch)
+                                       "controls": {"scale": 1}}}
 
 BAY = ("(function walk(i) { if (!i) return null; if (i.edge !== undefined && i.bodyTop !== undefined && i.fingered !== undefined) return i;"
        " for (const k of (i.children || [])) { const f = walk(k); if (f) return f; } return null; })(root.frame('').contentItem)")
