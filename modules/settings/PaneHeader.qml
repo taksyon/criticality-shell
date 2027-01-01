@@ -5,12 +5,12 @@ import qs.services
 import qs.components
 
 // The header an app window of menus wears (the editor's and the file
-// manager's are this one), one slim row: at the left the core, which is
-// the menu key (the menu bar slides out to its right, over the name), the
-// window's name as a small engraved label and `context`, where it is
-// working; at the right how things stand (`line`) beside a lamp in its
-// tone. With nothing to say the line is empty and the lamp dark; `quiet`
-// says it without the lamp (a job long done).
+// manager's are this one), one slim row: at the left the menu key (the
+// menu bar slides out to its right, over the name), the window's name as
+// a small engraved label, a dot and `context`, where it is working; at
+// the right how things stand (`line`) beside a lamp in its tone. With
+// nothing to say there is no line and no lamp; `quiet` says it without
+// the lamp (a job long done).
 //
 //   PaneHeader {
 //       title: "PROCEDURES"
@@ -56,6 +56,8 @@ Item {
         width: Tokens.t(36)
         height: Tokens.t(30)
         tip: root.menuOut ? "Put the menus away" : "The menus"
+        icon: "menu"
+        iconSize: 18
         latch: true
         lit: root.menuOut
         lamp: Colours.coolant
@@ -64,15 +66,6 @@ Item {
             if (!root.menuOut)
                 root.menuBar?.dismissAll();
         }
-
-        CoreView {
-            width: Tokens.t(22)
-            height: width
-            anchors.centerIn: parent
-            activity: Plant.activity
-            scram: Plant.overTemp
-            showGlow: false
-        }
     }
     // the name and where it is working: they give way to the menus
     Row {
@@ -80,7 +73,7 @@ Item {
 
         x: menuKey.width + Tokens.t(12)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Tokens.t(12)
+        spacing: Tokens.t(10)
         opacity: root.menuOut ? 0 : 1
         visible: opacity > 0
 
@@ -102,10 +95,19 @@ Item {
             font.letterSpacing: Tokens.font.trackingWide
         }
         Txt {
+            id: dot
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.context !== ""
+            text: "·"
+            color: Colours.label
+            font.pixelSize: Tokens.font.small
+        }
+        Txt {
             objectName: "paneContext"
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            width: Math.min(implicitWidth, Math.max(0, state_.x - root.keysRoom - where.x - name.implicitWidth - where.spacing - Tokens.t(16)))
+            width: Math.min(implicitWidth, Math.max(0, state_.x - root.keysRoom - where.x - name.implicitWidth - dot.implicitWidth - where.spacing * 2 - Tokens.t(16)))
             text: root.context
             elide: Text.ElideMiddle
             color: Colours.text
@@ -136,10 +138,12 @@ Item {
     Item {
         id: state_
 
-        readonly property real most: Math.max(0, root.width * 0.45)
+        // (the words have up to 45% of the row, and with the menus out
+        // only what those leave)
+        readonly property real most: Math.max(0, Math.min(root.width * 0.45, root.menuOut ? root.width - slot.x - (root.menuBar?.implicitWidth ?? 0) - Tokens.t(10) - lampBox.room : Infinity))
 
         x: parent.width - width
-        width: lampBox.width + (status.text !== "" ? Math.min(measure.implicitWidth, most) + Tokens.t(8) : 0)
+        width: lampBox.room + (status.text !== "" ? Math.min(measure.implicitWidth, most) : 0)
         height: parent.height
 
         // (the line's own width is no measure of it: elided to no width,
@@ -158,7 +162,7 @@ Item {
 
             objectName: "paneLine"
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - lampBox.width - Tokens.t(8))
+            width: Math.max(0, parent.width - lampBox.room)
             horizontalAlignment: Text.AlignRight
             label: true
             text: root.line
@@ -171,14 +175,15 @@ Item {
 
             objectName: "paneLamp"
             readonly property bool lit: root.line !== "" && !root.quiet
+            // (dark, it is not there, and its room is the words')
+            readonly property real room: lit ? width + Tokens.t(8) : 0
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: Tokens.t(8)
             height: Tokens.t(8)
-            color: lit ? root.lineTone : "transparent"
-            border.width: 1
-            border.color: lit ? root.lineTone : Colours.edge
+            visible: lit
+            color: root.lineTone
         }
     }
     Rectangle {

@@ -3513,18 +3513,19 @@ Right/`l` into a submenu and Left/`h` out, Home/End or `g`/`G`, Enter, and a
 letter goes to the next row starting with it (and takes it when it is the
 only one). Opened under a finger, the finger's lifting takes no row.
 
-**The header** is the editor's own, part for part: the core at the top left, then the menu
-key, which slides a menu bar out beside it (and back in at a second
+**The header** is the editor's own, part for part, one slim row: the menu
+key at the left, which slides a menu bar out beside it (and back in at a second
 press): **File**, **Edit**, **View**, **Go** and **Help**, every action of
 the window in a fixed place, each row with its key. A row acts on what is
 picked in the pane the keys are in, or on its folder (View and Go always
 on the folder); one that does nothing there is grey rather than gone, so a
 menu keeps its shape. Taking a row puts the bar away and gives the keys
-back to the pane; Escape takes an open menu down. At the right are the
-name and, under it, the job line (what is running and how far, what is on
-the clipboard, or how the last job went), the line beside them amber
-while a job runs; the name gives way to the bar. Between the two, keys
-for the job come and go: **CANCEL** while one runs, **UNDO** after one,
+back to the pane; Escape takes an open menu down. The name stands small
+beside the key and gives way to the bar. At the right is the job line
+(what is running and how far, what is on the clipboard, or how the last
+job went) beside a lamp, amber while a job runs; a job that went well is
+said dimly, without the lamp, and with nothing to say the right end is
+empty. Left of the line, keys for the job come and go: **CANCEL** while one runs, **UNDO** after one,
 **JOBS** once there have been any.
 
 **Settings** (Settings… in the Edit menu, or Ctrl+comma) lays the file
@@ -3647,8 +3648,8 @@ default for the type.
 
 **Jobs.** Copies, moves, trashing, deleting, extracting and compressing are
 done by the shell itself, one after another, off its main thread, and keep
-going when the window closes. Each is counted first; the line under the
-title says what is running and how far (items and bytes, with a bar), with
+going when the window closes. Each is counted first; the line at the
+header's right says what is running and how far (items and bytes, with a bar), with
 a **CANCEL** key that stops it between files or between 1 MiB pieces of
 one. What is being written goes under a hidden `.name.crit-part-…` name
 (with the shell's process id and a random tag, so it is never the name of
@@ -5990,8 +5991,8 @@ of `editor.highlight` colours every open file again the same way, and a
 string or comment opened over a long file runs down it in the same
 pieces. Text typed meanwhile is coloured as ever.
 
-**Layout.** The header has the reactor core at the top left, beside the
-menu key (☰). The key slides the menu bar out to its right: FILE (new
+**Layout.** The header is one slim row with the menu key (☰) at its
+left. The key slides the menu bar out to its right: FILE (new
 file and folder, open from the tree, open files or a folder in the
 [file picker](#file-picker), the [workspace](#workspaces)'s rows, save,
 save as, close the tab), EDIT
@@ -6001,9 +6002,10 @@ shell.json), VIEW (the file tree, the terminal (VTY) and the faults list,
 each ticked while it is out, with the faults' count; and the text's size)
 and HELP (this manual, online). Each drops down and writes the key that
 does the same; taking a row puts the bar away again, and so does the
-menu key. PROCEDURES and the project folder (and how many files are
-unsaved) sit at the top right, beside a line that turns peach while the
-file shown has unsaved edits. The tree's folder is the project: a file opened from outside
+menu key. Beside the key are the name, PROCEDURES, small, and after a dot
+the workspace and the project folder, which give way to the menu bar
+while it is out. The right end is empty until files have unsaved edits:
+then it says how many (`3 UNSAVED`) beside a peach lamp. The tree's folder is the project: a file opened from outside
 it moves the root to the file's project (the nearest folder with `.git`,
 `flake.nix`, `CMakeLists.txt`, `Cargo.toml`, `go.mod`, `package.json`,
 `pyproject.toml`, `meson.build` or a `Makefile`), else its folder. A file

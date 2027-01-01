@@ -1,5 +1,5 @@
 # tools/rig/checks/check_editor_header.py
-"""The editor's header: the core and the menu key at the top left, the key
+"""The editor's header: the menu key at the top left, the key
 sliding the menu bar out (FILE, EDIT, VIEW, HELP), a menu dropping down
 from it, its rows doing what the editor's keys do, and the keys back in
 the editor once it goes. And the code's face: monospaced with a sans panel
@@ -52,7 +52,8 @@ def _menu_shown(rig, i):
 
 def check_menu_key_slides_the_bar_out(rig):
     """The menu bar is in until the menu key is pressed, out after, and in
-    again at a second press; the title stays at the right."""
+    again at a second press; the name beside the key gives way to the bar
+    and is back after."""
     mark = rig.mark()
     _open(rig)
     try:
@@ -64,9 +65,12 @@ def check_menu_key_slides_the_bar_out(rig):
         rig.click(*_at(rig, "editorMenuKey"))
         rig.wait_probe(PANE + ".menuOut", True, 3)
         rig.wait_for(lambda: rig.spot("objectName", "editorMenuBar", top=PANE), 3, what="the menu bar out")
-        rig.wait_probe("root.find(%s, 'text', 'PROCEDURES') !== null" % PANE, True)
+        rig.wait_probe("root.find(%s, 'text', 'PROCEDURES') === null" % PANE, True)
         rig.click(*_at(rig, "editorMenuKey"))
         rig.wait_probe(PANE + ".menuOut", False, 3)
+        rig.wait_probe("root.find(%s, 'text', 'PROCEDURES') !== null" % PANE, True)
+        # nothing unsaved: no line and no lamp at the right
+        assert rig.probe("[root.find(%s, 'objectName', 'paneLine')?.text ?? '', root.find(%s, 'objectName', 'paneLamp') === null]" % (PANE, PANE)) == ["", True], "the header says something with nothing unsaved"
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("editor", "close")

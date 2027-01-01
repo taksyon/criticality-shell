@@ -1,5 +1,5 @@
 # tools/rig/checks/check_files_header.py
-"""Fuel handling's header, as the editor's: the core and the menu key at
+"""Fuel handling's header, as the editor's: the menu key at
 the top left, the key sliding the menu bar out (FILE, EDIT, VIEW, GO,
 HELP), a menu dropping down from it, its rows doing what the file
 manager's keys do, and the keys back in the pane once it goes (or with
@@ -47,7 +47,8 @@ def _menu_shown(rig, i):
 
 def check_menu_key_slides_the_bar_out(rig):
     """The menu bar is in until the menu key is pressed, out after, and in
-    again at a second press; the old MENU key is gone, the title stays."""
+    again at a second press; the old MENU key is gone, the name gives way
+    to the bar and is back after. Idle, the header says nothing at the right."""
     mark = rig.mark()
     _open(rig)
     try:
@@ -55,13 +56,14 @@ def check_menu_key_slides_the_bar_out(rig):
         assert rig.spot("objectName", "filesMenuBar", top=PANE) is None, "the menu bar shows before the key is pressed"
         for gone in ("MENU", "COPY", "CUT", "PASTE", "FOLDER", "TRASH", "TERMINAL"):
             assert rig.probe("root.find(%s, 'text', %r) === null" % (PANE, gone)), "the header still has a %s key" % gone
-        assert rig.probe("root.find(%s, 'text', 'IDLE') !== null" % PANE), "no job line under the title"
+        assert rig.probe("[root.find(%s, 'text', 'IDLE') === null, root.find(%s, 'objectName', 'paneLamp') === null]" % (PANE, PANE)) == [True, True], "idle, the header says so or lights its lamp"
         rig.click(*_at(rig, "objectName", "filesMenuKey"))
         rig.wait_probe(PANE + ".menuOut", True, 3)
         rig.wait_for(lambda: rig.spot("objectName", "filesMenuBar", top=PANE), 3, what="the menu bar out")
-        assert rig.probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE), "the title went"
+        rig.wait_probe("root.find(%s, 'text', 'FUEL HANDLING') === null" % PANE, True, 3)
         rig.click(*_at(rig, "objectName", "filesMenuKey"))
         rig.wait_probe(PANE + ".menuOut", False, 3)
+        rig.wait_probe("root.find(%s, 'text', 'FUEL HANDLING') !== null" % PANE, True, 3)
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         rig.ipc("files", "close")
@@ -169,19 +171,18 @@ def check_narrow_window_makes_room(rig):
 
 
 def check_header_is_the_editors(rig):
-    """The two headers are one part and sit alike: the core, the menu key,
-    the name and the bar at its right are in the same place, at the same
-    size, in the editor's window and in this one."""
+    """The two headers are one part and sit alike: the menu key and the
+    name beside it are in the same place, at the same size, in the
+    editor's window and in this one."""
     mark = rig.mark()
-    # (from the pane's left and top, and for what is at the right from its
-    # right edge; the two windows are not of one size)
+    # (from the pane's left and top; the two windows are not of one size)
     look = """(function(pane, key, name) {
         const k = root.find(pane, 'objectName', key), h = k?.parent, t = root.find(pane, 'text', name);
         if (!k || !t || !h.menuBar) return null;
         const at = it => { const p = it.mapToItem(pane, 0, 0); return [Math.round(p.x), Math.round(p.y), Math.round(it.width), Math.round(it.height)]; };
-        const e = t.mapToItem(pane, t.width, 0);
-        return { header: at(h).slice(0, 2).concat([Math.round(h.height), Math.round(pane.width - h.width)]), key: at(k), core: at(h.children[0]),
-                 name: [Math.round(pane.width - e.x), Math.round(e.y), t.font.pixelSize, String(t.color), t.font.letterSpacing] };
+        const e = t.mapToItem(pane, 0, 0);
+        return { header: at(h).slice(0, 2).concat([Math.round(h.height), Math.round(pane.width - h.width)]), key: at(k),
+                 name: [Math.round(e.x), Math.round(e.y), t.font.pixelSize, String(t.color), t.font.letterSpacing] };
     })(%s, '%s', '%s')"""
     _open(rig)
     try:

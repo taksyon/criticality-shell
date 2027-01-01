@@ -24,6 +24,18 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 slim-headers: The editor's and file manager's header is one slim row
+
+The menu key, the window's name in small letters and the folder it is
+working in are at the left; the right end is empty until there is
+something to say (unsaved files, a job), which comes with a lamp. The
+reactor core is gone from these headers.
+
+- Open the editor: PROCEDURES · the folder beside the menu key, nothing
+  at the right. Type in a file: 1 UNSAVED and a peach lamp at the right.
+- Copy a file in FUEL HANDLING: the job and an amber lamp while it runs,
+  then a dim line on how it went.
+
 ## 2027-01-01 handover-shorter: A shorter shift handover, with a lock key
 
 The shift handover says of each change only what is different, not the
