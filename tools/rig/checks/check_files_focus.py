@@ -301,3 +301,50 @@ def check_the_places_take_the_keys_under_the_pointer(rig):
         assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
     finally:
         _shut(rig)
+
+
+def check_the_preview_under_the_places_takes_no_keys(rig):
+    """A picture under the cursor shows its preview at the foot of the
+    places: the pointer over it leaves the keys in the pane, and over the
+    places above it takes them. Escape in the places shuts the jobs when
+    they are open, and gives the keys back to the pane."""
+    mark = rig.mark()
+    d = _open(rig)
+    try:
+        places, preview = PANE + ".placesView", PANE + ".preview"
+        right = PANE + ".panes[1]"
+        pic = os.path.join(d, "dog.png")
+        open(pic, "w").close()
+        rig.wait_probe(PANE + ".panes.map(p => p.count)", [5, 5], 5)
+        rig.click(*_in(rig, 1, 0.5, 0.7))
+        rig.wait_probe(PANE + ".workSide", 1, 3)
+        rig.probe("%s.go(%s, false, %s)" % (right, json.dumps(d), json.dumps(pic)))
+        rig.wait_probe("%s.currentPath" % right, pic, 5)
+        rig.wait_probe("%s.visible && %s.height > 40" % (preview, preview), True, 5)
+        rig.settle(0.3)
+        at = rig.probe(right + ".current")
+        # (not over the left pane, which would be the one stayed in)
+        _point(rig, _spot(rig, preview, 0.5, 0.6))
+        rig.settle(0.5)
+        assert rig.probe("[%s.inPlaces, %s.lit]" % (PANE, right)) == [False, True], "the pointer on the preview took the keys from the pane"
+        rig.key("Up")
+        rig.wait_probe(right + ".current", at - 1, 3)
+        assert rig.probe("%s.cursor" % places) == -1
+        # the places over it do take them
+        _point(rig, _spot(rig, "(v => v.itemAtIndex(v.places.findIndex(p => p.path === '/')))(%s)" % places))
+        rig.wait_probe(PANE + ".inPlaces", True, 3)
+
+        # Escape is the window's: it shuts the jobs, and the pane has the
+        # keys as after any panel shut; with nothing open it gives them back
+        rig.probe("%s.jobsOpen = true" % PANE)
+        rig.probe("%s.takeKeys()" % places)
+        rig.wait_probe("[%s.jobsOpen, %s.inPlaces]" % (PANE, PANE), [True, True], 3)
+        rig.key("Escape")
+        rig.wait_probe("[%s.jobsOpen, %s.inPlaces, %s.lit]" % (PANE, PANE, right), [False, False, True], 3)
+        rig.probe("%s.takeKeys()" % places)
+        rig.wait_probe(PANE + ".inPlaces", True, 3)
+        rig.key("Escape")
+        rig.wait_probe("[%s.inPlaces, %s.lit]" % (PANE, right), [False, True], 3)
+        assert not rig.log_errors(since=mark), rig.log_errors(since=mark)
+    finally:
+        _shut(rig)

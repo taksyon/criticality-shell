@@ -3621,7 +3621,9 @@ on. The column of places has them too while the pointer is in it, and its
 edge glows the same: Up and Down (`k` and `j` with the Vim keys) walk the
 places, Home and End go to the first and the last, Enter or Space opens the
 one they are on as a click does, and Right or Escape gives the keys back
-without opening any. A pane only crossed gives them back, so from the right
+without opening any. The
+preview and the deck under the places take no keys: the pointer on them
+leaves the keys where they were. A pane only crossed gives them back, so from the right
 pane, over the left one, to a place opens it in the right one: the pane that
 was lit before the places is the one a place opens in, and it has the keys
 again once the place is open. The preview and the deck go by the pane you last used or
@@ -9989,6 +9991,7 @@ other type a plate could be. Then run `tools/rig/run check_plates check_close_ke
 | `check_focus_edge.*` | the lit line round the part with the keys is never the window's last pixel (which Hyprland stretches as a window leaves fullscreen): one pixel in where the part reaches the window's edge, at each size, by where it is and by the pixels; nor is anything else lit, with the keys in the right pane of a split |
 | `check_editor_edges.check_tree_edge_goes_as_wide_as_the_text_lets_it` | in a narrow window the tree's edge drags past any share of it, to where the text has its least; narrower the tree gives way, wider it has the dragged width again; a width dragged in a wide window gives way by itself in a narrow one, and a drag there is that window's own |
 | `check_files_focus.check_the_places_take_the_keys_under_the_pointer` | the pointer coming into fuel handling's column of places lights its edge and no pane's; the arrows walk the places over their headings, Enter opens the one they are on in the pane the keys came from, which is lit again; Right gives them back; a menu up keeps them where they are |
+| `check_files_focus.check_the_preview_under_the_places_takes_no_keys` | the pointer over the preview at the foot of the places leaves the keys in the pane, over the places above it takes them; Escape in the places shuts the jobs when they are open, and gives the keys back to the pane |
 | `check_files_places.check_a_place_as_an_icon_says_what_it_is` | with the places as icons alone a pointer resting on one is told its name and where it is, in the file manager and in the file picker; a long path is left out, the trash is called that; wide again, a place has no hint |
 | `check_files_station.check_a_place_is_carried_to_another_row` | a place of the station pressed and taken down goes with the pointer, the rows it passes step aside, and it stays where it is let go: kept in files.json and over the window, heard up and down, nothing opened; let go where it came from changes nothing; a click still opens; the file picker has the order, and one carried there goes past the trash it does not show |
 | `check_editor_focus.*` | the pointer going into the editor's tree, text (a pane of a split, another editor's tab) or vty gives it the keys and lights it; a name, a path, find, Vim's command line or a selection dragged out keeps them; one that rests takes nothing; on the bench Claude's box gives them up to a press only |

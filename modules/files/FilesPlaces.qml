@@ -209,6 +209,13 @@ ListView {
             event.accepted = false;
             return;
         }
+        // (the window's Escape is the one that gives them back: it shuts
+        // what is open over the panes first)
+        if (k === Qt.Key_Escape) {
+            event.accepted = false;
+            return;
+        }
+        event.accepted = true;
         if (k === Qt.Key_Down || (vim && k === Qt.Key_J))
             walk(1, false);
         else if (k === Qt.Key_Up || (vim && k === Qt.Key_K))
@@ -219,7 +226,7 @@ ListView {
             walk(1, true);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) && cursor >= 0 && cursor < places.length)
             openPlace(places[cursor]);
-        else if (k === Qt.Key_Right || k === Qt.Key_Escape || (vim && k === Qt.Key_L))
+        else if (k === Qt.Key_Right || (vim && k === Qt.Key_L))
             // back to the directory they came from
             win.here.focusView();
         else

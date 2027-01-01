@@ -489,6 +489,14 @@ Item {
                 win: root
                 onHasKeysChanged: if (hasKeys)
                     root.inDock = false
+
+                // the pointer coming in gives the places the keys (the
+                // preview and the deck under them are looked at, and take
+                // none)
+                HoverFocus {
+                    when: !root.held
+                    onEntered: placesList.takeKeys()
+                }
             }
             // the sample deck, under the places: a sound or a video under
             // the cursor (the places give it room, keeping a few rows)
@@ -514,11 +522,6 @@ Item {
                 height: implicitHeight
                 visible: !root.slim && preview.wanted && parent.height >= height + (deck.visible ? deck.height : 0) + Tokens.t(120)
                 pane: root.work
-            }
-            // the pointer coming in gives the places the keys
-            HoverFocus {
-                when: !root.held
-                onEntered: placesList.takeKeys()
             }
             FocusEdge {
                 objectName: "placesEdge"
