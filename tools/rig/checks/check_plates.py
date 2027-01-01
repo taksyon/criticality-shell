@@ -141,7 +141,7 @@ LOCKED = {
     "calc": ".locked = true",
     "chrono": ".locked = true",
     "checklist": ".locked = true",
-    "handover": None,
+    "handover": ".locked = true",
     "bench": None,
     "assistant": ".locked = true",
     "bay": None,
@@ -525,7 +525,7 @@ def out(key):
 def _away(rig):
     """Every plate put away, locked or not."""
     for call in (("bar", "close"), ("dashboard", "close"), ("launcher", "close"), ("apps", "close"), ("calc", "close"),
-                 ("timer", "close"), ("checklist", "close"), ("assistant", "close"), ("bay", "close")):
+                 ("timer", "close"), ("checklist", "close"), ("handover", "close"), ("assistant", "close"), ("bay", "close")):
         rig.ipc(*call)
     rig.probe(item("levels") + ".hide()")
     rig.wait_for(lambda: rig.ipc("panels", "dismiss") == "none", 10, what="nothing left out")
@@ -1111,8 +1111,8 @@ def check_the_terminal_goes_in_with_the_panel(rig):
 @on_rig(group="plates-tray-wide", size=(1920, 1200), config={"appearance": {"fontScale": 1.35}, "bar": {"side": "bottom"}, "updates": {"rebuild": REBUILD}})
 def check_the_rebuilds_terminal_is_wide(rig):
     """On a laptop's screen at a large text size, off a bar on each edge:
-    the update panel's terminal is wide enough for a line of a rebuild (100
-    letters and more, where a quarter of the screen gave it under 40) and
+    the update panel's terminal is its 80 letters wide (a quarter of the
+    screen gave it under 40) and
     is on the screen, inside the frame, whole. With letters so large that
     such a line has no room, it takes the room there is and no more."""
     mark = rig.mark()
@@ -1148,7 +1148,7 @@ def check_the_rebuilds_terminal_is_wide(rig):
             rig.wait_probe("Config.bar.side", side, 10)
             rig.settle(0.6)
             columns, at = run("bar %s" % side)
-            assert columns >= 100, "the rebuild's terminal is %d letters wide (bar %s): %r" % (columns, side, at)
+            assert 78 <= columns <= 82, "the rebuild's terminal is %d letters wide (bar %s): %r" % (columns, side, at)
             inside(at, "bar %s" % side)
             end()
         # letters too large for such a line: what room there is

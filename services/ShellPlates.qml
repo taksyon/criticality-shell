@@ -162,10 +162,10 @@ Singleton {
             key: "handover"
             about: "the shift handover"
             wantsKeys: p => p.wantsKeyboard
-            dismissable: p => p.isOpen
+            dismissable: p => p.isOpen && !p.locked
             dismiss: p => p.close()
             clickedAway: p => p.close()
-            fullscreenAway: p => p.close()
+            fullscreenAway: p => p.close(true)
             ipc: "handover"
         },
         // (out from under the assistant plate, with its z; `editor bench`

@@ -6810,6 +6810,12 @@ elsewhere puts it away and leads nowhere. It reads its lines while it is
 out, and follows them (an alarm that trips a moment after login is on
 its line); put away, it reads nothing.
 
+The **lock key** at the right of its header keeps it out, as a tool
+plate's does: a click elsewhere, a key or the close-window key then only
+take the keyboard from it. DISMISS, the lock key again and then any of
+those, `handover close` or toggle, the launcher or the emoji picker coming
+out where it is, and a fullscreen window put it away.
+
 At login it is off as it comes: with `handover.atLogin` on (Settings, Shift
 handover), it comes by itself once as you log in, a few seconds after the
 shell is up, and only if one of the lines has something to say. Once a
@@ -6837,8 +6843,9 @@ ms); the alarms are read from the annunciator's own history.
 ### What is new since the last build
 
 Under the three lines the same plate lists what changed in the shell
-since the build that ran before, so that there is a list of what to go
-and try: for each change its heading, its day and the things to try.
+since the build that ran before: for each change its heading, its day
+and a sentence or two on what is different. The things to go and try are
+not on the plate: TRY puts them on the checklist.
 
 - After a rebuild (any start of the shell that finds changes it has not
   shown yet) the plate comes by itself, headed AFTER A REBUILD, with NEW
@@ -6855,8 +6862,8 @@ and try: for each change its heading, its day and the things to try.
 - Put away, the plate has shown them: the next rebuild lists only what
   comes after. With nothing new, the plate asked for lists the last five
   changes instead (NOTHING NEW · THE LATEST CHANGES).
-- At most twelve entries are listed; the list scrolls on the plate where
-  the screen is short.
+- At most twelve entries are listed; the list is a few entries tall and
+  scrolls for the rest.
 
 ```bash
 crit-shell ipc call handover news           # what is new, as text: day, id, heading, what to try

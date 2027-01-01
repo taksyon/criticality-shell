@@ -16,9 +16,16 @@ import qs.components
 //
 // Under them, what is new in the shell (services/News.qml): the entries
 // of NEWS.md since the build that ran before, or with nothing new the last
-// few. TRY on an entry puts its lines on the checklist under its heading;
-// ALL TO CHECKLIST (or the A key) does so for every entry listed. Put
-// away, the plate has shown them: the next rebuild lists what comes after.
+// few, each with its heading and the sentence or two on what changed, in
+// a list a few entries tall that scrolls. TRY on an entry puts its lines
+// to try (not shown here) on the checklist under its heading; ALL TO
+// CHECKLIST (or the A key) does so for every entry listed. Put away, the
+// plate has shown them: the next rebuild lists what comes after.
+//
+// The lock key in its header keeps it out (as a tool plate's does): a
+// click elsewhere, a key or another plate then only takes the keyboard
+// from it, and DISMISS, the lock again, its own shortcut or a fullscreen
+// window put it away.
 //
 // It comes by itself once a login (handover.atLogin), after a rebuild
 // with something new (handover.news), and whenever it is asked for: `ipc
@@ -35,6 +42,8 @@ Item {
     // it has the keyboard: not when it came by itself under somebody's
     // typing, until the pointer comes to it
     property bool engaged: true
+    // kept out: the lock key in the header
+    property bool locked: false
     readonly property bool wantsKeyboard: isOpen && engaged
     readonly property alias hitbox: clipper
     readonly property real gusset: Math.max(Tokens.s(8), Tokens.border.rounding)
@@ -55,11 +64,14 @@ Item {
     readonly property var lines: reading ? Handover.lines() : []
     readonly property var news: reading ? News.listed() : []
     readonly property bool newsFresh: News.fresh.length > 0
-    // the list of what is new is as tall as its entries, up to what the
-    // frame has room for over the rest of the plate
+    // the list of what is new is as tall as its entries, up to a few of
+    // them (`newsMost`; the rest scroll) and to what the frame has room
+    // for over the rest of the plate
     // (the other parts by name: the whole less the list would follow the
     // list's own height)
     readonly property real newsRoom: Math.max(Tokens.s(80), height - thickness * 2 - Tokens.s(40) - gap * 2 - head.height - lineList.height - newsHead.height - foot.height - console_.spacing * 4)
+
+    readonly property real newsMost: Tokens.s(80) + Tokens.t(180)
 
     onIsOpenChanged: Handover.out = isOpen
 
@@ -72,9 +84,16 @@ Item {
             keys.forceActiveFocus();
     }
 
-    function close(): void {
+    // `force`: put away even when locked (DISMISS, its own shortcut or
+    // IPC, a plate that comes out where it is, fullscreen)
+    function close(force = false): void {
         if (!isOpen)
             return;
+        if (locked && !force) {
+            engaged = false;
+            return;
+        }
+        locked = false;
         isOpen = false;
         // what was new has been shown
         News.acknowledge();
@@ -94,7 +113,7 @@ Item {
 
     function toggle(): void {
         if (isOpen)
-            close();
+            close(true);
         else
             open();
     }
@@ -221,13 +240,34 @@ Item {
                         objectName: "handoverCause"
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, parent.width - title.x - title.implicitWidth - Tokens.s(12))
+                        anchors.rightMargin: lockKey.width + Tokens.s(10)
+                        width: Math.max(0, parent.width - anchors.rightMargin - title.x - title.implicitWidth - Tokens.s(12))
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                         label: true
                         text: Handover.cause === "login" ? "Logged in " + Handover.stamp(Handover.began) : Handover.cause === "news" ? "After a rebuild" : "As it stands"
                         color: Colours.engraving
                         font.pixelSize: Tokens.font.tiny
+                    }
+                    // the lock: a latching key that keeps the plate out
+                    Key {
+                        id: lockKey
+
+                        objectName: "handoverLock"
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Tokens.s(22)
+                        height: Tokens.s(22)
+                        cut: Tokens.s(4)
+                        latch: true
+                        lit: root.locked
+                        icon: root.locked ? "lock" : "lock_open"
+                        tip: root.locked ? "Let it go away again" : "Keep it out"
+                        iconSize: 12
+                        onClicked: {
+                            root.locked = !root.locked;
+                            root.engage();
+                        }
                     }
                 }
 
@@ -388,7 +428,7 @@ Item {
                     objectName: "handoverNews"
                     visible: root.news.length > 0
                     width: parent.width
-                    height: Math.min(entries.height, root.newsRoom)
+                    height: Math.min(entries.height, root.newsMost, root.newsRoom)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     contentHeight: entries.height
@@ -435,21 +475,17 @@ Item {
                                         color: Colours.engraving
                                         font.pixelSize: Tokens.font.tiny
                                     }
-                                    Repeater {
-                                        model: entry.said?.tries ?? []
-
-                                        delegate: Txt {
-                                            required property string modelData
-
-                                            objectName: "handoverEntryTry"
-                                            width: told.width
-                                            leftPadding: Tokens.s(12)
-                                            text: "› " + modelData
-                                            color: Colours.label
-                                            font.pixelSize: Tokens.font.small
-                                            wrapMode: Text.Wrap
-                                            verticalAlignment: Text.AlignTop
-                                        }
+                                    // what changed (its lines to try
+                                    // go to the checklist, by TRY)
+                                    Txt {
+                                        objectName: "handoverEntryAbout"
+                                        visible: text !== ""
+                                        width: parent.width
+                                        text: entry.said?.about ?? ""
+                                        color: Colours.label
+                                        font.pixelSize: Tokens.font.small
+                                        wrapMode: Text.Wrap
+                                        verticalAlignment: Text.AlignTop
                                     }
                                 }
                                 Key {
@@ -505,7 +541,7 @@ Item {
                         height: Tokens.s(30)
                         text: "DISMISS"
                         fontSize: Tokens.font.tiny
-                        onClicked: root.close()
+                        onClicked: root.close(true)
                     }
                 }
             }

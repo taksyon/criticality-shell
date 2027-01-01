@@ -23,16 +23,18 @@ RIG = {"group": "news", "timeout": 240, "config": {"bar": {"side": "top"}, "appe
 NEWS = os.path.join(REPO, "assets", "NEWS.md")
 HEAD = re.compile(r"^## (\d{4}-\d\d-\d\d) ([a-z0-9][a-z0-9-]*): (\S.*)$")
 P = "root.panel('handover', '')"
-# the entries on the plate: [heading, [its lines], TRY's legend, where TRY is]
+# the entries on the plate: [heading, what it is about, TRY's legend, where TRY is,
+# how many lines to try are drawn (none)]
 ENTRIES = """(function(p) { const out = []; (function w(i) { if (!i || i.visible === false) return;
     if (i.objectName === 'handoverEntry') {
-        const got = {tries: []}; (function f(k) {
+        const got = {about: '', tries: 0}; (function f(k) {
             if (k.objectName === 'handoverEntryTitle') got.title = k.text;
-            if (k.objectName === 'handoverEntryTry') got.tries.push(k.modelData);
+            if (k.objectName === 'handoverEntryAbout') got.about = k.text;
+            if (k.objectName === 'handoverEntryTry') got.tries++;
             if (k.objectName === 'handoverTry') got.key = k;
             for (const c of (k.children || [])) f(c); })(i);
         const a = got.key.mapToItem(null, got.key.width / 2, got.key.height / 2);
-        out.push([got.title, got.tries, got.key.text, [a.x, a.y]]);
+        out.push([got.title, got.about, got.key.text, [a.x, a.y], got.tries]);
         return;
     }
     for (const k of (i.children || [])) w(k);
@@ -164,7 +166,7 @@ def check_after_a_rebuild_the_plate_lists_what_is_new(rig):
         assert rig.probe("root.frame('').wantsKeyboard") is False, "the plate took the keyboard under whoever was typing"
         rig.at_rest(lambda: rig.probe(ENTRIES), what="the plate out")
         shown = rig.probe(ENTRIES)
-        assert [[e[0], e[1], e[2]] for e in shown] == [[e["title"], e["tries"], "TRY"] for e in new], shown
+        assert [[e[0], e[1], e[2], e[4]] for e in shown] == [[e["title"], e["about"], "TRY", 0] for e in new], shown
         assert "New since the last build" in rig.probe("root.find(%s.hitbox, 'objectName', 'handoverNewsTitle').text" % P)
         said = rig.ipc("handover", "news")
         assert said.startswith("new since the build before:\n%s %s: %s" % (new[0]["date"], new[0]["id"], new[0]["title"])) and mark["id"] + ":" not in said, said

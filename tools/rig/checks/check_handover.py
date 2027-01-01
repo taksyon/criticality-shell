@@ -18,6 +18,8 @@ P = "root.panel('handover', '')"
 # what services/Login.qml keeps of the session
 SESSION_FILE = "criticality-windows-session"
 
+GRAB = "Array.from(root.frame('').data).find(o => o && o.windows !== undefined && o.active !== undefined && typeof o.cleared === 'function')"
+
 # the plate's lines as they are drawn: [legend, says, detail, [x, y, w, h]]
 LINES = """(function(p) { const out = []; (function w(i) { if (!i || i.visible === false) return;
     if (i.objectName === 'handoverLine') {
@@ -162,6 +164,42 @@ def check_a_key_or_dismiss_puts_it_away(rig):
     x, y = rig.at_rest(lambda: rig.spot("objectName", "handoverDismiss", top=P + ".hitbox"), what="DISMISS")
     rig.click(int(x), int(y))
     _out(rig, False)
+
+
+def check_the_lock_key_keeps_it_out(rig):
+    """The lock key in the header: locked, a click elsewhere and a key
+    leave the plate out and only take the keyboard from it; DISMISS puts
+    it away, and it comes back unlocked."""
+    _open(rig)
+    try:
+        x, y = rig.at_rest(lambda: rig.spot("objectName", "handoverLock", top=P + ".hitbox"), what="the lock key")
+        rig.click(int(x), int(y))
+        rig.wait_probe(P + ".locked", True, 5)
+        # (a click elsewhere is the focus grab cleared: sway has no such
+        # grab, so it is emitted by hand, as check_plates does)
+        rig.probe(GRAB + ".cleared()")
+        rig.wait_probe("root.frame('').wantsKeyboard", False, 5)
+        rig.settle(0.6)
+        assert rig.probe("[Handover.out, %s.locked]" % P) == [True, True], "a click elsewhere put a locked plate away"
+        rig.ipc("panels", "dismiss")
+        rig.settle(0.6)
+        assert rig.probe("Handover.out") is True, "the close-window key put a locked plate away"
+        # a press on it: the keyboard again, and a key only gives it up
+        box = rig.probe("(function(h) { const a = h.mapToItem(null, 0, 0); return [a.x, a.y, h.width, h.height]; })(%s.hitbox)" % P)
+        rig.click(int(box[0] + box[2] / 2), int(box[1] + 6))
+        rig.wait_probe("root.frame('').wantsKeyboard", True, 5)
+        rig.key_until("space", lambda: rig.probe("root.frame('').wantsKeyboard") is False, what="a key to take the keyboard from it")
+        rig.settle(0.6)
+        assert rig.probe("Handover.out") is True, "a key put a locked plate away"
+        rig.shot("locked")
+        x, y = rig.at_rest(lambda: rig.spot("objectName", "handoverDismiss", top=P + ".hitbox"), what="DISMISS")
+        rig.click(int(x), int(y))
+        _out(rig, False)
+        _open(rig)
+        assert rig.probe(P + ".locked") is False, "it came back locked"
+    finally:
+        rig.ipc("handover", "close")
+        _out(rig, False)
 
 
 def check_at_login_once(rig):

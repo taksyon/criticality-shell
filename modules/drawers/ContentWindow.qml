@@ -840,7 +840,7 @@ PanelWindow {
             popouts.close();
             dash.close();
             emoji.close();
-            handover.close();
+            handover.close(true);
             tools.close();
             if (toggle && !up)
                 launcher.toggle();
@@ -909,7 +909,7 @@ PanelWindow {
             const up = win.surface("emoji", toggle);
             popouts.close();
             launcher.close();
-            handover.close();
+            handover.close(true);
             tools.close();
             if (toggle && !up)
                 emoji.toggle(mode);
@@ -1039,7 +1039,7 @@ PanelWindow {
         // (it comes up where the launcher and the glyph register do)
         function onHandoverRequested(toggle: bool): void {
             if (!win.focused || win.fullscreen) {
-                handover.close();
+                handover.close(true);
                 return;
             }
             const up = win.surface("handover", toggle);
@@ -1054,7 +1054,7 @@ PanelWindow {
         }
 
         function onHandoverCloseRequested(): void {
-            handover.close();
+            handover.close(true);
         }
 
         function onAssistantRequested(toggle: bool, tab: string): void {

@@ -24,6 +24,17 @@ remembers the newest it has shown by it); the heading's words are at most
 At least one line to try. Plain English, no code names where a plain word
 will do.
 
+## 2027-01-01 handover-shorter: A shorter shift handover, with a lock key
+
+The shift handover says of each change only what is different, not the
+things to try (TRY still puts those on the checklist), and its list is a
+few entries tall and scrolls. A lock key in its header keeps it out.
+
+- After this rebuild the handover plate is much shorter than it was, and
+  the list of changes scrolls.
+- Press the lock key at the right of SHIFT HANDOVER, then click elsewhere:
+  the plate stays. DISMISS puts it away.
+
 ## 2026-12-31 update-terminal-narrower: The updates terminal is narrower
 
 The terminal that slides out of the UPDATES popout for a rebuild is 80
